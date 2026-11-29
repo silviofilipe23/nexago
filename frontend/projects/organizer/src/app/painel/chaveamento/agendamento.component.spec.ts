@@ -741,6 +741,7 @@ describe('AgendamentoComponent — painel de auto-agendamento', () => {
         expect(slotHeights()).toEqual([112, 112, 112, 112]);
 
         ctx.matches.set([
+          started({ id: 'segundos', matchNumber: 4, status: 'completed', score: 'W.O.', matchStartedAt: sec('08:34:00'), matchEndedAt: sec('08:34:20') }),
           started({ id: 'relampago', status: 'completed', score: '21-2', matchStartedAt: sec('08:40:10'), matchEndedAt: sec('08:43:40') }),
           started({ id: 'curta', matchNumber: 2, status: 'completed', score: '21-9', matchStartedAt: sec('08:51:09'), matchEndedAt: sec('09:02:37') }),
           started({ id: 'longa', matchNumber: 3, status: 'completed', score: '21-19', matchStartedAt: sec('09:04:54'), matchEndedAt: sec('09:34:10') }),
@@ -753,20 +754,22 @@ describe('AgendamentoComponent — painel de auto-agendamento', () => {
         expect(h0).toBe(112);
         expect(h1).toBeGreaterThan(112);
         expect(h2).toBeGreaterThan(112);
-        const [relampago, curta, longa] = Array.from(host().querySelectorAll<HTMLElement>('.og-agenda-block'));
-        // 3,5 e 11 minutos: os dois com a altura que o conteúdo do card pede — o card inteiro,
-        // sem versão compacta e sem cortar. 29 minutos já cabem na escala base.
-        for (const card of [relampago, curta, longa]) {
+        const [segundos, relampago, curta, longa] = Array.from(host().querySelectorAll<HTMLElement>('.og-agenda-block'));
+        // 20 segundos, 3,5 e 11 minutos: todos com a altura que o conteúdo do card pede — o card
+        // inteiro, sem versão compacta e sem cortar. 29 minutos já cabem na escala base.
+        for (const card of [segundos, relampago, curta, longa]) {
           expect(card!.querySelector('.meta')!.getBoundingClientRect().height).toBeGreaterThan(0);
           expect(card!.scrollHeight).withContext(card!.querySelector('.hora')!.textContent!).toBeLessThanOrEqual(card!.clientHeight);
           expect(card!.style.minHeight).toBe('');
           expect(card!.dataset['density']).toBeUndefined();
         }
         const natural = (el: HTMLElement) => el.lastElementChild!.getBoundingClientRect().bottom - el.getBoundingClientRect().top + parseFloat(getComputedStyle(el).paddingBottom);
+        expect(parseFloat(segundos!.style.height)).toBe(Math.ceil(natural(segundos!)));
         expect(parseFloat(relampago!.style.height)).toBe(Math.ceil(natural(relampago!)));
         expect(parseFloat(curta!.style.height)).toBe(Math.ceil(natural(curta!)));
         // Nenhum card passa do início do seguinte na quadra.
         const top = (el: HTMLElement) => parseFloat(el.style.top);
+        expect(top(segundos!) + parseFloat(segundos!.style.height)).toBeLessThanOrEqual(top(relampago!));
         expect(top(relampago!) + parseFloat(relampago!.style.height)).toBeLessThanOrEqual(top(curta!));
         expect(top(curta!) + parseFloat(curta!.style.height)).toBeLessThanOrEqual(top(longa!));
       });

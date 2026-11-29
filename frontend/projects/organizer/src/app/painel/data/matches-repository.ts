@@ -126,6 +126,9 @@ export interface TournamentMatch {
   /** Fim real da partida (mesa/lançamento gravam ao completar) — o telão usa pra celebrar
    *  partidas recém-encerradas mesmo quando a TV recarregou no ponto do jogo. */
   matchEndedAt: Date | null;
+  /** Encerrada por W.O. (`resultA`/`resultB` = "W.O.") — habilita "Reverter W.O.". Opcional
+   *  pra fixture antiga não precisar conhecer o campo. */
+  walkover?: boolean;
 }
 
 function toDate(v: unknown): Date | null {
@@ -301,7 +304,11 @@ export interface RawMatch {
   matchEndedAt: Date | null;
   scoringProfile: ScoringProfile | null;
   currentGame: { a: number; b: number } | null;
+  walkover?: boolean;
 }
+
+/** Resultado gravado por `declareMatchWalkover` no lado vencedor. */
+const WALKOVER_RESULT = 'W.O.';
 
 /** Exportada para teste: é o ponto onde o documento do Firestore vira linha de
  *  tela, e onde a rodada King of the Court já foi rotulada como grupo. */
@@ -357,6 +364,7 @@ export function rawMatchFromDoc(id: string, data: Record<string, unknown>): RawM
     matchEndedAt: toDate(data['matchEndedAt']),
     scoringProfile: scoringProfileFromRaw(data['scoringProfile']),
     currentGame: gamePointsFromRaw(data['currentGame']),
+    walkover: resultA === WALKOVER_RESULT || resultB === WALKOVER_RESULT,
   };
 }
 
@@ -656,6 +664,7 @@ function rawToMatch(r: RawMatch, labelOf: (description: string | null, teamId: s
     matchEndedAt: r.matchEndedAt,
     scoringProfile: r.scoringProfile,
     currentGame: r.currentGame,
+    walkover: r.walkover ?? false,
   };
 }
 

@@ -20,6 +20,7 @@ import type { AutoScheduleSkip, AutoScheduleSlot } from '../data/organizer-ops.s
 import {
   autoScheduleTournamentDay,
   dayKeyFromDate,
+  assignMatchCourt,
   scheduleMatch,
   unscheduleMatch,
   updateMatchOpsSettings,
@@ -193,12 +194,35 @@ interface AgendaBloco {
                 <div class="og-agenda-col-label" [class.off]="autoOpen() && !isCourtSelected(c.id)">{{ c.name }}</div>
               }
             </div>
+            @if (hasCourtOnly()) {
+              <div class="og-agenda-tray" aria-label="Partidas com quadra definida e sem horário">
+                @for (c of courts(); track c.id) {
+                  <div class="og-agenda-tray-col">
+                    @for (m of courtOnly()[c.id]; track m.id) {
+                      <button
+                        type="button"
+                        class="og-agenda-tray-item"
+                        [class.selected]="selectedMatchId() === m.id"
+                        [disabled]="autoOpen() || bulkMode()"
+                        [title]="matchTitle(m) + ' — sem horário'"
+                        (click)="toggleSelectQueue(m.id)"
+                      >
+                        <span class="num">#{{ m.matchNumber || '—' }}</span>
+                        <span class="nome">{{ matchLabel(m) }}</span>
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            }
             <div class="og-agenda-scroll">
               <div class="og-agenda-grid" [style.height.px]="rows() * rowH + 10">
                 @for (i of rowIndexes(); track i) {
                   <div class="og-agenda-hour-row" [style.top.px]="i * rowH">
                     @if ((startMin() + i * slotMin) % 60 === 0) {
                       <div class="og-agenda-hour-label">{{ wall(startMin() + i * slotMin) }}</div>
+                    } @else {
+                      <div class="og-agenda-half-label">{{ wall(startMin() + i * slotMin) }}</div>
                     }
                     <div class="og-agenda-hour-line" [class.solid]="(startMin() + i * slotMin) % 60 === 0"></div>
                   </div>
@@ -241,6 +265,7 @@ interface AgendaBloco {
                           [style.min-height.px]="(b.durMin / slotMin) * rowH - 3"
                           (click)="onBlockClick(b.match)"
                         >
+                          <div class="hora">{{ wall(b.startMin) }}–{{ wall(b.startMin + b.durMin) }}</div>
                           <div class="partida" [title]="matchTitle(b.match)">
                             @for (side of sides(b.match); track $index) {
                               <og-agenda-team class="equipe" [faces]="side.faces" [label]="side.label" [pending]="side.pending" />
@@ -260,7 +285,6 @@ interface AgendaBloco {
                               <span>· {{ score }}</span>
                             }
                           </div>
-                          <div class="hora">{{ wall(b.startMin) }}–{{ wall(b.startMin + b.durMin) }}</div>
                         </div>
                       }
                       @for (p of previewBlocks()[c.id]; track p.matchId) {
@@ -270,6 +294,7 @@ interface AgendaBloco {
                           [style.height.px]="(p.durMin / slotMin) * rowH - 3"
                           [style.min-height.px]="(p.durMin / slotMin) * rowH - 3"
                         >
+                          <div class="hora">{{ wall(p.startMin) }}–{{ wall(p.startMin + p.durMin) }}</div>
                           <div class="partida">
                             @for (side of sidesById(p.matchId); track $index) {
                               <og-agenda-team class="equipe" [faces]="side.faces" [label]="side.label" [pending]="side.pending" />
@@ -278,7 +303,6 @@ interface AgendaBloco {
                             }
                           </div>
                           <div class="meta">{{ previewMeta(p.matchId) }}</div>
-                          <div class="hora">{{ wall(p.startMin) }}–{{ wall(p.startMin + p.durMin) }}</div>
                         </div>
                       }
                     </div>
@@ -472,6 +496,9 @@ interface AgendaBloco {
               [scheduleLabel]="scheduleLabel(sel)"
               [related]="selectedRelated()"
               [busy]="busy()"
+              [courts]="courts()"
+              [courtId]="sel.courtId"
+              (courtChange)="assignCourt(sel, $event)"
               (unschedule)="unschedule(sel)"
               (dismissed)="selectedMatchId.set(null)"
               (focusTeam)="teamFilter.set($event)"
@@ -497,6 +524,8 @@ interface AgendaBloco {
                   }
                   @if (m.scheduledAt) {
                     · agendada {{ matchDayLabel(m) }} às {{ timeLabel(m.scheduledAt) }}
+                  } @else if (m.court) {
+                    · <strong class="quadra">{{ m.court }}</strong>
                   }
                 </div>
                 <div class="partida" [title]="matchTitle(m)">
@@ -593,6 +622,7 @@ interface AgendaBloco {
       scrollbar-width: thin;
     }
     .og-agenda-cols,
+    .og-agenda-tray,
     .og-agenda-scroll {
       min-width: calc(52px + var(--og-agenda-courts, 1) * 184px);
     }
@@ -632,6 +662,73 @@ interface AgendaBloco {
       font-size: 13.5px;
       color: var(--nx-text);
     }
+    /* Partidas que já têm quadra e ainda não têm horário: ficam na coluna da quadra,
+       acima do eixo de horas — a quadra está decidida, a hora não. */
+    .og-agenda-tray {
+      position: relative;
+      display: flex;
+      flex: none;
+      padding: 0 0 10px 52px;
+    }
+    /* Rótulo na canaleta das horas: aqui não há hora nenhuma. */
+    .og-agenda-tray::before {
+      content: 'sem hora';
+      position: absolute;
+      top: 6px;
+      left: 0;
+      width: 42px;
+      text-align: right;
+      font-family: var(--nx-font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      line-height: 1.2;
+      color: var(--nx-text-mute);
+    }
+    .og-agenda-tray-col {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 0 3px;
+    }
+    .og-agenda-tray-item {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      min-width: 0;
+      padding: 5px 8px;
+      border-radius: 6px;
+      border: 1px dashed var(--nx-line-strong);
+      background: var(--nx-surface-1);
+      color: var(--nx-text);
+      font-family: var(--nx-font-display);
+      font-weight: 600;
+      font-size: 11px;
+      text-align: left;
+      cursor: pointer;
+    }
+    .og-agenda-tray-item:disabled {
+      cursor: default;
+      opacity: 0.6;
+    }
+    .og-agenda-tray-item.selected {
+      border-style: solid;
+      border-color: var(--nx-orange-500);
+      background: var(--nx-orange-tint);
+    }
+    .og-agenda-tray-item .num {
+      flex: none;
+      font-family: var(--nx-font-mono);
+      font-size: 10px;
+      color: var(--nx-text-mute);
+    }
+    .og-agenda-tray-item .nome {
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     .og-agenda-col-label.off {
       color: var(--nx-text-mute);
       text-decoration: line-through;
@@ -662,6 +759,17 @@ interface AgendaBloco {
       font-size: 10.5px;
       font-weight: 600;
       color: var(--nx-text-dim);
+    }
+    .og-agenda-half-label {
+      position: absolute;
+      top: -6px;
+      left: 0;
+      width: 42px;
+      text-align: right;
+      font-family: var(--nx-font-mono);
+      font-size: 9.5px;
+      font-weight: 500;
+      color: var(--nx-text-mute);
     }
     .og-agenda-hour-line {
       position: absolute;
@@ -760,15 +868,16 @@ interface AgendaBloco {
       right: 3px;
       cursor: pointer;
       border-radius: 8px;
-      padding: 7px 9px;
+      padding: 5px 9px 7px;
       overflow: hidden;
       border-left: 3px solid;
       z-index: 1;
       display: flex;
       flex-direction: column;
-      /* safe: se o nome não couber, corta embaixo (e o hover abre), nunca o topo. */
-      justify-content: safe center;
-      gap: 2px;
+      /* Do topo: o horário é a primeira linha e fica colado na linha da grade em que a
+         partida começa. Se o nome não couber, corta embaixo (e o hover abre). */
+      justify-content: flex-start;
+      gap: 3px;
       transition: filter 140ms var(--nx-ease-out);
     }
     .og-agenda-block:hover {
@@ -949,10 +1058,12 @@ interface AgendaBloco {
       text-overflow: ellipsis;
     }
     .og-agenda-block .hora {
+      flex: none;
       font-family: var(--nx-font-mono);
-      font-size: 10px;
-      font-weight: 600;
-      color: var(--nx-text-dim);
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--nx-text);
     }
     .og-agenda-fila {
       flex: 1;
@@ -997,6 +1108,10 @@ interface AgendaBloco {
     }
     .og-agenda-fila-item .meta {
       line-height: 1.45;
+    }
+    .og-agenda-fila-item .meta .quadra {
+      color: var(--nx-text);
+      font-weight: 700;
     }
     .og-agenda-fila-item.bulk-item {
       display: flex;
@@ -1934,6 +2049,18 @@ export class AgendamentoComponent {
       .sort((a, b) => a.matchNumber - b.matchNumber);
   });
 
+  /** Partidas do recorte com quadra definida e ainda sem horário, por quadra. */
+  protected readonly courtOnly = computed(() => {
+    const byCourt: Record<string, TournamentMatch[]> = {};
+    for (const m of this.fila()) {
+      if (!m.courtId || m.scheduledAt) continue;
+      (byCourt[m.courtId] ??= []).push(m);
+    }
+    return byCourt;
+  });
+
+  protected readonly hasCourtOnly = computed(() => Object.keys(this.courtOnly()).length > 0);
+
   protected readonly filaTitle = computed(() => {
     const n = this.fila().length;
     return n > 0 ? `Fila de partidas (${n})` : 'Fila de partidas';
@@ -1990,6 +2117,27 @@ export class AgendamentoComponent {
       await this.ctx.reloadMatches();
     } catch (e) {
       this.feedback.set({ ok: false, message: (e as Error).message || 'Falha ao agendar.' });
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** Define (ou tira) só a quadra de uma partida sem horário. A seleção fica: o passo
+   *  seguinte natural é clicar no horário, e a quadra já escolhida não some com isso. */
+  protected async assignCourt(match: TournamentMatch, courtId: string | null): Promise<void> {
+    if (this.busy() || this.isFinished(match) || match.scheduledAt) return;
+    this.busy.set(true);
+    this.feedback.set(null);
+    try {
+      await assignMatchCourt({ matchId: match.id, courtId });
+      const name = this.courts().find((c) => c.id === courtId)?.name;
+      this.feedback.set({
+        ok: true,
+        message: name ? `${name} definida — as atletas já veem a quadra. Falta o horário.` : 'Quadra removida da partida.',
+      });
+      await this.ctx.reloadMatches();
+    } catch (e) {
+      this.feedback.set({ ok: false, message: (e as Error).message || 'Falha ao definir a quadra.' });
     } finally {
       this.busy.set(false);
     }

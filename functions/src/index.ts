@@ -117,6 +117,7 @@ import {
 import {
   scheduleMatch,
   rescheduleMatch,
+  assignMatchCourt,
   unscheduleMatch,
   updateMatchOpsSettings,
   autoScheduleTournamentDay,
@@ -633,6 +634,7 @@ export {
   cancelTournament,
   scheduleMatch,
   rescheduleMatch,
+  assignMatchCourt,
   unscheduleMatch,
   updateMatchOpsSettings,
   autoScheduleTournamentDay,

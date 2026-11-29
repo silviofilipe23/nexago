@@ -305,6 +305,12 @@ export function scheduleMatch(params: { matchId: string; courtId: string; schedu
   });
 }
 
+/** Define SÓ a quadra de uma partida ainda sem horário (`courtId` nulo tira a quadra) —
+ *  é o que deixa as atletas saberem onde jogam antes de a grade de horários fechar. */
+export function assignMatchCourt(params: { matchId: string; courtId: string | null }): Promise<unknown> {
+  return call('assignMatchCourt', { matchId: params.matchId.trim(), courtId: params.courtId?.trim() ?? '' });
+}
+
 export function unscheduleMatch(matchId: string): Promise<unknown> {
   return call('unscheduleMatch', { matchId: matchId.trim() });
 }

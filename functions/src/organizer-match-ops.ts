@@ -521,6 +521,73 @@ export const scheduleMatch = onCall({
 
 export const rescheduleMatch = scheduleMatch;
 
+/**
+ * O que gravar quando o organizador define SÓ a quadra de uma partida, sem
+ * horário — pra as atletas já saberem onde jogam enquanto a grade de horários
+ * não fecha. `courtId` vazio tira a quadra.
+ *
+ * Partida que já tem horário fica de fora: trocar a quadra dela é reagendar, e
+ * isso passa pelo `scheduleMatch`, que confere a ocupação da quadra no horário.
+ */
+export function courtOnlyAssignment(
+  match: {scheduleTime?: unknown; status?: unknown; queueStatus?: unknown},
+  courts: ReadonlyArray<{id?: unknown; name?: unknown}> | undefined,
+  requestedCourtId: unknown,
+): {error: string} | {courtId: string; courtName: string} | {clear: true} {
+  if (isMatchCompleted(match.status) || isMatchCanceled(match.status)) {
+    return {error: "Partida encerrada ou cancelada não muda de quadra"};
+  }
+  if (isMatchInProgress(match.status) || match.queueStatus === "on_court") {
+    return {error: "Partida em andamento não muda de quadra por aqui"};
+  }
+  if (match.scheduleTime != null) {
+    return {error: "Partida já tem horário: troque a quadra reagendando na grade"};
+  }
+  const courtId = typeof requestedCourtId === "string" ? requestedCourtId.trim() : "";
+  if (!courtId) return {clear: true};
+  if (!courts?.some((c) => c?.id === courtId)) {
+    return {error: "Quadra não encontrada no torneio"};
+  }
+  return scheduleCourtFields(courts, courtId);
+}
+
+/**
+ * Define (ou tira) a quadra de uma partida sem mexer em horário. Não entra na
+ * fila da quadra (`queueStatus` fica como está): sem horário não há ordem.
+ */
+export const assignMatchCourt = onCall({
+  region: CLIENT_FACING_REGIONS,
+}, async (request) => {
+  const uid = request.auth?.uid;
+  if (!uid) throw new HttpsError("unauthenticated", "Login necessário");
+
+  const matchId = (request.data?.matchId as string)?.trim();
+  if (!matchId) throw new HttpsError("invalid-argument", "matchId obrigatório");
+
+  const db = getFirestore();
+  const projectId = getFirebaseProjectId();
+  const {ref, data} = await getMatchOrThrow(db, projectId, matchId);
+  const tournamentId = data.tournamentId as string;
+  await assertCanManageTournament(db, uid, tournamentId);
+
+  const tournamentSnap = await db.doc(`tournaments/${tournamentId}`).get();
+  const courts = tournamentSnap.data()?.courts as Array<{id: string; name: string}> | undefined;
+  const result = courtOnlyAssignment(data, courts, request.data?.courtId);
+  if ("error" in result) throw new HttpsError("failed-precondition", result.error);
+
+  await ref.update(
+    "clear" in result ?
+      {
+        courtId: FieldValue.delete(),
+        courtName: FieldValue.delete(),
+        updatedAt: FieldValue.serverTimestamp(),
+      } :
+      {...result, updatedAt: FieldValue.serverTimestamp()},
+  );
+
+  return {ok: true};
+});
+
 export const unscheduleMatch = onCall({
   region: CLIENT_FACING_REGIONS,
 }, async (request) => {

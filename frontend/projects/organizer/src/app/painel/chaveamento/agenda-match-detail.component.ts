@@ -75,6 +75,29 @@ export interface AgendaRelatedView {
       {{ scheduleLabel() || 'Sem horário' }}
     </p>
 
+    @if (!scheduleLabel() && courts().length > 0) {
+      <div class="quadras" role="group" aria-label="Quadra da partida">
+        <span class="rel-titulo">Quadra</span>
+        <div class="quadras-chips">
+          @for (c of courts(); track c.id) {
+            <button
+              type="button"
+              class="og-chip quadra"
+              [class.active]="courtId() === c.id"
+              [attr.aria-pressed]="courtId() === c.id"
+              [disabled]="busy()"
+              (click)="courtChange.emit(courtId() === c.id ? null : c.id)"
+            >
+              {{ c.name }}
+            </button>
+          }
+        </div>
+        <p class="quadras-dica">
+          {{ courtId() ? 'As atletas já veem a quadra. O horário pode vir depois.' : 'Dá pra definir a quadra agora e o horário depois.' }}
+        </p>
+      </div>
+    }
+
     @if (related().length > 0) {
       <div class="rel">
         <span class="rel-titulo">Também jogam</span>
@@ -224,6 +247,27 @@ export interface AgendaRelatedView {
     .quando.sem {
       color: var(--nx-text-mute);
     }
+    .quadras {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 106, 26, 0.22);
+    }
+    .quadras-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .quadra {
+      height: 28px;
+      padding: 0 11px;
+      font-size: 11.5px;
+    }
+    .quadras-dica {
+      margin: 6px 0 0;
+      font-size: 11px;
+      color: var(--nx-text-mute);
+    }
     .rel {
       margin-top: 10px;
       padding-top: 10px;
@@ -298,10 +342,16 @@ export class OgAgendaMatchDetailComponent {
   readonly scheduleLabel = input('');
   readonly related = input<readonly AgendaRelatedView[]>([]);
   readonly busy = input(false);
+  /** Quadras do torneio — a escolha só aparece enquanto a partida não tem horário
+   *  (com horário, trocar de quadra é reagendar na grade). */
+  readonly courts = input<readonly { id: string; name: string }[]>([]);
+  readonly courtId = input('');
 
   readonly unschedule = output<void>();
   readonly dismissed = output<void>();
   readonly focusTeam = output<string>();
+  /** Quadra escolhida; nulo = tirar a quadra. */
+  readonly courtChange = output<string | null>();
 
   /** Nomes do elenco sob a equipe — só quando dizem algo além do próprio rótulo
    *  (equipe com nome próprio, ou trio/quarteto cujo rótulo corta os últimos). */

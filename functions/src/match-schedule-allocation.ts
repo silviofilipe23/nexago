@@ -188,7 +188,14 @@ export function allocateCourtSlots(params: {
       if (end && (!dependencyFloor || end > dependencyFloor)) dependencyFloor = end;
     }
 
-    const candidates = courts.map((court) => {
+    // Quadra já definida pelo organizador (partida com quadra e ainda sem horário):
+    // o horário é procurado SÓ nela — a quadra é o que as atletas já estão vendo.
+    // Fora das quadras deste lote (desmarcada no painel) a preferência não vale.
+    const pinnedCourtId = String(data.courtId ?? "").trim();
+    const pinned = courts.filter((court) => court.id === pinnedCourtId);
+    const pool = pinned.length > 0 ? pinned : courts;
+
+    const candidates = pool.map((court) => {
       let start = courtBusyUntil[court.id] ?? dayStart;
       if (start < dayStart) start = new Date(dayStart);
 

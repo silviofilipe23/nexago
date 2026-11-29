@@ -636,6 +636,61 @@ describe('AgendamentoComponent — painel de auto-agendamento', () => {
       expect(host().querySelectorAll('.og-agenda-block.related').length).toBe(1);
     });
 
+    it('o horário é a primeira linha do card, colado onde a partida começa na grade', () => {
+      ctx.matches.set([matchFixture({ courtId: 'Q1', dayKey: DAY, scheduledAt: at('08:30'), scheduleEndAt: at('09:00') })]);
+      fixture.detectChanges();
+
+      const block = host().querySelector<HTMLElement>('.og-agenda-block')!;
+      expect(block.firstElementChild!.className).toContain('hora');
+      expect(block.firstElementChild!.textContent!.trim()).toBe('08:30–09:00');
+      // Jornada abre 08:00: 08:30 é a segunda linha de 30min do eixo.
+      const rows = host().querySelectorAll<HTMLElement>('.og-agenda-hour-row');
+      expect(Math.abs(parseFloat(block.style.top) - parseFloat(rows[1]!.style.top))).toBeLessThanOrEqual(1);
+      expect(texts('.og-agenda-half-label')).toContain('08:30');
+    });
+
+    describe('quadra sem horário', () => {
+      function selectFirst(): void {
+        host().querySelector<HTMLButtonElement>('.og-agenda-fila-item')!.click();
+        fixture.detectChanges();
+      }
+
+      it('oferece as quadras do torneio na partida selecionada que ainda não tem horário', () => {
+        selectFirst();
+        expect(texts('og-agenda-match-detail .quadras .og-chip')).toEqual(['Quadra 1', 'Quadra 2']);
+        expect(host().querySelector('og-agenda-match-detail .quadras .og-chip.active')).toBeNull();
+      });
+
+      it('partida com quadra e sem horário aparece na coluna da quadra e segue na fila', () => {
+        ctx.matches.set([matchFixture({ courtId: 'Q2', court: 'Quadra 2' })]);
+        fixture.detectChanges();
+
+        const cols = host().querySelectorAll('.og-agenda-tray-col');
+        expect(cols.length).toBe(2);
+        expect(cols[0]!.querySelectorAll('.og-agenda-tray-item').length).toBe(0);
+        expect(cols[1]!.textContent).toContain('Ana/Bia vs Cah/Dud');
+        expect(host().querySelector('.og-agenda-fila-item .meta .quadra')!.textContent).toBe('Quadra 2');
+        expect(host().querySelectorAll('.og-agenda-block').length).toBe(0);
+
+        selectFirst();
+        expect(texts('og-agenda-match-detail .quadras .og-chip.active')).toEqual(['Quadra 2']);
+      });
+
+      it('sem nenhuma partida só com quadra, a faixa não ocupa espaço', () => {
+        expect(host().querySelector('.og-agenda-tray')).toBeNull();
+      });
+
+      it('partida que já tem horário não oferece troca de quadra solta — isso é reagendar', () => {
+        ctx.matches.set([matchFixture({ courtId: 'Q1', court: 'Quadra 1', dayKey: DAY, scheduledAt: at('08:00'), scheduleEndAt: at('08:30') })]);
+        fixture.detectChanges();
+        host().querySelector<HTMLElement>('.og-agenda-block')!.click();
+        fixture.detectChanges();
+
+        expect(host().querySelector('og-agenda-match-detail')).not.toBeNull();
+        expect(host().querySelector('og-agenda-match-detail .quadras')).toBeNull();
+      });
+    });
+
     it('"Ver jogos" põe a equipe em foco e apaga o resto da grade', () => {
       const mine = matchFixture({ id: 'm2', matchNumber: 2, teamBId: 'z', team2Label: 'Zeca/Zico', courtId: 'Q1', dayKey: DAY, scheduledAt: at('08:00'), scheduleEndAt: at('08:30') });
       const stranger = matchFixture({ id: 'm3', matchNumber: 3, teamAId: 'x', teamBId: 'y', team1Label: 'Eva/Gil', team2Label: 'Ivo/Jô', courtId: 'Q2', dayKey: DAY, scheduledAt: at('08:00'), scheduleEndAt: at('08:30') });

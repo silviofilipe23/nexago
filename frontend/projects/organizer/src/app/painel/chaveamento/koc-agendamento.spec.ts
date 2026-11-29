@@ -3,6 +3,7 @@ import { provideZonelessChangeDetection, signal, type WritableSignal } from '@an
 import { provideRouter } from '@angular/router';
 import { AgendamentoComponent } from './agendamento.component';
 import { ChaveamentoContextService } from './chaveamento-context.service';
+import { TeamFacesService } from './team-faces.service';
 import type { TournamentMatch } from '../data/matches-repository';
 import { EMPTY_TOURNAMENT_COLLECTED } from '../data/tournament-collected';
 import type { OrganizerTournament } from '../data/tournament.model';
@@ -114,7 +115,12 @@ describe('AgendamentoComponent — torneio King of the Court', () => {
         provideRouter([]),
         { provide: ChaveamentoContextService, useValue: ctx },
       ],
-    }).compileComponents();
+    })
+      // O serviço real busca os elencos no Firestore.
+      .overrideComponent(AgendamentoComponent, {
+        set: { providers: [{ provide: TeamFacesService, useValue: { facesByTeam: signal(new Map()), ensure: () => undefined } }] },
+      })
+      .compileComponents();
     fixture = TestBed.createComponent(AgendamentoComponent);
     (fixture.componentInstance as unknown as { narrow: WritableSignal<boolean> }).narrow.set(false);
     fixture.detectChanges();

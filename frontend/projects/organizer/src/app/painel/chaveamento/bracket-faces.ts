@@ -13,6 +13,9 @@ import {
 
 /** Rosto de atleta no card da chave / placar — foto quando o perfil tem. */
 export interface BracketFace {
+  /** uid do atleta — presente quando o rosto veio do elenco (não do rótulo). É o que
+   *  deixa reconhecer a MESMA pessoa em equipes diferentes (ex.: duas categorias). */
+  uid?: string;
   name: string;
   initials: string;
   photoUrl: string | null;
@@ -59,6 +62,7 @@ export function facesFromMemberIds(
       const p = profiles.get(id);
       const name = p?.name ?? 'Atleta';
       return {
+        uid: id,
         name,
         initials: initialsOf(name),
         photoUrl: p?.photoUrl ?? null,

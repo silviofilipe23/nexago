@@ -683,6 +683,47 @@ describe('AgendamentoComponent — painel de auto-agendamento', () => {
         expect(host().querySelector('.og-agenda-fila-item .meta .vivo')!.textContent).toContain('ao vivo, sem quadra');
       });
 
+      it('com placar parcial da mesa continua ao vivo — placar não é sinal de encerrada', () => {
+        ctx.matches.set([started({ score: '11-9' })]);
+        fixture.detectChanges();
+
+        const block = host().querySelector<HTMLElement>('.og-agenda-block')!;
+        expect(block.classList).toContain('ao-vivo');
+        expect(block.classList).not.toContain('confirmada');
+        expect(block.querySelector('.meta')!.textContent).toContain('11-9');
+      });
+
+      it('sem quadra e com placar parcial segue na fila como ao vivo, com as quadras pra escolher', () => {
+        ctx.matches.set([started({ courtId: '', court: null, score: '11-9' })]);
+        fixture.detectChanges();
+
+        const item = host().querySelector<HTMLButtonElement>('.og-agenda-fila-item')!;
+        expect(item.querySelector('.meta .vivo')).not.toBeNull();
+        item.click();
+        fixture.detectChanges();
+        expect(texts('og-agenda-match-detail .quadras .og-chip')).toEqual(['Quadra 1', 'Quadra 2']);
+      });
+
+      it('partida AGENDADA em andamento também fica vermelha, no horário dela', () => {
+        ctx.matches.set([
+          started({ courtId: 'Q1', court: 'Quadra 1', dayKey: DAY, scheduledAt: at('08:30'), scheduleEndAt: at('09:00'), score: '6-4' }),
+        ]);
+        fixture.detectChanges();
+
+        const block = host().querySelector<HTMLElement>('.og-agenda-block')!;
+        expect(block.classList).toContain('ao-vivo');
+        expect(block.querySelector('.hora')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('08:30–09:00 ao vivo');
+      });
+
+      it('resultado em doc antigo sem status de andamento continua contando como encerrada', () => {
+        ctx.matches.set([matchFixture({ courtId: 'Q1', dayKey: DAY, scheduledAt: at('08:00'), scheduleEndAt: at('08:30'), score: '21-15' })]);
+        fixture.detectChanges();
+
+        const block = host().querySelector<HTMLElement>('.og-agenda-block')!;
+        expect(block.classList).toContain('confirmada');
+        expect(block.classList).not.toContain('ao-vivo');
+      });
+
       it('escuta as partidas do torneio enquanto a tela está aberta e solta ao sair', () => {
         expect(ctx.watchMatchesLive).toHaveBeenCalledOnceWith('t1');
         fixture.destroy();

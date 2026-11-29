@@ -205,17 +205,23 @@ export function gridPlacement(
   opts: { dayKey: string; dayStartMin: number; fallbackDurMin: number; slotMin: number },
 ): { startMin: number; durMin: number; unscheduled: boolean } | null {
   if (!match.courtId) return null;
-  if (match.scheduledAt) {
-    if (!matchBelongsToDay(match, opts.dayKey)) return null;
-    const durMin = match.scheduleEndAt
-      ? Math.max(opts.slotMin, Math.round((match.scheduleEndAt.getTime() - match.scheduledAt.getTime()) / 60000))
-      : opts.fallbackDurMin;
-    return { startMin: minutesFromDayStart(match.scheduledAt, opts.dayKey), durMin, unscheduled: false };
-  }
-  if (!match.matchStartedAt) return null;
-  const startedMin = minutesFromDayStart(match.matchStartedAt, opts.dayKey);
   const windowStart = Math.max(0, opts.dayStartMin - EARLY_START_TOLERANCE_MIN);
-  if (startedMin < windowStart || startedMin >= windowStart + 1440) return null;
+  const startedMin = match.matchStartedAt ? minutesFromDayStart(match.matchStartedAt, opts.dayKey) : null;
+  const startedHere = startedMin != null && startedMin >= windowStart && startedMin < windowStart + 1440;
+  if (match.scheduledAt) {
+    const scheduledHere = matchBelongsToDay(match, opts.dayKey);
+    // Agendada pra uma jornada e jogada em OUTRA (adiada sem reagendar): vale onde ela
+    // foi de fato pra quadra — é lá que a partida em andamento tem de aparecer.
+    const playedElsewhere = startedMin != null && !startedHere;
+    if (scheduledHere && !playedElsewhere) {
+      const durMin = match.scheduleEndAt
+        ? Math.max(opts.slotMin, Math.round((match.scheduleEndAt.getTime() - match.scheduledAt.getTime()) / 60000))
+        : opts.fallbackDurMin;
+      return { startMin: minutesFromDayStart(match.scheduledAt, opts.dayKey), durMin, unscheduled: false };
+    }
+    if (scheduledHere || !startedHere) return null;
+  }
+  if (!match.matchStartedAt || startedMin == null || !startedHere) return null;
   // Encerrada: ocupa o que durou de fato. Em andamento: o previsto, até acabar.
   const durMin = match.matchEndedAt
     ? Math.max(opts.slotMin / 2, Math.round((match.matchEndedAt.getTime() - match.matchStartedAt.getTime()) / 60000))

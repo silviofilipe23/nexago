@@ -1466,7 +1466,8 @@ export class AgendamentoComponent {
     if (this.ctx.selectedCategoryId() != null) return [];
     const pending = new Map<string, number>();
     for (const m of this.ctx.matches()) {
-      if (!m.categoryId || m.scheduledAt || this.isFinished(m) || m.status === 'canceled') continue;
+      // Em andamento já está em quadra: não é mais "falta agendar".
+      if (!m.categoryId || m.scheduledAt || this.isFinished(m) || this.isLive(m) || m.status === 'canceled') continue;
       pending.set(m.categoryId, (pending.get(m.categoryId) ?? 0) + 1);
     }
     return [...this.categoryInfoById()].map(([id, info]) => ({ id, ...info, pending: pending.get(id) ?? 0 }));
@@ -2142,12 +2143,16 @@ export class AgendamentoComponent {
 
   /** Em andamento agora (mesa aberta, chamada pra quadra ou primeiro ponto lançado). */
   protected isLive(match: TournamentMatch): boolean {
-    return match.status === 'in_progress' && !this.isFinished(match);
+    return match.status === 'in_progress';
   }
 
-  /** Partida encerrada (placar ou status) — sem reagendar/remover horário. */
+  /** Partida encerrada — sem reagendar/remover horário. Placar sozinho só vale como
+   *  "encerrada" FORA do andamento (doc antigo que ficou com resultado e sem status): a
+   *  mesa ponto a ponto grava o set em curso desde o primeiro ponto, e por essa leitura
+   *  toda partida ao vivo com placar saía verde na grade e sumia da fila. */
   protected isFinished(match: TournamentMatch): boolean {
-    return match.status === 'completed' || match.score != null;
+    if (match.status === 'completed') return true;
+    return match.score != null && match.status !== 'in_progress';
   }
 
   protected toggleSelectQueue(matchId: string): void {

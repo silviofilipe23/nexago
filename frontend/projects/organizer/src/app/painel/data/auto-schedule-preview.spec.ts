@@ -249,6 +249,18 @@ describe('gridPlacement', () => {
     expect(placed).toEqual({ startMin: 480, durMin: 30, unscheduled: true });
   });
 
+  it('agendada pra uma jornada e jogada em outra aparece onde foi pra quadra', () => {
+    const postponed = { ...base, dayKey: '2026-10-23', scheduledAt: at('2026-10-23T16:00'), scheduleEndAt: at('2026-10-23T16:30'), matchStartedAt: at('2026-10-24T10:10') };
+    expect(gridPlacement(postponed, opts)).toEqual({ startMin: 610, durMin: 30, unscheduled: true });
+    expect(gridPlacement(postponed, { ...opts, dayKey: '2026-10-23' })).toBeNull();
+  });
+
+  it('agendada pra depois da meia-noite e iniciada na madrugada segue na jornada dela', () => {
+    const late = { ...base, dayKey: '2026-10-24', scheduledAt: at('2026-10-25T00:30'), scheduleEndAt: at('2026-10-25T01:00'), matchStartedAt: at('2026-10-25T00:42') };
+    expect(gridPlacement(late, opts)).toEqual({ startMin: 1470, durMin: 30, unscheduled: false });
+    expect(gridPlacement(late, { ...opts, dayKey: '2026-10-25' })).toBeNull();
+  });
+
   it('o horário agendado manda mesmo que a partida tenha começado em outra hora', () => {
     const placed = gridPlacement(
       { ...base, dayKey: '2026-10-24', scheduledAt: at('2026-10-24T09:00'), scheduleEndAt: at('2026-10-24T09:30'), matchStartedAt: at('2026-10-24T09:20') },

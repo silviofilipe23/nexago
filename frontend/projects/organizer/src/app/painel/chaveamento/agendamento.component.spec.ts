@@ -732,31 +732,43 @@ describe('AgendamentoComponent — painel de auto-agendamento', () => {
         expect(bottom).toBeLessThanOrEqual(parseFloat(second!.style.top));
       });
 
-      it('a altura do card é a duração real: só o trecho da partida curta amplia', () => {
+      it('a altura do card é a duração real e toda partida curta cabe com o card inteiro', async () => {
         const sec = (hms: string) => new Date(`${DAY}T${hms}-03:00`);
         const slotHeights = () => Array.from(host().querySelectorAll<HTMLElement>('.og-agenda-column')[0]!.querySelectorAll<HTMLElement>('.og-agenda-slot')).map((s) => parseFloat(s.style.height));
         ctx.matches.set([matchFixture({ courtId: 'Q1', dayKey: DAY, scheduledAt: at('08:00'), scheduleEndAt: at('08:30') })]);
         fixture.detectChanges();
+        await fixture.whenStable();
         expect(slotHeights()).toEqual([112, 112, 112, 112]);
 
         ctx.matches.set([
-          started({ id: 'curta', status: 'completed', score: '21-9', matchStartedAt: sec('08:51:09'), matchEndedAt: sec('09:02:37') }),
-          started({ id: 'longa', matchNumber: 2, status: 'completed', score: '21-19', matchStartedAt: sec('09:04:54'), matchEndedAt: sec('09:26:10') }),
+          started({ id: 'relampago', status: 'completed', score: '21-2', matchStartedAt: sec('08:40:10'), matchEndedAt: sec('08:43:40') }),
+          started({ id: 'curta', matchNumber: 2, status: 'completed', score: '21-9', matchStartedAt: sec('08:51:09'), matchEndedAt: sec('09:02:37') }),
+          started({ id: 'longa', matchNumber: 3, status: 'completed', score: '21-19', matchStartedAt: sec('09:04:54'), matchEndedAt: sec('09:34:10') }),
         ]);
         fixture.detectChanges();
+        await fixture.whenStable();
 
-        // 08:00 e 09:30 não têm partida curta: seguem na base. 08:30 e 09:00 ampliam juntos.
-        const [h0, h1, h2, h3] = slotHeights();
-        expect([h0, h3]).toEqual([112, 112]);
+        // 08:00 não tem partida curta: segue na base. Os slots das curtas ampliam.
+        const [h0, h1, h2] = slotHeights();
+        expect(h0).toBe(112);
         expect(h1).toBeGreaterThan(112);
-        expect(h2).toBe(h1!);
-        const [curta, longa] = Array.from(host().querySelectorAll<HTMLElement>('.og-agenda-block'));
-        // 11 e 22 minutos no mesmo trecho: alturas na proporção das durações.
-        expect(parseFloat(curta!.style.height)).toBeCloseTo((11 / 30) * h1! - 3, 1);
-        expect(parseFloat(longa!.style.height)).toBeCloseTo((22 / 30) * h1! - 3, 1);
-        expect(curta!.style.minHeight).toBe('');
-        expect(curta!.dataset['density']).toBe('compact');
-        expect(longa!.dataset['density']).toBe('full');
+        expect(h2).toBeGreaterThan(112);
+        const [relampago, curta, longa] = Array.from(host().querySelectorAll<HTMLElement>('.og-agenda-block'));
+        // 3,5 e 11 minutos: os dois com a altura que o conteúdo do card pede — o card inteiro,
+        // sem versão compacta e sem cortar. 29 minutos já cabem na escala base.
+        for (const card of [relampago, curta, longa]) {
+          expect(card!.querySelector('.meta')!.getBoundingClientRect().height).toBeGreaterThan(0);
+          expect(card!.scrollHeight).withContext(card!.querySelector('.hora')!.textContent!).toBeLessThanOrEqual(card!.clientHeight);
+          expect(card!.style.minHeight).toBe('');
+          expect(card!.dataset['density']).toBeUndefined();
+        }
+        const natural = (el: HTMLElement) => el.lastElementChild!.getBoundingClientRect().bottom - el.getBoundingClientRect().top + parseFloat(getComputedStyle(el).paddingBottom);
+        expect(parseFloat(relampago!.style.height)).toBe(Math.ceil(natural(relampago!)));
+        expect(parseFloat(curta!.style.height)).toBe(Math.ceil(natural(curta!)));
+        // Nenhum card passa do início do seguinte na quadra.
+        const top = (el: HTMLElement) => parseFloat(el.style.top);
+        expect(top(relampago!) + parseFloat(relampago!.style.height)).toBeLessThanOrEqual(top(curta!));
+        expect(top(curta!) + parseFloat(curta!.style.height)).toBeLessThanOrEqual(top(longa!));
       });
 
       it('quando a escala muda, a hora que estava no topo da grade continua no topo', async () => {

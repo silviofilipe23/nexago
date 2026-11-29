@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterEveryRender, afterRenderEffect, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { KOC_CHANGEOVER_MIN } from '../data/koc';
 import type { TournamentMatch } from '../data/matches-repository';
@@ -44,15 +44,14 @@ import {
 import {
   AGENDA_SLOT_MIN,
   BASE_SLOT_PX,
-  blockDensity,
   blockHeightPx,
+  minuteHeights,
   minuteToY,
-  slotHeights,
-  slotTops,
+  minuteTops,
   yToMinute,
-  type AgendaDensity,
   type AgendaSpan,
 } from './agenda-scale';
+import { measureCardHeights, sameHeights } from './agenda-card-measure';
 import { OgAgendaFilterBarComponent, type AgendaCategoryOption } from './agenda-filter-bar.component';
 import { OgAgendaMatchDetailComponent, type AgendaRelatedView, type AgendaSide } from './agenda-match-detail.component';
 import { OgAgendaTeamComponent } from './agenda-team.component';
@@ -253,7 +252,7 @@ const PLANNED_DRIFT_MIN = 5;
                     }
                     <div class="og-agenda-hour-line" [class.solid]="(startMin() + i * slotMin) % 60 === 0"></div>
                     @if (hasQuarterMark(i)) {
-                      <div class="og-agenda-quarter" [style.top.px]="slotHeight(i) / 2">
+                      <div class="og-agenda-quarter" [style.top.px]="quarterOffset(i)">
                         <span>{{ wall(startMin() + i * slotMin + slotMin / 2) }}</span>
                       </div>
                     }
@@ -293,7 +292,7 @@ const PLANNED_DRIFT_MIN = 5;
                           [class.related]="relatedIds().has(b.match.id)"
                           [class.selected]="!isFinished(b.match) && !bulkMode() && selectedMatchId() === b.match.id"
                           [class.bulk-selected]="bulkMode() && bulkSelectedIds().has(b.match.id)"
-                          [attr.data-density]="density(b)"
+                          [attr.data-card-key]="'m:' + b.match.id"
                           [style.top.px]="minToY(b.startMin) + 1"
                           [style.height.px]="blockH(b)"
                           (click)="onBlockClick(b.match)"
@@ -335,7 +334,7 @@ const PLANNED_DRIFT_MIN = 5;
                       @for (p of previewBlocks()[c.id]; track p.matchId) {
                         <div
                           class="og-agenda-block preview"
-                          [attr.data-density]="density(p)"
+                          [attr.data-card-key]="'p:' + p.matchId"
                           [style.top.px]="minToY(p.startMin) + 1"
                           [style.height.px]="blockH(p)"
                         >
@@ -950,7 +949,7 @@ const PLANNED_DRIFT_MIN = 5;
       display: flex;
       flex-direction: column;
       /* Do topo: o horário é a primeira linha e fica colado na linha da grade em que a
-         partida começa. Se o nome não couber, corta embaixo (e o hover abre). */
+         partida começa. A escala do eixo dá ao card a altura que o conteúdo dele pede. */
       justify-content: flex-start;
       gap: 3px;
       transition: filter 140ms var(--nx-ease-out);
@@ -1080,6 +1079,7 @@ const PLANNED_DRIFT_MIN = 5;
       overflow-wrap: anywhere;
     }
     .og-agenda-block .partida {
+      flex: none;
       display: flex;
       flex-direction: column;
       gap: 4px;
@@ -1141,6 +1141,8 @@ const PLANNED_DRIFT_MIN = 5;
       font-size: 12px;
     }
     .og-agenda-block .meta {
+      /* Não encolhe: a altura do conteúdo é o que a escala do eixo mede pra dar ao card. */
+      flex: none;
       font-family: var(--nx-font-ui);
       font-size: 10px;
       font-weight: 600;
@@ -1157,50 +1159,6 @@ const PLANNED_DRIFT_MIN = 5;
       line-height: 1.2;
       color: var(--nx-text);
       white-space: nowrap;
-    }
-    /* Densidade: o card tem a altura REAL da partida, então é o conteúdo que se ajusta —
-       nunca a altura. No hover o card abre inteiro, por isso tudo aqui vale só fora dele. */
-    .og-agenda-block:not([data-density='full']):not(:hover) .meta {
-      display: none;
-    }
-    .og-agenda-block:not([data-density='full']):not(:hover) .equipe {
-      white-space: nowrap;
-      overflow: hidden;
-    }
-    .og-agenda-block:not([data-density='full']):not(:hover) .equipe ::ng-deep .nome {
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .og-agenda-block[data-density='row']:not(:hover),
-    .og-agenda-block[data-density='line']:not(:hover) {
-      padding-top: 3px;
-      padding-bottom: 3px;
-      gap: 2px;
-    }
-    .og-agenda-block[data-density='row']:not(:hover) .partida,
-    .og-agenda-block[data-density='line']:not(:hover) .partida {
-      flex-direction: row;
-      gap: 10px;
-      min-width: 0;
-    }
-    .og-agenda-block[data-density='row']:not(:hover) .equipe,
-    .og-agenda-block[data-density='line']:not(:hover) .equipe {
-      flex: 1 1 0;
-      min-width: 0;
-    }
-    .og-agenda-block[data-density='line']:not(:hover) {
-      flex-direction: row;
-      align-items: center;
-      gap: 8px;
-      padding-top: 0;
-      padding-bottom: 0;
-    }
-    .og-agenda-block[data-density='line']:not(:hover) .partida {
-      flex: 1 1 0;
-    }
-    /* Uma linha só: os rostos saem pra sobrar largura pros nomes. */
-    .og-agenda-block[data-density='line']:not(:hover) .equipe ::ng-deep .faces {
-      display: none;
     }
     .og-agenda-fila {
       flex: 1;
@@ -1746,13 +1704,30 @@ export class AgendamentoComponent {
     // Em jornada que não é a de hoje não há "agora" — a grade segue abrindo no começo.
     // A escala do eixo muda quando entra uma partida curta (ou a prévia do auto-agendamento):
     // a rolagem acompanha, pra hora que estava no topo da grade continuar no topo.
+    // Mede os cards a cada desenho, e também quando a coluna muda de largura ou a fonte
+    // termina de carregar — as duas coisas mudam a quebra de linha sem passar pelo Angular.
+    afterEveryRender({ read: () => this.measureCards() });
+    if (typeof ResizeObserver !== 'undefined') {
+      const resize = new ResizeObserver(() => this.measureCards());
+      const watched = effect(() => {
+        const scroller = this.agendaScroll()?.nativeElement;
+        resize.disconnect();
+        if (scroller) resize.observe(scroller);
+      });
+      destroyRef.onDestroy(() => {
+        watched.destroy();
+        resize.disconnect();
+      });
+    }
+    void document.fonts?.ready.then(() => this.measureCards());
+
     let scrolledToNowFor: string | null = null;
-    let lastAxis = { startMin: this.startMin(), tops: this.slotTopsPx() };
+    let lastAxis = { startMin: this.startMin(), tops: this.minuteTopsPx() };
     afterRenderEffect(() => {
       const scroller = this.agendaScroll()?.nativeElement;
       const tournamentId = this.ctx.tournament()?.id ?? null;
       const y = this.nowY();
-      const axis = { startMin: this.startMin(), tops: this.slotTopsPx() };
+      const axis = { startMin: this.startMin(), tops: this.minuteTopsPx() };
       const previous = lastAxis;
       lastAxis = axis;
       if (!scroller) return;
@@ -1929,26 +1904,37 @@ export class AgendamentoComponent {
     }),
   );
 
-  /** Altura de CADA slot de 30min. A escala é por trecho: só o slot por onde passa uma
-   *  partida curta amplia, até ela caber legível na altura real dela — o card nunca ganha
-   *  altura que a partida não teve, e a jornada não estica inteira por um jogo curto. */
-  private readonly slotHeightsPx = computed(() => {
-    const spans: AgendaSpan[] = [...this.placedOnDay()];
-    for (const list of Object.values(this.previewBlocks())) spans.push(...list);
-    return slotHeights(spans, this.startMin(), this.rows());
+  /** Altura de CADA minuto do eixo. A escala é por minuto: só amplia o trecho em que uma
+   *  partida curta está em quadra, até ela ter a altura do card inteiro — o card nunca
+   *  ganha altura que a partida não teve, nem encolhe o conteúdo pra caber. */
+  /** Altura que o conteúdo de cada card pede, medida depois de desenhar. */
+  private readonly cardHeights = signal<ReadonlyMap<string, number>>(new Map());
+
+  /** Só grava quando a medida muda — é o que impede o ciclo medir → redesenhar → medir. */
+  private measureCards(): void {
+    const scroller = this.agendaScroll()?.nativeElement;
+    if (!scroller) return;
+    const next = measureCardHeights(scroller);
+    if (!sameHeights(next, this.cardHeights())) this.cardHeights.set(next);
+  }
+
+  private readonly minuteTopsPx = computed(() => {
+    const measured = this.cardHeights();
+    const spans: AgendaSpan[] = this.placedOnDay().map((b) => ({ startMin: b.startMin, durMin: b.durMin, minPx: measured.get('m:' + b.match.id) }));
+    for (const list of Object.values(this.previewBlocks())) {
+      for (const p of list) spans.push({ startMin: p.startMin, durMin: p.durMin, minPx: measured.get('p:' + p.matchId) });
+    }
+    return minuteTops(minuteHeights(spans, this.startMin(), this.rows() * SLOT_MIN));
   });
 
-  /** Topo de cada slot; o último item é a altura total do eixo. */
-  private readonly slotTopsPx = computed(() => slotTops(this.slotHeightsPx()));
-
-  protected readonly gridHeight = computed(() => this.slotTopsPx()[this.rows()] ?? 0);
+  protected readonly gridHeight = computed(() => this.minToY(this.startMin() + this.rows() * SLOT_MIN));
 
   protected slotTop(index: number): number {
-    return this.slotTopsPx()[index] ?? 0;
+    return this.minToY(this.startMin() + index * SLOT_MIN);
   }
 
   protected slotHeight(index: number): number {
-    return this.slotHeightsPx()[index] ?? BASE_SLOT_PX;
+    return this.slotTop(index + 1) - this.slotTop(index);
   }
 
   /** No slot ampliado a meia hora fica longe demais da seguinte: entra a marca do quarto. */
@@ -1956,12 +1942,13 @@ export class AgendamentoComponent {
     return this.slotHeight(index) >= QUARTER_MARKS_FROM_PX;
   }
 
-  protected blockH(block: AgendaSpan): number {
-    return blockHeightPx(block, this.startMin(), this.slotTopsPx());
+  /** Onde o quarto de hora cai DENTRO do slot — a escala muda no meio dele. */
+  protected quarterOffset(index: number): number {
+    return this.minToY(this.startMin() + index * SLOT_MIN + SLOT_MIN / 2) - this.slotTop(index);
   }
 
-  protected density(block: AgendaSpan): AgendaDensity {
-    return blockDensity(this.blockH(block));
+  protected blockH(block: AgendaSpan): number {
+    return blockHeightPx(block, this.startMin(), this.minuteTopsPx());
   }
 
   protected readonly rows = computed(() => Math.max(1, Math.floor((this.gridEnd() - this.startMin()) / SLOT_MIN)));
@@ -2476,7 +2463,7 @@ export class AgendamentoComponent {
   }
 
   protected minToY(min: number): number {
-    return minuteToY(min, this.startMin(), this.slotTopsPx());
+    return minuteToY(min, this.startMin(), this.minuteTopsPx());
   }
 
   /** Contagem da jornada — `24:00` é o fim do dia, não meia-noite. Fica pro que é

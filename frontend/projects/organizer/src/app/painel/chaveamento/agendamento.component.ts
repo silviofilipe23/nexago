@@ -6,6 +6,7 @@ import {
   GRID_MAX_SPAN_MIN,
   formatHHMM,
   gridEndMin,
+  gridPlacement,
   matchBelongsToDay,
   minutesFromDayStart,
   parseHHMM,
@@ -68,6 +69,8 @@ interface AgendaBloco {
    *  apagado em vez de sumir: a partida ocupa a quadra de verdade, e um slot que
    *  PARECE livre e não está só rende "quadra ocupada" do servidor. */
   foreign: boolean;
+  /** Em andamento e sem horário agendado — tem início real, não tem fim previsto. */
+  openEnded: boolean;
 }
 
 /** Agendamento real — mesmos Cloud Functions do app (`scheduleMatch`/`unscheduleMatch`/
@@ -255,6 +258,7 @@ interface AgendaBloco {
                           class="og-agenda-block"
                           [class.confirmada]="isFinished(b.match)"
                           [class.pendente]="!isFinished(b.match)"
+                          [class.ao-vivo]="isLive(b.match)"
                           [class.locked]="isFinished(b.match) || autoOpen()"
                           [class.foreign]="b.foreign"
                           [class.related]="relatedIds().has(b.match.id)"
@@ -265,7 +269,16 @@ interface AgendaBloco {
                           [style.min-height.px]="(b.durMin / slotMin) * rowH - 3"
                           (click)="onBlockClick(b.match)"
                         >
-                          <div class="hora">{{ wall(b.startMin) }}–{{ wall(b.startMin + b.durMin) }}</div>
+                          <div class="hora">
+                            @if (b.openEnded) {
+                              desde {{ wall(b.startMin) }}
+                            } @else {
+                              {{ wall(b.startMin) }}–{{ wall(b.startMin + b.durMin) }}
+                            }
+                            @if (isLive(b.match)) {
+                              <span class="vivo">ao vivo</span>
+                            }
+                          </div>
                           <div class="partida" [title]="matchTitle(b.match)">
                             @for (side of sides(b.match); track $index) {
                               <og-agenda-team class="equipe" [faces]="side.faces" [label]="side.label" [pending]="side.pending" />
@@ -496,7 +509,7 @@ interface AgendaBloco {
               [scheduleLabel]="scheduleLabel(sel)"
               [related]="selectedRelated()"
               [busy]="busy()"
-              [courts]="courts()"
+              [courts]="isLive(sel) && sel.courtId ? [] : courts()"
               [courtId]="sel.courtId"
               (courtChange)="assignCourt(sel, $event)"
               (unschedule)="unschedule(sel)"
@@ -521,6 +534,9 @@ interface AgendaBloco {
                   }
                   @if (kocSlotsLabel(m); as slots) {
                     · {{ slots }}
+                  }
+                  @if (isLive(m)) {
+                    · <strong class="vivo">ao vivo, sem quadra</strong>
                   }
                   @if (m.scheduledAt) {
                     · agendada {{ matchDayLabel(m) }} às {{ timeLabel(m.scheduledAt) }}
@@ -893,6 +909,23 @@ interface AgendaBloco {
       border-color: rgba(244, 197, 67, 0.35);
       border-left-color: var(--nx-pending);
     }
+    .og-agenda-block.ao-vivo {
+      background: linear-gradient(rgba(255, 59, 48, 0.12), rgba(255, 59, 48, 0.12));
+      border-color: rgba(255, 59, 48, 0.4);
+      border-left-color: var(--nx-live);
+    }
+    .og-agenda-block .hora .vivo {
+      margin-left: 6px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--nx-live);
+      color: #fff;
+      font-family: var(--nx-font-ui);
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
     .og-agenda-block.selected {
       outline: 2px solid var(--nx-orange-500);
       outline-offset: 0;
@@ -1108,6 +1141,10 @@ interface AgendaBloco {
     }
     .og-agenda-fila-item .meta {
       line-height: 1.45;
+    }
+    .og-agenda-fila-item .meta .vivo {
+      color: var(--nx-live);
+      font-weight: 700;
     }
     .og-agenda-fila-item .meta .quadra {
       color: var(--nx-text);
@@ -1581,6 +1618,15 @@ export class AgendamentoComponent {
     mq.addEventListener('change', onNarrowChange);
     destroyRef.onDestroy(() => mq.removeEventListener('change', onNarrowChange));
 
+    // Grade ao vivo enquanto a tela está aberta: a partida que a mesa inicia (ou encerra)
+    // aparece aqui sozinha. Antes a tela só lia as partidas ao abrir e depois de uma ação
+    // dela mesma — o que acontecia na quadra só chegava com um recarregamento.
+    const liveTournamentId = computed(() => this.ctx.tournament()?.id ?? null);
+    effect((onCleanup) => {
+      const tid = liveTournamentId();
+      if (tid) onCleanup(this.ctx.watchMatchesLive(tid));
+    });
+
     // Elencos (nome + foto) das equipes das partidas — sob demanda, o que já veio não volta.
     effect(() => this.teamFaces.ensure(this.ctx.matches().flatMap(matchTeamIds)));
 
@@ -1620,24 +1666,38 @@ export class AgendamentoComponent {
   /** Jogos com quadra + horário na JORNADA selecionada — que não é o mesmo que o dia de
    *  calendário do horário: a grade cheia transborda a meia-noite e o jogo das 00:30
    *  continua sendo da jornada anterior (é assim que o servidor grava o `dayKey`, e é
-   *  nele que o reagendamento dinâmico se apoia). Entram os de TODAS as categorias, sempre:
+   *  nele que o reagendamento dinâmico se apoia). Partida que COMEÇOU sem horário (chamada
+   *  pra quadra direto, ou aberta pela mesa) entra pela hora real de início — ver
+   *  `gridPlacement`. Entram os de TODAS as categorias, sempre:
    *  eles ocupam quadra de verdade e o servidor conta com essa ocupação. Escondidos, o slot
    *  parecia livre e o clique só rendia "quadra ocupada"; o recorte apaga, não esconde. */
-  private readonly scheduledOnDay = computed(() =>
-    this.ctx.matches().filter((m) => m.courtId && m.scheduledAt && matchBelongsToDay(m, this.selectedDayKey())),
-  );
+  private readonly placedOnDay = computed(() => {
+    const opts = { dayKey: this.selectedDayKey(), dayStartMin: this.startMin(), fallbackDurMin: this.durationMin(), slotMin: SLOT_MIN };
+    const placed: AgendaBloco[] = [];
+    const inScope = this.inScopeIds();
+    const now = this.nowMin();
+    const latestNow = this.startMin() + GRID_MAX_SPAN_MIN;
+    for (const match of this.ctx.matches()) {
+      // Sem horário, a rodada KOTC em andamento dura o que a fase dela manda, não o padrão.
+      const placement = gridPlacement(match, match.scheduledAt ? opts : { ...opts, fallbackDurMin: this.slotMinutesOf(match) });
+      if (!placement) continue;
+      // Em andamento sem horário agendado: não há fim previsto pra prometer. O card diz
+      // "desde" e cresce com o relógio enquanto o jogo passa da duração padrão.
+      const openEnded = placement.unscheduled && this.isLive(match);
+      const elapsed = now - placement.startMin;
+      const durMin = openEnded && elapsed > placement.durMin && now < latestNow ? elapsed : placement.durMin;
+      placed.push({ match, startMin: placement.startMin, durMin, foreign: !inScope.has(match.id), openEnded });
+    }
+    return placed;
+  });
+
+  /** Tudo que está desenhado na grade da jornada — agendadas e as que começaram sem horário. */
+  private readonly scheduledOnDay = computed(() => this.placedOnDay().map((b) => b.match));
 
   protected readonly blocks = computed(() => {
     const byCourt: Record<string, AgendaBloco[]> = {};
-    const fallbackDur = this.durationMin();
-    const dayKey = this.selectedDayKey();
-    const inScope = this.inScopeIds();
-    for (const match of this.scheduledOnDay()) {
-      const startMin = minutesFromDayStart(match.scheduledAt!, dayKey);
-      const durMin = match.scheduleEndAt ? Math.max(SLOT_MIN, Math.round((match.scheduleEndAt.getTime() - match.scheduledAt!.getTime()) / 60000)) : fallbackDur;
-      const list = byCourt[match.courtId] ?? [];
-      list.push({ match, startMin, durMin, foreign: !inScope.has(match.id) });
-      byCourt[match.courtId] = list;
+    for (const block of this.placedOnDay()) {
+      byCourt[block.match.courtId] = [...(byCourt[block.match.courtId] ?? []), block];
     }
     return byCourt;
   });
@@ -2079,6 +2139,11 @@ export class AgendamentoComponent {
       .filter((m) => ids.has(m.id))
       .sort((a, b) => a.matchNumber - b.matchNumber);
   });
+
+  /** Em andamento agora (mesa aberta, chamada pra quadra ou primeiro ponto lançado). */
+  protected isLive(match: TournamentMatch): boolean {
+    return match.status === 'in_progress' && !this.isFinished(match);
+  }
 
   /** Partida encerrada (placar ou status) — sem reagendar/remover horário. */
   protected isFinished(match: TournamentMatch): boolean {

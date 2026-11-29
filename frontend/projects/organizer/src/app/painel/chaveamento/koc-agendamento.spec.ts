@@ -96,6 +96,8 @@ class CtxStub {
   readonly matches = signal<TournamentMatch[]>(KOC_MATCHES);
   readonly matchesFiltered = signal<TournamentMatch[]>(KOC_MATCHES);
   reloadMatches = jasmine.createSpy('reloadMatches').and.resolveTo(undefined);
+  readonly stopWatching = jasmine.createSpy('stopWatching');
+  watchMatchesLive = jasmine.createSpy('watchMatchesLive').and.returnValue(this.stopWatching);
 }
 
 describe('AgendamentoComponent — torneio King of the Court', () => {

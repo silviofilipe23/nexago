@@ -474,11 +474,18 @@ test("courtOnlyAssignment recusa partida com horário, em andamento ou encerrada
   const courts = [{id: "Q1", name: "Quadra 1"}];
   for (const match of [
     {status: "scheduled", scheduleTime: new Date()},
-    {status: "in_progress"},
-    {status: "scheduled", queueStatus: "on_court"},
+    {status: "in_progress", courtId: "Q2"},
+    {status: "scheduled", queueStatus: "on_court", courtId: "Q2"},
     {status: "completed"},
     {status: "canceled"},
   ]) {
     assert.ok("error" in courtOnlyAssignment(match, courts, "Q1"), JSON.stringify(match));
   }
+});
+
+test("courtOnlyAssignment deixa dizer a quadra da partida em andamento que nasceu sem quadra", () => {
+  assert.deepEqual(
+    courtOnlyAssignment({status: "in_progress"}, [{id: "Q1", name: "Quadra 1"}], "Q1"),
+    {courtId: "Q1", courtName: "Quadra 1"},
+  );
 });

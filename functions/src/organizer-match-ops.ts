@@ -530,14 +530,25 @@ export const rescheduleMatch = scheduleMatch;
  * isso passa pelo `scheduleMatch`, que confere a ocupação da quadra no horário.
  */
 export function courtOnlyAssignment(
-  match: {scheduleTime?: unknown; status?: unknown; queueStatus?: unknown},
+  match: {
+    scheduleTime?: unknown;
+    status?: unknown;
+    queueStatus?: unknown;
+    courtId?: unknown;
+  },
   courts: ReadonlyArray<{id?: unknown; name?: unknown}> | undefined,
   requestedCourtId: unknown,
 ): {error: string} | {courtId: string; courtName: string} | {clear: true} {
   if (isMatchCompleted(match.status) || isMatchCanceled(match.status)) {
     return {error: "Partida encerrada ou cancelada não muda de quadra"};
   }
-  if (isMatchInProgress(match.status) || match.queueStatus === "on_court") {
+  // Em andamento só dá pra DIZER onde ela está — a partida aberta pela mesa
+  // sem check-in nasce sem quadra e some da grade e do telão. Trocar ou tirar a
+  // quadra de quem já está jogando, não.
+  const currentCourtId =
+    typeof match.courtId === "string" ? match.courtId.trim() : "";
+  const live = isMatchInProgress(match.status) || match.queueStatus === "on_court";
+  if (live && currentCourtId) {
     return {error: "Partida em andamento não muda de quadra por aqui"};
   }
   if (match.scheduleTime != null) {

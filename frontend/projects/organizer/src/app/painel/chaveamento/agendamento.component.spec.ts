@@ -115,6 +115,8 @@ class CtxStub {
   readonly matches = signal<TournamentMatch[]>([matchFixture()]);
   readonly matchesFiltered = signal<TournamentMatch[]>([matchFixture()]);
   reloadMatches = jasmine.createSpy('reloadMatches').and.resolveTo(undefined);
+  readonly stopWatching = jasmine.createSpy('stopWatching');
+  watchMatchesLive = jasmine.createSpy('watchMatchesLive').and.returnValue(this.stopWatching);
 }
 
 /** Elencos sem Firestore: o serviço real busca `teams`/`public_profiles` de verdade. */
@@ -647,6 +649,45 @@ describe('AgendamentoComponent — painel de auto-agendamento', () => {
       const rows = host().querySelectorAll<HTMLElement>('.og-agenda-hour-row');
       expect(Math.abs(parseFloat(block.style.top) - parseFloat(rows[1]!.style.top))).toBeLessThanOrEqual(1);
       expect(texts('.og-agenda-half-label')).toContain('08:30');
+    });
+
+    describe('partida iniciada sem horário agendado', () => {
+      const started = (overrides: Partial<TournamentMatch> = {}) =>
+        matchFixture({ courtId: 'Q2', court: 'Quadra 2', status: 'in_progress', matchStartedAt: at('08:37'), ...overrides });
+
+      it('aparece na grade na quadra e na hora em que começou, marcada ao vivo, e sai da fila', () => {
+        ctx.matches.set([started()]);
+        fixture.detectChanges();
+
+        const block = host().querySelector<HTMLElement>('.og-agenda-block')!;
+        expect(block).not.toBeNull();
+        expect(block.classList).toContain('ao-vivo');
+        expect(block.querySelector('.hora')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('desde 08:37 ao vivo');
+        expect(host().querySelectorAll('.og-agenda-column')[1]!.contains(block)).toBeTrue();
+        expect(host().querySelectorAll('.og-agenda-fila-item').length).toBe(0);
+      });
+
+      it('continua na grade depois de encerrada, pelo tempo que durou', () => {
+        ctx.matches.set([started({ status: 'completed', score: '21-15', matchEndedAt: at('09:25') })]);
+        fixture.detectChanges();
+
+        const block = host().querySelector<HTMLElement>('.og-agenda-block.confirmada')!;
+        expect(block.querySelector('.hora')!.textContent!.trim()).toBe('08:37–09:25');
+      });
+
+      it('sem quadra não tem coluna: fica na fila avisando que está ao vivo', () => {
+        ctx.matches.set([started({ courtId: '', court: null })]);
+        fixture.detectChanges();
+
+        expect(host().querySelectorAll('.og-agenda-block').length).toBe(0);
+        expect(host().querySelector('.og-agenda-fila-item .meta .vivo')!.textContent).toContain('ao vivo, sem quadra');
+      });
+
+      it('escuta as partidas do torneio enquanto a tela está aberta e solta ao sair', () => {
+        expect(ctx.watchMatchesLive).toHaveBeenCalledOnceWith('t1');
+        fixture.destroy();
+        expect(ctx.stopWatching).toHaveBeenCalled();
+      });
     });
 
     describe('quadra sem horário', () => {

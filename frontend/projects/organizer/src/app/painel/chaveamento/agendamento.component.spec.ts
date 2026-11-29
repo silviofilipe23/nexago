@@ -704,15 +704,32 @@ describe('AgendamentoComponent — painel de auto-agendamento', () => {
         expect(texts('og-agenda-match-detail .quadras .og-chip')).toEqual(['Quadra 1', 'Quadra 2']);
       });
 
-      it('partida AGENDADA em andamento também fica vermelha, no horário dela', () => {
+      it('partida AGENDADA em andamento também fica vermelha, na hora em que começou de fato', () => {
         ctx.matches.set([
-          started({ courtId: 'Q1', court: 'Quadra 1', dayKey: DAY, scheduledAt: at('08:30'), scheduleEndAt: at('09:00'), score: '6-4' }),
+          started({ courtId: 'Q1', court: 'Quadra 1', dayKey: DAY, scheduledAt: at('08:00'), scheduleEndAt: at('08:30'), score: '6-4' }),
         ]);
         fixture.detectChanges();
 
         const block = host().querySelector<HTMLElement>('.og-agenda-block')!;
         expect(block.classList).toContain('ao-vivo');
-        expect(block.querySelector('.hora')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('08:30–09:00 ao vivo');
+        expect(block.querySelector('.hora')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('desde 08:37 ao vivo');
+        expect(block.querySelector('.meta')!.textContent).toContain('previsto 08:00');
+      });
+
+      it('jogo curto mostra o fim real e não passa do início do próximo na mesma quadra', () => {
+        const sec = (hms: string) => new Date(`${DAY}T${hms}-03:00`);
+        ctx.matches.set([
+          started({ id: 'a', status: 'completed', score: '21-9', matchStartedAt: sec('08:51:09'), matchEndedAt: sec('09:02:37') }),
+          started({ id: 'b', matchNumber: 2, matchStartedAt: sec('09:04:54') }),
+        ]);
+        fixture.detectChanges();
+
+        const [first, second] = Array.from(host().querySelectorAll<HTMLElement>('.og-agenda-block'));
+        expect(first!.querySelector('.hora')!.textContent!.trim()).toBe('08:51–09:02');
+        expect(second!.querySelector('.hora')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('desde 09:04 ao vivo');
+        // O card curto ganha altura pra caber o texto, mas para antes do card seguinte.
+        const bottom = parseFloat(first!.style.top) + parseFloat(first!.style.height);
+        expect(bottom).toBeLessThanOrEqual(parseFloat(second!.style.top));
       });
 
       it('resultado em doc antigo sem status de andamento continua contando como encerrada', () => {

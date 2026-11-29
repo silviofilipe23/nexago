@@ -7,6 +7,7 @@ import {
   formatHHMM,
   gridEndMin,
   gridPlacement,
+  visualDurations,
   matchBelongsToDay,
   minutesFromDayStart,
   parseHHMM,
@@ -72,9 +73,17 @@ interface AgendaBloco {
    *  apagado em vez de sumir: a partida ocupa a quadra de verdade, e um slot que
    *  PARECE livre e não está só rende "quadra ocupada" do servidor. */
   foreign: boolean;
-  /** Em andamento e sem horário agendado — tem início real, não tem fim previsto. */
+  /** Em andamento — tem início real, não tem fim pra prometer. */
   openEnded: boolean;
+  /** Minuto que o card ESCREVE como fim. `durMin` é só a altura desenhada (partida curta
+   *  ganha altura mínima); o horário não pode herdar esse piso. */
+  endMin: number;
+  /** Início que estava agendado, quando a partida começou em outra hora; senão nulo. */
+  plannedStartMin: number | null;
 }
+
+/** Diferença, em minutos, a partir da qual vale dizer que a partida saiu do previsto. */
+const PLANNED_DRIFT_MIN = 5;
 
 /** Agendamento real — mesmos Cloud Functions do app (`scheduleMatch`/`unscheduleMatch`/
  *  `autoScheduleTournamentDay`, ver `organizer_match_schedule_service.dart`): colunas são as
@@ -276,7 +285,7 @@ interface AgendaBloco {
                             @if (b.openEnded) {
                               desde {{ wall(b.startMin) }}
                             } @else {
-                              {{ wall(b.startMin) }}–{{ wall(b.startMin + b.durMin) }}
+                              {{ wall(b.startMin) }}–{{ wall(b.endMin) }}
                             }
                             @if (isLive(b.match)) {
                               <span class="vivo">ao vivo</span>
@@ -299,6 +308,9 @@ interface AgendaBloco {
                             }
                             @if (b.match.score; as score) {
                               <span>· {{ score }}</span>
+                            }
+                            @if (b.plannedStartMin !== null) {
+                              <span>· previsto {{ wall(b.plannedStartMin) }}</span>
                             }
                           </div>
                         </div>
@@ -1699,12 +1711,21 @@ export class AgendamentoComponent {
       // Sem horário, a rodada KOTC em andamento dura o que a fase dela manda, não o padrão.
       const placement = gridPlacement(match, match.scheduledAt ? opts : { ...opts, fallbackDurMin: this.slotMinutesOf(match) });
       if (!placement) continue;
-      // Em andamento sem horário agendado: não há fim previsto pra prometer. O card diz
-      // "desde" e cresce com o relógio enquanto o jogo passa da duração padrão.
-      const openEnded = placement.unscheduled && this.isLive(match);
+      // Em andamento: não há fim pra prometer. O card diz "desde" e cresce com o relógio
+      // enquanto o jogo passa da duração prevista.
+      const openEnded = placement.actual && this.isLive(match);
       const elapsed = now - placement.startMin;
       const durMin = openEnded && elapsed > placement.durMin && now < latestNow ? elapsed : placement.durMin;
-      placed.push({ match, startMin: placement.startMin, durMin, foreign: !inScope.has(match.id), openEnded });
+      const drifted = placement.plannedStartMin != null && Math.abs(placement.plannedStartMin - placement.startMin) >= PLANNED_DRIFT_MIN;
+      placed.push({
+        match,
+        startMin: placement.startMin,
+        durMin,
+        endMin: placement.startMin + durMin,
+        foreign: !inScope.has(match.id),
+        openEnded,
+        plannedStartMin: drifted ? placement.plannedStartMin : null,
+      });
     }
     return placed;
   });
@@ -1716,6 +1737,11 @@ export class AgendamentoComponent {
     const byCourt: Record<string, AgendaBloco[]> = {};
     for (const block of this.placedOnDay()) {
       byCourt[block.match.courtId] = [...(byCourt[block.match.courtId] ?? []), block];
+    }
+    // Altura mínima do card é decidida por quadra: cabe o texto, sem cobrir o jogo seguinte.
+    for (const [courtId, list] of Object.entries(byCourt)) {
+      const heights = visualDurations(list);
+      byCourt[courtId] = list.map((block, i) => ({ ...block, durMin: heights[i]! }));
     }
     return byCourt;
   });

@@ -731,6 +731,54 @@ describe('AgendamentoComponent — painel de auto-agendamento', () => {
       });
     });
 
+    describe('rolagem inicial', () => {
+      const scroller = () => host().querySelector<HTMLElement>('.og-agenda-scroll')!;
+
+      /** Torneio de HOJE com a jornada cobrindo o dia inteiro: o "agora" sempre cai na grade. */
+      function openToday(id: string): void {
+        const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+        ctx.tournament.set(
+          tournamentFixture({
+            id,
+            startAt: new Date(`${today}T00:00:00-03:00`),
+            endAt: new Date(`${today}T23:59:00-03:00`),
+            matchOps: { dayStart: '00:00', dayEnd: '24:00', defaultMatchDurationMin: 30, minRestBetweenMatchesMin: 30, dynamicRescheduleEnabled: false },
+          }),
+        );
+        fixture.detectChanges();
+      }
+
+      beforeEach(() => {
+        // Altura fixa: sem ela a grade inteira cabe e não há o que rolar.
+        scroller().style.cssText = 'flex:none;height:200px;overflow-y:auto';
+      });
+
+      it('em jornada que não é a de hoje abre no começo', async () => {
+        await fixture.whenStable();
+        expect(host().querySelector('.og-agenda-now')).toBeNull();
+        expect(scroller().scrollTop).toBe(0);
+      });
+
+      it('na jornada de hoje abre já na hora atual, com uma faixa de respiro acima', async () => {
+        openToday('hoje');
+        await fixture.whenStable();
+
+        const nowY = parseFloat(host().querySelector<HTMLElement>('.og-agenda-now')!.style.top);
+        expect(scroller().scrollTop).toBeCloseTo(Math.max(0, nowY - 112), 0);
+      });
+
+      it('depois de aberta, a rolagem é do organizador — nada a puxa de volta', async () => {
+        openToday('hoje');
+        await fixture.whenStable();
+
+        scroller().scrollTop = 0;
+        ctx.matches.set([matchFixture(), matchFixture({ id: 'm2', matchNumber: 2 })]);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(scroller().scrollTop).toBe(0);
+      });
+    });
+
     describe('quadra sem horário', () => {
       function selectFirst(): void {
         host().querySelector<HTMLButtonElement>('.og-agenda-fila-item')!.click();

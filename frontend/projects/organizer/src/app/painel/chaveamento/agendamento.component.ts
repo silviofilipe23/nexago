@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { KOC_CHANGEOVER_MIN } from '../data/koc';
 import type { TournamentMatch } from '../data/matches-repository';
@@ -55,6 +55,9 @@ const SLOT_MIN = 30;
 const COMPACT_QUERY = '(max-width: 1023.98px)';
 /** De quanto em quanto tempo a linha do "agora" anda na grade. */
 const NOW_TICK_MS = 60_000;
+/** Quanto de grade fica à vista ACIMA da linha do "agora" quando a tela abre — o jogo que
+ *  começou há pouco continua aparecendo. */
+const NOW_SCROLL_LEAD_PX = ROW_H;
 
 interface CategoryInfo {
   name: string;
@@ -218,7 +221,7 @@ interface AgendaBloco {
                 }
               </div>
             }
-            <div class="og-agenda-scroll">
+            <div #agendaScroll class="og-agenda-scroll">
               <div class="og-agenda-grid" [style.height.px]="rows() * rowH + 10">
                 @for (i of rowIndexes(); track i) {
                   <div class="og-agenda-hour-row" [style.top.px]="i * rowH">
@@ -1369,6 +1372,7 @@ interface AgendaBloco {
 })
 export class AgendamentoComponent {
   protected readonly ctx = inject(ChaveamentoContextService);
+  private readonly agendaScroll = viewChild<ElementRef<HTMLElement>>('agendaScroll');
   private readonly teamFaces = inject(TeamFacesService);
 
   protected readonly rowH = ROW_H;
@@ -1637,6 +1641,19 @@ export class AgendamentoComponent {
     destroyRef.onDestroy(() => clearInterval(nowTimer));
 
     // Ao trocar de torneio, aponta pro dia de hoje se estiver dentro do evento, senão pro 1º dia.
+    // Abre a grade já na hora atual. Uma vez por torneio aberto: depois disso a rolagem é
+    // do organizador, e o relógio andando (ou a partida chegando ao vivo) não a puxa de volta.
+    // Em jornada que não é a de hoje não há "agora" — a grade segue abrindo no começo.
+    let scrolledToNowFor: string | null = null;
+    afterRenderEffect(() => {
+      const scroller = this.agendaScroll()?.nativeElement;
+      const tournamentId = this.ctx.tournament()?.id ?? null;
+      const y = this.nowY();
+      if (!scroller || !tournamentId || y == null || scrolledToNowFor === tournamentId) return;
+      scrolledToNowFor = tournamentId;
+      scroller.scrollTop = Math.max(0, y - NOW_SCROLL_LEAD_PX);
+    });
+
     let lastTournamentId: string | null = null;
     effect(() => {
       const t = this.ctx.tournament();

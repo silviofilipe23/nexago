@@ -185,14 +185,22 @@ export function previewBlocksByCourt(
  *  é da madrugada da jornada anterior. */
 const EARLY_START_TOLERANCE_MIN = 240;
 
-/** Onde a partida entra na grade de UMA jornada: o intervalo em minutos contados da
- *  meia-noite SP de `dayKey`, ou nulo quando ela não é dessa jornada (ou não tem quadra).
+/** Onde a partida entra na grade de UMA jornada, em minutos contados da meia-noite SP
+ *  de `dayKey` — ou nulo quando ela não é dessa jornada (ou não tem quadra).
  *
- *  Com horário agendado, vale o agendamento. SEM horário mas já iniciada — partida
- *  chamada pra quadra direto no check-in ou aberta pela mesa — vale a hora em que ela
- *  começou de verdade: ela está ocupando a quadra e a grade tem de mostrar, sem ninguém
- *  precisar agendar retroativamente. Sem `dayKey` gravado (ele nasce com o horário), o
- *  dia sai do próprio início, com a madrugada contando pra jornada anterior. */
+ *  A grade é PLANO pro que ainda não começou e FATO pro que já começou:
+ *  - não iniciada: o horário agendado;
+ *  - iniciada (com ou sem horário agendado): a hora em que foi pra quadra de verdade e,
+ *    encerrada, a hora em que acabou. Misturar o previsto de uma partida com o real da
+ *    vizinha é o que faz um jogo "começar antes de o anterior terminar".
+ *
+ *  `durMin` é a duração REAL (ou a prevista, enquanto não acaba) — sem piso nenhum: quem
+ *  desenha decide a altura mínima do card, mas o horário escrito nele sai daqui. Os
+ *  instantes são TRUNCADOS no minuto, como um relógio (10:04:54 é 10:04): truncar preserva
+ *  a ordem, arredondar não — 10:02:37 e 10:04:54 nunca viram um fim depois do início.
+ *
+ *  Sem `dayKey` gravado (ele nasce com o horário agendado), a jornada sai do próprio
+ *  início, com a madrugada contando pra jornada anterior. */
 export function gridPlacement(
   match: {
     courtId: string;
@@ -203,29 +211,54 @@ export function gridPlacement(
     matchEndedAt: Date | null;
   },
   opts: { dayKey: string; dayStartMin: number; fallbackDurMin: number; slotMin: number },
-): { startMin: number; durMin: number; unscheduled: boolean } | null {
+): { startMin: number; durMin: number; actual: boolean; plannedStartMin: number | null } | null {
   if (!match.courtId) return null;
+  const midnight = spWallToDate(opts.dayKey, 0).getTime();
+  const minuteOf = (date: Date) => Math.floor((date.getTime() - midnight) / 60000);
+
   const windowStart = Math.max(0, opts.dayStartMin - EARLY_START_TOLERANCE_MIN);
-  const startedMin = match.matchStartedAt ? minutesFromDayStart(match.matchStartedAt, opts.dayKey) : null;
+  const startedMin = match.matchStartedAt ? minuteOf(match.matchStartedAt) : null;
   const startedHere = startedMin != null && startedMin >= windowStart && startedMin < windowStart + 1440;
-  if (match.scheduledAt) {
-    const scheduledHere = matchBelongsToDay(match, opts.dayKey);
-    // Agendada pra uma jornada e jogada em OUTRA (adiada sem reagendar): vale onde ela
-    // foi de fato pra quadra — é lá que a partida em andamento tem de aparecer.
-    const playedElsewhere = startedMin != null && !startedHere;
-    if (scheduledHere && !playedElsewhere) {
-      const durMin = match.scheduleEndAt
-        ? Math.max(opts.slotMin, Math.round((match.scheduleEndAt.getTime() - match.scheduledAt.getTime()) / 60000))
-        : opts.fallbackDurMin;
-      return { startMin: minutesFromDayStart(match.scheduledAt, opts.dayKey), durMin, unscheduled: false };
-    }
-    if (scheduledHere || !startedHere) return null;
+  const scheduledHere = match.scheduledAt != null && matchBelongsToDay(match, opts.dayKey);
+  const plannedDurMin =
+    match.scheduledAt && match.scheduleEndAt
+      ? Math.max(opts.slotMin, Math.round((match.scheduleEndAt.getTime() - match.scheduledAt.getTime()) / 60000))
+      : opts.fallbackDurMin;
+
+  if (startedMin == null) {
+    // Ainda não começou (ou foi encerrada só com o placar lançado): vale o plano.
+    if (!match.scheduledAt || !scheduledHere) return null;
+    return { startMin: minuteOf(match.scheduledAt), durMin: plannedDurMin, actual: false, plannedStartMin: null };
   }
-  if (!match.matchStartedAt || startedMin == null || !startedHere) return null;
-  // Encerrada: ocupa o que durou de fato. Em andamento: o previsto, até acabar.
-  const durMin = match.matchEndedAt
-    ? Math.max(opts.slotMin / 2, Math.round((match.matchEndedAt.getTime() - match.matchStartedAt.getTime()) / 60000))
-    : opts.fallbackDurMin;
-  // Começou antes de a jornada abrir: encosta no topo do eixo em vez de sair dele.
-  return { startMin: Math.max(startedMin, opts.dayStartMin), durMin, unscheduled: true };
+  // Agendada pra uma jornada e jogada em OUTRA (adiada sem reagendar): vale onde ela foi
+  // de fato pra quadra.
+  if (!startedHere) return null;
+
+  const durMin = match.matchEndedAt ? Math.max(1, minuteOf(match.matchEndedAt) - startedMin) : plannedDurMin;
+  return {
+    // Começou antes de a jornada abrir: encosta no topo do eixo em vez de sair dele.
+    startMin: Math.max(startedMin, opts.dayStartMin),
+    durMin,
+    actual: true,
+    plannedStartMin: scheduledHere && match.scheduledAt ? minuteOf(match.scheduledAt) : null,
+  };
+}
+
+/** Altura mínima de um card na grade, em minutos — abaixo disso não cabe nem o horário e
+ *  um nome. É só DESENHO: o horário escrito no card vem de `gridPlacement`. */
+export const MIN_BLOCK_VISUAL_MIN = 15;
+
+/** Quanto o card ocupa na coluna. Partida curta ganha a altura mínima, mas nunca invade o
+ *  jogo seguinte da mesma quadra: o card encolhe até o real antes de se sobrepor. */
+export function visualDurations(blocks: readonly { startMin: number; durMin: number }[]): number[] {
+  const order = blocks.map((_, i) => i).sort((a, b) => blocks[a]!.startMin - blocks[b]!.startMin);
+  const out = blocks.map((b) => b.durMin);
+  order.forEach((index, position) => {
+    const block = blocks[index]!;
+    if (block.durMin >= MIN_BLOCK_VISUAL_MIN) return;
+    const next = order[position + 1];
+    const room = next == null ? MIN_BLOCK_VISUAL_MIN : blocks[next]!.startMin - block.startMin;
+    out[index] = Math.max(block.durMin, Math.min(MIN_BLOCK_VISUAL_MIN, room));
+  });
+  return out;
 }

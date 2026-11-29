@@ -7,6 +7,7 @@ import {
   compareByMatchNumber,
   isMatchAutoSchedulable,
   isMatchEligibleForAutoSchedule,
+  courtOnlyAssignment,
   scheduleCourtFields,
   scorerMayAssignCourt,
   selectAutoScheduleCourts,
@@ -448,4 +449,43 @@ test("scorerMayAssignCourt: agenda já montada continua só do gestor", () => {
 test("scorerMayAssignCourt: partida encerrada ou cancelada não ganha quadra", () => {
   assert.equal(scorerMayAssignCourt({status: "Completed"}), false);
   assert.equal(scorerMayAssignCourt({status: "Canceled"}), false);
+});
+
+test("courtOnlyAssignment define a quadra de partida sem horário, com o nome", () => {
+  assert.deepEqual(
+    courtOnlyAssignment({status: "scheduled"}, [{id: "Q1", name: "Quadra 1"}], " Q1 "),
+    {courtId: "Q1", courtName: "Quadra 1"},
+  );
+});
+
+test("courtOnlyAssignment com quadra vazia tira a quadra", () => {
+  assert.deepEqual(
+    courtOnlyAssignment({status: "scheduled"}, [{id: "Q1", name: "Quadra 1"}], ""),
+    {clear: true},
+  );
+});
+
+test("courtOnlyAssignment recusa quadra que não é do torneio", () => {
+  const result = courtOnlyAssignment({status: "scheduled"}, [{id: "Q1", name: "Quadra 1"}], "Q9");
+  assert.ok("error" in result);
+});
+
+test("courtOnlyAssignment recusa partida com horário, em andamento ou encerrada", () => {
+  const courts = [{id: "Q1", name: "Quadra 1"}];
+  for (const match of [
+    {status: "scheduled", scheduleTime: new Date()},
+    {status: "in_progress", courtId: "Q2"},
+    {status: "scheduled", queueStatus: "on_court", courtId: "Q2"},
+    {status: "completed"},
+    {status: "canceled"},
+  ]) {
+    assert.ok("error" in courtOnlyAssignment(match, courts, "Q1"), JSON.stringify(match));
+  }
+});
+
+test("courtOnlyAssignment deixa dizer a quadra da partida em andamento que nasceu sem quadra", () => {
+  assert.deepEqual(
+    courtOnlyAssignment({status: "in_progress"}, [{id: "Q1", name: "Quadra 1"}], "Q1"),
+    {courtId: "Q1", courtName: "Quadra 1"},
+  );
 });

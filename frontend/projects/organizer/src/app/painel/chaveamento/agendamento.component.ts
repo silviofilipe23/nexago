@@ -1,12 +1,12 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterRenderEffect, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { KOC_CHANGEOVER_MIN } from '../data/koc';
-import { truncateName } from '../data/mock-data';
 import type { TournamentMatch } from '../data/matches-repository';
 import {
   GRID_MAX_SPAN_MIN,
   formatHHMM,
   gridEndMin,
+  gridPlacement,
   matchBelongsToDay,
   minutesFromDayStart,
   parseHHMM,
@@ -21,6 +21,7 @@ import type { AutoScheduleSkip, AutoScheduleSlot } from '../data/organizer-ops.s
 import {
   autoScheduleTournamentDay,
   dayKeyFromDate,
+  assignMatchCourt,
   scheduleMatch,
   unscheduleMatch,
   updateMatchOpsSettings,
@@ -31,21 +32,48 @@ import { OgIconComponent } from '../ui/icon.component';
 import { OgPageHeaderComponent } from '../ui/page-header.component';
 import { NxProcessingOverlayComponent } from '../../shared/loading/nx-processing-overlay.component';
 import { NxSpinnerComponent } from '../../shared/loading/nx-spinner.component';
+import {
+  categoryTone,
+  isReadyToSchedule,
+  matchPassesFilters,
+  matchTeamIds,
+  relatedMatches,
+  roundOptions,
+  type AgendaFilters,
+} from './agenda-filters';
+import { OgAgendaFilterBarComponent, type AgendaCategoryOption } from './agenda-filter-bar.component';
+import { OgAgendaMatchDetailComponent, type AgendaRelatedView, type AgendaSide } from './agenda-match-detail.component';
+import { OgAgendaTeamComponent } from './agenda-team.component';
+import { facesForTeam } from './bracket-faces';
 import { ChaveamentoContextService } from './chaveamento-context.service';
+import { TeamFacesService } from './team-faces.service';
 
-const ROW_H = 100; // px por slot de 30min — cards mais altos pra caber confronto + meta
+const ROW_H = 112; // px por slot de 30min — cabe as duas equipes (rosto + nome em até 2 linhas) e a meta
 const SLOT_MIN = 30;
 /** Mesma largura em que o shell troca a sidebar pela gaveta — abaixo dela o
  *  layout de duas colunas desta tela também empilha. */
 const COMPACT_QUERY = '(max-width: 1023.98px)';
+/** De quanto em quanto tempo a linha do "agora" anda na grade. */
+const NOW_TICK_MS = 60_000;
+/** Quanto de grade fica à vista ACIMA da linha do "agora" quando a tela abre — o jogo que
+ *  começou há pouco continua aparecendo. */
+const NOW_SCROLL_LEAD_PX = ROW_H;
+
+interface CategoryInfo {
+  name: string;
+  tone: string;
+}
 
 interface AgendaBloco {
   match: TournamentMatch;
   startMin: number;
   durMin: number;
-  /** Fora da categoria selecionada — só aparece (apagado) com o painel de
-   *  auto-agendamento aberto, porque essas partidas ocupam quadra de verdade. */
+  /** Fora do recorte atual (categoria, fase, busca, equipe em foco). Aparece
+   *  apagado em vez de sumir: a partida ocupa a quadra de verdade, e um slot que
+   *  PARECE livre e não está só rende "quadra ocupada" do servidor. */
   foreign: boolean;
+  /** Em andamento e sem horário agendado — tem início real, não tem fim previsto. */
+  openEnded: boolean;
 }
 
 /** Agendamento real — mesmos Cloud Functions do app (`scheduleMatch`/`unscheduleMatch`/
@@ -59,7 +87,19 @@ interface AgendaBloco {
 @Component({
   selector: 'og-agendamento',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, OgPageHeaderComponent, OgCardComponent, OgIconComponent, OgConfirmDialogComponent, NxProcessingOverlayComponent, NxSpinnerComponent],
+  imports: [
+    RouterLink,
+    OgPageHeaderComponent,
+    OgCardComponent,
+    OgIconComponent,
+    OgConfirmDialogComponent,
+    NxProcessingOverlayComponent,
+    NxSpinnerComponent,
+    OgAgendaFilterBarComponent,
+    OgAgendaMatchDetailComponent,
+    OgAgendaTeamComponent,
+  ],
+  providers: [TeamFacesService],
   host: { '(document:keydown.escape)': 'onEscape()' },
   template: `
     <og-page-header title="Agendamento de jogos" [subtitle]="headerSubtitle()">
@@ -82,7 +122,12 @@ interface AgendaBloco {
         <div class="og-filter-bar">
           @if (dayKeys().length > 1) {
             @for (d of dayKeys(); track d) {
-              <button type="button" class="og-chip" [class.active]="selectedDayKey() === d" (click)="selectDay(d)">{{ dayLabel(d) }}</button>
+              <button type="button" class="og-chip og-agenda-day" [class.active]="selectedDayKey() === d" (click)="selectDay(d)">
+                {{ dayLabel(d) }}
+                @if (dayCount(d); as n) {
+                  <span class="conta" [attr.aria-label]="n + ' partidas agendadas'">{{ n }}</span>
+                }
+              </button>
             }
           } @else {
             <span class="og-agenda-day-static">{{ dayLabel(dayKeys()[0]!) }}</span>
@@ -132,20 +177,58 @@ interface AgendaBloco {
           }
         </div>
       } @else {
+        <og-agenda-filter-bar
+          [categories]="categoryOptions()"
+          [categoryId]="activeCategoryId()"
+          [rounds]="rounds()"
+          [round]="roundFilter()"
+          [query]="query()"
+          [teamLabel]="focusTeamLabel()"
+          [active]="hasExtraFilters()"
+          [summary]="progressSummary()"
+          (categoryChange)="setCategory($event)"
+          (roundChange)="roundFilter.set($event)"
+          (queryChange)="query.set($event)"
+          (teamCleared)="teamFilter.set(null)"
+          (cleared)="clearFilters()"
+        />
         <div class="og-agenda-layout" [class.with-minibar]="autoMinibar()">
         <og-card style="min-height:0;overflow:hidden">
-          <div class="og-agenda">
+          <div class="og-agenda" [style.--og-agenda-courts]="courts().length">
             <div class="og-agenda-cols">
               @for (c of courts(); track c.id) {
                 <div class="og-agenda-col-label" [class.off]="autoOpen() && !isCourtSelected(c.id)">{{ c.name }}</div>
               }
             </div>
-            <div class="og-agenda-scroll">
+            @if (hasCourtOnly()) {
+              <div class="og-agenda-tray" aria-label="Partidas com quadra definida e sem horário">
+                @for (c of courts(); track c.id) {
+                  <div class="og-agenda-tray-col">
+                    @for (m of courtOnly()[c.id]; track m.id) {
+                      <button
+                        type="button"
+                        class="og-agenda-tray-item"
+                        [class.selected]="selectedMatchId() === m.id"
+                        [disabled]="autoOpen() || bulkMode()"
+                        [title]="matchTitle(m) + ' — sem horário'"
+                        (click)="toggleSelectQueue(m.id)"
+                      >
+                        <span class="num">#{{ m.matchNumber || '—' }}</span>
+                        <span class="nome">{{ matchLabel(m) }}</span>
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+            }
+            <div #agendaScroll class="og-agenda-scroll">
               <div class="og-agenda-grid" [style.height.px]="rows() * rowH + 10">
                 @for (i of rowIndexes(); track i) {
                   <div class="og-agenda-hour-row" [style.top.px]="i * rowH">
                     @if ((startMin() + i * slotMin) % 60 === 0) {
                       <div class="og-agenda-hour-label">{{ wall(startMin() + i * slotMin) }}</div>
+                    } @else {
+                      <div class="og-agenda-half-label">{{ wall(startMin() + i * slotMin) }}</div>
                     }
                     <div class="og-agenda-hour-line" [class.solid]="(startMin() + i * slotMin) % 60 === 0"></div>
                   </div>
@@ -154,6 +237,9 @@ interface AgendaBloco {
                   <div class="og-agenda-midnight" [style.top.px]="minToY(1440)">
                     <span>{{ nextDayLabel() }}</span>
                   </div>
+                }
+                @if (nowY(); as y) {
+                  <div class="og-agenda-now" [style.top.px]="y" aria-hidden="true"><span>agora</span></div>
                 }
                 <div class="og-agenda-columns">
                   @for (c of courts(); track c.id) {
@@ -175,16 +261,38 @@ interface AgendaBloco {
                           class="og-agenda-block"
                           [class.confirmada]="isFinished(b.match)"
                           [class.pendente]="!isFinished(b.match)"
+                          [class.ao-vivo]="isLive(b.match)"
                           [class.locked]="isFinished(b.match) || autoOpen()"
                           [class.foreign]="b.foreign"
+                          [class.related]="relatedIds().has(b.match.id)"
                           [class.selected]="!isFinished(b.match) && !bulkMode() && selectedMatchId() === b.match.id"
                           [class.bulk-selected]="bulkMode() && bulkSelectedIds().has(b.match.id)"
                           [style.top.px]="minToY(b.startMin) + 1"
                           [style.height.px]="(b.durMin / slotMin) * rowH - 3"
+                          [style.min-height.px]="(b.durMin / slotMin) * rowH - 3"
                           (click)="onBlockClick(b.match)"
                         >
-                          <div class="partida" [title]="matchTitle(b.match)">{{ matchLabel(b.match, 14) }}</div>
+                          <div class="hora">
+                            @if (b.openEnded) {
+                              desde {{ wall(b.startMin) }}
+                            } @else {
+                              {{ wall(b.startMin) }}–{{ wall(b.startMin + b.durMin) }}
+                            }
+                            @if (isLive(b.match)) {
+                              <span class="vivo">ao vivo</span>
+                            }
+                          </div>
+                          <div class="partida" [title]="matchTitle(b.match)">
+                            @for (side of sides(b.match); track $index) {
+                              <og-agenda-team class="equipe" [faces]="side.faces" [label]="side.label" [pending]="side.pending" />
+                            } @empty {
+                              <span class="equipe">{{ matchLabel(b.match) }}</span>
+                            }
+                          </div>
                           <div class="meta">
+                            @if (categoryInfo(b.match); as cat) {
+                              <span class="cat"><i class="dot" [style.background]="cat.tone"></i>{{ cat.name }} ·</span>
+                            }
                             <span>#{{ b.match.matchNumber || '—' }}</span>
                             @if (b.match.round; as round) {
                               <span>· {{ round }}</span>
@@ -193,7 +301,6 @@ interface AgendaBloco {
                               <span>· {{ score }}</span>
                             }
                           </div>
-                          <div class="hora">{{ wall(b.startMin) }}–{{ wall(b.startMin + b.durMin) }}</div>
                         </div>
                       }
                       @for (p of previewBlocks()[c.id]; track p.matchId) {
@@ -201,10 +308,17 @@ interface AgendaBloco {
                           class="og-agenda-block preview"
                           [style.top.px]="minToY(p.startMin) + 1"
                           [style.height.px]="(p.durMin / slotMin) * rowH - 3"
+                          [style.min-height.px]="(p.durMin / slotMin) * rowH - 3"
                         >
-                          <div class="partida">{{ previewLabel(p.matchId) }}</div>
-                          <div class="meta">{{ previewMeta(p.matchId) }}</div>
                           <div class="hora">{{ wall(p.startMin) }}–{{ wall(p.startMin + p.durMin) }}</div>
+                          <div class="partida">
+                            @for (side of sidesById(p.matchId); track $index) {
+                              <og-agenda-team class="equipe" [faces]="side.faces" [label]="side.label" [pending]="side.pending" />
+                            } @empty {
+                              <span class="equipe">{{ previewLabel(p.matchId) }}</span>
+                            }
+                          </div>
+                          <div class="meta">{{ previewMeta(p.matchId) }}</div>
                         </div>
                       }
                     </div>
@@ -215,11 +329,18 @@ interface AgendaBloco {
                 <button type="button" class="og-agenda-extend" (click)="extendGrid()">+1 hora</button>
               }
             </div>
-            @if (autoOpen()) {
+            @if (autoOpen() || hasDimmedBlocks() || relatedIds().size > 0) {
               <div class="og-agenda-legend">
                 <span><i class="dot pendente"></i> agendado</span>
-                <span><i class="dot preview"></i> prévia</span>
-                <span><i class="dot foreign"></i> outra categoria</span>
+                @if (autoOpen()) {
+                  <span><i class="dot preview"></i> prévia</span>
+                }
+                @if (hasDimmedBlocks()) {
+                  <span><i class="dot foreign"></i> fora do filtro</span>
+                }
+                @if (relatedIds().size > 0) {
+                  <span><i class="dot related"></i> mesmos atletas da partida selecionada</span>
+                }
               </div>
             }
           </div>
@@ -297,7 +418,7 @@ interface AgendaBloco {
                 }
               </div>
 
-              @if (ctx.categoryName(); as cat) {
+              @if (activeCategoryName(); as cat) {
                 <div class="og-auto-field">
                   <span class="og-auto-label">Agendar</span>
                   <div class="og-auto-chips">
@@ -356,7 +477,7 @@ interface AgendaBloco {
             @for (m of bulkSelectedMatches(); track m.id) {
               <div class="og-agenda-fila-item bulk-item">
                 <div class="bulk-item-info">
-                  <div class="partida" [title]="matchTitle(m)">{{ matchLabel(m, 16) }}</div>
+                  <div class="partida" [title]="matchTitle(m)">{{ matchLabel(m) }}</div>
                   <div class="meta">
                     #{{ m.matchNumber || '—' }}
                     @if (m.scheduledAt) {
@@ -380,24 +501,36 @@ interface AgendaBloco {
           </div>
         </og-card>
         } @else {
-        <og-card kicker="Aguardando horário" title="Fila de partidas" style="min-height:0;overflow:hidden">
+        <og-card kicker="Aguardando horário" [title]="filaTitle()" style="min-height:0;overflow:hidden">
           @if (selectedMatch(); as sel) {
-            <div class="og-agenda-selected">
-              <div class="partida" [title]="matchTitle(sel)">{{ matchLabel(sel, 16) }}</div>
-              <div class="meta">Clique num slot livre da grade pra {{ sel.scheduledAt ? 'reagendar' : 'agendar' }}</div>
-              <div style="display:flex;gap:8px;margin-top:8px">
-                @if (sel.scheduledAt) {
-                  <button type="button" class="og-ghost-btn" [disabled]="busy()" (click)="unschedule(sel)">Remover horário</button>
-                }
-                <button type="button" class="og-ghost-btn" (click)="selectedMatchId.set(null)">Cancelar</button>
-              </div>
-            </div>
+            <og-agenda-match-detail
+              [sides]="sides(sel)"
+              [title]="matchLabel(sel)"
+              [meta]="previewMeta(sel.id)"
+              [categoryName]="categoryInfo(sel)?.name ?? null"
+              [categoryTone]="categoryInfo(sel)?.tone ?? null"
+              [scheduleLabel]="scheduleLabel(sel)"
+              [related]="selectedRelated()"
+              [busy]="busy()"
+              [courts]="isLive(sel) && sel.courtId ? [] : courts()"
+              [courtId]="sel.courtId"
+              (courtChange)="assignCourt(sel, $event)"
+              (unschedule)="unschedule(sel)"
+              (dismissed)="selectedMatchId.set(null)"
+              (focusTeam)="teamFilter.set($event)"
+            />
           }
+          <label class="og-auto-check og-agenda-ready">
+            <input type="checkbox" [checked]="onlyReady()" (change)="onlyReady.set(!onlyReady())" />
+            <span>Só com as equipes definidas</span>
+          </label>
           <div class="og-agenda-fila">
             @for (m of fila(); track m.id) {
               <button type="button" class="og-agenda-fila-item" [class.selected]="selectedMatchId() === m.id" (click)="toggleSelectQueue(m.id)">
-                <div class="partida" [title]="matchTitle(m)">{{ matchLabel(m, 16) }}</div>
                 <div class="meta">
+                  @if (categoryInfo(m); as cat) {
+                    <span class="cat"><i class="dot" [style.background]="cat.tone"></i>{{ cat.name }} ·</span>
+                  }
                   #{{ m.matchNumber || '—' }}
                   @if (m.round) {
                     · {{ m.round }}
@@ -405,13 +538,25 @@ interface AgendaBloco {
                   @if (kocSlotsLabel(m); as slots) {
                     · {{ slots }}
                   }
+                  @if (isLive(m)) {
+                    · <strong class="vivo">ao vivo, sem quadra</strong>
+                  }
                   @if (m.scheduledAt) {
-                    · {{ timeLabel(m.scheduledAt) }} ({{ matchDayLabel(m) }})
+                    · agendada {{ matchDayLabel(m) }} às {{ timeLabel(m.scheduledAt) }}
+                  } @else if (m.court) {
+                    · <strong class="quadra">{{ m.court }}</strong>
+                  }
+                </div>
+                <div class="partida" [title]="matchTitle(m)">
+                  @for (side of sides(m); track $index) {
+                    <og-agenda-team class="equipe" [faces]="side.faces" [label]="side.label" [pending]="side.pending" [size]="22" />
+                  } @empty {
+                    {{ matchLabel(m) }}
                   }
                 </div>
               </button>
             } @empty {
-              <p class="og-empty">Nenhuma partida aguardando horário</p>
+              <p class="og-empty">{{ filaEmptyLabel() }}</p>
             }
           </div>
           <div class="og-agenda-fila-hint">
@@ -489,6 +634,16 @@ interface AgendaBloco {
       flex-direction: column;
       height: 100%;
       min-height: 0;
+      /* Muitas quadras: a coluna tem largura mínima (abaixo dela o nome da equipe quebra
+         em três, quatro linhas e o card não fecha) e a grade rola de lado, com o
+         cabeçalho das quadras junto. */
+      overflow-x: auto;
+      scrollbar-width: thin;
+    }
+    .og-agenda-cols,
+    .og-agenda-tray,
+    .og-agenda-scroll {
+      min-width: calc(52px + var(--og-agenda-courts, 1) * 184px);
     }
 
     /* Tablet: a coluna lateral de 300px comeria metade da grade num iPad em
@@ -526,6 +681,73 @@ interface AgendaBloco {
       font-size: 13.5px;
       color: var(--nx-text);
     }
+    /* Partidas que já têm quadra e ainda não têm horário: ficam na coluna da quadra,
+       acima do eixo de horas — a quadra está decidida, a hora não. */
+    .og-agenda-tray {
+      position: relative;
+      display: flex;
+      flex: none;
+      padding: 0 0 10px 52px;
+    }
+    /* Rótulo na canaleta das horas: aqui não há hora nenhuma. */
+    .og-agenda-tray::before {
+      content: 'sem hora';
+      position: absolute;
+      top: 6px;
+      left: 0;
+      width: 42px;
+      text-align: right;
+      font-family: var(--nx-font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      line-height: 1.2;
+      color: var(--nx-text-mute);
+    }
+    .og-agenda-tray-col {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 0 3px;
+    }
+    .og-agenda-tray-item {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      min-width: 0;
+      padding: 5px 8px;
+      border-radius: 6px;
+      border: 1px dashed var(--nx-line-strong);
+      background: var(--nx-surface-1);
+      color: var(--nx-text);
+      font-family: var(--nx-font-display);
+      font-weight: 600;
+      font-size: 11px;
+      text-align: left;
+      cursor: pointer;
+    }
+    .og-agenda-tray-item:disabled {
+      cursor: default;
+      opacity: 0.6;
+    }
+    .og-agenda-tray-item.selected {
+      border-style: solid;
+      border-color: var(--nx-orange-500);
+      background: var(--nx-orange-tint);
+    }
+    .og-agenda-tray-item .num {
+      flex: none;
+      font-family: var(--nx-font-mono);
+      font-size: 10px;
+      color: var(--nx-text-mute);
+    }
+    .og-agenda-tray-item .nome {
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     .og-agenda-col-label.off {
       color: var(--nx-text-mute);
       text-decoration: line-through;
@@ -556,6 +778,17 @@ interface AgendaBloco {
       font-size: 10.5px;
       font-weight: 600;
       color: var(--nx-text-dim);
+    }
+    .og-agenda-half-label {
+      position: absolute;
+      top: -6px;
+      left: 0;
+      width: 42px;
+      text-align: right;
+      font-family: var(--nx-font-mono);
+      font-size: 9.5px;
+      font-weight: 500;
+      color: var(--nx-text-mute);
     }
     .og-agenda-hour-line {
       position: absolute;
@@ -654,28 +887,47 @@ interface AgendaBloco {
       right: 3px;
       cursor: pointer;
       border-radius: 8px;
-      padding: 7px 9px;
+      padding: 5px 9px 7px;
       overflow: hidden;
       border-left: 3px solid;
       z-index: 1;
       display: flex;
       flex-direction: column;
-      justify-content: center;
-      gap: 2px;
+      /* Do topo: o horário é a primeira linha e fica colado na linha da grade em que a
+         partida começa. Se o nome não couber, corta embaixo (e o hover abre). */
+      justify-content: flex-start;
+      gap: 3px;
       transition: filter 140ms var(--nx-ease-out);
     }
     .og-agenda-block:hover {
       filter: brightness(1.25);
     }
     .og-agenda-block.confirmada {
-      background: rgba(43, 209, 126, 0.12);
+      background: linear-gradient(rgba(43, 209, 126, 0.12), rgba(43, 209, 126, 0.12));
       border-color: rgba(43, 209, 126, 0.35);
       border-left-color: var(--nx-win);
     }
     .og-agenda-block.pendente {
-      background: rgba(244, 197, 67, 0.12);
+      background: linear-gradient(rgba(244, 197, 67, 0.12), rgba(244, 197, 67, 0.12));
       border-color: rgba(244, 197, 67, 0.35);
       border-left-color: var(--nx-pending);
+    }
+    .og-agenda-block.ao-vivo {
+      background: linear-gradient(rgba(255, 59, 48, 0.12), rgba(255, 59, 48, 0.12));
+      border-color: rgba(255, 59, 48, 0.4);
+      border-left-color: var(--nx-live);
+    }
+    .og-agenda-block .hora .vivo {
+      margin-left: 6px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--nx-live);
+      color: #fff;
+      font-family: var(--nx-font-ui);
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
     }
     .og-agenda-block.selected {
       outline: 2px solid var(--nx-orange-500);
@@ -691,10 +943,19 @@ interface AgendaBloco {
     .og-agenda-block.foreign {
       opacity: 0.4;
     }
+    .og-agenda-block.foreign:hover {
+      opacity: 1;
+    }
+    /* Outro jogo de quem está na partida selecionada: é onde o horário novo NÃO pode cair. */
+    .og-agenda-block.related {
+      opacity: 1;
+      outline: 2px dashed var(--nx-text);
+      outline-offset: -1px;
+    }
     .og-agenda-block.bulk-selected {
       outline: 2px solid var(--nx-orange-500);
       outline-offset: 0;
-      background: var(--nx-orange-tint);
+      background: linear-gradient(var(--nx-orange-tint), var(--nx-orange-tint));
     }
     .og-agenda-block.bulk-selected::after {
       content: '✓';
@@ -713,6 +974,14 @@ interface AgendaBloco {
       cursor: default;
       pointer-events: none;
       z-index: 2;
+    }
+    /* Nome comprido que não cabe na altura do horário: o card cresce por cima
+       dos vizinhos enquanto o mouse está nele, pra ler a equipe inteira. O tom
+       do estado é background-image, então a cor sólida embaixo só tapa a grade. */
+    .og-agenda-block:hover {
+      height: auto !important;
+      z-index: 4;
+      background-color: var(--nx-surface-1);
     }
     .og-agenda-legend {
       flex: none;
@@ -742,16 +1011,78 @@ interface AgendaBloco {
     .og-agenda-legend .dot.foreign {
       opacity: 0.4;
     }
+    .og-agenda-legend .dot.related {
+      background: transparent;
+      border: 1.5px dashed var(--nx-text);
+    }
     .og-agenda-block .partida {
       font-family: var(--nx-font-display);
       font-weight: 700;
       font-size: 12px;
       line-height: 1.25;
       color: var(--nx-text);
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
+      overflow-wrap: anywhere;
+    }
+    .og-agenda-block .partida {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .og-agenda-block .meta .cat,
+    .og-agenda-fila-item .meta .cat {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: var(--nx-text);
+    }
+    .og-agenda-block .meta .dot,
+    .og-agenda-fila-item .meta .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex: none;
+    }
+    .og-agenda-day {
+      gap: 7px;
+    }
+    .og-agenda-day .conta {
+      font-family: var(--nx-font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--nx-surface-2);
+      color: var(--nx-text-mute);
+    }
+    .og-agenda-day.active .conta {
+      background: rgba(10, 10, 10, 0.16);
+      color: var(--nx-text-on-orange);
+    }
+    /* Hora atual na jornada de hoje. Vermelho é o "ao vivo" do painel. */
+    .og-agenda-now {
+      position: absolute;
+      left: 52px;
+      right: 0;
+      z-index: 3;
+      border-top: 1.5px solid var(--nx-live);
+      pointer-events: none;
+    }
+    .og-agenda-now span {
+      position: absolute;
+      top: -8px;
+      left: -52px;
+      width: 46px;
+      text-align: right;
+      font-family: var(--nx-font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--nx-live);
+      background: var(--nx-surface-0);
+    }
+    .og-agenda-ready {
+      flex: none;
+      margin-bottom: 10px;
+      font-size: 12px;
     }
     .og-agenda-block .meta {
       font-family: var(--nx-font-ui);
@@ -763,29 +1094,12 @@ interface AgendaBloco {
       text-overflow: ellipsis;
     }
     .og-agenda-block .hora {
+      flex: none;
       font-family: var(--nx-font-mono);
-      font-size: 10px;
-      font-weight: 600;
-      color: var(--nx-text-dim);
-    }
-    .og-agenda-selected {
-      padding: 12px 14px;
-      margin-bottom: 10px;
-      border-radius: var(--nx-r-3);
-      background: var(--nx-orange-tint);
-      border: 1px solid rgba(255, 106, 26, 0.3);
-    }
-    .og-agenda-selected .partida {
-      font-family: var(--nx-font-display);
-      font-weight: 700;
-      font-size: 12.5px;
-      color: var(--nx-text);
-    }
-    .og-agenda-selected .meta {
-      font-family: var(--nx-font-ui);
       font-size: 11px;
-      color: var(--nx-text-mute);
-      margin-top: 4px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--nx-text);
     }
     .og-agenda-fila {
       flex: 1;
@@ -813,16 +1127,31 @@ interface AgendaBloco {
       background: var(--nx-orange-tint);
     }
     .og-agenda-fila-item .partida {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin: 8px 0 0;
       font-family: var(--nx-font-display);
       font-weight: 600;
       font-size: 12.5px;
+      line-height: 1.25;
       color: var(--nx-text);
     }
     .og-agenda-fila-item .meta {
       font-family: var(--nx-font-ui);
       font-size: 11px;
       color: var(--nx-text-dim);
-      margin-top: 4px;
+    }
+    .og-agenda-fila-item .meta {
+      line-height: 1.45;
+    }
+    .og-agenda-fila-item .meta .vivo {
+      color: var(--nx-live);
+      font-weight: 700;
+    }
+    .og-agenda-fila-item .meta .quadra {
+      color: var(--nx-text);
+      font-weight: 700;
     }
     .og-agenda-fila-item.bulk-item {
       display: flex;
@@ -1043,16 +1372,29 @@ interface AgendaBloco {
 })
 export class AgendamentoComponent {
   protected readonly ctx = inject(ChaveamentoContextService);
+  private readonly agendaScroll = viewChild<ElementRef<HTMLElement>>('agendaScroll');
+  private readonly teamFaces = inject(TeamFacesService);
 
   protected readonly rowH = ROW_H;
   protected readonly slotMin = SLOT_MIN;
-  protected readonly truncate = truncateName;
   protected readonly busy = signal(false);
   /** Gravação do auto-agendamento em andamento — liga o overlay. */
   protected readonly autoApplying = signal(false);
   protected readonly feedback = signal<{ ok: boolean; message: string } | null>(null);
   protected readonly selectedMatchId = signal<string | null>(null);
   protected readonly selectedDayKey = signal<string>(dayKeyFromDate(new Date()));
+
+  // ── Recorte (categoria, fase, busca, equipe em foco) ───────────────────────
+  /** Categoria escolhida NA TELA — só vale quando a rota não fixa uma (agendamento
+   *  do torneio inteiro). Na rota de categoria quem manda é o contexto. */
+  private readonly categoryFilter = signal<string | null>(null);
+  protected readonly roundFilter = signal<string | null>(null);
+  protected readonly teamFilter = signal<string | null>(null);
+  protected readonly query = signal('');
+  /** Fila só com partidas de equipes já definidas. */
+  protected readonly onlyReady = signal(false);
+  /** Minutos da jornada selecionada em que o relógio está agora. */
+  private readonly nowMin = signal(0);
 
   // ── Seleção em massa (remover agendamento de várias partidas de uma vez) ────
   protected readonly bulkMode = signal(false);
@@ -1087,9 +1429,149 @@ export class AgendamentoComponent {
   protected readonly headerSubtitle = computed(() => {
     const t = this.ctx.tournament();
     if (!t) return '';
-    const cat = this.ctx.categoryName();
+    const cat = this.activeCategoryName();
     return cat ? `${t.name} · categoria ${cat}` : t.name;
   });
+
+  protected readonly activeCategoryId = computed(() => this.ctx.selectedCategoryId() ?? this.categoryFilter());
+
+  /** Nome e cor de cada categoria do torneio. A cor sai da posição na lista, então é a
+   *  mesma em toda a tela e entre visitas. */
+  private readonly categoryInfoById = computed(() => {
+    const map = new Map<string, CategoryInfo>();
+    (this.ctx.tournament()?.categories ?? []).forEach((c, i) => map.set(c.id, { name: c.name, tone: categoryTone(i) }));
+    return map;
+  });
+
+  protected readonly activeCategoryName = computed(() => {
+    const id = this.activeCategoryId();
+    return id ? (this.categoryInfoById().get(id)?.name ?? null) : null;
+  });
+
+  private readonly filters = computed<AgendaFilters>(() => ({
+    categoryId: this.activeCategoryId(),
+    round: this.roundFilter(),
+    teamId: this.teamFilter(),
+    query: this.query(),
+  }));
+
+  /** Partidas dentro do recorte — a base da fila, dos contadores e do que fica aceso na grade. */
+  private readonly matchesInScope = computed(() => {
+    const filters = this.filters();
+    const faces = this.teamFaces.facesByTeam();
+    return this.ctx.matches().filter((m) => matchPassesFilters(m, filters, faces));
+  });
+
+  private readonly inScopeIds = computed(() => new Set(this.matchesInScope().map((m) => m.id)));
+
+  /** Chips de categoria. Vazio quando a rota já fixa a categoria: ali o filtro seria
+   *  uma segunda navegação brigando com o menu lateral. */
+  protected readonly categoryOptions = computed<AgendaCategoryOption[]>(() => {
+    if (this.ctx.selectedCategoryId() != null) return [];
+    const pending = new Map<string, number>();
+    for (const m of this.ctx.matches()) {
+      // Em andamento já está em quadra: não é mais "falta agendar".
+      if (!m.categoryId || m.scheduledAt || this.isFinished(m) || this.isLive(m) || m.status === 'canceled') continue;
+      pending.set(m.categoryId, (pending.get(m.categoryId) ?? 0) + 1);
+    }
+    return [...this.categoryInfoById()].map(([id, info]) => ({ id, ...info, pending: pending.get(id) ?? 0 }));
+  });
+
+  /** Fases da categoria em vista (ou do torneio, sem categoria). */
+  protected readonly rounds = computed(() => {
+    const categoryId = this.activeCategoryId();
+    return roundOptions(this.ctx.matches().filter((m) => !categoryId || m.categoryId === categoryId));
+  });
+
+  protected readonly hasExtraFilters = computed(
+    () => this.roundFilter() != null || this.teamFilter() != null || this.query().trim().length > 0 || this.categoryFilter() != null,
+  );
+
+  protected readonly focusTeamLabel = computed<string | null>(() => {
+    const teamId = this.teamFilter();
+    if (!teamId) return null;
+    for (const m of this.ctx.matches()) {
+      if (m.teamAId === teamId) return m.team1Label.trim();
+      if (m.teamBId === teamId) return m.team2Label.trim();
+    }
+    return 'equipe';
+  });
+
+  protected readonly progressSummary = computed(() => {
+    const active = this.matchesInScope().filter((m) => m.status !== 'canceled');
+    if (active.length === 0) return 'Nenhuma partida neste filtro';
+    const scheduled = active.filter((m) => m.courtId && m.scheduledAt).length;
+    return `${scheduled} de ${active.length} partidas com horário`;
+  });
+
+  /** Partidas agendadas por dia, dentro do recorte — o número no chip do dia. */
+  private readonly dayCounts = computed(() => {
+    const counts = new Map<string, number>();
+    const keys = this.dayKeys();
+    for (const m of this.matchesInScope()) {
+      if (!m.courtId || !m.scheduledAt) continue;
+      const key = keys.find((d) => matchBelongsToDay(m, d));
+      if (key) counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return counts;
+  });
+
+  protected dayCount(dayKey: string): number {
+    return this.dayCounts().get(dayKey) ?? 0;
+  }
+
+  protected categoryInfo(match: TournamentMatch): CategoryInfo | null {
+    const map = this.categoryInfoById();
+    // Torneio de categoria única: a etiqueta repetiria a mesma coisa em todo card.
+    if (map.size < 2 || !match.categoryId) return null;
+    return map.get(match.categoryId) ?? null;
+  }
+
+  protected setCategory(categoryId: string | null): void {
+    this.categoryFilter.set(categoryId);
+    // A fase é da categoria: "Grupo C" de uma não existe na outra.
+    this.roundFilter.set(null);
+    this.queueAutoPreview();
+  }
+
+  protected clearFilters(): void {
+    this.categoryFilter.set(null);
+    this.roundFilter.set(null);
+    this.teamFilter.set(null);
+    this.query.set('');
+  }
+
+  /** Os dois lados de cada duelo, com os rostos. Rodada King of the Court não tem
+   *  lados — fica fora do mapa e a tela cai no rótulo único. */
+  private readonly sidesByMatch = computed(() => {
+    const faces = this.teamFaces.facesByTeam();
+    const map = new Map<string, readonly AgendaSide[]>();
+    for (const m of this.ctx.matches()) {
+      if (m.koc) continue;
+      map.set(
+        m.id,
+        [
+          { teamId: m.teamAId, label: m.team1Label.trim() },
+          { teamId: m.teamBId, label: m.team2Label.trim() },
+        ].map((side) => ({
+          ...side,
+          faces: side.teamId ? facesForTeam(faces, side.teamId, side.label) : [],
+          pending: !side.teamId,
+        })),
+      );
+    }
+    return map;
+  });
+
+  private static readonly NO_SIDES: readonly AgendaSide[] = [];
+
+  protected sides(match: TournamentMatch): readonly AgendaSide[] {
+    return this.sidesById(match.id);
+  }
+
+  protected sidesById(matchId: string): readonly AgendaSide[] {
+    return this.sidesByMatch().get(matchId) ?? AgendamentoComponent.NO_SIDES;
+  }
 
   /** Mesmo deep-link do Grupos — só com torneio + categoria e enquanto não há jogos. */
   protected readonly seedsLink = computed<string[] | null>(() => {
@@ -1141,7 +1623,37 @@ export class AgendamentoComponent {
     mq.addEventListener('change', onNarrowChange);
     destroyRef.onDestroy(() => mq.removeEventListener('change', onNarrowChange));
 
+    // Grade ao vivo enquanto a tela está aberta: a partida que a mesa inicia (ou encerra)
+    // aparece aqui sozinha. Antes a tela só lia as partidas ao abrir e depois de uma ação
+    // dela mesma — o que acontecia na quadra só chegava com um recarregamento.
+    const liveTournamentId = computed(() => this.ctx.tournament()?.id ?? null);
+    effect((onCleanup) => {
+      const tid = liveTournamentId();
+      if (tid) onCleanup(this.ctx.watchMatchesLive(tid));
+    });
+
+    // Elencos (nome + foto) das equipes das partidas — sob demanda, o que já veio não volta.
+    effect(() => this.teamFaces.ensure(this.ctx.matches().flatMap(matchTeamIds)));
+
+    const tick = () => this.nowMin.set(minutesFromDayStart(new Date(), this.selectedDayKey()));
+    effect(tick);
+    const nowTimer = setInterval(tick, NOW_TICK_MS);
+    destroyRef.onDestroy(() => clearInterval(nowTimer));
+
     // Ao trocar de torneio, aponta pro dia de hoje se estiver dentro do evento, senão pro 1º dia.
+    // Abre a grade já na hora atual. Uma vez por torneio aberto: depois disso a rolagem é
+    // do organizador, e o relógio andando (ou a partida chegando ao vivo) não a puxa de volta.
+    // Em jornada que não é a de hoje não há "agora" — a grade segue abrindo no começo.
+    let scrolledToNowFor: string | null = null;
+    afterRenderEffect(() => {
+      const scroller = this.agendaScroll()?.nativeElement;
+      const tournamentId = this.ctx.tournament()?.id ?? null;
+      const y = this.nowY();
+      if (!scroller || !tournamentId || y == null || scrolledToNowFor === tournamentId) return;
+      scrolledToNowFor = tournamentId;
+      scroller.scrollTop = Math.max(0, y - NOW_SCROLL_LEAD_PX);
+    });
+
     let lastTournamentId: string | null = null;
     effect(() => {
       const t = this.ctx.tournament();
@@ -1153,6 +1665,7 @@ export class AgendamentoComponent {
       this.selectedMatchId.set(null);
       this.feedback.set(null);
       this.extraGridMin.set(0);
+      this.clearFilters();
       this.autoDynamicReschedule.set(t.matchOps.dynamicRescheduleEnabled);
       this.closeAuto();
       this.exitBulkMode();
@@ -1171,29 +1684,83 @@ export class AgendamentoComponent {
   /** Jogos com quadra + horário na JORNADA selecionada — que não é o mesmo que o dia de
    *  calendário do horário: a grade cheia transborda a meia-noite e o jogo das 00:30
    *  continua sendo da jornada anterior (é assim que o servidor grava o `dayKey`, e é
-   *  nele que o reagendamento dinâmico se apoia). Com o painel de auto-agendamento aberto
-   *  entram os de TODAS as categorias: eles ocupam quadra de verdade e o servidor conta com
-   *  essa ocupação, então esconder os de fora da categoria faria a prévia parecer cair em
-   *  slot livre que não está livre. */
-  private readonly scheduledOnDay = computed(() =>
-    (this.autoOpen() ? this.ctx.matches() : this.ctx.matchesFiltered()).filter(
-      (m) => m.courtId && m.scheduledAt && matchBelongsToDay(m, this.selectedDayKey()),
-    ),
-  );
+   *  nele que o reagendamento dinâmico se apoia). Partida que COMEÇOU sem horário (chamada
+   *  pra quadra direto, ou aberta pela mesa) entra pela hora real de início — ver
+   *  `gridPlacement`. Entram os de TODAS as categorias, sempre:
+   *  eles ocupam quadra de verdade e o servidor conta com essa ocupação. Escondidos, o slot
+   *  parecia livre e o clique só rendia "quadra ocupada"; o recorte apaga, não esconde. */
+  private readonly placedOnDay = computed(() => {
+    const opts = { dayKey: this.selectedDayKey(), dayStartMin: this.startMin(), fallbackDurMin: this.durationMin(), slotMin: SLOT_MIN };
+    const placed: AgendaBloco[] = [];
+    const inScope = this.inScopeIds();
+    const now = this.nowMin();
+    const latestNow = this.startMin() + GRID_MAX_SPAN_MIN;
+    for (const match of this.ctx.matches()) {
+      // Sem horário, a rodada KOTC em andamento dura o que a fase dela manda, não o padrão.
+      const placement = gridPlacement(match, match.scheduledAt ? opts : { ...opts, fallbackDurMin: this.slotMinutesOf(match) });
+      if (!placement) continue;
+      // Em andamento sem horário agendado: não há fim previsto pra prometer. O card diz
+      // "desde" e cresce com o relógio enquanto o jogo passa da duração padrão.
+      const openEnded = placement.unscheduled && this.isLive(match);
+      const elapsed = now - placement.startMin;
+      const durMin = openEnded && elapsed > placement.durMin && now < latestNow ? elapsed : placement.durMin;
+      placed.push({ match, startMin: placement.startMin, durMin, foreign: !inScope.has(match.id), openEnded });
+    }
+    return placed;
+  });
+
+  /** Tudo que está desenhado na grade da jornada — agendadas e as que começaram sem horário. */
+  private readonly scheduledOnDay = computed(() => this.placedOnDay().map((b) => b.match));
 
   protected readonly blocks = computed(() => {
     const byCourt: Record<string, AgendaBloco[]> = {};
-    const fallbackDur = this.durationMin();
-    const dayKey = this.selectedDayKey();
-    const categoryId = this.ctx.selectedCategoryId();
-    for (const match of this.scheduledOnDay()) {
-      const startMin = minutesFromDayStart(match.scheduledAt!, dayKey);
-      const durMin = match.scheduleEndAt ? Math.max(SLOT_MIN, Math.round((match.scheduleEndAt.getTime() - match.scheduledAt!.getTime()) / 60000)) : fallbackDur;
-      const list = byCourt[match.courtId] ?? [];
-      list.push({ match, startMin, durMin, foreign: categoryId != null && match.categoryId !== categoryId });
-      byCourt[match.courtId] = list;
+    for (const block of this.placedOnDay()) {
+      byCourt[block.match.courtId] = [...(byCourt[block.match.courtId] ?? []), block];
     }
     return byCourt;
+  });
+
+  protected readonly hasDimmedBlocks = computed(() => Object.values(this.blocks()).some((list) => list.some((b) => b.foreign)));
+
+  /** Outros jogos de quem está na partida selecionada. */
+  private readonly selectedRelatedMatches = computed(() => {
+    const sel = this.selectedMatch();
+    if (!sel) return [];
+    // Jogo já encerrado não disputa horário com ninguém.
+    return relatedMatches(sel, this.ctx.matches(), this.teamFaces.facesByTeam()).filter((r) => !this.isFinished(r.match));
+  });
+
+  /** Os que já têm horário — acendem na grade pra mostrar onde o novo horário não cabe. */
+  protected readonly relatedIds = computed<ReadonlySet<string>>(
+    () => new Set(this.selectedRelatedMatches().filter((r) => r.match.scheduledAt).map((r) => r.match.id)),
+  );
+
+  protected readonly selectedRelated = computed<AgendaRelatedView[]>(() =>
+    this.selectedRelatedMatches().map(({ match, sharedNames }) => {
+      const category = this.categoryInfo(match)?.name;
+      return {
+        matchId: match.id,
+        when: this.scheduleLabel(match) || 'Sem horário',
+        title: this.matchLabel(match),
+        meta: [this.previewMeta(match.id), category].filter(Boolean).join(' · '),
+        shared: sharedNames.join(', '),
+        scheduled: match.scheduledAt != null,
+      };
+    }),
+  );
+
+  /** "24/10 · 09:00 · Quadra 2"; vazio sem horário. */
+  protected scheduleLabel(match: TournamentMatch): string {
+    if (!match.scheduledAt) return '';
+    return [this.matchDayLabel(match), this.timeLabel(match.scheduledAt), match.court].filter(Boolean).join(' · ');
+  }
+
+  /** Posição da linha do "agora" — nula fora da jornada desenhada (outro dia, ou
+   *  antes/depois do eixo). */
+  protected readonly nowY = computed<number | null>(() => {
+    const now = this.nowMin();
+    if (now <= this.startMin() || now >= this.gridEnd()) return null;
+    return this.minToY(now);
   });
 
   // ── Auto-agendamento ────────────────────────────────────────────────────────
@@ -1303,16 +1870,16 @@ export class AgendamentoComponent {
     return this.autoCourtIds().includes(courtId);
   }
 
+  /** Rótulo único da prévia quando a partida não tem lados (rodada KOTC). */
   protected previewLabel(matchId: string): string {
     const match = this.matchById().get(matchId);
-    if (!match) return 'Partida';
-    return this.matchLabel(match, 14);
+    return match ? this.matchLabel(match) : 'Partida';
   }
 
   /** Rodada KOTC não tem confronto: mostrar "A definir vs A definir" na fila de
    *  agendamento não diz NADA sobre o que se está agendando. O que identifica a
    *  rodada é a fase (já no `round`) e o tamanho do elenco. */
-  protected matchLabel(m: TournamentMatch, max: number): string {
+  protected matchLabel(m: TournamentMatch): string {
     const round = m.koc;
     if (round) {
       const size = round.teamIds.length;
@@ -1324,7 +1891,9 @@ export class AgendamentoComponent {
       if (slots > 0) return slots === 1 ? '1 vaga' : `${slots} vagas`;
       return 'Elenco a definir';
     }
-    return `${truncateName(m.team1Label, max)} vs ${truncateName(m.team2Label, max)}`;
+    // Nome inteiro: o organizador precisa ler a equipe pra agendar, e "Fulan… vs
+    // Beltr…" não diz quem é. O card da grade quebra a linha e cresce no hover.
+    return `${m.team1Label.trim()} vs ${m.team2Label.trim()}`;
   }
 
   protected matchTitle(m: TournamentMatch): string {
@@ -1374,7 +1943,7 @@ export class AgendamentoComponent {
     this.autoStartMin.set(this.startMin());
     this.autoAvoidConflict.set(true);
     this.autoRespectDeps.set(true);
-    this.autoScopeCategory.set(this.ctx.selectedCategoryId() != null);
+    this.autoScopeCategory.set(this.activeCategoryId() != null);
     this.autoCollapsed.set(false);
     this.autoOpen.set(true);
     void this.runAutoPreview();
@@ -1489,7 +2058,7 @@ export class AgendamentoComponent {
       respectBracketDeps: this.autoRespectDeps(),
       dayStart: formatHHMM(this.autoStartMin()),
       courtIds: this.autoCourtIds(),
-      categoryId: this.autoScopeCategory() ? this.ctx.selectedCategoryId() : null,
+      categoryId: this.autoScopeCategory() ? this.activeCategoryId() : null,
     };
   }
 
@@ -1548,14 +2117,36 @@ export class AgendamentoComponent {
     }
   }
 
-  /** Fila: jogos sem horário OU agendados em outro dia/sem quadra — nada some. */
+  /** Fila: jogos sem horário OU agendados em outro dia/sem quadra — nada some, a não
+   *  ser pelo recorte que o organizador escolheu. */
   protected readonly fila = computed<TournamentMatch[]>(() => {
     const onGrid = new Set(this.scheduledOnDay().map((m) => m.id));
-    return this.ctx
-      .matchesFiltered()
-      .filter((m) => !onGrid.has(m.id) && !this.isFinished(m) && m.status !== 'canceled')
+    const onlyReady = this.onlyReady();
+    return this.matchesInScope()
+      .filter((m) => !onGrid.has(m.id) && !this.isFinished(m) && m.status !== 'canceled' && (!onlyReady || isReadyToSchedule(m)))
       .sort((a, b) => a.matchNumber - b.matchNumber);
   });
+
+  /** Partidas do recorte com quadra definida e ainda sem horário, por quadra. */
+  protected readonly courtOnly = computed(() => {
+    const byCourt: Record<string, TournamentMatch[]> = {};
+    for (const m of this.fila()) {
+      if (!m.courtId || m.scheduledAt) continue;
+      (byCourt[m.courtId] ??= []).push(m);
+    }
+    return byCourt;
+  });
+
+  protected readonly hasCourtOnly = computed(() => Object.keys(this.courtOnly()).length > 0);
+
+  protected readonly filaTitle = computed(() => {
+    const n = this.fila().length;
+    return n > 0 ? `Fila de partidas (${n})` : 'Fila de partidas';
+  });
+
+  protected readonly filaEmptyLabel = computed(() =>
+    this.hasExtraFilters() || this.onlyReady() ? 'Nenhuma partida neste filtro' : 'Nenhuma partida aguardando horário',
+  );
 
   /** Partidas marcadas no modo de seleção em massa — sobrevive à troca de dia
    *  de propósito, pra dar pra juntar seleção de dias diferentes numa só remoção. */
@@ -1567,9 +2158,18 @@ export class AgendamentoComponent {
       .sort((a, b) => a.matchNumber - b.matchNumber);
   });
 
-  /** Partida encerrada (placar ou status) — sem reagendar/remover horário. */
+  /** Em andamento agora (mesa aberta, chamada pra quadra ou primeiro ponto lançado). */
+  protected isLive(match: TournamentMatch): boolean {
+    return match.status === 'in_progress';
+  }
+
+  /** Partida encerrada — sem reagendar/remover horário. Placar sozinho só vale como
+   *  "encerrada" FORA do andamento (doc antigo que ficou com resultado e sem status): a
+   *  mesa ponto a ponto grava o set em curso desde o primeiro ponto, e por essa leitura
+   *  toda partida ao vivo com placar saía verde na grade e sumia da fila. */
   protected isFinished(match: TournamentMatch): boolean {
-    return match.status === 'completed' || match.score != null;
+    if (match.status === 'completed') return true;
+    return match.score != null && match.status !== 'in_progress';
   }
 
   protected toggleSelectQueue(matchId: string): void {
@@ -1604,6 +2204,27 @@ export class AgendamentoComponent {
       await this.ctx.reloadMatches();
     } catch (e) {
       this.feedback.set({ ok: false, message: (e as Error).message || 'Falha ao agendar.' });
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** Define (ou tira) só a quadra de uma partida sem horário. A seleção fica: o passo
+   *  seguinte natural é clicar no horário, e a quadra já escolhida não some com isso. */
+  protected async assignCourt(match: TournamentMatch, courtId: string | null): Promise<void> {
+    if (this.busy() || this.isFinished(match) || match.scheduledAt) return;
+    this.busy.set(true);
+    this.feedback.set(null);
+    try {
+      await assignMatchCourt({ matchId: match.id, courtId });
+      const name = this.courts().find((c) => c.id === courtId)?.name;
+      this.feedback.set({
+        ok: true,
+        message: name ? `${name} definida — as atletas já veem a quadra. Falta o horário.` : 'Quadra removida da partida.',
+      });
+      await this.ctx.reloadMatches();
+    } catch (e) {
+      this.feedback.set({ ok: false, message: (e as Error).message || 'Falha ao definir a quadra.' });
     } finally {
       this.busy.set(false);
     }

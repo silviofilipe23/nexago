@@ -1,6 +1,7 @@
 import {
   formatHHMM,
   gridEndMin,
+  gridPlacement,
   matchBelongsToDay,
   minutesFromDayStart,
   parseHHMM,
@@ -201,5 +202,70 @@ describe('tournamentDayKeysFromMatches', () => {
         '2026-10-24',
       ),
     ).toEqual(['2026-10-24', '2026-10-25', '2026-10-26']);
+  });
+});
+
+describe('gridPlacement', () => {
+  const opts = { dayKey: '2026-10-24', dayStartMin: 8 * 60, fallbackDurMin: 30, slotMin: 30 };
+  const at = (iso: string) => new Date(`${iso}:00-03:00`);
+  const base = { courtId: 'Q1', dayKey: '', scheduledAt: null, scheduleEndAt: null, matchStartedAt: null, matchEndedAt: null };
+
+  it('partida agendada entra pelo horário agendado', () => {
+    const placed = gridPlacement({ ...base, dayKey: '2026-10-24', scheduledAt: at('2026-10-24T09:00'), scheduleEndAt: at('2026-10-24T09:40') }, opts);
+    expect(placed).toEqual({ startMin: 540, durMin: 40, unscheduled: false });
+  });
+
+  it('partida iniciada SEM horário entra pela hora em que começou', () => {
+    const placed = gridPlacement({ ...base, matchStartedAt: at('2026-10-24T10:07') }, opts);
+    expect(placed).toEqual({ startMin: 607, durMin: 30, unscheduled: true });
+  });
+
+  it('depois de encerrada, ocupa o que durou de fato', () => {
+    const placed = gridPlacement({ ...base, matchStartedAt: at('2026-10-24T10:07'), matchEndedAt: at('2026-10-24T10:55') }, opts);
+    expect(placed).toEqual({ startMin: 607, durMin: 48, unscheduled: true });
+  });
+
+  it('sem quadra não há coluna onde desenhar', () => {
+    expect(gridPlacement({ ...base, courtId: '', matchStartedAt: at('2026-10-24T10:07') }, opts)).toBeNull();
+  });
+
+  it('sem horário e sem início fica fora da grade', () => {
+    expect(gridPlacement(base, opts)).toBeNull();
+  });
+
+  it('iniciada em outro dia não aparece nesta jornada', () => {
+    expect(gridPlacement({ ...base, matchStartedAt: at('2026-10-25T10:00') }, opts)).toBeNull();
+    expect(gridPlacement({ ...base, matchStartedAt: at('2026-10-23T22:00') }, opts)).toBeNull();
+  });
+
+  it('iniciada na madrugada pertence à jornada anterior', () => {
+    const started = { ...base, matchStartedAt: at('2026-10-25T00:30') };
+    expect(gridPlacement(started, opts)).toEqual({ startMin: 1470, durMin: 30, unscheduled: true });
+    expect(gridPlacement(started, { ...opts, dayKey: '2026-10-25' })).toBeNull();
+  });
+
+  it('mesa que abriu pouco antes da jornada encosta no topo do eixo', () => {
+    const placed = gridPlacement({ ...base, matchStartedAt: at('2026-10-24T07:40') }, opts);
+    expect(placed).toEqual({ startMin: 480, durMin: 30, unscheduled: true });
+  });
+
+  it('agendada pra uma jornada e jogada em outra aparece onde foi pra quadra', () => {
+    const postponed = { ...base, dayKey: '2026-10-23', scheduledAt: at('2026-10-23T16:00'), scheduleEndAt: at('2026-10-23T16:30'), matchStartedAt: at('2026-10-24T10:10') };
+    expect(gridPlacement(postponed, opts)).toEqual({ startMin: 610, durMin: 30, unscheduled: true });
+    expect(gridPlacement(postponed, { ...opts, dayKey: '2026-10-23' })).toBeNull();
+  });
+
+  it('agendada pra depois da meia-noite e iniciada na madrugada segue na jornada dela', () => {
+    const late = { ...base, dayKey: '2026-10-24', scheduledAt: at('2026-10-25T00:30'), scheduleEndAt: at('2026-10-25T01:00'), matchStartedAt: at('2026-10-25T00:42') };
+    expect(gridPlacement(late, opts)).toEqual({ startMin: 1470, durMin: 30, unscheduled: false });
+    expect(gridPlacement(late, { ...opts, dayKey: '2026-10-25' })).toBeNull();
+  });
+
+  it('o horário agendado manda mesmo que a partida tenha começado em outra hora', () => {
+    const placed = gridPlacement(
+      { ...base, dayKey: '2026-10-24', scheduledAt: at('2026-10-24T09:00'), scheduleEndAt: at('2026-10-24T09:30'), matchStartedAt: at('2026-10-24T09:20') },
+      opts,
+    );
+    expect(placed?.startMin).toBe(540);
   });
 });

@@ -179,3 +179,53 @@ export function previewBlocksByCourt(
   for (const list of Object.values(byCourt)) list.sort((a, b) => a.startMin - b.startMin);
   return byCourt;
 }
+
+/** Antes da abertura da jornada, quanto ainda conta como "o mesmo dia" pra uma partida
+ *  que começou sem horário agendado (mesa que abriu mais cedo). Abaixo disso, a partida
+ *  é da madrugada da jornada anterior. */
+const EARLY_START_TOLERANCE_MIN = 240;
+
+/** Onde a partida entra na grade de UMA jornada: o intervalo em minutos contados da
+ *  meia-noite SP de `dayKey`, ou nulo quando ela não é dessa jornada (ou não tem quadra).
+ *
+ *  Com horário agendado, vale o agendamento. SEM horário mas já iniciada — partida
+ *  chamada pra quadra direto no check-in ou aberta pela mesa — vale a hora em que ela
+ *  começou de verdade: ela está ocupando a quadra e a grade tem de mostrar, sem ninguém
+ *  precisar agendar retroativamente. Sem `dayKey` gravado (ele nasce com o horário), o
+ *  dia sai do próprio início, com a madrugada contando pra jornada anterior. */
+export function gridPlacement(
+  match: {
+    courtId: string;
+    dayKey: string;
+    scheduledAt: Date | null;
+    scheduleEndAt: Date | null;
+    matchStartedAt: Date | null;
+    matchEndedAt: Date | null;
+  },
+  opts: { dayKey: string; dayStartMin: number; fallbackDurMin: number; slotMin: number },
+): { startMin: number; durMin: number; unscheduled: boolean } | null {
+  if (!match.courtId) return null;
+  const windowStart = Math.max(0, opts.dayStartMin - EARLY_START_TOLERANCE_MIN);
+  const startedMin = match.matchStartedAt ? minutesFromDayStart(match.matchStartedAt, opts.dayKey) : null;
+  const startedHere = startedMin != null && startedMin >= windowStart && startedMin < windowStart + 1440;
+  if (match.scheduledAt) {
+    const scheduledHere = matchBelongsToDay(match, opts.dayKey);
+    // Agendada pra uma jornada e jogada em OUTRA (adiada sem reagendar): vale onde ela
+    // foi de fato pra quadra — é lá que a partida em andamento tem de aparecer.
+    const playedElsewhere = startedMin != null && !startedHere;
+    if (scheduledHere && !playedElsewhere) {
+      const durMin = match.scheduleEndAt
+        ? Math.max(opts.slotMin, Math.round((match.scheduleEndAt.getTime() - match.scheduledAt.getTime()) / 60000))
+        : opts.fallbackDurMin;
+      return { startMin: minutesFromDayStart(match.scheduledAt, opts.dayKey), durMin, unscheduled: false };
+    }
+    if (scheduledHere || !startedHere) return null;
+  }
+  if (!match.matchStartedAt || startedMin == null || !startedHere) return null;
+  // Encerrada: ocupa o que durou de fato. Em andamento: o previsto, até acabar.
+  const durMin = match.matchEndedAt
+    ? Math.max(opts.slotMin / 2, Math.round((match.matchEndedAt.getTime() - match.matchStartedAt.getTime()) / 60000))
+    : opts.fallbackDurMin;
+  // Começou antes de a jornada abrir: encosta no topo do eixo em vez de sair dele.
+  return { startMin: Math.max(startedMin, opts.dayStartMin), durMin, unscheduled: true };
+}

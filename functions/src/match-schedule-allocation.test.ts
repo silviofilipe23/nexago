@@ -22,6 +22,40 @@ describe("compareByMatchNumber", () => {
 });
 
 describe("allocateCourtSlots", () => {
+  it("mantém a quadra que o organizador já definiu, mesmo com outra livre antes", () => {
+    const dayStart = new Date("2026-08-25T10:00:00-03:00");
+    const busy = new Date(dayStart.getTime() + 60 * 60 * 1000);
+    const slots = allocateCourtSlots({
+      courts: [{id: "court-1"}, {id: "court-2"}],
+      unscheduled: [fakeDoc("m1", {matchNumber: 1, teamAId: "t1", teamBId: "t2", courtId: "court-2"})],
+      courtBusyUntil: {"court-1": dayStart, "court-2": busy},
+      teamBusyUntil: {},
+      durationMin: 30,
+      minRestMin: 30,
+      avoidAthleteConflict: true,
+      dayStart,
+    });
+
+    assert.equal(slots[0].courtId, "court-2");
+    assert.equal(slots[0].start.toISOString(), busy.toISOString());
+  });
+
+  it("quadra definida que ficou fora do lote não prende a partida", () => {
+    const dayStart = new Date("2026-08-25T10:00:00-03:00");
+    const slots = allocateCourtSlots({
+      courts: [{id: "court-1"}],
+      unscheduled: [fakeDoc("m1", {matchNumber: 1, teamAId: "t1", teamBId: "t2", courtId: "court-9"})],
+      courtBusyUntil: {"court-1": dayStart},
+      teamBusyUntil: {},
+      durationMin: 30,
+      minRestMin: 30,
+      avoidAthleteConflict: true,
+      dayStart,
+    });
+
+    assert.equal(slots[0].courtId, "court-1");
+  });
+
   it("aloca em ordem de matchNumber, respeitando courtBusyUntil de entrada", () => {
     const dayStart = new Date("2026-08-25T10:00:00-03:00");
     const docs = [

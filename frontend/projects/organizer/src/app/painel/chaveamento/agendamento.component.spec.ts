@@ -6,6 +6,8 @@ import { ChaveamentoContextService } from './chaveamento-context.service';
 import type { TournamentMatch } from '../data/matches-repository';
 import { EMPTY_TOURNAMENT_COLLECTED } from '../data/tournament-collected';
 import type { OrganizerTournament } from '../data/tournament.model';
+import type { BracketFace } from './bracket-faces';
+import { TeamFacesService } from './team-faces.service';
 
 const DAY = '2026-10-24';
 
@@ -113,6 +115,14 @@ class CtxStub {
   readonly matches = signal<TournamentMatch[]>([matchFixture()]);
   readonly matchesFiltered = signal<TournamentMatch[]>([matchFixture()]);
   reloadMatches = jasmine.createSpy('reloadMatches').and.resolveTo(undefined);
+  readonly stopWatching = jasmine.createSpy('stopWatching');
+  watchMatchesLive = jasmine.createSpy('watchMatchesLive').and.returnValue(this.stopWatching);
+}
+
+/** Elencos sem Firestore: o serviço real busca `teams`/`public_profiles` de verdade. */
+class TeamFacesStub {
+  readonly facesByTeam = signal<ReadonlyMap<string, BracketFace[]>>(new Map());
+  ensure = jasmine.createSpy('ensure');
 }
 
 describe('AgendamentoComponent — painel de auto-agendamento', () => {
@@ -153,7 +163,9 @@ describe('AgendamentoComponent — painel de auto-agendamento', () => {
         provideRouter([]),
         { provide: ChaveamentoContextService, useValue: ctx },
       ],
-    }).compileComponents();
+    })
+      .overrideComponent(AgendamentoComponent, { set: { providers: [{ provide: TeamFacesService, useClass: TeamFacesStub }] } })
+      .compileComponents();
     fixture = TestBed.createComponent(AgendamentoComponent);
     setNarrow(false);
     fixture.detectChanges();
@@ -454,12 +466,376 @@ describe('AgendamentoComponent — painel de auto-agendamento', () => {
     ctx.matchesFiltered.set([matchFixture()]);
     fixture.detectChanges();
 
-    // Sem o painel a tela respeita o filtro de categoria.
-    expect(host().querySelectorAll('.og-agenda-block').length).toBe(0);
+    // Fora da categoria o jogo apaga, mas não some: a quadra está ocupada de verdade.
+    expect(host().querySelectorAll('.og-agenda-block.foreign').length).toBe(1);
 
     openPanel();
-    const blocks = host().querySelectorAll('.og-agenda-block.foreign');
-    expect(blocks.length).toBe(1);
+    expect(host().querySelectorAll('.og-agenda-block.foreign').length).toBe(1);
+  });
+
+  it('põe cada equipe numa linha própria do card da grade, com o nome inteiro', () => {
+    const scheduled = matchFixture({
+      team1Label: 'Ricardo Montenegro / Felipe Albuquerque',
+      team2Label: 'Gustavo Henrique / João Pedro Carvalho',
+      courtId: 'Q1',
+      scheduledAt: new Date(`${DAY}T08:00:00-03:00`),
+      scheduleEndAt: new Date(`${DAY}T08:30:00-03:00`),
+    });
+    ctx.matches.set([scheduled]);
+    ctx.matchesFiltered.set([scheduled]);
+    fixture.detectChanges();
+
+    const lines = Array.from(host().querySelectorAll('.og-agenda-block .partida .equipe .nome')).map((el) =>
+      (el.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    );
+    expect(lines).toEqual(['Ricardo Montenegro / Felipe Albuquerque', 'Gustavo Henrique / João Pedro Carvalho']);
+  });
+
+  describe('equipes, filtros e partida selecionada', () => {
+    const at = (hhmm: string) => new Date(`${DAY}T${hhmm}:00-03:00`);
+
+    function faces(): TeamFacesStub {
+      return fixture.debugElement.injector.get(TeamFacesService) as unknown as TeamFacesStub;
+    }
+
+    function twoCategories(): OrganizerTournament {
+      const base = tournamentFixture().categories[0]!;
+      return tournamentFixture({ categories: [base, { ...base, id: 'mascA', name: 'Masculino A' }] });
+    }
+
+    function pickCategory(name: string): void {
+      const chip = Array.from(host().querySelectorAll<HTMLButtonElement>('og-agenda-filter-bar .chips .og-chip')).find((b) =>
+        (b.textContent ?? '').trim().startsWith(name),
+      );
+      if (!chip) throw new Error(`Categoria "${name}" não está na barra de filtros`);
+      chip.click();
+      fixture.detectChanges();
+    }
+
+    function queueNames(): string[] {
+      return texts('.og-agenda-fila-item .partida .nome');
+    }
+
+    it('pede os elencos das equipes das partidas', () => {
+      expect(faces().ensure).toHaveBeenCalledWith(['a', 'b']);
+    });
+
+    it('mostra a foto do atleta no card da grade quando o elenco chega', () => {
+      const scheduled = matchFixture({ courtId: 'Q1', scheduledAt: at('08:00'), scheduleEndAt: at('08:30') });
+      ctx.matches.set([scheduled]);
+      faces().facesByTeam.set(new Map([['a', [{ uid: 'u1', name: 'Ana Souza', initials: 'AS', photoUrl: 'https://exemplo.test/ana.jpg' }]]]));
+      fixture.detectChanges();
+
+      const photos = Array.from(host().querySelectorAll<HTMLImageElement>('.og-agenda-block og-avatar img')).map((img) => img.src);
+      expect(photos).toEqual(['https://exemplo.test/ana.jpg']);
+      // O lado sem elenco hidratado cai nas iniciais do rótulo, uma por atleta.
+      expect(host().querySelectorAll('.og-agenda-block og-avatar').length).toBe(3);
+    });
+
+    it('lado ainda não decidido não ganha rosto inventado', () => {
+      ctx.matches.set([matchFixture({ teamBId: '', team2Label: 'Vencedor do jogo 3' })]);
+      fixture.detectChanges();
+
+      const pending = host().querySelector('.og-agenda-fila-item og-agenda-team.pending')!;
+      expect(pending.querySelector('og-avatar')).toBeNull();
+      expect(pending.querySelector('.slot')).not.toBeNull();
+    });
+
+    it('na rota de categoria não oferece troca de categoria', () => {
+      ctx.tournament.set(twoCategories());
+      fixture.detectChanges();
+      expect(host().querySelector('og-agenda-filter-bar .chips')).toBeNull();
+    });
+
+    describe('agendamento do torneio inteiro (rota sem categoria)', () => {
+      beforeEach(() => {
+        ctx.selectedCategoryId.set(null);
+        ctx.tournament.set(twoCategories());
+        ctx.matches.set([
+          matchFixture(),
+          matchFixture({ id: 'm2', matchNumber: 2, categoryId: 'mascA', round: 'Quartas', teamAId: 'c', teamBId: 'd', team1Label: 'João/Leo', team2Label: 'Rui/Tom' }),
+        ]);
+        fixture.detectChanges();
+      });
+
+      it('oferece um chip por categoria com o que falta agendar', () => {
+        expect(texts('og-agenda-filter-bar .chips .og-chip').map((t) => t.replace(/\s+/g, ' '))).toEqual([
+          'Todas',
+          'Feminino B 1',
+          'Masculino A 1',
+        ]);
+      });
+
+      it('escolher a categoria recorta a fila e etiqueta o card', () => {
+        expect(queueNames()).toEqual(['Ana/Bia', 'Cah/Dud', 'João/Leo', 'Rui/Tom']);
+        expect(texts('.og-agenda-fila-item .cat')).toEqual(['Feminino B ·', 'Masculino A ·']);
+
+        pickCategory('Masculino A');
+        expect(queueNames()).toEqual(['João/Leo', 'Rui/Tom']);
+      });
+
+      it('busca sem acento acha a equipe', () => {
+        const input = host().querySelector<HTMLInputElement>('og-agenda-filter-bar input[type="search"]')!;
+        input.value = 'joao';
+        input.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+
+        expect(queueNames()).toEqual(['João/Leo', 'Rui/Tom']);
+        expect(host().textContent).toContain('0 de 1 partidas com horário');
+      });
+
+      it('filtra por fase e limpa tudo de uma vez', () => {
+        const select = host().querySelector<HTMLSelectElement>('og-agenda-filter-bar select')!;
+        select.value = 'Quartas';
+        select.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+        expect(queueNames()).toEqual(['João/Leo', 'Rui/Tom']);
+
+        clickButton('Limpar filtros');
+        expect(queueNames().length).toBe(4);
+      });
+
+      it('auto-agendar parte da categoria filtrada na tela', () => {
+        pickCategory('Masculino A');
+        openPanel();
+        expect(texts('.og-auto-panel .og-chip')).toContain('Só Masculino A');
+      });
+    });
+
+    it('"Só com as equipes definidas" tira da fila o jogo que ainda espera adversário', () => {
+      ctx.matches.set([matchFixture(), matchFixture({ id: 'm2', matchNumber: 2, teamBId: '', team2Label: 'Vencedor do jogo 1' })]);
+      fixture.detectChanges();
+      expect(host().querySelectorAll('.og-agenda-fila-item').length).toBe(2);
+
+      host().querySelector<HTMLInputElement>('.og-agenda-ready input')!.click();
+      fixture.detectChanges();
+      expect(host().querySelectorAll('.og-agenda-fila-item').length).toBe(1);
+    });
+
+    it('partida selecionada mostra onde a mesma equipe já joga e acende o bloco na grade', () => {
+      const other = matchFixture({
+        id: 'm2',
+        matchNumber: 2,
+        teamAId: 'a',
+        teamBId: 'z',
+        team2Label: 'Zeca/Zico',
+        courtId: 'Q2',
+        court: 'Quadra 2',
+        dayKey: DAY,
+        scheduledAt: at('09:00'),
+        scheduleEndAt: at('09:30'),
+      });
+      ctx.matches.set([matchFixture(), other]);
+      fixture.detectChanges();
+
+      host().querySelector<HTMLButtonElement>('.og-agenda-fila-item')!.click();
+      fixture.detectChanges();
+
+      const detail = host().querySelector('og-agenda-match-detail')!;
+      expect(detail.textContent).toContain('Sem horário');
+      expect(texts('og-agenda-match-detail .rel-quando')).toEqual(['24/10 · 09:00 · Quadra 2']);
+      expect(texts('og-agenda-match-detail .rel-meta')[0]).toContain('Ana/Bia');
+      expect(host().querySelectorAll('.og-agenda-block.related').length).toBe(1);
+    });
+
+    it('o horário é a primeira linha do card, colado onde a partida começa na grade', () => {
+      ctx.matches.set([matchFixture({ courtId: 'Q1', dayKey: DAY, scheduledAt: at('08:30'), scheduleEndAt: at('09:00') })]);
+      fixture.detectChanges();
+
+      const block = host().querySelector<HTMLElement>('.og-agenda-block')!;
+      expect(block.firstElementChild!.className).toContain('hora');
+      expect(block.firstElementChild!.textContent!.trim()).toBe('08:30–09:00');
+      // Jornada abre 08:00: 08:30 é a segunda linha de 30min do eixo.
+      const rows = host().querySelectorAll<HTMLElement>('.og-agenda-hour-row');
+      expect(Math.abs(parseFloat(block.style.top) - parseFloat(rows[1]!.style.top))).toBeLessThanOrEqual(1);
+      expect(texts('.og-agenda-half-label')).toContain('08:30');
+    });
+
+    describe('partida iniciada sem horário agendado', () => {
+      const started = (overrides: Partial<TournamentMatch> = {}) =>
+        matchFixture({ courtId: 'Q2', court: 'Quadra 2', status: 'in_progress', matchStartedAt: at('08:37'), ...overrides });
+
+      it('aparece na grade na quadra e na hora em que começou, marcada ao vivo, e sai da fila', () => {
+        ctx.matches.set([started()]);
+        fixture.detectChanges();
+
+        const block = host().querySelector<HTMLElement>('.og-agenda-block')!;
+        expect(block).not.toBeNull();
+        expect(block.classList).toContain('ao-vivo');
+        expect(block.querySelector('.hora')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('desde 08:37 ao vivo');
+        expect(host().querySelectorAll('.og-agenda-column')[1]!.contains(block)).toBeTrue();
+        expect(host().querySelectorAll('.og-agenda-fila-item').length).toBe(0);
+      });
+
+      it('continua na grade depois de encerrada, pelo tempo que durou', () => {
+        ctx.matches.set([started({ status: 'completed', score: '21-15', matchEndedAt: at('09:25') })]);
+        fixture.detectChanges();
+
+        const block = host().querySelector<HTMLElement>('.og-agenda-block.confirmada')!;
+        expect(block.querySelector('.hora')!.textContent!.trim()).toBe('08:37–09:25');
+      });
+
+      it('sem quadra não tem coluna: fica na fila avisando que está ao vivo', () => {
+        ctx.matches.set([started({ courtId: '', court: null })]);
+        fixture.detectChanges();
+
+        expect(host().querySelectorAll('.og-agenda-block').length).toBe(0);
+        expect(host().querySelector('.og-agenda-fila-item .meta .vivo')!.textContent).toContain('ao vivo, sem quadra');
+      });
+
+      it('com placar parcial da mesa continua ao vivo — placar não é sinal de encerrada', () => {
+        ctx.matches.set([started({ score: '11-9' })]);
+        fixture.detectChanges();
+
+        const block = host().querySelector<HTMLElement>('.og-agenda-block')!;
+        expect(block.classList).toContain('ao-vivo');
+        expect(block.classList).not.toContain('confirmada');
+        expect(block.querySelector('.meta')!.textContent).toContain('11-9');
+      });
+
+      it('sem quadra e com placar parcial segue na fila como ao vivo, com as quadras pra escolher', () => {
+        ctx.matches.set([started({ courtId: '', court: null, score: '11-9' })]);
+        fixture.detectChanges();
+
+        const item = host().querySelector<HTMLButtonElement>('.og-agenda-fila-item')!;
+        expect(item.querySelector('.meta .vivo')).not.toBeNull();
+        item.click();
+        fixture.detectChanges();
+        expect(texts('og-agenda-match-detail .quadras .og-chip')).toEqual(['Quadra 1', 'Quadra 2']);
+      });
+
+      it('partida AGENDADA em andamento também fica vermelha, no horário dela', () => {
+        ctx.matches.set([
+          started({ courtId: 'Q1', court: 'Quadra 1', dayKey: DAY, scheduledAt: at('08:30'), scheduleEndAt: at('09:00'), score: '6-4' }),
+        ]);
+        fixture.detectChanges();
+
+        const block = host().querySelector<HTMLElement>('.og-agenda-block')!;
+        expect(block.classList).toContain('ao-vivo');
+        expect(block.querySelector('.hora')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('08:30–09:00 ao vivo');
+      });
+
+      it('resultado em doc antigo sem status de andamento continua contando como encerrada', () => {
+        ctx.matches.set([matchFixture({ courtId: 'Q1', dayKey: DAY, scheduledAt: at('08:00'), scheduleEndAt: at('08:30'), score: '21-15' })]);
+        fixture.detectChanges();
+
+        const block = host().querySelector<HTMLElement>('.og-agenda-block')!;
+        expect(block.classList).toContain('confirmada');
+        expect(block.classList).not.toContain('ao-vivo');
+      });
+
+      it('escuta as partidas do torneio enquanto a tela está aberta e solta ao sair', () => {
+        expect(ctx.watchMatchesLive).toHaveBeenCalledOnceWith('t1');
+        fixture.destroy();
+        expect(ctx.stopWatching).toHaveBeenCalled();
+      });
+    });
+
+    describe('rolagem inicial', () => {
+      const scroller = () => host().querySelector<HTMLElement>('.og-agenda-scroll')!;
+
+      /** Torneio de HOJE com a jornada cobrindo o dia inteiro: o "agora" sempre cai na grade. */
+      function openToday(id: string): void {
+        const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+        ctx.tournament.set(
+          tournamentFixture({
+            id,
+            startAt: new Date(`${today}T00:00:00-03:00`),
+            endAt: new Date(`${today}T23:59:00-03:00`),
+            matchOps: { dayStart: '00:00', dayEnd: '24:00', defaultMatchDurationMin: 30, minRestBetweenMatchesMin: 30, dynamicRescheduleEnabled: false },
+          }),
+        );
+        fixture.detectChanges();
+      }
+
+      beforeEach(() => {
+        // Altura fixa: sem ela a grade inteira cabe e não há o que rolar.
+        scroller().style.cssText = 'flex:none;height:200px;overflow-y:auto';
+      });
+
+      it('em jornada que não é a de hoje abre no começo', async () => {
+        await fixture.whenStable();
+        expect(host().querySelector('.og-agenda-now')).toBeNull();
+        expect(scroller().scrollTop).toBe(0);
+      });
+
+      it('na jornada de hoje abre já na hora atual, com uma faixa de respiro acima', async () => {
+        openToday('hoje');
+        await fixture.whenStable();
+
+        const nowY = parseFloat(host().querySelector<HTMLElement>('.og-agenda-now')!.style.top);
+        expect(scroller().scrollTop).toBeCloseTo(Math.max(0, nowY - 112), 0);
+      });
+
+      it('depois de aberta, a rolagem é do organizador — nada a puxa de volta', async () => {
+        openToday('hoje');
+        await fixture.whenStable();
+
+        scroller().scrollTop = 0;
+        ctx.matches.set([matchFixture(), matchFixture({ id: 'm2', matchNumber: 2 })]);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(scroller().scrollTop).toBe(0);
+      });
+    });
+
+    describe('quadra sem horário', () => {
+      function selectFirst(): void {
+        host().querySelector<HTMLButtonElement>('.og-agenda-fila-item')!.click();
+        fixture.detectChanges();
+      }
+
+      it('oferece as quadras do torneio na partida selecionada que ainda não tem horário', () => {
+        selectFirst();
+        expect(texts('og-agenda-match-detail .quadras .og-chip')).toEqual(['Quadra 1', 'Quadra 2']);
+        expect(host().querySelector('og-agenda-match-detail .quadras .og-chip.active')).toBeNull();
+      });
+
+      it('partida com quadra e sem horário aparece na coluna da quadra e segue na fila', () => {
+        ctx.matches.set([matchFixture({ courtId: 'Q2', court: 'Quadra 2' })]);
+        fixture.detectChanges();
+
+        const cols = host().querySelectorAll('.og-agenda-tray-col');
+        expect(cols.length).toBe(2);
+        expect(cols[0]!.querySelectorAll('.og-agenda-tray-item').length).toBe(0);
+        expect(cols[1]!.textContent).toContain('Ana/Bia vs Cah/Dud');
+        expect(host().querySelector('.og-agenda-fila-item .meta .quadra')!.textContent).toBe('Quadra 2');
+        expect(host().querySelectorAll('.og-agenda-block').length).toBe(0);
+
+        selectFirst();
+        expect(texts('og-agenda-match-detail .quadras .og-chip.active')).toEqual(['Quadra 2']);
+      });
+
+      it('sem nenhuma partida só com quadra, a faixa não ocupa espaço', () => {
+        expect(host().querySelector('.og-agenda-tray')).toBeNull();
+      });
+
+      it('partida que já tem horário não oferece troca de quadra solta — isso é reagendar', () => {
+        ctx.matches.set([matchFixture({ courtId: 'Q1', court: 'Quadra 1', dayKey: DAY, scheduledAt: at('08:00'), scheduleEndAt: at('08:30') })]);
+        fixture.detectChanges();
+        host().querySelector<HTMLElement>('.og-agenda-block')!.click();
+        fixture.detectChanges();
+
+        expect(host().querySelector('og-agenda-match-detail')).not.toBeNull();
+        expect(host().querySelector('og-agenda-match-detail .quadras')).toBeNull();
+      });
+    });
+
+    it('"Ver jogos" põe a equipe em foco e apaga o resto da grade', () => {
+      const mine = matchFixture({ id: 'm2', matchNumber: 2, teamBId: 'z', team2Label: 'Zeca/Zico', courtId: 'Q1', dayKey: DAY, scheduledAt: at('08:00'), scheduleEndAt: at('08:30') });
+      const stranger = matchFixture({ id: 'm3', matchNumber: 3, teamAId: 'x', teamBId: 'y', team1Label: 'Eva/Gil', team2Label: 'Ivo/Jô', courtId: 'Q2', dayKey: DAY, scheduledAt: at('08:00'), scheduleEndAt: at('08:30') });
+      ctx.matches.set([matchFixture(), mine, stranger]);
+      fixture.detectChanges();
+
+      host().querySelector<HTMLButtonElement>('.og-agenda-fila-item')!.click();
+      fixture.detectChanges();
+      host().querySelector<HTMLButtonElement>('og-agenda-match-detail .foco')!.click();
+      fixture.detectChanges();
+
+      expect(host().querySelector('og-agenda-filter-bar .foco')!.textContent).toContain('Jogos de Ana/Bia');
+      expect(host().querySelectorAll('.og-agenda-block').length).toBe(2);
+      expect(host().querySelectorAll('.og-agenda-block.foreign').length).toBe(1);
+    });
   });
 
   describe('jornada que passa da meia-noite', () => {
@@ -724,7 +1100,9 @@ describe('AgendamentoComponent — altura da grade por largura', () => {
         provideRouter([]),
         { provide: ChaveamentoContextService, useValue: new CtxStub() },
       ],
-    }).compileComponents();
+    })
+      .overrideComponent(AgendamentoComponent, { set: { providers: [{ provide: TeamFacesService, useClass: TeamFacesStub }] } })
+      .compileComponents();
     const fixture = TestBed.createComponent(AgendamentoComponent);
     fixture.detectChanges();
     // O seletor compilado é `.og-agenda[_ngcontent-xxx]`; sem esse atributo o

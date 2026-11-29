@@ -727,9 +727,33 @@ describe('AgendamentoComponent — painel de auto-agendamento', () => {
         const [first, second] = Array.from(host().querySelectorAll<HTMLElement>('.og-agenda-block'));
         expect(first!.querySelector('.hora')!.textContent!.trim()).toBe('08:51–09:02');
         expect(second!.querySelector('.hora')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('desde 09:04 ao vivo');
-        // O card curto ganha altura pra caber o texto, mas para antes do card seguinte.
+        // Sem altura mínima: o card termina onde a partida terminou, antes do card seguinte.
         const bottom = parseFloat(first!.style.top) + parseFloat(first!.style.height);
         expect(bottom).toBeLessThanOrEqual(parseFloat(second!.style.top));
+      });
+
+      it('a altura do card é a duração real: o eixo amplia pra partida curta caber legível', () => {
+        const sec = (hms: string) => new Date(`${DAY}T${hms}-03:00`);
+        const slotTop = (index: number) => parseFloat(host().querySelectorAll<HTMLElement>('.og-agenda-slot')[index]!.style.top);
+        ctx.matches.set([matchFixture({ courtId: 'Q1', dayKey: DAY, scheduledAt: at('08:00'), scheduleEndAt: at('08:30') })]);
+        fixture.detectChanges();
+        expect(slotTop(1)).toBe(112);
+
+        ctx.matches.set([
+          started({ id: 'curta', status: 'completed', score: '21-9', matchStartedAt: sec('08:51:09'), matchEndedAt: sec('09:02:37') }),
+          started({ id: 'longa', matchNumber: 2, status: 'completed', score: '21-19', matchStartedAt: sec('09:04:54'), matchEndedAt: sec('09:26:10') }),
+        ]);
+        fixture.detectChanges();
+
+        const rowH = slotTop(1);
+        expect(rowH).toBeGreaterThan(112);
+        const [curta, longa] = Array.from(host().querySelectorAll<HTMLElement>('.og-agenda-block'));
+        // 11 e 22 minutos: mesma régua, alturas na proporção das durações.
+        expect(parseFloat(curta!.style.height)).toBeCloseTo((11 / 30) * rowH - 3, 1);
+        expect(parseFloat(longa!.style.height)).toBeCloseTo((22 / 30) * rowH - 3, 1);
+        expect(curta!.style.minHeight).toBe('');
+        expect(curta!.dataset['density']).toBe('compact');
+        expect(longa!.dataset['density']).toBe('full');
       });
 
       it('resultado em doc antigo sem status de andamento continua contando como encerrada', () => {

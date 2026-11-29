@@ -2,7 +2,6 @@ import {
   formatHHMM,
   gridEndMin,
   gridPlacement,
-  visualDurations,
   matchBelongsToDay,
   minutesFromDayStart,
   parseHHMM,
@@ -297,21 +296,5 @@ describe('gridPlacement', () => {
     const late = { ...base, dayKey: '2026-10-24', scheduledAt: at('2026-10-25T00:30:00'), scheduleEndAt: at('2026-10-25T01:00:00'), matchStartedAt: at('2026-10-25T00:42:00') };
     expect(gridPlacement(late, opts)).toEqual({ startMin: 1482, durMin: 30, actual: true, plannedStartMin: 1470 });
     expect(gridPlacement(late, { ...opts, dayKey: '2026-10-25' })).toBeNull();
-  });
-});
-
-describe('visualDurations', () => {
-  it('partida curta ganha a altura mínima quando há espaço', () => {
-    expect(visualDurations([{ startMin: 591, durMin: 11 }])).toEqual([15]);
-    expect(visualDurations([{ startMin: 591, durMin: 11 }, { startMin: 640, durMin: 30 }])).toEqual([15, 30]);
-  });
-
-  it('mas encolhe até o real antes de cobrir o jogo seguinte da quadra', () => {
-    expect(visualDurations([{ startMin: 604, durMin: 30 }, { startMin: 591, durMin: 11 }])).toEqual([30, 13]);
-    expect(visualDurations([{ startMin: 591, durMin: 11 }, { startMin: 600, durMin: 30 }])).toEqual([11, 30]);
-  });
-
-  it('não mexe em quem já tem altura suficiente', () => {
-    expect(visualDurations([{ startMin: 540, durMin: 40 }, { startMin: 560, durMin: 30 }])).toEqual([40, 30]);
   });
 });

@@ -727,9 +727,69 @@ describe('AgendamentoComponent — painel de auto-agendamento', () => {
         const [first, second] = Array.from(host().querySelectorAll<HTMLElement>('.og-agenda-block'));
         expect(first!.querySelector('.hora')!.textContent!.trim()).toBe('08:51–09:02');
         expect(second!.querySelector('.hora')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('desde 09:04 ao vivo');
-        // O card curto ganha altura pra caber o texto, mas para antes do card seguinte.
+        // Sem altura mínima: o card termina onde a partida terminou, antes do card seguinte.
         const bottom = parseFloat(first!.style.top) + parseFloat(first!.style.height);
         expect(bottom).toBeLessThanOrEqual(parseFloat(second!.style.top));
+      });
+
+      it('a altura do card é a duração real e toda partida curta cabe com o card inteiro', async () => {
+        const sec = (hms: string) => new Date(`${DAY}T${hms}-03:00`);
+        const slotHeights = () => Array.from(host().querySelectorAll<HTMLElement>('.og-agenda-column')[0]!.querySelectorAll<HTMLElement>('.og-agenda-slot')).map((s) => parseFloat(s.style.height));
+        ctx.matches.set([matchFixture({ courtId: 'Q1', dayKey: DAY, scheduledAt: at('08:00'), scheduleEndAt: at('08:30') })]);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(slotHeights()).toEqual([112, 112, 112, 112]);
+
+        ctx.matches.set([
+          started({ id: 'relampago', status: 'completed', score: '21-2', matchStartedAt: sec('08:40:10'), matchEndedAt: sec('08:43:40') }),
+          started({ id: 'curta', matchNumber: 2, status: 'completed', score: '21-9', matchStartedAt: sec('08:51:09'), matchEndedAt: sec('09:02:37') }),
+          started({ id: 'longa', matchNumber: 3, status: 'completed', score: '21-19', matchStartedAt: sec('09:04:54'), matchEndedAt: sec('09:34:10') }),
+        ]);
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        // 08:00 não tem partida curta: segue na base. Os slots das curtas ampliam.
+        const [h0, h1, h2] = slotHeights();
+        expect(h0).toBe(112);
+        expect(h1).toBeGreaterThan(112);
+        expect(h2).toBeGreaterThan(112);
+        const [relampago, curta, longa] = Array.from(host().querySelectorAll<HTMLElement>('.og-agenda-block'));
+        // 3,5 e 11 minutos: os dois com a altura que o conteúdo do card pede — o card inteiro,
+        // sem versão compacta e sem cortar. 29 minutos já cabem na escala base.
+        for (const card of [relampago, curta, longa]) {
+          expect(card!.querySelector('.meta')!.getBoundingClientRect().height).toBeGreaterThan(0);
+          expect(card!.scrollHeight).withContext(card!.querySelector('.hora')!.textContent!).toBeLessThanOrEqual(card!.clientHeight);
+          expect(card!.style.minHeight).toBe('');
+          expect(card!.dataset['density']).toBeUndefined();
+        }
+        const natural = (el: HTMLElement) => el.lastElementChild!.getBoundingClientRect().bottom - el.getBoundingClientRect().top + parseFloat(getComputedStyle(el).paddingBottom);
+        expect(parseFloat(relampago!.style.height)).toBe(Math.ceil(natural(relampago!)));
+        expect(parseFloat(curta!.style.height)).toBe(Math.ceil(natural(curta!)));
+        // Nenhum card passa do início do seguinte na quadra.
+        const top = (el: HTMLElement) => parseFloat(el.style.top);
+        expect(top(relampago!) + parseFloat(relampago!.style.height)).toBeLessThanOrEqual(top(curta!));
+        expect(top(curta!) + parseFloat(curta!.style.height)).toBeLessThanOrEqual(top(longa!));
+      });
+
+      it('quando a escala muda, a hora que estava no topo da grade continua no topo', async () => {
+        const sec = (hms: string) => new Date(`${DAY}T${hms}-03:00`);
+        const scroller = host().querySelector<HTMLElement>('.og-agenda-scroll')!;
+        scroller.style.cssText = 'flex:none;height:120px;overflow-y:auto';
+        ctx.matches.set([matchFixture({ courtId: 'Q1', dayKey: DAY, scheduledAt: at('09:30'), scheduleEndAt: at('10:00') })]);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        scroller.scrollTop = 3 * 112; // 09:30 no topo
+
+        ctx.matches.set([
+          matchFixture({ courtId: 'Q1', dayKey: DAY, scheduledAt: at('09:30'), scheduleEndAt: at('10:00') }),
+          started({ id: 'curta', matchNumber: 2, status: 'completed', score: '21-9', matchStartedAt: sec('08:35:00'), matchEndedAt: sec('08:45:30') }),
+        ]);
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        const slots = Array.from(host().querySelectorAll<HTMLElement>('.og-agenda-column')[0]!.querySelectorAll<HTMLElement>('.og-agenda-slot'));
+        expect(parseFloat(slots[1]!.style.height)).toBeGreaterThan(112);
+        expect(scroller.scrollTop).toBeCloseTo(parseFloat(slots[3]!.style.top), 0);
       });
 
       it('resultado em doc antigo sem status de andamento continua contando como encerrada', () => {

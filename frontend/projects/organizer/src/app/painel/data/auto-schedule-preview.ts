@@ -243,22 +243,3 @@ export function gridPlacement(
     plannedStartMin: scheduledHere && match.scheduledAt ? minuteOf(match.scheduledAt) : null,
   };
 }
-
-/** Altura mínima de um card na grade, em minutos — abaixo disso não cabe nem o horário e
- *  um nome. É só DESENHO: o horário escrito no card vem de `gridPlacement`. */
-export const MIN_BLOCK_VISUAL_MIN = 15;
-
-/** Quanto o card ocupa na coluna. Partida curta ganha a altura mínima, mas nunca invade o
- *  jogo seguinte da mesma quadra: o card encolhe até o real antes de se sobrepor. */
-export function visualDurations(blocks: readonly { startMin: number; durMin: number }[]): number[] {
-  const order = blocks.map((_, i) => i).sort((a, b) => blocks[a]!.startMin - blocks[b]!.startMin);
-  const out = blocks.map((b) => b.durMin);
-  order.forEach((index, position) => {
-    const block = blocks[index]!;
-    if (block.durMin >= MIN_BLOCK_VISUAL_MIN) return;
-    const next = order[position + 1];
-    const room = next == null ? MIN_BLOCK_VISUAL_MIN : blocks[next]!.startMin - block.startMin;
-    out[index] = Math.max(block.durMin, Math.min(MIN_BLOCK_VISUAL_MIN, room));
-  });
-  return out;
-}

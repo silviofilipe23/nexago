@@ -45,9 +45,8 @@ import {
   AGENDA_SLOT_MIN,
   BASE_SLOT_PX,
   blockHeightPx,
-  minuteHeights,
+  agendaScale,
   minuteToY,
-  minuteTops,
   yToMinute,
   type AgendaSpan,
 } from './agenda-scale';
@@ -863,7 +862,7 @@ const PLANNED_DRIFT_MIN = 5;
       position: absolute;
       left: 52px;
       right: 0;
-      z-index: 3;
+      z-index: 0;
       border-top: 1px solid var(--nx-line-strong);
       pointer-events: none;
     }
@@ -946,6 +945,9 @@ const PLANNED_DRIFT_MIN = 5;
       overflow: hidden;
       border-left: 3px solid;
       z-index: 1;
+      /* Fundo sólido embaixo do tom do estado (que é background-image): as linhas da
+         grade, do "agora" e da meia-noite passam POR TRÁS do card e não riscam o texto. */
+      background-color: var(--nx-surface-1);
       display: flex;
       flex-direction: column;
       /* Do topo: o horário é a primeira linha e fica colado na linha da grade em que a
@@ -958,17 +960,17 @@ const PLANNED_DRIFT_MIN = 5;
       filter: brightness(1.25);
     }
     .og-agenda-block.confirmada {
-      background: linear-gradient(rgba(43, 209, 126, 0.12), rgba(43, 209, 126, 0.12));
+      background-image: linear-gradient(rgba(43, 209, 126, 0.12), rgba(43, 209, 126, 0.12));
       border-color: rgba(43, 209, 126, 0.35);
       border-left-color: var(--nx-win);
     }
     .og-agenda-block.pendente {
-      background: linear-gradient(rgba(244, 197, 67, 0.12), rgba(244, 197, 67, 0.12));
+      background-image: linear-gradient(rgba(244, 197, 67, 0.12), rgba(244, 197, 67, 0.12));
       border-color: rgba(244, 197, 67, 0.35);
       border-left-color: var(--nx-pending);
     }
     .og-agenda-block.ao-vivo {
-      background: linear-gradient(rgba(255, 59, 48, 0.12), rgba(255, 59, 48, 0.12));
+      background-image: linear-gradient(rgba(255, 59, 48, 0.12), rgba(255, 59, 48, 0.12));
       border-color: rgba(255, 59, 48, 0.4);
       border-left-color: var(--nx-live);
     }
@@ -1010,7 +1012,7 @@ const PLANNED_DRIFT_MIN = 5;
     .og-agenda-block.bulk-selected {
       outline: 2px solid var(--nx-orange-500);
       outline-offset: 0;
-      background: linear-gradient(var(--nx-orange-tint), var(--nx-orange-tint));
+      background-image: linear-gradient(var(--nx-orange-tint), var(--nx-orange-tint));
     }
     .og-agenda-block.bulk-selected::after {
       content: '✓';
@@ -1023,20 +1025,12 @@ const PLANNED_DRIFT_MIN = 5;
       color: var(--nx-orange-500);
     }
     .og-agenda-block.preview {
-      background: var(--nx-orange-tint);
+      background-image: linear-gradient(var(--nx-orange-tint), var(--nx-orange-tint));
       border: 1px dashed var(--nx-orange-500);
       border-left: 3px dashed var(--nx-orange-500);
       cursor: default;
       pointer-events: none;
       z-index: 2;
-    }
-    /* Nome comprido que não cabe na altura do horário: o card cresce por cima
-       dos vizinhos enquanto o mouse está nele, pra ler a equipe inteira. O tom
-       do estado é background-image, então a cor sólida embaixo só tapa a grade. */
-    .og-agenda-block:hover {
-      height: auto !important;
-      z-index: 4;
-      background-color: var(--nx-surface-1);
     }
     .og-agenda-legend {
       flex: none;
@@ -1119,7 +1113,7 @@ const PLANNED_DRIFT_MIN = 5;
       position: absolute;
       left: 52px;
       right: 0;
-      z-index: 3;
+      z-index: 0;
       border-top: 1.5px solid var(--nx-live);
       pointer-events: none;
     }
@@ -1722,12 +1716,12 @@ export class AgendamentoComponent {
     void document.fonts?.ready.then(() => this.measureCards());
 
     let scrolledToNowFor: string | null = null;
-    let lastAxis = { startMin: this.startMin(), tops: this.minuteTopsPx() };
+    let lastAxis = this.axisScale();
     afterRenderEffect(() => {
       const scroller = this.agendaScroll()?.nativeElement;
       const tournamentId = this.ctx.tournament()?.id ?? null;
       const y = this.nowY();
-      const axis = { startMin: this.startMin(), tops: this.minuteTopsPx() };
+      const axis = this.axisScale();
       const previous = lastAxis;
       lastAxis = axis;
       if (!scroller) return;
@@ -1736,9 +1730,9 @@ export class AgendamentoComponent {
         scroller.scrollTop = Math.max(0, y - NOW_SCROLL_LEAD_PX);
         return;
       }
-      if (scroller.scrollTop <= 0 || axis.tops === previous.tops) return;
-      const topMinute = yToMinute(scroller.scrollTop, previous.startMin, previous.tops);
-      scroller.scrollTop = Math.max(0, minuteToY(topMinute, axis.startMin, axis.tops));
+      if (scroller.scrollTop <= 0 || axis === previous) return;
+      const topMinute = yToMinute(scroller.scrollTop, previous);
+      scroller.scrollTop = Math.max(0, minuteToY(topMinute, axis));
     });
 
     let lastTournamentId: string | null = null;
@@ -1918,13 +1912,13 @@ export class AgendamentoComponent {
     if (!sameHeights(next, this.cardHeights())) this.cardHeights.set(next);
   }
 
-  private readonly minuteTopsPx = computed(() => {
+  private readonly axisScale = computed(() => {
     const measured = this.cardHeights();
     const spans: AgendaSpan[] = this.placedOnDay().map((b) => ({ startMin: b.startMin, durMin: b.durMin, minPx: measured.get('m:' + b.match.id) }));
     for (const list of Object.values(this.previewBlocks())) {
       for (const p of list) spans.push({ startMin: p.startMin, durMin: p.durMin, minPx: measured.get('p:' + p.matchId) });
     }
-    return minuteTops(minuteHeights(spans, this.startMin(), this.rows() * SLOT_MIN));
+    return agendaScale(spans, this.startMin(), this.rows() * SLOT_MIN);
   });
 
   protected readonly gridHeight = computed(() => this.minToY(this.startMin() + this.rows() * SLOT_MIN));
@@ -1948,7 +1942,7 @@ export class AgendamentoComponent {
   }
 
   protected blockH(block: AgendaSpan): number {
-    return blockHeightPx(block, this.startMin(), this.minuteTopsPx());
+    return blockHeightPx(block, this.axisScale());
   }
 
   protected readonly rows = computed(() => Math.max(1, Math.floor((this.gridEnd() - this.startMin()) / SLOT_MIN)));
@@ -2463,7 +2457,7 @@ export class AgendamentoComponent {
   }
 
   protected minToY(min: number): number {
-    return minuteToY(min, this.startMin(), this.minuteTopsPx());
+    return minuteToY(min, this.axisScale());
   }
 
   /** Contagem da jornada — `24:00` é o fim do dia, não meia-noite. Fica pro que é

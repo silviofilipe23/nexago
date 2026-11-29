@@ -30,6 +30,7 @@ import {
   type BracketFace,
 } from './bracket-faces';
 import { ChaveamentoContextService } from './chaveamento-context.service';
+import { OgReverterWoDialogComponent } from './reverter-wo-dialog.component';
 
 const DATE_TIME = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
@@ -62,7 +63,7 @@ export function placarPayload(profile: ScoringProfile, sets: readonly ScoreSet[]
 @Component({
   selector: 'og-placar',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [OgPageHeaderComponent, OgCardComponent, OgIconComponent, OgAvatarComponent, OgPillComponent, OgFormFieldComponent, NxPageLoadingComponent, NxSpinnerComponent, OgConfirmDialogComponent],
+  imports: [OgPageHeaderComponent, OgCardComponent, OgIconComponent, OgAvatarComponent, OgPillComponent, OgFormFieldComponent, NxPageLoadingComponent, NxSpinnerComponent, OgConfirmDialogComponent, OgReverterWoDialogComponent],
   template: `
     <og-page-header title="Placar" [subtitle]="headerSubtitle()">
       <button type="button" class="og-ghost-btn" (click)="cancel()">Voltar</button>
@@ -244,6 +245,13 @@ export function placarPayload(profile: ScoringProfile, sets: readonly ScoreSet[]
             </og-card>
           }
 
+          @if (match()!.status === 'completed' && match()!.walkover) {
+            <og-card kicker="Ocorrência" title="W.O. lançado por engano?">
+              <p class="og-placar-hint">Reverter devolve a partida para "agendada", sem resultado, e tira da chave a dupla que avançou.</p>
+              <button type="button" class="og-mini-btn" style="margin-top:10px" [disabled]="saving()" (click)="revertWoOpen.set(true)">Reverter W.O.</button>
+            </og-card>
+          }
+
           @if (match()!.status === 'completed') {
             <og-card kicker="Súmula" title="Validação">
               <div style="display:flex;align-items:center;gap:12px">
@@ -298,6 +306,10 @@ export function placarPayload(profile: ScoringProfile, sets: readonly ScoreSet[]
         }
       </div>
     </div>
+
+    @if (revertWoOpen() && match(); as m) {
+      <og-reverter-wo-dialog [match]="m" (reverted)="onWalkoverReverted()" (cancelled)="revertWoOpen.set(false)" />
+    }
 
     @if (woPending(); as wo) {
       <og-confirm-dialog
@@ -515,6 +527,8 @@ export class PlacarComponent {
   /** W.O. aguardando confirmação — guarda o rótulo junto do id pra mensagem dizer quem passa. */
   protected readonly woPending = signal<{ teamId: string; label: string } | null>(null);
   protected readonly woError = signal<string | null>(null);
+  /** Diálogo de "Reverter W.O." aberto. */
+  protected readonly revertWoOpen = signal(false);
   /** Feedback da troca de quadra — sinal próprio pra aparecer no card "Registro da partida",
    *  junto dos chips, e não lá no card de sets onde `feedback` é renderizado. */
   protected readonly courtFeedback = signal<{ ok: boolean; message: string } | null>(null);
@@ -728,6 +742,13 @@ export class PlacarComponent {
       this.saving.set(false);
       this.busyKey.set(null);
     }
+  }
+
+  protected async onWalkoverReverted(): Promise<void> {
+    this.revertWoOpen.set(false);
+    this.feedback.set({ ok: true, message: 'W.O. revertido — a partida voltou para "agendada".' });
+    this.hydratedMatchId = null;
+    await this.ctx.reloadMatches();
   }
 
   protected async validate(): Promise<void> {

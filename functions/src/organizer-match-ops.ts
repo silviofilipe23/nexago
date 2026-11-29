@@ -203,7 +203,7 @@ async function getMatchOrThrow(
   return {ref, data: snap.data()!};
 }
 
-async function loadCategoryGroupsPreview(
+export async function loadCategoryGroupsPreview(
   db: Firestore,
   tournamentId: string,
   categoryId: string,

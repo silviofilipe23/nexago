@@ -327,6 +327,69 @@ export async function awardBracketPredictionCredit(
   });
 }
 
+/**
+ * Desfaz o crédito de palpite que a partida rendeu a UM usuário (pontos da
+ * entrada e XP), lendo o quanto foi dado do próprio evento. Idempotente.
+ */
+export async function revokeBracketPredictionCredit(
+  db: Firestore,
+  params: {userId: string; matchId: string; tournamentId: string},
+): Promise<boolean> {
+  const userId = params.userId.trim();
+  const matchId = params.matchId.trim();
+  const tournamentId = params.tournamentId.trim();
+  if (!userId || !matchId || !tournamentId) return false;
+  const userRef = db.collection("users").doc(userId);
+  const eventRef = userRef.collection("gamification_events").doc(bracketPredictionEventId(matchId, userId));
+  const summaryRef = userRef.collection("gamification").doc("summary");
+  const entryRef = db.doc(bracketPredictionEntryPath(tournamentId, userId));
+
+  return db.runTransaction(async (tx) => {
+    const eventSnap = await tx.get(eventRef);
+    if (!eventSnap.exists) return false;
+    const event = eventSnap.data() ?? {};
+    const xp = Math.max(0, Number(event.xp) || 0);
+    const scorePoints = Math.max(0, Number(event.scorePoints) || 0);
+    if (xp > 0) {
+      const summarySnap = await tx.get(summaryRef);
+      const current = parseGamificationSummary(summarySnap.data());
+      const nextXp = Math.max(0, current.xp - xp);
+      tx.set(
+        summaryRef,
+        {xp: nextXp, level: Math.floor(nextXp / 100), updatedAt: FieldValue.serverTimestamp()},
+        {merge: true},
+      );
+    }
+    if (scorePoints > 0) {
+      tx.set(
+        entryRef,
+        {score: FieldValue.increment(-scorePoints), updatedAt: FieldValue.serverTimestamp()},
+        {merge: true},
+      );
+    }
+    tx.delete(eventRef);
+    return true;
+  });
+}
+
+/** Desfaz os créditos de palpite da partida em todas as entradas do torneio. */
+export async function revokeBracketPredictionCredits(params: {
+  db: Firestore;
+  matchId: string;
+  tournamentId: string;
+}): Promise<number> {
+  const tournamentId = params.tournamentId.trim();
+  if (!tournamentId) return 0;
+  const entriesSnap = await params.db
+    .collection(`tournamentPredictions/${tournamentId}/entries`)
+    .get();
+  const revoked = await Promise.all(
+    entriesSnap.docs.map((doc) =>
+      revokeBracketPredictionCredit(params.db, {userId: doc.id, matchId: params.matchId, tournamentId})),
+  );
+  return revoked.filter(Boolean).length;
+}
+
 // ────────────────────── foto das posições (variação) ──────────────────────
 
 export interface PredictionRankingEntry {

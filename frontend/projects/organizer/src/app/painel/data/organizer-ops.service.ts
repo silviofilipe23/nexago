@@ -290,6 +290,13 @@ export function declareMatchWalkover(params: { matchId: string; winnerTeamId: st
   });
 }
 
+/** Desfaz um W.O. lançado por engano: a partida volta a "agendada" e o servidor tira da chave
+ *  a dupla que avançou (recusa se a próxima partida já começou), desfaz campeão/encerramento
+ *  da final e os pontos/XP/palpites que o W.O. rendeu. */
+export function revertMatchWalkover(matchId: string): Promise<{ ok?: boolean; clearedSlots?: number }> {
+  return call('revertMatchWalkover', { matchId: matchId.trim() });
+}
+
 export interface ScheduleWarning {
   type: string;
   message: string;

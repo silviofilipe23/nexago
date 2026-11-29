@@ -715,3 +715,105 @@ export async function tryAwardLeagueStageFinalPlaces(
   const result = await tryAwardLeagueStagePointsForMatch(db, projectId, match);
   return {awarded: result.awarded};
 }
+
+/**
+ * `stageResults` sem a entrada que ESTA partida concedeu no torneio. Devolve o
+ * mesmo array quando não há nada a tirar (o chamador usa isso pra não gravar).
+ */
+export function withoutMatchStageResult(
+  stageResults: Array<Record<string, unknown>>,
+  tournamentId: string,
+  matchId: string,
+): Array<Record<string, unknown>> {
+  const kept = stageResults.filter(
+    (row) => !(row.tournamentId === tournamentId && row.matchId === matchId),
+  );
+  return kept.length === stageResults.length ? stageResults : kept;
+}
+
+async function removeMatchStageResult(
+  db: Firestore,
+  params: {
+    collectionPath: string;
+    docId: string;
+    tournamentId: string;
+    matchId: string;
+    countingMode: CountingStagesMode;
+  },
+): Promise<boolean> {
+  const ref = db.collection(params.collectionPath).doc(params.docId);
+  const snap = await ref.get();
+  if (!snap.exists) return false;
+  const stageResults =
+    (snap.data()?.stageResults as Array<Record<string, unknown>> | undefined) ?? [];
+  const kept = withoutMatchStageResult(stageResults, params.tournamentId, params.matchId);
+  if (kept === stageResults) return false;
+  const effectivePoints = effectivePointsFromStageResults(kept, params.countingMode);
+  await ref.set(
+    {
+      stageResults: kept,
+      rawPoints: rawPointsFromStageResults(kept),
+      effectivePoints,
+      totalPoints: effectivePoints,
+      updatedAt: FieldValue.serverTimestamp(),
+    },
+    {merge: true},
+  );
+  return true;
+}
+
+/**
+ * Desfaz o que `tryAwardLeagueStagePointsForMatch` concedeu às DUAS duplas
+ * desta partida (eliminação do perdedor; campeão e vice na final). Usado ao
+ * reverter um W.O. lançado por engano: sem isso o perdedor do W.O. seguia com
+ * os pontos de eliminado enquanto a partida volta a ser disputada. Só toca a
+ * entrada carimbada com o `matchId` — a do balde "groups" das outras duplas,
+ * concedida na mesma passada, fica e se reescreve na próxima conclusão.
+ */
+export async function revokeLeagueStagePointsForMatch(
+  db: Firestore,
+  projectId: string,
+  match: Record<string, unknown> & {id: string},
+): Promise<{teamsUpdated: number}> {
+  const tournamentId = (match.tournamentId as string | undefined)?.trim();
+  const categoryId = (match.categoryId as string | undefined)?.trim();
+  const matchId = match.id.trim();
+  if (!tournamentId || !categoryId || !matchId) return {teamsUpdated: 0};
+
+  const tournament = (await db.doc(`tournaments/${tournamentId}`).get()).data();
+  const leagueId = (tournament?.leagueId as string | undefined)?.trim();
+  if (!leagueId) return {teamsUpdated: 0};
+  const league = (await db.doc(`leagues/${leagueId}`).get()).data();
+  if (!league) return {teamsUpdated: 0};
+  const countingMode = parseCountingStagesMode(league.countingStagesMode);
+
+  const teamIds = [match.teamAId, match.teamBId]
+    .map((id) => String(id ?? "").trim())
+    .filter((id) => id.length > 0);
+  const base = {tournamentId, matchId, countingMode};
+
+  let teamsUpdated = 0;
+  for (const teamId of teamIds) {
+    const removed = await removeMatchStageResult(db, {
+      ...base,
+      collectionPath: leagueTeamRankingsPath(projectId),
+      docId: `${leagueId}_${categoryId}_${teamId}`,
+    });
+    if (!removed) continue;
+    teamsUpdated++;
+    const athleteIds = await loadTeamAthleteIds(db, projectId, teamId);
+    await Promise.all(
+      athleteIds.map((athleteId) =>
+        removeMatchStageResult(db, {
+          ...base,
+          collectionPath: leagueAthleteRankingsPath(projectId),
+          docId: `${leagueId}_${categoryId}_${athleteId}`,
+        }),
+      ),
+    );
+  }
+  if (teamsUpdated > 0) {
+    logger.info("league: pontos da partida revogados", {matchId, teamsUpdated});
+  }
+  return {teamsUpdated};
+}

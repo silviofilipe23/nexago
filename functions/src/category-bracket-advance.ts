@@ -29,7 +29,7 @@ export function canFillBracketSlot(
   return true;
 }
 
-function parseAdvanceSlot(raw: unknown): BracketAdvanceSlot | null {
+export function parseAdvanceSlot(raw: unknown): BracketAdvanceSlot | null {
   if (!raw || typeof raw !== "object") return null;
   const slot = raw as Record<string, unknown>;
   const matchNumber = slot.matchNumber;
@@ -53,7 +53,7 @@ function loserTeamId(match: Record<string, unknown>): string | null {
   return loserId || null;
 }
 
-async function findMatchByNumber(
+export async function findMatchByNumber(
   db: Firestore,
   matchesPath: string,
   tournamentId: string,

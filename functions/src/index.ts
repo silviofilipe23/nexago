@@ -945,6 +945,8 @@ export {
   submitBracketPrediction,
   onTournamentMatchCompletedScoreBracketPredictions,
 } from "./tournament-predictions";
+// Reverter W.O. lançado por engano (desfaz chave, final, liga, XP e palpites).
+export {revertMatchWalkover} from "./match-walkover-revert";
 export {publishArenaSite, unpublishArenaSite} from "./arena-sites";
 
 // NFS-e da arena (Fatia A) — emissão via Focus NFe, disparada pelo trigger

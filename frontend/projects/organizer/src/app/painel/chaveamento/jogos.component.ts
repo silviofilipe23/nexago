@@ -9,6 +9,7 @@ import { OgIconComponent } from '../ui/icon.component';
 import { OgPageHeaderComponent } from '../ui/page-header.component';
 import { OgPillComponent } from '../ui/pill.component';
 import { ChaveamentoContextService } from './chaveamento-context.service';
+import { OgReverterWoDialogComponent } from './reverter-wo-dialog.component';
 
 const JOGO_TONE: Record<MatchDisplayStatus, PillTone> = { scheduled: 'orange', in_progress: 'red', completed: 'dim', canceled: 'dim' };
 const JOGO_LABEL: Record<MatchDisplayStatus, string> = { scheduled: 'Agendado', in_progress: 'Ao vivo', completed: 'Encerrado', canceled: 'Cancelado' };
@@ -38,7 +39,7 @@ const FILTERS: { id: JogoFilter; label: string; empty: string }[] = [
 @Component({
   selector: 'og-jogos',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, OgPageHeaderComponent, OgCardComponent, OgIconComponent, OgPillComponent],
+  imports: [RouterLink, OgPageHeaderComponent, OgCardComponent, OgIconComponent, OgPillComponent, OgReverterWoDialogComponent],
   template: `
     <og-page-header title="Jogos & placares" [subtitle]="headerSubtitle()">
       <a class="og-mini-btn og-mini-btn-primary" [routerLink]="['/painel/eventos', id(), 'categorias', catId(), 'agendamento']"><og-icon name="plus" [size]="14" />Agendar partida</a>
@@ -157,6 +158,12 @@ const FILTERS: { id: JogoFilter; label: string; empty: string }[] = [
                     <a class="og-ghost-btn" [routerLink]="['/painel/eventos', id(), 'categorias', catId(), 'placar', j.match.id]"
                       ><span class="only-wide">{{ j.status === 'scheduled' ? 'Lançar placar' : 'Placar' }}</span><span class="only-tight">Placar</span></a
                     >
+                    @if (canRevertWalkover(j.match)) {
+                      <!-- W.O. lançado por engano: desfaz o resultado e o avanço na chave. -->
+                      <button type="button" class="og-ghost-btn og-jogos-revert-wo" title="Reverter W.O. lançado por engano" (click)="revertWo.set(j.match)">
+                        <span class="only-wide">Reverter W.O.</span><span class="only-tight">Rev. W.O.</span>
+                      </button>
+                    }
                     @if (overlayCourtHref(j.match); as href) {
                       <a class="og-ghost-btn og-jogos-overlay" [href]="href" target="_blank" rel="noopener" title="Overlay da quadra (OBS)" aria-label="Overlay da quadra (OBS)"
                         ><og-icon name="tv" [size]="18" /><span class="ov-label">Overlay</span></a
@@ -181,6 +188,10 @@ const FILTERS: { id: JogoFilter; label: string; empty: string }[] = [
         </og-card>
       }
     </div>
+
+    @if (revertWo(); as m) {
+      <og-reverter-wo-dialog [match]="m" (reverted)="onWalkoverReverted()" (cancelled)="revertWo.set(null)" />
+    }
   `,
   styles: `
     /* Cabeçalho e linha declaram as colunas no MESMO lugar (a variável), senão saem
@@ -642,6 +653,8 @@ export class JogosComponent {
   protected readonly compact = compactTeamLabel;
   protected readonly filters = FILTERS;
   protected readonly filter = signal<JogoFilter>('all');
+  /** Partida cujo W.O. o organizador está revertendo (diálogo aberto). */
+  protected readonly revertWo = signal<TournamentMatch | null>(null);
 
   constructor() {
     // Lista ao vivo enquanto a tela está aberta: encerrar na mesa (esta ou outra)
@@ -668,6 +681,15 @@ export class JogosComponent {
    *  sumia: a linha caía direto no "Aguardando". */
   protected canOpenScore(m: TournamentMatch): boolean {
     return m.teamAId.length > 0 && m.teamBId.length > 0;
+  }
+
+  protected canRevertWalkover(m: TournamentMatch): boolean {
+    return m.status === 'completed' && m.walkover === true;
+  }
+
+  protected async onWalkoverReverted(): Promise<void> {
+    this.revertWo.set(null);
+    await this.ctx.reloadMatches();
   }
 
   /** Browser Source do OBS por QUADRA — a partida naquele court muda sozinha.

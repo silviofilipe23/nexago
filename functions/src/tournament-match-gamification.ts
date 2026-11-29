@@ -333,6 +333,66 @@ export async function awardTournamentMatchWinXpToUser(
   });
 }
 
+/**
+ * Desfaz o XP de vitória que a partida rendeu a UM atleta: apaga o evento e
+ * devolve xp/nível/jogos. A sequência (streak/escudos) não volta — ela é uma
+ * foto do dia, e o jogo real que vier refaz a atividade. Idempotente: sem o
+ * evento não há o que tirar.
+ */
+export async function revokeTournamentMatchWinXpFromUser(
+  db: Firestore,
+  params: {userId: string; matchId: string},
+): Promise<boolean> {
+  const userId = params.userId.trim();
+  const matchId = params.matchId.trim();
+  if (!userId || !matchId) return false;
+  const userRef = db.collection("users").doc(userId);
+  const eventRef = userRef.collection("gamification_events").doc(tournamentMatchXpEventId(matchId));
+  const summaryRef = userRef.collection("gamification").doc("summary");
+
+  return db.runTransaction(async (tx) => {
+    const eventSnap = await tx.get(eventRef);
+    if (!eventSnap.exists) return false;
+    const summarySnap = await tx.get(summaryRef);
+    const current = parseGamificationSummary(summarySnap.data());
+    const rawXp = Number(eventSnap.data()?.xp);
+    const xp = Number.isFinite(rawXp) && rawXp > 0 ? rawXp : XP_GAME_COMPLETED;
+    const nextXp = Math.max(0, current.xp - xp);
+    tx.set(
+      summaryRef,
+      {
+        xp: nextXp,
+        level: Math.floor(nextXp / 100),
+        totalGames: Math.max(0, current.totalGames - 1),
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      {merge: true},
+    );
+    tx.delete(eventRef);
+    return true;
+  });
+}
+
+/** Desfaz o XP de vitória da partida para os atletas da dupla vencedora. */
+export async function revokeTournamentMatchXpAwards(params: {
+  db: Firestore;
+  projectId: string;
+  matchId: string;
+  winnerTeamId: string;
+}): Promise<number> {
+  const winnerTeamId = params.winnerTeamId.trim();
+  if (!winnerTeamId) return 0;
+  const teamSnap = await params.db
+    .doc(`artifacts/${params.projectId}/public/data/teams/${winnerTeamId}`)
+    .get();
+  const athleteIds = collectWinnerAthleteIds(teamSnap.data());
+  const revoked = await Promise.all(
+    athleteIds.map((userId) =>
+      revokeTournamentMatchWinXpFromUser(params.db, {userId, matchId: params.matchId})),
+  );
+  return revoked.filter(Boolean).length;
+}
+
 export async function processTournamentMatchXpAwards(params: {
   db: Firestore;
   projectId: string;

@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { KOC_CHANGEOVER_MIN } from '../data/koc';
-import { truncateName } from '../data/mock-data';
 import type { TournamentMatch } from '../data/matches-repository';
 import {
   GRID_MAX_SPAN_MIN,
@@ -181,9 +180,10 @@ interface AgendaBloco {
                           [class.bulk-selected]="bulkMode() && bulkSelectedIds().has(b.match.id)"
                           [style.top.px]="minToY(b.startMin) + 1"
                           [style.height.px]="(b.durMin / slotMin) * rowH - 3"
+                          [style.min-height.px]="(b.durMin / slotMin) * rowH - 3"
                           (click)="onBlockClick(b.match)"
                         >
-                          <div class="partida" [title]="matchTitle(b.match)">{{ matchLabel(b.match, 14) }}</div>
+                          <div class="partida" [title]="matchTitle(b.match)">{{ matchLabel(b.match) }}</div>
                           <div class="meta">
                             <span>#{{ b.match.matchNumber || '—' }}</span>
                             @if (b.match.round; as round) {
@@ -201,6 +201,7 @@ interface AgendaBloco {
                           class="og-agenda-block preview"
                           [style.top.px]="minToY(p.startMin) + 1"
                           [style.height.px]="(p.durMin / slotMin) * rowH - 3"
+                          [style.min-height.px]="(p.durMin / slotMin) * rowH - 3"
                         >
                           <div class="partida">{{ previewLabel(p.matchId) }}</div>
                           <div class="meta">{{ previewMeta(p.matchId) }}</div>
@@ -356,7 +357,7 @@ interface AgendaBloco {
             @for (m of bulkSelectedMatches(); track m.id) {
               <div class="og-agenda-fila-item bulk-item">
                 <div class="bulk-item-info">
-                  <div class="partida" [title]="matchTitle(m)">{{ matchLabel(m, 16) }}</div>
+                  <div class="partida" [title]="matchTitle(m)">{{ matchLabel(m) }}</div>
                   <div class="meta">
                     #{{ m.matchNumber || '—' }}
                     @if (m.scheduledAt) {
@@ -383,7 +384,7 @@ interface AgendaBloco {
         <og-card kicker="Aguardando horário" title="Fila de partidas" style="min-height:0;overflow:hidden">
           @if (selectedMatch(); as sel) {
             <div class="og-agenda-selected">
-              <div class="partida" [title]="matchTitle(sel)">{{ matchLabel(sel, 16) }}</div>
+              <div class="partida" [title]="matchTitle(sel)">{{ matchLabel(sel) }}</div>
               <div class="meta">Clique num slot livre da grade pra {{ sel.scheduledAt ? 'reagendar' : 'agendar' }}</div>
               <div style="display:flex;gap:8px;margin-top:8px">
                 @if (sel.scheduledAt) {
@@ -396,7 +397,7 @@ interface AgendaBloco {
           <div class="og-agenda-fila">
             @for (m of fila(); track m.id) {
               <button type="button" class="og-agenda-fila-item" [class.selected]="selectedMatchId() === m.id" (click)="toggleSelectQueue(m.id)">
-                <div class="partida" [title]="matchTitle(m)">{{ matchLabel(m, 16) }}</div>
+                <div class="partida" [title]="matchTitle(m)">{{ matchLabel(m) }}</div>
                 <div class="meta">
                   #{{ m.matchNumber || '—' }}
                   @if (m.round) {
@@ -660,7 +661,8 @@ interface AgendaBloco {
       z-index: 1;
       display: flex;
       flex-direction: column;
-      justify-content: center;
+      /* safe: se o nome não couber, corta embaixo (e o hover abre), nunca o topo. */
+      justify-content: safe center;
       gap: 2px;
       transition: filter 140ms var(--nx-ease-out);
     }
@@ -668,12 +670,12 @@ interface AgendaBloco {
       filter: brightness(1.25);
     }
     .og-agenda-block.confirmada {
-      background: rgba(43, 209, 126, 0.12);
+      background: linear-gradient(rgba(43, 209, 126, 0.12), rgba(43, 209, 126, 0.12));
       border-color: rgba(43, 209, 126, 0.35);
       border-left-color: var(--nx-win);
     }
     .og-agenda-block.pendente {
-      background: rgba(244, 197, 67, 0.12);
+      background: linear-gradient(rgba(244, 197, 67, 0.12), rgba(244, 197, 67, 0.12));
       border-color: rgba(244, 197, 67, 0.35);
       border-left-color: var(--nx-pending);
     }
@@ -694,7 +696,7 @@ interface AgendaBloco {
     .og-agenda-block.bulk-selected {
       outline: 2px solid var(--nx-orange-500);
       outline-offset: 0;
-      background: var(--nx-orange-tint);
+      background: linear-gradient(var(--nx-orange-tint), var(--nx-orange-tint));
     }
     .og-agenda-block.bulk-selected::after {
       content: '✓';
@@ -713,6 +715,14 @@ interface AgendaBloco {
       cursor: default;
       pointer-events: none;
       z-index: 2;
+    }
+    /* Nome comprido que não cabe na altura do horário: o card cresce por cima
+       dos vizinhos enquanto o mouse está nele, pra ler a equipe inteira. O tom
+       do estado é background-image, então a cor sólida embaixo só tapa a grade. */
+    .og-agenda-block:hover {
+      height: auto !important;
+      z-index: 4;
+      background-color: var(--nx-surface-1);
     }
     .og-agenda-legend {
       flex: none;
@@ -748,10 +758,7 @@ interface AgendaBloco {
       font-size: 12px;
       line-height: 1.25;
       color: var(--nx-text);
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
+      overflow-wrap: anywhere;
     }
     .og-agenda-block .meta {
       font-family: var(--nx-font-ui);
@@ -1046,7 +1053,6 @@ export class AgendamentoComponent {
 
   protected readonly rowH = ROW_H;
   protected readonly slotMin = SLOT_MIN;
-  protected readonly truncate = truncateName;
   protected readonly busy = signal(false);
   /** Gravação do auto-agendamento em andamento — liga o overlay. */
   protected readonly autoApplying = signal(false);
@@ -1306,13 +1312,13 @@ export class AgendamentoComponent {
   protected previewLabel(matchId: string): string {
     const match = this.matchById().get(matchId);
     if (!match) return 'Partida';
-    return this.matchLabel(match, 14);
+    return this.matchLabel(match);
   }
 
   /** Rodada KOTC não tem confronto: mostrar "A definir vs A definir" na fila de
    *  agendamento não diz NADA sobre o que se está agendando. O que identifica a
    *  rodada é a fase (já no `round`) e o tamanho do elenco. */
-  protected matchLabel(m: TournamentMatch, max: number): string {
+  protected matchLabel(m: TournamentMatch): string {
     const round = m.koc;
     if (round) {
       const size = round.teamIds.length;
@@ -1324,7 +1330,9 @@ export class AgendamentoComponent {
       if (slots > 0) return slots === 1 ? '1 vaga' : `${slots} vagas`;
       return 'Elenco a definir';
     }
-    return `${truncateName(m.team1Label, max)} vs ${truncateName(m.team2Label, max)}`;
+    // Nome inteiro: o organizador precisa ler a equipe pra agendar, e "Fulan… vs
+    // Beltr…" não diz quem é. O card da grade quebra a linha e cresce no hover.
+    return `${m.team1Label.trim()} vs ${m.team2Label.trim()}`;
   }
 
   protected matchTitle(m: TournamentMatch): string {

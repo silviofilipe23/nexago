@@ -462,6 +462,24 @@ describe('AgendamentoComponent — painel de auto-agendamento', () => {
     expect(blocks.length).toBe(1);
   });
 
+  it('põe cada equipe numa linha própria do card da grade, com o nome inteiro', () => {
+    const scheduled = matchFixture({
+      team1Label: 'Ricardo Montenegro / Felipe Albuquerque',
+      team2Label: 'Gustavo Henrique / João Pedro Carvalho',
+      courtId: 'Q1',
+      scheduledAt: new Date(`${DAY}T08:00:00-03:00`),
+      scheduleEndAt: new Date(`${DAY}T08:30:00-03:00`),
+    });
+    ctx.matches.set([scheduled]);
+    ctx.matchesFiltered.set([scheduled]);
+    fixture.detectChanges();
+
+    const lines = Array.from(host().querySelectorAll('.og-agenda-block .partida .equipe')).map((el) =>
+      (el.textContent ?? '').replace(/\s+/g, ' ').trim(),
+    );
+    expect(lines).toEqual(['Ricardo Montenegro / Felipe Albuquerque', 'vs Gustavo Henrique / João Pedro Carvalho']);
+  });
+
   describe('jornada que passa da meia-noite', () => {
     /** Agendada pelo servidor no dia DAY (é o `dayKey` que ele grava), mas com o
      *  horário já na madrugada seguinte — grade cheia transborda. */

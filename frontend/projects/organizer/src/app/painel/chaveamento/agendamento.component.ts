@@ -183,7 +183,11 @@ interface AgendaBloco {
                           [style.min-height.px]="(b.durMin / slotMin) * rowH - 3"
                           (click)="onBlockClick(b.match)"
                         >
-                          <div class="partida" [title]="matchTitle(b.match)">{{ matchLabel(b.match) }}</div>
+                          <div class="partida" [title]="matchTitle(b.match)">
+                            @for (line of matchLines(b.match); track $index) {
+                              <span class="equipe">@if (!$first) {<span class="vs">vs </span>}{{ line }}</span>
+                            }
+                          </div>
                           <div class="meta">
                             <span>#{{ b.match.matchNumber || '—' }}</span>
                             @if (b.match.round; as round) {
@@ -203,7 +207,11 @@ interface AgendaBloco {
                           [style.height.px]="(p.durMin / slotMin) * rowH - 3"
                           [style.min-height.px]="(p.durMin / slotMin) * rowH - 3"
                         >
-                          <div class="partida">{{ previewLabel(p.matchId) }}</div>
+                          <div class="partida">
+                            @for (line of previewLines(p.matchId); track $index) {
+                              <span class="equipe">@if (!$first) {<span class="vs">vs </span>}{{ line }}</span>
+                            }
+                          </div>
                           <div class="meta">{{ previewMeta(p.matchId) }}</div>
                           <div class="hora">{{ wall(p.startMin) }}–{{ wall(p.startMin + p.durMin) }}</div>
                         </div>
@@ -760,6 +768,15 @@ interface AgendaBloco {
       color: var(--nx-text);
       overflow-wrap: anywhere;
     }
+    .og-agenda-block .partida .equipe {
+      display: block;
+    }
+    .og-agenda-block .partida .vs {
+      font-family: var(--nx-font-ui);
+      font-weight: 600;
+      font-size: 10px;
+      color: var(--nx-text-mute);
+    }
     .og-agenda-block .meta {
       font-family: var(--nx-font-ui);
       font-size: 10px;
@@ -1309,10 +1326,18 @@ export class AgendamentoComponent {
     return this.autoCourtIds().includes(courtId);
   }
 
-  protected previewLabel(matchId: string): string {
+  protected previewLines(matchId: string): readonly string[] {
     const match = this.matchById().get(matchId);
-    if (!match) return 'Partida';
-    return this.matchLabel(match);
+    if (!match) return ['Partida'];
+    return this.matchLines(match);
+  }
+
+  /** Card da grade: uma linha por equipe (o "vs" vai na frente da segunda), pra
+   *  ler cada nome inteiro sem os dois correrem juntos. Rodada KOTC não tem
+   *  confronto e fica no rótulo único de sempre. */
+  protected matchLines(m: TournamentMatch): readonly string[] {
+    if (m.koc) return [this.matchLabel(m)];
+    return [m.team1Label.trim(), m.team2Label.trim()];
   }
 
   /** Rodada KOTC não tem confronto: mostrar "A definir vs A definir" na fila de

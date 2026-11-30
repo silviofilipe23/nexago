@@ -199,5 +199,6 @@ describe('dados da arte', () => {
     expect(card.dateLabel).toContain('12–14');
     expect(card.location).toBe('Goiânia');
     expect(podioFileName(card, 'campeoes')).toBe('podio-copa-verao-feminino-open-campeoes.png');
+    expect(podioFileName(card, 'podio', 'feed')).toBe('podio-copa-verao-feminino-open-podio-feed.png');
   });
 });

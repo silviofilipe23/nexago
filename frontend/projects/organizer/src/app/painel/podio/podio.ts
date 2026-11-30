@@ -234,10 +234,12 @@ export function buildPodioCard(
   };
 }
 
-/** Nome do PNG: "podio-copa-verao-feminino-open-campeoes.png". */
-export function podioFileName(card: Pick<PodioCard, 'eventName' | 'categoryName'>, layout: string): string {
+/** Nome do PNG: "podio-copa-verao-feminino-open-campeoes.png" (Stories) ou
+ *  "...-campeoes-feed.png" (Feed 4:5). */
+export function podioFileName(card: Pick<PodioCard, 'eventName' | 'categoryName'>, layout: string, format: 'stories' | 'feed' = 'stories'): string {
   const slug = normalizeSearch(`${card.eventName} ${card.categoryName}`)
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/(^-|-$)/g, '');
-  return `podio-${slug || 'categoria'}-${layout}.png`;
+  const suffix = format === 'feed' ? '-feed' : '';
+  return `podio-${slug || 'categoria'}-${layout}${suffix}.png`;
 }

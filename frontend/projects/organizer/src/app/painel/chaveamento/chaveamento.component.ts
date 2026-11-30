@@ -165,8 +165,7 @@ export function bracketSetsWonOf(m: TournamentMatch): [number, number] | null {
     @if (podiumOpen() && ctx.tournament(); as tournament) {
       <og-compartilhar-podio-dialog
         [tournament]="tournament"
-        [categoryId]="ctx.selectedCategoryId() ?? ''"
-        [categoryName]="ctx.categoryName() ?? ''"
+        [categories]="[{ id: ctx.selectedCategoryId() ?? '', name: ctx.categoryName() ?? '' }]"
         [matches]="ctx.matches()"
         (closed)="podiumOpen.set(false)"
       />

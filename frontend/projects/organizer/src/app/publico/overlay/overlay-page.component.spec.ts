@@ -1188,3 +1188,47 @@ describe('OverlayPageComponent — /transmissao', () => {
     expect(fake.startedCourts).toEqual(['t1/q9']);
   });
 });
+
+describe('OverlayPageComponent — tabela do grupo', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [OverlayPageComponent],
+      providers: [provideZonelessChangeDetection()],
+    }).compileComponents();
+  });
+
+  /** Grupo A encerrado, 4 duplas: a > b > c > d. */
+  function grupoEncerrado(): TournamentMatch[] {
+    const pares: [string, string][] = [['a', 'b'], ['a', 'c'], ['a', 'd'], ['b', 'c'], ['b', 'd'], ['c', 'd']];
+    return pares.map(([x, y], i) =>
+      match({
+        id: `g${i + 1}`,
+        round: 'Grupo A',
+        matchType: 'group',
+        matchNumber: i + 1,
+        status: 'completed',
+        teamAId: x,
+        teamBId: y,
+        winnerSide: 1,
+        sets: [{ a: 21, b: 15 }, { a: 21, b: 15 }],
+        liveScore: null,
+        currentSetIndex: null,
+      }),
+    );
+  }
+
+  it('classificados seguem o valor gravado na chave, não o declarado na categoria', async () => {
+    const { fixture, fake } = await mount({ tournamentId: 't1' });
+    fake.tournament.set({
+      ...TOURNAMENT,
+      categories: [{ id: 'cat1', name: 'Feminina B', qualifiersPerGroup: 2, bracketQualifiersPerGroup: 1 }],
+    } as unknown as OrganizerTournament);
+    fake.tournamentMatches.set(grupoEncerrado());
+    fake.control.set(controle({ grupo: { on: true, categoryId: 'cat1', mode: 'um', group: 'A' } }));
+    await fixture.whenStable();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelectorAll('.lin--lider').length).toBe(1);
+    expect(host.querySelectorAll('.lin--classifica').length).toBe(0);
+  });
+});

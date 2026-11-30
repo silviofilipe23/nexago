@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { truncateName } from '../data/mock-data';
 import { buildGroupStandings, groupStandingColumns, type GroupStanding, type GroupStandingColumns, type TournamentMatch } from '../data/matches-repository';
 import { spDayLabel, spTimeLabel } from '../data/schedule-format';
+import { effectiveQualifiersPerGroup } from '../data/tournaments-repository';
 import { OgCardComponent } from '../ui/card.component';
 import { OgIconComponent } from '../ui/icon.component';
 import { OgPageHeaderComponent } from '../ui/page-header.component';
@@ -261,12 +262,13 @@ export class GruposComponent {
     return ['/painel/eventos', tid, 'categorias', cid, 'seeds'];
   });
 
-  /** Quantos classificam por grupo — config real da categoria selecionada (default 2, igual
-   *  ao servidor). Com "todas as categorias" selecionadas usa o default. */
+  /** Quantos classificam por grupo — o valor com que a chave foi gerada, senão o da categoria
+   *  (default 2, igual ao servidor). Com "todas as categorias" selecionadas usa o default. */
   protected readonly qualifiersPerGroup = computed(() => {
     const catId = this.ctx.selectedCategoryId();
     if (!catId) return 2;
-    return this.ctx.tournament()?.categories.find((c) => c.id === catId)?.qualifiersPerGroup ?? 2;
+    const category = this.ctx.tournament()?.categories.find((c) => c.id === catId);
+    return category ? effectiveQualifiersPerGroup(category) : 2;
   });
 
   protected readonly grupos = computed<GrupoReal[]>(() => {

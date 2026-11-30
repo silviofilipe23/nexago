@@ -109,7 +109,19 @@ interface RootUniformFlags {
   nameOnShirt: boolean;
 }
 
-function categoryOfferFromRaw(raw: unknown, rootUniform: RootUniformFlags): TournamentCategoryOffer | null {
+/** Classificados por grupo gravados na geração da chave/sorteio: o organizador pode mudar o
+ *  número na tela Gerar chave, e o servidor grava em `categoryOps[cat].bracketConfig` sem tocar a
+ *  categoria. Null = sem chave gerada com esse valor (ou KOTC, que não usa o campo). */
+function bracketQualifiersPerGroupOf(categoryOps: unknown, categoryId: string): number | null {
+  if (!categoryOps || typeof categoryOps !== 'object') return null;
+  const entry = (categoryOps as Record<string, unknown>)[categoryId];
+  if (!entry || typeof entry !== 'object') return null;
+  const config = (entry as Record<string, unknown>)['bracketConfig'];
+  if (!config || typeof config !== 'object') return null;
+  return numberOf((config as Record<string, unknown>)['qualifiersPerGroup']);
+}
+
+function categoryOfferFromRaw(raw: unknown, rootUniform: RootUniformFlags, categoryOps: unknown): TournamentCategoryOffer | null {
   if (!raw || typeof raw !== 'object') return null;
   const o = raw as Record<string, unknown>;
   // Mesma ordem do Flutter (`id ?? categoryId ?? name`) — convites/inscrições gravam o id
@@ -117,7 +129,8 @@ function categoryOfferFromRaw(raw: unknown, rootUniform: RootUniformFlags): Tour
   const id = optionalStr(o['id']) ?? optionalStr(o['categoryId']) ?? optionalStr(o['categoryName']) ?? optionalStr(o['name']);
   if (!id) return null;
   const maxTeams = numberOf(o['maxTeams']) ?? numberOf(o['spotsTotal']) ?? numberOf(o['capacity']) ?? 0;
-  const qualifiers = numberOf(o['qualifiersPerGroup']) ?? 2;
+  // Mesma ordem do servidor ao gerar a chave e do app: bracketConfig → categoria → 2.
+  const qualifiers = bracketQualifiersPerGroupOf(categoryOps, id) ?? numberOf(o['qualifiersPerGroup']) ?? 2;
   const ageRestriction = o['ageRestriction'] && typeof o['ageRestriction'] === 'object' ? (o['ageRestriction'] as Record<string, unknown>) : null;
 
   // Herança (espelha `TournamentDocumentMapper._parseCategoryOffers`): categoria sem exigência
@@ -355,7 +368,7 @@ export function tournamentSummaryFromDoc(id: string, data: Record<string, unknow
     nameOnShirt: data['uniformNameOnShirt'] === true,
   };
   const categories = Array.isArray(data['categories'])
-    ? data['categories'].map((c) => categoryOfferFromRaw(c, rootUniform)).filter((c): c is TournamentCategoryOffer => c != null)
+    ? data['categories'].map((c) => categoryOfferFromRaw(c, rootUniform, data['categoryOps'])).filter((c): c is TournamentCategoryOffer => c != null)
     : [];
   const capacity = numberOf(data['capacity']) || categories.reduce((sum, c) => sum + c.maxTeams, 0);
   const statusRaw = rawStatusStringOf(data);

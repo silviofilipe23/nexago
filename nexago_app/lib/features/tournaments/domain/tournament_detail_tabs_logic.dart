@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../../../core/time/nexago_event_timezone.dart';
 import 'tournament_detail_model.dart';
 import 'tournament_match.dart';
+import 'tournament_match_sequence_logic.dart';
 import 'tournament_match_status.dart';
 
 /// Abas adaptativas do detalhe do torneio (porte de
@@ -113,16 +114,6 @@ bool tournamentHasDefinedMatchups(List<TournamentMatch> matches) {
 bool _sameEventDay(DateTime a, DateTime b) =>
     nexagoEventDayKey(a) == nexagoEventDayKey(b);
 
-int _byScheduleTime(TournamentMatch a, TournamentMatch b) {
-  // Encerrada sem horário ainda precisa de posição no rail: usa início/fim.
-  final at = a.scheduleTime ?? a.matchStartedAt ?? a.matchEndedAt;
-  final bt = b.scheduleTime ?? b.matchStartedAt ?? b.matchEndedAt;
-  if (at == null && bt == null) return a.matchNumber.compareTo(b.matchNumber);
-  if (at == null) return 1;
-  if (bt == null) return -1;
-  return at.compareTo(bt);
-}
-
 /// Uma partida pertence ao dia de referência quando tem âncora de tempo nesse
 /// dia — horário agendado, início real, **fim real** ou `dayKey` —, ou quando
 /// não tem âncora nenhuma e o torneio está rolando hoje.
@@ -174,7 +165,7 @@ bool matchBelongsToDay(
 
 /// Minhas partidas do dia de referência, em ordem cronológica — a timeline
 /// "Seu dia no torneio". As sem horário vão para o fim, por `matchNumber`
-/// (ver [_byScheduleTime]).
+/// (ver [compareMatchSequence]).
 ///
 /// [tournamentRunningToday] tem default `false` de propósito: preserva o
 /// comportamento antigo para quem não sabe as datas do torneio.
@@ -195,7 +186,7 @@ List<TournamentMatch> myTournamentDayTimeline(
             ),
       )
       .toList()
-    ..sort(_byScheduleTime);
+    ..sort(compareMatchSequence);
 }
 
 /// Todas as partidas **definidas** do atleta (jogadas + a jogar), em ordem.
@@ -215,7 +206,7 @@ List<TournamentMatch> myFocusMatchRailTimeline(
             (myTeamIds.contains(m.teamAId) || myTeamIds.contains(m.teamBId)),
       )
       .toList()
-    ..sort(_byScheduleTime);
+    ..sort(compareMatchSequence);
 }
 
 /// Partidas em quadra agora, torneio inteiro.
@@ -223,7 +214,7 @@ List<TournamentMatch> liveTournamentMatches(List<TournamentMatch> matches) {
   return matches
       .where((m) => TournamentMatchStatus.isInProgress(m.status))
       .toList()
-    ..sort(_byScheduleTime);
+    ..sort(compareMatchSequence);
 }
 
 /// O que ainda vai entrar em quadra HOJE, torneio inteiro, na ordem em que a
@@ -254,7 +245,7 @@ List<TournamentMatch> upcomingTournamentMatches(
             ),
       )
       .toList()
-    ..sort(_byScheduleTime);
+    ..sort(compareMatchSequence);
 }
 
 /// "Copa X — hoje" quando o evento está rolando (mesmo critério do portal).

@@ -12,6 +12,7 @@ import 'package:nexago_app/core/ui/nexa_icon_square_button.dart';
 import '../data/tournament_inscriptions_repository.dart';
 import '../domain/tournament_detail_model.dart';
 import '../domain/tournament_group_standings_logic.dart';
+import '../domain/tournament_match_sequence_logic.dart';
 import '../domain/tournament_matches_logic.dart';
 import '../domain/tournament_discovery_providers.dart';
 import 'widgets/tournament_detail/tournament_pool_standings_widgets.dart';
@@ -71,8 +72,7 @@ class TournamentGroupViewPage extends ConsumerWidget {
                   .watch(tournamentUserTeamIdsByCategoryProvider(tournamentId))
                   .valueOrNull ??
               const <String, String>{};
-          final athleteTeamIds =
-              athleteTeamIdsForHighlight(teamIdsByCategory);
+          final athleteTeamIds = athleteTeamIdsForHighlight(teamIdsByCategory);
           final resolvedTeamNames = ref
                   .watch(
                     tournamentCategoryPoolTeamDisplayNamesProvider((
@@ -98,16 +98,7 @@ class TournamentGroupViewPage extends ConsumerWidget {
           final poolCards = [
             for (final m in pool)
               if (cardsById[m.id] != null) cardsById[m.id]!,
-          ]..sort((a, b) {
-              final at = a.match.scheduleTime;
-              final bt = b.match.scheduleTime;
-              if (at == null && bt == null) {
-                return a.match.matchNumber.compareTo(b.match.matchNumber);
-              }
-              if (at == null) return 1;
-              if (bt == null) return -1;
-              return at.compareTo(bt);
-            });
+          ]..sort((a, b) => compareMatchSequence(a.match, b.match));
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -153,8 +144,7 @@ class TournamentGroupViewPage extends ConsumerWidget {
                         ),
                       )
                     : ListView(
-                        padding:
-                            const EdgeInsets.only(bottom: AppSpacing.xxl),
+                        padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
                         children: [
                           TournamentPoolStandingsCard(
                             group: group,

@@ -16,8 +16,10 @@ import '../domain/double_elimination_bracket_layout.dart';
 import '../domain/tournament_detail_model.dart';
 import '../domain/tournament_match.dart';
 import '../domain/tournament_match_card_view_model.dart';
+import '../domain/tournament_match_sequence_logic.dart';
 import '../domain/tournament_matches_logic.dart';
 import 'widgets/bracket/double_elimination_bracket_canvas.dart';
+import 'widgets/tournament_detail/tournament_match_sequence_list.dart';
 import 'widgets/tournament_detail/tournament_matches_filter_toggle.dart';
 import '../domain/tournament_detail_tabs_logic.dart';
 import '../domain/tournament_discovery_providers.dart';
@@ -96,9 +98,16 @@ class _TournamentCategoryViewPageState
       ];
     }
 
-    return _MatchesView(
+    cards.sort((a, b) => compareMatchSequence(a.match, b.match));
+
+    // Abre no jogo atual da sequência: com o torneio no jogo 30, o atleta não
+    // rola desde o jogo 1.
+    return TournamentMatchSequenceList(
       cards: cards,
-      onMatchTap: _openMatchDetail,
+      cardBuilder: (card) => TournamentMatchCard(
+        viewModel: card,
+        onTap: () => _openMatchDetail(card.match.id),
+      ),
       header: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -163,9 +172,8 @@ class _TournamentCategoryViewPageState
                   .watch(tournamentMatchCardsProvider(tournament.id))
                   .valueOrNull ??
               const [];
-          final categoryCards = matches
-              .where((c) => c.match.categoryId == _categoryId)
-              .toList();
+          final categoryCards =
+              matches.where((c) => c.match.categoryId == _categoryId).toList();
           final allMatches = [for (final c in matches) c.match];
           final cardsById = {for (final c in matches) c.match.id: c};
           final teamIdsByCategory = ref
@@ -174,8 +182,7 @@ class _TournamentCategoryViewPageState
                   )
                   .valueOrNull ??
               const <String, String>{};
-          final athleteTeamIds =
-              athleteTeamIdsForHighlight(teamIdsByCategory);
+          final athleteTeamIds = athleteTeamIdsForHighlight(teamIdsByCategory);
           final registrations = ref
                   .watch(
                     tournamentUserRegistrationsByCategoryProvider(
@@ -189,8 +196,7 @@ class _TournamentCategoryViewPageState
           final bracketMatches =
               bracketMatchesForCategory(allMatches, _categoryId);
           final categoryMatchList = [for (final c in categoryCards) c.match];
-          final hasGroups =
-              categoryCards.any((c) => c.match.isGroupMatch);
+          final hasGroups = categoryCards.any((c) => c.match.isGroupMatch);
           final groupsComplete = categoryGroupStageComplete(categoryMatchList);
           final views = visibleCategoryViews(
             hasMatches: categoryCards.isNotEmpty,
@@ -198,8 +204,8 @@ class _TournamentCategoryViewPageState
             groupsComplete: groupsComplete,
             hasBracket: bracketMatches.isNotEmpty,
           );
-          final preferBracket = hasGroups &&
-              (groupsComplete || bracketMatches.isNotEmpty);
+          final preferBracket =
+              hasGroups && (groupsComplete || bracketMatches.isNotEmpty);
           final selected = _selected != null && views.contains(_selected)
               ? _selected!
               : defaultCategoryView(views, preferBracket: preferBracket);
@@ -310,81 +316,6 @@ class _TournamentCategoryViewPageState
           );
         },
       ),
-    );
-  }
-}
-
-/// Visão "Partidas": os jogos da categoria em ordem cronológica, com o
-/// toggle Todas/Minhas do app.
-class _MatchesView extends ConsumerWidget {
-  const _MatchesView({
-    required this.cards,
-    required this.onMatchTap,
-    this.header,
-  });
-
-  final List<TournamentMatchCardViewModel> cards;
-  final ValueChanged<String> onMatchTap;
-
-  /// Filtros (Todas/Minhas + chips de fase) — rolam junto com a lista.
-  final Widget? header;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.themeColors;
-    final sorted = [...cards]..sort((a, b) {
-        final at = a.match.scheduleTime;
-        final bt = b.match.scheduleTime;
-        if (at == null && bt == null) {
-          return a.match.matchNumber.compareTo(b.match.matchNumber);
-        }
-        if (at == null) return 1;
-        if (bt == null) return -1;
-        return at.compareTo(bt);
-      });
-
-    if (sorted.isEmpty) {
-      return ListView(
-        children: [
-          if (header != null) header!,
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.xxl),
-            child: Text(
-              'As partidas aparecem aqui quando o organizador publicar os '
-              'jogos.',
-              textAlign: TextAlign.center,
-              style:
-                  AppTypography.bodyM.copyWith(color: colors.onSurfaceMuted),
-            ),
-          ),
-        ],
-      );
-    }
-
-    return ListView(
-      padding: const EdgeInsets.only(top: AppSpacing.xs, bottom: AppSpacing.xxl),
-      children: [
-        // O filtro é uma faixa à parte: separa do primeiro card com o mesmo
-        // respiro que há entre cards, senão os chips colam na lista.
-        if (header != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.xl),
-            child: header!,
-          ),
-        for (final card in sorted)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.screenH,
-              0,
-              AppSpacing.screenH,
-              AppSpacing.xxl,
-            ),
-            child: TournamentMatchCard(
-              viewModel: card,
-              onTap: () => onMatchTap(card.match.id),
-            ),
-          ),
-      ],
     );
   }
 }

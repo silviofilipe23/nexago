@@ -212,6 +212,25 @@ abstract final class TournamentDocumentMapper {
     return status == 'published' || status == 'completed';
   }
 
+  /// Classificados por grupo EFETIVOS, na mesma ordem do servidor ao gerar a
+  /// chave (`organizer-category-ops.ts`): o que o organizador escolheu na tela
+  /// Gerar chave / sorteio do portal (`categoryOps[cat].bracketConfig`) vence
+  /// o que a categoria declarou no wizard; sem nenhum dos dois, 2.
+  static int _effectiveQualifiersPerGroup(
+    Map<String, dynamic> category,
+    dynamic categoryOpsRaw,
+    String categoryId,
+  ) {
+    int? fromBracket;
+    if (categoryOpsRaw is Map) {
+      final entry = categoryOpsRaw[categoryId];
+      final config = entry is Map ? entry['bracketConfig'] : null;
+      if (config is Map) fromBracket = _int(config['qualifiersPerGroup']);
+    }
+    final value = fromBracket ?? _int(category['qualifiersPerGroup']) ?? 2;
+    return value.clamp(1, 99);
+  }
+
   static List<TournamentCategoryOffer> _parseCategoryOffers(
     dynamic raw, {
     dynamic categoryOpsRaw,
@@ -240,6 +259,8 @@ abstract final class TournamentDocumentMapper {
         declared: _str(map['bracketFormat']) ?? '',
         override: _categoryOpsOverride(categoryOpsRaw, offerId),
       );
+      final qualifiersPerGroup =
+          _effectiveQualifiersPerGroup(map, categoryOpsRaw, offerId);
       final entryFee = _num(map['entryFee']) ?? 0;
       final maxTeams = _int(map['maxTeams']) ?? 0;
       final spotsTotalLegacy =
@@ -278,7 +299,7 @@ abstract final class TournamentDocumentMapper {
         uniformSizeOptionsShorts:
             _stringList(map['uniformSizeOptionsShorts']),
         waitlistEnabled: tournamentWaitlistEnabled,
-        qualifiersPerGroup: (_int(map['qualifiersPerGroup']) ?? 2).clamp(1, 99),
+        qualifiersPerGroup: qualifiersPerGroup,
       );
 
       if (!categoryRequiresUniform(preliminaryOffer) &&
@@ -340,8 +361,7 @@ abstract final class TournamentDocumentMapper {
           uniformSizeOptionsShorts:
               _stringList(map['uniformSizeOptionsShorts']),
           waitlistEnabled: tournamentWaitlistEnabled,
-          qualifiersPerGroup:
-              (_int(map['qualifiersPerGroup']) ?? 2).clamp(1, 99),
+          qualifiersPerGroup: qualifiersPerGroup,
           teamSize: teamSize,
           genderFree: genderFree,
           genderCompositionMen: compositionValid ? compositionMen : null,

@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { isKingOfCourtMatchType, kocColumnLabel, normalizeMatchType } from '../../painel/data/koc';
 import { resolveCourtNames, type TournamentMatch } from '../../painel/data/matches-repository';
+import { effectiveQualifiersPerGroup } from '../../painel/data/tournaments-repository';
 import { finalKindOf } from '../../painel/telao/telao-final-mode';
 import { KOC_CLASSIFICADAS_MS, KOC_RESULTADO_MS } from './overlay-court';
 import { OverlayLiveGateway } from './overlay-live.gateway';
@@ -771,9 +772,14 @@ export class OverlayPageComponent {
     return { id, cat: t?.categories.find((c) => c.id === id) ?? null };
   });
   protected readonly grupoCategoryName = computed(() => this.grupoCategoria().cat?.name ?? '');
+  /** Classificados por grupo: o valor com que a chave foi gerada, senão o da categoria, senão 2. */
+  private readonly qualifiersPerGroup = computed(() => {
+    const cat = this.grupoCategoria().cat;
+    return cat ? effectiveQualifiersPerGroup(cat) : 2;
+  });
   protected readonly grupoTodos = computed(() =>
     this.grupoNoAr()
-      ? gruposViewOf(this.gateway.tournamentMatches(), this.grupoCategoria().id, this.grupoCategoria().cat?.qualifiersPerGroup ?? 2)
+      ? gruposViewOf(this.gateway.tournamentMatches(), this.grupoCategoria().id, this.qualifiersPerGroup())
       : [],
   );
   /** Letra escolhida no painel; sem escolha (ou inexistente), o primeiro grupo. */

@@ -33,6 +33,9 @@ import { OgPageHeaderComponent } from '../ui/page-header.component';
 import { OgPillComponent } from '../ui/pill.component';
 import { NxSpinnerComponent } from '../../shared/loading/nx-spinner.component';
 import { OgCompartilharTorneioDialogComponent } from './compartilhar-torneio-dialog.component';
+import { OgCompartilharPodioDialogComponent } from '../podio/compartilhar-podio-dialog.component';
+import { podiumOf } from '../podio/podio';
+import type { TournamentMatch } from '../data/matches-repository';
 
 const STATUS_LABEL: Record<OrganizerTournamentStatus, string> = {
   inscricoes: 'Inscrições abertas',
@@ -94,6 +97,8 @@ interface CategoriaRow {
   unit: string;
   /** Chave já sorteada (categoria com jogos) — regerar apagaria resultados. */
   hasMatches: boolean;
+  /** Final decidida — a categoria tem pódio pra compartilhar. */
+  hasPodium: boolean;
 }
 
 /** Visão geral do torneio — hub do nível 2 da cascata: KPIs + grade de categorias,
@@ -110,6 +115,7 @@ interface CategoriaRow {
     OgPillComponent,
     NxSpinnerComponent,
     OgCompartilharTorneioDialogComponent,
+    OgCompartilharPodioDialogComponent,
     OgConfirmDialogComponent,
     OgCardComponent,
     OgFormFieldComponent,
@@ -120,6 +126,11 @@ interface CategoriaRow {
         @if (canShare()) {
           <button type="button" class="og-mini-btn og-mini-btn-primary og-torneio-hdr-act" (click)="shareOpen.set(true)">
             <og-icon name="share" [size]="14" />Compartilhar
+          </button>
+        }
+        @if (podiumCount() > 0) {
+          <button type="button" class="og-mini-btn og-torneio-hdr-act" (click)="openPodium(null)">
+            <og-icon name="trophy" [size]="14" />Compartilhar pódio
           </button>
         }
         @if (t.status === 'inscricoes') {
@@ -179,6 +190,11 @@ interface CategoriaRow {
               @if (canShare()) {
                 <button type="button" class="og-torneio-m-btn primary" (click)="shareOpen.set(true)">
                   <og-icon name="share" [size]="18" />Compartilhar
+                </button>
+              }
+              @if (podiumCount() > 0) {
+                <button type="button" class="og-torneio-m-btn" (click)="openPodium(null)">
+                  <og-icon name="trophy" [size]="17" />Pódio
                 </button>
               }
               <a class="og-torneio-m-btn" routerLink="/painel/novo-torneio" [queryParams]="{ editar: t.id }">
@@ -297,7 +313,7 @@ interface CategoriaRow {
                   <og-icon class="og-torneio-cat-chev" name="chevron" [size]="16" />
                 </div>
               </a>
-              <div class="og-torneio-cat-cta" [class.link-only]="!c.full || c.hasMatches">
+              <div class="og-torneio-cat-cta" [class.link-only]="(!c.full || c.hasMatches) && !c.hasPodium">
                 <a class="og-torneio-cat-cta-link" [routerLink]="['/painel/eventos', id(), 'categorias', c.id]">
                   Gerenciar categoria
                   <og-icon name="chevron" [size]="13" />
@@ -308,6 +324,11 @@ interface CategoriaRow {
                   <a class="og-mini-btn og-mini-btn-primary" [routerLink]="['/painel/eventos', id(), 'categorias', c.id, 'seeds']">
                     <og-icon name="bracket" [size]="13" />Gerar chave
                   </a>
+                }
+                @if (c.hasPodium) {
+                  <button type="button" class="og-mini-btn og-mini-btn-primary" (click)="openPodium(c.id)">
+                    <og-icon name="trophy" [size]="13" />Pódio
+                  </button>
                 }
               </div>
             </div>
@@ -453,6 +474,18 @@ interface CategoriaRow {
             }
           </div>
         </div>
+      }
+    }
+
+    @if (podiumOpen()) {
+      @if (tournament(); as t) {
+        <og-compartilhar-podio-dialog
+          [tournament]="t"
+          [categories]="t.categories"
+          [initialCategoryId]="podiumCategoryId()"
+          [matches]="matches()"
+          (closed)="podiumOpen.set(false)"
+        />
       }
     }
 
@@ -1247,6 +1280,17 @@ export class TorneioDetalheComponent {
   protected readonly inscriptions = signal<TournamentInscription[]>([]);
   /** Ids das categorias que já têm jogos gerados — controlam a oferta de "Gerar chave". */
   protected readonly categoriesWithMatches = signal<ReadonlySet<string>>(new Set<string>());
+  /** Partidas do torneio — o pódio de cada categoria sai delas (`podiumOf`). */
+  protected readonly matches = signal<readonly TournamentMatch[]>([]);
+  /** Categorias com a Final decidida: só elas têm pódio pra compartilhar. */
+  protected readonly categoriesWithPodium = computed<ReadonlySet<string>>(() => {
+    const ms = this.matches();
+    return new Set((this.tournament()?.categories ?? []).filter((c) => podiumOf(ms, c.id) != null).map((c) => c.id));
+  });
+  protected readonly podiumCount = computed(() => this.categoriesWithPodium().size);
+  protected readonly podiumOpen = signal(false);
+  /** Categoria que o diálogo abre; `null` = a primeira com pódio. */
+  protected readonly podiumCategoryId = signal<string | null>(null);
   /** Capa falhou ao carregar — o banner some (a página funciona igual sem ele). */
   protected readonly coverFailed = signal(false);
 
@@ -1367,6 +1411,7 @@ export class TorneioDetalheComponent {
     if (!t) return [];
     const insc = this.inscriptions();
     const withMatches = this.categoriesWithMatches();
+    const withPodium = this.categoriesWithPodium();
     return t.categories.map((c) => {
       const rows = insc.filter((i) => i.categoryId === c.id);
       const pagas = rows.filter((r) => r.paid).length;
@@ -1380,6 +1425,7 @@ export class TorneioDetalheComponent {
         full: c.maxTeams != null && rows.length >= c.maxTeams,
         unit: participantUnit(c.teamSize, { plural: true }),
         hasMatches: withMatches.has(c.id),
+        hasPodium: withPodium.has(c.id),
       };
     });
   });
@@ -1390,8 +1436,10 @@ export class TorneioDetalheComponent {
       this.tournament.set(null);
       this.inscriptions.set([]);
       this.categoriesWithMatches.set(new Set<string>());
+      this.matches.set([]);
       this.coverFailed.set(false);
       this.shareOpen.set(false);
+      this.podiumOpen.set(false);
       this.actionsOpen.set(false);
       if (!tid) {
         this.loading.set(false);
@@ -1422,9 +1470,15 @@ export class TorneioDetalheComponent {
       this.tournament.set(tournament);
       this.inscriptions.set(inscriptions);
       this.categoriesWithMatches.set(new Set(matches.map((m) => m.categoryId).filter((cid): cid is string => cid != null)));
+      this.matches.set(matches);
     } finally {
       this.loading.set(false);
     }
+  }
+
+  protected openPodium(categoryId: string | null): void {
+    this.podiumCategoryId.set(categoryId);
+    this.podiumOpen.set(true);
   }
 
   protected ask(action: PendingAction): void {

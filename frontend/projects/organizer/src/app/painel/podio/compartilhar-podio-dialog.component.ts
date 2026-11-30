@@ -4,9 +4,11 @@ import {
   computed,
   effect,
   input,
+  linkedSignal,
   OnDestroy,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { organizerFirestore } from '../data/firestore';
@@ -14,7 +16,14 @@ import type { TournamentMatch } from '../data/matches-repository';
 import { fetchProfileDisplays, fetchTeamsByIds, teamMemberIds } from '../data/teams-repository';
 import type { OrganizerTournament } from '../data/tournament.model';
 import { OgIconComponent } from '../ui/icon.component';
-import { PODIO_LAYOUTS, loadPodioPhotos, renderPodioPng, type PodioLayout } from './podio-card';
+import {
+  PODIO_FORMATS,
+  PODIO_LAYOUTS,
+  loadPodioPhotos,
+  renderPodioPng,
+  type PodioFormat,
+  type PodioLayout,
+} from './podio-card';
 import {
   buildPodioCard,
   matchLabelsByTeam,
@@ -25,7 +34,10 @@ import {
 } from './podio';
 
 interface RenderedCard {
+  /** Categoria da arte: trocar de categoria não pode mostrar a arte da anterior na prévia. */
+  categoryId: string;
   layout: PodioLayout;
+  format: PodioFormat;
   url: string;
   file: File;
 }
@@ -64,9 +76,20 @@ async function fetchPodioSources(teamIds: readonly string[]): Promise<Map<string
   return out;
 }
 
+/** Categoria que o diálogo oferece. */
+export interface PodioCategoryOption {
+  id: string;
+  name: string;
+}
+
+const FORMATS: readonly PodioFormat[] = ['stories', 'feed'];
+
 /**
- * "Compartilhar pódio" de UMA categoria: as três artes (Pódio, Campeões, Classificação) geradas
- * de uma vez, para o organizador escolher a que posta. Mesmo envio do Stories das inscritas: no
+ * "Compartilhar pódio": as três artes (Pódio, Campeões, Classificação) nos dois formatos
+ * (Stories 9:16 e Feed 4:5), geradas de uma vez, para o organizador escolher a que posta.
+ *
+ * Aberto da aba Chave, recebe só aquela categoria. Da visão geral do torneio, recebe todas: o
+ * seletor lista cada uma, e as que ainda não têm a Final decidida aparecem desabilitadas. Mesmo envio do Stories das inscritas: no
  * celular a folha nativa (Instagram aparece como destino); no computador, baixar o PNG.
  *
  * As artes são geradas ao abrir, não no clique: o Safari só abre a folha nativa se o
@@ -89,7 +112,7 @@ async function fetchPodioSources(teamIds: readonly string[]): Promise<Map<string
       (click)="$event.stopPropagation()"
     >
       <div class="og-podio-preview">
-        <div class="og-podio-frame">
+        <div class="og-podio-frame" [class.feed]="format() === 'feed'">
           @if (current(); as shown) {
             <img [src]="shown.url" [alt]="'Arte do pódio · ' + categoryName()" />
           } @else {
@@ -102,7 +125,7 @@ async function fetchPodioSources(teamIds: readonly string[]): Promise<Map<string
         <header class="og-podio-head">
           <div class="og-podio-head-text">
             <span class="og-podio-kicker">Compartilhar pódio</span>
-            <h2 id="og-podio-title" class="og-podio-title">{{ categoryName() }}</h2>
+            <h2 id="og-podio-title" class="og-podio-title">{{ categoryName() || 'Pódio' }}</h2>
             <p class="og-podio-sub">{{ tournament().name }}</p>
           </div>
           <button type="button" class="og-podio-close" aria-label="Fechar" (click)="closed.emit()">
@@ -111,11 +134,55 @@ async function fetchPodioSources(teamIds: readonly string[]): Promise<Map<string
         </header>
 
         <div class="og-podio-body">
+          @if (categories().length > 1) {
+            <span class="og-podio-label">Categoria</span>
+            <div class="og-podio-cats" role="radiogroup" aria-label="Categoria do pódio">
+              @for (option of categoryOptions(); track option.id) {
+                <button
+                  type="button"
+                  role="radio"
+                  class="og-podio-chip"
+                  [class.active]="option.id === categoryId()"
+                  [attr.aria-checked]="option.id === categoryId()"
+                  [disabled]="!option.ready"
+                  [title]="option.ready ? option.name : option.name + ' · final pendente'"
+                  (click)="selectCategory(option.id)"
+                >
+                  {{ option.name }}
+                  @if (!option.ready) {
+                    <span class="og-podio-chip-note">final pendente</span>
+                  }
+                </button>
+              }
+            </div>
+          }
+
           @if (!podium()) {
             <p class="og-podio-empty">
-              O pódio aparece aqui quando a final desta categoria tiver um vencedor registrado.
+              {{
+                categories().length > 1
+                  ? 'Nenhuma categoria tem a final decidida ainda. O pódio aparece aqui quando a final de uma categoria tiver um vencedor registrado.'
+                  : 'O pódio aparece aqui quando a final desta categoria tiver um vencedor registrado.'
+              }}
             </p>
           } @else {
+            <span class="og-podio-label">Formato</span>
+            <div class="og-podio-formats" role="radiogroup" aria-label="Formato da arte">
+              @for (f of formats; track f) {
+                <button
+                  type="button"
+                  role="radio"
+                  class="og-podio-chip"
+                  [class.active]="f === format()"
+                  [attr.aria-checked]="f === format()"
+                  (click)="format.set(f)"
+                >
+                  <span class="og-podio-format-shape" [class.feed]="f === 'feed'" aria-hidden="true"></span>
+                  {{ formatLabel(f) }}
+                </button>
+              }
+            </div>
+
             <span class="og-podio-label">Layout</span>
             <div class="og-podio-layouts" role="radiogroup" aria-label="Layout da arte">
               @for (option of layouts; track option.id) {
@@ -127,7 +194,7 @@ async function fetchPodioSources(teamIds: readonly string[]): Promise<Map<string
                   [attr.aria-checked]="option.id === layout()"
                   (click)="layout.set(option.id)"
                 >
-                  <span class="og-podio-thumb">
+                  <span class="og-podio-thumb" [class.feed]="format() === 'feed'">
                     @if (thumbOf(option.id); as url) {
                       <img [src]="url" alt="" />
                     }
@@ -173,7 +240,7 @@ async function fetchPodioSources(teamIds: readonly string[]): Promise<Map<string
                 <og-icon name="download" [size]="14" />Baixar PNG
               </button>
             }
-            <span class="og-podio-size">1080 × 1920 · Stories</span>
+            <span class="og-podio-size">{{ formatCaption() }}</span>
           </footer>
         }
       </div>
@@ -211,10 +278,16 @@ async function fetchPodioSources(teamIds: readonly string[]): Promise<Map<string
     }
     .og-podio-frame {
       height: min(100%, 632px);
+      max-width: 100%;
       aspect-ratio: 9 / 16;
       overflow: hidden;
       border-radius: 16px;
       background: #050505;
+    }
+    .og-podio-frame.feed {
+      height: auto;
+      width: min(100%, 372px);
+      aspect-ratio: 4 / 5;
     }
     .og-podio-frame img,
     .og-podio-skeleton {
@@ -317,6 +390,9 @@ async function fetchPodioSources(teamIds: readonly string[]): Promise<Map<string
       background: #050505;
       margin-bottom: 4px;
     }
+    .og-podio-thumb.feed {
+      aspect-ratio: 4 / 5;
+    }
     .og-podio-thumb img {
       display: block;
       width: 100%;
@@ -330,6 +406,54 @@ async function fetchPodioSources(teamIds: readonly string[]): Promise<Map<string
       font-size: 11px;
       line-height: 1.3;
       color: var(--nx-text-dim);
+    }
+    .og-podio-cats,
+    .og-podio-formats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .og-podio-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 34px;
+      padding: 6px 14px;
+      border: 1px solid var(--nx-line);
+      border-radius: 999px;
+      background: var(--nx-surface-0);
+      color: inherit;
+      font-family: var(--nx-font-ui);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .og-podio-chip.active {
+      border-color: var(--nx-orange-500);
+      box-shadow: 0 0 0 1px var(--nx-orange-500);
+    }
+    .og-podio-chip:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+    .og-podio-chip-note {
+      font-family: var(--nx-font-mono);
+      font-size: 9.5px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--nx-text-dim);
+    }
+    .og-podio-format-shape {
+      width: 9px;
+      height: 16px;
+      border: 1.5px solid currentColor;
+      border-radius: 2px;
+    }
+    .og-podio-format-shape.feed {
+      width: 12px;
+      height: 15px;
     }
     .og-podio-places {
       list-style: none;
@@ -419,14 +543,30 @@ async function fetchPodioSources(teamIds: readonly string[]): Promise<Map<string
 })
 export class OgCompartilharPodioDialogComponent implements OnDestroy {
   readonly tournament = input.required<OrganizerTournament>();
-  readonly categoryId = input.required<string>();
-  readonly categoryName = input.required<string>();
+  /** Categorias oferecidas — uma (aba Chave) ou todas (visão geral). */
+  readonly categories = input.required<readonly PodioCategoryOption[]>();
+  /** Categoria aberta de início; sem ela (ou sem pódio nela), a primeira que tem pódio. */
+  readonly initialCategoryId = input<string | null>(null);
   readonly matches = input.required<readonly TournamentMatch[]>();
   readonly closed = output<void>();
 
   protected readonly layouts = PODIO_LAYOUTS;
+  protected readonly formats = FORMATS;
   protected readonly canShareFiles = supportsFileShare();
   protected readonly layout = signal<PodioLayout>('podio');
+  protected readonly format = signal<PodioFormat>('stories');
+
+  protected readonly categoryOptions = computed(() =>
+    this.categories().map((c) => ({ ...c, ready: podiumOf(this.matches(), c.id) != null })),
+  );
+  protected readonly categoryId = linkedSignal<string>(() => {
+    const options = this.categoryOptions();
+    const initial = options.find((c) => c.id === this.initialCategoryId());
+    if (initial?.ready) return initial.id;
+    return options.find((c) => c.ready)?.id ?? initial?.id ?? options[0]?.id ?? '';
+  });
+  protected readonly categoryName = computed(() => this.categories().find((c) => c.id === this.categoryId())?.name ?? '');
+  protected readonly formatCaption = computed(() => PODIO_FORMATS[this.format()].caption);
 
   protected readonly podium = computed(() => podiumOf(this.matches(), this.categoryId()));
   private readonly sources = signal<ReadonlyMap<string, PodioTeamSource>>(new Map());
@@ -441,7 +581,12 @@ export class OgCompartilharPodioDialogComponent implements OnDestroy {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
-  protected readonly current = computed(() => this.renders().find((r) => r.layout === this.layout()) ?? null);
+  protected readonly current = computed(
+    () =>
+      this.renders().find(
+        (r) => r.categoryId === this.categoryId() && r.layout === this.layout() && r.format === this.format(),
+      ) ?? null,
+  );
   protected readonly locked = computed(() => this.rendering() || this.busy() || this.current() == null);
   protected readonly placesSummary = computed(() =>
     (this.card()?.places ?? []).flatMap((p) => p.teams.map((t) => ({ place: p.place, label: t.label }))),
@@ -458,7 +603,7 @@ export class OgCompartilharPodioDialogComponent implements OnDestroy {
     });
     effect(() => {
       const card = this.card();
-      if (card) void this.render(card, ++this.generation);
+      if (card) void this.render(card, untracked(() => this.categoryId()), ++this.generation);
     });
   }
 
@@ -468,33 +613,55 @@ export class OgCompartilharPodioDialogComponent implements OnDestroy {
   }
 
   protected thumbOf(layout: PodioLayout): string | null {
-    return this.renders().find((r) => r.layout === layout)?.url ?? null;
+    return (
+      this.renders().find((r) => r.categoryId === this.categoryId() && r.layout === layout && r.format === this.format())
+        ?.url ?? null
+    );
   }
 
+  protected formatLabel(format: PodioFormat): string {
+    return format === 'feed' ? 'Feed 4:5' : 'Stories 9:16';
+  }
+
+  protected selectCategory(id: string): void {
+    if (id === this.categoryId()) return;
+    this.error.set(null);
+    this.categoryId.set(id);
+  }
+
+  /** Soma ao mapa em vez de trocar: trocar de categoria e voltar não busca de novo, e uma
+   *  resposta atrasada da categoria anterior não apaga a da atual. */
   private async loadSources(teamIds: readonly string[]): Promise<void> {
-    if (teamIds.length === 0) return;
+    const known = untracked(() => this.sources());
+    const missing = teamIds.filter((id) => !known.has(id));
+    if (missing.length === 0) return;
     try {
-      this.sources.set(await fetchPodioSources(teamIds));
+      const fetched = await fetchPodioSources(missing);
+      this.sources.update((current) => new Map([...current, ...fetched]));
     } catch {
       // Sem os perfis a arte sai com os nomes que a partida gravou e sem fotos — ainda serve.
       this.error.set('Não foi possível carregar as fotos dos atletas. A arte sai com as iniciais.');
     }
   }
 
-  private async render(card: PodioCard, generation: number): Promise<void> {
+  private async render(card: PodioCard, categoryId: string, generation: number): Promise<void> {
     this.rendering.set(true);
     const out: RenderedCard[] = [];
     try {
       const photos = await loadPodioPhotos(card);
-      for (const option of PODIO_LAYOUTS) {
-        if (generation !== this.generation) break;
-        const blob = await renderPodioPng(card, option.id, photos);
-        if (!blob) throw new Error('canvas sem PNG');
-        out.push({
-          layout: option.id,
-          url: URL.createObjectURL(blob),
-          file: new File([blob], podioFileName(card, option.id), { type: 'image/png' }),
-        });
+      for (const format of FORMATS) {
+        for (const option of PODIO_LAYOUTS) {
+          if (generation !== this.generation) break;
+          const blob = await renderPodioPng(card, option.id, format, photos);
+          if (!blob) throw new Error('canvas sem PNG');
+          out.push({
+            categoryId,
+            layout: option.id,
+            format,
+            url: URL.createObjectURL(blob),
+            file: new File([blob], podioFileName(card, option.id, format), { type: 'image/png' }),
+          });
+        }
       }
       if (generation !== this.generation) {
         for (const r of out) URL.revokeObjectURL(r.url);

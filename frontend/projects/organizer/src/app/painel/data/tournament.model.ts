@@ -32,7 +32,12 @@ export interface OrganizerTournamentCategory {
    *  config de grupos/sets — usados pela geração de chave (Task O11). */
   bracketFormat: string | null;
   teamsPerGroup: number;
+  /** Classificados por grupo DECLARADOS na categoria (wizard). Para exibir quantos passam,
+   *  usar `effectiveQualifiersPerGroup`, que considera o valor gravado na geração da chave. */
   qualifiersPerGroup: number;
+  /** Classificados por grupo gravados ao gerar a chave/sorteio
+   *  (`categoryOps[cat].bracketConfig.qualifiersPerGroup`); ausente = chave sem esse valor. */
+  bracketQualifiersPerGroup?: number | null;
   /** Config da King of the Court gravada na categoria. É o que a geração da
    *  chave lê — e é comparando com o SNAPSHOT que ficou na rodada gerada que a
    *  tela sabe dizer se a chave publicada ainda corresponde à configuração. */

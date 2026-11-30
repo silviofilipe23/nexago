@@ -207,9 +207,33 @@ function coverUrlOf(data: Record<string, unknown>): string | null {
   return null;
 }
 
-function tournamentFromDoc(id: string, data: Record<string, unknown>, myRole: TournamentRole | null): OrganizerTournament {
+/** Classificados por grupo gravados na geração da chave/sorteio — o organizador pode mudar o
+ *  número na tela Gerar chave, e o servidor grava em `categoryOps[cat].bracketConfig` sem tocar
+ *  a categoria. Null = sem chave gerada com esse valor (ou KOTC, que não usa o campo). */
+function bracketQualifiersPerGroupOf(categoryOps: unknown, categoryId: string): number | null {
+  if (!categoryOps || typeof categoryOps !== 'object') return null;
+  const entry = (categoryOps as Record<string, unknown>)[categoryId];
+  if (!entry || typeof entry !== 'object') return null;
+  const config = (entry as Record<string, unknown>)['bracketConfig'];
+  if (!config || typeof config !== 'object') return null;
+  return numberOf((config as Record<string, unknown>)['qualifiersPerGroup']);
+}
+
+/** Classificados por grupo de fato, na mesma ordem do servidor ao gerar a chave
+ *  (`organizer-category-ops.ts`) e do app (`tournament_document_mapper.dart`):
+ *  bracketConfig → categoria → 2 (o default já vem de `categoryFromRaw`). */
+export function effectiveQualifiersPerGroup(category: OrganizerTournamentCategory): number {
+  const value = category.bracketQualifiersPerGroup ?? category.qualifiersPerGroup;
+  return Math.min(Math.max(1, value), 99);
+}
+
+/** Exportada para teste: é aqui que o doc do torneio vira o modelo que as telas leem. */
+export function tournamentFromDoc(id: string, data: Record<string, unknown>, myRole: TournamentRole | null): OrganizerTournament {
   const categories = Array.isArray(data['categories'])
-    ? data['categories'].map(categoryFromRaw).filter((c): c is OrganizerTournamentCategory => c != null)
+    ? data['categories']
+        .map(categoryFromRaw)
+        .filter((c): c is OrganizerTournamentCategory => c != null)
+        .map((c) => ({ ...c, bracketQualifiersPerGroup: bracketQualifiersPerGroupOf(data['categoryOps'], c.id) }))
     : [];
   const capacityFallback = categories.reduce((sum, c) => sum + (c.maxTeams ?? 0), 0);
   const statusRaw = optionalStr(data['listingStatus']) ?? optionalStr(data['status']) ?? '';

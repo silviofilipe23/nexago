@@ -132,6 +132,15 @@ export function shortAthleteName(name: string): string {
   return last ? `${words[0]} ${firstLetter(last)}.` : words[0]!;
 }
 
+/** "Maria Eduarda da Silva Júnior" → "Maria Silva": o nome inteiro sem os do meio, para quem
+ *  tem espaço de destaque (pódio) mas não cabe o registro completo. */
+export function firstAndLastName(name: string): string {
+  const words = nameWords(name);
+  if (words.length <= 1) return words[0] ?? '';
+  const last = lastMeaningfulWord(words);
+  return last ? `${words[0]} ${last}` : words[0]!;
+}
+
 /** Iniciais do avatar: primeiro nome + último sobrenome ("AF"); nome de uma palavra, uma letra. */
 export function storyInitials(name: string): string {
   const words = nameWords(name);

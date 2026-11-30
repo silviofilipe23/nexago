@@ -34,6 +34,8 @@ import {
   isDoubleElimination,
 } from './bracket-tree';
 import { ChaveamentoContextService } from './chaveamento-context.service';
+import { OgCompartilharPodioDialogComponent } from '../podio/compartilhar-podio-dialog.component';
+import { podiumOf } from '../podio/podio';
 import {
   BRACKET_ZOOM_DEFAULT,
   BRACKET_ZOOM_MAX,
@@ -111,9 +113,15 @@ export function bracketSetsWonOf(m: TournamentMatch): [number, number] | null {
     OgIconComponent,
     OgAvatarComponent,
     OgPillComponent,
+    OgCompartilharPodioDialogComponent,
   ],
   template: `
     <og-page-header [title]="headerTitle()" [subtitle]="headerSubtitle()">
+      @if (hasPodium()) {
+        <button type="button" class="og-mini-btn og-mini-btn-primary" (click)="podiumOpen.set(true)">
+          <og-icon name="trophy" [size]="14" />Compartilhar pódio
+        </button>
+      }
       @if (seedsLink(); as link) {
         <a class="og-mini-btn" [routerLink]="link"><og-icon name="whistle" [size]="14" />Sortear chave</a>
       }
@@ -151,8 +159,18 @@ export function bracketSetsWonOf(m: TournamentMatch): [number, number] | null {
         </div>
       }
       <!-- mock (fase 2): exportação de chave (PDF/imagem) ainda não existe no app nem na web -->
-      <button type="button" class="og-mini-btn og-mini-btn-primary"><og-icon name="download" [size]="14" />Exportar</button>
+      <button type="button" class="og-mini-btn" [class.og-mini-btn-primary]="!hasPodium()"><og-icon name="download" [size]="14" />Exportar</button>
     </og-page-header>
+
+    @if (podiumOpen() && ctx.tournament(); as tournament) {
+      <og-compartilhar-podio-dialog
+        [tournament]="tournament"
+        [categoryId]="ctx.selectedCategoryId() ?? ''"
+        [categoryName]="ctx.categoryName() ?? ''"
+        [matches]="ctx.matches()"
+        (closed)="podiumOpen.set(false)"
+      />
+    }
 
     <div
       #viewport
@@ -604,6 +622,13 @@ export class ChaveamentoComponent {
   protected statusLabel(m: TournamentMatch): string {
     return STATUS_LABEL[m.status];
   }
+
+  /** Pódio só aparece com a Final decidida (ver `podiumOf`). */
+  protected readonly hasPodium = computed(() => {
+    const catId = this.ctx.selectedCategoryId();
+    return catId != null && podiumOf(this.ctx.matches(), catId) != null;
+  });
+  protected readonly podiumOpen = signal(false);
 
   protected readonly headerTitle = computed(() => (isDoubleElimination(this.knockoutMatches()) ? 'Chaveamento · dupla eliminação' : 'Chaveamento'));
 

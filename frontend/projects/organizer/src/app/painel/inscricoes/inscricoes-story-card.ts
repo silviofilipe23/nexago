@@ -1,3 +1,25 @@
+import {
+  MONO_ASCENT,
+  MONO_LINE,
+  SORA_ASCENT,
+  SORA_LINE,
+  canvasToPng,
+  drawCirclePhoto,
+  drawTracked,
+  loadImage,
+  loadPhotos,
+  mono,
+  monoBaseline,
+  pill,
+  setLetterSpacing,
+  sora,
+  soraBaseline,
+  tintedMark,
+  trackedWidth,
+  truncate,
+  truncateTracked,
+  type LoadedPhotos,
+} from '../share/share-canvas';
 import type {
   InscricoesStory,
   StoryAvatar,
@@ -78,25 +100,6 @@ const PALETTES: Record<StoryTheme, Palette> = {
   },
 };
 
-const sora = (weight: number, size: number) => `${weight} ${size}px "Sora", system-ui, sans-serif`;
-const mono = (weight: number, size: number) =>
-  `${weight} ${size}px "JetBrains Mono", ui-monospace, monospace`;
-
-const SORA_ASCENT = 0.97;
-const SORA_LINE = 1.26;
-const MONO_ASCENT = 1.02;
-const MONO_LINE = 1.32;
-
-/** Linha de base de um texto centrado verticalmente em `centerY` (como o `align-items: center`
- *  do protótipo faz com a caixa de linha). */
-function soraBaseline(centerY: number, size: number): number {
-  return centerY - (SORA_LINE * size) / 2 + SORA_ASCENT * size;
-}
-
-function monoBaseline(centerY: number, size: number): number {
-  return centerY - (MONO_LINE * size) / 2 + MONO_ASCENT * size;
-}
-
 export interface StoryArtAssets {
   background: HTMLImageElement | null;
   mark: HTMLImageElement | null;
@@ -104,17 +107,6 @@ export interface StoryArtAssets {
 
 const BACKGROUND_SRC = '/brand/story-bg-dark.jpg';
 const MARK_SRC = '/brand/logo.png';
-
-/** Imagens do mesmo domínio (não sujam o canvas). Falhar em carregar resolve `null`: a arte sai
- *  sem a textura ou sem a marca, mas sai. */
-function loadImage(src: string): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = src;
-  });
-}
 
 let assetsPromise: Promise<StoryArtAssets> | null = null;
 
@@ -131,108 +123,11 @@ export function loadStoryAssets(): Promise<StoryArtAssets> {
 }
 
 /** Fotos de atleta já carregadas, por URL. */
-export type StoryPhotos = ReadonlyMap<string, HTMLImageElement>;
-
-/** Foto que demora mais que isso sai com as iniciais — a arte não fica presa esperando. */
-const PHOTO_TIMEOUT_MS = 8000;
-
-const photoCache = new Map<string, Promise<HTMLImageElement | null>>();
-
-/** Foto do Storage: precisa de \`crossOrigin\` — sem ele o canvas fica "sujo" e o PNG não sai.
- *  Bucket sem CORS, foto apagada ou lenta resolve \`null\` e o avatar cai nas iniciais, em
- *  silêncio. A falha também fica no cache: redesenhar a cada ajuste não espera de novo. */
-function loadPhoto(url: string): Promise<HTMLImageElement | null> {
-  let promise = photoCache.get(url);
-  if (!promise) {
-    promise = new Promise((resolve) => {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      const timer = setTimeout(() => resolve(null), PHOTO_TIMEOUT_MS);
-      img.onload = () => {
-        clearTimeout(timer);
-        resolve(img);
-      };
-      img.onerror = () => {
-        clearTimeout(timer);
-        resolve(null);
-      };
-      img.src = url;
-    });
-    photoCache.set(url, promise);
-  }
-  return promise;
-}
+export type StoryPhotos = LoadedPhotos;
 
 /** As fotos de uma página (até 8 duplas × 2, ou 3 por equipe), em paralelo. */
-export async function loadStoryPhotos(page: StoryPage): Promise<StoryPhotos> {
-  const urls = [
-    ...new Set(page.entries.flatMap((e) => e.avatars.map((a) => a.photoUrl)).filter((u) => !!u)),
-  ] as string[];
-  const loaded = await Promise.all(urls.map(async (url) => [url, await loadPhoto(url)] as const));
-  return new Map(loaded.filter((pair): pair is [string, HTMLImageElement] => pair[1] !== null));
-}
-
-/** Espaçamento entre letras desenhado letra a letra — só para a fonte mono, onde não existe
- *  kerning a perder. `letterSpacing` do canvas ainda não é universal. */
-function trackedWidth(ctx: CanvasRenderingContext2D, text: string, spacing: number): number {
-  const chars = [...text];
-  if (chars.length === 0) return 0;
-  return chars.reduce((sum, c) => sum + ctx.measureText(c).width, 0) + spacing * (chars.length - 1);
-}
-
-function drawTracked(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  x: number,
-  y: number,
-  spacing: number,
-): void {
-  ctx.textAlign = 'left';
-  let cur = x;
-  for (const c of text) {
-    ctx.fillText(c, cur, y);
-    cur += ctx.measureText(c).width + spacing;
-  }
-}
-
-/** Corta com reticências até caber — a garantia de encaixe que reduzir a fonte não dá. */
-function truncateTracked(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number,
-  spacing: number,
-): string {
-  if (trackedWidth(ctx, text, spacing) <= maxWidth) return text;
-  let chars = [...text];
-  while (
-    chars.length > 1 &&
-    trackedWidth(ctx, `${chars.join('').trimEnd()}…`, spacing) > maxWidth
-  ) {
-    chars = chars.slice(0, -1);
-  }
-  return `${chars.join('').trimEnd()}…`;
-}
-
-function truncate(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
-  return truncateTracked(ctx, text, maxWidth, 0);
-}
-
-/** Tracking negativo das fontes de display (Sora) onde o navegador suporta — com kerning. */
-function setLetterSpacing(ctx: CanvasRenderingContext2D, px: number): void {
-  if ('letterSpacing' in ctx)
-    (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${px}px`;
-}
-
-function pill(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
-  const r = h / 2;
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
-  ctx.fill();
+export function loadStoryPhotos(page: StoryPage): Promise<StoryPhotos> {
+  return loadPhotos(page.entries.flatMap((e) => e.avatars.map((a) => a.photoUrl)));
 }
 
 function drawBackground(
@@ -273,20 +168,6 @@ function drawBackground(
   const reach = Math.hypot(STORY_WIDTH, STORY_HEIGHT);
   for (let y = -reach; y < reach; y += 110) ctx.fillRect(-reach, y, reach * 2, 3);
   ctx.restore();
-}
-
-function tintedMark(img: HTMLImageElement, color: string): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = img.naturalWidth;
-  canvas.height = img.naturalHeight;
-  const c = canvas.getContext('2d');
-  if (c) {
-    c.drawImage(img, 0, 0);
-    c.globalCompositeOperation = 'source-in';
-    c.fillStyle = color;
-    c.fillRect(0, 0, canvas.width, canvas.height);
-  }
-  return canvas;
 }
 
 function drawHeader(
@@ -392,26 +273,6 @@ const AVATAR_R = 35;
  *  22px do outro), o que com foto escondia metade do rosto; com 58 sobram 16px de sobreposição. */
 const AVATAR_STEP = 58;
 
-/** Foto recortada no círculo, preenchendo-o (como \`object-fit: cover\`). */
-function drawPhoto(
-  ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
-  cx: number,
-  cy: number,
-): void {
-  const d = AVATAR_R * 2;
-  const scale = Math.max(d / img.naturalWidth, d / img.naturalHeight);
-  const w = img.naturalWidth * scale;
-  const h = img.naturalHeight * scale;
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, AVATAR_R, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(img, cx - w / 2, cy - h / 2, w, h);
-  ctx.restore();
-}
-
 /** \`textShift\` desloca as iniciais para a parte visível: o avatar seguinte cobre a direita
  *  deste, e centradas no círculo inteiro elas ficavam cortadas ("CN" virava "CI"). */
 function drawAvatar(
@@ -431,7 +292,7 @@ function drawAvatar(
   ctx.fill();
   const photo = avatar.photoUrl ? photos.get(avatar.photoUrl) : undefined;
   if (photo) {
-    drawPhoto(ctx, photo, cx, cy);
+    drawCirclePhoto(ctx, photo, cx, cy, AVATAR_R);
     return;
   }
   ctx.fillStyle = fill;
@@ -598,5 +459,5 @@ export async function renderStoryPng(
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
   drawInscricoesStory(ctx, story, page, theme, assets, photos);
-  return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), 'image/png'));
+  return canvasToPng(canvas);
 }

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
 import { formatCentsInputValue, parseBRLInputToCents } from '../../data/tournament-collected';
 import { qualifyDraftError, type CategoryQualifyDraft, type TournamentCategoryDraft } from '../../data/tournament-create.model';
 import { OgCardComponent } from '../../ui/card.component';
@@ -44,9 +44,26 @@ const CAPACITY_RANGE = [2, 128] as const;
             </div>
           </og-form-field>
           <og-form-field label="Início do qualify">
-            <input class="og-input-el" type="datetime-local" [value]="startsAtValue()" (input)="patch({ startsAt: toDate($any($event.target).value) })" />
+            <input
+              class="og-input-el"
+              type="datetime-local"
+              [min]="windowValue(startWindow()?.min)"
+              [max]="windowValue(startWindow()?.max)"
+              [value]="startsAtValue()"
+              aria-describedby="qualify-start-help"
+              [attr.aria-invalid]="startError() ? 'true' : null"
+              (input)="patch({ startsAt: toDate($any($event.target).value) })"
+            />
           </og-form-field>
         </div>
+        @if (startError(); as msg) {
+          <p id="qualify-start-help" class="og-wizard-error" role="alert">{{ msg }}</p>
+        } @else {
+          <p id="qualify-start-help" class="og-wizard-hint">Sem horário, o qualify segue a agenda geral do torneio.</p>
+        }
+        @if (q.startsAt) {
+          <button type="button" class="og-ghost-btn" style="margin-top:10px" (click)="patch({ startsAt: null })">Remover horário</button>
+        }
         <p class="og-wizard-hint">Chave principal com até {{ category().spots + q.spots }} equipes</p>
         @if (error(); as msg) {
           <p class="og-wizard-error" role="alert">{{ msg }}</p>
@@ -61,6 +78,9 @@ export class OgQualifyCardComponent {
   readonly mainPriceCents = input(0);
   /** Ids de qualify que não podem sair do torneio (já têm inscritos/chave publicada). */
   readonly protectedIds = input<readonly string[]>([]);
+  /** Período do torneio (mesma janela do início da categoria); `null` = sem limite. */
+  readonly startWindow = input<{ min: Date; max: Date } | null>(null);
+  readonly startError = input<string | null>(null);
   readonly qualifyChange = output<CategoryQualifyDraft | null>();
 
   protected readonly qualify = computed(() => this.category().qualify);
@@ -76,6 +96,17 @@ export class OgQualifyCardComponent {
   protected readonly priceText = computed(() => this.typedPrice() ?? formatCentsInputValue(this.qualify()?.priceCents ?? 0));
 
   protected readonly toDate = inputToDatetime;
+  protected windowValue(d: Date | undefined): string {
+    return d ? datetimeToInput(d) : '';
+  }
+
+  constructor() {
+    // Outra categoria (ou outro qualify) no construtor: o texto digitado da taxa não vale mais.
+    effect(() => {
+      this.qualify()?.categoryId;
+      this.typedPrice.set(null);
+    });
+  }
 
   protected onToggle(on: boolean): void {
     if (!on) {

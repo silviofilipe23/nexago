@@ -836,6 +836,18 @@ export function categoryStartError(category: TournamentCategoryDraft, draft: Tou
   return null;
 }
 
+/** Início do qualify fora do período do torneio (mesma janela da categoria). */
+export function qualifyStartError(qualify: CategoryQualifyDraft | null, draft: TournamentCreateDraft): string | null {
+  const startsAt = qualify?.startsAt;
+  if (!startsAt) return null;
+  const window = categoryStartWindow(draft);
+  if (!window) return null;
+  if (startsAt < window.min || startsAt > window.max) {
+    return `O início do qualify precisa estar entre ${dayMonth(window.min)} e ${dayMonth(window.max)}, dentro do período do torneio.`;
+  }
+  return null;
+}
+
 function dayMonth(d: Date): string {
   return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
@@ -869,7 +881,7 @@ export function canContinueFromStep(draft: TournamentCreateDraft, step: Tourname
       return (
         draft.categories.length > 0 &&
         draft.categories.every(categoryCompositionValid) &&
-        draft.categories.every((c) => categoryStartError(c, draft) == null)
+        draft.categories.every((c) => categoryStartError(c, draft) == null && qualifyStartError(c.qualify, draft) == null)
       );
     case 'registration':
       return draft.registrationOpensAt != null && draft.registrationClosesAt != null && registrationWindowError(draft) == null && organizerPixComplete(draft);

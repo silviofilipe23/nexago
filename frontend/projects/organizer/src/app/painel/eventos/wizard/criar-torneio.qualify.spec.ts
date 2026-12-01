@@ -130,4 +130,40 @@ describe('CriarTorneioComponent · card Qualify', () => {
     await openBuilder({ qualify: QUALIFY });
     expect(saveButton()!.disabled).toBeFalse();
   });
+
+  const radio = (label: string) =>
+    [...root().querySelectorAll<HTMLElement>('og-radio-row')].find((r) => r.textContent?.includes(label))!;
+
+  it('com qualify protegido, trocar para formato sem qualify é recusado e o qualify fica', async () => {
+    await openBuilder({ qualify: QUALIFY }, { protectedQualifyCategoryIds: ['q1'] });
+    radio('King of the Court').click();
+    await render();
+    expect(cat().bracketSystem).toBe('singleElimination');
+    expect(cat().qualify).not.toBeNull();
+    expect(radio('King of the Court').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('com qualify sem proteção, trocar para formato sem qualify limpa o qualify', async () => {
+    await openBuilder({ qualify: QUALIFY });
+    radio('King of the Court').click();
+    await render();
+    expect(cat().bracketSystem).toBe('kingOfCourt');
+    expect(cat().qualify).toBeNull();
+  });
+
+  it('início do qualify fora do período do torneio mostra erro e bloqueia o salvar', async () => {
+    await openBuilder({ qualify: { ...QUALIFY, startsAt: new Date(2030, 0, 20, 9, 0) } });
+    fixture.componentInstance['draft'].update((d) => ({ ...d, startAt: new Date(2030, 0, 10), endAt: new Date(2030, 0, 11) }));
+    await render();
+    expect(text()).toContain('O início do qualify precisa estar entre 10/01 e 11/01');
+    expect(saveButton()!.disabled).toBeTrue();
+  });
+
+  it('"Remover horário" limpa o início do qualify', async () => {
+    await openBuilder({ qualify: { ...QUALIFY, startsAt: new Date(2030, 0, 10, 9, 0) } });
+    const btn = [...root().querySelectorAll<HTMLButtonElement>('og-qualify-card button')].find((b) => b.textContent?.includes('Remover horário'))!;
+    btn.click();
+    await render();
+    expect(cat().qualify!.startsAt).toBeNull();
+  });
 });

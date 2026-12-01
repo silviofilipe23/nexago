@@ -48,6 +48,7 @@ import {
   type TournamentBestOf,
   QUALIFY_ELIGIBLE_SYSTEMS,
   qualifyDraftError,
+  qualifyStartError,
   type TournamentBracketSystem,
   type TournamentCategoryDraft,
   type TournamentCreateDraft,
@@ -321,7 +322,9 @@ function sameDay(a: Date, b: Date): boolean {
               <div style="display:grid;gap:10px">
                 @for (bs of bracketOptions(); track bs) {
                   <og-radio-row
-                    style="cursor:pointer"
+                    [style.cursor]="bracketBlocked(bs) ? 'not-allowed' : 'pointer'"
+                    [style.opacity]="bracketBlocked(bs) ? 0.45 : null"
+                    [attr.aria-disabled]="bracketBlocked(bs) || null"
                     [selected]="cat().bracketSystem === bs"
                     [title]="bracketLabel[bs]"
                     [desc]="bracketDesc[bs]"
@@ -330,6 +333,9 @@ function sameDay(a: Date, b: Date): boolean {
                   />
                 }
               </div>
+              @if (catQualifyProtected()) {
+                <p class="og-wizard-hint">O qualify já tem inscritos.</p>
+              }
               @if (cat().bracketSystem === 'groupsThenKnockout') {
                 <div class="og-field-grid" style="margin-top:14px">
                   <og-stepper-static [label]="catGroupUnitLabel() + ' por grupo'" [value]="'' + cat().teamsPerGroup" (bump)="bumpCat('teamsPerGroup', $event, 2, 8)" />
@@ -410,6 +416,8 @@ function sameDay(a: Date, b: Date): boolean {
                 [category]="cat()"
                 [protectedIds]="draft().protectedQualifyCategoryIds"
                 [mainPriceCents]="catEffectivePriceCents()"
+                [startWindow]="catStartWindow()"
+                [startError]="catQualifyStartError()"
                 (qualifyChange)="patchCat({ qualify: $event })"
               />
             }
@@ -943,9 +951,21 @@ export class CriarTorneioComponent {
   );
   /** Salvar a categoria fica bloqueado enquanto o qualify dela tem problema. */
   protected readonly catQualifyBlocked = computed(
-    () => this.subView() === 'categoria' && qualifyDraftError(this.cat()) !== null,
+    () =>
+      this.subView() === 'categoria' &&
+      (qualifyDraftError(this.cat()) !== null || this.catQualifyStartError() !== null),
   );
+  protected readonly catQualifyStartError = computed(() => qualifyStartError(this.cat().qualify, this.draft()));
+  /** O qualify desta categoria já tem inscritos/chave: não pode sair trocando o formato. */
+  protected readonly catQualifyProtected = computed(() => {
+    const q = this.cat().qualify;
+    return !!q && this.draft().protectedQualifyCategoryIds.includes(q.categoryId);
+  });
+  protected bracketBlocked(bs: TournamentBracketSystem): boolean {
+    return this.catQualifyProtected() && !QUALIFY_ELIGIBLE_SYSTEMS.includes(bs);
+  }
   protected selectBracket(bs: TournamentBracketSystem): void {
+    if (this.bracketBlocked(bs)) return;
     this.patchCat(QUALIFY_ELIGIBLE_SYSTEMS.includes(bs) ? { bracketSystem: bs } : { bracketSystem: bs, qualify: null });
   }
 

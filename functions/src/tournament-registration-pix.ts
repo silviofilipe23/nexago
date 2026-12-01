@@ -295,6 +295,7 @@ async function resolveRegistrationCheckout(
       // justamente quem está confirmando a vaga que já é dele.
       occupancyExcludesRegistrationId: registrationId,
       allowClosedRegistration: organizerRegistered,
+      entrantUids: registrationAthleteUids(registration, null),
     },
   );
 
@@ -1177,7 +1178,10 @@ export const confirmFreeTournamentRegistration = onCall({
     categoryId,
     // Esta inscrição já ocupa vaga: contá-la contra si mesma jogaria na fila
     // justamente quem está confirmando a vaga que já é dele.
-    {occupancyExcludesRegistrationId: registrationId},
+    {
+      occupancyExcludesRegistrationId: registrationId,
+      entrantUids: registrationAthleteUids(registration, null),
+    },
   );
 
   const shouldWaitlist =
@@ -1424,6 +1428,7 @@ export const reserveDirectOrganizerRegistration = onCall({
       occupancyExcludesRegistrationId: registrationId,
       // Inscrita pelo organizador: o prazo do torneio não vale para declará-la.
       allowClosedRegistration: isOrganizerRegistered(registration),
+      entrantUids: registrationAthleteUids(registration, null),
     },
   );
 

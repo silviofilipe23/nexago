@@ -26,6 +26,7 @@ function kocTournament(): OrganizerTournament {
     endAt: new Date('2026-09-22T03:00:00.000Z'),
     city: null,
     location: null,
+    qualifyLinks: [],
     categories: [
       {
         id: 'intermediario_2-masc', name: 'Intermediário 2 Masculino', gender: 'male', maxTeams: 16, entryFee: 0,

@@ -130,7 +130,7 @@ export const createTournamentTeamRegistration = onCall({
     projectId,
     tournamentId,
     categoryId,
-    {claimantUids: [uid]},
+    {claimantUids: [uid], entrantUids: [uid]},
   );
   const shouldWaitlist =
     (tournamentData as Record<string, unknown>).__shouldWaitlist === true;

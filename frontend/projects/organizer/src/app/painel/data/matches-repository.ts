@@ -129,6 +129,9 @@ export interface TournamentMatch {
   /** Encerrada por W.O. (`resultA`/`resultB` = "W.O.") — habilita "Reverter W.O.". Opcional
    *  pra fixture antiga não precisar conhecer o campo. */
   walkover?: boolean;
+  /** Partida do qualify (`qualify: true` gravado pelo servidor). Opcional pelo mesmo motivo de
+   *  `walkover`: fixture antiga não precisa conhecer o campo. */
+  qualify?: boolean;
 }
 
 function toDate(v: unknown): Date | null {
@@ -223,6 +226,7 @@ function roundLabelOf(
   poolId: string,
   koc: KocRoundState | null,
   matchNumber: number,
+  qualify: boolean,
 ): string | null {
   if (koc) {
     // `kocRoundLabel` é o índice DENTRO da fase; `matchNumber` é global e só
@@ -240,6 +244,7 @@ function roundLabelOf(
   if (t === 'final') return 'Final';
   if (t === 'grand final' || t === 'grand_final') return 'Grand Final';
   if (t === 'third place' || t === 'third_place') return '3º Lugar';
+  if (qualify) return `Qualify · Rodada ${round}`;
   if (t === 'knockout') return `Rodada ${round}`;
   if (matchType.trim()) return matchType.trim();
   return round > 0 ? `Rodada ${round}` : null;
@@ -305,6 +310,7 @@ export interface RawMatch {
   scoringProfile: ScoringProfile | null;
   currentGame: { a: number; b: number } | null;
   walkover?: boolean;
+  qualify: boolean;
 }
 
 /** Resultado gravado por `declareMatchWalkover` no lado vencedor. */
@@ -323,13 +329,14 @@ export function rawMatchFromDoc(id: string, data: Record<string, unknown>): RawM
   const teamAId = optionalStr(data['teamAId']);
   const teamBId = optionalStr(data['teamBId']);
   const winnerId = optionalStr(data['winnerId']);
+  const qualify = data['qualify'] === true;
   const winnerSide: 1 | 2 | null = winnerId && teamAId && winnerId === teamAId ? 1 : winnerId && teamBId && winnerId === teamBId ? 2 : null;
 
   return {
     id,
     tournamentId: optionalStr(data['tournamentId']) ?? '',
     categoryId: optionalStr(data['categoryId']),
-    round: roundLabelOf(matchType, round, poolId, koc, matchNumberOf(data)),
+    round: roundLabelOf(matchType, round, poolId, koc, matchNumberOf(data), qualify),
     teamAId,
     teamBId,
     teamADescription: optionalStr(data['teamADescription']),
@@ -365,6 +372,7 @@ export function rawMatchFromDoc(id: string, data: Record<string, unknown>): RawM
     scoringProfile: scoringProfileFromRaw(data['scoringProfile']),
     currentGame: gamePointsFromRaw(data['currentGame']),
     walkover: resultA === WALKOVER_RESULT || resultB === WALKOVER_RESULT,
+    qualify,
   };
 }
 
@@ -445,6 +453,7 @@ function bracketColumnHeaderLabel(matches: readonly TournamentMatch[]): string {
   if (tLower === 'final') return 'Final';
   if (tLower === 'grand final' || tLower === 'grand_final') return 'Grand Final';
   if (tLower === 'third place' || tLower === 'third_place') return '3º Lugar';
+  if (first.qualify) return `Rodada ${first.roundNumber}`;
   if (tLower === 'knockout') return knockoutPhaseLabel(matches.length);
   // Sem isto a coluna KOTC vira o identificador cru ("koc_round") no cabeçalho.
   if (isKingOfCourtMatchType(first.matchType)) return kocColumnLabel(first.matchType);
@@ -665,6 +674,7 @@ function rawToMatch(r: RawMatch, labelOf: (description: string | null, teamId: s
     scoringProfile: r.scoringProfile,
     currentGame: r.currentGame,
     walkover: r.walkover ?? false,
+    qualify: r.qualify,
   };
 }
 

@@ -1,6 +1,7 @@
 import {describe, it} from "node:test";
 import assert from "node:assert/strict";
 import {Timestamp} from "firebase-admin/firestore";
+import {organizerRegistrationGuardOptions} from "./organizer-create-registration-core";
 import {
   assertTournamentAcceptsRegistration,
   requiresFormedPair,
@@ -475,5 +476,95 @@ describe("lotação com passe de vaga", () => {
     );
     assert.equal(data.__spotPass, undefined);
     assert.deepEqual(data.__capacityFull, {capacity: 1, occupied: 1});
+  });
+});
+
+describe("tournament-registration-guards: inscrição cruzada com o qualify", () => {
+  const QUALIFY_TOURNAMENT = {
+    listingStatus: "open",
+    categories: [
+      {id: "q", categoryName: "Qualify"},
+      {id: "main", categoryName: "Principal"},
+    ],
+    qualify: {q: {mainCategoryId: "main", spots: 4}},
+  };
+
+  /** `mockDb` que conta as consultas a coleções. */
+  function countingDb(tournament: Record<string, unknown>, inscriptions: MockDoc[] = []) {
+    const db = mockDb(tournament, inscriptions);
+    const counter = {reads: 0};
+    const collection = db.collection;
+    db.collection = (path: string) => {
+      counter.reads++;
+      return collection(path);
+    };
+    return {db, counter};
+  }
+
+  it("quem está na principal não se inscreve no qualify", async () => {
+    const {db} = countingDb(QUALIFY_TOURNAMENT, [
+      {id: "r1", data: {tournamentId: "t1", categoryId: "main", participantUids: ["u1", "u2"]}},
+    ]);
+    await assert.rejects(
+      () => assertTournamentAcceptsRegistration(db as never, "proj", "t1", "q", {entrantUids: ["u2"]}),
+      (err: Error & {code?: string}) => {
+        assert.equal(err.code, "failed-precondition");
+        assert.equal(err.message, "Você já está inscrito na chave principal desta categoria.");
+        return true;
+      },
+    );
+  });
+
+  it("quem está no qualify não se inscreve na principal", async () => {
+    const {db} = countingDb(QUALIFY_TOURNAMENT, [
+      {id: "r1", data: {tournamentId: "t1", categoryId: "q", participantUids: ["u1"]}},
+    ]);
+    await assert.rejects(
+      () => assertTournamentAcceptsRegistration(db as never, "proj", "t1", "main", {entrantUids: ["u1"]}),
+      (err: Error & {code?: string}) => {
+        assert.equal(err.message, "Você já está inscrito no qualify desta categoria.");
+        return true;
+      },
+    );
+  });
+
+  it("a promovida do qualify na principal não barra", async () => {
+    const {db} = countingDb(QUALIFY_TOURNAMENT, [
+      {id: "qualify_r1", data: {
+        tournamentId: "t1", categoryId: "main", participantUids: ["u1"], createdVia: "qualify",
+      }},
+    ]);
+    const data = await assertTournamentAcceptsRegistration(
+      db as never, "proj", "t1", "q", {entrantUids: ["u1"]});
+    assert.equal(data.listingStatus, "open");
+  });
+
+  it("torneio sem qualify não faz leitura a mais", async () => {
+    const {db, counter} = countingDb({
+      listingStatus: "open",
+      categories: [{id: "main", categoryName: "Principal"}],
+    }, [
+      {id: "r1", data: {tournamentId: "t1", categoryId: "main", participantUids: ["u1"]}},
+    ]);
+    await assertTournamentAcceptsRegistration(db as never, "proj", "t1", "main", {entrantUids: ["u1"]});
+    assert.equal(counter.reads, 0);
+  });
+
+  it("organizador inscreve na principal quem perdeu no qualify (substituto)", async () => {
+    const {db, counter} = countingDb(QUALIFY_TOURNAMENT, [
+      {id: "r1", data: {tournamentId: "t1", categoryId: "q", participantUids: ["u1"]}},
+    ]);
+    const data = await assertTournamentAcceptsRegistration(
+      db as never, "proj", "t1", "main", organizerRegistrationGuardOptions(false));
+    assert.equal(data.listingStatus, "open");
+    assert.equal(counter.reads, 0);
+  });
+
+  it("sem entrantUids não consulta nem barra", async () => {
+    const {db, counter} = countingDb(QUALIFY_TOURNAMENT, [
+      {id: "r1", data: {tournamentId: "t1", categoryId: "main", participantUids: ["u1"]}},
+    ]);
+    await assertTournamentAcceptsRegistration(db as never, "proj", "t1", "q");
+    assert.equal(counter.reads, 0);
   });
 });

@@ -34,6 +34,7 @@ function torneio(over: Partial<OrganizerTournament> = {}): OrganizerTournament {
     endAt: null,
     city: null,
     location: null,
+    qualifyLinks: [],
     categories: [],
     capacity: null,
     waitlistEnabled: true,

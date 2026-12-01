@@ -56,8 +56,24 @@ import {
   loadTournamentData,
   resolveCategoryEntryFee,
   resolveCategoryLabel,
+  resolveCategoryMatchKeys,
 } from "./tournament-registration-guards";
 import {expireSpotPassesForCategory} from "./tournament-spot-pass";
+import {
+  QUALIFY_BRACKET_FORMAT,
+  isQualifyCategory,
+  qualifyLinkOfQualifier,
+  qualifyLinkRegenerationPatch,
+} from "./qualify-link";
+import {
+  PROMOTED_PAYMENT_REVERT_MESSAGE,
+  QUALIFY_PROMOTED_REASON,
+  isPromotedRegistration,
+  promotedRemovalTournamentPatch,
+} from "./qualify-registration-rules";
+import {qualifyGenerationBlock} from "./qualify-guards";
+import {buildQualifyKnockoutMatches} from "./qualify-bracket-builder";
+import {syncQualifyPromotion} from "./qualify-promotion";
 import {
   canCancelTournament,
   countPaidRegistrations,
@@ -135,6 +151,8 @@ export function bracketMatchDoc(
     scoringProfile: ScoringProfile;
     /** Categoria com "mata-mata em MD3": só as partidas fora da fase de grupos sobem para 3 sets. */
     knockoutBestOf3?: boolean;
+    /** Partida do qualify: o resto do sistema a distingue da chave principal por este campo. */
+    qualify?: boolean;
   },
 ): Record<string, unknown> {
   const knockoutMd3 = meta.knockoutBestOf3 === true && !draft.isGroupMatch && meta.bestOf < 3;
@@ -155,6 +173,7 @@ export function bracketMatchDoc(
     resultB: "",
     isGroupMatch: draft.isGroupMatch,
     matchNumber: draft.matchNumber,
+    ...(meta.qualify ? {qualify: true} : {}),
     ...(draft.winnerAdvance ? {winnerAdvance: draft.winnerAdvance} : {}),
     ...(draft.loserAdvance ? {loserAdvance: draft.loserAdvance} : {}),
     ...(draft.teamAQualifier ? {teamAQualifier: draft.teamAQualifier} : {}),
@@ -459,6 +478,7 @@ export const SUPPORTED_BRACKET_FORMATS: ReadonlySet<string> = new Set([
   "double_elimination",
   "king_of_court",
   "round_robin",
+  QUALIFY_BRACKET_FORMAT,
 ]);
 
 /** Piso de duplas por formato. KOTC tem um piso MAIOR, checado logo depois com
@@ -614,6 +634,19 @@ export async function runGenerateCategoryBracket(
     teamIds.push(...paidTeamIds);
   }
 
+  // Antes de qualquer leitura de partidas: a recusa não pode apagar nada.
+  const qualifyBlock = qualifyGenerationBlock({
+    tournament: tournamentData,
+    categoryId,
+    format,
+    paidTeamCount: teamIds.length,
+  });
+  if (qualifyBlock) {
+    throw new HttpsError("failed-precondition", qualifyBlock.message, {reason: qualifyBlock.reason});
+  }
+  const isQualify = format === QUALIFY_BRACKET_FORMAT;
+  const qualifyLink = isQualify ? qualifyLinkOfQualifier(tournamentData, categoryId) : null;
+
   const minTeams = minimumTeamsForFormat(format);
   if (teamIds.length < minTeams) {
     throw new HttpsError(
@@ -680,7 +713,8 @@ export async function runGenerateCategoryBracket(
     }
   }
 
-  const resolvedGroups = resolveBracketGroups(format, teamIds, groupsPreview);
+  // O qualify não tem grupos: não passa por `resolveBracketGroups` nem pela validação de grupos.
+  const resolvedGroups = isQualify ? [] : resolveBracketGroups(format, teamIds, groupsPreview);
 
   // Grupos + mata-mata: qualquer total de classificados a partir de 2 forma
   // chave. Potência de 2 (2, 4, 8, 16) cruza os grupos em vagas fixas; os demais
@@ -778,14 +812,19 @@ export async function runGenerateCategoryBracket(
     }
   }
 
-  const matchDrafts = isKingOfCourt ?
-    [] :
-    buildBracketMatchDrafts({
-      format,
-      teamIds,
-      groups: resolvedGroups,
-      qualifiersPerGroup,
-    });
+  const qualifyBracket = qualifyLink ?
+    buildQualifyKnockoutMatches(teamIds, qualifyLink.spots) :
+    null;
+  const matchDrafts = qualifyBracket ?
+    qualifyBracket.matches :
+    isKingOfCourt ?
+      [] :
+      buildBracketMatchDrafts({
+        format,
+        teamIds,
+        groups: resolvedGroups,
+        qualifiersPerGroup,
+      });
 
   const batch = db.batch();
   const matchesCol = db.collection(artifactsMatchesPath(projectId));
@@ -804,6 +843,7 @@ export async function runGenerateCategoryBracket(
           bestOf,
           scoringProfile,
           knockoutBestOf3: categoryMeta?.knockoutBestOf3 === true,
+          qualify: isQualify,
         }),
       );
 
@@ -825,19 +865,28 @@ export async function runGenerateCategoryBracket(
           bracketStatus: "published",
           bracketFormatOverride: format,
           seeds: teamIds,
-          bracketConfig: {
-            ...(bracketConfig ?? {}),
-            ...(koc ?
-              // Config EFETIVA da geração, não o que o cliente mandou: é o que
-              // a mesa e o app leem para explicar a rodada.
-              {...koc.config, phaseCount: koc.drafts[koc.drafts.length - 1]?.phase ?? 1} :
-              {qualifiersPerGroup}),
-          },
+          bracketConfig: qualifyBracket && qualifyLink ?
+            {
+              spots: qualifyLink.spots,
+              sections: qualifyBracket.shape.sections,
+              rounds: qualifyBracket.shape.rounds,
+              directQualifiers: qualifyBracket.directQualifiers,
+            } :
+            {
+              ...(bracketConfig ?? {}),
+              ...(koc ?
+                // Config EFETIVA da geração, não o que o cliente mandou: é o que
+                // a mesa e o app leem para explicar a rodada.
+                {...koc.config, phaseCount: koc.drafts[koc.drafts.length - 1]?.phase ?? 1} :
+                {qualifiersPerGroup}),
+            },
           // Rodada KOTC não tem grupo: o elenco vive em `kocTeamIds`, na rodada.
           groupsPreview: isKingOfCourt ? [] : resolvedGroups,
           updatedAt: FieldValue.serverTimestamp(),
         },
       },
+      // Chave do qualify gerada: o "classificar todos" e as desistências anteriores deixam de valer.
+      ...(qualifyLink ? {qualify: qualifyLinkRegenerationPatch(qualifyLink.qualifyCategoryId)} : {}),
       updatedAt: FieldValue.serverTimestamp(),
     },
     {merge: true},
@@ -885,6 +934,18 @@ export async function runGenerateCategoryBracket(
   }
 
   await batch.commit();
+
+  // Regerar apaga e recria as partidas, o que não dispara o trigger de atualização: sem esta
+  // chamada as promovidas da chave antiga ficariam de pé na principal.
+  if (qualifyLink) {
+    try {
+      await syncQualifyPromotion(db, projectId, tournamentId, categoryId);
+    } catch (e) {
+      logger.error("generateCategoryBracket: falha ao sincronizar a promoção do qualify", {
+        tournamentId, categoryId, e,
+      });
+    }
+  }
 
   // Passes de vaga vivos morrem com a publicação da chave. A trava de verdade é calculada a
   // cada uso (`categoryBracketPublished`); isto só deixa a lista do organizador honesta.
@@ -1236,6 +1297,15 @@ export const organizerRevertRegistrationPayment = onCall({
 
   await assertCanManageTournament(db, uid, tournamentId);
 
+  // A promovida não tem pagamento próprio (`paidAmount: 0`): o dinheiro está na do qualify.
+  if (isPromotedRegistration(data)) {
+    throw new HttpsError(
+      "failed-precondition",
+      PROMOTED_PAYMENT_REVERT_MESSAGE,
+      {reason: QUALIFY_PROMOTED_REASON},
+    );
+  }
+
   if (athleteUid) {
     const shareBlock = shareRevertBlock(data, athleteUid);
     if (shareBlock) {
@@ -1479,8 +1549,10 @@ export const organizerRemoveFromCategory = onCall({
   // Contato do organizador vai junto na notificação: a inscrição morre aqui, e
   // com ela o acesso do atleta a `getTournamentOrganizerContact` (que exige
   // inscrição ativa). Sem isso ele lê o motivo e não tem a quem responder.
-  const tournamentSnap = await db.doc(`tournaments/${tournamentId}`).get();
-  const managerId = String(tournamentSnap.data()?.managerId ?? "").trim();
+  const tournamentRef = db.doc(`tournaments/${tournamentId}`);
+  const tournamentSnap = await tournamentRef.get();
+  const tournament = (tournamentSnap.data() ?? {}) as Record<string, unknown>;
+  const managerId = String(tournament.managerId ?? "").trim();
   const organizerContact = managerId
     ? organizerContactFromUser((await db.doc(`users/${managerId}`).get()).data() ?? {})
     : null;
@@ -1522,8 +1594,34 @@ export const organizerRemoveFromCategory = onCall({
   if (deleteTeam) {
     batch.delete(db.doc(`${artifactsTeamsPath(projectId)}/${teamId}`));
   }
+  // Classificado do qualify saindo: a vaga que a promoção abriu volta, e a inscrição do
+  // qualify vira desistente para a próxima sincronização não promovê-la de novo.
+  if (isPromotedRegistration(data)) {
+    const patch = promotedRemovalTournamentPatch({
+      tournament,
+      registration: data,
+      occupiedAfterRemoval: await countOccupiedAfterRemoval(
+        db, projectId, tournamentId, tournament, data, registrationId),
+    });
+    if (patch) {
+      batch.set(tournamentRef, {...patch, updatedAt: FieldValue.serverTimestamp()}, {merge: true});
+    }
+  }
   batch.delete(ref);
   await batch.commit();
+
+  // Inscrição do qualify saindo: a promovida dela sai junto (principal sem chave) ou vira
+  // `qualifyDrift`. Falha aqui não desfaz a remoção, que já aconteceu.
+  const removedCategoryId = String(data.categoryId ?? "").trim();
+  if (removedCategoryId && isQualifyCategory(tournament, removedCategoryId)) {
+    try {
+      await syncQualifyPromotion(db, projectId, tournamentId, removedCategoryId);
+    } catch (e) {
+      logger.error("organizerRemoveFromCategory: falha ao sincronizar o qualify", {
+        registrationId, tournamentId, categoryId: removedCategoryId, e,
+      });
+    }
+  }
 
   await Promise.all(
     athleteUids.map((athleteUid) =>
@@ -1857,6 +1955,31 @@ export const reopenTournamentRegistrations = onCall({
     request.data?.tournamentId as string | undefined,
   );
 });
+
+/**
+ * Inscrições fora da fila na categoria da inscrição removida, sem contar ela: é a ocupação
+ * DEPOIS da remoção, o piso do teto que a promoção devolve.
+ */
+async function countOccupiedAfterRemoval(
+  db: Firestore,
+  projectId: string,
+  tournamentId: string,
+  tournament: Record<string, unknown>,
+  registration: Record<string, unknown>,
+  registrationId: string,
+): Promise<number> {
+  // `in` aceita no máximo 10 valores; as chaves de uma categoria são 4 no pior caso.
+  const keys = [...resolveCategoryMatchKeys(tournament, String(registration.categoryId ?? ""))]
+    .slice(0, 10);
+  if (keys.length === 0) return 0;
+  const snap = await db
+    .collection(artifactsInscriptionsPath(projectId))
+    .where("tournamentId", "==", tournamentId)
+    .where("categoryId", "in", keys)
+    .get();
+  return snap.docs.filter((doc) =>
+    doc.id !== registrationId && doc.data()?.waitlist !== true).length;
+}
 
 /**
  * Avisa as duplas pagas de que o torneio foi cancelado (para buscarem o

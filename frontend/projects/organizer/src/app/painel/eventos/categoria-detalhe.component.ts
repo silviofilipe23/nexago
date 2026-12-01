@@ -1,4 +1,6 @@
 import { participantUnit } from '../data/team-size';
+import { qualifyLinkOfMain, qualifyLinkOfQualifier } from '../data/qualify-link';
+import { DRAW_WAITING_TITLE, mainDrawGate, type MainDrawGate } from './qualify-category-view';
 import { ChangeDetectionStrategy, Component, computed, effect, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LEVEL_OPTIONS, tournamentSportToLevelSportCode } from '@nexago/levels';
@@ -69,7 +71,7 @@ export function categoryFormatLabel(raw: string | null | undefined): string {
     <og-page-header title="Equipes" [subtitle]="headerSubtitle()">
       <!-- Edição da categoria = wizard do torneio em modo edição, já no passo "Categorias" e com
            o builder desta categoria aberto (ver applyDeepLink em criar-torneio.component.ts). -->
-      <a class="og-ghost-btn" routerLink="/painel/novo-torneio" [queryParams]="{ editar: id(), passo: 'categories', categoria: catId() }">
+      <a class="og-ghost-btn" routerLink="/painel/novo-torneio" [queryParams]="{ editar: id(), passo: 'categories', categoria: editCategoryId() }">
         <og-icon name="edit" [size]="13" />Editar
       </a>
       <!-- Texto na área de transferência, e não arquivo: o destino dessa lista é sempre uma
@@ -81,7 +83,11 @@ export function categoryFormatLabel(raw: string | null | undefined): string {
       }
       <!-- Some quando a chave já foi gerada (categoria com jogos) — regerar apagaria resultados. -->
       @if (!loading() && matches().length === 0) {
-        @if (canDrawBracket()) {
+        @if (drawGate().state === 'waiting') {
+          <button type="button" class="og-mini-btn og-mini-btn-primary" disabled [title]="drawWaitingTitle">
+            <og-icon name="bracket" [size]="14" />Sortear chave
+          </button>
+        } @else if (canDrawBracket()) {
           <a class="og-mini-btn og-mini-btn-primary" [routerLink]="['/painel/eventos', id(), 'categorias', catId(), 'seeds']">
             <og-icon name="bracket" [size]="14" />Sortear chave
           </a>
@@ -100,6 +106,11 @@ export function categoryFormatLabel(raw: string | null | undefined): string {
       @if (feedback(); as fb) {
         <div class="og-banner" [class.win]="fb.ok">{{ fb.message }}</div>
       }
+      @if (!loading() && drawGate(); as gate) {
+        @if (gate.state === 'waiting') {
+          <div class="og-banner">Aguardando {{ gate.spots }} classificados do qualify</div>
+        }
+      }
       @if (loading()) {
         <div class="og-card" style="color:var(--nx-text-dim);font-family:var(--nx-font-ui);font-size:13px">Carregando categoria…</div>
       } @else if (!tournament() || !category()) {
@@ -109,6 +120,9 @@ export function categoryFormatLabel(raw: string | null | undefined): string {
           <div class="og-card og-card-pad-sm" style="flex:1">
             <div class="og-kpi-label">{{ unitLabel() }}</div>
             <div class="og-kpi-value sm">{{ inscriptions().length }}/{{ category()!.maxTeams ?? '—' }}</div>
+            @if (mainLink(); as link) {
+              <div class="og-kpi-sub">{{ link.directSpots }} diretas + {{ link.spots }} via qualify</div>
+            }
           </div>
           <div class="og-card og-card-pad-sm" style="flex:1">
             <div class="og-kpi-label">Pagas</div>
@@ -150,6 +164,9 @@ export function categoryFormatLabel(raw: string | null | undefined): string {
                 </span>
                 @if (rosterProgress(i); as roster) {
                   <og-pill tone="yellow" title="Elenco incompleto — a equipe só entra na chave completa">{{ roster }}</og-pill>
+                }
+                @if (i.viaQualify) {
+                  <og-pill tone="green" title="Vaga conquistada no qualify">via qualify</og-pill>
                 }
                 <og-pill tone="dim" [title]="scoreHint(i)">{{ scoreLabel(i) }}</og-pill>
                 <og-pill [tone]="payTone(i)">{{ payLabel(i) }}</og-pill>
@@ -430,6 +447,23 @@ export class CategoriaDetalheComponent {
     () => this.tournament()?.categories.find((c) => c.id === this.catId()) ?? null,
   );
 
+  /** Vínculo em que esta categoria é a principal (recebe classificados) e o em que é o qualify. */
+  protected readonly mainLink = computed(() => {
+    const t = this.tournament();
+    return t ? qualifyLinkOfMain(t, this.catId()) : null;
+  });
+  private readonly qualifierLink = computed(() => {
+    const t = this.tournament();
+    return t ? qualifyLinkOfQualifier(t, this.catId()) : null;
+  });
+  /** O qualify não tem edição própria: o wizard abre na principal, onde o card de qualify mora. */
+  protected readonly editCategoryId = computed(() => this.qualifierLink()?.mainCategoryId ?? this.catId());
+  protected readonly drawGate = computed<MainDrawGate>(() => {
+    const link = this.mainLink();
+    const qualify = link ? this.tournament()?.categories.find((c) => c.id === link.qualifyCategoryId) : null;
+    return mainDrawGate(link, qualify?.bracketStatus ?? null);
+  });
+  protected readonly drawWaitingTitle = DRAW_WAITING_TITLE;
   /** Esporte do torneio no vocabulário do perfil (`VOLEI_PRAIA`…) — `null` quando não há
    *  equivalente, aí a pontuação cai no nível global legado. */
   private readonly sportCode = computed(() => tournamentSportToLevelSportCode(this.tournament()?.sportId));

@@ -5,6 +5,7 @@
 import type { TournamentPaymentMode, TournamentVisibility } from './tournament-create.model';
 import type { TournamentCollected } from './tournament-collected';
 import type { KocPhaseSpec } from './koc-phase-plan';
+import type { QualifyLink } from './qualify-link';
 
 /** `encerradas`: inscrições fechadas (`closed`) e o evento ainda não começou — ver `statusFromRaw`. */
 export type OrganizerTournamentStatus = 'inscricoes' | 'encerradas' | 'andamento' | 'concluido' | 'cancelado';
@@ -38,6 +39,13 @@ export interface OrganizerTournamentCategory {
   /** Classificados por grupo gravados ao gerar a chave/sorteio
    *  (`categoryOps[cat].bracketConfig.qualifiersPerGroup`); ausente = chave sem esse valor. */
   bracketQualifiersPerGroup?: number | null;
+  /** `categoryOps[cat].bracketStatus` (published/completed/…); ausente = sem chave. Só o qualify
+   *  precisa dele: o sorteio da principal espera esse status chegar a `completed`. */
+  bracketStatus?: string | null;
+  /** `categoryOps[q].qualifyDrift`: um resultado do qualify mudou depois do sorteio da principal. */
+  qualifyDrift?: boolean;
+  /** `categoryOps[q].bracketConfig.directQualifiers`: duplas do qualify classificadas sem jogar. */
+  qualifyDirectQualifiers?: string[];
   /** Config da King of the Court gravada na categoria. É o que a geração da
    *  chave lê — e é comparando com o SNAPSHOT que ficou na rodada gerada que a
    *  tela sabe dizer se a chave publicada ainda corresponde à configuração. */
@@ -131,6 +139,8 @@ export interface OrganizerTournament {
   city: string | null;
   location: string | null;
   categories: OrganizerTournamentCategory[];
+  /** Vínculos qualify → principal válidos (`tournaments/{id}.qualify`), ver `qualify-link.ts`. */
+  qualifyLinks: QualifyLink[];
   capacity: number | null;
   /** Categoria lotada joga a inscrição nova na fila em vez de recusá-la. Ausente no doc = `true`
    *  (mesma leitura do servidor: só `waitlistEnabled: false` desliga a fila). */

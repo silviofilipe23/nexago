@@ -27,6 +27,7 @@ function tournamentFixture(overrides: Partial<OrganizerTournament> = {}): Organi
     endAt: new Date(`${DAY}T22:00:00-03:00`),
     city: null,
     location: null,
+    qualifyLinks: [],
     categories: [
       {
         id: 'femB',

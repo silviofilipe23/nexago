@@ -24,6 +24,7 @@ import { organizerFirestore } from './firestore';
 import { organizerStorage } from './storage';
 import { collectedFromDoc } from './tournament-collected';
 import { kocClampMaxPerRound, parseKocPhases, type KocPhaseSpec } from './koc-phase-plan';
+import { qualifyLinksFromRaw } from './qualify-link';
 import { roleFromStaffMirror } from './tournament-role';
 import type { TournamentPaymentMode } from './tournament-create.model';
 import type {
@@ -219,6 +220,32 @@ function bracketQualifiersPerGroupOf(categoryOps: unknown, categoryId: string): 
   return numberOf((config as Record<string, unknown>)['qualifiersPerGroup']);
 }
 
+/** `categoryOps[cat].bracketStatus` cru; null = categoria sem chave publicada. */
+function bracketStatusOf(categoryOps: unknown, categoryId: string): string | null {
+  if (!categoryOps || typeof categoryOps !== 'object') return null;
+  const entry = (categoryOps as Record<string, unknown>)[categoryId];
+  if (!entry || typeof entry !== 'object') return null;
+  return optionalStr((entry as Record<string, unknown>)['bracketStatus']);
+}
+
+function categoryOpsEntry(categoryOps: unknown, categoryId: string): Record<string, unknown> | null {
+  if (!categoryOps || typeof categoryOps !== 'object') return null;
+  const entry = (categoryOps as Record<string, unknown>)[categoryId];
+  return entry && typeof entry === 'object' ? (entry as Record<string, unknown>) : null;
+}
+
+/** Campos do qualify em `categoryOps[q]` — só existem quando a chave do qualify foi gerada. */
+function qualifyOpsOf(categoryOps: unknown, categoryId: string): { qualifyDrift?: boolean; qualifyDirectQualifiers?: string[] } {
+  const entry = categoryOpsEntry(categoryOps, categoryId);
+  if (!entry) return {};
+  const config = entry['bracketConfig'];
+  const direct = config && typeof config === 'object' ? (config as Record<string, unknown>)['directQualifiers'] : null;
+  return {
+    ...(entry['qualifyDrift'] === true ? { qualifyDrift: true } : {}),
+    ...(Array.isArray(direct) ? { qualifyDirectQualifiers: direct.map((id) => String(id).trim()).filter((id) => id !== '') } : {}),
+  };
+}
+
 /** Classificados por grupo de fato, na mesma ordem do servidor ao gerar a chave
  *  (`organizer-category-ops.ts`) e do app (`tournament_document_mapper.dart`):
  *  bracketConfig → categoria → 2 (o default já vem de `categoryFromRaw`). */
@@ -233,7 +260,7 @@ export function tournamentFromDoc(id: string, data: Record<string, unknown>, myR
     ? data['categories']
         .map(categoryFromRaw)
         .filter((c): c is OrganizerTournamentCategory => c != null)
-        .map((c) => ({ ...c, bracketQualifiersPerGroup: bracketQualifiersPerGroupOf(data['categoryOps'], c.id) }))
+        .map((c) => ({ ...c, bracketQualifiersPerGroup: bracketQualifiersPerGroupOf(data['categoryOps'], c.id), bracketStatus: bracketStatusOf(data['categoryOps'], c.id), ...qualifyOpsOf(data['categoryOps'], c.id) }))
     : [];
   const capacityFallback = categories.reduce((sum, c) => sum + (c.maxTeams ?? 0), 0);
   const statusRaw = optionalStr(data['listingStatus']) ?? optionalStr(data['status']) ?? '';
@@ -261,6 +288,7 @@ export function tournamentFromDoc(id: string, data: Record<string, unknown>, myR
     city: optionalStr(data['city']),
     location: optionalStr(data['locationName']) ?? optionalStr(data['location']),
     categories,
+    qualifyLinks: qualifyLinksFromRaw(data['qualify'], categories.map((c) => c.id)),
     capacity: numberOf(data['capacity']) ?? (capacityFallback > 0 ? capacityFallback : null),
     // Ausente = fila ligada, exatamente como o servidor lê (`waitlistEnabled !== false`).
     waitlistEnabled: data['waitlistEnabled'] !== false,

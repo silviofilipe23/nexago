@@ -95,6 +95,11 @@ import {normalizeAthleteGenderBucket} from "./tournament-registration-pix-helper
 import type {AthleteGenderBucket} from "./tournament-registration-pix-helpers";
 import {CLIENT_FACING_REGIONS} from "./function-regions";
 import {assertNoTwinAccountInCategory} from "./athlete-twin-accounts";
+import {
+  PROMOTED_SELF_CANCEL_MESSAGE,
+  QUALIFY_PROMOTED_REASON,
+  isPromotedRegistration,
+} from "./qualify-registration-rules";
 
 export {INVITES_COLLECTION, INVITE_TTL_MS};
 
@@ -906,7 +911,7 @@ export async function sendPartnerInviteFor(
     // Este portão só ABRE a porta — nenhuma inscrição nasce aqui, e por isso nada é queimado.
     // Sem o passe, porém, o dono da vaga liberada não conseguiria nem chamar o parceiro numa
     // categoria lotada: em torneio de dupla já formada, convidar é o primeiro passo.
-    {claimantUids: [uid, inviteeUid]},
+    {claimantUids: [uid, inviteeUid], entrantUids: [uid, inviteeUid]},
   );
   const category = asTournamentCategory(findCategory(tournament, categoryId));
   if (!category) {
@@ -1167,7 +1172,7 @@ export const registerSoloTournament = onCall({
     projectId,
     tournamentId,
     categoryId,
-    {claimantUids: [uid]},
+    {claimantUids: [uid], entrantUids: [uid]},
   );
   const shouldWaitlist =
     (tournamentData as Record<string, unknown>).__shouldWaitlist === true;
@@ -1376,6 +1381,16 @@ export const cancelTournamentRegistration = onCall({
     throw new HttpsError("not-found", "Inscrição não encontrada.");
   }
   const registration = regSnap.data()!;
+
+  // Vaga ganha no qualify: sair dela mexe no teto da principal e no vínculo, coisa que só a
+  // remoção pelo organizador faz. Antes da trava de pagamento, que daria o motivo errado.
+  if (isPromotedRegistration(registration)) {
+    throw new HttpsError(
+      "failed-precondition",
+      PROMOTED_SELF_CANCEL_MESSAGE,
+      {reason: QUALIFY_PROMOTED_REASON},
+    );
+  }
 
   const blockReason = registrationCancellationBlockReason(registration);
   if (blockReason) {
@@ -1588,6 +1603,10 @@ export const acceptTournamentPartnerInvite = onCall({
       // O passe pode ser do CONVIDANTE: em torneio que exige dupla já formada a inscrição
       // nasce aqui, no aceite, e quem chama esta callable é o convidado.
       claimantUids: [
+        String(invitePreviewData.inviterUid ?? "").trim(),
+        uid,
+      ],
+      entrantUids: [
         String(invitePreviewData.inviterUid ?? "").trim(),
         uid,
       ],

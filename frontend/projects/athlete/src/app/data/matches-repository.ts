@@ -73,6 +73,9 @@ export interface TournamentMatch {
   sets: MatchSet[];
   winnerId: string | null;
   isGroupMatch: boolean;
+  /** Partida do qualify (`qualify: true` gravado pelo servidor). Opcional pra não obrigar os
+   *  literais de `TournamentMatch` já existentes; `matchFromDoc` sempre preenche. */
+  qualify?: boolean;
   matchNumber: number;
   /** Fiação da planta (`bracket-definitions`): pra qual jogo o VENCEDOR desta partida vai e em
    *  qual slot (A/B). Usado só pelo layout da árvore — ver o cabeçalho deste arquivo. */
@@ -180,6 +183,7 @@ export function matchFromDoc(id: string, data: Record<string, unknown>): Tournam
     sets: setsFromRaw(data['sets']),
     winnerId: optionalStr(data['winnerId']),
     isGroupMatch: data['isGroupMatch'] === true,
+    qualify: data['qualify'] === true,
     matchNumber: typeof data['matchNumber'] === 'number' ? data['matchNumber'] : 0,
     winnerAdvanceMatchNumber: advanceMatchNumberOf(data['winnerAdvance']),
     winnerAdvanceSlot: advanceSlotOf(data['winnerAdvance']),
@@ -416,6 +420,7 @@ function knockoutPhaseLabel(matchCount: number): string {
 function bracketColumnHeaderLabel(matches: readonly TournamentMatch[]): string {
   const first = matches[0];
   if (!first) return '';
+  if (first.qualify) return `Qualify · Rodada ${first.round}`;
   const tLower = first.matchType.trim().toLowerCase();
   if (tLower === 'wb') return `WB · RODADA ${first.round}`;
   if (tLower === 'lb') return `LB · RODADA ${first.round}`;

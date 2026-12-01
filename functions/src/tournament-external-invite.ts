@@ -105,7 +105,8 @@ export const createExternalPartnerInvite = onCall({
     categoryId,
     // Mesma razão do convite comum: quem tem vaga liberada precisa conseguir chamar o parceiro
     // — aqui, um que ainda nem tem conta. Nada nasce neste caminho, então nada é queimado.
-    {claimantUids: [uid]},
+    // O convidado ainda não tem conta: o único atleta conhecido é quem convida.
+    {claimantUids: [uid], entrantUids: [uid]},
   );
   const category = findCategory(tournament, categoryId);
   if (!category) {

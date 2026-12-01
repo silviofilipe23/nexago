@@ -30,6 +30,7 @@ function inscription(over: Partial<TournamentInscription> = {}): TournamentInscr
     uniformByUid: {},
     teamSize: null,
     captainUid: null,
+    viaQualify: false,
     cancellationRequest: null,
     createdAt: null,
     ...over,
@@ -52,6 +53,7 @@ function tournament(): OrganizerTournament {
     endAt: null,
     city: null,
     location: null,
+    qualifyLinks: [],
     categories: [
       {
         id: 'femB',
@@ -266,5 +268,59 @@ describe('categoryFormatLabel', () => {
     // formato que a tela não conhece é outra coisa — chamá-lo de "Grupos + SE"
     // esconderia a divergência em vez de denunciá-la.
     expect(categoryFormatLabel('formato_novo_do_backend')).toBe('formato_novo_do_backend');
+  });
+});
+
+describe('CategoriaDetalheComponent — qualify', () => {
+  async function mount(catId: string, qualifyStatus: string | null, insc: TournamentInscription[] = []): Promise<HTMLElement> {
+    await TestBed.configureTestingModule({
+      imports: [CategoriaDetalheComponent],
+      providers: [provideZonelessChangeDetection(), provideRouter([])],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(CategoriaDetalheComponent);
+    fixture.componentRef.setInput('catId', catId);
+    await fixture.whenStable();
+    const base = tournament();
+    const main = { ...base.categories[0], id: 'main', name: 'Principal', maxTeams: 16 };
+    const qualify = { ...base.categories[0], id: 'q', name: 'Qualify', bracketStatus: qualifyStatus };
+    const internals = fixture.componentInstance as unknown as Internals;
+    internals.tournament.set({
+      ...base,
+      categories: [main, qualify],
+      qualifyLinks: [{ qualifyCategoryId: 'q', mainCategoryId: 'main', spots: 4, directSpots: 12, promotedCount: 0 }],
+    });
+    internals.inscriptions.set(insc);
+    await fixture.whenStable();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('principal aguardando: avisa, mostra KPI e desabilita o sorteio', async () => {
+    const el = await mount('main', 'published');
+    expect(el.textContent).toContain('Aguardando 4 classificados do qualify');
+    expect(el.textContent).toContain('12 diretas + 4 via qualify');
+    const btn = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Sortear chave'));
+    expect(btn?.disabled).toBe(true);
+    expect(btn?.getAttribute('title')).toBe('Disponível quando o qualify terminar');
+  });
+
+  it('qualify encerrado: sem aviso e sorteio liberado (link)', async () => {
+    const el = await mount('main', 'completed', [
+      inscription({ id: 'a', categoryId: 'main' }),
+      inscription({ id: 'b', categoryId: 'main' }),
+    ]);
+    expect(el.textContent).not.toContain('Aguardando');
+    expect(el.querySelector('button[disabled]')).toBeNull();
+    expect(el.querySelector('a[href$="/seeds"]')).not.toBeNull();
+  });
+
+  it('Editar do qualify leva ao wizard na principal', async () => {
+    const el = await mount('q', null);
+    const edit = Array.from(el.querySelectorAll('a')).find((a) => a.textContent?.includes('Editar'));
+    expect(edit?.getAttribute('href')).toContain('categoria=main');
+  });
+
+  it('equipe promovida ganha o selo "via qualify"', async () => {
+    const el = await mount('main', 'completed', [inscription({ id: 'p1', categoryId: 'main', viaQualify: true })]);
+    expect(el.textContent).toContain('via qualify');
   });
 });

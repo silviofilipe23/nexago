@@ -14,6 +14,7 @@ import {
   type TeamLevelScore,
 } from '../data/team-level-score';
 import {
+  DE_TEAM_COUNTS,
   KOC_DEFAULT_ROUND_DURATION_SEC,
   KOC_MAX_ROUND_DURATION_SEC,
   KOC_MIN_ROUND_DURATION_SEC,
@@ -33,7 +34,11 @@ import {
   type KocPhasePatch,
   type KocPhaseSpec,
 } from '../data/koc-phase-plan';
-import { generateCategoryBracket } from '../data/organizer-ops.service';
+import { generateCategoryBracket, promoteQualifiers } from '../data/organizer-ops.service';
+import { QUALIFY_BRACKET_FORMAT, qualifyLinkOfMain, qualifyLinkOfQualifier } from '../data/qualify-link';
+import { QUALIFY_ALL_CLASSIFIED_MESSAGE, QUALIFY_ALL_FIT_MESSAGE, planQualify, qualifyPlanLabel } from '../data/qualify-plan';
+import { QUALIFY_PENDING_MESSAGE, mainDrawGate } from './qualify-category-view';
+import { QualifySeedsCardComponent } from './qualify-seeds-card.component';
 import type { OrganizerTournament, OrganizerTournamentCategory } from '../data/tournament.model';
 import { getTournament, saveKocPhasePlan } from '../data/tournaments-repository';
 import { ChaveamentoContextService } from '../chaveamento/chaveamento-context.service';
@@ -80,21 +85,6 @@ const RR_LONG_TABLE_MATCHES = 28;
 
 /** Piso do King of the Court: com 2 duplas não há fila nem trono. */
 const KOC_MIN_TEAMS = 3;
-
-/**
- * Tamanhos suportados pelas plantas estáticas de dupla eliminação
- * (`functions/src/bracket-definitions`). É CÓPIA: a fonte da verdade é
- * `SUPPORTED_DE_TEAM_COUNTS` lá, e esta lista existe só para o painel não
- * chamar a CF sabendo que ela vai recusar (`de_unsupported_team_count`).
- * Contígua de 4 a 32 desde 15/09/2026, quando 28 a 31 entraram por derivação
- * da de 32 — antes disso havia buraco. Se um tamanho sair do conjunto de novo,
- * é aqui que o painel precisa acompanhar, senão ele libera na tela o que a CF
- * recusa na publicação.
- */
-const DE_TEAM_COUNTS: readonly number[] = [
-  4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-  25, 26, 27, 28, 29, 30, 31, 32,
-];
 
 /** Faixas contíguas agrupadas, para a mensagem não mentir: hoje "4 a 32". */
 function describeTeamCounts(counts: readonly number[]): string {
@@ -151,17 +141,17 @@ function sameOrder<T>(a: readonly T[], b: readonly T[]): boolean {
 @Component({
   selector: 'og-seeds',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [OgPageHeaderComponent, OgCardComponent, OgIconComponent, OgAvatarComponent, OgToggleRowComponent, NxProcessingOverlayComponent, NxSpinnerComponent, OgConfirmDialogComponent, GroupsKnockoutSummaryComponent],
+  imports: [OgPageHeaderComponent, OgCardComponent, OgIconComponent, OgAvatarComponent, OgToggleRowComponent, NxProcessingOverlayComponent, NxSpinnerComponent, OgConfirmDialogComponent, GroupsKnockoutSummaryComponent, QualifySeedsCardComponent],
   template: `
     <og-page-header title="Gerar chave" [subtitle]="headerSubtitle()">
       <button type="button" class="og-ghost-btn og-seeds-hdr-act" (click)="cancel()">Cancelar</button>
-      <button type="button" class="og-mini-btn og-mini-btn-primary og-seeds-hdr-act" [disabled]="publishing() || !canPublish()" (click)="publish()">
+      <button type="button" class="og-mini-btn og-mini-btn-primary og-seeds-hdr-act" [disabled]="publishing() || !canPublish()" (click)="primaryAction()">
         @if (publishing()) {
           <app-nx-spinner [size]="14" tone="dark" />
         } @else {
           <og-icon name="bracket" [size]="14" />
         }
-        {{ publishing() ? 'Publicando…' : 'Publicar chave' }}
+        {{ primaryLabel() }}
       </button>
     </og-page-header>
 
@@ -172,6 +162,12 @@ function sameOrder<T>(a: readonly T[], b: readonly T[]): boolean {
         } @else if (!category()) {
           <og-card><p class="og-seeds-empty">Categoria não encontrada.</p></og-card>
         } @else {
+          @if (mainGateWaiting()) {
+            <div class="og-banner" role="status" data-testid="qualify-pending">{{ qualifyPendingMessage }}</div>
+          }
+          @if (qualifyLink()) {
+            <og-qualify-seeds-card [plan]="qualifyPlan()" [classified]="qualifyClassified()" />
+          } @else {
           <og-card kicker="Formato" title="Sistema de disputa">
             <div class="og-filter-bar og-seeds-formats" role="group" aria-label="Sistema de disputa">
               @for (f of formats; track f) {
@@ -353,6 +349,7 @@ function sameOrder<T>(a: readonly T[], b: readonly T[]): boolean {
               }
             }
           </og-card>
+          }
 
           <og-card kicker="Semeadura" title="Critério">
             <og-toggle-row
@@ -461,7 +458,7 @@ function sameOrder<T>(a: readonly T[], b: readonly T[]): boolean {
             </div>
           </og-card>
 
-          @if (format() === 'groups_knockout' && groups().length > 0) {
+          @if (!qualifyLink() && format() === 'groups_knockout' && groups().length > 0) {
             <og-card kicker="Prévia" title="Grupos">
               <div style="display:flex;justify-content:flex-end;margin-bottom:10px">
                 <button type="button" class="og-mini-btn" (click)="redraw()"><og-icon name="whistle" [size]="14" />Sortear de novo</button>
@@ -511,19 +508,23 @@ function sameOrder<T>(a: readonly T[], b: readonly T[]): boolean {
         <p class="og-seeds-bar-summary" [class.blocked]="!canPublish()" aria-live="polite">{{ publishSummary() }}</p>
         <div class="og-seeds-bar-actions">
           <button type="button" class="og-seeds-bar-btn" (click)="cancel()">Cancelar</button>
-          <button type="button" class="og-seeds-bar-btn primary" [disabled]="publishing() || !canPublish()" (click)="publish()">
+          <button type="button" class="og-seeds-bar-btn primary" [disabled]="publishing() || !canPublish()" (click)="primaryAction()">
             @if (publishing()) {
               <app-nx-spinner [size]="16" tone="dark" />
             } @else {
               <og-icon name="bracket" [size]="18" />
             }
-            {{ publishing() ? 'Publicando…' : 'Publicar chave' }}
+            {{ primaryLabel() }}
           </button>
         </div>
       </div>
     }
     @if (publishing()) {
-      <app-nx-processing-overlay title="Sorteando a chave…" description="Distribuindo as cabeças de chave e sorteando as demais duplas nos grupos." />
+      @if (promoteAllMode()) {
+        <app-nx-processing-overlay title="Classificando…" description="Levando as duplas para a chave principal." />
+      } @else {
+        <app-nx-processing-overlay title="Sorteando a chave…" description="Distribuindo as cabeças de chave e sorteando as demais duplas nos grupos." />
+      }
     }
 
     @if (regenPending()) {
@@ -1128,7 +1129,43 @@ export class SeedsComponent {
 
   protected readonly groupCount = computed(() => Math.min(Math.max(this.groupCountChoice(), 1), this.maxGroups()));
 
-  protected readonly headCount = computed(() => this.groupCount());
+  /** Cabeças de chave: uma por grupo — no qualify, uma por seção (`spots`). */
+  protected readonly headCount = computed(() => this.qualifyLink()?.spots ?? this.groupCount());
+
+  /** Vínculo desta categoria como QUALIFY: formato fixo, prévia própria. */
+  protected readonly qualifyLink = computed(() => {
+    const t = this.tournament();
+    return t ? qualifyLinkOfQualifier(t, this.catId()) : null;
+  });
+
+  protected readonly qualifyPlan = computed(() => {
+    const link = this.qualifyLink();
+    return link ? planQualify(this.eligible().length, link.spots) : null;
+  });
+
+  /** Qualify sem jogo a fazer: o botão vira "Classificar todos". */
+  protected readonly promoteAllMode = computed(() => this.qualifyLink() != null && this.qualifyPlan() == null);
+
+  /** Este qualify já foi concluído: "Classificar todos" não tem mais o que levar. */
+  protected readonly qualifyClassified = computed(
+    () => this.qualifyLink() != null && this.category()?.bracketStatus === 'completed',
+  );
+
+  /** Categoria PRINCIPAL de um qualify ainda em andamento: o servidor recusaria (`qualify_pending`). */
+  protected readonly mainGateWaiting = computed(() => {
+    const t = this.tournament();
+    if (!t) return false;
+    const link = qualifyLinkOfMain(t, this.catId());
+    const qualifyStatus = link ? (t.categories.find((c) => c.id === link.qualifyCategoryId)?.bracketStatus ?? null) : null;
+    return mainDrawGate(link, qualifyStatus).state === 'waiting';
+  });
+
+  protected readonly qualifyPendingMessage = QUALIFY_PENDING_MESSAGE;
+
+  protected readonly primaryLabel = computed(() => {
+    if (this.promoteAllMode()) return this.publishing() ? 'Classificando…' : 'Classificar todos';
+    return this.publishing() ? 'Publicando…' : 'Publicar chave';
+  });
 
   protected readonly maxQualifiers = computed(() => maxQualifiersPerGroup(this.eligible().length, this.groupCount()));
 
@@ -1169,7 +1206,9 @@ export class SeedsComponent {
   /** No "todos contra todos" não existe grupo pra distribuir cabeça: a ordem de
    *  seeds só alimenta o rodízio, que decide a SEQUÊNCIA dos jogos. */
   protected readonly seedCriteriaDesc = computed(() =>
-    this.format() === 'round_robin'
+    this.qualifyLink()
+      ? 'Cabeças distribuídas primeiro (1 por seção, snake). Desligue pra sorteio 100% aleatório.'
+      : this.format() === 'round_robin'
       ? 'Todo mundo joga contra todo mundo — a ordem só define a sequência dos jogos. Desligue pra sorteio 100% aleatório.'
       : 'Cabeças distribuídas primeiro (1 por grupo, snake). Desligue pra sorteio 100% aleatório.',
   );
@@ -1177,6 +1216,11 @@ export class SeedsComponent {
   protected readonly deCountOk = computed(() => DE_TEAM_COUNTS.includes(this.eligible().length));
 
   protected readonly canPublish = computed(() => {
+    if (this.mainGateWaiting()) return false;
+    if (this.qualifyLink()) {
+      if (this.qualifyPlan() != null) return true;
+      return this.eligible().length > 0 && !this.qualifyClassified();
+    }
     if (this.eligible().length < MIN_TEAMS_FOR_BRACKET) return false;
     // KOTC tem piso próprio e não usa grupos nem plantas de dupla eliminação:
     // sai antes das duas checagens abaixo. Plano vazio ("não dá para montar",
@@ -1194,6 +1238,12 @@ export class SeedsComponent {
   protected readonly publishSummary = computed(() => {
     const n = this.eligible().length;
     const format = this.format();
+    if (this.mainGateWaiting()) return QUALIFY_PENDING_MESSAGE;
+    if (this.qualifyLink()) {
+      const plan = this.qualifyPlan();
+      if (plan) return `${n} duplas · Qualify · ${qualifyPlanLabel(plan)}`;
+      return this.qualifyClassified() ? QUALIFY_ALL_CLASSIFIED_MESSAGE : QUALIFY_ALL_FIT_MESSAGE;
+    }
     if (n < MIN_TEAMS_FOR_BRACKET) return `É necessário ao menos ${MIN_TEAMS_FOR_BRACKET} duplas pagas (e completas).`;
     if (format === 'king_of_court') {
       if (n < KOC_MIN_TEAMS) return `King of the Court precisa de ao menos ${KOC_MIN_TEAMS} duplas.`;
@@ -1616,6 +1666,49 @@ export class SeedsComponent {
     return this.eligible().find((t) => t.teamId === teamId)?.teamName ?? teamId;
   }
 
+  protected primaryAction(): void {
+    void (this.promoteAllMode() ? this.promoteAll() : this.publish());
+  }
+
+  /** Callable da promoção. Campo, e não o import direto, para o spec trocar sem Firebase. */
+  private readonly promoteQualifiersCall: typeof promoteQualifiers = promoteQualifiers;
+
+  /** Qualify com vaga para todos: não há chave, todos os inscritos vão para a principal. */
+  protected async promoteAll(): Promise<void> {
+    const cat = this.category();
+    // O torneio carregado nesta tela (o mesmo de `id()` depois do `load`).
+    const tid = this.tournament()?.id;
+    if (!cat || !tid || this.publishing()) return;
+    this.publishing.set(true);
+    this.feedback.set(null);
+    try {
+      const result = await this.promoteQualifiersCall({ tournamentId: tid, categoryId: cat.id, promoteAll: true });
+      this.feedback.set({ ok: true, message: `Todos classificados — ${result.created} duplas levadas à chave principal.` });
+      // Com `promoteAll` o servidor grava o qualify como `completed`: reflete aqui na hora, senão
+      // o botão seguia habilitado até recarregar a tela (o torneio desta tela não é o do contexto).
+      if (result.decided) this.markCategoryCompleted(cat.id);
+      // O `bracketStatus` do qualify vira `completed` no doc: sem recarregar, as telas da
+      // principal seguiam em "Aguardando…" até um refresh manual (mesmo do `promote()` da chave).
+      await this.ctx.reloadTournaments();
+    } catch (e) {
+      const err = e as { message?: string };
+      this.feedback.set({ ok: false, message: err.message || 'Falha ao classificar os inscritos.' });
+    } finally {
+      this.publishing.set(false);
+    }
+  }
+
+  private markCategoryCompleted(categoryId: string): void {
+    this.tournament.update((t) =>
+      t
+        ? {
+            ...t,
+            categories: t.categories.map((c) => (c.id === categoryId ? { ...c, bracketStatus: 'completed' } : c)),
+          }
+        : t,
+    );
+  }
+
   protected async publish(force = false): Promise<void> {
     const cat = this.category();
     const tid = this.id();
@@ -1635,7 +1728,8 @@ export class SeedsComponent {
       // categoria e gerar a chave com outro — a mesma falha que o contrato do
       // dispatch pede pra evitar, só que por uma porta diferente (dois reads
       // em vez de um save que falha).
-      const kocPlan = this.format() === 'king_of_court'
+      const isQualify = this.qualifyLink() != null;
+      const kocPlan = !isQualify && this.format() === 'king_of_court'
         ? {
             phases: this.kocPhases(),
             maxTeamsPerRound: this.kocMaxTeamsPerRound(),
@@ -1653,9 +1747,9 @@ export class SeedsComponent {
       const result = await generateCategoryBracket({
         tournamentId: tid,
         categoryId: cat.id,
-        format: this.format(),
+        format: isQualify ? QUALIFY_BRACKET_FORMAT : this.format(),
         seeds,
-        ...(this.format() === 'groups_knockout' ? { groupsPreview: this.groups(), bracketConfig: { qualifiersPerGroup: this.qualifiersPerGroup() } } : {}),
+        ...(!isQualify && this.format() === 'groups_knockout' ? { groupsPreview: this.groups(), bracketConfig: { qualifiersPerGroup: this.qualifiersPerGroup() } } : {}),
         // `resolveKocConfig` prefere `bracketConfig` ao doc da categoria: é o
         // que faz a escolha desta tela valer numa categoria que não é KOTC.
         // Mesmo snapshot gravado acima — nunca um segundo read dos sinais.
@@ -1669,6 +1763,8 @@ export class SeedsComponent {
       setTimeout(() => void this.router.navigate(['/painel/eventos', tid, 'categorias', cat.id, 'chave']), 900);
     } catch (e) {
       const err = e as { message?: string; details?: { reason?: string } };
+      // Recusas do qualify (`qualify_not_needed`, `main_bracket_published`, `qualify_pending`)
+      // chegam com a mensagem pronta do servidor e caem no feedback abaixo, como as demais.
       // O servidor recusa a regeração quando já há resultados; a confirmação extra passa pelo
       // diálogo do painel (o overlay de "Sorteando…" já saiu de cena aqui, então não se
       // sobrepõem) e o "sim" refaz a chamada com force.

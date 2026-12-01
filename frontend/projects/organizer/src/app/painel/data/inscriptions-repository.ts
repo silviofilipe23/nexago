@@ -98,6 +98,8 @@ export interface TournamentInscription {
   teamSize: number | null;
   /** Capitão da equipe nomeada (quem criou e convida); `null` fora de equipe. */
   captainUid: string | null;
+  /** Inscrição promovida de um qualify (`createdVia: "qualify"`) — vaga ganha em campo, sem cobrança. */
+  viaQualify: boolean;
   /** Pedido de cancelamento aberto pelo atleta (inscrição paga), quando houver. */
   cancellationRequest: InscriptionCancellationRequest | null;
   createdAt: Date | null;
@@ -148,6 +150,7 @@ export interface RawInscription {
   uniformByUid: Record<string, InscriptionUniformSlot>;
   teamSize: number | null;
   captainUid: string | null;
+  viaQualify: boolean;
   cancellationRequest: InscriptionCancellationRequest | null;
   createdAt: Date | null;
 }
@@ -240,6 +243,7 @@ function rawFromDoc(id: string, data: Record<string, unknown>): RawInscription {
     uniformByUid: uniformByUidFromDoc(data),
     teamSize: teamSizeFromDoc(data),
     captainUid: optionalStr(data['captainUid']),
+    viaQualify: optionalStr(data['createdVia']) === 'qualify',
     cancellationRequest: cancellationRequestFromDoc(data['cancellationRequest']),
     createdAt: toDate(data['createdAt']),
   };
@@ -407,6 +411,7 @@ export function buildInscriptions(
       uniformByUid: r.uniformByUid,
       teamSize: r.teamSize,
       captainUid: r.captainUid,
+      viaQualify: r.viaQualify,
       cancellationRequest: r.cancellationRequest,
       createdAt: r.createdAt,
     };

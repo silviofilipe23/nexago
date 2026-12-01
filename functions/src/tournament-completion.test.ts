@@ -2,6 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert";
 import {
   allCategoryFinalsComplete,
+  completionCategoryIds,
   isFinalMatchType,
   isTerminalListingStatus,
   type CompletionMatch,
@@ -81,4 +82,31 @@ test("isTerminalListingStatus guards completed and cancelled variants", () => {
   }
   assert.equal(isTerminalListingStatus("published"), false);
   assert.equal(isTerminalListingStatus("registration_open"), false);
+});
+
+const QUALIFY_TOURNAMENT = {
+  categories: [{id: "main", name: "Principal"}, {id: "q", name: "Qualify"}],
+  qualify: {q: {mainCategoryId: "main", spots: 2, directSpots: 0}},
+};
+
+test("completionCategoryIds ignora a categoria de qualify", () => {
+  assert.deepEqual(completionCategoryIds(QUALIFY_TOURNAMENT), ["main"]);
+});
+
+test("completionCategoryIds mantém todas as categorias sem vínculo", () => {
+  assert.deepEqual(
+    completionCategoryIds({categories: [{id: "a"}, {id: " b "}, {}]}),
+    ["a", "b"],
+  );
+});
+
+test("torneio fecha com a final da principal e o qualify sem Final", () => {
+  const matches: CompletionMatch[] = [
+    {categoryId: "main", matchType: "Final", status: "Completed"},
+    {categoryId: "q", matchType: "knockout", status: "Completed"},
+  ];
+  assert.equal(
+    allCategoryFinalsComplete(completionCategoryIds(QUALIFY_TOURNAMENT), matches),
+    true,
+  );
 });

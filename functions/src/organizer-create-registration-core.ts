@@ -24,6 +24,18 @@ import {
   MAX_TEAM_CATEGORY_SIZE,
   MIN_TEAM_CATEGORY_SIZE,
 } from "./tournament-team-category";
+import type {RegistrationGuardOptions} from "./tournament-registration-guards";
+
+/**
+ * Opções do guard de inscrição no caminho do organizador. Sem `entrantUids` de propósito: a
+ * trava de inscrição cruzada com o qualify é para o atleta. O organizador precisa poder pôr na
+ * principal, como substituto, quem perdeu no qualify.
+ */
+export function organizerRegistrationGuardOptions(
+  allowCapacityExpansion: boolean,
+): RegistrationGuardOptions {
+  return {allowClosedRegistration: true, allowCapacityExpansion};
+}
 
 /** Marca de origem gravada na inscrição — separa do que veio do fluxo do atleta. */
 export const ORGANIZER_CREATED_VIA = "organizer";

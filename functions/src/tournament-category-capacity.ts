@@ -158,6 +158,45 @@ export function planCategoryCapacityShrink(params: {
   return {index, categories: list, from: capacity, to};
 }
 
+/**
+ * Plano para MOVER o teto por uma diferença (positiva ou negativa), ou `null` quando o teto
+ * não muda.
+ *
+ * Existe para a promoção do qualify: cada promovido soma uma vaga na principal e cada retirado
+ * a devolve, sem apagar as vagas extras que o organizador abriu. O teto novo é
+ * `max(ocupação, teto + diferença)`: nunca abaixo de quem já está dentro.
+ *
+ * `null` quando a categoria sumiu, não declara teto ou o teto novo é igual ao atual.
+ */
+export function planCategoryCapacityShift(params: {
+  categories: readonly unknown[] | null | undefined;
+  categoryKey: string;
+  /** Diferença no teto: positiva abre vagas, negativa devolve. */
+  delta: number;
+  /** Inscrições que ocupam vaga DEPOIS da mudança (fila de espera não conta). */
+  occupied: number;
+}): CategoryCapacityExpansion | null {
+  const {categories, categoryKey, delta, occupied} = params;
+
+  const index = findCategoryIndex(categories, categoryKey);
+  if (index < 0) return null;
+
+  const list = (categories as readonly unknown[]).map(
+    (entry) => ({...(entry as Record<string, unknown>)}),
+  );
+  const category = list[index];
+
+  const capacity = resolveCategoryCapacity(category);
+  if (capacity == null) return null;
+
+  const to = Math.max(Math.trunc(occupied), capacity + Math.trunc(delta));
+  if (to === capacity) return null;
+
+  writeCapacity(category, to);
+
+  return {index, categories: list, from: capacity, to};
+}
+
 /** Grava o teto novo nos campos que o documento declara — a mesma escolha na subida e na descida. */
 function writeCapacity(category: Record<string, unknown>, to: number): void {
   const declared = CAPACITY_FIELDS_TO_BUMP.filter((field) => {

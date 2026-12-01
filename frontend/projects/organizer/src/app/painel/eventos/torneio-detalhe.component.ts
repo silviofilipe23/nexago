@@ -1,4 +1,6 @@
 import { participantUnit } from '../data/team-size';
+import { qualifyLinkOfMain } from '../data/qualify-link';
+import { DRAW_WAITING_TITLE, mainDrawGate, nestQualifyCategories, type MainDrawGate } from './qualify-category-view';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -99,6 +101,20 @@ interface CategoriaRow {
   hasMatches: boolean;
   /** Final decidida — a categoria tem pódio pra compartilhar. */
   hasPodium: boolean;
+  /** Qualify aninhado nesta principal (`null` = categoria comum). */
+  qualify: QualifyNested | null;
+  /** Sorteio da principal: `waiting` enquanto o qualify não terminou. */
+  gate: MainDrawGate;
+}
+
+interface QualifyNested {
+  id: string;
+  name: string;
+  taken: number;
+  total: number | null;
+  unit: string;
+  /** Vagas na chave principal. */
+  spots: number;
 }
 
 /** Visão geral do torneio — hub do nível 2 da cascata: KPIs + grade de categorias,
@@ -305,6 +321,9 @@ interface CategoriaRow {
                     <div class="row"><span class="frac">{{ c.taken }}<em> {{ c.unit }} inscritas</em></span></div>
                   </div>
                 }
+                @if (c.gate.state === 'waiting') {
+                  <div class="og-torneio-cat-qwait">Aguardando {{ c.gate.spots }} classificados do qualify</div>
+                }
                 <div class="og-torneio-cat-footer">
                   <span class="paid">{{ c.pagas }} pagas</span>
                   @if (c.pend > 0) {
@@ -313,6 +332,16 @@ interface CategoriaRow {
                   <og-icon class="og-torneio-cat-chev" name="chevron" [size]="16" />
                 </div>
               </a>
+              @if (c.qualify; as q) {
+                <a class="og-torneio-cat-qualify" [routerLink]="['/painel/eventos', id(), 'categorias', q.id]">
+                  <og-pill tone="dim">Qualify</og-pill>
+                  <span class="og-torneio-cat-qualify-name">{{ q.name }}</span>
+                  <span class="og-torneio-cat-qualify-meta">
+                    {{ q.taken }}{{ q.total != null ? '/' + q.total : '' }} {{ q.unit }} · {{ q.spots }} vagas na chave principal
+                  </span>
+                  <og-icon name="chevron" [size]="13" />
+                </a>
+              }
               <div class="og-torneio-cat-cta" [class.link-only]="(!c.full || c.hasMatches) && !c.hasPodium">
                 <a class="og-torneio-cat-cta-link" [routerLink]="['/painel/eventos', id(), 'categorias', c.id]">
                   Gerenciar categoria
@@ -321,9 +350,15 @@ interface CategoriaRow {
                 <div class="og-page-header-spacer"></div>
                 <!-- Some quando a chave já foi gerada (categoria com jogos) — regerar apagaria resultados. -->
                 @if (c.full && !c.hasMatches) {
-                  <a class="og-mini-btn og-mini-btn-primary" [routerLink]="['/painel/eventos', id(), 'categorias', c.id, 'seeds']">
-                    <og-icon name="bracket" [size]="13" />Gerar chave
-                  </a>
+                  @if (c.gate.state === 'waiting') {
+                    <button type="button" class="og-mini-btn og-mini-btn-primary" disabled [title]="drawWaitingTitle">
+                      <og-icon name="bracket" [size]="13" />Gerar chave
+                    </button>
+                  } @else {
+                    <a class="og-mini-btn og-mini-btn-primary" [routerLink]="['/painel/eventos', id(), 'categorias', c.id, 'seeds']">
+                      <og-icon name="bracket" [size]="13" />Gerar chave
+                    </a>
+                  }
                 }
                 @if (c.hasPodium) {
                   <button type="button" class="og-mini-btn og-mini-btn-primary" (click)="openPodium(c.id)">
@@ -692,6 +727,37 @@ interface CategoriaRow {
       font-size: 10.5px;
       font-weight: 700;
       flex: none;
+    }
+    .og-torneio-cat-qwait {
+      margin-top: 10px;
+      font-family: var(--nx-font-ui);
+      font-size: 11.5px;
+      color: var(--nx-pending);
+    }
+    .og-torneio-cat-qualify {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 16px;
+      border-top: 1px solid var(--nx-line);
+      background: var(--nx-surface-1);
+      text-decoration: none;
+      color: var(--nx-text-dim);
+      font-family: var(--nx-font-ui);
+      font-size: 12px;
+      min-width: 0;
+    }
+    .og-torneio-cat-qualify-name {
+      color: var(--nx-text);
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .og-torneio-cat-qualify-meta {
+      flex: 1;
+      min-width: 0;
+      text-align: right;
     }
     .og-torneio-cat-footer {
       margin-top: 14px;
@@ -1412,9 +1478,11 @@ export class TorneioDetalheComponent {
     const insc = this.inscriptions();
     const withMatches = this.categoriesWithMatches();
     const withPodium = this.categoriesWithPodium();
-    return t.categories.map((c) => {
+    const countOf = (id: string) => insc.filter((i) => i.categoryId === id).length;
+    return nestQualifyCategories(t.categories, t.qualifyLinks).map(({ category: c, qualify }) => {
       const rows = insc.filter((i) => i.categoryId === c.id);
       const pagas = rows.filter((r) => r.paid).length;
+      const link = qualifyLinkOfMain(t, c.id);
       return {
         id: c.id,
         name: c.name,
@@ -1426,9 +1494,23 @@ export class TorneioDetalheComponent {
         unit: participantUnit(c.teamSize, { plural: true }),
         hasMatches: withMatches.has(c.id),
         hasPodium: withPodium.has(c.id),
+        qualify:
+          qualify && link
+            ? {
+                id: qualify.id,
+                name: qualify.name,
+                taken: countOf(qualify.id),
+                total: qualify.maxTeams,
+                unit: participantUnit(qualify.teamSize, { plural: true }),
+                spots: link.spots,
+              }
+            : null,
+        gate: mainDrawGate(link, qualify?.bracketStatus ?? null),
       };
     });
   });
+
+  protected readonly drawWaitingTitle = DRAW_WAITING_TITLE;
 
   constructor() {
     effect(() => {

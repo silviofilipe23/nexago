@@ -183,6 +183,15 @@ describe("rótulos", () => {
       "3º lugar",
     );
   });
+
+  it("qualify: \"Qualify · Rodada N\" em vez de Quartas", () => {
+    const ko = (id: string) =>
+      match({id, matchType: "knockout", isGroupMatch: false, poolId: "", round: 1, qualify: true});
+    const round = [ko("a"), ko("b"), ko("c"), ko("d")];
+    assert.equal(phaseLabelOf(round[0], round), "Qualify · Rodada 1");
+    assert.equal(nextMatchLiteFromData("q", {matchType: "knockout", qualify: true}).qualify, true);
+    assert.equal(nextMatchLiteFromData("q", {matchType: "knockout"}).qualify, false);
+  });
 });
 
 describe("buildNextMatchState", () => {

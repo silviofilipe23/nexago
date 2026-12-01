@@ -16,6 +16,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { OpenCta } from './open-cta';
 import { EVENT_VENUE, countdownTarget, countdownTo, signupPhase } from './open-data';
 import { OpenSparks } from './open-sparks';
+import { OpenTilt } from './open-tilt';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -25,6 +26,11 @@ const TITLE_LINES: readonly string[] = ['Beach', 'Volley', 'Open'];
 const PHOTO_ZOOM = 1.06;
 /** Quanto a foto desliza para cada lado, em % do próprio tamanho. Tem de caber na folga do zoom. */
 const PHOTO_DRIFT_PERCENT = 1.5;
+/**
+ * Inclinação máxima do título: menor que a dos cartões, porque ele é muito maior. No template, quem
+ * inclina é um bloco interno, a partir da borda esquerda: pelo centro, as letras sairiam da tela.
+ */
+const TITLE_TILT_DEG = 3;
 
 function letters(word: string): readonly string[] {
   return [...word];
@@ -41,7 +47,7 @@ function twoDigits(value: number): string {
 @Component({
   selector: 'app-open-hero',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgOptimizedImage, OpenCta, OpenSparks],
+  imports: [NgOptimizedImage, OpenCta, OpenSparks, OpenTilt],
   host: { class: 'block' },
   template: `
     <section class="relative isolate flex min-h-svh flex-col justify-end overflow-hidden bg-black" [class.is-in]="entered()">
@@ -62,7 +68,9 @@ function twoDigits(value: number): string {
           <span class="text-text-mute">{{ venue }}</span>
         </p>
 
-        <h1 class="op-display mt-5 text-[clamp(4.4rem,min(24vw,21svh),17rem)] text-fg" aria-label="Beach Volley Open 2027">
+        <h1 [opTilt]="titleTilt" class="op-display mt-5 text-[clamp(4.4rem,min(24vw,21svh),17rem)] text-fg" aria-label="Beach Volley Open 2027">
+          <!-- Quem inclina é este bloco, a partir da borda esquerda; o h1 fica parado e só escuta o mouse. -->
+          <span class="op-tilt block origin-left" aria-hidden="true">
           @for (line of lines; track line.word; let row = $index) {
             <span #line class="block overflow-hidden whitespace-nowrap pb-[0.04em]" aria-hidden="true">
               @for (letter of line.letters; track $index; let col = $index) {
@@ -73,6 +81,7 @@ function twoDigits(value: number): string {
               }
             </span>
           }
+          </span>
         </h1>
 
         <div class="fade mt-8 flex flex-col gap-8 border-t border-line-strong pt-6 [animation-delay:900ms] lg:flex-row lg:items-end lg:justify-between">
@@ -186,6 +195,7 @@ export class OpenHero {
   readonly entered = input(false);
 
   protected readonly venue = EVENT_VENUE;
+  protected readonly titleTilt = TITLE_TILT_DEG;
   protected readonly lines = TITLE_LINES.map((word) => ({ word, letters: letters(word) }));
   protected readonly target = countdownTarget(signupPhase(new Date()));
 

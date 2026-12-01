@@ -216,3 +216,9 @@
   width: 2.9rem;
   height: 2.9rem;
 }
+
+/* Inclinação na direção do ponteiro (diretiva opTilt): cartões de categorias e título do hero. */
+.op-tilt {
+  transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}

@@ -385,6 +385,11 @@ describe('knockoutLabelOf', () => {
   // pro atleta. A fase certa é a distância até a final dentro das rodadas de mata-mata da
   // categoria (`knockoutRounds`, `focus/focus-journey.ts`): 1 rodada até o fim = Final, 2 =
   // Semifinal, 3 = Quartas, 4 = Oitavas, 5 = 16 avos.
+  it('qualify: rótulo "Qualify · Rodada N", nunca Final/Semifinal', () => {
+    expect(knockoutLabelOf({ matchType: 'knockout', round: 2, qualify: true }, [1, 2])).toBe('Qualify · Rodada 2');
+    expect(knockoutLabelOf({ matchType: 'knockout', round: 2 }, [1, 2])).toBe('Final');
+  });
+
   it('matchType "knockout" a 3 rodadas da final vira Quartas', () => {
     expect(knockoutLabelOf(match({ id: 'q', matchType: 'knockout', round: 1, poolId: '', isGroupMatch: false }), [1, 2, 3])).toBe('Quartas');
   });

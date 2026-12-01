@@ -68,6 +68,8 @@ export interface NextMatchLite {
   courtName: string;
   matchType: string;
   isGroupMatch: boolean;
+  /** Partida do qualify (`qualify: true`): rótulo próprio, nunca Final/Quartas. */
+  qualify?: boolean;
   poolId: string;
   round: number;
   matchNumber: number;
@@ -210,6 +212,7 @@ export function nextMatchLiteFromData(
     courtName: str(data.courtName),
     matchType: str(data.matchType),
     isGroupMatch: data.isGroupMatch === true,
+    qualify: data.qualify === true,
     poolId: str(data.poolId),
     round: int(data.round),
     matchNumber: int(data.matchNumber),
@@ -350,6 +353,9 @@ const KNOCKOUT_BY_COUNT: Record<number, string> = {
  * cru, que em muitos torneios começa em zero), "Quartas de final" no mata-mata.
  */
 export function phaseLabelOf(m: NextMatchLite, categoryMatches: NextMatchLite[]): string {
+  // Mesmo texto do painel do organizador (`roundLabelOf`); vem antes da contagem de jogos.
+  if (m.qualify === true) return `Qualify · Rodada ${m.round}`;
+
   if (isPoolMatch(m)) {
     const rounds = new Set([m.round]);
     for (const other of categoryMatches) {

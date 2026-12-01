@@ -328,7 +328,9 @@ function positionalKnockoutLabelOf(round: number, knockoutRoundsOfCategory: read
  * rodadas independentes de WB e LB e uma posição "resolvida" ali seria só coincidência, nunca um
  * dado confiável.
  */
-export function knockoutLabelOf(m: Pick<TournamentMatch, 'matchType' | 'round'>, knockoutRoundsOfCategory: readonly number[]): string {
+export function knockoutLabelOf(m: Pick<TournamentMatch, 'matchType' | 'round' | 'qualify'>, knockoutRoundsOfCategory: readonly number[]): string {
+  // Qualify nunca tem Final: a distância até a última rodada o rotularia "Final"/"Semifinal".
+  if (m.qualify) return `Qualify · Rodada ${m.round}`;
   const key = m.matchType.trim().toLowerCase();
   const mapped = KNOCKOUT_LABELS[key];
   if (mapped) return mapped;

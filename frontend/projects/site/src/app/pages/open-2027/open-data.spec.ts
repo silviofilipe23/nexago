@@ -151,9 +151,10 @@ describe('patrocinadores da página', () => {
 });
 
 describe('kit do atleta', () => {
-  it('tem os quatro itens definidos, nesta ordem', () => {
+  it('tem os cinco itens definidos, nesta ordem', () => {
     expect(KIT_ITEMS.map((item) => item.name)).toEqual([
       'Uniforme',
+      'Pulseira',
       'Toalha personalizada',
       'Carbogel',
       'Brindes dos patrocinadores',
@@ -168,6 +169,14 @@ describe('kit do atleta', () => {
     for (const item of KIT_ITEMS) {
       expect(/\d|R\$/.test(item.name + item.text)).toBe(false);
     }
+  });
+
+  it('descreve a pulseira só pelo que o plano diz: credencial de acesso à área das quadras', () => {
+    const wristband = KIT_ITEMS.find((item) => item.icon === 'wristband');
+
+    expect(wristband?.name).toBe('Pulseira');
+    expect(wristband?.text).toContain('credencial');
+    expect(wristband?.text).toContain('área das quadras');
   });
 
   it('descreve os brindes sem citar marca: o nome de nenhum patrocinador aparece', () => {

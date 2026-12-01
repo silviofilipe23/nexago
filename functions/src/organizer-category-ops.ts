@@ -56,9 +56,16 @@ import {
   loadTournamentData,
   resolveCategoryEntryFee,
   resolveCategoryLabel,
+  resolveCategoryMatchKeys,
 } from "./tournament-registration-guards";
 import {expireSpotPassesForCategory} from "./tournament-spot-pass";
-import {QUALIFY_BRACKET_FORMAT, qualifyLinkOfQualifier} from "./qualify-link";
+import {QUALIFY_BRACKET_FORMAT, isQualifyCategory, qualifyLinkOfQualifier} from "./qualify-link";
+import {
+  PROMOTED_PAYMENT_REVERT_MESSAGE,
+  QUALIFY_PROMOTED_REASON,
+  isPromotedRegistration,
+  promotedRemovalTournamentPatch,
+} from "./qualify-registration-rules";
 import {qualifyGenerationBlock} from "./qualify-guards";
 import {buildQualifyKnockoutMatches} from "./qualify-bracket-builder";
 import {syncQualifyPromotion} from "./qualify-promotion";
@@ -1285,6 +1292,15 @@ export const organizerRevertRegistrationPayment = onCall({
 
   await assertCanManageTournament(db, uid, tournamentId);
 
+  // A promovida não tem pagamento próprio (`paidAmount: 0`): o dinheiro está na do qualify.
+  if (isPromotedRegistration(data)) {
+    throw new HttpsError(
+      "failed-precondition",
+      PROMOTED_PAYMENT_REVERT_MESSAGE,
+      {reason: QUALIFY_PROMOTED_REASON},
+    );
+  }
+
   if (athleteUid) {
     const shareBlock = shareRevertBlock(data, athleteUid);
     if (shareBlock) {
@@ -1528,8 +1544,10 @@ export const organizerRemoveFromCategory = onCall({
   // Contato do organizador vai junto na notificação: a inscrição morre aqui, e
   // com ela o acesso do atleta a `getTournamentOrganizerContact` (que exige
   // inscrição ativa). Sem isso ele lê o motivo e não tem a quem responder.
-  const tournamentSnap = await db.doc(`tournaments/${tournamentId}`).get();
-  const managerId = String(tournamentSnap.data()?.managerId ?? "").trim();
+  const tournamentRef = db.doc(`tournaments/${tournamentId}`);
+  const tournamentSnap = await tournamentRef.get();
+  const tournament = (tournamentSnap.data() ?? {}) as Record<string, unknown>;
+  const managerId = String(tournament.managerId ?? "").trim();
   const organizerContact = managerId
     ? organizerContactFromUser((await db.doc(`users/${managerId}`).get()).data() ?? {})
     : null;
@@ -1571,8 +1589,34 @@ export const organizerRemoveFromCategory = onCall({
   if (deleteTeam) {
     batch.delete(db.doc(`${artifactsTeamsPath(projectId)}/${teamId}`));
   }
+  // Classificado do qualify saindo: a vaga que a promoção abriu volta, e a inscrição do
+  // qualify vira desistente para a próxima sincronização não promovê-la de novo.
+  if (isPromotedRegistration(data)) {
+    const patch = promotedRemovalTournamentPatch({
+      tournament,
+      registration: data,
+      occupiedAfterRemoval: await countOccupiedAfterRemoval(
+        db, projectId, tournamentId, tournament, data, registrationId),
+    });
+    if (patch) {
+      batch.set(tournamentRef, {...patch, updatedAt: FieldValue.serverTimestamp()}, {merge: true});
+    }
+  }
   batch.delete(ref);
   await batch.commit();
+
+  // Inscrição do qualify saindo: a promovida dela sai junto (principal sem chave) ou vira
+  // `qualifyDrift`. Falha aqui não desfaz a remoção, que já aconteceu.
+  const removedCategoryId = String(data.categoryId ?? "").trim();
+  if (removedCategoryId && isQualifyCategory(tournament, removedCategoryId)) {
+    try {
+      await syncQualifyPromotion(db, projectId, tournamentId, removedCategoryId);
+    } catch (e) {
+      logger.error("organizerRemoveFromCategory: falha ao sincronizar o qualify", {
+        registrationId, tournamentId, categoryId: removedCategoryId, e,
+      });
+    }
+  }
 
   await Promise.all(
     athleteUids.map((athleteUid) =>
@@ -1906,6 +1950,31 @@ export const reopenTournamentRegistrations = onCall({
     request.data?.tournamentId as string | undefined,
   );
 });
+
+/**
+ * Inscrições fora da fila na categoria da inscrição removida, sem contar ela: é a ocupação
+ * DEPOIS da remoção, o piso do teto que a promoção devolve.
+ */
+async function countOccupiedAfterRemoval(
+  db: Firestore,
+  projectId: string,
+  tournamentId: string,
+  tournament: Record<string, unknown>,
+  registration: Record<string, unknown>,
+  registrationId: string,
+): Promise<number> {
+  // `in` aceita no máximo 10 valores; as chaves de uma categoria são 4 no pior caso.
+  const keys = [...resolveCategoryMatchKeys(tournament, String(registration.categoryId ?? ""))]
+    .slice(0, 10);
+  if (keys.length === 0) return 0;
+  const snap = await db
+    .collection(artifactsInscriptionsPath(projectId))
+    .where("tournamentId", "==", tournamentId)
+    .where("categoryId", "in", keys)
+    .get();
+  return snap.docs.filter((doc) =>
+    doc.id !== registrationId && doc.data()?.waitlist !== true).length;
+}
 
 /**
  * Avisa as duplas pagas de que o torneio foi cancelado (para buscarem o

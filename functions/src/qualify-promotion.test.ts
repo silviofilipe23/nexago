@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type {Firestore} from "firebase-admin/firestore";
 import {FakeFirestore, type DocData} from "./fake-firestore.test-helper";
 import {syncQualifyPromotion, type QualifySyncDeps} from "./qualify-promotion";
+import {promotedRemovalTournamentPatch} from "./qualify-registration-rules";
 
 const PROJECT = "demo";
 const TOURNAMENT = "tour1";
@@ -14,8 +15,8 @@ interface Notified {
   teamIds: string[];
 }
 
-function seed(): FakeFirestore {
-  const db = new FakeFirestore();
+function seed(options: {applyFieldTransforms?: boolean} = {}): FakeFirestore {
+  const db = new FakeFirestore(options);
   db.seedDoc(`tournaments/${TOURNAMENT}`, {
     categories: [
       {id: "q", name: "Qualify", maxTeams: 8},
@@ -245,6 +246,39 @@ describe("syncQualifyPromotion", () => {
     assert.equal((tournament(db).qualify as Record<string, DocData>).q.promoteAll, true);
     assert.equal(mainMaxTeams(db), 20);
     assert.equal(qualifyOps(db).bracketStatus, "completed");
+  });
+
+  it("classificado removido pelo organizador não volta na próxima sincronização", async () => {
+    // Firestore de verdade aplica `increment`/`arrayUnion`: é deles que a desistência depende.
+    const db = seed({applyFieldTransforms: true});
+    await sync(db);
+    assert.equal(mainMaxTeams(db), 16);
+
+    // A mesma gravação de `organizerRemoveFromCategory` para uma promovida: apaga a inscrição
+    // (e a equipe) e devolve a vaga no mesmo lote.
+    const removedId = "qualify_i_t3";
+    const removed = db.store.get(`${BASE}/inscriptions/${removedId}`) ?? {};
+    const patch = promotedRemovalTournamentPatch({
+      tournament: tournament(db),
+      registration: removed,
+      occupiedAfterRemoval: 15,
+    });
+    assert.ok(patch);
+    const batch = db.batch();
+    batch.set(db.doc(`tournaments/${TOURNAMENT}`), patch, {merge: true});
+    batch.delete(db.doc(`${BASE}/inscriptions/${removedId}`));
+    batch.delete(db.doc(`${BASE}/teams/qualify_t3`));
+    await batch.commit();
+
+    const result = await sync(db);
+
+    assert.equal(result.created, 0);
+    assert.equal(db.store.has(`${BASE}/inscriptions/${removedId}`), false);
+    assert.equal(docsUnder(db, "inscriptions", "qualify_").length, 3);
+    assert.equal(mainMaxTeams(db), 15);
+    const link = (tournament(db).qualify as Record<string, DocData>).q;
+    assert.equal(link.promotedCount, 3);
+    assert.deepEqual(link.withdrawn, ["i_t3"]);
   });
 
   it("categoria que não é qualify não faz nada", async () => {

@@ -314,7 +314,7 @@ export const organizerCreateTeamRegistration = onCall({
     projectId,
     tournamentId,
     categoryId,
-    {allowClosedRegistration: true, allowCapacityExpansion},
+    {allowClosedRegistration: true, allowCapacityExpansion, entrantUids: athleteUids},
   );
   const shouldWaitlist = tournament.__shouldWaitlist === true;
 

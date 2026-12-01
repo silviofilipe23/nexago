@@ -7,6 +7,11 @@ import {
   resolveCategoryCapacity,
 } from "./tournament-category-capacity";
 import {annotateSpotPass, findClaimableSpotPass} from "./tournament-spot-pass";
+import {qualifyLinkOfQualifier} from "./qualify-link";
+import {
+  crossRegistrationBlock,
+  qualifyCounterpartCategoryId,
+} from "./qualify-registration-rules";
 
 export {resolveCategoryCapacity};
 
@@ -185,6 +190,15 @@ export interface RegistrationGuardOptions {
    * Vazio ou ausente = ninguém tem passe, e lotação segue resolvendo como sempre resolveu.
    */
   claimantUids?: string[];
+
+  /**
+   * Atletas que vão ficar NA inscrição — é entre eles que se procura inscrição na categoria
+   * "do outro lado" do qualify (quem está no qualify não entra na principal, e vice-versa).
+   *
+   * Não decide passe de vaga (isso é `claimantUids`). Só pesa quando a categoria tem vínculo de
+   * qualify: torneio sem o mapa `qualify` não faz leitura nenhuma a mais.
+   */
+  entrantUids?: string[];
 }
 
 /** Retrato da categoria lotada, anotado pelo guard sob `allowCapacityExpansion`. */
@@ -238,6 +252,51 @@ async function countCategoryOccupancy(
     occupied++;
   }
   return occupied;
+}
+
+/** `array-contains-any` aceita no máximo 30 valores. */
+const ARRAY_CONTAINS_ANY_LIMIT = 30;
+
+/**
+ * Recusa a inscrição quando um dos atletas já está na categoria "do outro lado" do qualify.
+ * Categoria sem vínculo (ou sem atletas informados) sai sem ler nada.
+ */
+async function assertNoCrossQualifyRegistration(
+  db: Firestore,
+  projectId: string,
+  tournamentId: string,
+  tournament: TournamentData,
+  categoryKey: string,
+  entrantUids: readonly string[],
+): Promise<void> {
+  const counterpartId = qualifyCounterpartCategoryId(tournament, categoryKey);
+  if (counterpartId == null) return;
+  const uids = [...new Set(entrantUids.map((uid) => uid.trim()).filter((uid) => uid !== ""))]
+    .slice(0, ARRAY_CONTAINS_ANY_LIMIT);
+  if (uids.length === 0) return;
+
+  const snap = await db
+    .collection(artifactsInscriptionsPath(projectId))
+    .where("tournamentId", "==", tournamentId)
+    .where("participantUids", "array-contains-any", uids)
+    .get();
+
+  const message = crossRegistrationBlock({
+    counterpartCategoryKeys: resolveCategoryMatchKeys(tournament, counterpartId),
+    // Quem se inscreve no qualify esbarra na principal, e vice-versa.
+    counterpart: qualifyLinkOfQualifier(tournament, categoryKey) ? "main" : "qualify",
+    entrantUids: uids,
+    tournamentInscriptions: snap.docs.map((doc) => {
+      const data = doc.data() ?? {};
+      return {
+        categoryId: String(data.categoryId ?? ""),
+        participantUids: Array.isArray(data.participantUids) ?
+          data.participantUids.map((uid: unknown) => String(uid)) : [],
+        createdVia: typeof data.createdVia === "string" ? data.createdVia : undefined,
+      };
+    }),
+  });
+  if (message) throw new HttpsError("failed-precondition", message);
 }
 
 /** Bloqueia inscrição/convite/PIX quando torneio ou categoria está fechado. */
@@ -320,6 +379,15 @@ export async function assertTournamentAcceptsRegistration(
         "Categoria já concluída.",
       );
     }
+
+    await assertNoCrossQualifyRegistration(
+      db,
+      projectId,
+      tournamentId,
+      tournament,
+      categoryKey,
+      options?.entrantUids ?? [],
+    );
 
     // Capacidade: se lotado e fila ativa, a inscrição entra na fila.
     // (A marcação real de `waitlist` é feita pelas funções que persistem a inscrição,

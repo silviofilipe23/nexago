@@ -1,4 +1,4 @@
-import {Timestamp} from "firebase-admin/firestore";
+import {FieldValue, Timestamp} from "firebase-admin/firestore";
 
 /**
  * Firestore fake em memória para testes de unidade — implementa apenas o que
@@ -34,6 +34,43 @@ export function mergeDeep(target: DocData, source: DocData): DocData {
   return out;
 }
 
+/**
+ * Valor final de um sentinela `increment`/`arrayUnion`/`arrayRemove`/`delete` aplicado sobre
+ * `current`, como o Firestore faria. `undefined` quando o campo deve sumir; o próprio valor
+ * quando não é um desses sentinelas (ex.: `serverTimestamp`, que segue cru).
+ */
+function applyTransform(current: unknown, value: unknown): unknown {
+  if (!(value instanceof FieldValue)) return value;
+  if (value.isEqual(FieldValue.delete())) return undefined;
+  const raw = value as unknown as {operand?: unknown; elements?: unknown};
+  if (typeof raw.operand === "number") {
+    return (typeof current === "number" ? current : 0) + raw.operand;
+  }
+  if (Array.isArray(raw.elements)) {
+    const base = Array.isArray(current) ? current : [];
+    if (value.isEqual(FieldValue.arrayUnion(...raw.elements))) {
+      return [...base, ...raw.elements.filter((e) => !base.includes(e))];
+    }
+    return base.filter((e) => !(raw.elements as unknown[]).includes(e));
+  }
+  return value;
+}
+
+/** `mergeDeep` que aplica os sentinelas de `FieldValue` em vez de gravá-los crus. */
+function mergeDeepApplying(target: DocData, source: DocData): DocData {
+  const out: DocData = {...target};
+  for (const [key, value] of Object.entries(source)) {
+    if (isPlainObject(value)) {
+      out[key] = mergeDeepApplying(isPlainObject(out[key]) ? out[key] as DocData : {}, value);
+      continue;
+    }
+    const next = applyTransform(out[key], value);
+    if (next === undefined) delete out[key];
+    else out[key] = next;
+  }
+  return out;
+}
+
 function orderValue(raw: unknown): number | string {
   if (raw instanceof Timestamp) return raw.toMillis();
   // O Admin SDK grava `Date` como Timestamp; aqui ele fica cru no store.
@@ -52,6 +89,9 @@ function fieldAt(doc: DocData | undefined, field: string): unknown {
 
 function matchesWhere(actual: unknown, op: string, value: unknown): boolean {
   if (op === "array-contains") return Array.isArray(actual) && actual.includes(value);
+  if (op === "array-contains-any") {
+    return Array.isArray(actual) && Array.isArray(value) && value.some((v) => actual.includes(v));
+  }
   if (op === "in") return Array.isArray(value) && value.includes(actual);
   if (op === "<" || op === "<=" || op === ">" || op === ">=") {
     if (actual == null) return false;
@@ -85,9 +125,22 @@ export interface FakeDocRef {
   collection: (subPath: string) => ReturnType<FakeFirestore["collection"]>;
 }
 
+export interface FakeFirestoreOptions {
+  /**
+   * Aplica `increment`/`arrayUnion`/`arrayRemove`/`delete` como o Firestore. Desligado por
+   * padrão: testes antigos comparam o sentinela cru gravado no store.
+   */
+  applyFieldTransforms?: boolean;
+}
+
 export class FakeFirestore {
   store = new Map<string, DocData>();
   private autoIdSeq = 0;
+  private readonly applyFieldTransforms: boolean;
+
+  constructor(options: FakeFirestoreOptions = {}) {
+    this.applyFieldTransforms = options.applyFieldTransforms === true;
+  }
 
   private nextAutoId(): string {
     this.autoIdSeq += 1;
@@ -155,6 +208,10 @@ export class FakeFirestore {
 
   private write(path: string, data: DocData, opts?: {merge?: boolean}): void {
     const prev = this.store.get(path);
+    if (this.applyFieldTransforms) {
+      this.store.set(path, mergeDeepApplying(opts?.merge && prev ? prev : {}, data));
+      return;
+    }
     this.store.set(path, opts?.merge && prev ? mergeDeep(prev, data) : data);
   }
 

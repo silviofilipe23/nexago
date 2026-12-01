@@ -166,4 +166,26 @@ describe('CriarTorneioComponent · card Qualify', () => {
     await render();
     expect(cat().qualify!.startsAt).toBeNull();
   });
+
+  const feeInput = () => root().querySelector<HTMLInputElement>('og-qualify-card .og-brl-input input')!;
+
+  it('digitar a taxa "12,5" mantém o texto digitado', async () => {
+    await openBuilder({ qualify: QUALIFY });
+    const input = feeInput();
+    input.value = '12,5';
+    input.dispatchEvent(new Event('input'));
+    await render();
+    expect(feeInput().value).toBe('12,5');
+    expect(cat().qualify!.priceCents).toBe(1250);
+  });
+
+  it('trocar para outro qualify (outro id) descarta o texto digitado da taxa', async () => {
+    await openBuilder({ qualify: QUALIFY });
+    feeInput().value = '12,5';
+    feeInput().dispatchEvent(new Event('input'));
+    await render();
+    fixture.componentInstance['patchCat']({ qualify: { ...QUALIFY, categoryId: 'q2', priceCents: 7000 } });
+    await render();
+    expect(feeInput().value).toBe('70,00');
+  });
 });

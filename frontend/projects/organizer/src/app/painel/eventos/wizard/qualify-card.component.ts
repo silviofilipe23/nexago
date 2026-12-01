@@ -84,6 +84,8 @@ export class OgQualifyCardComponent {
   readonly qualifyChange = output<CategoryQualifyDraft | null>();
 
   protected readonly qualify = computed(() => this.category().qualify);
+  /** Só muda quando o qualify troca de id — editar campos não notifica. */
+  private readonly qualifyId = computed(() => this.qualify()?.categoryId ?? null);
   protected readonly toggleLocked = computed(() => {
     const q = this.qualify();
     return !!q && this.protectedIds().includes(q.categoryId);
@@ -103,7 +105,7 @@ export class OgQualifyCardComponent {
   constructor() {
     // Outra categoria (ou outro qualify) no construtor: o texto digitado da taxa não vale mais.
     effect(() => {
-      this.qualify()?.categoryId;
+      this.qualifyId();
       this.typedPrice.set(null);
     });
   }

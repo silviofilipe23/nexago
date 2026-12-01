@@ -288,6 +288,15 @@ service cloud.firestore {
         'paymentMethod', 'paymentChannel'
       ]);
     }
+    function inscriptionQualifyFieldsUnchanged() {
+      // Origem da promoção do qualify: escrita só pelas Cloud Functions. Com
+      // `createdVia: "qualify"` a inscrição escapa da trava de inscrição cruzada
+      // e a sincronização a apagaria como promovida. `affectedKeys` pega também
+      // o campo APAGADO.
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+        'createdVia', 'qualifiedFrom'
+      ]);
+    }
     function inscriptionHoldFieldsUnchanged() {
       // Prazo de garantia da vaga: escrito só pelas Cloud Functions. A
       // comparação de presença é o que importa — sem ela o atleta APAGARIA o
@@ -3502,6 +3511,7 @@ service cloud.firestore {
             get(/databases/$(database)/documents/artifacts/$(appId)/public/data/teams/$(resource.data.teamId)).data.player2Id == request.auth.uid)) &&
           inscriptionPaymentFieldsUnchanged() &&
           inscriptionOrganizerPaymentFieldsUnchanged() &&
+          inscriptionQualifyFieldsUnchanged() &&
           inscriptionHoldFieldsUnchanged() &&
           inscriptionEnrollmentFieldsUnchanged() &&
           inscriptionLgpdFieldsUnchanged() &&

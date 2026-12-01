@@ -1,9 +1,10 @@
-import { Timestamp, addDoc, collection, doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { Timestamp, addDoc, collection, deleteField, doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { organizerFirestore } from './firestore';
 import { organizerStorage } from './storage';
 import { generateKeywords } from './search-keywords';
 import { KOC_LEGACY_MAX_TEAMS_PER_ROUND, parseKocPhases } from './koc-phase-plan';
+import { QUALIFY_BRACKET_FORMAT, qualifyLinksFromRaw, type QualifyLink } from './qualify-link';
 import {
   BRACKET_FORMAT_FIRESTORE,
   DISPUTE_TEAM_SIZE,
@@ -13,6 +14,7 @@ import {
   SKILL_LEVEL_LABEL,
   type AgeBand,
   type AgeReference,
+  type CategoryQualifyDraft,
   type CategoryGender,
   type CategoryDispute,
   type CategoryPrizeDraft,
@@ -131,6 +133,60 @@ export function categoryToMap(category: TournamentCategoryDraft, draft: Tourname
   };
 }
 
+/** Entrada de `categories[]` da categoria de qualify: derivada da principal (mesmo gênero,
+ *  disputa, nível, placar…), com limite, taxa e início próprios e sem prêmios. */
+function qualifyCategoryToMap(
+  main: TournamentCategoryDraft,
+  qualify: CategoryQualifyDraft,
+  draft: TournamentCreateDraft,
+): Record<string, unknown> {
+  const mainName = main.name.trim() || suggestCategoryName(main);
+  const map = categoryToMap(
+    {
+      ...main,
+      id: qualify.categoryId,
+      name: `${mainName} · Qualify`,
+      spots: qualify.capacity,
+      priceCents: qualify.priceCents,
+      useDefaultPrice: false,
+      startsAt: qualify.startsAt,
+      prizes: [],
+      qualify: null,
+    },
+    draft,
+  );
+  return { ...map, bracketFormat: QUALIFY_BRACKET_FORMAT };
+}
+
+/** `categories[]` do doc: cada categoria com qualify vira duas entradas. A principal grava
+ *  `maxTeams` = vagas diretas + promovidas (o servidor sobe o teto a cada promoção). */
+function categoriesToMaps(draft: TournamentCreateDraft): Record<string, unknown>[] {
+  return draft.categories.flatMap((c) => {
+    if (!c.qualify) return [categoryToMap(c, draft)];
+    const main = categoryToMap({ ...c, spots: c.spots + c.qualify.promotedCount }, draft);
+    return [main, qualifyCategoryToMap(c, c.qualify, draft)];
+  });
+}
+
+/** Mapa `qualify` do doc, ou `null` para não escrever a chave (torneio sem qualify fica
+ *  intocado). Só `mainCategoryId`/`spots`/`directSpots`: `promotedCount`, `withdrawn` e
+ *  `promoteAll` são do servidor, e o `setDoc` com `merge` os preserva. Na edição, qualify que
+ *  o doc tinha e o rascunho não tem mais é apagado; na criação (`addDoc`) nunca há
+ *  `deleteField()`. */
+function qualifyLinksToMap(draft: TournamentCreateDraft, isUpdate: boolean): Record<string, unknown> | null {
+  const links: Record<string, unknown> = {};
+  for (const c of draft.categories) {
+    if (!c.qualify) continue;
+    links[c.qualify.categoryId] = { mainCategoryId: c.id, spots: c.qualify.spots, directSpots: c.spots };
+  }
+  if (isUpdate) {
+    for (const id of draft.loadedQualifyCategoryIds) {
+      if (!(id in links)) links[id] = deleteField();
+    }
+  }
+  return Object.keys(links).length > 0 ? links : null;
+}
+
 function resolveListingStatus(publish: boolean, isUpdate: boolean, existingListingStatus: string | null): string {
   if (publish) return 'open';
   const existing = existingListingStatus?.trim().toLowerCase();
@@ -146,7 +202,8 @@ export function tournamentDraftToFirestore(params: {
   existingListingStatus?: string | null;
 }): Record<string, unknown> {
   const { draft, managerId, publish, isUpdate = false, existingListingStatus = null } = params;
-  const categories = draft.categories.map((c) => categoryToMap(c, draft));
+  const categories = categoriesToMaps(draft);
+  const qualifyLinks = qualifyLinksToMap(draft, isUpdate);
   const capacity = totalSpots(draft);
   const startAt = draft.startAt!;
   const endAt = draft.endAt!;
@@ -186,6 +243,7 @@ export function tournamentDraftToFirestore(params: {
     // muda por edição de evento: quem transfere evento é outro fluxo.
     ...(isUpdate ? {} : { managerId }),
     categories,
+    ...(qualifyLinks ? { qualify: qualifyLinks } : {}),
     defaultEntryFeeCents: draft.defaultPriceCents,
     registrationOpensAt: draft.registrationOpensAt ? Timestamp.fromDate(draft.registrationOpensAt) : null,
     registrationClosesAt: draft.registrationClosesAt ? Timestamp.fromDate(draft.registrationClosesAt) : null,
@@ -380,7 +438,59 @@ export function categoryFromMap(map: Record<string, unknown>): TournamentCategor
     prizes: parsePrizes(map['prizes']),
     startsAt: ts(map['startsAt']),
     scoringProfile: scoringProfileRawOf(map['scoringProfile']),
+    qualify: null,
   };
+}
+
+/** Chave do qualify publicada (ou encerrada): vagas e limite ficam travados no wizard. */
+function bracketPublished(categoryOps: unknown, categoryId: string): boolean {
+  if (!categoryOps || typeof categoryOps !== 'object') return false;
+  const entry = (categoryOps as Record<string, unknown>)[categoryId];
+  if (!entry || typeof entry !== 'object') return false;
+  const status = (entry as Record<string, unknown>)['bracketStatus'];
+  return status === 'published' || status === 'completed';
+}
+
+/** Lê `categories[]` dobrando cada categoria de qualify (vínculo válido em `data.qualify`) na
+ *  sua principal. Vagas da principal no rascunho = `maxTeams` − promovidas. Uma entrada com
+ *  `qualify_knockout` sem vínculo válido segue como categoria comum, como antes. */
+function categoriesFromDoc(data: Record<string, unknown>): { categories: TournamentCategoryDraft[]; qualifyIds: string[] } {
+  const raw = data['categories'];
+  const all = Array.isArray(raw)
+    ? raw
+        .filter((x): x is Record<string, unknown> => x != null && typeof x === 'object')
+        .map(categoryFromMap)
+        .filter((c): c is TournamentCategoryDraft => c != null)
+    : [];
+
+  const linkByMain = new Map<string, QualifyLink>();
+  for (const link of qualifyLinksFromRaw(data['qualify'], all.map((c) => c.id))) {
+    if (!linkByMain.has(link.mainCategoryId)) linkByMain.set(link.mainCategoryId, link);
+  }
+  const qualifyIds = [...linkByMain.values()].map((l) => l.qualifyCategoryId);
+  const byId = new Map(all.map((c) => [c.id, c]));
+
+  const categories = all
+    .filter((c) => !qualifyIds.includes(c.id))
+    .map((c) => {
+      const link = linkByMain.get(c.id);
+      const qualifyCategory = link ? byId.get(link.qualifyCategoryId) : undefined;
+      if (!link || !qualifyCategory) return c;
+      return {
+        ...c,
+        spots: Math.max(0, c.spots - link.promotedCount),
+        qualify: {
+          categoryId: link.qualifyCategoryId,
+          spots: link.spots,
+          capacity: qualifyCategory.spots,
+          priceCents: qualifyCategory.priceCents,
+          startsAt: qualifyCategory.startsAt,
+          promotedCount: link.promotedCount,
+          locked: bracketPublished(data['categoryOps'], link.qualifyCategoryId),
+        },
+      };
+    });
+  return { categories, qualifyIds };
 }
 
 /** Perfil de placar cru da categoria (objeto) ou `null`. */
@@ -394,13 +504,7 @@ export interface TournamentDraftLoad {
 }
 
 export function tournamentDraftFromFirestore(data: Record<string, unknown>, id: string): TournamentDraftLoad {
-  const categoriesRaw = data['categories'];
-  const categories = Array.isArray(categoriesRaw)
-    ? categoriesRaw
-        .filter((x): x is Record<string, unknown> => x != null && typeof x === 'object')
-        .map(categoryFromMap)
-        .filter((c): c is TournamentCategoryDraft => c != null)
-    : [];
+  const { categories, qualifyIds } = categoriesFromDoc(data);
 
   const pix = (data['organizerPix'] ?? {}) as Record<string, unknown>;
 
@@ -448,6 +552,7 @@ export function tournamentDraftFromFirestore(data: Record<string, unknown>, id: 
     visibility: (data['visibility'] === 'linkOnly' ? 'linkOnly' : 'publicListing') as TournamentVisibility,
     // Ausente = VISÍVEL: a lista já existia antes da flag, e torneio antigo não pode perdê-la.
     enrolledTeamsVisible: data['enrolledTeamsVisible'] !== false,
+    loadedQualifyCategoryIds: qualifyIds,
   };
 
   const listingStatus = str(data['listingStatus']) || str(data['status']) || null;

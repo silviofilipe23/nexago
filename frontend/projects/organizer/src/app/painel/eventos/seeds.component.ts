@@ -14,6 +14,7 @@ import {
   type TeamLevelScore,
 } from '../data/team-level-score';
 import {
+  DE_TEAM_COUNTS,
   KOC_DEFAULT_ROUND_DURATION_SEC,
   KOC_MAX_ROUND_DURATION_SEC,
   KOC_MIN_ROUND_DURATION_SEC,
@@ -80,21 +81,6 @@ const RR_LONG_TABLE_MATCHES = 28;
 
 /** Piso do King of the Court: com 2 duplas não há fila nem trono. */
 const KOC_MIN_TEAMS = 3;
-
-/**
- * Tamanhos suportados pelas plantas estáticas de dupla eliminação
- * (`functions/src/bracket-definitions`). É CÓPIA: a fonte da verdade é
- * `SUPPORTED_DE_TEAM_COUNTS` lá, e esta lista existe só para o painel não
- * chamar a CF sabendo que ela vai recusar (`de_unsupported_team_count`).
- * Contígua de 4 a 32 desde 15/09/2026, quando 28 a 31 entraram por derivação
- * da de 32 — antes disso havia buraco. Se um tamanho sair do conjunto de novo,
- * é aqui que o painel precisa acompanhar, senão ele libera na tela o que a CF
- * recusa na publicação.
- */
-const DE_TEAM_COUNTS: readonly number[] = [
-  4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
-  25, 26, 27, 28, 29, 30, 31, 32,
-];
 
 /** Faixas contíguas agrupadas, para a mensagem não mentir: hoje "4 a 32". */
 function describeTeamCounts(counts: readonly number[]): string {

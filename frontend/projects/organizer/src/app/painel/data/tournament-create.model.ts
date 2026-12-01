@@ -178,6 +178,26 @@ export interface TournamentCategoryDraft {
    *  não o edita (2d2), mas precisa carregá-lo: o array `categories` é regravado inteiro, e um
    *  campo ausente aqui é um campo apagado. Ausente/`null` = sem perfil explícito. */
   scoringProfile?: Record<string, unknown> | null;
+  /** Etapa de qualify da categoria (`null` = sem qualify). Gravada como uma segunda entrada em
+   *  `categories[]` mais o vínculo `qualify[<categoryId>]` do doc — ver o mapper. */
+  qualify: CategoryQualifyDraft | null;
+}
+
+/** Qualify de uma categoria: uma chave eliminatória à parte que manda `spots` duplas para a
+ *  principal. `spots` da principal (o da categoria) são só as vagas diretas. */
+export interface CategoryQualifyDraft {
+  /** Id da categoria de qualify (gerado na criação, estável na edição). */
+  categoryId: string;
+  /** Vagas na principal via qualify (N). */
+  spots: number;
+  /** Limite de inscritos no qualify. */
+  capacity: number;
+  priceCents: number;
+  startsAt: Date | null;
+  /** Só leitura: o servidor grava e mantém; o portal nunca o envia. */
+  promotedCount: number;
+  /** Chave do qualify publicada: `spots` e `capacity` travados. */
+  locked: boolean;
 }
 
 export interface TournamentCreateDraft {
@@ -231,6 +251,9 @@ export interface TournamentCreateDraft {
   /** O atleta vê a lista de equipes inscritas (tela no app, aba no portal). Desligar esconde a
    *  lista nas duas superfícies, não a contagem de inscritos. */
   enrolledTeamsVisible: boolean;
+  /** Ids das categorias de qualify que o doc tinha quando o rascunho foi carregado. Na edição,
+   *  as que não estão mais no rascunho têm o vínculo apagado (`deleteField()`). */
+  loadedQualifyCategoryIds: string[];
 }
 
 export function emptyCategoryDraft(id: string): TournamentCategoryDraft {
@@ -270,6 +293,7 @@ export function emptyCategoryDraft(id: string): TournamentCategoryDraft {
     maxRegistrationsPerAthlete: 2,
     prizes: [],
     startsAt: null,
+    qualify: null,
   };
 }
 
@@ -315,6 +339,7 @@ export function emptyTournamentDraft(): TournamentCreateDraft {
     autoTechnicalTimeout: false,
     visibility: 'publicListing',
     enrolledTeamsVisible: true,
+    loadedQualifyCategoryIds: [],
   };
 }
 
@@ -361,6 +386,37 @@ export function bracketSystemsForSport(sport: TournamentSport): TournamentBracke
 
 /** Formatos com geração de chave implementada (mesma lista do app). */
 export const SUPPORTED_BRACKET_SYSTEMS: readonly TournamentBracketSystem[] = ['groupsThenKnockout', 'singleElimination', 'doubleElimination', 'kingOfCourt'];
+
+/** Formatos da chave principal que aceitam qualify. */
+export const QUALIFY_ELIGIBLE_SYSTEMS: readonly TournamentBracketSystem[] = ['groupsThenKnockout', 'singleElimination', 'doubleElimination'];
+
+/**
+ * Tamanhos suportados pelas plantas estáticas de dupla eliminação
+ * (`functions/src/bracket-definitions`). É CÓPIA: a fonte da verdade é
+ * `SUPPORTED_DE_TEAM_COUNTS` lá, e esta lista existe só para o painel não
+ * chamar a CF sabendo que ela vai recusar (`de_unsupported_team_count`).
+ * Contígua de 4 a 32 desde 15/09/2026, quando 28 a 31 entraram por derivação
+ * da de 32 — antes disso havia buraco. Se um tamanho sair do conjunto de novo,
+ * é aqui que o painel precisa acompanhar, senão ele libera na tela o que a CF
+ * recusa na publicação.
+ */
+export const DE_TEAM_COUNTS: readonly number[] = [
+  4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+  25, 26, 27, 28, 29, 30, 31, 32,
+];
+
+/** Primeiro problema do qualify da categoria, ou `null` (sem qualify também é `null`). */
+export function qualifyDraftError(category: TournamentCategoryDraft): string | null {
+  const qualify = category.qualify;
+  if (!qualify) return null;
+  if (!QUALIFY_ELIGIBLE_SYSTEMS.includes(category.bracketSystem)) return 'Qualify não está disponível para este formato.';
+  if (qualify.spots < 1) return 'Informe ao menos 1 vaga via qualify.';
+  if (qualify.capacity <= qualify.spots) return 'O limite do qualify precisa ser maior que as vagas em disputa.';
+  if (category.bracketSystem === 'doubleElimination' && !DE_TEAM_COUNTS.includes(category.spots + qualify.spots)) {
+    return 'Dupla eliminatória aceita de 4 a 27 ou 32 equipes na chave principal.';
+  }
+  return null;
+}
 
 export const BEST_OF_LABEL: Record<TournamentBestOf, string> = {
   singleSet: 'Set único',
@@ -695,7 +751,7 @@ export function categoryTags(category: TournamentCategoryDraft): string[] {
 }
 
 export function totalSpots(draft: TournamentCreateDraft): number {
-  return draft.categories.reduce((sum, c) => sum + c.spots, 0);
+  return draft.categories.reduce((sum, c) => sum + c.spots + (c.qualify?.capacity ?? 0), 0);
 }
 
 export function totalPrizeCents(draft: TournamentCreateDraft): number {
@@ -820,6 +876,8 @@ export function publishBlockReasonForUnsupportedBrackets(draft: TournamentCreate
     if (category.bracketSystem === 'kingOfCourt' && draft.sport !== 'beachVolleyball') {
       return `A categoria "${label}" usa King of the Court, que por enquanto é só para vôlei de praia.`;
     }
+    const qualifyError = qualifyDraftError(category);
+    if (qualifyError) return `Categoria "${label}": ${qualifyError}`;
   }
   return '';
 }

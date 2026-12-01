@@ -254,6 +254,10 @@ export interface TournamentCreateDraft {
   /** Ids das categorias de qualify que o doc tinha quando o rascunho foi carregado. Na edição,
    *  as que não estão mais no rascunho têm o vínculo apagado (`deleteField()`). */
   loadedQualifyCategoryIds: string[];
+  /** Dos carregados, os que já não podem sair: chave publicada ou com classificados promovidos.
+   *  Tirá-los deixaria a principal com `maxTeams` abaixo das equipes que ela já tem e as
+   *  inscrições do qualify apontando para uma categoria que não existe mais. */
+  protectedQualifyCategoryIds: string[];
 }
 
 export function emptyCategoryDraft(id: string): TournamentCategoryDraft {
@@ -340,6 +344,7 @@ export function emptyTournamentDraft(): TournamentCreateDraft {
     visibility: 'publicListing',
     enrolledTeamsVisible: true,
     loadedQualifyCategoryIds: [],
+    protectedQualifyCategoryIds: [],
   };
 }
 
@@ -413,9 +418,17 @@ export function qualifyDraftError(category: TournamentCategoryDraft): string | n
   if (qualify.spots < 1) return 'Informe ao menos 1 vaga via qualify.';
   if (qualify.capacity <= qualify.spots) return 'O limite do qualify precisa ser maior que as vagas em disputa.';
   if (category.bracketSystem === 'doubleElimination' && !DE_TEAM_COUNTS.includes(category.spots + qualify.spots)) {
-    return 'Dupla eliminatória aceita de 4 a 27 ou 32 equipes na chave principal.';
+    return 'Dupla eliminatória aceita de 4 a 32 equipes na chave principal.';
   }
   return null;
+}
+
+/** Qualify protegido (chave publicada ou com promovidos) que o rascunho tirou — desligado ou
+ *  com a categoria apagada. Bloqueia publicar e salvar. */
+export function qualifyRemovalError(draft: TournamentCreateDraft): string | null {
+  const current = new Set(draft.categories.map((c) => c.qualify?.categoryId).filter((id): id is string => !!id));
+  const removed = draft.protectedQualifyCategoryIds.some((id) => !current.has(id));
+  return removed ? 'O qualify já tem inscritos.' : null;
 }
 
 export const BEST_OF_LABEL: Record<TournamentBestOf, string> = {
@@ -868,6 +881,8 @@ export function canContinueFromStep(draft: TournamentCreateDraft, step: Tourname
 }
 
 export function publishBlockReasonForUnsupportedBrackets(draft: TournamentCreateDraft): string {
+  const removalError = qualifyRemovalError(draft);
+  if (removalError) return removalError;
   for (const category of draft.categories) {
     const label = category.name.trim() || 'sem nome';
     if (!SUPPORTED_BRACKET_SYSTEMS.includes(category.bracketSystem)) {

@@ -36,6 +36,7 @@ import {
   profileBestOf,
   autoTechnicalTimeoutAvailable,
   onlinePaymentMethodsOf,
+  qualifyRemovalError,
 } from './tournament-create.model';
 
 /** Porta fiel de `tournament_create_mapper.dart` (Flutter): monta o doc `tournaments/{id}`
@@ -454,7 +455,7 @@ function bracketPublished(categoryOps: unknown, categoryId: string): boolean {
 /** Lê `categories[]` dobrando cada categoria de qualify (vínculo válido em `data.qualify`) na
  *  sua principal. Vagas da principal no rascunho = `maxTeams` − promovidas. Uma entrada com
  *  `qualify_knockout` sem vínculo válido segue como categoria comum, como antes. */
-function categoriesFromDoc(data: Record<string, unknown>): { categories: TournamentCategoryDraft[]; qualifyIds: string[] } {
+function categoriesFromDoc(data: Record<string, unknown>): { categories: TournamentCategoryDraft[]; qualifyIds: string[]; protectedQualifyIds: string[] } {
   const raw = data['categories'];
   const all = Array.isArray(raw)
     ? raw
@@ -490,7 +491,11 @@ function categoriesFromDoc(data: Record<string, unknown>): { categories: Tournam
         },
       };
     });
-  return { categories, qualifyIds };
+  const protectedQualifyIds = categories
+    .map((c) => c.qualify)
+    .filter((q): q is CategoryQualifyDraft => q != null && (q.locked || q.promotedCount > 0))
+    .map((q) => q.categoryId);
+  return { categories, qualifyIds, protectedQualifyIds };
 }
 
 /** Perfil de placar cru da categoria (objeto) ou `null`. */
@@ -504,7 +509,7 @@ export interface TournamentDraftLoad {
 }
 
 export function tournamentDraftFromFirestore(data: Record<string, unknown>, id: string): TournamentDraftLoad {
-  const { categories, qualifyIds } = categoriesFromDoc(data);
+  const { categories, qualifyIds, protectedQualifyIds } = categoriesFromDoc(data);
 
   const pix = (data['organizerPix'] ?? {}) as Record<string, unknown>;
 
@@ -553,6 +558,7 @@ export function tournamentDraftFromFirestore(data: Record<string, unknown>, id: 
     // Ausente = VISÍVEL: a lista já existia antes da flag, e torneio antigo não pode perdê-la.
     enrolledTeamsVisible: data['enrolledTeamsVisible'] !== false,
     loadedQualifyCategoryIds: qualifyIds,
+    protectedQualifyCategoryIds: protectedQualifyIds,
   };
 
   const listingStatus = str(data['listingStatus']) || str(data['status']) || null;
@@ -590,6 +596,9 @@ export async function publishTournamentDraft(params: {
   existingListingStatus?: string | null;
   coverFile?: Blob | null;
 }): Promise<string> {
+  // Também no "salvar rascunho", que não passa pela validação de publicar.
+  const removalError = qualifyRemovalError(params.draft);
+  if (removalError) throw new Error(removalError);
   const db = organizerFirestore();
   const isUpdate = !!params.draft.tournamentId;
   const data = tournamentDraftToFirestore({

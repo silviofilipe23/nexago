@@ -4,6 +4,7 @@ import {
   emptyTournamentDraft,
   publishBlockReasonForUnsupportedBrackets,
   qualifyDraftError,
+  qualifyRemovalError,
   type CategoryQualifyDraft,
   type TournamentCategoryDraft,
   type TournamentCreateDraft,
@@ -148,9 +149,8 @@ describe('qualify · ida e volta pelo wizard', () => {
     expect(sentinel.isEqual(deleteField())).toBeTrue();
   });
 
-  it('na criação nunca manda `deleteField()`', () => {
-    const { draft } = tournamentDraftFromFirestore(asStored(save(draftWith([mainCategory()]))), 't-1');
-    const off = { ...draft, tournamentId: null, categories: draft.categories.map((c) => ({ ...c, qualify: null })) };
+  it('na criação nunca manda `deleteField()`, mesmo com qualify carregado que saiu', () => {
+    const off = draftWith([mainCategory({ qualify: null })], { loadedQualifyCategoryIds: ['q-1'] });
     expect('qualify' in save(off, false)).toBeFalse();
   });
 
@@ -187,12 +187,47 @@ describe('qualifyDraftError', () => {
 
   it('dupla eliminatória com chave principal fora dos tamanhos suportados', () => {
     const category = mainCategory({ bracketSystem: 'doubleElimination', spots: 30, qualify: { ...QUALIFY, capacity: 16 } });
-    expect(qualifyDraftError(category)).toBe('Dupla eliminatória aceita de 4 a 27 ou 32 equipes na chave principal.');
+    expect(qualifyDraftError(category)).toBe('Dupla eliminatória aceita de 4 a 32 equipes na chave principal.');
   });
 
   it('bloqueia a publicação com o erro do qualify', () => {
     const draft = draftWith([mainCategory({ qualify: { ...QUALIFY, spots: 0 } })]);
     expect(publishBlockReasonForUnsupportedBrackets(draft)).toBe('Categoria "Masculino Open": Informe ao menos 1 vaga via qualify.');
     expect(publishBlockReasonForUnsupportedBrackets(draftWith([mainCategory()]))).toBe('');
+  });
+});
+
+describe('qualify · remover qualify com classificados', () => {
+  function loaded(doc: Record<string, unknown>): TournamentCreateDraft {
+    return tournamentDraftFromFirestore(doc, 't-1').draft;
+  }
+  function withoutQualify(draft: TournamentCreateDraft): TournamentCreateDraft {
+    return { ...draft, categories: draft.categories.map((c) => ({ ...c, qualify: null })) };
+  }
+  const stored = () => asStored(save(draftWith([mainCategory()])));
+
+  it('bloqueia desligar um qualify com promovidos', () => {
+    const base = stored();
+    const draft = loaded({
+      ...base,
+      qualify: { 'q-1': { mainCategoryId: 'main-1', spots: 4, directSpots: 12, promotedCount: 4 } },
+    });
+    const off = withoutQualify(draft);
+    expect(qualifyRemovalError(off)).toBe('O qualify já tem inscritos.');
+    expect(publishBlockReasonForUnsupportedBrackets(off)).toBe('O qualify já tem inscritos.');
+    expect(qualifyRemovalError(draft)).toBeNull();
+  });
+
+  it('bloqueia apagar a categoria de um qualify com a chave publicada', () => {
+    const draft = loaded({ ...stored(), categoryOps: { 'q-1': { bracketStatus: 'published' } } });
+    const deleted = { ...draft, categories: [] };
+    expect(qualifyRemovalError(deleted)).toBe('O qualify já tem inscritos.');
+    expect(publishBlockReasonForUnsupportedBrackets(deleted)).toBe('O qualify já tem inscritos.');
+  });
+
+  it('qualify sem chave publicada e sem promovidos sai normalmente', () => {
+    const off = withoutQualify(loaded(stored()));
+    expect(qualifyRemovalError(off)).toBeNull();
+    expect(publishBlockReasonForUnsupportedBrackets(off)).toBe('');
   });
 });

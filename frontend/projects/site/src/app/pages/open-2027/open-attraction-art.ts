@@ -2,12 +2,20 @@ import { NgOptimizedImage } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import type { AttractionArt } from './open-data';
 import { OpenSparks } from './open-sparks';
+import { OpenTilt } from './open-tilt';
 
-/** Camadas do anel: cada uma é um aro deslocado em Z; a luz varia de uma para a outra. */
-const RING_LAYERS = Array.from({ length: 30 }, (_, index) => {
-  const middle = Math.abs(index - 14.5) / 14.5;
-  return { z: (index - 14.5) * 2, light: Math.round(62 - middle * 30) };
-});
+/** Arquivo que recorta os brilhos no contorno do anel (o mesmo da foto, na largura menor). */
+const RING_MASK = 'url(img/home/anel-640.webp)';
+
+/** Cintilações sobre as pedras: posição em % da foto, tamanho em % da largura e atraso. */
+const RING_TWINKLES: readonly { readonly left: number; readonly top: number; readonly size: number; readonly delay: number }[] = [
+  { left: 67, top: 8, size: 9, delay: 0 },
+  { left: 19, top: 27, size: 7, delay: 900 },
+  { left: 49, top: 21, size: 6, delay: 1700 },
+  { left: 76, top: 29, size: 8, delay: 2500 },
+  { left: 20, top: 54, size: 7, delay: 3300 },
+  { left: 44, top: 75, size: 6, delay: 1300 },
+];
 
 const CONFETTI = Array.from({ length: 26 }, (_, index) => ({
   left: (index * 37) % 100,
@@ -30,23 +38,27 @@ const PUSHES: readonly { readonly title: string; readonly text: string }[] = [
   { title: 'Vitória registrada', text: 'Você subiu no ranking nexaGO.' },
 ];
 
-/** A arte de cada atração, desenhada em CSS, SVG e canvas (não há foto dos itens ainda). */
+/** A arte de cada atração: o anel é foto; as demais são desenhadas em CSS, SVG e canvas. */
 @Component({
   selector: 'app-open-attraction-art',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgOptimizedImage, OpenSparks],
+  imports: [NgOptimizedImage, OpenSparks, OpenTilt],
   host: { class: 'relative block size-full', 'aria-hidden': 'true' },
   template: `
     @switch (art()) {
       @case ('ring') {
-        <div class="ring-stage grid size-full place-items-center">
+        <!-- O palco fica parado e escuta o mouse (opTilt); quem inclina é a joia. -->
+        <div opTilt class="ring-stage grid size-full place-items-center">
           <div class="ring-glow absolute size-[70%] rounded-full"></div>
-          <div class="band">
-            @for (layer of ringLayers; track $index) {
-              <span class="band-layer" [style.transform]="'translateZ(' + layer.z + 'px)'" [style.color]="'hsl(36 78% ' + layer.light + '%)'"></span>
+          <div class="op-tilt jewel">
+            <img ngSrc="anel" ngSrcset="640w, 1280w" [loaderParams]="{ fallback: 1280 }" sizes="(min-width: 1024px) 480px, 70vw" width="1280" height="1170" alt="" class="size-full object-contain" />
+            <span class="sheen sweep" [style.mask-image]="ringMask"></span>
+            <span class="sheen spot" [style.mask-image]="ringMask"></span>
+            @for (twinkle of ringTwinkles; track $index) {
+              <span class="twinkle" [style.left.%]="twinkle.left" [style.top.%]="twinkle.top" [style.width.%]="twinkle.size" [style.animation-delay.ms]="twinkle.delay"></span>
             }
           </div>
-          <p class="op-mono absolute bottom-[8%] text-sand">Campeão · 2027</p>
+          <p class="op-mono absolute bottom-[2%] text-sand">Campeão · 2027</p>
         </div>
       }
       @case ('sparks') {
@@ -136,39 +148,85 @@ const PUSHES: readonly { readonly title: string; readonly text: string }[] = [
     }
   `,
   styles: `
-    .ring-stage {
-      perspective: 900px;
-    }
-
+    /* Halo atrás do anel: o mesmo brilho laranja dos cartões de categorias, que segue o ponteiro. */
     .ring-glow {
-      background: radial-gradient(circle, rgba(255, 106, 26, 0.3), transparent 62%);
+      background: radial-gradient(circle at var(--glow-x, 50%) var(--glow-y, 50%), rgba(255, 106, 26, 0.34), transparent 62%);
       filter: blur(20px);
     }
 
     /* Não se chama ring: esse nome é utilitário do Tailwind e desenha um contorno de 1px. */
-    .band {
+    .jewel {
       position: relative;
-      width: min(54vmin, 360px);
-      aspect-ratio: 1;
-      transform-style: preserve-3d;
-      animation: band-spin 9s linear infinite;
+      /* A altura manda; o teto em vw segura a largura dentro do palco no celular. */
+      height: min(80%, 520px, 72vw);
+      aspect-ratio: 1280 / 1170;
+      filter: drop-shadow(0 28px 40px rgba(0, 0, 0, 0.6));
     }
 
-    /* O aro é um gradiente radial, não uma borda: com borda o navegador desenha, em 3D, a aresta
-       do quadrado de cada camada. */
-    .band-layer {
+    /* Brilhos recortados no contorno do anel (a máscara é a própria foto). */
+    .sheen {
       position: absolute;
       inset: 0;
-      border-radius: 50%;
-      background: radial-gradient(closest-side, transparent calc(100% - 17px), currentColor calc(100% - 16px), currentColor calc(100% - 2px), transparent calc(100% - 1px));
+      mask-position: center;
+      mask-repeat: no-repeat;
+      mask-size: contain;
+      pointer-events: none;
     }
 
-    @keyframes band-spin {
-      from {
-        transform: rotateX(58deg) rotateY(-18deg) rotateZ(0deg);
+    /* Faixa de luz que atravessa o metal de tempos em tempos; funciona sem mouse. É quente (a cor
+       do refletor do hero) porque luz branca não aparece sobre as pedras, que já são brancas. */
+    .sweep {
+      background: linear-gradient(115deg, transparent 45%, rgba(255, 176, 96, 0.6) 50%, transparent 55%) no-repeat;
+      background-size: 300% 100%;
+      background-position: 150% 0;
+      animation: ring-sweep 5200ms cubic-bezier(0.65, 0, 0.35, 1) infinite;
+    }
+
+    /* Reflexo que segue o ponteiro, pelas variáveis que a opTilt escreve no palco. */
+    .spot {
+      background: radial-gradient(circle at var(--glow-x, 50%) var(--glow-y, 50%), rgba(255, 176, 96, 0.55), transparent 45%);
+      opacity: 0;
+      transition: opacity 400ms;
+    }
+
+    .twinkle {
+      position: absolute;
+      aspect-ratio: 1;
+      background: #fff;
+      clip-path: polygon(50% 0, 56% 44%, 100% 50%, 56% 56%, 50% 100%, 44% 56%, 0 50%, 44% 44%);
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(0.2);
+      animation: ring-twinkle 4200ms ease-in-out infinite;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .ring-stage:hover .spot {
+        opacity: 1;
       }
-      to {
-        transform: rotateX(58deg) rotateY(-18deg) rotateZ(360deg);
+    }
+
+    @keyframes ring-sweep {
+      0%,
+      35% {
+        background-position: 150% 0;
+      }
+      75%,
+      100% {
+        background-position: -50% 0;
+      }
+    }
+
+    @keyframes ring-twinkle {
+      0%,
+      70%,
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.2) rotate(0deg);
+      }
+      85% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1) rotate(45deg);
       }
     }
 
@@ -256,6 +314,25 @@ const PUSHES: readonly { readonly title: string; readonly text: string }[] = [
         opacity: 1;
         transform: none;
       }
+
+      /* O anel fica parado: sem faixa de luz, sem cintilação e sem inclinar nem refletir com o mouse. */
+      .sweep,
+      .twinkle {
+        animation: none;
+      }
+
+      .jewel {
+        transform: none;
+      }
+
+      .ring-stage:hover .spot {
+        opacity: 0;
+      }
+
+      .ring-glow {
+        --glow-x: 50%;
+        --glow-y: 50%;
+      }
     }
   `,
 })
@@ -264,7 +341,8 @@ export class OpenAttractionArt {
   /** O painel desta arte está em cena. */
   readonly active = input(false);
 
-  protected readonly ringLayers = RING_LAYERS;
+  protected readonly ringMask = RING_MASK;
+  protected readonly ringTwinkles = RING_TWINKLES;
   protected readonly confetti = CONFETTI;
   protected readonly pushes = PUSHES;
   protected readonly spray = SPRAY;

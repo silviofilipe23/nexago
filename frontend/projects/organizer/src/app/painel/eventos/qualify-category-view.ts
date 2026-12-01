@@ -47,3 +47,14 @@ export const DRAW_WAITING_TITLE = 'Disponível quando o qualify terminar';
 
 /** Mesma mensagem do `qualify_pending` do servidor (`functions/src/qualify-guards.ts`). */
 export const QUALIFY_PENDING_MESSAGE = 'Aguardando o fim do qualify para sortear a chave principal.';
+
+/**
+ * O que dizer depois de "Classificar" na chave do qualify, quando a sincronização não levou
+ * ninguém: qualify sem resultado final, ou principal já publicada (o servidor não mexe nela e
+ * marca `qualifyDrift`). `null` quando classificou normalmente.
+ */
+export function promoteOutcomeMessage(result: { decided: boolean; drift: boolean }): string | null {
+  if (result.drift) return 'A chave principal já foi publicada. Confira os classificados.';
+  if (!result.decided) return 'O qualify ainda não terminou.';
+  return null;
+}

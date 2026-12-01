@@ -1,5 +1,5 @@
 import type { QualifyLink } from '../data/qualify-link';
-import { mainDrawGate, nestQualifyCategories } from './qualify-category-view';
+import { mainDrawGate, nestQualifyCategories, promoteOutcomeMessage } from './qualify-category-view';
 
 const link = (over: Partial<QualifyLink> = {}): QualifyLink => ({
   qualifyCategoryId: 'q',
@@ -49,5 +49,21 @@ describe('mainDrawGate', () => {
   });
   it('ready com o qualify encerrado', () => {
     expect(mainDrawGate(link({ promotedCount: 3 }), 'completed')).toEqual({ state: 'ready', promoted: 3 });
+  });
+});
+
+describe('promoteOutcomeMessage', () => {
+  it('qualify sem resultado final: avisa que ainda não terminou', () => {
+    expect(promoteOutcomeMessage({ decided: false, drift: false })).toBe('O qualify ainda não terminou.');
+  });
+
+  it('principal já publicada: manda conferir os classificados', () => {
+    expect(promoteOutcomeMessage({ decided: true, drift: true })).toBe(
+      'A chave principal já foi publicada. Confira os classificados.',
+    );
+  });
+
+  it('classificou normalmente: sem mensagem', () => {
+    expect(promoteOutcomeMessage({ decided: true, drift: false })).toBeNull();
   });
 });

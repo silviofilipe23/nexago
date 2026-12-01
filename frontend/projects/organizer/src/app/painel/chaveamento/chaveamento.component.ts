@@ -37,6 +37,7 @@ import { ChaveamentoContextService } from './chaveamento-context.service';
 import { OgCompartilharPodioDialogComponent } from '../podio/compartilhar-podio-dialog.component';
 import { matchLabelsByTeam, podiumOf } from '../podio/podio';
 import { promoteQualifiers } from '../data/organizer-ops.service';
+import { promoteOutcomeMessage } from '../eventos/qualify-category-view';
 import { qualifyLinkOfQualifier } from '../data/qualify-link';
 import { qualifyClassified } from '../data/qualify-plan';
 import { QualifyClassificadosComponent, type QualifyClassifiedTeam } from './qualify-classificados.component';
@@ -698,7 +699,10 @@ export class ChaveamentoComponent {
     this.promoting.set(true);
     this.promoteError.set(null);
     try {
-      await promoteQualifiers({ tournamentId: tid, categoryId: cid });
+      const result = await promoteQualifiers({ tournamentId: tid, categoryId: cid });
+      // Qualify sem resultado final ou principal já publicada: nada foi levado, e o organizador
+      // precisa saber por quê (o card mostra no mesmo lugar do erro).
+      this.promoteError.set(promoteOutcomeMessage(result));
       // `bracketStatus` do qualify vira `completed` no doc do torneio: o botão some e a
       // principal libera o sorteio.
       await this.ctx.reloadTournaments();

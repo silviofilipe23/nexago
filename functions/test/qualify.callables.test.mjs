@@ -128,7 +128,9 @@ test('fluxo completo: qualify, promoção, regeração, chave principal e trava'
   assert.equal(mainCapacity(await tournament()), MAIN_MAX_TEAMS + 4);
   assert.equal((await tournament()).categoryOps[QUALIFY].bracketStatus, 'completed');
 
-  // 3b. Regerar o qualify (principal ainda não publicada) devolve as vagas.
+  // 3b. Regerar o qualify (principal ainda não publicada) devolve as vagas e zera as
+  // desistências da chave anterior.
+  await db.doc(`tournaments/${TID}`).set({qualify: {[QUALIFY]: {withdrawn: ['i_old']}}}, {merge: true});
   const regenerated = await call(generateCategoryBracket, {
     tournamentId: TID, categoryId: QUALIFY, format: 'qualify_knockout', force: true,
   });
@@ -137,6 +139,8 @@ test('fluxo completo: qualify, promoção, regeração, chave principal e trava'
   const afterRegen = await tournament();
   assert.equal(mainCapacity(afterRegen), MAIN_MAX_TEAMS);
   assert.equal(afterRegen.categoryOps[QUALIFY].bracketStatus, 'published');
+  assert.deepEqual(afterRegen.qualify[QUALIFY].withdrawn, []);
+  assert.equal(afterRegen.qualify[QUALIFY].promoteAll, false);
 
   await completeQualifyMatches();
   await call(organizerPromoteQualifiers, {tournamentId: TID, categoryId: QUALIFY});

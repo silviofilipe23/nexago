@@ -71,6 +71,32 @@ const CAPACITY_RANGE = [2, 128] as const;
       }
     </og-card>
   `,
+  styles: `
+    .og-brl-input {
+      gap: 8px;
+    }
+    .og-brl-prefix {
+      flex: none;
+      font-family: var(--nx-font-mono);
+      font-size: 13px;
+      color: var(--nx-text-dim);
+    }
+    .og-brl-input input {
+      flex: 1;
+      min-width: 0;
+      border: none;
+      outline: none;
+      background: transparent;
+      font-family: var(--nx-font-display);
+      font-weight: 600;
+      font-size: 15px;
+      color: var(--nx-text);
+    }
+    .og-brl-input input:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+  `,
 })
 export class OgQualifyCardComponent {
   readonly category = input.required<TournamentCategoryDraft>();

@@ -1,0 +1,211 @@
+import { NgOptimizedImage } from '@angular/common';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import type { AttractionArt } from './open-data';
+import { OpenSparks } from './open-sparks';
+
+/** Camadas do anel: cada uma é um aro deslocado em Z; a luz varia de uma para a outra. */
+const RING_LAYERS = Array.from({ length: 30 }, (_, index) => {
+  const middle = Math.abs(index - 14.5) / 14.5;
+  return { z: (index - 14.5) * 2, light: Math.round(62 - middle * 30) };
+});
+
+const CONFETTI = Array.from({ length: 26 }, (_, index) => ({
+  left: (index * 37) % 100,
+  delay: (index * 173) % 2600,
+  duration: 2200 + ((index * 311) % 1800),
+  hot: index % 3 === 0,
+}));
+
+const PUSHES: readonly { readonly title: string; readonly text: string }[] = [
+  { title: 'Chaves publicadas', text: 'Seu grupo saiu. Veja contra quem você estreia.' },
+  { title: 'Chamada para a quadra', text: 'Seu jogo é o próximo na quadra central.' },
+  { title: 'Vitória registrada', text: 'Você subiu no ranking nexaGO.' },
+];
+
+/** A arte de cada atração, desenhada em CSS, SVG e canvas (não há foto dos itens ainda). */
+@Component({
+  selector: 'app-open-attraction-art',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [NgOptimizedImage, OpenSparks],
+  host: { class: 'relative block size-full', 'aria-hidden': 'true' },
+  template: `
+    @switch (art()) {
+      @case ('ring') {
+        <div class="ring-stage grid size-full place-items-center">
+          <div class="ring-glow absolute size-[70%] rounded-full"></div>
+          <div class="band">
+            @for (layer of ringLayers; track $index) {
+              <span class="band-layer" [style.transform]="'translateZ(' + layer.z + 'px)'" [style.color]="'hsl(36 78% ' + layer.light + '%)'"></span>
+            }
+          </div>
+          <p class="op-mono absolute bottom-[8%] text-sand">Campeão · 2027</p>
+        </div>
+      }
+      @case ('sparks') {
+        <div class="relative size-full overflow-hidden">
+          <app-open-sparks mode="fountain" [active]="active()" />
+          <p class="op-display absolute inset-x-0 bottom-[14%] text-center text-[clamp(5rem,16vw,13rem)] op-outline">Final</p>
+        </div>
+      }
+      @case ('live') {
+        <div class="relative size-full overflow-hidden rounded-2 border border-line-strong">
+          <img ngSrc="match" ngSrcset="960w" [loaderParams]="{ fallback: 960 }" sizes="50vw" fill alt="" class="object-cover" />
+          <div class="absolute inset-0 bg-black/30"></div>
+          <p class="op-mono absolute left-4 top-4 flex items-center gap-2 rounded-1 bg-live px-2.5 py-1.5 text-fg">
+            <span class="size-1.5 animate-pulse rounded-full bg-fg"></span>Ao vivo
+          </p>
+          <p class="op-mono absolute right-4 top-4 text-fg/80">Quadra central</p>
+          <div class="absolute inset-x-4 bottom-4 flex items-stretch overflow-hidden rounded-1 bg-bg/90 backdrop-blur">
+            <p class="op-mono flex flex-1 items-center justify-between gap-3 px-3 py-3 text-fg">Dupla A<span class="op-display text-3xl text-sand">20</span></p>
+            <p class="op-mono grid place-items-center bg-brand px-3 text-on-brand">Set 3</p>
+            <p class="op-mono flex flex-1 items-center justify-between gap-3 px-3 py-3 text-fg"><span class="op-display text-3xl text-sand">19</span>Dupla B</p>
+          </div>
+        </div>
+      }
+      @case ('prize') {
+        <div class="flex size-full flex-col justify-center">
+          <p class="op-mono text-sand">Dupla campeã</p>
+          <p class="op-display text-[clamp(5rem,15vw,13rem)] text-brand">R$ 1.000</p>
+          <div class="mt-4 flex gap-10 border-t border-line-strong pt-5">
+            <div>
+              <p class="op-mono text-text-mute">Vice</p>
+              <p class="op-display mt-1 text-5xl text-fg sm:text-6xl">R$ 500</p>
+            </div>
+            <div>
+              <p class="op-mono text-text-mute">Terceiro</p>
+              <p class="op-display mt-1 text-5xl text-fg sm:text-6xl">R$ 300</p>
+            </div>
+          </div>
+        </div>
+      }
+      @case ('podium') {
+        <div class="relative flex size-full items-end justify-center gap-3 overflow-hidden" [class.is-active]="active()">
+          @for (piece of confetti; track $index) {
+            <span
+              class="confetti"
+              [class.bg-brand]="piece.hot"
+              [class.bg-sand]="!piece.hot"
+              [style.left.%]="piece.left"
+              [style.animation-delay.ms]="piece.delay"
+              [style.animation-duration.ms]="piece.duration"
+            ></span>
+          }
+          <div class="step h-[42%] w-[26%] bg-surface-2"><span class="op-display text-6xl text-text-mute">2</span></div>
+          <div class="step h-[64%] w-[26%] bg-sand [transition-delay:120ms]"><span class="op-display text-8xl text-on-brand">1</span></div>
+          <div class="step h-[30%] w-[26%] bg-surface-2 [transition-delay:240ms]"><span class="op-display text-6xl text-text-mute">3</span></div>
+        </div>
+      }
+      @case ('app') {
+        <div class="flex size-full flex-col justify-center gap-3" [class.is-active]="active()">
+          @for (push of pushes; track push.title; let index = $index) {
+            <div class="push rounded-3 border border-line-strong bg-surface-1 p-4" [style.transition-delay.ms]="index * 160">
+              <p class="op-mono flex items-center gap-2 text-brand"><span class="size-1.5 rounded-full bg-brand"></span>nexaGO · agora</p>
+              <p class="mt-2 font-display text-lg font-700 text-fg">{{ push.title }}</p>
+              <p class="mt-0.5 text-sm text-text-mute">{{ push.text }}</p>
+            </div>
+          }
+        </div>
+      }
+    }
+  `,
+  styles: `
+    .ring-stage {
+      perspective: 900px;
+    }
+
+    .ring-glow {
+      background: radial-gradient(circle, rgba(255, 106, 26, 0.3), transparent 62%);
+      filter: blur(20px);
+    }
+
+    /* Não se chama ring: esse nome é utilitário do Tailwind e desenha um contorno de 1px. */
+    .band {
+      position: relative;
+      width: min(54vmin, 360px);
+      aspect-ratio: 1;
+      transform-style: preserve-3d;
+      animation: band-spin 9s linear infinite;
+    }
+
+    /* O aro é um gradiente radial, não uma borda: com borda o navegador desenha, em 3D, a aresta
+       do quadrado de cada camada. */
+    .band-layer {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: radial-gradient(closest-side, transparent calc(100% - 17px), currentColor calc(100% - 16px), currentColor calc(100% - 2px), transparent calc(100% - 1px));
+    }
+
+    @keyframes band-spin {
+      from {
+        transform: rotateX(58deg) rotateY(-18deg) rotateZ(0deg);
+      }
+      to {
+        transform: rotateX(58deg) rotateY(-18deg) rotateZ(360deg);
+      }
+    }
+
+    .step {
+      display: grid;
+      place-items: center;
+      transform: scaleY(0);
+      transform-origin: bottom;
+      transition: transform 900ms cubic-bezier(0.19, 1, 0.22, 1);
+    }
+
+    .is-active .step {
+      transform: none;
+    }
+
+    .confetti {
+      position: absolute;
+      top: -6%;
+      width: 8px;
+      height: 14px;
+      opacity: 0;
+    }
+
+    .is-active .confetti {
+      animation: confetti-fall linear infinite;
+    }
+
+    @keyframes confetti-fall {
+      0% {
+        opacity: 1;
+        transform: translateY(0) rotate(0deg);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(70vh) rotate(540deg);
+      }
+    }
+
+    .push {
+      opacity: 0;
+      transform: translateY(26px) scale(0.96);
+      transition: opacity 600ms, transform 700ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .is-active .push {
+      opacity: 1;
+      transform: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .step,
+      .push {
+        opacity: 1;
+        transform: none;
+      }
+    }
+  `,
+})
+export class OpenAttractionArt {
+  readonly art = input.required<AttractionArt>();
+  /** O painel desta arte está em cena. */
+  readonly active = input(false);
+
+  protected readonly ringLayers = RING_LAYERS;
+  protected readonly confetti = CONFETTI;
+  protected readonly pushes = PUSHES;
+}

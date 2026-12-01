@@ -46,6 +46,10 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/torneios/torneio-detail.page').then((m) => m.TorneioDetailPage),
   },
   {
+    path: 'open-2027',
+    loadComponent: () => import('./pages/open-2027/open.page').then((m) => m.OpenPage),
+  },
+  {
     path: 'squad',
     loadComponent: () => import('./pages/squad/squad.page').then((m) => m.SquadPage),
   },

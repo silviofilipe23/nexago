@@ -6,9 +6,26 @@ const DEFAULT_NAME = 'SEU NOME';
 const DEFAULT_NUMBER = '10';
 const MAX_TURN_DEG = 16;
 
+/** Contorno da regata a partir da gola: a frente tem a gola mais cavada que as costas. */
+const BODY_REST = 'l44 16c-6 44 6 84 44 112v292c0 11-9 20-20 20H60c-11 0-20-9-20-20V148c38-28 50-68 44-112z';
+const COLLAR_BACK = 'M128 20c18 26 42 38 72 38s54-12 72-38';
+const COLLAR_FRONT = 'M128 20c12 46 38 66 72 66s60-20 72-66';
+
+interface JerseySide {
+  readonly id: 'front' | 'back';
+  readonly label: string;
+  readonly collar: string;
+  readonly body: string;
+}
+
+const SIDES: readonly JerseySide[] = [
+  { id: 'front', label: 'Frente', collar: COLLAR_FRONT, body: COLLAR_FRONT + BODY_REST },
+  { id: 'back', label: 'Costas', collar: COLLAR_BACK, body: COLLAR_BACK + BODY_REST },
+];
+
 /**
- * O uniforme com nome e número, para o atleta se ver nele: o que ele digita aparece nas costas
- * da regata. A arte é ilustrativa (o desenho final do uniforme ainda não saiu) e a página diz isso.
+ * O uniforme com nome e número, para o atleta se ver nele: frente e costas da regata, com o que
+ * ele digita (o número na frente; nome e número nas costas). A arte é ilustrativa (o desenho final do uniforme ainda não saiu) e a página diz isso.
  */
 @Component({
   selector: 'app-open-jersey',
@@ -49,29 +66,34 @@ const MAX_TURN_DEG = 16;
           <p class="op-mono mt-4 text-text-dim">Arte ilustrativa. O desenho oficial sai em breve.</p>
         </div>
 
-        <div class="jersey-stage relative mx-auto w-full max-w-md" (pointermove)="turn($event)" (pointerleave)="turnY.set(0)">
+        <!-- Frente e costas lado a lado: o que o atleta digita aparece nas duas (o número na frente,
+             nome e número nas costas). As duas viram juntas com o mouse. -->
+        <div class="jersey-stage relative mx-auto grid w-full max-w-2xl grid-cols-2 gap-4 sm:gap-8" (pointermove)="turn($event)" (pointerleave)="turnY.set(0)">
           <div class="glow absolute inset-[8%] rounded-full" aria-hidden="true"></div>
-          <svg class="jersey relative w-full" viewBox="0 0 400 480" role="img" [attr.aria-label]="'Regata com ' + shownName() + ' e o número ' + shownNumber()" [style.transform]="'rotateY(' + turnY() + 'deg)'">
-            <defs>
-              <linearGradient id="op-jersey-body" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stop-color="#1b1b1f" />
-                <stop offset="1" stop-color="#0b0b0c" />
-              </linearGradient>
-            </defs>
-            <path
-              d="M128 20c18 26 42 38 72 38s54-12 72-38l44 16c-6 44 6 84 44 112v292c0 11-9 20-20 20H60c-11 0-20-9-20-20V148c38-28 50-68 44-112z"
-              fill="url(#op-jersey-body)"
-              stroke="var(--color-brand)"
-              stroke-width="5"
-              stroke-linejoin="round"
-            />
-            <path d="M128 20c18 26 42 38 72 38s54-12 72-38" fill="none" stroke="var(--color-sand)" stroke-width="5" stroke-linecap="round" />
-            <path d="M40 392h320" stroke="var(--color-brand)" stroke-width="14" opacity="0.9" />
-            <path d="M40 412h320" stroke="var(--color-sand)" stroke-width="3" opacity="0.7" />
-            <text x="200" y="150" text-anchor="middle" class="jersey-name" [attr.textLength]="nameLength()" lengthAdjust="spacingAndGlyphs">{{ shownName() }}</text>
-            <text x="200" y="350" text-anchor="middle" class="jersey-number">{{ shownNumber() }}</text>
-            <text x="200" y="448" text-anchor="middle" class="jersey-tag">nexaGO Open 2027</text>
-          </svg>
+          @for (side of sides; track side.id) {
+            <figure class="relative">
+              <svg class="jersey w-full" viewBox="0 0 400 480" role="img" [attr.aria-label]="side.id === 'front' ? 'Frente da regata com o número ' + shownNumber() : 'Costas da regata com ' + shownName() + ' e o número ' + shownNumber()" [style.transform]="'rotateY(' + turnY() + 'deg)'">
+                <defs>
+                  <linearGradient [attr.id]="'op-jersey-body-' + side.id" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stop-color="#1b1b1f" />
+                    <stop offset="1" stop-color="#0b0b0c" />
+                  </linearGradient>
+                </defs>
+                <path [attr.d]="side.body" [attr.fill]="'url(#op-jersey-body-' + side.id + ')'" stroke="var(--color-brand)" stroke-width="5" stroke-linejoin="round" />
+                <path [attr.d]="side.collar" fill="none" stroke="var(--color-sand)" stroke-width="5" stroke-linecap="round" />
+                <path d="M40 392h320" stroke="var(--color-brand)" stroke-width="14" opacity="0.9" />
+                <path d="M40 412h320" stroke="var(--color-sand)" stroke-width="3" opacity="0.7" />
+                @if (side.id === 'front') {
+                  <text x="200" y="270" text-anchor="middle" class="jersey-number is-front">{{ shownNumber() }}</text>
+                } @else {
+                  <text x="200" y="150" text-anchor="middle" class="jersey-name" [attr.textLength]="nameLength()" lengthAdjust="spacingAndGlyphs">{{ shownName() }}</text>
+                  <text x="200" y="350" text-anchor="middle" class="jersey-number">{{ shownNumber() }}</text>
+                }
+                <text x="200" y="448" text-anchor="middle" class="jersey-tag">nexaGO Open 2027</text>
+              </svg>
+              <figcaption class="op-mono mt-4 text-center text-text-mute">{{ side.label }}</figcaption>
+            </figure>
+          }
         </div>
       </div>
     </section>
@@ -137,6 +159,11 @@ const MAX_TURN_DEG = 16;
       font-stretch: 62%;
     }
 
+    /* Na frente o número é menor, no peito. */
+    .jersey-number.is-front {
+      font-size: 120px;
+    }
+
     .jersey-tag {
       fill: var(--color-text-mute);
       font-family: var(--font-mono);
@@ -147,6 +174,7 @@ const MAX_TURN_DEG = 16;
   `,
 })
 export class OpenJersey {
+  protected readonly sides = SIDES;
   protected readonly nameMax = JERSEY_NAME_MAX;
   protected readonly name = signal('');
   protected readonly number = signal('');

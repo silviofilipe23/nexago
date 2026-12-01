@@ -304,9 +304,13 @@ describe('CategoriaDetalheComponent — qualify', () => {
   });
 
   it('qualify encerrado: sem aviso e sorteio liberado (link)', async () => {
-    const el = await mount('main', 'completed');
+    const el = await mount('main', 'completed', [
+      inscription({ id: 'a', categoryId: 'main' }),
+      inscription({ id: 'b', categoryId: 'main' }),
+    ]);
     expect(el.textContent).not.toContain('Aguardando');
     expect(el.querySelector('button[disabled]')).toBeNull();
+    expect(el.querySelector('a[href$="/seeds"]')).not.toBeNull();
   });
 
   it('Editar do qualify leva ao wizard na principal', async () => {

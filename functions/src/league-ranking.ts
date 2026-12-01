@@ -1,4 +1,5 @@
 import {FieldValue, type Firestore} from "firebase-admin/firestore";
+import {isQualifyCategory} from "./qualify-link";
 import * as logger from "firebase-functions/logger";
 import {isMatchCompleted, isWinnerInMatch, normalizeMatchType} from "./match-status";
 import {artifactsInscriptionsPath, artifactsMatchesPath, artifactsTeamsPath} from "./firebase-paths";
@@ -642,6 +643,10 @@ export async function tryAwardLeagueStagePointsForMatch(
   const tournamentSnap = await db.doc(`tournaments/${tournamentId}`).get();
   if (!tournamentSnap.exists) return {awarded: false, teamsUpdated: 0};
   const tournament = tournamentSnap.data()!;
+  // O qualify só classifica pra principal: não pontua e não tem pódio.
+  if (isQualifyCategory(tournament, categoryId)) {
+    return {awarded: false, teamsUpdated: 0};
+  }
   const leagueId = (tournament.leagueId as string | undefined)?.trim();
   if (!leagueId) return {awarded: false, teamsUpdated: 0};
 

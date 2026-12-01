@@ -1,4 +1,5 @@
 import {isMatchCompleted, normalizeMatchType} from "./match-status";
+import {isQualifyCategory} from "./qualify-link";
 
 export interface CompletionMatch {
   categoryId: string;
@@ -39,6 +40,20 @@ export function allCategoryFinalsComplete(
         isMatchCompleted(m.status),
     ),
   );
+}
+
+/**
+ * Categorias que decidem o encerramento do torneio: as canônicas
+ * (`categories[].id`), sem as de qualify — o qualify não tem Final e só
+ * alimenta a principal.
+ */
+export function completionCategoryIds(tournament: Record<string, unknown>): string[] {
+  const categories = Array.isArray(tournament.categories) ?
+    (tournament.categories as Array<Record<string, unknown>>) :
+    [];
+  return categories
+    .map((c) => String(c?.id ?? "").trim())
+    .filter((id) => id.length > 0 && !isQualifyCategory(tournament, id));
 }
 
 /** Status que já são terminais — não devem ser sobrescritos por "completed". */

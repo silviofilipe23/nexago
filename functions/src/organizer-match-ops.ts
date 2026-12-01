@@ -39,6 +39,7 @@ import {
 } from "./sports/scoring";
 import {
   allCategoryFinalsComplete,
+  completionCategoryIds,
   isFinalMatchType,
   isTerminalListingStatus,
   type CompletionMatch,
@@ -229,6 +230,14 @@ export async function loadCategoryGroupsPreview(
     .filter((group): group is GroupPreview => group !== null);
 }
 
+/**
+ * O avanço legado (`round + 1`, `ceil(matchNumber / 2)`) não vale para o
+ * qualify: a última rodada dele não tem próxima partida na mesma categoria.
+ */
+export function usesLegacyBracketAdvance(match: Record<string, unknown>): boolean {
+  return match.qualify !== true;
+}
+
 async function advanceBracketWinnerInternal(
   db: Firestore,
   projectId: string,
@@ -273,6 +282,10 @@ async function advanceBracketWinnerInternal(
         nextMatchIds: metadataResult.nextMatchIds,
       };
     }
+  }
+
+  if (!usesLegacyBracketAdvance(data)) {
+    return {advanced: false};
   }
 
   const tournamentId = data.tournamentId as string;
@@ -359,12 +372,7 @@ async function tryCompleteTournamentAfterFinal(
     return;
   }
 
-  const categoriesRaw = Array.isArray(tournamentData.categories) ?
-    (tournamentData.categories as Array<Record<string, unknown>>) :
-    [];
-  const categoryIds = categoriesRaw
-    .map((c) => String(c?.id ?? "").trim())
-    .filter((id) => id.length > 0);
+  const categoryIds = completionCategoryIds(tournamentData);
 
   const matchDocs = await loadTournamentMatches(db, projectId, tournamentId);
   const matches: CompletionMatch[] = matchDocs.map((d) => {

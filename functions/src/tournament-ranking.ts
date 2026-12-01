@@ -36,6 +36,7 @@ import {
   type CategoryPreset,
 } from "./category-presets";
 import {findCategory} from "./tournament-registration-guards";
+import {isQualifyCategory} from "./qualify-link";
 
 /**
  * Ranking global por pontos (estilo federação) — preenche o schema que o app
@@ -605,6 +606,10 @@ export async function tryAwardGlobalRankingForMatch(
   const tournamentSnap = await db.doc(`tournaments/${tournamentId}`).get();
   if (!tournamentSnap.exists) return {awarded: false, teamsUpdated: 0};
   const tournament = tournamentSnap.data() ?? {};
+  // O qualify só classifica pra principal: não pontua e não tem pódio.
+  if (isQualifyCategory(tournament, categoryId)) {
+    return {awarded: false, teamsUpdated: 0};
+  }
   // Saneado na leitura: 0/negativo/NaN caem no default 1, em vez de deixar o
   // guard do produto composto em `globalPointsForAward` colapsar TUDO pra 1
   // (Livre pagaria 1000 igual ao topo do Elite). O guard do produto composto

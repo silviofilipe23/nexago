@@ -9,6 +9,7 @@ import { OpenCta } from './open-cta';
 import { OpenGate } from './open-gate';
 import { OpenHero } from './open-hero';
 import { OpenJersey } from './open-jersey';
+import { OpenKit } from './open-kit';
 import { OpenManifesto } from './open-manifesto';
 import { OpenSignup } from './open-signup';
 import { OpenSponsors } from './open-sponsors';
@@ -36,7 +37,7 @@ function musicIntensity(progress: number): number {
 @Component({
   selector: 'app-open-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [OpenGate, OpenHero, OpenManifesto, OpenAttractions, OpenCategories, OpenSunday, OpenJersey, OpenSponsors, OpenSignup, OpenCta],
+  imports: [OpenGate, OpenHero, OpenManifesto, OpenAttractions, OpenCategories, OpenSunday, OpenJersey, OpenKit, OpenSponsors, OpenSignup, OpenCta],
   providers: [HOME_IMAGE_LOADER],
   host: { class: 'nx-night block bg-bg', '(window:scroll)': 'onScroll()', '(window:pointermove)': 'onPointer($event)' },
   template: `
@@ -74,6 +75,7 @@ function musicIntensity(progress: number): number {
     <app-open-categories />
     <app-open-sunday (finalStarted)="audio.spark()" />
     <app-open-jersey />
+    <app-open-kit />
     <app-open-sponsors />
     <app-open-signup />
 

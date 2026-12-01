@@ -2,6 +2,8 @@ import {
   ATTRACTIONS,
   CATEGORIES,
   JERSEY_NAME_MAX,
+  KIT_ITEMS,
+  KIT_PICKUP,
   SCHEDULE,
   SECOND_BATCH_STARTS_AT,
   SIGNUP_CLOSES_AT,
@@ -145,5 +147,37 @@ describe('patrocinadores da página', () => {
 
   it('não anuncia marca nenhuma ainda', () => {
     expect(SPONSORS.length).toBe(0);
+  });
+});
+
+describe('kit do atleta', () => {
+  it('tem os quatro itens definidos, nesta ordem', () => {
+    expect(KIT_ITEMS.map((item) => item.name)).toEqual([
+      'Uniforme',
+      'Toalha personalizada',
+      'Carbogel',
+      'Brindes dos patrocinadores',
+    ]);
+  });
+
+  it('não repete ícone entre os itens', () => {
+    expect(new Set(KIT_ITEMS.map((item) => item.icon)).size).toBe(KIT_ITEMS.length);
+  });
+
+  it('não promete quantidade nem valor em nenhum item', () => {
+    for (const item of KIT_ITEMS) {
+      expect(/\d|R\$/.test(item.name + item.text)).toBe(false);
+    }
+  });
+
+  it('descreve os brindes sem citar marca: o nome de nenhum patrocinador aparece', () => {
+    const gifts = KIT_ITEMS[KIT_ITEMS.length - 1];
+
+    expect(SPONSORS.some((sponsor) => gifts.text.includes(sponsor.name))).toBe(false);
+    expect(gifts.text).toContain('brindes');
+  });
+
+  it('traz os dois momentos de retirada do plano', () => {
+    expect(KIT_PICKUP.map((pickup) => pickup.day)).toEqual(['Sexta, 12/03', 'Sábado, 13/03']);
   });
 });

@@ -1,5 +1,5 @@
 import type { QualifyLink } from '../data/qualify-link';
-import { mainDrawGate, nestQualifyCategories, promoteOutcomeMessage } from './qualify-category-view';
+import { mainDrawGate, nestQualifyCategories, promoteOutcomeNotice } from './qualify-category-view';
 
 const link = (over: Partial<QualifyLink> = {}): QualifyLink => ({
   qualifyCategoryId: 'q',
@@ -52,18 +52,44 @@ describe('mainDrawGate', () => {
   });
 });
 
-describe('promoteOutcomeMessage', () => {
-  it('qualify sem resultado final: avisa que ainda não terminou', () => {
-    expect(promoteOutcomeMessage({ decided: false, drift: false })).toBe('O qualify ainda não terminou.');
+describe('promoteOutcomeNotice', () => {
+  const outcome = (o: Partial<{ created: number; removed: number; decided: boolean; drift: boolean }>) => ({
+    created: 0,
+    removed: 0,
+    decided: true,
+    drift: false,
+    ...o,
   });
 
-  it('principal já publicada: manda conferir os classificados', () => {
-    expect(promoteOutcomeMessage({ decided: true, drift: true })).toBe(
-      'A chave principal já foi publicada. Confira os classificados.',
-    );
+  it('qualify sem resultado final: informativo, não erro', () => {
+    expect(promoteOutcomeNotice(outcome({ decided: false }))).toEqual({
+      kind: 'info',
+      message: 'O qualify ainda não terminou.',
+    });
   });
 
-  it('classificou normalmente: sem mensagem', () => {
-    expect(promoteOutcomeMessage({ decided: true, drift: false })).toBeNull();
+  it('principal já publicada: aviso para conferir os classificados', () => {
+    expect(promoteOutcomeNotice(outcome({ drift: true }))).toEqual({
+      kind: 'warning',
+      message: 'A chave principal já foi publicada. Confira os classificados.',
+    });
+  });
+
+  it('levou duplas para a principal: sucesso, no singular e no plural', () => {
+    expect(promoteOutcomeNotice(outcome({ created: 4 }))).toEqual({
+      kind: 'success',
+      message: '4 duplas levadas à chave principal.',
+    });
+    expect(promoteOutcomeNotice(outcome({ created: 1 }))).toEqual({
+      kind: 'success',
+      message: '1 dupla levada à chave principal.',
+    });
+  });
+
+  it('nada a mudar: informativo de que já estão na principal', () => {
+    expect(promoteOutcomeNotice(outcome({}))).toEqual({
+      kind: 'info',
+      message: 'Os classificados já estão na chave principal.',
+    });
   });
 });

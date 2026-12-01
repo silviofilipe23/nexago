@@ -37,7 +37,7 @@ import { ChaveamentoContextService } from './chaveamento-context.service';
 import { OgCompartilharPodioDialogComponent } from '../podio/compartilhar-podio-dialog.component';
 import { matchLabelsByTeam, podiumOf } from '../podio/podio';
 import { promoteQualifiers } from '../data/organizer-ops.service';
-import { promoteOutcomeMessage } from '../eventos/qualify-category-view';
+import { promoteOutcomeNotice, type PromoteNotice } from '../eventos/qualify-category-view';
 import { qualifyLinkOfQualifier } from '../data/qualify-link';
 import { qualifyClassified } from '../data/qualify-plan';
 import { QualifyClassificadosComponent, type QualifyClassifiedTeam } from './qualify-classificados.component';
@@ -393,7 +393,7 @@ export function bracketSetsWonOf(m: TournamentMatch): [number, number] | null {
             [teams]="qv.teams"
             [canPromote]="qv.canPromote"
             [promoting]="promoting()"
-            [error]="promoteError()"
+            [notice]="promoteNotice()"
             (promote)="promote()"
           />
         }
@@ -690,24 +690,24 @@ export class ChaveamentoComponent {
   });
 
   protected readonly promoting = signal(false);
-  protected readonly promoteError = signal<string | null>(null);
+  protected readonly promoteNotice = signal<PromoteNotice | null>(null);
 
   protected async promote(): Promise<void> {
     const tid = this.ctx.selectedTournamentId();
     const cid = this.ctx.selectedCategoryId();
     if (!tid || !cid || this.promoting()) return;
     this.promoting.set(true);
-    this.promoteError.set(null);
+    this.promoteNotice.set(null);
     try {
       const result = await promoteQualifiers({ tournamentId: tid, categoryId: cid });
-      // Qualify sem resultado final ou principal já publicada: nada foi levado, e o organizador
-      // precisa saber por quê (o card mostra no mesmo lugar do erro).
-      this.promoteError.set(promoteOutcomeMessage(result));
+      // Cada desfecho com o seu tom: sucesso, informativo (qualify sem resultado final, nada a
+      // mudar) ou aviso (principal já publicada). Erro fica só para a falha da chamada.
+      this.promoteNotice.set(promoteOutcomeNotice(result));
       // `bracketStatus` do qualify vira `completed` no doc do torneio: o botão some e a
       // principal libera o sorteio.
       await this.ctx.reloadTournaments();
     } catch (e) {
-      this.promoteError.set((e as { message?: string }).message || 'Falha ao classificar.');
+      this.promoteNotice.set({ kind: 'error', message: (e as { message?: string }).message || 'Falha ao classificar.' });
     } finally {
       this.promoting.set(false);
     }

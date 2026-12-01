@@ -36,6 +36,8 @@ export async function notifyBracketPublishedAthletes(params: {
   format: string;
   teamIds: string[];
   teamsPath: (teamId: string) => string;
+  /** Troca o aviso padrão de "chave publicada" (ex.: classificação pelo qualify). */
+  message?: {title: string; body: string; type: string};
 }): Promise<number> {
   const {
     db,
@@ -68,16 +70,18 @@ export async function notifyBracketPublishedAthletes(params: {
     categoryId,
     format,
   );
-  const body =
+  const title = params.message?.title ?? "Chave publicada";
+  const body = params.message?.body ??
     `A chave de ${categoryLabel} foi publicada. Confira como ficou.`;
+  const type = params.message?.type ?? "tournament_bracket_published";
 
   await Promise.all(
     athleteUids.map((userId) =>
       deliverNotificationToUser({
         userId,
-        title: "Chave publicada",
+        title,
         body,
-        type: "tournament_bracket_published",
+        type,
         data: {tournamentId, categoryId, url},
       }).catch((error) => {
         logger.warn("notifyBracketPublishedAthletes: falha ao notificar", {

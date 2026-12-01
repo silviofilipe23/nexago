@@ -1,0 +1,260 @@
+import {describe, it} from "node:test";
+import assert from "node:assert/strict";
+import type {Firestore} from "firebase-admin/firestore";
+import {FakeFirestore, type DocData} from "./fake-firestore.test-helper";
+import {syncQualifyPromotion, type QualifySyncDeps} from "./qualify-promotion";
+
+const PROJECT = "demo";
+const TOURNAMENT = "tour1";
+const BASE = `artifacts/${PROJECT}/public/data`;
+const TEAMS = ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8"];
+
+interface Notified {
+  categoryId: string;
+  teamIds: string[];
+}
+
+function seed(): FakeFirestore {
+  const db = new FakeFirestore();
+  db.seedDoc(`tournaments/${TOURNAMENT}`, {
+    categories: [
+      {id: "q", name: "Qualify", maxTeams: 8},
+      {id: "main", name: "Principal", maxTeams: 12},
+    ],
+    qualify: {q: {mainCategoryId: "main", spots: 4, directSpots: 12}},
+    categoryOps: {
+      q: {
+        bracketStatus: "published",
+        bracketConfig: {spots: 4, sections: 4, rounds: 1, directQualifiers: []},
+      },
+    },
+  });
+
+  TEAMS.forEach((teamId, i) => {
+    db.seedDoc(`${BASE}/teams/${teamId}`, {
+      player1Id: `u${i * 2}`,
+      player2Id: `u${i * 2 + 1}`,
+      pairKey: `u${i * 2}_u${i * 2 + 1}`,
+      categoryId: "q",
+      registrationPaid: true,
+      createdAt: 1000,
+    });
+    db.seedDoc(`${BASE}/inscriptions/i_${teamId}`, {
+      tournamentId: TOURNAMENT,
+      categoryId: "q",
+      teamId,
+      isPaid: true,
+      paidAmount: 80,
+      participantUids: [`u${i * 2}`, `u${i * 2 + 1}`],
+    });
+  });
+
+  for (let i = 0; i < 12; i++) {
+    db.seedDoc(`${BASE}/inscriptions/m${i}`, {
+      tournamentId: TOURNAMENT,
+      categoryId: "main",
+      teamId: `mt${i}`,
+      isPaid: true,
+    });
+  }
+
+  setWinners(db, ["t1", "t3", "t5", "t7"]);
+  return db;
+}
+
+/** Uma rodada de 4 partidas do qualify: t1×t2, t3×t4, t5×t6, t7×t8. */
+function setWinners(db: FakeFirestore, winners: Array<string | null>): void {
+  winners.forEach((winnerId, i) => {
+    db.seedDoc(`${BASE}/matches/qm${i}`, {
+      tournamentId: TOURNAMENT,
+      categoryId: "q",
+      qualify: true,
+      matchType: "knockout",
+      round: 1,
+      teamAId: TEAMS[i * 2],
+      teamBId: TEAMS[i * 2 + 1],
+      status: winnerId ? "Completed" : "Scheduled",
+      winnerId: winnerId ?? "",
+    });
+  });
+}
+
+function docsUnder(db: FakeFirestore, collection: string, prefix: string): Array<[string, DocData]> {
+  const dir = `${BASE}/${collection}/`;
+  return [...db.store.entries()]
+    .filter(([path]) => path.startsWith(`${dir}${prefix}`))
+    .map(([path, data]) => [path.slice(dir.length), data]);
+}
+
+function tournament(db: FakeFirestore): DocData {
+  return db.store.get(`tournaments/${TOURNAMENT}`) ?? {};
+}
+
+function mainMaxTeams(db: FakeFirestore): unknown {
+  const categories = tournament(db).categories as DocData[];
+  return categories[1].maxTeams;
+}
+
+function qualifyOps(db: FakeFirestore): DocData {
+  return (tournament(db).categoryOps as Record<string, DocData>).q;
+}
+
+function deps(notified: Notified[] = []): QualifySyncDeps {
+  return {
+    notifyPromoted: async ({categoryId, teamIds}) => {
+      notified.push({categoryId, teamIds});
+    },
+  };
+}
+
+async function sync(db: FakeFirestore, notified: Notified[] = [], promoteAll = false) {
+  return syncQualifyPromotion(
+    db as unknown as Firestore,
+    PROJECT,
+    TOURNAMENT,
+    "q",
+    {promoteAll, ...deps(notified)},
+  );
+}
+
+describe("syncQualifyPromotion", () => {
+  it("promove os 4 vencedores para a principal e abre 4 vagas", async () => {
+    const db = seed();
+    const notified: Notified[] = [];
+
+    const result = await sync(db, notified);
+
+    assert.deepEqual(result, {created: 4, removed: 0, drift: false, decided: true});
+    const promoted = docsUnder(db, "inscriptions", "qualify_");
+    assert.deepEqual(promoted.map(([id]) => id).sort(),
+      ["qualify_i_t1", "qualify_i_t3", "qualify_i_t5", "qualify_i_t7"]);
+    for (const [id, data] of promoted) {
+      assert.equal(data.isPaid, true);
+      assert.equal(data.paidAmount, 0);
+      assert.equal(data.waitlist, false);
+      assert.equal(data.createdVia, "qualify");
+      assert.equal(data.categoryId, "main");
+      assert.equal(data.tournamentId, TOURNAMENT);
+      const source = id.replace("qualify_", "");
+      assert.deepEqual(data.qualifiedFrom, {
+        categoryId: "q",
+        inscriptionId: source,
+        teamId: source.replace("i_", ""),
+      });
+      assert.equal(data.teamId, `qualify_${source.replace("i_", "")}`);
+    }
+
+    const teams = docsUnder(db, "teams", "qualify_");
+    assert.equal(teams.length, 4);
+    const t1 = db.store.get(`${BASE}/teams/qualify_t1`) ?? {};
+    assert.equal(t1.categoryId, "main");
+    assert.equal(t1.registrationPaid, true);
+    assert.equal(t1.player1Id, "u0");
+    assert.equal(t1.pairKey, "u0_u1");
+    // O doc histórico da dupla (o mais antigo) continua sendo o escolhido em torneios futuros.
+    assert.notEqual(t1.createdAt, 1000);
+
+    assert.equal(mainMaxTeams(db), 16);
+    assert.equal((tournament(db).qualify as Record<string, DocData>).q.promotedCount, 4);
+    assert.equal(qualifyOps(db).bracketStatus, "completed");
+    assert.equal("championTeamId" in qualifyOps(db), false);
+    assert.notEqual(qualifyOps(db).qualifyDrift, true);
+
+    assert.equal(notified.length, 1);
+    assert.equal(notified[0].categoryId, "main");
+    assert.deepEqual([...notified[0].teamIds].sort(),
+      ["qualify_t1", "qualify_t3", "qualify_t5", "qualify_t7"]);
+  });
+
+  it("é idempotente: sincronizar de novo não duplica nem sobe o teto", async () => {
+    const db = seed();
+    await sync(db);
+    const notified: Notified[] = [];
+
+    const result = await sync(db, notified);
+
+    assert.deepEqual(result, {created: 0, removed: 0, drift: false, decided: true});
+    assert.equal(docsUnder(db, "inscriptions", "qualify_").length, 4);
+    assert.equal(docsUnder(db, "teams", "qualify_").length, 4);
+    assert.equal(mainMaxTeams(db), 16);
+    assert.equal(notified.length, 0);
+  });
+
+  it("vencedor trocado: sai a promovida antiga, entra a nova, teto parado", async () => {
+    const db = seed();
+    await sync(db);
+    setWinners(db, ["t1", "t3", "t5", "t8"]);
+
+    const result = await sync(db);
+
+    assert.equal(result.created, 1);
+    assert.equal(result.removed, 1);
+    assert.equal(db.store.has(`${BASE}/inscriptions/qualify_i_t7`), false);
+    assert.equal(db.store.has(`${BASE}/teams/qualify_t7`), false);
+    assert.equal(db.store.has(`${BASE}/inscriptions/qualify_i_t8`), true);
+    assert.equal(db.store.has(`${BASE}/teams/qualify_t8`), true);
+    assert.equal(mainMaxTeams(db), 16);
+    assert.equal((tournament(db).qualify as Record<string, DocData>).q.promotedCount, 4);
+  });
+
+  it("principal publicada e vencedor trocado: não mexe nas inscrições e marca drift", async () => {
+    const db = seed();
+    await sync(db);
+    db.seedDoc(`tournaments/${TOURNAMENT}`, {
+      ...tournament(db),
+      categoryOps: {
+        ...(tournament(db).categoryOps as DocData),
+        main: {bracketStatus: "published"},
+      },
+    });
+    setWinners(db, ["t1", "t3", "t5", "t8"]);
+
+    const result = await sync(db);
+
+    assert.equal(result.drift, true);
+    assert.equal(db.store.has(`${BASE}/inscriptions/qualify_i_t7`), true);
+    assert.equal(db.store.has(`${BASE}/inscriptions/qualify_i_t8`), false);
+    assert.equal(mainMaxTeams(db), 16);
+    assert.equal(qualifyOps(db).qualifyDrift, true);
+    assert.equal(qualifyOps(db).bracketStatus, "completed");
+  });
+
+  it("regerar o qualify (partidas novas, sem resultado) desfaz a promoção", async () => {
+    const db = seed();
+    await sync(db);
+    // O que `runGenerateCategoryBracket` deixa: partidas recriadas sem vencedor e promoteAll false.
+    setWinners(db, [null, null, null, null]);
+
+    const result = await sync(db);
+
+    assert.deepEqual(result, {created: 0, removed: 4, drift: false, decided: false});
+    assert.equal(docsUnder(db, "inscriptions", "qualify_").length, 0);
+    assert.equal(docsUnder(db, "teams", "qualify_").length, 0);
+    assert.equal(mainMaxTeams(db), 12);
+    assert.equal((tournament(db).qualify as Record<string, DocData>).q.promotedCount, 0);
+    assert.equal(qualifyOps(db).bracketStatus, "published");
+  });
+
+  it("promoteAll grava a escolha e promove todas as inscrições pagas", async () => {
+    const db = seed();
+    setWinners(db, [null, null, null, null]);
+
+    const result = await sync(db, [], true);
+
+    assert.equal(result.created, 8);
+    assert.equal((tournament(db).qualify as Record<string, DocData>).q.promoteAll, true);
+    assert.equal(mainMaxTeams(db), 20);
+    assert.equal(qualifyOps(db).bracketStatus, "completed");
+  });
+
+  it("categoria que não é qualify não faz nada", async () => {
+    const db = seed();
+
+    const result = await syncQualifyPromotion(
+      db as unknown as Firestore, PROJECT, TOURNAMENT, "main", deps(),
+    );
+
+    assert.deepEqual(result, {created: 0, removed: 0, drift: false, decided: false});
+    assert.equal(docsUnder(db, "inscriptions", "qualify_").length, 0);
+  });
+});

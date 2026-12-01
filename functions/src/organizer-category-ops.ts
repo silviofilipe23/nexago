@@ -61,6 +61,7 @@ import {expireSpotPassesForCategory} from "./tournament-spot-pass";
 import {QUALIFY_BRACKET_FORMAT, qualifyLinkOfQualifier} from "./qualify-link";
 import {qualifyGenerationBlock} from "./qualify-guards";
 import {buildQualifyKnockoutMatches} from "./qualify-bracket-builder";
+import {syncQualifyPromotion} from "./qualify-promotion";
 import {
   canCancelTournament,
   countPaidRegistrations,
@@ -872,6 +873,8 @@ export async function runGenerateCategoryBracket(
           updatedAt: FieldValue.serverTimestamp(),
         },
       },
+      // Chave do qualify gerada: o "classificar todos" anterior deixa de valer.
+      ...(qualifyLink ? {qualify: {[qualifyLink.qualifyCategoryId]: {promoteAll: false}}} : {}),
       updatedAt: FieldValue.serverTimestamp(),
     },
     {merge: true},
@@ -919,6 +922,18 @@ export async function runGenerateCategoryBracket(
   }
 
   await batch.commit();
+
+  // Regerar apaga e recria as partidas, o que não dispara o trigger de atualização: sem esta
+  // chamada as promovidas da chave antiga ficariam de pé na principal.
+  if (qualifyLink) {
+    try {
+      await syncQualifyPromotion(db, projectId, tournamentId, categoryId);
+    } catch (e) {
+      logger.error("generateCategoryBracket: falha ao sincronizar a promoção do qualify", {
+        tournamentId, categoryId, e,
+      });
+    }
+  }
 
   // Passes de vaga vivos morrem com a publicação da chave. A trava de verdade é calculada a
   // cada uso (`categoryBracketPublished`); isto só deixa a lista do organizador honesta.

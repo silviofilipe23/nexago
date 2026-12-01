@@ -16,6 +16,14 @@ const CONFETTI = Array.from({ length: 26 }, (_, index) => ({
   hot: index % 3 === 0,
 }));
 
+/** Gotas do espumante: saem do gargalo e caem em arco, cada uma para um lado e num tempo. */
+const SPRAY = Array.from({ length: 18 }, (_, index) => ({
+  dx: -90 + ((index * 53) % 180),
+  rise: 70 + ((index * 37) % 90),
+  delay: (index * 97) % 1300,
+  size: 4 + (index % 3) * 2,
+}));
+
 const PUSHES: readonly { readonly title: string; readonly text: string }[] = [
   { title: 'Chaves publicadas', text: 'Seu grupo saiu. Veja contra quem você estreia.' },
   { title: 'Chamada para a quadra', text: 'Seu jogo é o próximo na quadra central.' },
@@ -91,7 +99,26 @@ const PUSHES: readonly { readonly title: string; readonly text: string }[] = [
             ></span>
           }
           <div class="step h-[42%] w-[26%] bg-surface-2"><span class="op-display text-6xl text-text-mute">2</span></div>
-          <div class="step h-[64%] w-[26%] bg-sand [transition-delay:120ms]"><span class="op-display text-8xl text-on-brand">1</span></div>
+          <div class="step relative h-[58%] w-[26%] bg-sand [transition-delay:120ms]">
+            <span class="op-display text-8xl text-on-brand">1</span>
+            <!-- O espumante do pódio: a garrafa em cima do degrau do campeão e o jato. -->
+            <div class="bottle absolute bottom-full left-1/2 w-[34%]">
+              <svg viewBox="0 0 40 110" class="w-full text-sand" fill="currentColor">
+                <path d="M16 0h8v8h-8zM15 10h10v20c0 8 9 12 9 24v50a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6V54c0-12 9-16 9-24z" />
+                <path d="M6 66h28v20H6z" fill="var(--color-brand)" />
+              </svg>
+              @for (drop of spray; track $index) {
+                <span
+                  class="drop"
+                  [style.--dx]="drop.dx + 'px'"
+                  [style.--rise]="drop.rise + 'px'"
+                  [style.width.px]="drop.size"
+                  [style.height.px]="drop.size"
+                  [style.animation-delay.ms]="drop.delay"
+                ></span>
+              }
+            </div>
+          </div>
           <div class="step h-[30%] w-[26%] bg-surface-2 [transition-delay:240ms]"><span class="op-display text-6xl text-text-mute">3</span></div>
         </div>
       }
@@ -180,6 +207,38 @@ const PUSHES: readonly { readonly title: string; readonly text: string }[] = [
       }
     }
 
+    .bottle {
+      transform: translateX(-50%);
+    }
+
+    .drop {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      border-radius: 50%;
+      background: var(--color-sand);
+      opacity: 0;
+    }
+
+    .is-active .drop {
+      animation: spray 1300ms cubic-bezier(0.2, 0.7, 0.4, 1) infinite;
+    }
+
+    @keyframes spray {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, 0) scale(0.6);
+      }
+      55% {
+        opacity: 1;
+        transform: translate(calc(-50% + var(--dx) * 0.7), calc(var(--rise) * -1)) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(calc(-50% + var(--dx)), calc(var(--rise) * -0.35)) scale(0.8);
+      }
+    }
+
     .push {
       opacity: 0;
       transform: translateY(26px) scale(0.96);
@@ -208,4 +267,5 @@ export class OpenAttractionArt {
   protected readonly ringLayers = RING_LAYERS;
   protected readonly confetti = CONFETTI;
   protected readonly pushes = PUSHES;
+  protected readonly spray = SPRAY;
 }

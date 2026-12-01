@@ -92,6 +92,7 @@ export const TICKER: readonly string[] = [
   '128 jogos',
   '4 quadras',
   'Anel de campeão',
+  'Espumante no pódio',
   'Ao vivo no YouTube',
   'Prêmio em dinheiro no Open',
   'Uniforme com nome e número',
@@ -172,8 +173,8 @@ export const ATTRACTIONS: readonly Attraction[] = [
   {
     art: 'podium',
     tag: 'Pódio',
-    title: 'Confetes e medalhas',
-    text: 'Medalhas do primeiro ao terceiro lugar nas quatro categorias, pódio com confetes e fotos para postar no mesmo dia.',
+    title: 'Confetes, medalhas e espumante',
+    text: 'Medalhas do primeiro ao terceiro lugar nas quatro categorias, pódio com confetes e espumante, e fotos para postar no mesmo dia.',
   },
   {
     art: 'app',
@@ -226,7 +227,7 @@ export const SCHEDULE: readonly ScheduleMoment[] = [
   { day: 'Domingo', time: '15h30', title: 'Final Iniciante Masculino', note: 'Quadra central, ao vivo.', final: true },
   { day: 'Domingo', time: '16h30', title: 'Final Open Feminino', note: 'Quadra central, ao vivo.', final: true },
   { day: 'Domingo', time: '17h30', title: 'Final Open Masculino', note: 'Quadra central, ao vivo.', final: true },
-  { day: 'Domingo', time: '18h40', title: 'Pódio', note: 'Anéis, medalhas e confetes.' },
+  { day: 'Domingo', time: '18h40', title: 'Pódio', note: 'Anéis, medalhas, confetes e espumante.' },
 ];
 
 export interface Batch {

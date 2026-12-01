@@ -92,6 +92,16 @@ describe('conteúdo do torneio', () => {
     expect(SCHEDULE.filter((moment) => moment.final).length).toBe(CATEGORIES.length);
   });
 
+  it('leva o espumante ao pódio, na atração e na grade', () => {
+    const podium = ATTRACTIONS.find((attraction) => attraction.art === 'podium');
+    const ceremony = SCHEDULE[SCHEDULE.length - 1];
+
+    expect(podium?.title).toContain('espumante');
+    expect(podium?.text).toContain('espumante');
+    expect(ceremony.title).toBe('Pódio');
+    expect(ceremony.note).toContain('espumante');
+  });
+
   it('não repete arte entre as atrações', () => {
     expect(new Set(ATTRACTIONS.map((attraction) => attraction.art)).size).toBe(ATTRACTIONS.length);
   });

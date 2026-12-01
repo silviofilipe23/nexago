@@ -96,7 +96,7 @@ Landing imersiva do nexaGO Beach Volley Open 2027 (13 e 14/03/2027), em `pages/o
 - **Cenas presas**: usam `position: sticky` + ScrollTrigger só para ler o progresso (sem `pin`), então não dependem da ordem de criação como as cenas da home.
 - **Trilha**: `open-audio.ts` sintetiza a música com Web Audio (não há arquivo). A rolagem define a intensidade; as finais disparam os estalos de faísca. Para trocar por uma faixa gravada, basta manter a mesma interface (`start`, `setMuted`, `setIntensity`, `spark`, `dispose`).
 - **Estilo**: as classes `op-*` compartilhadas ficam no `styles.scss` global (orçamento de 8 kB por folha). Não usar `ring` como nome de classe: é utilitário do Tailwind. Comentário dentro de `styles:`/`template:` não pode ter crase.
-- Fotos reaproveitadas da home (`final`, `match`, `atleta`); as artes das atrações e a regata são desenhadas (CSS/SVG/canvas), a regata com aviso de "arte ilustrativa".
+- Fotos reaproveitadas da home (`final`, `match`, `atleta`); o espumante entra no pódio (atração 05, grade das 18h40 e faixa), por decisão do dono em 01/12/2026, sem marca, quantidade nem quem estoura, que o plano ainda não define; as artes das atrações e a regata são desenhadas (CSS/SVG/canvas), a regata com aviso de "arte ilustrativa".
 
 ## Dados (Firestore)
 - Config em `@nexago/firebase-config` (projeto `volley-track-dev-4596c` — mesmo projeto dev usado pelos outros apps Angular do workspace). Chaves de cliente não são secretas; a segurança vive nas `firestore.rules`.

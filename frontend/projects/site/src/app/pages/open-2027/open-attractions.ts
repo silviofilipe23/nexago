@@ -27,7 +27,7 @@ gsap.registerPlugin(ScrollTrigger);
 
         <div #track class="track flex min-h-0 flex-1 will-change-transform">
           @for (attraction of attractions; track attraction.art; let index = $index) {
-            <article class="panel grid w-screen shrink-0 grid-rows-[minmax(0,1fr)_auto] gap-6 px-5 pb-8 sm:px-8 lg:grid-cols-2 lg:grid-rows-1 lg:items-center lg:gap-16 lg:pb-12">
+            <article class="panel grid w-screen shrink-0 grid-rows-[minmax(0,1fr)_auto] gap-6 px-5 pb-24 sm:px-8 sm:pb-8 lg:grid-cols-2 lg:grid-rows-1 lg:items-center lg:gap-16 lg:pb-12">
               <div class="min-h-0 lg:h-[72%]">
                 <app-open-attraction-art [art]="attraction.art" [active]="reducedMotion || active() === index" />
               </div>
@@ -84,7 +84,8 @@ export class OpenAttractions {
           end: 'bottom bottom',
           scrub: 0.5,
           // Cada painel para centrado: a rolagem encaixa no mais próximo.
-          snap: { snapTo: 1 / last, duration: { min: 0.2, max: 0.5 }, delay: 0.08, ease: 'power2.inOut' },
+          // Sem inércia: encaixa no painel mais próximo de onde a rolagem parou, sem pular painéis.
+          snap: { snapTo: 1 / last, inertia: false, duration: { min: 0.2, max: 0.5 }, delay: 0.08, ease: 'power2.inOut' },
           invalidateOnRefresh: true,
           onUpdate: (self) => this.active.set(Math.round(self.progress * last)),
         };

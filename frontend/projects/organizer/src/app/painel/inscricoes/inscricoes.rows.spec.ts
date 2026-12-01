@@ -85,6 +85,7 @@ function tournament(over: Partial<OrganizerTournament> = {}): OrganizerTournamen
     endAt: null,
     city: null,
     location: null,
+    qualifyLinks: [],
     categories: [category()],
     capacity: null,
     waitlistEnabled: true,

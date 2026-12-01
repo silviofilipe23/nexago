@@ -5,6 +5,7 @@
 import type { TournamentPaymentMode, TournamentVisibility } from './tournament-create.model';
 import type { TournamentCollected } from './tournament-collected';
 import type { KocPhaseSpec } from './koc-phase-plan';
+import type { QualifyLink } from './qualify-link';
 
 /** `encerradas`: inscrições fechadas (`closed`) e o evento ainda não começou — ver `statusFromRaw`. */
 export type OrganizerTournamentStatus = 'inscricoes' | 'encerradas' | 'andamento' | 'concluido' | 'cancelado';
@@ -131,6 +132,8 @@ export interface OrganizerTournament {
   city: string | null;
   location: string | null;
   categories: OrganizerTournamentCategory[];
+  /** Vínculos qualify → principal válidos (`tournaments/{id}.qualify`), ver `qualify-link.ts`. */
+  qualifyLinks: QualifyLink[];
   capacity: number | null;
   /** Categoria lotada joga a inscrição nova na fila em vez de recusá-la. Ausente no doc = `true`
    *  (mesma leitura do servidor: só `waitlistEnabled: false` desliga a fila). */

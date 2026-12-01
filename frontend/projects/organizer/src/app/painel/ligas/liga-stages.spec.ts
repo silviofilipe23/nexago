@@ -21,6 +21,7 @@ describe('liga-stages', () => {
       endAt: null,
       city: null,
       location: null,
+      qualifyLinks: [],
       categories: [],
       capacity: null,
       waitlistEnabled: true,

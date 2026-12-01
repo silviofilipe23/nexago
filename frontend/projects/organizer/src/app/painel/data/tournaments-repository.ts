@@ -24,6 +24,7 @@ import { organizerFirestore } from './firestore';
 import { organizerStorage } from './storage';
 import { collectedFromDoc } from './tournament-collected';
 import { kocClampMaxPerRound, parseKocPhases, type KocPhaseSpec } from './koc-phase-plan';
+import { qualifyLinksFromRaw } from './qualify-link';
 import { roleFromStaffMirror } from './tournament-role';
 import type { TournamentPaymentMode } from './tournament-create.model';
 import type {
@@ -261,6 +262,7 @@ export function tournamentFromDoc(id: string, data: Record<string, unknown>, myR
     city: optionalStr(data['city']),
     location: optionalStr(data['locationName']) ?? optionalStr(data['location']),
     categories,
+    qualifyLinks: qualifyLinksFromRaw(data['qualify'], categories.map((c) => c.id)),
     capacity: numberOf(data['capacity']) ?? (capacityFallback > 0 ? capacityFallback : null),
     // Ausente = fila ligada, exatamente como o servidor lê (`waitlistEnabled !== false`).
     waitlistEnabled: data['waitlistEnabled'] !== false,

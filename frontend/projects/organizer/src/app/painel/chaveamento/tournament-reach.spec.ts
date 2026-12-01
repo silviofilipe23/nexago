@@ -18,6 +18,7 @@ function tournament(id: string, myRole: TournamentRole | null): OrganizerTournam
     endAt: null,
     city: null,
     location: null,
+    qualifyLinks: [],
     categories: [],
     capacity: null,
     waitlistEnabled: true,

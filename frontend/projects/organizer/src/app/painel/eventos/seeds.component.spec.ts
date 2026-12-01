@@ -65,6 +65,7 @@ function tournament(): OrganizerTournament {
     endAt: null,
     city: null,
     location: null,
+    qualifyLinks: [],
     categories: [
       {
         id: 'femB',

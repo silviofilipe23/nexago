@@ -46,6 +46,8 @@ import {
   type CategoryDispute,
   type CategoryGender,
   type TournamentBestOf,
+  QUALIFY_ELIGIBLE_SYSTEMS,
+  qualifyDraftError,
   type TournamentBracketSystem,
   type TournamentCategoryDraft,
   type TournamentCreateDraft,
@@ -78,6 +80,8 @@ import {
   onlinePaymentMethodsForLabel,
   paymentSummaryLabel,
 } from '../../data/tournament-create.model';
+import { dateToInput, datetimeToInput, inputToDate, inputToDatetime } from './datetime-input';
+import { OgQualifyCardComponent } from './qualify-card.component';
 import { OgCardComponent } from '../../ui/card.component';
 import { OgCategoryCardComponent } from '../../ui/category-card.component';
 import { OgFormFieldComponent } from '../../ui/form-field.component';
@@ -128,29 +132,6 @@ const STEP_SUBTITLE: Record<TournamentCreateStep, string> = {
 
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
-function dateToInput(d: Date | null): string {
-  if (!d) return '';
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function inputToDate(v: string): Date | null {
-  if (!v) return null;
-  const [y, m, d] = v.split('-').map(Number);
-  if (!y || !m || !d) return null;
-  return new Date(y, m - 1, d);
-}
-
-function datetimeToInput(d: Date | null): string {
-  if (!d) return '';
-  return `${dateToInput(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-}
-
-function inputToDatetime(v: string): Date | null {
-  if (!v) return null;
-  const date = new Date(v);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
 const CAT_START_DAY = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' });
 const CAT_START_LABEL = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
@@ -172,6 +153,7 @@ function sameDay(a: Date, b: Date): boolean {
     OgWizardShellComponent,
     NxPageLoadingComponent,
     OgCardComponent,
+    OgQualifyCardComponent,
     OgFormFieldComponent,
     OgSelectChipsComponent,
     OgStepperStaticComponent,
@@ -208,7 +190,7 @@ function sameDay(a: Date, b: Date): boolean {
         [title]="title()"
         [subtitle]="subtitle()"
         [ctaLabel]="ctaLabel()"
-        [ctaDisabled]="saving()"
+        [ctaDisabled]="saving() || catQualifyBlocked()"
         [ctaBusy]="saving()"
         busyTitle="Salvando torneio…"
         busyDescription="Enviando os dados do torneio e a arte de capa."
@@ -308,7 +290,7 @@ function sameDay(a: Date, b: Date): boolean {
             </og-card>
             <og-card kicker="Vagas & preço" title="Configuração">
               <div class="og-field-grid">
-                <og-stepper-static label="Vagas" [value]="'' + cat().spots" [suffix]="catUnit()" (bump)="bumpCatSpots($event)" />
+                <og-stepper-static [label]="cat().qualify ? 'Vagas diretas' : 'Vagas'" [value]="'' + cat().spots" [suffix]="catUnit()" (bump)="bumpCatSpots($event)" />
                 <og-form-field label="Preço desta categoria">
                   <div class="og-input og-brl-input">
                     <span class="og-brl-prefix">R$</span>
@@ -344,7 +326,7 @@ function sameDay(a: Date, b: Date): boolean {
                     [title]="bracketLabel[bs]"
                     [desc]="bracketDesc[bs]"
                     [right]="supported.includes(bs) ? '' : 'em breve'"
-                    (click)="patchCat({ bracketSystem: bs })"
+                    (click)="selectBracket(bs)"
                   />
                 }
               </div>
@@ -423,6 +405,14 @@ function sameDay(a: Date, b: Date): boolean {
                 <og-stepper-static label="Limite de inscrições por atleta" [value]="'' + cat().maxRegistrationsPerAthlete" suffix="categorias" (bump)="bumpCat('maxRegistrationsPerAthlete', $event, 1, 5)" />
               </div>
             </og-card>
+            @if (qualifyEligible()) {
+              <og-qualify-card
+                [category]="cat()"
+                [protectedIds]="draft().protectedQualifyCategoryIds"
+                [mainPriceCents]="catEffectivePriceCents()"
+                (qualifyChange)="patchCat({ qualify: $event })"
+              />
+            }
           }
           @case ('premio') {
             <og-card title="Categoria">
@@ -947,6 +937,18 @@ export class CriarTorneioComponent {
   protected readonly catGenderActive = computed(() =>
     this.catIsTeam() && this.cat().genderFree ? 'Livre' : GENDER_LABEL[this.cat().gender],
   );
+  protected readonly qualifyEligible = computed(() => QUALIFY_ELIGIBLE_SYSTEMS.includes(this.cat().bracketSystem));
+  protected readonly catEffectivePriceCents = computed(() =>
+    this.cat().useDefaultPrice ? this.draft().defaultPriceCents : this.cat().priceCents,
+  );
+  /** Salvar a categoria fica bloqueado enquanto o qualify dela tem problema. */
+  protected readonly catQualifyBlocked = computed(
+    () => this.subView() === 'categoria' && qualifyDraftError(this.cat()) !== null,
+  );
+  protected selectBracket(bs: TournamentBracketSystem): void {
+    this.patchCat(QUALIFY_ELIGIBLE_SYSTEMS.includes(bs) ? { bracketSystem: bs } : { bracketSystem: bs, qualify: null });
+  }
+
   protected readonly catPricePerAthlete = computed(() => {
     const c = this.cat();
     const cents = c.useDefaultPrice ? this.draft().defaultPriceCents : c.priceCents;
@@ -1482,6 +1484,7 @@ export class CriarTorneioComponent {
   protected onCta(): void {
     this.feedback.set(null);
     if (this.subView() === 'categoria') {
+      if (this.catQualifyBlocked()) return;
       const startError = this.catStartError();
       if (startError) {
         this.feedback.set({ ok: false, message: startError });

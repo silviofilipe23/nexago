@@ -1,0 +1,118 @@
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { formatCentsInputValue, parseBRLInputToCents } from '../../data/tournament-collected';
+import { qualifyDraftError, type CategoryQualifyDraft, type TournamentCategoryDraft } from '../../data/tournament-create.model';
+import { OgCardComponent } from '../../ui/card.component';
+import { OgFormFieldComponent } from '../../ui/form-field.component';
+import { OgStepperStaticComponent } from '../../ui/stepper-static.component';
+import { OgToggleRowComponent } from '../../ui/toggle-row.component';
+import { datetimeToInput, inputToDatetime } from './datetime-input';
+
+const DEFAULT_QUALIFY_SPOTS = 4;
+const DEFAULT_QUALIFY_CAPACITY = 16;
+const SPOTS_RANGE = [1, 32] as const;
+const CAPACITY_RANGE = [2, 128] as const;
+
+/** Card "Qualify" do construtor de categoria: liga/desliga a pré-etapa e edita suas vagas,
+ *  limite, taxa e início. Só apresenta — quem guarda o rascunho é o wizard (`qualifyChange`). */
+@Component({
+  selector: 'og-qualify-card',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [OgCardComponent, OgFormFieldComponent, OgStepperStaticComponent, OgToggleRowComponent],
+  template: `
+    <og-card title="Qualify">
+      <p class="og-wizard-hint" style="margin-top:0">Pré-etapa que disputa vagas na chave principal</p>
+      <og-toggle-row
+        title="Esta categoria tem qualify"
+        [desc]="toggleLocked() ? 'O qualify já tem inscritos.' : ''"
+        [on]="!!qualify()"
+        [disabled]="toggleLocked()"
+        (toggled)="onToggle($event)"
+      />
+      @if (qualify(); as q) {
+        <div class="og-field-grid" style="margin-top:14px">
+          <og-stepper-static label="Vagas via qualify" [value]="'' + q.spots" [disabled]="q.locked" (bump)="bumpSpots(q, $event)" />
+          <og-stepper-static label="Limite de inscritos no qualify" [value]="'' + q.capacity" [disabled]="q.locked" (bump)="bumpCapacity(q, $event)" />
+        </div>
+        @if (q.locked) {
+          <p class="og-wizard-hint">A chave do qualify já foi publicada.</p>
+        }
+        <div class="og-field-grid" style="margin-top:14px">
+          <og-form-field label="Taxa do qualify">
+            <div class="og-input og-brl-input">
+              <span class="og-brl-prefix">R$</span>
+              <input type="text" inputmode="decimal" placeholder="0,00" [value]="priceText()" (input)="onPriceInput($any($event.target).value)" />
+            </div>
+          </og-form-field>
+          <og-form-field label="Início do qualify">
+            <input class="og-input-el" type="datetime-local" [value]="startsAtValue()" (input)="patch({ startsAt: toDate($any($event.target).value) })" />
+          </og-form-field>
+        </div>
+        <p class="og-wizard-hint">Chave principal com até {{ category().spots + q.spots }} equipes</p>
+        @if (error(); as msg) {
+          <p class="og-wizard-error" role="alert">{{ msg }}</p>
+        }
+      }
+    </og-card>
+  `,
+})
+export class OgQualifyCardComponent {
+  readonly category = input.required<TournamentCategoryDraft>();
+  /** Taxa efetiva da categoria principal — padrão da taxa do qualify ao ligar. */
+  readonly mainPriceCents = input(0);
+  /** Ids de qualify que não podem sair do torneio (já têm inscritos/chave publicada). */
+  readonly protectedIds = input<readonly string[]>([]);
+  readonly qualifyChange = output<CategoryQualifyDraft | null>();
+
+  protected readonly qualify = computed(() => this.category().qualify);
+  protected readonly toggleLocked = computed(() => {
+    const q = this.qualify();
+    return !!q && this.protectedIds().includes(q.categoryId);
+  });
+  protected readonly error = computed(() => qualifyDraftError(this.category()));
+  protected readonly startsAtValue = computed(() => datetimeToInput(this.qualify()?.startsAt ?? null));
+
+  /** Texto digitado na taxa; `null` = mostra o valor gravado. */
+  private readonly typedPrice = signal<string | null>(null);
+  protected readonly priceText = computed(() => this.typedPrice() ?? formatCentsInputValue(this.qualify()?.priceCents ?? 0));
+
+  protected readonly toDate = inputToDatetime;
+
+  protected onToggle(on: boolean): void {
+    if (!on) {
+      this.typedPrice.set(null);
+      this.qualifyChange.emit(null);
+      return;
+    }
+    this.qualifyChange.emit({
+      categoryId: `${Date.now()}`,
+      spots: DEFAULT_QUALIFY_SPOTS,
+      capacity: DEFAULT_QUALIFY_CAPACITY,
+      priceCents: this.mainPriceCents(),
+      startsAt: null,
+      promotedCount: 0,
+      locked: false,
+    });
+  }
+
+  protected bumpSpots(q: CategoryQualifyDraft, delta: number): void {
+    this.patch({ spots: clamp(q.spots + delta, SPOTS_RANGE) });
+  }
+
+  protected bumpCapacity(q: CategoryQualifyDraft, delta: number): void {
+    this.patch({ capacity: clamp(q.capacity + delta, CAPACITY_RANGE) });
+  }
+
+  protected onPriceInput(value: string): void {
+    this.typedPrice.set(value);
+    this.patch({ priceCents: parseBRLInputToCents(value) });
+  }
+
+  protected patch(partial: Partial<CategoryQualifyDraft>): void {
+    const q = this.qualify();
+    if (q) this.qualifyChange.emit({ ...q, ...partial });
+  }
+}
+
+function clamp(value: number, [min, max]: readonly [number, number]): number {
+  return Math.min(Math.max(value, min), max);
+}

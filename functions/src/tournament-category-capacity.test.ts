@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   findCategoryIndex,
   planCategoryCapacityExpansion,
+  planCategoryCapacityShift,
   planCategoryCapacityShrink,
   resolveCategoryCapacity,
 } from "./tournament-category-capacity";
@@ -219,5 +220,81 @@ describe("planCategoryCapacityShrink", () => {
     assert.equal(down?.to, 16);
     assert.equal(down?.categories[0].maxTeams, 16);
     assert.equal(down?.categories[0].spotsTotal, 16);
+  });
+});
+
+describe("planCategoryCapacityShift", () => {
+  it("sobe o teto pela diferença em todos os campos declarados", () => {
+    const categories = [{id: "cat-a", maxTeams: 12, spotsTotal: 12, spots: 12}];
+    const plan = planCategoryCapacityShift({
+      categories,
+      categoryKey: "cat-a",
+      delta: 4,
+      occupied: 10,
+    });
+    assert.equal(plan?.from, 12);
+    assert.equal(plan?.to, 16);
+    assert.equal(plan?.index, 0);
+    assert.equal(plan?.categories[0].maxTeams, 16);
+    assert.equal(plan?.categories[0].spotsTotal, 16);
+    assert.equal(plan?.categories[0].spots, 16);
+  });
+
+  it("nunca desce abaixo de quem está dentro", () => {
+    assert.equal(
+      planCategoryCapacityShift({
+        categories: [{id: "cat-a", maxTeams: 16}],
+        categoryKey: "cat-a",
+        delta: -1,
+        occupied: 16,
+      }),
+      null,
+    );
+  });
+
+  it("desce uma vaga quando há folga", () => {
+    const plan = planCategoryCapacityShift({
+      categories: [{id: "cat-a", maxTeams: 16}],
+      categoryKey: "cat-a",
+      delta: -1,
+      occupied: 14,
+    });
+    assert.equal(plan?.to, 15);
+  });
+
+  it("sem mudança, sem teto ou sem categoria devolve null", () => {
+    assert.equal(
+      planCategoryCapacityShift({
+        categories: [{id: "cat-a", maxTeams: 16}],
+        categoryKey: "cat-a",
+        delta: 0,
+        occupied: 10,
+      }),
+      null,
+    );
+    assert.equal(
+      planCategoryCapacityShift({
+        categories: [{id: "cat-a"}],
+        categoryKey: "cat-a",
+        delta: 2,
+        occupied: 0,
+      }),
+      null,
+    );
+    assert.equal(
+      planCategoryCapacityShift({
+        categories: [{id: "cat-a", maxTeams: 8}],
+        categoryKey: "cat-z",
+        delta: 2,
+        occupied: 0,
+      }),
+      null,
+    );
+  });
+
+  it("não mexe no array original", () => {
+    const categories = [{id: "cat-a", maxTeams: 12}];
+    planCategoryCapacityShift({categories, categoryKey: "cat-a", delta: 4, occupied: 10});
+    assert.equal(categories[0].maxTeams, 12);
   });
 });

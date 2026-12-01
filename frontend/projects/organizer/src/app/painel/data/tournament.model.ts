@@ -39,6 +39,9 @@ export interface OrganizerTournamentCategory {
   /** Classificados por grupo gravados ao gerar a chave/sorteio
    *  (`categoryOps[cat].bracketConfig.qualifiersPerGroup`); ausente = chave sem esse valor. */
   bracketQualifiersPerGroup?: number | null;
+  /** `categoryOps[cat].bracketStatus` (published/completed/…); ausente = sem chave. Só o qualify
+   *  precisa dele: o sorteio da principal espera esse status chegar a `completed`. */
+  bracketStatus?: string | null;
   /** Config da King of the Court gravada na categoria. É o que a geração da
    *  chave lê — e é comparando com o SNAPSHOT que ficou na rodada gerada que a
    *  tela sabe dizer se a chave publicada ainda corresponde à configuração. */

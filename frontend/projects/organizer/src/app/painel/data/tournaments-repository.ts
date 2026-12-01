@@ -220,6 +220,14 @@ function bracketQualifiersPerGroupOf(categoryOps: unknown, categoryId: string): 
   return numberOf((config as Record<string, unknown>)['qualifiersPerGroup']);
 }
 
+/** `categoryOps[cat].bracketStatus` cru; null = categoria sem chave publicada. */
+function bracketStatusOf(categoryOps: unknown, categoryId: string): string | null {
+  if (!categoryOps || typeof categoryOps !== 'object') return null;
+  const entry = (categoryOps as Record<string, unknown>)[categoryId];
+  if (!entry || typeof entry !== 'object') return null;
+  return optionalStr((entry as Record<string, unknown>)['bracketStatus']);
+}
+
 /** Classificados por grupo de fato, na mesma ordem do servidor ao gerar a chave
  *  (`organizer-category-ops.ts`) e do app (`tournament_document_mapper.dart`):
  *  bracketConfig → categoria → 2 (o default já vem de `categoryFromRaw`). */
@@ -234,7 +242,7 @@ export function tournamentFromDoc(id: string, data: Record<string, unknown>, myR
     ? data['categories']
         .map(categoryFromRaw)
         .filter((c): c is OrganizerTournamentCategory => c != null)
-        .map((c) => ({ ...c, bracketQualifiersPerGroup: bracketQualifiersPerGroupOf(data['categoryOps'], c.id) }))
+        .map((c) => ({ ...c, bracketQualifiersPerGroup: bracketQualifiersPerGroupOf(data['categoryOps'], c.id), bracketStatus: bracketStatusOf(data['categoryOps'], c.id) }))
     : [];
   const capacityFallback = categories.reduce((sum, c) => sum + (c.maxTeams ?? 0), 0);
   const statusRaw = optionalStr(data['listingStatus']) ?? optionalStr(data['status']) ?? '';

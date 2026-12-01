@@ -44,6 +44,15 @@ describe('qualifyLinksFromRaw', () => {
     expect(links.map((l) => l.qualifyCategoryId)).toEqual(['m']);
   });
 
+  it('dois vínculos na mesma principal: fica o de menor chave (mesma regra do servidor)', () => {
+    const ids = ['m', 'q_b', 'q_a'];
+    const links = qualifyLinksFromRaw(
+      { q_b: { mainCategoryId: 'm', spots: 2 }, q_a: { mainCategoryId: 'm', spots: 3 } },
+      ids,
+    );
+    expect(links.map((l) => l.qualifyCategoryId)).toEqual(['q_a']);
+  });
+
   it('raw que não é objeto devolve vazio', () => {
     expect(qualifyLinksFromRaw(undefined, IDS)).toEqual([]);
     expect(qualifyLinksFromRaw(['q'], IDS)).toEqual([]);

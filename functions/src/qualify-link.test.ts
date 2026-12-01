@@ -89,6 +89,25 @@ describe("qualifyLinksOf", () => {
   });
 });
 
+describe("qualifyLinksOf · uma principal, um qualify", () => {
+  const three = [
+    {id: "main", categoryName: "Masculino B"},
+    {id: "q_b", categoryName: "Qualify B"},
+    {id: "q_a", categoryName: "Qualify A"},
+  ];
+
+  it("dois vínculos na mesma principal: fica o de menor chave, em qualquer ordem do mapa", () => {
+    const t = tournament({
+      q_b: {mainCategoryId: "main", spots: 2},
+      q_a: {mainCategoryId: "main", spots: 3},
+    }, three);
+
+    assert.deepEqual(qualifyLinksOf(t).map((l) => l.qualifyCategoryId), ["q_a"]);
+    assert.equal(qualifyLinkOfMain(t, "main")?.qualifyCategoryId, "q_a");
+    assert.equal(isQualifyCategory(t, "q_b"), false);
+  });
+});
+
 describe("isQualifyCategory", () => {
   const t = tournament({qual: {mainCategoryId: "main", spots: 4, directSpots: 12}});
 

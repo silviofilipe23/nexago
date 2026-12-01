@@ -112,6 +112,24 @@ describe('qualify · ida e volta pelo wizard', () => {
     expect(category.qualify!.locked).toBeFalse();
   });
 
+  it('dois qualifies na mesma principal: dobra o de menor chave, o outro vira categoria comum', () => {
+    const stored = asStored(save(draftWith([mainCategory()])));
+    const extra = { ...categoriesOf(stored).find((c) => c['id'] === 'q-1')!, id: 'q-0', name: 'Outro qualify' };
+    const doc = {
+      ...stored,
+      categories: [...categoriesOf(stored), extra],
+      qualify: {
+        'q-1': { mainCategoryId: 'main-1', spots: 4, directSpots: 12 },
+        'q-0': { mainCategoryId: 'main-1', spots: 2, directSpots: 12 },
+      },
+    };
+    const { draft } = tournamentDraftFromFirestore(doc, 't-1');
+    const main = draft.categories.find((c) => c.id === 'main-1')!;
+    expect(main.qualify!.categoryId).toBe('q-0');
+    expect(main.qualify!.spots).toBe(2);
+    expect(draft.categories.map((c) => c.id)).toEqual(['main-1', 'q-1']);
+  });
+
   it('doc com promovidas: vagas diretas = `maxTeams` − promovidas, e regravar não muda `maxTeams`', () => {
     const stored = asStored(save(draftWith([mainCategory()])));
     const categories = categoriesOf(stored).map((c) => (c['id'] === 'main-1' ? { ...c, maxTeams: 16 } : c));

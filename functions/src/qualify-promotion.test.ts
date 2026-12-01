@@ -342,6 +342,31 @@ describe("syncQualifyPromotion", () => {
     assert.equal((tournament(db).qualify as Record<string, DocData>).q.promotedCount, 3);
   });
 
+  it("não mexe em promovida que veio de outro qualify da mesma principal", async () => {
+    const db = seed();
+    db.seedDoc(`tournaments/${TOURNAMENT}`, {
+      ...tournament(db),
+      categories: [
+        ...(tournament(db).categories as DocData[]),
+        {id: "q2", name: "Qualify 2", maxTeams: 4},
+      ],
+    });
+    db.seedDoc(`${BASE}/inscriptions/qualify_other`, {
+      tournamentId: TOURNAMENT,
+      categoryId: "main",
+      teamId: "qualify_other",
+      isPaid: true,
+      createdVia: "qualify",
+      qualifiedFrom: {categoryId: "q2", inscriptionId: "other", teamId: "tx"},
+    });
+
+    const result = await sync(db);
+
+    assert.equal(result.removed, 0);
+    assert.equal(db.store.has(`${BASE}/inscriptions/qualify_other`), true);
+    assert.equal((tournament(db).qualify as Record<string, DocData>).q.promotedCount, 4);
+  });
+
   it("categoria que não é qualify não faz nada", async () => {
     const db = seed();
 

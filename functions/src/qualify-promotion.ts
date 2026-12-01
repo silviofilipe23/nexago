@@ -129,6 +129,13 @@ interface SyncState {
   plan: QualifyPromotionPlan;
 }
 
+/** Promovida por ESTE qualify: outro qualify (vínculo antigo) da mesma principal não é dela. */
+function isPromotedBy(inscription: Data, categories: unknown[], qualifyIndex: number): boolean {
+  if (inscription.createdVia !== PROMOTED_CREATED_VIA) return false;
+  const from = (inscription.qualifiedFrom ?? {}) as Data;
+  return findCategoryIndex(categories, trimmed(from.categoryId)) === qualifyIndex;
+}
+
 /** Lê tudo e planeja. Só leituras: nada grava antes daqui terminar. */
 async function readSyncState(
   tx: Transaction,
@@ -172,7 +179,7 @@ async function readSyncState(
     if (index === qualifyIndex) qualifyInscriptions.set(doc.id, data);
     if (index !== mainIndex) continue;
     if (data.waitlist !== true) mainOccupied++;
-    if (data.createdVia === PROMOTED_CREATED_VIA) promoted.set(doc.id, data);
+    if (isPromotedBy(data, categories, qualifyIndex)) promoted.set(doc.id, data);
   }
 
   const opsKey = qualifyOpsKey(tournament, link, qualifyId);

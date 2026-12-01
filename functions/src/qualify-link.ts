@@ -69,7 +69,18 @@ function resolveLinks(tournament: Record<string, unknown>): ResolvedLink[] {
 
   // Uma principal não pode ser, ela mesma, um qualify (sem cadeia).
   const qualifierIndexes = new Set(candidates.map((c) => c.qualifyIndex));
-  return candidates.filter((c) => !qualifierIndexes.has(c.mainIndex));
+  const unchained = candidates.filter((c) => !qualifierIndexes.has(c.mainIndex));
+
+  // Uma principal tem no máximo um qualify: vence a menor chave, não a ordem do mapa
+  // (o portal aplica a mesma regra em `qualifyLinksFromRaw`).
+  const byMain = new Map<number, ResolvedLink>();
+  for (const c of unchained) {
+    const current = byMain.get(c.mainIndex);
+    if (!current || c.link.qualifyCategoryId < current.link.qualifyCategoryId) {
+      byMain.set(c.mainIndex, c);
+    }
+  }
+  return unchained.filter((c) => byMain.get(c.mainIndex) === c);
 }
 
 export function qualifyLinksOf(tournament: Record<string, unknown>): QualifyLink[] {

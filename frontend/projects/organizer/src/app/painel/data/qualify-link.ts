@@ -21,7 +21,8 @@ function toInt(value: unknown): number {
 /**
  * Vínculos válidos do mapa `qualify`, mesmas regras de `functions/src/qualify-link.ts`: órfão
  * (categoria fora de `categories[]`), `spots < 1`, qualify = principal e principal que é ela
- * mesma um qualify ficam de fora. Casamento só por id canônico (`categoryIds`).
+ * mesma um qualify ficam de fora; dois na mesma principal, fica o de menor chave. Casamento só
+ * por id canônico (`categoryIds`).
  */
 export function qualifyLinksFromRaw(raw: unknown, categoryIds: readonly string[]): QualifyLink[] {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
@@ -48,7 +49,16 @@ export function qualifyLinksFromRaw(raw: unknown, categoryIds: readonly string[]
 
   // Uma principal não pode ser, ela mesma, um qualify (sem cadeia).
   const qualifierIds = new Set(candidates.map((c) => c.qualifyCategoryId));
-  return candidates.filter((c) => !qualifierIds.has(c.mainCategoryId));
+  const unchained = candidates.filter((c) => !qualifierIds.has(c.mainCategoryId));
+
+  // Uma principal tem no máximo um qualify: vence a menor chave, não a ordem do mapa
+  // (mesma regra do servidor).
+  const byMain = new Map<string, QualifyLink>();
+  for (const c of unchained) {
+    const current = byMain.get(c.mainCategoryId);
+    if (!current || c.qualifyCategoryId < current.qualifyCategoryId) byMain.set(c.mainCategoryId, c);
+  }
+  return unchained.filter((c) => byMain.get(c.mainCategoryId) === c);
 }
 
 export function qualifyLinkOfQualifier(

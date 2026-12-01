@@ -464,10 +464,10 @@ function categoriesFromDoc(data: Record<string, unknown>): { categories: Tournam
         .filter((c): c is TournamentCategoryDraft => c != null)
     : [];
 
-  const linkByMain = new Map<string, QualifyLink>();
-  for (const link of qualifyLinksFromRaw(data['qualify'], all.map((c) => c.id))) {
-    if (!linkByMain.has(link.mainCategoryId)) linkByMain.set(link.mainCategoryId, link);
-  }
+  // `qualifyLinksFromRaw` já deixa um vínculo por principal (o mesmo que o servidor escolhe).
+  const linkByMain = new Map<string, QualifyLink>(
+    qualifyLinksFromRaw(data['qualify'], all.map((c) => c.id)).map((link) => [link.mainCategoryId, link]),
+  );
   const qualifyIds = [...linkByMain.values()].map((l) => l.qualifyCategoryId);
   const byId = new Map(all.map((c) => [c.id, c]));
 

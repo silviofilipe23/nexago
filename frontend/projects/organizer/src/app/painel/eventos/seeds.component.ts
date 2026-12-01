@@ -520,7 +520,11 @@ function sameOrder<T>(a: readonly T[], b: readonly T[]): boolean {
       </div>
     }
     @if (publishing()) {
-      <app-nx-processing-overlay title="Sorteando a chave…" description="Distribuindo as cabeças de chave e sorteando as demais duplas nos grupos." />
+      @if (promoteAllMode()) {
+        <app-nx-processing-overlay title="Classificando…" description="Levando as duplas para a chave principal." />
+      } @else {
+        <app-nx-processing-overlay title="Sorteando a chave…" description="Distribuindo as cabeças de chave e sorteando as demais duplas nos grupos." />
+      }
     }
 
     @if (regenPending()) {
@@ -1657,16 +1661,23 @@ export class SeedsComponent {
     void (this.promoteAllMode() ? this.promoteAll() : this.publish());
   }
 
+  /** Callable da promoção. Campo, e não o import direto, para o spec trocar sem Firebase. */
+  private readonly promoteQualifiersCall: typeof promoteQualifiers = promoteQualifiers;
+
   /** Qualify com vaga para todos: não há chave, todos os inscritos vão para a principal. */
   protected async promoteAll(): Promise<void> {
     const cat = this.category();
-    const tid = this.id();
+    // O torneio carregado nesta tela (o mesmo de `id()` depois do `load`).
+    const tid = this.tournament()?.id;
     if (!cat || !tid || this.publishing()) return;
     this.publishing.set(true);
     this.feedback.set(null);
     try {
-      const result = await promoteQualifiers({ tournamentId: tid, categoryId: cat.id, promoteAll: true });
+      const result = await this.promoteQualifiersCall({ tournamentId: tid, categoryId: cat.id, promoteAll: true });
       this.feedback.set({ ok: true, message: `Todos classificados — ${result.created} duplas levadas à chave principal.` });
+      // O `bracketStatus` do qualify vira `completed` no doc: sem recarregar, as telas da
+      // principal seguiam em "Aguardando…" até um refresh manual (mesmo do `promote()` da chave).
+      await this.ctx.reloadTournaments();
     } catch (e) {
       const err = e as { message?: string };
       this.feedback.set({ ok: false, message: err.message || 'Falha ao classificar os inscritos.' });

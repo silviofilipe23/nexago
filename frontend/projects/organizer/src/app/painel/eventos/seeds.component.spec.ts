@@ -6,6 +6,7 @@ import { EMPTY_TOURNAMENT_COLLECTED } from '../data/tournament-collected';
 import { kocPhaseLabelAt, type KocPhaseSpec } from '../data/koc-phase-plan';
 import type { OrganizerTournament } from '../data/tournament.model';
 import { PersonPhotoService } from '../ui/person-photo.service';
+import { ChaveamentoContextService } from '../chaveamento/chaveamento-context.service';
 import { SeedsComponent, bracketFormatFromSaved } from './seeds.component';
 
 function participant(over: Partial<InscriptionParticipant> = {}): InscriptionParticipant {
@@ -820,5 +821,76 @@ describe('SeedsComponent — qualify', () => {
 
     expect(el.querySelector('[data-testid="qualify-pending"]')).toBeNull();
     expect(headerButton(el).disabled).toBeFalse();
+  });
+});
+
+describe('SeedsComponent — classificar todos do qualify', () => {
+  let fixture: ComponentFixture<SeedsComponent>;
+  let reloadTournaments: jasmine.Spy;
+
+  interface PromoteInternals extends Internals {
+    publishing: WritableSignal<boolean>;
+    promoteQualifiersCall: jasmine.Spy;
+    promoteAll(): Promise<void>;
+  }
+
+  async function mount(): Promise<PromoteInternals> {
+    reloadTournaments = jasmine.createSpy('reloadTournaments').and.resolveTo();
+    await TestBed.configureTestingModule({
+      imports: [SeedsComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([]),
+        { provide: ChaveamentoContextService, useValue: { reloadTournaments } },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(SeedsComponent);
+    fixture.componentRef.setInput('catId', 'femB');
+    await fixture.whenStable();
+    const internals = fixture.componentInstance as unknown as PromoteInternals;
+    const base = tournament();
+    internals.tournament.set({
+      ...base,
+      categories: [base.categories[0]!, { ...base.categories[0]!, id: 'main', name: 'Feminino A' }],
+      qualifyLinks: [{ qualifyCategoryId: 'femB', mainCategoryId: 'main', spots: 4, directSpots: 0, promotedCount: 0 }],
+    });
+    internals.eligible.set(
+      Array.from({ length: 3 }, (_, i) => inscription({ id: `i${i + 1}`, teamId: `team-${i + 1}` })),
+    );
+    internals.loading.set(false);
+    await fixture.whenStable();
+    return internals;
+  }
+
+  it('depois de classificar todos, recarrega o torneio do contexto', async () => {
+    const internals = await mount();
+    internals.promoteQualifiersCall = jasmine
+      .createSpy('promoteQualifiers')
+      .and.resolveTo({ created: 3, removed: 0, drift: false, decided: true });
+
+    await internals.promoteAll();
+
+    expect(internals.promoteQualifiersCall).toHaveBeenCalledWith({ tournamentId: 't1', categoryId: 'femB', promoteAll: true });
+    expect(reloadTournaments).toHaveBeenCalledTimes(1);
+  });
+
+  it('falha ao classificar: não recarrega', async () => {
+    const internals = await mount();
+    internals.promoteQualifiersCall = jasmine.createSpy('promoteQualifiers').and.rejectWith(new Error('boom'));
+
+    await internals.promoteAll();
+
+    expect(reloadTournaments).not.toHaveBeenCalled();
+  });
+
+  it('o aviso de processamento fala em classificar, não em sortear', async () => {
+    const internals = await mount();
+    internals.publishing.set(true);
+    await fixture.whenStable();
+
+    const overlay = (fixture.nativeElement as HTMLElement).querySelector('app-nx-processing-overlay');
+    expect(overlay?.textContent).toContain('Classificando…');
+    expect(overlay?.textContent).toContain('Levando as duplas para a chave principal.');
+    expect(overlay?.textContent).not.toContain('Sorteando a chave…');
   });
 });

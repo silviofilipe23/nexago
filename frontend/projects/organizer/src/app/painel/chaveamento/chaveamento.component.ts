@@ -35,7 +35,11 @@ import {
 } from './bracket-tree';
 import { ChaveamentoContextService } from './chaveamento-context.service';
 import { OgCompartilharPodioDialogComponent } from '../podio/compartilhar-podio-dialog.component';
-import { podiumOf } from '../podio/podio';
+import { matchLabelsByTeam, podiumOf } from '../podio/podio';
+import { promoteQualifiers } from '../data/organizer-ops.service';
+import { qualifyLinkOfQualifier } from '../data/qualify-link';
+import { qualifyClassified } from '../data/qualify-plan';
+import { QualifyClassificadosComponent, type QualifyClassifiedTeam } from './qualify-classificados.component';
 import {
   BRACKET_ZOOM_DEFAULT,
   BRACKET_ZOOM_MAX,
@@ -114,6 +118,7 @@ export function bracketSetsWonOf(m: TournamentMatch): [number, number] | null {
     OgAvatarComponent,
     OgPillComponent,
     OgCompartilharPodioDialogComponent,
+    QualifyClassificadosComponent,
   ],
   template: `
     <og-page-header [title]="headerTitle()" [subtitle]="headerSubtitle()">
@@ -281,6 +286,13 @@ export function bracketSetsWonOf(m: TournamentMatch): [number, number] | null {
         </div>
       }
 
+      @if (qualifyView()?.drift) {
+        <div class="og-card og-koc-drift" role="status" data-warning="qualify-drift">
+          <og-icon name="alert" [size]="16" />
+          <div><strong>Um resultado do qualify mudou depois do sorteio da chave principal. Confira os classificados.</strong></div>
+        </div>
+      }
+
       @if (kocDrift(); as drift) {
         <!-- Mexer no wizard NÃO refaz chave publicada, e o caminho de gerar
              some assim que a categoria tem jogos. Sem este aviso o organizador
@@ -308,6 +320,7 @@ export function bracketSetsWonOf(m: TournamentMatch): [number, number] | null {
       } @else if (knockoutMatches().length === 0) {
         <div class="og-card" style="color:var(--nx-text-dim);font-family:var(--nx-font-ui);font-size:13px">Chave ainda não gerada pra esta categoria.</div>
       } @else if (treeLayout(); as tree) {
+        <div class="og-bracket-with-side">
         <!-- Espaço reservado = canvas × zoom: o transform scale não ocupa layout, então
              sem este wrapper o scroll cortaria o conteúdo ampliado. -->
         <div
@@ -374,6 +387,16 @@ export function bracketSetsWonOf(m: TournamentMatch): [number, number] | null {
             }
           </div>
         </div>
+        @if (qualifyView(); as qv) {
+          <og-qualify-classificados
+            [teams]="qv.teams"
+            [canPromote]="qv.canPromote"
+            [promoting]="promoting()"
+            [error]="promoteError()"
+            (promote)="promote()"
+          />
+        }
+        </div>
       }
     </div>
   `,
@@ -383,6 +406,11 @@ export function bracketSetsWonOf(m: TournamentMatch): [number, number] | null {
        arrasto mesmo. O que precisa de cuidado é o encadeamento: sem
        \`overscroll-behavior\`, chegar na borda da chave passa o arrasto adiante e o
        iOS rola a página (ou dispara o "voltar" do gesto de borda) no meio do pan. */
+    .og-bracket-with-side {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+    }
     .og-bracket-scroll {
       overflow: auto;
       overscroll-behavior: contain;
@@ -524,7 +552,8 @@ export class ChaveamentoComponent {
   constructor() {
     effect(() => {
       const matches = this.knockoutMatches();
-      void this.hydrateFaces(matches);
+      // Quem passou direto no qualify não está em partida nenhuma — o nome vem dos rostos.
+      void this.hydrateFaces(matches, this.qualifyCategory()?.qualifyDirectQualifiers ?? []);
     });
     // Trocar de categoria (ou de torneio) não deve herdar o zoom da chave anterior —
     // a árvore muda de tamanho e o usuário espera partir de 100%.
@@ -574,11 +603,11 @@ export class ChaveamentoComponent {
     return names.length > 0 ? names.join(' / ') : 'Dupla';
   }
 
-  private async hydrateFaces(matches: TournamentMatch[]): Promise<void> {
+  private async hydrateFaces(matches: TournamentMatch[], extraTeamIds: readonly string[] = []): Promise<void> {
     const ids = [
       // O elenco entra aqui porque a rodada KOTC grava os dois lados VAZIOS:
       // colher só `teamAId`/`teamBId` deixaria a chave inteira sem nomes.
-      ...new Set(matches.flatMap((m) => [m.teamAId, m.teamBId, ...(m.koc?.teamIds ?? [])])),
+      ...new Set([...matches.flatMap((m) => [m.teamAId, m.teamBId, ...(m.koc?.teamIds ?? [])]), ...extraTeamIds]),
     ].filter((id) => id.length > 0 && !this.hydratedTeamIds.has(id));
     if (ids.length === 0) return;
 
@@ -628,6 +657,57 @@ export class ChaveamentoComponent {
     return catId != null && podiumOf(this.ctx.matches(), catId) != null;
   });
   protected readonly podiumOpen = signal(false);
+
+  /** Categoria selecionada quando ela é o QUALIFY de alguma principal; `null` fora disso. */
+  protected readonly qualifyCategory = computed(() => {
+    const t = this.ctx.tournament();
+    const catId = this.ctx.selectedCategoryId();
+    if (!t || !catId || !qualifyLinkOfQualifier(t, catId)) return null;
+    return t.categories.find((c) => c.id === catId) ?? null;
+  });
+
+  /** No lugar do pódio: classificados, botão "Classificar" com a última rodada decidida e o
+   *  qualify ainda não concluído, e o aviso de resultado mudado depois do sorteio da principal. */
+  protected readonly qualifyView = computed<{ teams: QualifyClassifiedTeam[]; canPromote: boolean; drift: boolean } | null>(() => {
+    const category = this.qualifyCategory();
+    if (!category) return null;
+    const matches = this.knockoutMatches();
+    const result = qualifyClassified(
+      matches.map((m) => ({
+        roundNumber: m.roundNumber,
+        status: m.status,
+        winnerTeamId: m.winnerSide === 1 ? m.teamAId : m.winnerSide === 2 ? m.teamBId : '',
+      })),
+      category.qualifyDirectQualifiers ?? [],
+    );
+    const labels = matchLabelsByTeam(matches);
+    return {
+      teams: result.teamIds.map((teamId) => ({ teamId, label: labels.get(teamId) ?? this.kocTeamLabel(teamId) })),
+      canPromote: result.decided && category.bracketStatus !== 'completed',
+      drift: category.qualifyDrift === true,
+    };
+  });
+
+  protected readonly promoting = signal(false);
+  protected readonly promoteError = signal<string | null>(null);
+
+  protected async promote(): Promise<void> {
+    const tid = this.ctx.selectedTournamentId();
+    const cid = this.ctx.selectedCategoryId();
+    if (!tid || !cid || this.promoting()) return;
+    this.promoting.set(true);
+    this.promoteError.set(null);
+    try {
+      await promoteQualifiers({ tournamentId: tid, categoryId: cid });
+      // `bracketStatus` do qualify vira `completed` no doc do torneio: o botão some e a
+      // principal libera o sorteio.
+      await this.ctx.reloadTournaments();
+    } catch (e) {
+      this.promoteError.set((e as { message?: string }).message || 'Falha ao classificar.');
+    } finally {
+      this.promoting.set(false);
+    }
+  }
 
   protected readonly headerTitle = computed(() => (isDoubleElimination(this.knockoutMatches()) ? 'Chaveamento · dupla eliminação' : 'Chaveamento'));
 

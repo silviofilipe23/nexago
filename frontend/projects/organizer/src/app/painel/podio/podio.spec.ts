@@ -51,6 +51,14 @@ describe('podiumOf', () => {
     expect(podiumOf([final()], 'outra')).toBeNull();
   });
 
+  it('categoria de qualify (só partidas qualify) não tem pódio, mesmo com jogo rotulado Final', () => {
+    const matches = [
+      match({ id: 'q1', qualify: true, roundNumber: 1 }),
+      final({ qualify: true }),
+    ];
+    expect(podiumOf(matches, 'cat1')).toBeNull();
+  });
+
   it('1º e 2º saem da Final pelo vencedor declarado, não pelo lado', () => {
     const podium = podiumOf([final({ winnerSide: 2 })], 'cat1')!;
     expect(podium.places).toEqual([

@@ -79,4 +79,18 @@ describe('tournamentFromDoc · qualifyLinks', () => {
       { qualifyCategoryId: 'q', mainCategoryId: 'm', spots: 4, directSpots: 2, promotedCount: 0 },
     ]);
   });
+
+  it('lê `qualifyDrift` e os diretos da chave do qualify em `categoryOps`', () => {
+    const t = tournamentFromDoc(
+      't1',
+      { categories, categoryOps: { q: { bracketStatus: 'published', qualifyDrift: true, bracketConfig: { directQualifiers: [' d1 ', ''] } } } },
+      null,
+    );
+    const q = t.categories.find((c) => c.id === 'q')!;
+    expect(q.qualifyDrift).toBeTrue();
+    expect(q.qualifyDirectQualifiers).toEqual(['d1']);
+    const m = t.categories.find((c) => c.id === 'm')!;
+    expect(m.qualifyDrift).toBeUndefined();
+    expect(m.qualifyDirectQualifiers).toBeUndefined();
+  });
 });

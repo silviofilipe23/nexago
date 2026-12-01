@@ -42,6 +42,10 @@ export interface OrganizerTournamentCategory {
   /** `categoryOps[cat].bracketStatus` (published/completed/…); ausente = sem chave. Só o qualify
    *  precisa dele: o sorteio da principal espera esse status chegar a `completed`. */
   bracketStatus?: string | null;
+  /** `categoryOps[q].qualifyDrift`: um resultado do qualify mudou depois do sorteio da principal. */
+  qualifyDrift?: boolean;
+  /** `categoryOps[q].bracketConfig.directQualifiers`: duplas do qualify classificadas sem jogar. */
+  qualifyDirectQualifiers?: string[];
   /** Config da King of the Court gravada na categoria. É o que a geração da
    *  chave lê — e é comparando com o SNAPSHOT que ficou na rodada gerada que a
    *  tela sabe dizer se a chave publicada ainda corresponde à configuração. */

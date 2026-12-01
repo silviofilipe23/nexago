@@ -44,3 +44,6 @@ export function mainDrawGate(link: QualifyLink | null, qualifyBracketStatus: str
 }
 
 export const DRAW_WAITING_TITLE = 'Disponível quando o qualify terminar';
+
+/** Mesma mensagem do `qualify_pending` do servidor (`functions/src/qualify-guards.ts`). */
+export const QUALIFY_PENDING_MESSAGE = 'Aguardando o fim do qualify para sortear a chave principal.';

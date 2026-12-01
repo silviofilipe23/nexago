@@ -745,3 +745,80 @@ describe('SeedsComponent — todos contra todos', () => {
     expect(bracketFormatFromSaved(null)).toBeNull();
   });
 });
+
+/** Categoria de qualify (`femB` é o qualify de `main`) e a principal que espera por ele. */
+describe('SeedsComponent — qualify', () => {
+  let fixture: ComponentFixture<SeedsComponent>;
+
+  function withQualify(qualifyStatus: string | null): OrganizerTournament {
+    const base = tournament();
+    const femB = base.categories[0]!;
+    return {
+      ...base,
+      categories: [
+        { ...femB, bracketStatus: qualifyStatus },
+        { ...femB, id: 'main', name: 'Feminino A' },
+      ],
+      qualifyLinks: [{ qualifyCategoryId: 'femB', mainCategoryId: 'main', spots: 4, directSpots: 0, promotedCount: 0 }],
+    };
+  }
+
+  async function mount(catId: string, teamCount: number, qualifyStatus: string | null = null): Promise<HTMLElement> {
+    await TestBed.configureTestingModule({
+      imports: [SeedsComponent],
+      providers: [provideZonelessChangeDetection(), provideRouter([])],
+    }).compileComponents();
+    fixture = TestBed.createComponent(SeedsComponent);
+    fixture.componentRef.setInput('catId', catId);
+    await fixture.whenStable();
+    const internals = fixture.componentInstance as unknown as Internals;
+    internals.tournament.set(withQualify(qualifyStatus));
+    internals.eligible.set(
+      Array.from({ length: teamCount }, (_, i) =>
+        inscription({ id: `i${i + 1}`, categoryId: catId, teamId: `team-${i + 1}`, teamName: `Dupla ${i + 1}` }),
+      ),
+    );
+    internals.loading.set(false);
+    internals.redraw();
+    await fixture.whenStable();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  const headerButton = (el: HTMLElement): HTMLButtonElement => el.querySelector('.og-seeds-hdr-act.og-mini-btn-primary')!;
+
+  it('formato fixo "Qualify", sem os chips, com a prévia da chave', async () => {
+    const el = await mount('femB', 9);
+
+    expect(el.querySelectorAll('.og-filter-bar .og-chip').length).toBe(0);
+    expect(el.querySelector('.og-qualify-format')?.textContent?.trim()).toBe('Qualify');
+    expect(el.querySelector('[data-testid="qualify-preview"]')?.textContent?.trim()).toBe(
+      '4 seções · 2 rodadas · 7 folgas · 5 jogos',
+    );
+    expect(headerButton(el).textContent).toContain('Publicar chave');
+    expect(headerButton(el).disabled).toBeFalse();
+  });
+
+  it('vaga para todos: avisa e troca o botão por "Classificar todos"', async () => {
+    const el = await mount('femB', 4);
+
+    expect(el.querySelector('[data-testid="qualify-preview"]')?.textContent?.trim()).toBe('Há vagas para todos os inscritos.');
+    expect(headerButton(el).textContent).toContain('Classificar todos');
+    expect(headerButton(el).disabled).toBeFalse();
+  });
+
+  it('principal com o qualify em andamento: mensagem do servidor e publicação travada', async () => {
+    const el = await mount('main', 6, 'published');
+
+    expect(el.querySelector('[data-testid="qualify-pending"]')?.textContent?.trim()).toBe(
+      'Aguardando o fim do qualify para sortear a chave principal.',
+    );
+    expect(headerButton(el).disabled).toBeTrue();
+  });
+
+  it('principal com o qualify concluído: publica normalmente', async () => {
+    const el = await mount('main', 6, 'completed');
+
+    expect(el.querySelector('[data-testid="qualify-pending"]')).toBeNull();
+    expect(headerButton(el).disabled).toBeFalse();
+  });
+});

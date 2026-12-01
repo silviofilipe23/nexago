@@ -106,6 +106,8 @@ function thirdPlaceIds(category: readonly TournamentMatch[], finalists: readonly
 /** Pódio da categoria, ou `null` enquanto a Final não estiver decidida. */
 export function podiumOf(matches: readonly TournamentMatch[], categoryId: string): PodioResult | null {
   const category = matches.filter((m) => m.categoryId === categoryId);
+  // Qualify não tem campeão: o que sai dele são os classificados para a principal.
+  if (category.length > 0 && category.every((m) => m.qualify === true)) return null;
 
   const kocFinal = latest(
     category.filter((m) => normalizeMatchType(m.matchType) === 'koc final' && finalResultOf(m) != null),

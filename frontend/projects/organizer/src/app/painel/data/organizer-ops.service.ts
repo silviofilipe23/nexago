@@ -67,7 +67,7 @@ export function revokeSpotPassLink(linkId: string): Promise<void> {
 export interface GenerateBracketParams {
   tournamentId: string;
   categoryId: string;
-  format: 'groups_knockout' | 'single_elimination' | 'double_elimination' | 'king_of_court' | 'round_robin';
+  format: 'groups_knockout' | 'single_elimination' | 'double_elimination' | 'king_of_court' | 'round_robin' | 'qualify_knockout';
   seeds?: string[];
   groupsPreview?: Array<{ id: string; teamIds: string[] }>;
   bracketConfig?: Record<string, unknown>;
@@ -84,6 +84,27 @@ export function generateCategoryBracket(params: GenerateBracketParams): Promise<
     ...(groupsPreview ? { groupsPreview } : {}),
     ...(bracketConfig ? { bracketConfig } : {}),
     ...(force ? { force: true } : {}),
+  });
+}
+
+export interface PromoteQualifiersResult {
+  created: number;
+  removed: number;
+  drift: boolean;
+  decided: boolean;
+}
+
+/** Leva os classificados do qualify para a categoria principal (`organizerPromoteQualifiers`).
+ *  `promoteAll` classifica todos os inscritos — o caminho quando há vaga para todos. */
+export function promoteQualifiers(params: {
+  tournamentId: string;
+  categoryId: string;
+  promoteAll?: boolean;
+}): Promise<PromoteQualifiersResult> {
+  return call('organizerPromoteQualifiers', {
+    tournamentId: params.tournamentId.trim(),
+    categoryId: params.categoryId.trim(),
+    ...(params.promoteAll ? { promoteAll: true } : {}),
   });
 }
 

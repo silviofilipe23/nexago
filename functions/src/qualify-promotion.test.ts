@@ -142,12 +142,12 @@ describe("syncQualifyPromotion", () => {
         inscriptionId: source,
         teamId: source.replace("i_", ""),
       });
-      assert.equal(data.teamId, `qualify_${source.replace("i_", "")}`);
+      assert.equal(data.teamId, `qualify_${source}`);
     }
 
     const teams = docsUnder(db, "teams", "qualify_");
     assert.equal(teams.length, 4);
-    const t1 = db.store.get(`${BASE}/teams/qualify_t1`) ?? {};
+    const t1 = db.store.get(`${BASE}/teams/qualify_i_t1`) ?? {};
     assert.equal(t1.categoryId, "main");
     assert.equal(t1.registrationPaid, true);
     assert.equal(t1.player1Id, "u0");
@@ -164,7 +164,7 @@ describe("syncQualifyPromotion", () => {
     assert.equal(notified.length, 1);
     assert.equal(notified[0].categoryId, "main");
     assert.deepEqual([...notified[0].teamIds].sort(),
-      ["qualify_t1", "qualify_t3", "qualify_t5", "qualify_t7"]);
+      ["qualify_i_t1", "qualify_i_t3", "qualify_i_t5", "qualify_i_t7"]);
   });
 
   it("é idempotente: sincronizar de novo não duplica nem sobe o teto", async () => {
@@ -191,9 +191,9 @@ describe("syncQualifyPromotion", () => {
     assert.equal(result.created, 1);
     assert.equal(result.removed, 1);
     assert.equal(db.store.has(`${BASE}/inscriptions/qualify_i_t7`), false);
-    assert.equal(db.store.has(`${BASE}/teams/qualify_t7`), false);
+    assert.equal(db.store.has(`${BASE}/teams/qualify_i_t7`), false);
     assert.equal(db.store.has(`${BASE}/inscriptions/qualify_i_t8`), true);
-    assert.equal(db.store.has(`${BASE}/teams/qualify_t8`), true);
+    assert.equal(db.store.has(`${BASE}/teams/qualify_i_t8`), true);
     assert.equal(mainMaxTeams(db), 16);
     assert.equal((tournament(db).qualify as Record<string, DocData>).q.promotedCount, 4);
   });
@@ -267,7 +267,7 @@ describe("syncQualifyPromotion", () => {
     const batch = db.batch();
     batch.set(db.doc(`tournaments/${TOURNAMENT}`), patch, {merge: true});
     batch.delete(db.doc(`${BASE}/inscriptions/${removedId}`));
-    batch.delete(db.doc(`${BASE}/teams/qualify_t3`));
+    batch.delete(db.doc(`${BASE}/teams/qualify_i_t3`));
     await batch.commit();
 
     const result = await sync(db);
@@ -279,6 +279,53 @@ describe("syncQualifyPromotion", () => {
     const link = (tournament(db).qualify as Record<string, DocData>).q;
     assert.equal(link.promotedCount, 3);
     assert.deepEqual(link.withdrawn, ["i_t3"]);
+  });
+
+  it("mesma dupla classificada em dois torneios: duas equipes promovidas independentes", async () => {
+    const db = seed();
+    // Torneio 2 com a MESMA equipe t1 (doc de dupla reaproveitado por `resolvePairTeamTx`).
+    db.seedDoc("tournaments/tour2", {
+      categories: [
+        {id: "q", name: "Qualify", maxTeams: 8},
+        {id: "main", name: "Principal", maxTeams: 12},
+      ],
+      qualify: {q: {mainCategoryId: "main", spots: 1, directSpots: 12}},
+      categoryOps: {
+        q: {bracketStatus: "published", bracketConfig: {spots: 1, sections: 1, rounds: 1}},
+      },
+    });
+    db.seedDoc(`${BASE}/inscriptions/t2_i_t1`, {
+      tournamentId: "tour2", categoryId: "q", teamId: "t1", isPaid: true,
+    });
+    db.seedDoc(`${BASE}/inscriptions/t2_i_t2`, {
+      tournamentId: "tour2", categoryId: "q", teamId: "t2", isPaid: true,
+    });
+    db.seedDoc(`${BASE}/matches/t2_qm0`, {
+      tournamentId: "tour2", categoryId: "q", qualify: true, matchType: "knockout",
+      round: 1, teamAId: "t1", teamBId: "t2", status: "Completed", winnerId: "t1",
+    });
+    const syncTour2 = () => syncQualifyPromotion(
+      db as unknown as Firestore, PROJECT, "tour2", "q", deps());
+
+    await sync(db);
+    await syncTour2();
+
+    const tour1Team = `${BASE}/teams/qualify_i_t1`;
+    const tour2Team = `${BASE}/teams/qualify_t2_i_t1`;
+    assert.equal(db.store.has(tour1Team), true);
+    assert.equal(db.store.has(tour2Team), true);
+    assert.equal(db.store.get(`${BASE}/inscriptions/qualify_i_t1`)?.teamId, "qualify_i_t1");
+    assert.equal(db.store.get(`${BASE}/inscriptions/qualify_t2_i_t1`)?.teamId, "qualify_t2_i_t1");
+
+    // Torneio 2 desfaz a promoção (regeração): o torneio 1 continua com a equipe dele.
+    db.seedDoc(`${BASE}/matches/t2_qm0`, {
+      tournamentId: "tour2", categoryId: "q", qualify: true, matchType: "knockout",
+      round: 1, teamAId: "t1", teamBId: "t2", status: "Scheduled", winnerId: "",
+    });
+    await syncTour2();
+
+    assert.equal(db.store.has(tour2Team), false);
+    assert.equal(db.store.has(tour1Team), true);
   });
 
   it("categoria que não é qualify não faz nada", async () => {

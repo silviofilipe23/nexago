@@ -25,7 +25,8 @@ consultado por geração de chave, encerramento, ranking e inscrição.
   `promoteAll`. O portal grava com `setDoc(..., {merge: true})` e nunca manda esses três.
 - Inscrição promovida: `isPaid: true`, `paidAmount: 0`, `waitlist: false`, `createdVia: "qualify"`,
   `qualifiedFrom: { categoryId, inscriptionId, teamId }`, id `qualify_<inscriptionId do qualify>`.
-  Equipe promovida: id `qualify_<teamId do qualify>`.
+  Equipe promovida: id `qualify_<inscriptionId do qualify>` (o doc de equipe da dupla é reaproveitado
+  entre torneios; o id da inscrição é único por torneio).
 - Códigos de recusa (campo `reason` do `HttpsError`): `qualify_pending`, `qualify_not_needed`,
   `qualify_format_mismatch`, `main_bracket_published`, `qualify_draw_unsupported`, `qualify_promoted`.
 - Casamento de categoria sempre por `findCategoryIndex` (`functions/src/tournament-category-capacity.ts`):
@@ -348,7 +349,7 @@ Regras de `planQualifyPromotion`:
 `syncQualifyPromotion` (transação única):
 1. Lê torneio, partidas e inscrições do qualify, inscrições `createdVia == "qualify"` da principal.
    Com `options.promoteAll`, grava `qualify.<id>.promoteAll: true` antes de planejar.
-2. Para cada `toCreate`: copia o doc da equipe do qualify para `teams/qualify_<teamId>` com `categoryId`
+2. Para cada `toCreate`: copia o doc da equipe do qualify para `teams/qualify_<inscriptionId do qualify>` com `categoryId`
    da principal e `registrationPaid: true`. Para dupla, os campos de identidade (`pairKey` e afins) ficam
    como `resolvePairTeamTx` (`functions/src/tournament-pair-team.ts:101`) deixa o doc da segunda
    categoria do mesmo torneio: o doc histórico da dupla precisa continuar sendo o escolhido por

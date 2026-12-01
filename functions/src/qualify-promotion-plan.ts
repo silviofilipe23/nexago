@@ -48,8 +48,13 @@ export function promotedInscriptionId(qualifyInscriptionId: string): string {
   return `${PROMOTED_PREFIX}${qualifyInscriptionId}`;
 }
 
-export function promotedTeamId(qualifyTeamId: string): string {
-  return `${PROMOTED_PREFIX}${qualifyTeamId}`;
+/**
+ * Id da equipe promovida. Sai do id da INSCRIÇÃO do qualify (único por torneio), nunca do da
+ * equipe: o doc de equipe da dupla é reaproveitado entre torneios (`resolvePairTeamTx`), e a mesma
+ * dupla classificada em dois torneios apontaria para um doc só.
+ */
+export function promotedTeamId(qualifyInscriptionId: string): string {
+  return `${PROMOTED_PREFIX}${qualifyInscriptionId}`;
 }
 
 /** Id da inscrição do qualify de onde a promovida veio. */

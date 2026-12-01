@@ -62,7 +62,7 @@ export interface PromotedNotice {
   /** Id canônico da principal. */
   categoryId: string;
   categoryLabel: string;
-  /** Ids das equipes promovidas (`qualify_<teamId>`). */
+  /** Ids das equipes promovidas (`qualify_<inscriptionId do qualify>`). */
   teamIds: string[];
 }
 
@@ -229,7 +229,7 @@ function promotedInscriptionDoc(
     ...copied,
     tournamentId,
     categoryId: state.mainId,
-    teamId: promotedTeamId(qualifyTeamId),
+    teamId: promotedTeamId(qualifyInscriptionId),
     isPaid: true,
     paidAmount: 0,
     waitlist: false,
@@ -329,7 +329,7 @@ async function runSyncTransaction(
 
   const createdTeamIds: string[] = [];
   toCreate.forEach(({id, inscription}, i) => {
-    const teamId = promotedTeamId(trimmed(inscription.teamId));
+    const teamId = promotedTeamId(id);
     tx.set(db.doc(`${teamsPath}/${teamId}`),
       promotedTeamDoc(state, (teamSnaps[i].data() ?? {}) as Data));
     tx.set(db.doc(`${inscriptionsPath}/${promotedInscriptionId(id)}`),

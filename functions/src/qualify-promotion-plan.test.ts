@@ -59,9 +59,11 @@ function input(overrides: Partial<QualifyPromotionInput> = {}): QualifyPromotion
 const PROMOTED_ODD = ["i_t1", "i_t3", "i_t5", "i_t7"].map(promotedInscriptionId);
 
 describe("ids da promoção", () => {
-  it("prefixa inscrição e equipe com qualify_", () => {
+  it("prefixa inscrição e equipe com qualify_ + id da inscrição do qualify", () => {
     assert.equal(promotedInscriptionId("abc"), "qualify_abc");
-    assert.equal(promotedTeamId("t9"), "qualify_t9");
+    // A equipe usa o id da INSCRIÇÃO do qualify (único por torneio), não o da equipe: a mesma
+    // dupla reaproveita o doc de equipe entre torneios.
+    assert.equal(promotedTeamId("i9"), "qualify_i9");
   });
 });
 

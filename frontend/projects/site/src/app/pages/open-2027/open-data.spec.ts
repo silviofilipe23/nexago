@@ -6,11 +6,15 @@ import {
   SECOND_BATCH_STARTS_AT,
   SIGNUP_CLOSES_AT,
   SIGNUP_OPENS_AT,
+  SPONSORS,
+  SPONSOR_TIERS,
+  type Sponsor,
   countdownTarget,
   countdownTo,
   jerseyName,
   jerseyNumber,
   signupPhase,
+  sponsorSlots,
 } from './open-data';
 
 describe('countdownTo', () => {
@@ -90,5 +94,46 @@ describe('conteúdo do torneio', () => {
 
   it('não repete arte entre as atrações', () => {
     expect(new Set(ATTRACTIONS.map((attraction) => attraction.art)).size).toBe(ATTRACTIONS.length);
+  });
+});
+
+describe('sponsorSlots', () => {
+  const ouro = SPONSOR_TIERS[1];
+  const marca: Sponsor = { tier: ouro.name, name: 'Marca de teste', logo: 'img/teste.webp' };
+
+  it('devolve só espaços reservados enquanto nenhuma marca foi confirmada', () => {
+    const slots = sponsorSlots(ouro, []);
+
+    expect(slots.length).toBe(ouro.slots);
+    expect(slots.every((slot) => slot.sponsor === null)).toBe(true);
+    expect(slots.map((slot) => slot.position)).toEqual([1, 2]);
+  });
+
+  it('põe a marca confirmada na frente e mantém o reservado que sobra', () => {
+    const slots = sponsorSlots(ouro, [marca]);
+
+    expect(slots[0].sponsor).toBe(marca);
+    expect(slots[1].sponsor).toBeNull();
+  });
+
+  it('ignora marca de outra cota e não corta marcas além do previsto', () => {
+    const outra: Sponsor = { ...marca, tier: 'Prata' };
+
+    expect(sponsorSlots(ouro, [outra]).every((slot) => slot.sponsor === null)).toBe(true);
+    expect(sponsorSlots(ouro, [marca, marca, marca]).length).toBe(3);
+  });
+});
+
+describe('patrocinadores da página', () => {
+  it('segue as cotas do plano: 1 Master, 2 Ouro e 4 Prata', () => {
+    expect(SPONSOR_TIERS.slice(0, 3).map((tier) => [tier.name, tier.slots])).toEqual([
+      ['Master', 1],
+      ['Ouro', 2],
+      ['Prata', 4],
+    ]);
+  });
+
+  it('não anuncia marca nenhuma ainda', () => {
+    expect(SPONSORS.length).toBe(0);
   });
 });

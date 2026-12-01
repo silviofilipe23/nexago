@@ -248,3 +248,55 @@ export const SIGNUP_FACTS: readonly string[] = [
   'A vaga é da dupla assim que o pagamento cai.',
   'Idade mínima de 16 anos.',
 ];
+
+export type SponsorSize = 'hero' | 'large' | 'medium' | 'small';
+
+export interface SponsorTier {
+  readonly name: string;
+  /** Título da faixa na página. */
+  readonly label: string;
+  /** Quantos espaços a seção mostra para a cota. */
+  readonly slots: number;
+  readonly size: SponsorSize;
+}
+
+/**
+ * Cotas de patrocínio do plano do torneio: 1 Master, 2 Ouro, 4 Prata e os apoiadores (sem limite
+ * no plano; a seção reserva 4). Nenhuma marca foi anunciada, então cada espaço sai como reservado.
+ * Quando uma cota fechar, a marca entra em `SPONSORS`.
+ */
+export const SPONSOR_TIERS: readonly SponsorTier[] = [
+  { name: 'Master', label: 'Cota Master', slots: 1, size: 'hero' },
+  { name: 'Ouro', label: 'Cota Ouro', slots: 2, size: 'large' },
+  { name: 'Prata', label: 'Cota Prata', slots: 4, size: 'medium' },
+  { name: 'Apoio', label: 'Apoiadores', slots: 4, size: 'small' },
+];
+
+export interface Sponsor {
+  readonly tier: string;
+  readonly name: string;
+  /** Caminho do logo em `public/`. */
+  readonly logo: string;
+}
+
+/** Marcas confirmadas. Vazio de propósito até a primeira cota fechar. */
+export const SPONSORS: readonly Sponsor[] = [];
+
+export interface SponsorSlot {
+  readonly tier: string;
+  /** Posição dentro da cota, a partir de 1. */
+  readonly position: number;
+  /** `null` = espaço ainda reservado. */
+  readonly sponsor: Sponsor | null;
+}
+
+/** Os espaços de uma cota: primeiro as marcas confirmadas, depois os reservados que sobram. */
+export function sponsorSlots(tier: SponsorTier, sponsors: readonly Sponsor[]): readonly SponsorSlot[] {
+  const confirmed = sponsors.filter((sponsor) => sponsor.tier === tier.name);
+  const total = Math.max(tier.slots, confirmed.length);
+  return Array.from({ length: total }, (_, index) => ({
+    tier: tier.name,
+    position: index + 1,
+    sponsor: confirmed[index] ?? null,
+  }));
+}

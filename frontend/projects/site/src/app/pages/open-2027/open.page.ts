@@ -11,6 +11,7 @@ import { OpenHero } from './open-hero';
 import { OpenJersey } from './open-jersey';
 import { OpenManifesto } from './open-manifesto';
 import { OpenSignup } from './open-signup';
+import { OpenSponsors } from './open-sponsors';
 import { OpenSunday } from './open-sunday';
 
 const PAGE_TITLE = 'nexaGO Beach Volley Open 2027 · 13 e 14 de março';
@@ -35,7 +36,7 @@ function musicIntensity(progress: number): number {
 @Component({
   selector: 'app-open-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [OpenGate, OpenHero, OpenManifesto, OpenAttractions, OpenCategories, OpenSunday, OpenJersey, OpenSignup, OpenCta],
+  imports: [OpenGate, OpenHero, OpenManifesto, OpenAttractions, OpenCategories, OpenSunday, OpenJersey, OpenSponsors, OpenSignup, OpenCta],
   providers: [HOME_IMAGE_LOADER],
   host: { class: 'nx-night block bg-bg', '(window:scroll)': 'onScroll()', '(window:pointermove)': 'onPointer($event)' },
   template: `
@@ -73,6 +74,7 @@ function musicIntensity(progress: number): number {
     <app-open-categories />
     <app-open-sunday (finalStarted)="audio.spark()" />
     <app-open-jersey />
+    <app-open-sponsors />
     <app-open-signup />
 
     <!-- Barra do celular: o CTA do cabeçalho não cabe lá em cima. -->

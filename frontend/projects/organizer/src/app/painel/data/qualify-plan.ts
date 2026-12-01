@@ -48,3 +48,6 @@ export function qualifyPlanLabel(plan: QualifyPlan): string {
 
 /** Sem qualify a jogar: todos os inscritos cabem na principal. */
 export const QUALIFY_ALL_FIT_MESSAGE = 'Há vagas para todos os inscritos.';
+
+/** Qualify sem chave já concluído pelo "Classificar todos": não há mais o que classificar. */
+export const QUALIFY_ALL_CLASSIFIED_MESSAGE = 'Todos os inscritos já foram classificados.';

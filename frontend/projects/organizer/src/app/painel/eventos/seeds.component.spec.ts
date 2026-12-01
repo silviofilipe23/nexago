@@ -807,6 +807,16 @@ describe('SeedsComponent — qualify', () => {
     expect(headerButton(el).disabled).toBeFalse();
   });
 
+  it('qualify já classificado: "Classificar todos" desabilitado e avisa', async () => {
+    const el = await mount('femB', 4, 'completed');
+
+    expect(el.querySelector('[data-testid="qualify-preview"]')?.textContent?.trim()).toBe(
+      'Todos os inscritos já foram classificados.',
+    );
+    expect(headerButton(el).textContent).toContain('Classificar todos');
+    expect(headerButton(el).disabled).toBeTrue();
+  });
+
   it('principal com o qualify em andamento: mensagem do servidor e publicação travada', async () => {
     const el = await mount('main', 6, 'published');
 
@@ -874,13 +884,32 @@ describe('SeedsComponent — classificar todos do qualify', () => {
     expect(reloadTournaments).toHaveBeenCalledTimes(1);
   });
 
-  it('falha ao classificar: não recarrega', async () => {
+  const headerButton = (): HTMLButtonElement =>
+    (fixture.nativeElement as HTMLElement).querySelector('.og-seeds-hdr-act.og-mini-btn-primary')!;
+
+  it('depois de classificar todos, o botão fica desabilitado sem recarregar a tela', async () => {
+    const internals = await mount();
+    internals.promoteQualifiersCall = jasmine
+      .createSpy('promoteQualifiers')
+      .and.resolveTo({ created: 3, removed: 0, drift: false, decided: true });
+    expect(headerButton().disabled).toBeFalse();
+
+    await internals.promoteAll();
+    await fixture.whenStable();
+
+    expect(headerButton().textContent).toContain('Classificar todos');
+    expect(headerButton().disabled).toBeTrue();
+  });
+
+  it('falha ao classificar: não recarrega e o botão continua habilitado', async () => {
     const internals = await mount();
     internals.promoteQualifiersCall = jasmine.createSpy('promoteQualifiers').and.rejectWith(new Error('boom'));
 
     await internals.promoteAll();
+    await fixture.whenStable();
 
     expect(reloadTournaments).not.toHaveBeenCalled();
+    expect(headerButton().disabled).toBeFalse();
   });
 
   it('o aviso de processamento fala em classificar, não em sortear', async () => {

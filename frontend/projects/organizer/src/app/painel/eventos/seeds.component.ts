@@ -36,7 +36,7 @@ import {
 } from '../data/koc-phase-plan';
 import { generateCategoryBracket, promoteQualifiers } from '../data/organizer-ops.service';
 import { QUALIFY_BRACKET_FORMAT, qualifyLinkOfMain, qualifyLinkOfQualifier } from '../data/qualify-link';
-import { QUALIFY_ALL_FIT_MESSAGE, planQualify, qualifyPlanLabel } from '../data/qualify-plan';
+import { QUALIFY_ALL_CLASSIFIED_MESSAGE, QUALIFY_ALL_FIT_MESSAGE, planQualify, qualifyPlanLabel } from '../data/qualify-plan';
 import { QUALIFY_PENDING_MESSAGE, mainDrawGate } from './qualify-category-view';
 import { QualifySeedsCardComponent } from './qualify-seeds-card.component';
 import type { OrganizerTournament, OrganizerTournamentCategory } from '../data/tournament.model';
@@ -166,7 +166,7 @@ function sameOrder<T>(a: readonly T[], b: readonly T[]): boolean {
             <div class="og-banner" role="status" data-testid="qualify-pending">{{ qualifyPendingMessage }}</div>
           }
           @if (qualifyLink()) {
-            <og-qualify-seeds-card [plan]="qualifyPlan()" />
+            <og-qualify-seeds-card [plan]="qualifyPlan()" [classified]="qualifyClassified()" />
           } @else {
           <og-card kicker="Formato" title="Sistema de disputa">
             <div class="og-filter-bar og-seeds-formats" role="group" aria-label="Sistema de disputa">
@@ -1146,6 +1146,11 @@ export class SeedsComponent {
   /** Qualify sem jogo a fazer: o botão vira "Classificar todos". */
   protected readonly promoteAllMode = computed(() => this.qualifyLink() != null && this.qualifyPlan() == null);
 
+  /** Este qualify já foi concluído: "Classificar todos" não tem mais o que levar. */
+  protected readonly qualifyClassified = computed(
+    () => this.qualifyLink() != null && this.category()?.bracketStatus === 'completed',
+  );
+
   /** Categoria PRINCIPAL de um qualify ainda em andamento: o servidor recusaria (`qualify_pending`). */
   protected readonly mainGateWaiting = computed(() => {
     const t = this.tournament();
@@ -1212,7 +1217,10 @@ export class SeedsComponent {
 
   protected readonly canPublish = computed(() => {
     if (this.mainGateWaiting()) return false;
-    if (this.qualifyLink()) return this.qualifyPlan() != null || this.eligible().length > 0;
+    if (this.qualifyLink()) {
+      if (this.qualifyPlan() != null) return true;
+      return this.eligible().length > 0 && !this.qualifyClassified();
+    }
     if (this.eligible().length < MIN_TEAMS_FOR_BRACKET) return false;
     // KOTC tem piso próprio e não usa grupos nem plantas de dupla eliminação:
     // sai antes das duas checagens abaixo. Plano vazio ("não dá para montar",
@@ -1233,7 +1241,8 @@ export class SeedsComponent {
     if (this.mainGateWaiting()) return QUALIFY_PENDING_MESSAGE;
     if (this.qualifyLink()) {
       const plan = this.qualifyPlan();
-      return plan ? `${n} duplas · Qualify · ${qualifyPlanLabel(plan)}` : QUALIFY_ALL_FIT_MESSAGE;
+      if (plan) return `${n} duplas · Qualify · ${qualifyPlanLabel(plan)}`;
+      return this.qualifyClassified() ? QUALIFY_ALL_CLASSIFIED_MESSAGE : QUALIFY_ALL_FIT_MESSAGE;
     }
     if (n < MIN_TEAMS_FOR_BRACKET) return `É necessário ao menos ${MIN_TEAMS_FOR_BRACKET} duplas pagas (e completas).`;
     if (format === 'king_of_court') {
@@ -1675,6 +1684,9 @@ export class SeedsComponent {
     try {
       const result = await this.promoteQualifiersCall({ tournamentId: tid, categoryId: cat.id, promoteAll: true });
       this.feedback.set({ ok: true, message: `Todos classificados — ${result.created} duplas levadas à chave principal.` });
+      // Com `promoteAll` o servidor grava o qualify como `completed`: reflete aqui na hora, senão
+      // o botão seguia habilitado até recarregar a tela (o torneio desta tela não é o do contexto).
+      if (result.decided) this.markCategoryCompleted(cat.id);
       // O `bracketStatus` do qualify vira `completed` no doc: sem recarregar, as telas da
       // principal seguiam em "Aguardando…" até um refresh manual (mesmo do `promote()` da chave).
       await this.ctx.reloadTournaments();
@@ -1684,6 +1696,17 @@ export class SeedsComponent {
     } finally {
       this.publishing.set(false);
     }
+  }
+
+  private markCategoryCompleted(categoryId: string): void {
+    this.tournament.update((t) =>
+      t
+        ? {
+            ...t,
+            categories: t.categories.map((c) => (c.id === categoryId ? { ...c, bracketStatus: 'completed' } : c)),
+          }
+        : t,
+    );
   }
 
   protected async publish(force = false): Promise<void> {

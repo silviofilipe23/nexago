@@ -1,5 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { QUALIFY_ALL_FIT_MESSAGE, qualifyPlanLabel, type QualifyPlan } from '../data/qualify-plan';
+import {
+  QUALIFY_ALL_CLASSIFIED_MESSAGE,
+  QUALIFY_ALL_FIT_MESSAGE,
+  qualifyPlanLabel,
+  type QualifyPlan,
+} from '../data/qualify-plan';
 import { OgCardComponent } from '../ui/card.component';
 
 /** Formato da categoria de qualify na tela de seeds: fixo (sem chips) e a prévia da chave.
@@ -33,9 +38,12 @@ import { OgCardComponent } from '../ui/card.component';
 })
 export class QualifySeedsCardComponent {
   readonly plan = input<QualifyPlan | null>(null);
+  /** O qualify já foi concluído (`bracketStatus: completed`): todos já estão na principal. */
+  readonly classified = input(false);
 
   protected readonly preview = computed(() => {
     const plan = this.plan();
-    return plan ? qualifyPlanLabel(plan) : QUALIFY_ALL_FIT_MESSAGE;
+    if (plan) return qualifyPlanLabel(plan);
+    return this.classified() ? QUALIFY_ALL_CLASSIFIED_MESSAGE : QUALIFY_ALL_FIT_MESSAGE;
   });
 }

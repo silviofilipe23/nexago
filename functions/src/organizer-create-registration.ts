@@ -99,6 +99,7 @@ import {
   defaultOrganizerTeamName,
   effectiveUniformCategory,
   organizerLgpdAcceptanceUpdate,
+  organizerRegistrationGuardOptions,
   organizerRegistrationNotification,
   organizerRegistrationNotificationUrl,
   organizerRegistrationStamp,
@@ -314,7 +315,7 @@ export const organizerCreateTeamRegistration = onCall({
     projectId,
     tournamentId,
     categoryId,
-    {allowClosedRegistration: true, allowCapacityExpansion, entrantUids: athleteUids},
+    organizerRegistrationGuardOptions(allowCapacityExpansion),
   );
   const shouldWaitlist = tournament.__shouldWaitlist === true;
 

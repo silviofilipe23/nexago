@@ -1,6 +1,7 @@
 import {describe, it} from "node:test";
 import assert from "node:assert/strict";
 import {Timestamp} from "firebase-admin/firestore";
+import {organizerRegistrationGuardOptions} from "./organizer-create-registration-core";
 import {
   assertTournamentAcceptsRegistration,
   requiresFormedPair,
@@ -546,6 +547,16 @@ describe("tournament-registration-guards: inscrição cruzada com o qualify", ()
       {id: "r1", data: {tournamentId: "t1", categoryId: "main", participantUids: ["u1"]}},
     ]);
     await assertTournamentAcceptsRegistration(db as never, "proj", "t1", "main", {entrantUids: ["u1"]});
+    assert.equal(counter.reads, 0);
+  });
+
+  it("organizador inscreve na principal quem perdeu no qualify (substituto)", async () => {
+    const {db, counter} = countingDb(QUALIFY_TOURNAMENT, [
+      {id: "r1", data: {tournamentId: "t1", categoryId: "q", participantUids: ["u1"]}},
+    ]);
+    const data = await assertTournamentAcceptsRegistration(
+      db as never, "proj", "t1", "main", organizerRegistrationGuardOptions(false));
+    assert.equal(data.listingStatus, "open");
     assert.equal(counter.reads, 0);
   });
 

@@ -86,6 +86,19 @@ Regras que valem só aqui:
 - **Movimento**: só a entrada do título (CSS) toca sozinha; o resto responde à rolagem. `prefers-reduced-motion` tira o pin e as paralaxes. Seções com ScrollTrigger ficam **antes** das que carregam dados, para a altura que chega depois não deslocar gatilho.
 - Nomes de atletas, arena e torneio nas telas desenhadas são fictícios; números (ex.: +50 XP por vitória em torneio) são os reais do app.
 
+## Open 2027 — página de pré-lançamento (`/open-2027`)
+Landing imersiva do nexaGO Beach Volley Open 2027 (13 e 14/03/2027), em `pages/open-2027/`. Sai sem o cabeçalho e o rodapé do site (`BARE_PREFIXES` em `app.ts`) e é sempre noturna (`nx-night`).
+
+- **Conteúdo**: tudo em `open-data.ts` (com spec), tirado do plano do torneio. O que o plano marca "a definir" fica de fora (prêmio dos Iniciantes, formato do qualify, parceiro de mídia). A grade é a prevista e a página diz isso. A fase das inscrições (`signupPhase`) troca a contagem e os títulos sozinha em 11/01, 08/02 e 01/03.
+- **CTA**: todo botão é `OpenCta` e leva a `APP_TOURNAMENTS_URL` (lista de torneios do app/portal do atleta). Quando o torneio for criado, trocar essa constante pelo link dele.
+- **Seções, na ordem**: `OpenGate` (contador + entrar com ou sem som), `OpenHero`, `OpenManifesto` (faixa, frase que acende, números), `OpenAttractions` (rolagem horizontal, artes em `OpenAttractionArt`), `OpenCategories`, `OpenSunday` (o fim de semana hora a hora, com o céu mudando), `OpenJersey` (nome e número na regata), `OpenKit` (kit do atleta e retirada), `OpenSponsors` (patrocinadores por cota), `OpenSignup` (lotes e chamada final).
+- **Kit do atleta**: `KIT_ITEMS` (uniforme, pulseira, toalha personalizada, Carbogel e brindes dos patrocinadores, decisão do dono em 01/12/2026; a pulseira é a credencial do plano, que dá acesso à área das quadras) e `KIT_PICKUP` (retirada, do plano). Sem quantidade, tamanho, valor nem marca de patrocinador; os desenhos são traço genérico.
+- **Patrocinadores**: as cotas (`SPONSOR_TIERS`: 1 Master, 2 Ouro, 4 Prata, 4 de apoio) vêm do plano. `SPONSORS` está vazio, então todo espaço sai como "Espaço reservado" (tracejado). Para anunciar uma marca, incluir `{ tier, name, logo }` em `SPONSORS` com o logo em `public/`; o espaço da cota passa a mostrar o logo sozinho. Nunca pôr nome ou logo de exemplo.
+- **Cenas presas**: usam `position: sticky` + ScrollTrigger só para ler o progresso (sem `pin`), então não dependem da ordem de criação como as cenas da home.
+- **Trilha**: `open-audio.ts` sintetiza a música com Web Audio (não há arquivo). A rolagem define a intensidade; as finais disparam os estalos de faísca. Para trocar por uma faixa gravada, basta manter a mesma interface (`start`, `setMuted`, `setIntensity`, `spark`, `dispose`).
+- **Estilo**: as classes `op-*` compartilhadas ficam no `styles.scss` global (orçamento de 8 kB por folha). Não usar `ring` como nome de classe: é utilitário do Tailwind. Comentário dentro de `styles:`/`template:` não pode ter crase.
+- Fotos reaproveitadas da home (`final`, `match`, `atleta`); o espumante entra no pódio (atração 05, grade das 18h40 e faixa), por decisão do dono em 01/12/2026, sem marca, quantidade nem quem estoura, que o plano ainda não define; as artes das atrações e a regata são desenhadas (CSS/SVG/canvas), a regata com aviso de "arte ilustrativa".
+
 ## Dados (Firestore)
 - Config em `@nexago/firebase-config` (projeto `volley-track-dev-4596c` — mesmo projeto dev usado pelos outros apps Angular do workspace). Chaves de cliente não são secretas; a segurança vive nas `firestore.rules`.
 - Apenas **leitura pública** (+ escrita pública nos formulários: contato, waitlist/lead, tracking de clique em link page). Repositórios em `src/lib/firestore/*.ts` — componentes não falam direto com o SDK.

@@ -1,0 +1,192 @@
+import {
+  ATTRACTIONS,
+  CATEGORIES,
+  JERSEY_NAME_MAX,
+  KIT_ITEMS,
+  KIT_PICKUP,
+  SCHEDULE,
+  SECOND_BATCH_STARTS_AT,
+  SIGNUP_CLOSES_AT,
+  SIGNUP_OPENS_AT,
+  SPONSORS,
+  SPONSOR_TIERS,
+  type Sponsor,
+  countdownTarget,
+  countdownTo,
+  jerseyName,
+  jerseyNumber,
+  signupPhase,
+  sponsorSlots,
+} from './open-data';
+
+describe('countdownTo', () => {
+  it('quebra o tempo que falta em dias, horas, minutos e segundos', () => {
+    const now = new Date('2027-01-08T20:58:57-03:00');
+
+    expect(countdownTo(SIGNUP_OPENS_AT, now)).toEqual({ days: 2, hours: 3, minutes: 1, seconds: 3 });
+  });
+
+  it('zera depois que a data passa, sem ficar negativo', () => {
+    const now = new Date('2027-01-12T00:00:00-03:00');
+
+    expect(countdownTo(SIGNUP_OPENS_AT, now)).toEqual({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+  });
+});
+
+describe('signupPhase', () => {
+  it('fica em pré-lançamento até a abertura', () => {
+    expect(signupPhase(new Date('2026-12-01T12:00:00-03:00'))).toBe('before');
+    expect(signupPhase(new Date('2027-01-10T23:59:59-03:00'))).toBe('before');
+  });
+
+  it('troca de lote na virada de cada data', () => {
+    expect(signupPhase(SIGNUP_OPENS_AT)).toBe('first-batch');
+    expect(signupPhase(new Date('2027-02-07T23:59:59-03:00'))).toBe('first-batch');
+    expect(signupPhase(SECOND_BATCH_STARTS_AT)).toBe('second-batch');
+    expect(signupPhase(new Date('2027-02-28T23:59:59-03:00'))).toBe('second-batch');
+  });
+
+  it('fecha no fim do dia 28/02', () => {
+    expect(signupPhase(SIGNUP_CLOSES_AT)).toBe('closed');
+  });
+});
+
+describe('countdownTarget', () => {
+  it('conta para o próximo marco de cada fase', () => {
+    expect(countdownTarget('before').target).toBe(SIGNUP_OPENS_AT);
+    expect(countdownTarget('first-batch').target).toBe(SECOND_BATCH_STARTS_AT);
+    expect(countdownTarget('second-batch').target).toBe(SIGNUP_CLOSES_AT);
+    expect(countdownTarget('closed').label).toContain('saque');
+  });
+});
+
+describe('jerseyName', () => {
+  it('sobe para caixa alta e mantém acentos', () => {
+    expect(jerseyName('joão')).toBe('JOÃO');
+  });
+
+  it('tira números e símbolos e corta no tamanho da regata', () => {
+    expect(jerseyName('ana_2!')).toBe('ANA');
+    expect(jerseyName('maria fernanda souza').length).toBe(JERSEY_NAME_MAX);
+  });
+
+  it('junta espaços repetidos e não começa com espaço', () => {
+    expect(jerseyName('  ju   lima')).toBe('JU LIMA');
+  });
+});
+
+describe('jerseyNumber', () => {
+  it('aceita só dois dígitos', () => {
+    expect(jerseyNumber('a1b23')).toBe('12');
+    expect(jerseyNumber('')).toBe('');
+  });
+});
+
+describe('conteúdo do torneio', () => {
+  it('tem as quatro categorias, com prêmio em dinheiro só nos Open', () => {
+    expect(CATEGORIES.length).toBe(4);
+    for (const category of CATEGORIES) {
+      expect(category.prize.includes('R$')).toBe(category.open);
+    }
+  });
+
+  it('tem uma final por categoria na grade', () => {
+    expect(SCHEDULE.filter((moment) => moment.final).length).toBe(CATEGORIES.length);
+  });
+
+  it('leva o espumante ao pódio, na atração e na grade', () => {
+    const podium = ATTRACTIONS.find((attraction) => attraction.art === 'podium');
+    const ceremony = SCHEDULE[SCHEDULE.length - 1];
+
+    expect(podium?.title).toContain('espumante');
+    expect(podium?.text).toContain('espumante');
+    expect(ceremony.title).toBe('Pódio');
+    expect(ceremony.note).toContain('espumante');
+  });
+
+  it('não repete arte entre as atrações', () => {
+    expect(new Set(ATTRACTIONS.map((attraction) => attraction.art)).size).toBe(ATTRACTIONS.length);
+  });
+});
+
+describe('sponsorSlots', () => {
+  const ouro = SPONSOR_TIERS[1];
+  const marca: Sponsor = { tier: ouro.name, name: 'Marca de teste', logo: 'img/teste.webp' };
+
+  it('devolve só espaços reservados enquanto nenhuma marca foi confirmada', () => {
+    const slots = sponsorSlots(ouro, []);
+
+    expect(slots.length).toBe(ouro.slots);
+    expect(slots.every((slot) => slot.sponsor === null)).toBe(true);
+    expect(slots.map((slot) => slot.position)).toEqual([1, 2]);
+  });
+
+  it('põe a marca confirmada na frente e mantém o reservado que sobra', () => {
+    const slots = sponsorSlots(ouro, [marca]);
+
+    expect(slots[0].sponsor).toBe(marca);
+    expect(slots[1].sponsor).toBeNull();
+  });
+
+  it('ignora marca de outra cota e não corta marcas além do previsto', () => {
+    const outra: Sponsor = { ...marca, tier: 'Prata' };
+
+    expect(sponsorSlots(ouro, [outra]).every((slot) => slot.sponsor === null)).toBe(true);
+    expect(sponsorSlots(ouro, [marca, marca, marca]).length).toBe(3);
+  });
+});
+
+describe('patrocinadores da página', () => {
+  it('segue as cotas do plano: 1 Master, 2 Ouro e 4 Prata', () => {
+    expect(SPONSOR_TIERS.slice(0, 3).map((tier) => [tier.name, tier.slots])).toEqual([
+      ['Master', 1],
+      ['Ouro', 2],
+      ['Prata', 4],
+    ]);
+  });
+
+  it('não anuncia marca nenhuma ainda', () => {
+    expect(SPONSORS.length).toBe(0);
+  });
+});
+
+describe('kit do atleta', () => {
+  it('tem os cinco itens definidos, nesta ordem', () => {
+    expect(KIT_ITEMS.map((item) => item.name)).toEqual([
+      'Uniforme',
+      'Pulseira',
+      'Toalha personalizada',
+      'Carbogel',
+      'Brindes dos patrocinadores',
+    ]);
+  });
+
+  it('não repete ícone entre os itens', () => {
+    expect(new Set(KIT_ITEMS.map((item) => item.icon)).size).toBe(KIT_ITEMS.length);
+  });
+
+  it('não promete quantidade nem valor em nenhum item', () => {
+    for (const item of KIT_ITEMS) {
+      expect(/\d|R\$/.test(item.name + item.text)).toBe(false);
+    }
+  });
+
+  it('descreve a pulseira só pelo que o plano diz: credencial de acesso à área das quadras', () => {
+    const wristband = KIT_ITEMS.find((item) => item.icon === 'wristband');
+
+    expect(wristband?.name).toBe('Pulseira');
+    expect(wristband?.text).toContain('credencial');
+    expect(wristband?.text).toContain('área das quadras');
+  });
+
+  it('descreve os brindes sem citar marca: o nome de nenhum patrocinador aparece', () => {
+    const gifts = KIT_ITEMS[KIT_ITEMS.length - 1];
+
+    expect(SPONSORS.some((sponsor) => gifts.text.includes(sponsor.name))).toBe(false);
+    expect(gifts.text).toContain('brindes');
+  });
+
+  it('traz os dois momentos de retirada do plano', () => {
+    expect(KIT_PICKUP.map((pickup) => pickup.day)).toEqual(['Sexta, 12/03', 'Sábado, 13/03']);
+  });
+});

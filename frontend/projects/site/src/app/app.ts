@@ -7,9 +7,10 @@ import { SiteFooter } from './shared/layout/site-footer';
 import { ToastHost } from './shared/ui/toast';
 
 /** Rotas que saem sem o chrome institucional (cabeçalho/rodapé do nexaGO) — mini-sites de
- *  arena e páginas de link (marca da arena/organizador, não do nexaGO). Porta de `SiteChrome`
+ *  arena e páginas de link (marca da arena/organizador, não do nexaGO) e a página imersiva do
+ *  Open 2027, que tem cabeçalho próprio. Porta de `SiteChrome`
  *  do site Next.js; aqui vira um signal derivado da URL, no mesmo padrão do app `athlete`. */
-const BARE_PREFIXES = ['/a/', '/o/', '/s/'];
+const BARE_PREFIXES = ['/a/', '/o/', '/s/', '/open-2027'];
 
 function pathOnly(url: string): string {
   const i = url.indexOf('?');

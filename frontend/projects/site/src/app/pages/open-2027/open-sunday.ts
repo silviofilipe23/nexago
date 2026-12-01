@@ -1,3 +1,4 @@
+import { NgOptimizedImage } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -36,7 +37,7 @@ const SKIES: readonly string[] = [
 @Component({
   selector: 'app-open-sunday',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [OpenSparks],
+  imports: [NgOptimizedImage, OpenSparks],
   host: { class: 'block' },
   template: `
     <section #scene class="relative" [style.height]="reducedMotion ? null : sceneHeight">
@@ -48,11 +49,10 @@ const SKIES: readonly string[] = [
         <div class="absolute inset-0 -z-10 bg-[linear-gradient(to_top,rgba(5,5,5,0.92)_0%,rgba(5,5,5,0.35)_45%,rgba(5,5,5,0.55)_100%)]" aria-hidden="true"></div>
         <app-open-sparks class="-z-10" mode="fountain" [active]="!reducedMotion && current().final === true" />
 
-        <!-- A rede: a linha da quadra central no rodapé do palco. -->
-        <svg class="absolute inset-x-0 bottom-0 -z-10 h-[22%] w-full text-fg/25" viewBox="0 0 1200 200" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M150 200V40M1050 200V40M150 48H1050M150 96H1050" fill="none" stroke="currentColor" stroke-width="3" />
-          <path d="M150 48H1050V96H150Z" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="2 22" />
-        </svg>
+        <!-- A quadra central no rodapé do palco, na mesma caixa da rede em linhas que havia aqui. -->
+        <div class="absolute inset-x-0 bottom-0 -z-10 h-[22%] w-full" aria-hidden="true">
+          <img ngSrc="rede" ngSrcset="800w, 1600w" [loaderParams]="{ fallback: 1600 }" sizes="(min-width: 1024px) 60vw, 100vw" fill alt="" class="object-contain object-bottom" />
+        </div>
 
         <div class="mx-auto grid w-full max-w-[92rem] flex-1 items-center gap-10 px-5 pb-10 pt-24 sm:px-8 lg:grid-cols-[1.25fr_1fr]">
           <div>

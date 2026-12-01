@@ -118,3 +118,13 @@ export function isQualifyCategory(
 ): boolean {
   return qualifyLinkOfQualifier(tournament, categoryKey) !== null;
 }
+
+/**
+ * Patch do mapa `qualify` quando a chave do qualify é (re)gerada: o "classificar todos" e as
+ * desistências da chave anterior deixam de valer.
+ */
+export function qualifyLinkRegenerationPatch(
+  qualifyCategoryId: string,
+): Record<string, {promoteAll: false; withdrawn: string[]}> {
+  return {[qualifyCategoryId]: {promoteAll: false, withdrawn: []}};
+}

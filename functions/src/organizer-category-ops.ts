@@ -59,7 +59,12 @@ import {
   resolveCategoryMatchKeys,
 } from "./tournament-registration-guards";
 import {expireSpotPassesForCategory} from "./tournament-spot-pass";
-import {QUALIFY_BRACKET_FORMAT, isQualifyCategory, qualifyLinkOfQualifier} from "./qualify-link";
+import {
+  QUALIFY_BRACKET_FORMAT,
+  isQualifyCategory,
+  qualifyLinkOfQualifier,
+  qualifyLinkRegenerationPatch,
+} from "./qualify-link";
 import {
   PROMOTED_PAYMENT_REVERT_MESSAGE,
   QUALIFY_PROMOTED_REASON,
@@ -880,8 +885,8 @@ export async function runGenerateCategoryBracket(
           updatedAt: FieldValue.serverTimestamp(),
         },
       },
-      // Chave do qualify gerada: o "classificar todos" anterior deixa de valer.
-      ...(qualifyLink ? {qualify: {[qualifyLink.qualifyCategoryId]: {promoteAll: false}}} : {}),
+      // Chave do qualify gerada: o "classificar todos" e as desistências anteriores deixam de valer.
+      ...(qualifyLink ? {qualify: qualifyLinkRegenerationPatch(qualifyLink.qualifyCategoryId)} : {}),
       updatedAt: FieldValue.serverTimestamp(),
     },
     {merge: true},

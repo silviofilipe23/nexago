@@ -5,6 +5,7 @@ import {
   qualifyLinkOfMain,
   qualifyLinkOfQualifier,
   qualifyLinksOf,
+  qualifyLinkRegenerationPatch,
 } from "./qualify-link";
 
 const categories = [
@@ -147,5 +148,13 @@ describe("qualifyLinkOfQualifier / qualifyLinkOfMain", () => {
   it("qualifyLinkOfQualifier acha pelo qualify e nulo pela principal", () => {
     assert.equal(qualifyLinkOfQualifier(t, "qual")?.mainCategoryId, "main");
     assert.equal(qualifyLinkOfQualifier(t, "main"), null);
+  });
+});
+
+describe("qualifyLinkRegenerationPatch", () => {
+  it("chave do qualify regerada: zera promoteAll e as desistências", () => {
+    assert.deepEqual(qualifyLinkRegenerationPatch("qual"), {
+      qual: {promoteAll: false, withdrawn: []},
+    });
   });
 });

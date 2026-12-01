@@ -238,7 +238,7 @@ export function usesLegacyBracketAdvance(match: Record<string, unknown>): boolea
   return match.qualify !== true;
 }
 
-async function advanceBracketWinnerInternal(
+export async function advanceBracketWinnerInternal(
   db: Firestore,
   projectId: string,
   data: FirebaseFirestore.DocumentData,

@@ -314,24 +314,42 @@ async function runSyncTransaction(
 ): Promise<SyncOutcome> {
   const read = await readSyncState(tx, db, projectId, tournamentId, qualifyCategoryId, promoteAll);
   if (!read) return {result: EMPTY_RESULT, notice: null};
-  const state = read;
-  const {plan} = state;
 
   const teamsPath = artifactsTeamsPath(projectId);
   const inscriptionsPath = artifactsInscriptionsPath(projectId);
 
   // Última leitura: as equipes do qualify a copiar.
-  const toCreate = plan.toCreate
-    .map((id) => ({id, inscription: state.qualifyInscriptions.get(id) ?? {}}))
+  const candidates = read.plan.toCreate
+    .map((id) => ({id, inscription: read.qualifyInscriptions.get(id) ?? {}}))
     .filter(({inscription}) => trimmed(inscription.teamId) !== "");
-  const teamSnaps = await Promise.all(toCreate.map(({inscription}) =>
+  const teamSnaps = await Promise.all(candidates.map(({inscription}) =>
     tx.get(db.doc(`${teamsPath}/${trimmed(inscription.teamId)}`))));
 
+  // Sem a equipe do qualify a promovida nasceria vazia: fica de fora até o dado ser corrigido.
+  const toCreate = candidates
+    .map((candidate, i) => ({...candidate, team: teamSnaps[i].data() as Data | undefined}))
+    .filter(({id, inscription, team}) => {
+      if (team) return true;
+      logger.warn("syncQualifyPromotion: equipe do qualify não encontrada, promoção adiada", {
+        tournamentId, qualifyCategoryId, inscriptionId: id, teamId: trimmed(inscription.teamId),
+      });
+      return false;
+    });
+  const createIds = toCreate.map(({id}) => id);
+  const state: SyncState = {
+    ...read,
+    plan: {
+      ...read.plan,
+      toCreate: createIds,
+      capacityDelta: createIds.length - read.plan.toRemove.length,
+    },
+  };
+  const {plan} = state;
+
   const createdTeamIds: string[] = [];
-  toCreate.forEach(({id, inscription}, i) => {
+  toCreate.forEach(({id, inscription, team}) => {
     const teamId = promotedTeamId(id);
-    tx.set(db.doc(`${teamsPath}/${teamId}`),
-      promotedTeamDoc(state, (teamSnaps[i].data() ?? {}) as Data));
+    tx.set(db.doc(`${teamsPath}/${teamId}`), promotedTeamDoc(state, team ?? {}));
     tx.set(db.doc(`${inscriptionsPath}/${promotedInscriptionId(id)}`),
       promotedInscriptionDoc(state, tournamentId, id, inscription));
     createdTeamIds.push(teamId);

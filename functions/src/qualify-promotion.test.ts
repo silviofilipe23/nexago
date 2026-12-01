@@ -328,6 +328,20 @@ describe("syncQualifyPromotion", () => {
     assert.equal(db.store.has(tour1Team), true);
   });
 
+  it("equipe do qualify sumida: não promove essa inscrição e segue com as outras", async () => {
+    const db = seed();
+    db.store.delete(`${BASE}/teams/t3`);
+
+    const result = await sync(db);
+
+    assert.equal(result.created, 3);
+    assert.equal(db.store.has(`${BASE}/inscriptions/qualify_i_t3`), false);
+    assert.equal(db.store.has(`${BASE}/teams/qualify_i_t3`), false);
+    assert.equal(docsUnder(db, "inscriptions", "qualify_").length, 3);
+    assert.equal(mainMaxTeams(db), 15);
+    assert.equal((tournament(db).qualify as Record<string, DocData>).q.promotedCount, 3);
+  });
+
   it("categoria que não é qualify não faz nada", async () => {
     const db = seed();
 

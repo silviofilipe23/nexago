@@ -42,6 +42,7 @@ import {findCategory, resolveCategoryLabel} from "./tournament-registration-guar
 import {registrationAthleteUids} from "./tournament-registration-pix-helpers";
 import {chunkList} from "./test-data-cleanup";
 import {CLIENT_FACING_REGIONS} from "./function-regions";
+import {qualifyDrawSessionBlock} from "./qualify-guards";
 
 /**
  * Sorteio ao Vivo — as callables da sessão.
@@ -308,6 +309,10 @@ export const createDrawSession = onCall({
   const db = getFirestore();
   const projectId = getFirebaseProjectId();
   const tournament = await assertCanManageTournament(db, uid, tournamentId);
+  const qualifyBlock = qualifyDrawSessionBlock(tournament, categoryId);
+  if (qualifyBlock) {
+    throw new HttpsError("failed-precondition", qualifyBlock.message, {reason: qualifyBlock.reason});
+  }
   const category = categoryMetaOf(tournament, categoryId);
 
   const rawFormat = str(request.data?.format) || category.bracketFormat || "groups_knockout";

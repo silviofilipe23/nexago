@@ -58,6 +58,9 @@ import {
   resolveCategoryLabel,
 } from "./tournament-registration-guards";
 import {expireSpotPassesForCategory} from "./tournament-spot-pass";
+import {QUALIFY_BRACKET_FORMAT, qualifyLinkOfQualifier} from "./qualify-link";
+import {qualifyGenerationBlock} from "./qualify-guards";
+import {buildQualifyKnockoutMatches} from "./qualify-bracket-builder";
 import {
   canCancelTournament,
   countPaidRegistrations,
@@ -135,6 +138,8 @@ export function bracketMatchDoc(
     scoringProfile: ScoringProfile;
     /** Categoria com "mata-mata em MD3": só as partidas fora da fase de grupos sobem para 3 sets. */
     knockoutBestOf3?: boolean;
+    /** Partida do qualify: o resto do sistema a distingue da chave principal por este campo. */
+    qualify?: boolean;
   },
 ): Record<string, unknown> {
   const knockoutMd3 = meta.knockoutBestOf3 === true && !draft.isGroupMatch && meta.bestOf < 3;
@@ -155,6 +160,7 @@ export function bracketMatchDoc(
     resultB: "",
     isGroupMatch: draft.isGroupMatch,
     matchNumber: draft.matchNumber,
+    ...(meta.qualify ? {qualify: true} : {}),
     ...(draft.winnerAdvance ? {winnerAdvance: draft.winnerAdvance} : {}),
     ...(draft.loserAdvance ? {loserAdvance: draft.loserAdvance} : {}),
     ...(draft.teamAQualifier ? {teamAQualifier: draft.teamAQualifier} : {}),
@@ -459,6 +465,7 @@ export const SUPPORTED_BRACKET_FORMATS: ReadonlySet<string> = new Set([
   "double_elimination",
   "king_of_court",
   "round_robin",
+  QUALIFY_BRACKET_FORMAT,
 ]);
 
 /** Piso de duplas por formato. KOTC tem um piso MAIOR, checado logo depois com
@@ -614,6 +621,19 @@ export async function runGenerateCategoryBracket(
     teamIds.push(...paidTeamIds);
   }
 
+  // Antes de qualquer leitura de partidas: a recusa não pode apagar nada.
+  const qualifyBlock = qualifyGenerationBlock({
+    tournament: tournamentData,
+    categoryId,
+    format,
+    paidTeamCount: teamIds.length,
+  });
+  if (qualifyBlock) {
+    throw new HttpsError("failed-precondition", qualifyBlock.message, {reason: qualifyBlock.reason});
+  }
+  const isQualify = format === QUALIFY_BRACKET_FORMAT;
+  const qualifyLink = isQualify ? qualifyLinkOfQualifier(tournamentData, categoryId) : null;
+
   const minTeams = minimumTeamsForFormat(format);
   if (teamIds.length < minTeams) {
     throw new HttpsError(
@@ -680,7 +700,8 @@ export async function runGenerateCategoryBracket(
     }
   }
 
-  const resolvedGroups = resolveBracketGroups(format, teamIds, groupsPreview);
+  // O qualify não tem grupos: não passa por `resolveBracketGroups` nem pela validação de grupos.
+  const resolvedGroups = isQualify ? [] : resolveBracketGroups(format, teamIds, groupsPreview);
 
   // Grupos + mata-mata: qualquer total de classificados a partir de 2 forma
   // chave. Potência de 2 (2, 4, 8, 16) cruza os grupos em vagas fixas; os demais
@@ -778,14 +799,19 @@ export async function runGenerateCategoryBracket(
     }
   }
 
-  const matchDrafts = isKingOfCourt ?
-    [] :
-    buildBracketMatchDrafts({
-      format,
-      teamIds,
-      groups: resolvedGroups,
-      qualifiersPerGroup,
-    });
+  const qualifyBracket = qualifyLink ?
+    buildQualifyKnockoutMatches(teamIds, qualifyLink.spots) :
+    null;
+  const matchDrafts = qualifyBracket ?
+    qualifyBracket.matches :
+    isKingOfCourt ?
+      [] :
+      buildBracketMatchDrafts({
+        format,
+        teamIds,
+        groups: resolvedGroups,
+        qualifiersPerGroup,
+      });
 
   const batch = db.batch();
   const matchesCol = db.collection(artifactsMatchesPath(projectId));
@@ -804,6 +830,7 @@ export async function runGenerateCategoryBracket(
           bestOf,
           scoringProfile,
           knockoutBestOf3: categoryMeta?.knockoutBestOf3 === true,
+          qualify: isQualify,
         }),
       );
 
@@ -825,14 +852,21 @@ export async function runGenerateCategoryBracket(
           bracketStatus: "published",
           bracketFormatOverride: format,
           seeds: teamIds,
-          bracketConfig: {
-            ...(bracketConfig ?? {}),
-            ...(koc ?
-              // Config EFETIVA da geração, não o que o cliente mandou: é o que
-              // a mesa e o app leem para explicar a rodada.
-              {...koc.config, phaseCount: koc.drafts[koc.drafts.length - 1]?.phase ?? 1} :
-              {qualifiersPerGroup}),
-          },
+          bracketConfig: qualifyBracket && qualifyLink ?
+            {
+              spots: qualifyLink.spots,
+              sections: qualifyBracket.shape.sections,
+              rounds: qualifyBracket.shape.rounds,
+              directQualifiers: qualifyBracket.directQualifiers,
+            } :
+            {
+              ...(bracketConfig ?? {}),
+              ...(koc ?
+                // Config EFETIVA da geração, não o que o cliente mandou: é o que
+                // a mesa e o app leem para explicar a rodada.
+                {...koc.config, phaseCount: koc.drafts[koc.drafts.length - 1]?.phase ?? 1} :
+                {qualifiersPerGroup}),
+            },
           // Rodada KOTC não tem grupo: o elenco vive em `kocTeamIds`, na rodada.
           groupsPreview: isKingOfCourt ? [] : resolvedGroups,
           updatedAt: FieldValue.serverTimestamp(),

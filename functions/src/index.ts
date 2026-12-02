@@ -925,6 +925,8 @@ export {addAppOrderItem} from "./arena-comanda-app-orders";
 // Head-to-head (confronto direto) — item #3 de
 // docs/superpowers/specs/2026-07-20-cinco-features-concorrencia-design.md
 export {getHeadToHeadRecord} from "./head-to-head";
+// Retrospectiva anual do atleta ("Seu ano na areia").
+export {getYearRecap} from "./year-recap-callable";
 // Placar ao vivo (games/sets do set em andamento) de partidas In Progress.
 export {updateLiveMatchScore} from "./organizer-match-ops";
 // Promoção dos classificados do qualify para a chave principal.

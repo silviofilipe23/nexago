@@ -431,6 +431,11 @@ abstract final class AppRoutes {
   /// `appNewsStories` é literal e deve vir ANTES de [appNewsDetail] no
   /// router (senão "stories" casa como :featureId).
   static const String appNews = '/athlete/novidades';
+
+  /// Retrospectiva anual do atleta ("Seu ano na areia"), em stories.
+  static const String yearRecap = '/athlete/retrospectiva/:year';
+
+  static String yearRecapFor(int year) => '/athlete/retrospectiva/$year';
   static const String appNewsStories = '/athlete/novidades/stories';
   static const String appNewsDetail = '/athlete/novidades/:featureId';
 
@@ -1331,6 +1336,7 @@ abstract final class AppRouteNames {
   static const String athleteSettings = 'athleteSettings';
   static const String athleteReferral = 'athleteReferral';
   static const String appNews = 'appNews';
+  static const String yearRecap = 'yearRecap';
   static const String appNewsStories = 'appNewsStories';
   static const String appNewsDetail = 'appNewsDetail';
   static const String appGuide = 'appGuide';

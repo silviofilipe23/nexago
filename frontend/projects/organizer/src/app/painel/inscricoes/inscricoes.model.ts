@@ -1,4 +1,5 @@
 import type { PillTone } from '../data/mock-data';
+import type { QualifySideMove } from './qualify-side-move';
 
 /** Status da linha no vocabulário real do schema (`isPaid`/`waitlist`) — "estorno" não existe
  *  no backend, então a aba do protótipo foi trocada por "espera" (fila real).
@@ -111,6 +112,11 @@ export interface InscricaoRow {
   /** Pedido de cancelamento aberto pelo atleta — motivo escrito por ele. */
   cancelPending: boolean;
   cancelReason: string;
+  /** "Mover para o qualify" / "Mover para a principal" da gaveta; `null` = categoria sem qualify,
+   *  vaga conquistada no qualify, lista de espera ou chave já publicada. */
+  qualifyMove: QualifySideMove | null;
+  /** Já pago pela inscrição, em reais — a confirmação da troca de lado mostra a diferença. */
+  paidAmount: number;
   lgpd: LgpdStatus;
   /** Nomes de quem ainda não aceitou o termo — usado no aviso da linha. */
   lgpdMissing: string[];
@@ -132,7 +138,8 @@ export type InscricaoActionKind =
   | 'waitlist'
   | 'remove'
   | 'cancel-approve'
-  | 'cancel-decline';
+  | 'cancel-decline'
+  | 'qualify-move';
 
 export interface InscricaoAction {
   kind: InscricaoActionKind;

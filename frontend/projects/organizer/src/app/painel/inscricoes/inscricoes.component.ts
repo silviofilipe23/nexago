@@ -13,6 +13,7 @@ import {
   createSpotPassLink,
   createTeamRegistration,
   grantTournamentSpotPass,
+  moveQualifySide,
   moveToWaitlist,
   removeFromCategory,
   resendRegistrationPayment,
@@ -50,6 +51,7 @@ import {
   type InscricaoRow,
   type InscricaoTab,
 } from './inscricoes.model';
+import { qualifySideMoveConfirm } from './qualify-side-move';
 import { buildInscricaoRows } from './inscricoes.rows';
 
 /** Janela pra juntar inscrições que entram em rajada numa única busca de contatos. */
@@ -793,6 +795,9 @@ export class InscricoesComponent {
       case 'waitlist':
         void this.run(`waitlist:${row.id}`, () => moveToWaitlist(row.id), `${row.name} movido pra lista de espera.`);
         return;
+      case 'qualify-move':
+        this.confirmQualifyMove(row);
+        return;
       case 'cancel-decline':
         void this.run(
           `cancel-decline:${row.id}`,
@@ -839,6 +844,41 @@ export class InscricoesComponent {
         });
         return;
     }
+  }
+
+  /** Confirmação da troca de lado: destino, vagas ocupadas lá e a diferença de taxa quando a
+   *  dupla já pagou — o valor pago fica como está e o organizador acerta a diferença à mão. */
+  private confirmQualifyMove(row: InscricaoRow): void {
+    const move = row.qualifyMove;
+    const tournament = this.tournament();
+    if (!move || !tournament) return;
+    const target = tournament.categories.find((c) => c.id === move.toCategoryId);
+    const mainId = move.toSide === 'main' ? move.toCategoryId : row.categoriaId;
+    const occupied = this.inscriptions().filter(
+      (i) => i.categoryId === move.toCategoryId && i.paymentStatus !== 'waitlist',
+    ).length;
+    const confirm = qualifySideMoveConfirm({
+      teamName: row.name,
+      toSide: move.toSide,
+      mainName: tournament.categories.find((c) => c.id === mainId)?.name ?? row.categoria,
+      capacity: target?.maxTeams ?? null,
+      occupied,
+      paidAmount: row.paidAmount,
+      targetFee: target?.entryFee ?? 0,
+    });
+    this.pendingConfirm.set({
+      ...confirm,
+      destructive: false,
+      run: () =>
+        void this.run(
+          `qualify-move:${row.id}`,
+          () => moveQualifySide(row.id),
+          (result) =>
+            result.toSide === 'qualify'
+              ? `${row.name} agora joga o qualify.`
+              : `${row.name} entrou direto na chave principal.`,
+        ),
+    });
   }
 
   /** `okMessage` aceita função porque nem toda ação sabe o resultado antes de rodar — criar

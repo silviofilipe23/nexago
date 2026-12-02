@@ -140,6 +140,17 @@ export function moveToWaitlist(registrationId: string): Promise<unknown> {
   return call('organizerMoveToWaitlist', { registrationId: registrationId.trim() });
 }
 
+export interface MoveQualifySideResult {
+  ok: boolean;
+  toCategoryId: string;
+  toSide: 'main' | 'qualify';
+}
+
+/** Troca a dupla de lado: da principal para o qualify da mesma categoria, ou o inverso. */
+export function moveQualifySide(registrationId: string): Promise<MoveQualifySideResult> {
+  return call<MoveQualifySideResult>('organizerMoveQualifySide', { registrationId: registrationId.trim() });
+}
+
 export interface TeamRegistrationUniform {
   sizeTop?: string;
   sizeShorts?: string;

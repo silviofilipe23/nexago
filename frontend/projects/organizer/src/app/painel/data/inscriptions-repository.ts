@@ -100,6 +100,8 @@ export interface TournamentInscription {
   captainUid: string | null;
   /** Inscrição promovida de um qualify (`createdVia: "qualify"`) — vaga ganha em campo, sem cobrança. */
   viaQualify: boolean;
+  /** Quanto já entrou nesta inscrição, em reais (`paidAmount`); `0` = nada pago. */
+  paidAmount: number;
   /** Pedido de cancelamento aberto pelo atleta (inscrição paga), quando houver. */
   cancellationRequest: InscriptionCancellationRequest | null;
   createdAt: Date | null;
@@ -151,6 +153,8 @@ export interface RawInscription {
   teamSize: number | null;
   captainUid: string | null;
   viaQualify: boolean;
+  /** `paidAmount` do doc, em reais (o que já entrou); `0` quando não pagou ou doc antigo. */
+  paidAmount: number;
   cancellationRequest: InscriptionCancellationRequest | null;
   createdAt: Date | null;
 }
@@ -244,6 +248,7 @@ function rawFromDoc(id: string, data: Record<string, unknown>): RawInscription {
     teamSize: teamSizeFromDoc(data),
     captainUid: optionalStr(data['captainUid']),
     viaQualify: optionalStr(data['createdVia']) === 'qualify',
+    paidAmount: typeof data['paidAmount'] === 'number' && Number.isFinite(data['paidAmount']) ? data['paidAmount'] : 0,
     cancellationRequest: cancellationRequestFromDoc(data['cancellationRequest']),
     createdAt: toDate(data['createdAt']),
   };
@@ -412,6 +417,7 @@ export function buildInscriptions(
       teamSize: r.teamSize,
       captainUid: r.captainUid,
       viaQualify: r.viaQualify,
+      paidAmount: r.paidAmount,
       cancellationRequest: r.cancellationRequest,
       createdAt: r.createdAt,
     };

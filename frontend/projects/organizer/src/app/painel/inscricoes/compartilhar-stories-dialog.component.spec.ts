@@ -60,6 +60,8 @@ function row(categoriaId: string, pay: PayStatus): InscricaoRow {
     twinNote: null,
     cancelPending: false,
     cancelReason: '',
+    qualifyMove: null,
+    paidAmount: 0,
     lgpd: 'aceito',
     lgpdMissing: [],
     date: '',

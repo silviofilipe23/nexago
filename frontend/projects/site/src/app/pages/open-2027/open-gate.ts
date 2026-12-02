@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, inject, output, signal } from '@angular/core';
+import { NgOptimizedImage } from '@angular/common';
 import { EVENT_NAME, EVENT_YEAR } from './open-data';
 
 const LOAD_MS = 1900;
@@ -6,11 +7,13 @@ const LEAVE_MS = 900;
 
 /**
  * Porta de entrada: um contador de 0 a 100 e a escolha de entrar com ou sem som. A escolha é o
- * gesto de que o navegador precisa para deixar a trilha tocar.
+ * gesto de que o navegador precisa para deixar a trilha tocar. O fundo é a foto da quadra à noite;
+ * no celular ela cobre a altura da tela, por isso o `sizes` pede 193vh (proporção 1740/904).
  */
 @Component({
   selector: 'app-open-gate',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [NgOptimizedImage],
   host: { class: 'contents' },
   template: `
     <div
@@ -20,6 +23,12 @@ const LEAVE_MS = 900;
       aria-modal="true"
       aria-label="Entrada da página do torneio"
     >
+      <!-- Fundo: a quadra à noite. O véu escurece o centro e as bordas para o contador e os textos lerem. -->
+      <div class="absolute inset-0 -z-10" aria-hidden="true">
+        <img ngSrc="arena-noite" ngSrcset="960w, 1920w" [loaderParams]="{ fallback: 1920 }" sizes="(max-aspect-ratio: 1740/904) 193vh, 100vw" fill priority alt="" class="object-cover object-[55%_50%]" />
+        <div class="veil absolute inset-0"></div>
+      </div>
+
       <p class="op-mono text-text-mute">nexaGO apresenta</p>
 
       <div class="flex flex-col items-center text-center">
@@ -55,6 +64,12 @@ const LEAVE_MS = 900;
     </div>
   `,
   styles: `
+    .veil {
+      background:
+        radial-gradient(ellipse 70% 55% at 50% 50%, rgb(0 0 0 / 0.55), transparent 75%),
+        linear-gradient(to bottom, rgb(0 0 0 / 0.6), rgb(0 0 0 / 0.15) 30%, rgb(0 0 0 / 0.2) 65%, rgb(0 0 0 / 0.75));
+    }
+
     .gate {
       /* Mesmo tempo de LEAVE_MS. */
       transition: clip-path 900ms cubic-bezier(0.76, 0, 0.24, 1);

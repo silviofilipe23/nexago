@@ -1,8 +1,10 @@
-import { provideZonelessChangeDetection, signal } from '@angular/core';
+import { provideZonelessChangeDetection, signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService } from '../../auth/auth.service';
+import type { OrganizerTournament } from '../data/tournament.model';
 import { EventosListComponent } from './eventos-list.component';
+import { torneio } from './eventos-list.capa-padrao.spec';
 
 /** A aba Plataforma é o acesso do super admin aos torneios de todos os organizadores.
  *  Organizador comum não pode nem ver a aba.
@@ -51,5 +53,45 @@ describe('EventosListComponent — aba Plataforma', () => {
     fixture.detectChanges();
     const active = fixture.nativeElement.querySelector('.og-chart-tabs button.active') as HTMLButtonElement;
     expect(active.textContent!.trim()).toBe('todos');
+  });
+});
+
+/** Bug: na aba Plataforma o card saía sempre com "—" em Inscritos, porque `platformCards`
+ *  fixava `inscritos: null`. Os sinais são alimentados direto (sem Firestore). */
+describe('EventosListComponent — inscritos na aba Plataforma', () => {
+  async function inscritosDoCard(counts: ReadonlyMap<string, number>): Promise<string> {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [EventosListComponent],
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([]),
+        { provide: AuthService, useValue: fakeAuth(true) },
+      ],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(EventosListComponent);
+    const inst = fixture.componentInstance as unknown as {
+      tab: WritableSignal<string>;
+      allTournaments: WritableSignal<OrganizerTournament[]>;
+      platformInscritos: WritableSignal<ReadonlyMap<string, number>>;
+    };
+    inst.tab.set('plataforma');
+    inst.allTournaments.set([torneio({ id: 'bolo', managerId: 'outro', capacity: 36 })]);
+    inst.platformInscritos.set(counts);
+    fixture.detectChanges();
+
+    const row = Array.from(fixture.nativeElement.querySelectorAll('span')).find(
+      (el) => (el as HTMLElement).textContent!.trim() === 'Inscritos',
+    ) as HTMLElement | undefined;
+    return row!.parentElement!.querySelector('.val')!.textContent!.trim();
+  }
+
+  it('mostra a contagem de inscritos do torneio alheio', async () => {
+    expect(await inscritosDoCard(new Map([['bolo', 24]]))).toBe('24/36');
+  });
+
+  it('mostra "—" enquanto a contagem não chegou', async () => {
+    expect(await inscritosDoCard(new Map())).toBe('—/36');
   });
 });

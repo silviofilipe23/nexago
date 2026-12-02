@@ -4,7 +4,7 @@ import { tournamentCoverOrDefault } from '@nexago/tournament-covers';
 import { AuthService } from '../../auth/auth.service';
 import { LEAGUE_STATUS_LABEL, type League, type LeagueListingStatus } from '@nexago/leagues';
 import { listMyLeagues } from '../data/leagues-repository';
-import { listInscriptions } from '../data/inscriptions-repository';
+import { countInscriptions, idsMissingFrom, listInscriptions } from '../data/inscriptions-repository';
 import type { OrganizerTournament, OrganizerTournamentStatus } from '../data/tournament.model';
 import { formatCentsShort, sumCollected, type TournamentCollected } from '../data/tournament-collected';
 import { listAllTournaments, listMyTournaments, listOrganizerNames } from '../data/tournaments-repository';
@@ -494,6 +494,9 @@ export class EventosListComponent {
   protected readonly allTerm = signal('');
   /** Rascunho do campo de busca; só vira `allTerm` ao confirmar (Enter/botão). */
   protected readonly termDraft = signal('');
+  /** Inscritos dos torneios da aba Plataforma, por id. Separado de `inscritosPorTorneio`
+   *  porque `load()` substitui aquele mapa inteiro e apagaria estas contagens. */
+  protected readonly platformInscritos = signal<ReadonlyMap<string, number>>(new Map());
   private allCursor: QueryDocumentSnapshot<DocumentData> | null = null;
   /** Evita refazer a primeira página a cada volta pra aba. */
   private allLoaded = false;
@@ -544,10 +547,11 @@ export class EventosListComponent {
     return [...torneios, ...ligas];
   });
 
-  /** Cards da aba Plataforma: só torneios, sem contagem de inscritos (seriam 40 queries
-   *  por página) e com o dono anotado. Ligas não entram — a aba é de torneios. */
+  /** Cards da aba Plataforma: só torneios, com o dono anotado. Ligas não entram — a aba é de
+   *  torneios. Inscritos vêm de `platformInscritos`; até a contagem chegar, o card mostra "—". */
   protected readonly platformCards = computed<EventoCard[]>(() => {
     const names = this.organizerNames();
+    const inscritosMap = this.platformInscritos();
     const myUid = this.auth.user()?.uid;
     return this.allTournaments().map((t) => ({
       key: `p:${t.id}`,
@@ -557,7 +561,7 @@ export class EventosListComponent {
       statusLabel: STATUS_LABEL[t.status],
       statusTone: STATUS_TONE[t.status],
       coverUrl: tournamentCoverOrDefault(t.coverUrl, t.sportId),
-      inscritos: null,
+      inscritos: inscritosMap.get(t.id) ?? null,
       vagas: t.capacity,
       etapas: null,
       link: ['/painel/eventos', t.id],
@@ -647,6 +651,8 @@ export class EventosListComponent {
       this.allTournaments.set(tournaments);
       this.allCursor = page.cursor;
       this.allHasMore.set(page.hasMore);
+      // Sem await: a lista aparece já, e os números entram nos cards conforme chegam.
+      void this.countPlatformInscritos(page.tournaments);
 
       const missing = tournaments.map((t) => t.managerId).filter((uid) => uid && !this.organizerNames().has(uid));
       if (missing.length > 0) {
@@ -660,6 +666,25 @@ export class EventosListComponent {
     } finally {
       this.allLoading.set(false);
     }
+  }
+
+  /** Conta os inscritos dos torneios ainda sem número. É agregação no servidor (`count()`),
+   *  1 leitura por torneio, sem baixar as inscrições nem fazer os joins de nome que o
+   *  `listInscriptions` da aba própria faz. Cada torneio vale por si: se uma contagem falhar,
+   *  só aquele card fica com "—", e a próxima página/busca tenta de novo. */
+  private async countPlatformInscritos(tournaments: readonly OrganizerTournament[]): Promise<void> {
+    const ids = idsMissingFrom(
+      tournaments.map((t) => t.id),
+      this.platformInscritos(),
+    );
+    if (ids.length === 0) return;
+    const results = await Promise.allSettled(ids.map((id) => countInscriptions(id)));
+    const counted = new Map<string, number>();
+    results.forEach((r, i) => {
+      if (r.status === 'fulfilled') counted.set(ids[i]!, r.value);
+    });
+    if (counted.size === 0) return;
+    this.platformInscritos.update((prev) => new Map([...prev, ...counted]));
   }
 
   protected dateRangeLabel(start: Date | null, end: Date | null): string {

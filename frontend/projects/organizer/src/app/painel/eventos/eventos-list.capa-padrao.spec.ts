@@ -18,7 +18,7 @@ function fakeAuth(): Partial<AuthService> {
   };
 }
 
-function torneio(over: Partial<OrganizerTournament> = {}): OrganizerTournament {
+export function torneio(over: Partial<OrganizerTournament> = {}): OrganizerTournament {
   return {
     id: 't1',
     name: 'Etapa Areia',

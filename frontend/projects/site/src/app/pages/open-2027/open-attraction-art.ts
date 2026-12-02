@@ -1,6 +1,6 @@
 import { NgOptimizedImage } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
-import type { AttractionArt } from './open-data';
+import { OPEN_CASH_PRIZES, type AttractionArt } from './open-data';
 import { OpenSparks } from './open-sparks';
 import { OpenTilt } from './open-tilt';
 
@@ -84,16 +84,16 @@ const PUSHES: readonly { readonly title: string; readonly text: string }[] = [
       }
       @case ('prize') {
         <div class="flex size-full flex-col justify-center">
-          <p class="op-mono text-sand">Dupla campeã</p>
-          <p class="op-display text-[clamp(5rem,15vw,13rem)] text-brand">R$ 1.000</p>
+          <p class="op-mono text-sand">1º lugar</p>
+          <p class="op-display text-[clamp(5rem,15vw,13rem)] text-brand">{{ prizes[1] }}</p>
           <div class="mt-4 flex gap-10 border-t border-line-strong pt-5">
             <div>
-              <p class="op-mono text-text-mute">Vice</p>
-              <p class="op-display mt-1 text-5xl text-fg sm:text-6xl">R$ 500</p>
+              <p class="op-mono text-text-mute">2º lugar</p>
+              <p class="op-display mt-1 text-5xl text-fg sm:text-6xl">{{ prizes[2] }}</p>
             </div>
             <div>
-              <p class="op-mono text-text-mute">Terceiro</p>
-              <p class="op-display mt-1 text-5xl text-fg sm:text-6xl">R$ 300</p>
+              <p class="op-mono text-text-mute">3º lugar</p>
+              <p class="op-display mt-1 text-5xl text-fg sm:text-6xl">{{ prizes[3] }}</p>
             </div>
           </div>
         </div>
@@ -393,5 +393,6 @@ export class OpenAttractionArt {
   protected readonly ringTwinkles = RING_TWINKLES;
   protected readonly confetti = CONFETTI;
   protected readonly pushes = PUSHES;
+  protected readonly prizes = OPEN_CASH_PRIZES;
   protected readonly spray = SPRAY;
 }

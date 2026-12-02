@@ -6,11 +6,13 @@ import { OpenAttractions } from './open-attractions';
 import { OpenAudio } from './open-audio';
 import { OpenCategories } from './open-categories';
 import { OpenCta } from './open-cta';
+import { OpenExtras } from './open-extras';
 import { OpenGate } from './open-gate';
 import { OpenHero } from './open-hero';
 import { OpenJersey } from './open-jersey';
 import { OpenKit } from './open-kit';
 import { OpenManifesto } from './open-manifesto';
+import { OpenPodiumGifts } from './open-podium-gifts';
 import { OpenSignup } from './open-signup';
 import { OpenSponsors } from './open-sponsors';
 import { OpenSunday } from './open-sunday';
@@ -19,8 +21,8 @@ const PAGE_TITLE = 'nexaGO Beach Volley Open 2027 · 13 e 14 de março';
 const PAGE_DESCRIPTION =
   'O torneio de vôlei de praia da nexaGO: 64 duplas, 4 categorias, 3 quadras de jogo, finais ao vivo, anel de campeão e prêmio em dinheiro no Open. Inscrições pelo app a partir de 11 de janeiro.';
 
-/** A música cresce até as finais (cerca de 3/4 da página) e baixa para a chamada do fim. */
-const MUSIC_PEAK_AT = 0.74;
+/** A música cresce até as finais (cerca de 2/3 da página) e baixa para a chamada do fim. */
+const MUSIC_PEAK_AT = 0.61;
 const MUSIC_FLOOR = 0.12;
 const MUSIC_OUTRO = 0.45;
 
@@ -37,7 +39,7 @@ function musicIntensity(progress: number): number {
 @Component({
   selector: 'app-open-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [OpenGate, OpenHero, OpenManifesto, OpenAttractions, OpenCategories, OpenSunday, OpenJersey, OpenKit, OpenSponsors, OpenSignup, OpenCta],
+  imports: [OpenGate, OpenHero, OpenManifesto, OpenAttractions, OpenCategories, OpenSunday, OpenJersey, OpenKit, OpenPodiumGifts, OpenExtras, OpenSponsors, OpenSignup, OpenCta],
   providers: [HOME_IMAGE_LOADER],
   host: { class: 'nx-night block bg-bg', '(window:scroll)': 'onScroll()', '(window:pointermove)': 'onPointer($event)' },
   template: `
@@ -76,6 +78,8 @@ function musicIntensity(progress: number): number {
     <app-open-sunday (finalStarted)="audio.spark()" />
     <app-open-jersey />
     <app-open-kit />
+    <app-open-podium-gifts />
+    <app-open-extras />
     <app-open-sponsors />
     <app-open-signup />
 

@@ -1,11 +1,15 @@
 import {
   ATTRACTIONS,
   CATEGORIES,
+  EXTRAS,
+  EXTRA_KIND_LABEL,
   GAME_COURTS,
   JERSEY_NAME_MAX,
   KIT_ITEMS,
   KIT_PICKUP,
   MANIFESTO,
+  PODIUM_GIFTS,
+  PODIUM_PLACES,
   SCHEDULE,
   SECOND_BATCH_STARTS_AT,
   SIGNUP_CLOSES_AT,
@@ -17,8 +21,10 @@ import {
   type Sponsor,
   countdownTarget,
   countdownTo,
+  instagramUrl,
   jerseyName,
   jerseyNumber,
+  podiumGiftsFor,
   signupPhase,
   sponsorSlots,
 } from './open-data';
@@ -209,5 +215,54 @@ describe('kit do atleta', () => {
 
   it('traz os dois momentos de retirada do plano', () => {
     expect(KIT_PICKUP.map((pickup) => pickup.day)).toEqual(['Sexta, 12/03', 'Sábado, 13/03']);
+  });
+});
+
+describe('brindes do pódio', () => {
+  it('dá sessão gratuita aos campeões, 50% ao segundo lugar e 30% ao terceiro', () => {
+    expect(podiumGiftsFor(1, PODIUM_GIFTS).map((gift) => gift.text)).toEqual(['Uma sessão gratuita na Maximize Fisioterapia.']);
+    expect(podiumGiftsFor(2, PODIUM_GIFTS).map((gift) => gift.value)).toEqual(['50%']);
+    expect(podiumGiftsFor(3, PODIUM_GIFTS).map((gift) => gift.value)).toEqual(['30%']);
+  });
+
+  it('tem brinde para os três degraus, todos com parceiro', () => {
+    for (const { place } of PODIUM_PLACES) {
+      expect(podiumGiftsFor(place, PODIUM_GIFTS).length).toBeGreaterThan(0);
+    }
+    expect(PODIUM_GIFTS.every((gift) => gift.partner.name.length > 0)).toBe(true);
+  });
+
+  it('empilha um brinde novo no degrau dele, sem mexer nos outros', () => {
+    const extra = { ...PODIUM_GIFTS[0], value: 'Kit', partner: { name: 'Marca Teste' } };
+
+    const gifts = [...PODIUM_GIFTS, extra];
+
+    expect(podiumGiftsFor(1, gifts).length).toBe(2);
+    expect(podiumGiftsFor(2, gifts).length).toBe(1);
+  });
+});
+
+describe('sorteios e atrações', () => {
+  it('traz o sorteio do voucher de R$ 500 e a música ao vivo do Leduo', () => {
+    const draw = EXTRAS.find((extra) => extra.kind === 'draw');
+    const show = EXTRAS.find((extra) => extra.kind === 'show');
+
+    expect(draw?.headline).toBe('R$ 500');
+    expect(draw?.partner.instagram).toBe('larissadioniziopmu');
+    expect(show?.text).toContain('Música ao vivo');
+    expect(show?.partner.instagram).toBe('leduooficial');
+  });
+
+  it('tem rótulo para o tipo de todo item', () => {
+    for (const extra of EXTRAS) {
+      expect(EXTRA_KIND_LABEL[extra.kind].length).toBeGreaterThan(0);
+    }
+  });
+
+  it('guarda o Instagram sem arroba e monta o endereço do perfil', () => {
+    for (const extra of EXTRAS) {
+      expect(extra.partner.instagram?.startsWith('@')).toBeFalsy();
+    }
+    expect(instagramUrl('leduooficial')).toBe('https://www.instagram.com/leduooficial/');
   });
 });

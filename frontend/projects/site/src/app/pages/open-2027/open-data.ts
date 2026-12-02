@@ -98,6 +98,8 @@ export const TICKER: readonly string[] = [
   'Ao vivo no YouTube',
   'Prêmio em dinheiro no Open',
   'Uniforme com nome e número',
+  'Sorteio de R$ 500',
+  'Música ao vivo',
 ];
 
 /** Frase do manifesto: cada palavra acende com a rolagem; as marcadas ficam em laranja. */
@@ -335,4 +337,85 @@ export const KIT_ITEMS: readonly KitItem[] = [
 export const KIT_PICKUP: readonly { readonly day: string; readonly time: string }[] = [
   { day: 'Sexta, 12/03', time: 'das 16h às 20h' },
   { day: 'Sábado, 13/03', time: 'a partir das 6h30' },
+];
+
+/** Quem oferece um brinde, um sorteio ou uma atração. O Instagram é o usuário, sem a arroba. */
+export interface Partner {
+  readonly name: string;
+  readonly instagram?: string;
+}
+
+export function instagramUrl(handle: string): string {
+  return `https://www.instagram.com/${handle}/`;
+}
+
+const MAXIMIZE: Partner = { name: 'Maximize Fisioterapia' };
+
+export type PodiumPlace = 1 | 2 | 3;
+
+export const PODIUM_PLACES: readonly { readonly place: PodiumPlace; readonly label: string }[] = [
+  { place: 1, label: 'Campeões' },
+  { place: 2, label: 'Vice-campeões' },
+  { place: 3, label: '3º lugar' },
+];
+
+export interface PodiumGift {
+  readonly place: PodiumPlace;
+  /** O que vai em letras grandes no vale. */
+  readonly value: string;
+  /** Complemento do valor, logo abaixo dele. */
+  readonly caption: string;
+  readonly text: string;
+  readonly partner: Partner;
+}
+
+/**
+ * Brindes dos parceiros para quem sobe no pódio (decisão do dono em 02/12/2026). Para incluir
+ * outro, basta mais uma linha com o lugar do pódio: a seção empilha os vales de cada degrau.
+ * Em quais categorias vale e se é por atleta ou por dupla ainda não foi definido: a página não diz.
+ */
+export const PODIUM_GIFTS: readonly PodiumGift[] = [
+  { place: 1, value: 'Grátis', caption: 'uma sessão', text: 'Uma sessão gratuita na Maximize Fisioterapia.', partner: MAXIMIZE },
+  { place: 2, value: '50%', caption: 'de desconto', text: 'Voucher de 50% de desconto na sessão da Maximize Fisioterapia.', partner: MAXIMIZE },
+  { place: 3, value: '30%', caption: 'de desconto', text: 'Voucher de 30% de desconto na sessão da Maximize Fisioterapia.', partner: MAXIMIZE },
+];
+
+export function podiumGiftsFor(place: PodiumPlace, gifts: readonly PodiumGift[]): readonly PodiumGift[] {
+  return gifts.filter((gift) => gift.place === place);
+}
+
+export type ExtraKind = 'draw' | 'show' | 'gift';
+
+/** Rótulo de cada tipo; o desenho do cartão também sai do tipo. */
+export const EXTRA_KIND_LABEL: Readonly<Record<ExtraKind, string>> = {
+  draw: 'Sorteio',
+  show: 'Atração',
+  gift: 'Brinde',
+};
+
+export interface Extra {
+  readonly kind: ExtraKind;
+  /** A chamada em letras grandes: o prêmio, o nome da atração, o brinde. */
+  readonly headline: string;
+  readonly text: string;
+  readonly partner: Partner;
+}
+
+/**
+ * Sorteios, atrações e brindes fora da quadra (decisão do dono em 02/12/2026). Um item novo é
+ * mais uma linha aqui. Dia, horário e quem concorre ao sorteio ainda não foram definidos.
+ */
+export const EXTRAS: readonly Extra[] = [
+  {
+    kind: 'draw',
+    headline: 'R$ 500',
+    text: 'Sorteio de um voucher de R$ 500 em procedimentos com a Larissa Dionizio PMU.',
+    partner: { name: 'Larissa Dionizio PMU', instagram: 'larissadioniziopmu' },
+  },
+  {
+    kind: 'show',
+    headline: 'Leduo',
+    text: 'Música ao vivo com o dueto Leduo.',
+    partner: { name: 'Leduo', instagram: 'leduooficial' },
+  },
 ];

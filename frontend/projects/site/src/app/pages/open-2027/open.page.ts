@@ -17,7 +17,7 @@ import { OpenSunday } from './open-sunday';
 
 const PAGE_TITLE = 'nexaGO Beach Volley Open 2027 · 13 e 14 de março';
 const PAGE_DESCRIPTION =
-  'O torneio de vôlei de praia da nexaGO: 64 duplas, 4 categorias, finais ao vivo, anel de campeão e prêmio em dinheiro no Open. Inscrições pelo app a partir de 11 de janeiro.';
+  'O torneio de vôlei de praia da nexaGO: 64 duplas, 4 categorias, 3 quadras de jogo, finais ao vivo, anel de campeão e prêmio em dinheiro no Open. Inscrições pelo app a partir de 11 de janeiro.';
 
 /** A música cresce até as finais (cerca de 3/4 da página) e baixa para a chamada do fim. */
 const MUSIC_PEAK_AT = 0.74;

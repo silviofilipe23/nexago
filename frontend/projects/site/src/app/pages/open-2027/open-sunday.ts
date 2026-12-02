@@ -56,7 +56,7 @@ const SKIES: readonly string[] = [
 
         <div class="mx-auto grid w-full max-w-[92rem] flex-1 items-center gap-10 px-5 pb-10 pt-24 sm:px-8 lg:grid-cols-[1.25fr_1fr]">
           <div>
-            <p class="op-mono text-sand">Programação prevista · 13 e 14/03</p>
+            <p class="op-mono text-sand">Programação prevista · 13 e 14/03 · horários a confirmar</p>
             <h2 class="op-display mt-4 text-[clamp(2.4rem,5vw,4.5rem)] text-fg">O fim de semana, hora a hora</h2>
 
             <div class="mt-8" aria-live="polite">

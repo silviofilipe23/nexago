@@ -1,15 +1,19 @@
 import {
   ATTRACTIONS,
   CATEGORIES,
+  GAME_COURTS,
   JERSEY_NAME_MAX,
   KIT_ITEMS,
   KIT_PICKUP,
+  MANIFESTO,
   SCHEDULE,
   SECOND_BATCH_STARTS_AT,
   SIGNUP_CLOSES_AT,
   SIGNUP_OPENS_AT,
   SPONSORS,
   SPONSOR_TIERS,
+  STATS,
+  TICKER,
   type Sponsor,
   countdownTarget,
   countdownTo,
@@ -90,6 +94,23 @@ describe('conteúdo do torneio', () => {
     }
   });
 
+  it('dá o anel só aos campeões dos Open; os Iniciantes ficam com as medalhas', () => {
+    for (const category of CATEGORIES) {
+      expect(category.prize.includes('anel')).toBe(category.open);
+      expect(category.prize.toLowerCase()).toContain('medalha');
+    }
+    const ring = ATTRACTIONS.find((attraction) => attraction.art === 'ring');
+    expect(ring?.text).toContain('Open Masculino e do Open Feminino');
+  });
+
+  it('fala em 3 quadras de jogo, nunca em 4', () => {
+    expect(GAME_COURTS).toBe(3);
+    expect(STATS.find((stat) => stat.label.startsWith('quadras'))?.value).toBe(GAME_COURTS);
+    expect(TICKER).not.toContain('4 quadras');
+    expect(MANIFESTO.map((part) => part.word)).not.toContain('Quatro');
+    expect(SCHEDULE[0].note).toContain('3 quadras');
+  });
+
   it('tem uma final por categoria na grade', () => {
     expect(SCHEDULE.filter((moment) => moment.final).length).toBe(CATEGORIES.length);
   });
@@ -106,6 +127,24 @@ describe('conteúdo do torneio', () => {
 
   it('não repete arte entre as atrações', () => {
     expect(new Set(ATTRACTIONS.map((attraction) => attraction.art)).size).toBe(ATTRACTIONS.length);
+  });
+});
+
+describe('SPONSORS', () => {
+  it('põe a Fast Açaí no 1º espaço da cota Prata e deixa os outros 3 reservados', () => {
+    const prata = SPONSOR_TIERS.find((tier) => tier.name === 'Prata');
+    expect(prata).toBeDefined();
+    const slots = sponsorSlots(prata!, SPONSORS);
+
+    expect(slots.length).toBe(4);
+    expect(slots[0].sponsor?.name).toBe('Fast Açaí');
+    expect(slots[0].sponsor?.logo).toBe('img/patrocinadores/fast-acai.webp');
+    expect(slots.slice(1).every((slot) => slot.sponsor === null)).toBe(true);
+  });
+
+  it('só usa cotas que existem', () => {
+    const tiers = SPONSOR_TIERS.map((tier) => tier.name);
+    expect(SPONSORS.every((sponsor) => tiers.includes(sponsor.tier))).toBe(true);
   });
 });
 
@@ -145,8 +184,8 @@ describe('patrocinadores da página', () => {
     ]);
   });
 
-  it('não anuncia marca nenhuma ainda', () => {
-    expect(SPONSORS.length).toBe(0);
+  it('anuncia só a Fast Açaí, na cota Prata', () => {
+    expect(SPONSORS.map((sponsor) => [sponsor.tier, sponsor.name])).toEqual([['Prata', 'Fast Açaí']]);
   });
 });
 

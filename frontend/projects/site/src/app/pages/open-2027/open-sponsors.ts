@@ -3,9 +3,8 @@ import { RevealDirective } from '../../shared/reveal.directive';
 import { SPONSORS, SPONSOR_TIERS, sponsorSlots } from './open-data';
 
 /**
- * Patrocinadores, por cota. Enquanto nenhuma marca foi anunciada, cada espaço aparece como
- * reservado (tracejado, com a cota e a posição): nada aqui é nome ou logo de verdade. Quando uma
- * marca entrar em `SPONSORS`, o espaço dela passa a mostrar o logo.
+ * Patrocinadores, por cota. O espaço de uma marca de `SPONSORS` mostra o logo dela; os que sobram
+ * aparecem como reservados (tracejado, com a cota e a posição), sem nome ou logo de exemplo.
  */
 @Component({
   selector: 'app-open-sponsors',
@@ -20,7 +19,7 @@ import { SPONSORS, SPONSOR_TIERS, sponsorSlots } from './open-data';
           Quem joga <span class="text-brand">junto.</span>
         </h2>
         <p class="mt-6 max-w-2xl text-pretty text-lg leading-relaxed text-text-mute sm:text-xl">
-          As marcas que fazem o Open acontecer aparecem aqui. Os patrocinadores ainda não foram anunciados.
+          As marcas que fazem o Open acontecer aparecem aqui. @if (announced) {Os outros espaços seguem abertos.} @else {Os patrocinadores ainda não foram anunciados.}
         </p>
 
         <div class="mt-12 flex flex-col gap-10">
@@ -35,7 +34,7 @@ import { SPONSORS, SPONSOR_TIERS, sponsorSlots } from './open-data';
                 @for (slot of tier.slots; track slot.position; let index = $index) {
                   <li nxReveal [nxRevealDelay]="index * 80" class="slot" [class.is-empty]="!slot.sponsor">
                     @if (slot.sponsor; as sponsor) {
-                      <img [src]="sponsor.logo" [alt]="sponsor.name" loading="lazy" class="max-h-[60%] max-w-[70%] object-contain" />
+                      <img [src]="sponsor.logo" [alt]="sponsor.name" loading="lazy" class="max-h-[85%] max-w-[85%] object-contain" />
                     } @else {
                       <span class="op-mono text-text-mute">Espaço reservado</span>
                       <span class="op-mono text-text-dim">{{ tier.name }} · {{ pad(slot.position) }}</span>
@@ -98,6 +97,8 @@ import { SPONSORS, SPONSOR_TIERS, sponsorSlots } from './open-data';
   `,
 })
 export class OpenSponsors {
+  protected readonly announced = SPONSORS.length > 0;
+
   protected readonly tiers = SPONSOR_TIERS.map((tier) => ({
     name: tier.name,
     label: tier.label,

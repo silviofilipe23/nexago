@@ -7,6 +7,7 @@ import {
   EXTRA_KIND_LABEL,
   GAME_COURTS,
   JERSEY_NAME_MAX,
+  COURT_PERKS,
   KIT_ITEMS,
   KIT_PICKUP,
   MANIFESTO,
@@ -235,6 +236,10 @@ describe('kit do atleta', () => {
 
   it('traz os dois momentos de retirada do plano', () => {
     expect(KIT_PICKUP.map((pickup) => pickup.day)).toEqual(['Sexta, 12/03', 'Sábado, 13/03']);
+  });
+
+  it('avisa que tem água para os atletas em todas as quadras', () => {
+    expect(COURT_PERKS).toEqual([{ title: 'Água', text: 'Para os atletas, em todas as quadras.' }]);
   });
 });
 

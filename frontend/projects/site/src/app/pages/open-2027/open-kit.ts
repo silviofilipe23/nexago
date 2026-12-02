@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RevealDirective } from '../../shared/reveal.directive';
-import { KIT_ITEMS, KIT_PICKUP } from './open-data';
+import { COURT_PERKS, KIT_ITEMS, KIT_PICKUP } from './open-data';
 
 /**
- * Kit do atleta: os cinco itens numerados, cada um com um desenho de traço, e a retirada. Os
+ * Kit do atleta: os cinco itens numerados, cada um com um desenho de traço, a retirada e, logo
+ * abaixo, o que o atleta encontra na quadra (COURT_PERKS). Os
  * desenhos são genéricos de propósito (não há arte nem foto dos itens) e os brindes dos
  * patrocinadores não citam marca.
  */
@@ -81,6 +82,20 @@ import { KIT_ITEMS, KIT_PICKUP } from './open-data';
             }
           </dl>
         </div>
+
+        @if (perks.length) {
+          <div class="mt-8 grid gap-4 border-t border-line-strong pt-6 lg:grid-cols-[11rem_1fr] lg:gap-8">
+            <p class="op-mono text-fg">Na quadra</p>
+            <dl class="grid gap-6 sm:grid-cols-2">
+              @for (perk of perks; track perk.title) {
+                <div>
+                  <dt class="op-display text-[clamp(2.2rem,4.6vw,3.6rem)] text-sand">{{ perk.title }}</dt>
+                  <dd class="mt-1 text-lg text-fg/80">{{ perk.text }}</dd>
+                </div>
+              }
+            </dl>
+          </div>
+        }
       </div>
     </section>
   `,
@@ -113,6 +128,7 @@ import { KIT_ITEMS, KIT_PICKUP } from './open-data';
 export class OpenKit {
   protected readonly items = KIT_ITEMS;
   protected readonly pickups = KIT_PICKUP;
+  protected readonly perks = COURT_PERKS;
 
   protected pad(value: number): string {
     return String(value).padStart(2, '0');

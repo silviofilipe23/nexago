@@ -353,6 +353,14 @@ export const KIT_PICKUP: readonly { readonly day: string; readonly time: string 
   { day: 'Sábado, 13/03', time: 'a partir das 6h30' },
 ];
 
+/**
+ * O que o atleta encontra na quadra, fora do kit (decisão do dono em 02/12/2026). Vira uma linha
+ * abaixo da retirada do kit; um item novo é mais uma linha aqui.
+ */
+export const COURT_PERKS: readonly { readonly title: string; readonly text: string }[] = [
+  { title: 'Água', text: 'Para os atletas, em todas as quadras.' },
+];
+
 /** Quem oferece um brinde, um sorteio ou uma atração. O Instagram é o usuário, sem a arroba. */
 export interface Partner {
   readonly name: string;

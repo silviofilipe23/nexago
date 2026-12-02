@@ -1,9 +1,11 @@
 /**
  * Conteúdo da página de pré-lançamento do nexaGO Beach Volley Open 2027.
  *
- * Tudo aqui vem do plano do torneio (decisões do dono até 01/12/2026). O que o plano marca como
+ * Tudo aqui vem do plano do torneio (decisões do dono até 02/12/2026). O que o plano marca como
  * "a definir" fica de fora de propósito: prêmio em dinheiro dos Iniciantes, formato do qualify e
- * parceiro de mídia. A grade de horários é a prevista e a página diz isso.
+ * parceiro de mídia. Desde 02/12 são 3 quadras de jogo (mais 1 de aquecimento) e o anel é só dos
+ * campeões dos dois Open. A grade com 3 quadras está a definir no plano: a página mostra a grade
+ * prevista (a de 4 quadras, finais mantidas às 14h30) e avisa que os horários vão ser confirmados.
  */
 
 /** Destino de todo CTA da página: a lista de torneios do app. No Android com o app instalado o
@@ -90,8 +92,8 @@ export const TICKER: readonly string[] = [
   '13 e 14 de março de 2027',
   '64 duplas',
   '128 jogos',
-  '4 quadras',
-  'Anel de campeão',
+  '3 quadras de jogo',
+  'Anel de campeão no Open',
   'Espumante no pódio',
   'Ao vivo no YouTube',
   'Prêmio em dinheiro no Open',
@@ -102,7 +104,7 @@ export const TICKER: readonly string[] = [
 export const MANIFESTO: readonly { readonly word: string; readonly hot?: boolean }[] = [
   { word: 'Dois' },
   { word: 'dias.' },
-  { word: 'Quatro' },
+  { word: 'Três' },
   { word: 'quadras.' },
   { word: 'Cento' },
   { word: 'e' },
@@ -120,8 +122,10 @@ export const MANIFESTO: readonly { readonly word: string; readonly hot?: boolean
   { word: 'um', hot: true },
   { word: 'anel', hot: true },
   { word: 'esperando', hot: true },
-  { word: 'por', hot: true },
-  { word: 'você.', hot: true },
+  { word: 'pelos', hot: true },
+  { word: 'campeões', hot: true },
+  { word: 'do', hot: true },
+  { word: 'Open.', hot: true },
 ];
 
 export interface Stat {
@@ -129,10 +133,13 @@ export interface Stat {
   readonly label: string;
 }
 
+/** Quadras de jogo do torneio; a de aquecimento fica fora da conta. */
+export const GAME_COURTS = 3;
+
 export const STATS: readonly Stat[] = [
   { value: 64, label: 'duplas na chave principal' },
   { value: 128, label: 'jogos em dois dias' },
-  { value: 4, label: 'quadras, uma delas a central' },
+  { value: GAME_COURTS, label: 'quadras de jogo, mais 1 de aquecimento' },
   { value: 3, label: 'jogos garantidos para cada dupla' },
 ];
 
@@ -150,7 +157,7 @@ export const ATTRACTIONS: readonly Attraction[] = [
     art: 'ring',
     tag: 'Campeões',
     title: 'Anel de campeão',
-    text: 'Aqui não tem troféu para dividir. Cada atleta campeão das quatro categorias leva para casa um anel personalizado.',
+    text: 'Aqui não tem troféu para dividir. Cada atleta campeão do Open Masculino e do Open Feminino leva para casa um anel personalizado.',
   },
   {
     art: 'sparks',
@@ -195,7 +202,7 @@ export interface Category {
 
 const INICIANTE_LEVEL = 'Para quem está no nível Iniciante 1 ou 2';
 const OPEN_LEVEL = 'Do nível Intermediário para cima';
-const INICIANTE_PRIZE = 'Anel de campeão e medalhas';
+const INICIANTE_PRIZE = 'Medalhas do 1º ao 3º lugar';
 const OPEN_PRIZE = 'R$ 1.000 · R$ 500 · R$ 300, anel e medalhas';
 const INICIANTE_NOTE = 'Lotou? Abre lista de espera.';
 const OPEN_NOTE = 'Passou de 16 duplas? Qualify na sexta, 12/03, vale 4 vagas.';
@@ -218,9 +225,9 @@ export interface ScheduleMoment {
   readonly final?: boolean;
 }
 
-/** Grade prevista. A ordem é a do dia: a rolagem atravessa do sábado cedo ao pódio. */
+/** Grade prevista (a de 4 quadras; com 3, os horários vão ser confirmados). A ordem é a do dia: a rolagem atravessa do sábado cedo ao pódio. */
 export const SCHEDULE: readonly ScheduleMoment[] = [
-  { day: 'Sábado', time: '07h00', title: 'Primeiro saque', note: 'Fase de grupos nas 4 quadras, o dia inteiro.' },
+  { day: 'Sábado', time: '07h00', title: 'Primeiro saque', note: 'Fase de grupos nas 3 quadras de jogo.' },
   { day: 'Domingo', time: '08h40', title: 'Quartas de final', note: 'Mata-mata em melhor de 3 sets.' },
   { day: 'Domingo', time: '12h40', title: 'Semifinais', note: 'Só quatro duplas por categoria seguem vivas.' },
   { day: 'Domingo', time: '14h30', title: 'Final Iniciante Feminino', note: 'Quadra central, ao vivo.', final: true },

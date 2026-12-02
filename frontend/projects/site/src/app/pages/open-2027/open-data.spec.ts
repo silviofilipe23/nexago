@@ -1,15 +1,19 @@
 import {
   ATTRACTIONS,
   CATEGORIES,
+  GAME_COURTS,
   JERSEY_NAME_MAX,
   KIT_ITEMS,
   KIT_PICKUP,
+  MANIFESTO,
   SCHEDULE,
   SECOND_BATCH_STARTS_AT,
   SIGNUP_CLOSES_AT,
   SIGNUP_OPENS_AT,
   SPONSORS,
   SPONSOR_TIERS,
+  STATS,
+  TICKER,
   type Sponsor,
   countdownTarget,
   countdownTo,
@@ -88,6 +92,23 @@ describe('conteúdo do torneio', () => {
     for (const category of CATEGORIES) {
       expect(category.prize.includes('R$')).toBe(category.open);
     }
+  });
+
+  it('dá o anel só aos campeões dos Open; os Iniciantes ficam com as medalhas', () => {
+    for (const category of CATEGORIES) {
+      expect(category.prize.includes('anel')).toBe(category.open);
+      expect(category.prize.toLowerCase()).toContain('medalha');
+    }
+    const ring = ATTRACTIONS.find((attraction) => attraction.art === 'ring');
+    expect(ring?.text).toContain('Open Masculino e do Open Feminino');
+  });
+
+  it('fala em 3 quadras de jogo, nunca em 4', () => {
+    expect(GAME_COURTS).toBe(3);
+    expect(STATS.find((stat) => stat.label.startsWith('quadras'))?.value).toBe(GAME_COURTS);
+    expect(TICKER).not.toContain('4 quadras');
+    expect(MANIFESTO.map((part) => part.word)).not.toContain('Quatro');
+    expect(SCHEDULE[0].note).toContain('3 quadras');
   });
 
   it('tem uma final por categoria na grade', () => {

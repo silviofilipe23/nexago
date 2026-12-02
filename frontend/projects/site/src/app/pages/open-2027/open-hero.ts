@@ -87,8 +87,8 @@ function twoDigits(value: number): string {
         <div class="fade mt-8 flex flex-col gap-8 border-t border-line-strong pt-6 [animation-delay:900ms] lg:flex-row lg:items-end lg:justify-between">
           <div class="max-w-xl">
             <p class="hidden text-pretty text-lg leading-relaxed text-fg/85 sm:block sm:text-xl">
-              O torneio de vôlei de praia da nexaGO. Sessenta e quatro duplas, quatro quadras, finais ao vivo e um anel para
-              quem ficar por último na areia.
+              O torneio de vôlei de praia da nexaGO. Sessenta e quatro duplas, três quadras de jogo, finais ao vivo e um anel para
+              os campeões do Open.
             </p>
             <div class="sm:mt-6"><app-open-cta [large]="true" /></div>
           </div>

@@ -135,14 +135,18 @@ const PUSHES: readonly { readonly title: string; readonly text: string }[] = [
         </div>
       }
       @case ('app') {
-        <div class="flex size-full flex-col justify-center gap-3" [class.is-active]="active()">
-          @for (push of pushes; track push.title; let index = $index) {
-            <div class="push rounded-3 border border-line-strong bg-surface-1 p-4" [style.transition-delay.ms]="index * 160">
-              <p class="op-mono flex items-center gap-2 text-brand"><span class="size-1.5 rounded-full bg-brand"></span>nexaGO · agora</p>
-              <p class="mt-2 font-display text-lg font-700 text-fg">{{ push.title }}</p>
-              <p class="mt-0.5 text-sm text-text-mute">{{ push.text }}</p>
-            </div>
-          }
+        <!-- A caixa mede a altura da célula (container query): no celular baixo os avisos encolhem e,
+             se ainda não couberem, ficam só os mais recentes, sem invadir o título. -->
+        <div class="push-box size-full" [class.is-active]="active()">
+          <div class="push-list flex size-full flex-col justify-center gap-3">
+            @for (push of pushes; track push.title; let index = $index) {
+              <div class="push rounded-3 border border-line-strong bg-surface-1 p-4" [style.transition-delay.ms]="index * 160">
+                <p class="op-mono flex items-center gap-2 text-brand"><span class="size-1.5 rounded-full bg-brand"></span>nexaGO · agora</p>
+                <p class="push-title mt-2 font-display text-lg font-700 text-fg">{{ push.title }}</p>
+                <p class="push-text mt-0.5 text-sm text-text-mute">{{ push.text }}</p>
+              </div>
+            }
+          </div>
         </div>
       }
     }
@@ -306,6 +310,50 @@ const PUSHES: readonly { readonly title: string; readonly text: string }[] = [
     .is-active .push {
       opacity: 1;
       transform: none;
+    }
+
+    .push-box {
+      container-type: size;
+    }
+
+    /* Três avisos cheios pedem uns 400px; abaixo disso encolhem. */
+    @container (max-height: 400px) {
+      .push-list {
+        gap: 0.5rem;
+      }
+
+      .push {
+        padding: 0.75rem 1rem;
+      }
+
+      .push-title {
+        margin-top: 0.25rem;
+        font-size: 1rem;
+      }
+
+      .push-text {
+        font-size: 0.8125rem;
+      }
+    }
+
+    /* Nem encolhidos cabem três: sai o mais antigo, e depois o do meio. */
+    @container (max-height: 290px) {
+      .push:first-child {
+        display: none;
+      }
+    }
+
+    @container (max-height: 190px) {
+      .push:nth-child(2) {
+        display: none;
+      }
+    }
+
+    /* Celular muito baixo (ex.: 320x568): sem espaço nem para um, o texto da atração fica sozinho. */
+    @container (max-height: 90px) {
+      .push:last-child {
+        display: none;
+      }
     }
 
     @media (prefers-reduced-motion: reduce) {

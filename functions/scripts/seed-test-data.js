@@ -31,6 +31,15 @@
  * O torneio nasce `open`, SEM chave gerada — gerar a chave pelo painel é o
  * fluxo que se quer testar.
  *
+ * `--qualify <vagas>` dá a cada categoria do grid um qualify irmão
+ * (`<categoria>-qualify`, formato `qualify_knockout`), como o painel grava:
+ * `<vagas>` das `--teams-per-category` vagas da principal saem do qualify, e o
+ * resto já entra pago direto. `--qualify-teams <n>` é quantas duplas disputam o
+ * qualify (padrão 3 × vagas: dá duas rodadas e folgas na 1ª). Os atletas do
+ * qualify são outros que os da principal — um atleta joga um ou outro. Ex.:
+ * principal Open Masculino com 4 vagas diretas + 4 do qualify, 12 no qualify:
+ *   --levels open --genders male --teams-per-category 8 --qualify 4 --count 32
+ *
  * Pré-requisitos:
  *   npm run build                              # scripts leem de ../lib
  *   gcloud auth application-default login      # ADC
@@ -152,6 +161,24 @@ function parseArgs() {
   const teamsPerCategory = optionalIntArg("--teams-per-category", 1, 64);
   const levels = optionalListArg("--levels", LEVELS.map((l) => l.code));
   const genders = optionalListArg("--genders", GENDERS.map((g) => g.type));
+  const qualifySpots = optionalIntArg("--qualify", 1, 32);
+  const qualifyTeamsArg = optionalIntArg("--qualify-teams", 2, 64);
+  if (qualifyTeamsArg !== undefined && qualifySpots === undefined) {
+    console.error("--qualify-teams só vale junto de --qualify <vagas>.");
+    process.exit(1);
+  }
+  const qualify = qualifySpots === undefined ? undefined : {
+    spots: qualifySpots,
+    teams: qualifyTeamsArg ?? qualifySpots * 3,
+  };
+  if (qualify && qualify.teams <= qualify.spots) {
+    console.error(`--qualify-teams (${qualify.teams}) precisa ser maior que --qualify (${qualify.spots}).`);
+    process.exit(1);
+  }
+  if (qualify && (teamsPerCategory ?? MAX_TEAMS_PER_CATEGORY) <= qualify.spots) {
+    console.error("--qualify precisa ser menor que --teams-per-category (as vagas da principal).");
+    process.exit(1);
+  }
 
   const sport = (argValue("--sport") || DEFAULT_SEED_SPORT_CODE).trim();
   if (!resolveSeedSport(sport)) {
@@ -191,6 +218,7 @@ function parseArgs() {
     teamsPerCategory,
     levels,
     genders,
+    qualify,
     sport: resolveSeedSport(sport).code,
   };
 }
@@ -260,6 +288,7 @@ async function run() {
     teamsPerCategory,
     levels,
     genders,
+    qualify,
     sport,
   } = parseArgs();
   const sportEntry = resolveSeedSport(sport);
@@ -272,6 +301,7 @@ async function run() {
     teamsPerCategory === undefined &&
     levels === undefined &&
     genders === undefined &&
+    qualify === undefined &&
     isDefaultSport ?
       undefined :
       {
@@ -281,6 +311,7 @@ async function run() {
         genders,
         // A KOTC é formato do vôlei de praia.
         kingOfCourt: isDefaultSport,
+        qualify,
       };
 
   // Os atletas nascem por (nível × gênero): o mesmo recorte que escolhe as
@@ -307,14 +338,26 @@ async function run() {
       planned.map((c) => c.categoryName).join(", "),
     );
     console.log(`Duplas por categoria: ${teamsLabel}`);
+    const mainTeams = teamsPerCategory ?? MAX_TEAMS_PER_CATEGORY;
+    if (qualify) {
+      console.log(
+        `Qualify: ${qualify.teams} duplas disputam ${qualify.spots} vagas;` +
+        ` a principal fica com ${mainTeams - qualify.spots} vagas diretas.`,
+      );
+    }
     // O pool de atletas é por nível×gênero; duplas exigem 2 por vaga. Com
     // `--count` abaixo disso o seed grava menos duplas do que o pedido e não
-    // falha — o aviso existe para isso não passar por "deu certo".
-    const needed = (teamsPerCategory ?? MAX_TEAMS_PER_CATEGORY) * 2;
+    // falha — o aviso existe para isso não passar por "deu certo". Com qualify,
+    // principal e qualify usam atletas diferentes do mesmo pool.
+    const needed = qualify ?
+      (mainTeams - qualify.spots + qualify.teams) * 2 :
+      mainTeams * 2;
     if (count < needed) {
       console.log(
         `  AVISO: --count ${count} < ${needed} atletas necessários por categoria;` +
-        ` cada categoria fica com ${Math.floor(count / 2)} duplas.`,
+        (qualify ?
+          " o qualify fica com menos duplas do que o pedido." :
+          ` cada categoria fica com ${Math.floor(count / 2)} duplas.`),
       );
     }
   }

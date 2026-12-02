@@ -74,6 +74,12 @@ const KOC_CATEGORY_ID = "koc-open-masc";
 const KOC_SOURCE_CATEGORY_ID = "open-masc";
 const COURTS_COUNT = 4;
 
+/** Qualify do seed: categoria irmã `<principal>-qualify`, no formato que o painel grava
+ *  (`tournament-create-mapper.ts`, `qualifyCategoryToMap`). */
+const QUALIFY_BRACKET_FORMAT = "qualify_knockout";
+const QUALIFY_CATEGORY_SUFFIX = "-qualify";
+const QUALIFY_ENTRY_FEE_CENTS = 12000;
+
 function argValue(flag) {
   const i = process.argv.indexOf(flag);
   return i >= 0 && i + 1 < process.argv.length ? process.argv[i + 1] : undefined;
@@ -166,6 +172,8 @@ function toFilterSet(values) {
  *   inalcançável sem também criar as oito categorias abaixo dele.
  * @param {string[]} [options.genders] Recorta por gênero (`GENDERS[].type`,
  *   `male`/`female`); ausente, valem todos.
+ * @param {{spots: number, teams: number}} [options.qualify] Dá a cada categoria do
+ *   grid um qualify irmão (ver `withQualifyCategories`); ausente, nenhum.
  */
 function buildCategories({
   maxCategories,
@@ -173,6 +181,7 @@ function buildCategories({
   levels,
   genders,
   kingOfCourt = true,
+  qualify = null,
 } = {}) {
   const maxTeams =
     Number.isInteger(maxTeamsPerCategory) && maxTeamsPerCategory > 0 ?
@@ -213,16 +222,91 @@ function buildCategories({
       });
     }
   }
-  const grid =
+  const cut =
     Number.isInteger(maxCategories) && maxCategories > 0 ?
       categories.slice(0, Math.min(maxCategories, categories.length)) :
       categories;
+  // O qualify entra depois do corte: `maxCategories` conta principais, não as irmãs.
+  const grid = qualify ? withQualifyCategories(cut, qualify) : cut;
 
   // A KOTC entra DEPOIS do corte: `maxCategories` corta o grid nível×gênero, e
   // somá-la antes faria um seed enxuto (`--categories 1`) nunca incluir o
   // formato novo — justamente o que se quer testar.
   if (!kingOfCourt) return grid;
   return [...grid, buildKingOfCourtCategory(maxTeams)];
+}
+
+/**
+ * Cada categoria do grid ganha um qualify logo depois dela, como o painel grava: a principal
+ * fica com `maxTeams` = vagas diretas (o servidor sobe o teto a cada promoção) e a irmã é a
+ * mesma categoria com nome "· Qualify", limite e taxa próprios e sem prêmios.
+ *
+ * @param {object[]} categories Principais do grid.
+ * @param {{spots: number, teams: number}} qualify `spots` vagas da principal saem do qualify,
+ *   disputadas por `teams` duplas.
+ */
+function withQualifyCategories(categories, {spots, teams}) {
+  return categories.flatMap((main) => {
+    if (main.maxTeams <= spots) {
+      throw new RangeError(
+        `${main.id}: a principal tem ${main.maxTeams} vagas; o qualify precisa de menos (${spots}).`,
+      );
+    }
+    if (teams <= spots) {
+      throw new RangeError(`o qualify precisa de mais duplas (${teams}) do que vagas (${spots}).`);
+    }
+    const directSpots = main.maxTeams - spots;
+    return [
+      {...main, maxTeams: directSpots, spotsTotal: directSpots, spotsLeft: directSpots},
+      {
+        ...main,
+        id: `${main.id}${QUALIFY_CATEGORY_SUFFIX}`,
+        categoryName: `${main.categoryName} · Qualify`,
+        maxTeams: teams,
+        spotsTotal: teams,
+        spotsLeft: teams,
+        entryFee: QUALIFY_ENTRY_FEE_CENTS / 100,
+        entryFeeCents: QUALIFY_ENTRY_FEE_CENTS,
+        useDefaultPrice: false,
+        bracketFormat: QUALIFY_BRACKET_FORMAT,
+        prizes: [],
+      },
+    ];
+  });
+}
+
+/**
+ * Mapa `tournaments/{id}.qualify` das categorias de qualify do seed, no formato do painel
+ * (`qualifyLinksToMap`): só `mainCategoryId`/`spots`/`directSpots` — o resto é do servidor.
+ */
+function buildQualifyLinks(categories, spots) {
+  const links = {};
+  for (const category of categories) {
+    if (category.bracketFormat !== QUALIFY_BRACKET_FORMAT) continue;
+    const mainCategoryId = category.id.slice(0, -QUALIFY_CATEGORY_SUFFIX.length);
+    const main = categories.find((c) => c.id === mainCategoryId);
+    if (!main) continue;
+    links[category.id] = {mainCategoryId, spots, directSpots: main.maxTeams};
+  }
+  return links;
+}
+
+/**
+ * Pool de cada qualify: os atletas do mesmo nível×gênero que SOBRAM depois das vagas diretas
+ * da principal. Um atleta disputa o qualify ou a principal, nunca os dois
+ * (`qualify-registration-rules.ts`), então os pools não podem se cruzar.
+ *
+ * @param {Map<string, object[]>} byCategory Pools por id de categoria (mutado).
+ * @param {object} rawLinks `tournaments/{id}.qualify` como está no doc.
+ */
+function addQualifyPools(byCategory, rawLinks) {
+  if (!rawLinks || typeof rawLinks !== "object") return;
+  for (const [qualifyCategoryId, link] of Object.entries(rawLinks)) {
+    const source = byCategory.get(String(link?.mainCategoryId ?? ""));
+    if (!source) continue;
+    const directSpots = Math.max(0, Number(link.directSpots) || 0);
+    byCategory.set(qualifyCategoryId, source.slice(directSpots * 2));
+  }
 }
 
 /** Categoria King of the Court, com a config que `resolveKocConfig` lê no
@@ -556,7 +640,7 @@ function isSeedAthlete(userData) {
   return email.endsWith("@nexago.test") && email.startsWith("seed-");
 }
 
-async function loadSeedAthletesByCategory(db, profileCode) {
+async function loadSeedAthletesByCategory(db, profileCode, qualifyLinks = null) {
   const byCategory = new Map();
   for (const level of LEVELS) {
     for (const gender of GENDERS) {
@@ -596,6 +680,7 @@ async function loadSeedAthletesByCategory(db, profileCode) {
     byCategory.set(KOC_CATEGORY_ID, [...kocSource].reverse());
   }
 
+  addQualifyPools(byCategory, qualifyLinks);
   return byCategory;
 }
 
@@ -984,6 +1069,9 @@ async function runTournamentEnrollmentSeed({
     tournamentId = db.collection("tournaments").doc().id;
     const doc = buildTournamentDoc(categories, TOURNAMENT_NAME);
     doc.managerId = MANAGER_UID;
+    if (categoryOptions?.qualify) {
+      doc.qualify = buildQualifyLinks(categories, categoryOptions.qualify.spots);
+    }
     console.log(`\nNovo torneio: ${tournamentId}`);
     console.log(`Categorias (${categories.length}):`);
     for (const c of categories) {
@@ -1003,6 +1091,7 @@ async function runTournamentEnrollmentSeed({
   const athletesByCategory = await loadSeedAthletesByCategory(
     db,
     sportEntry.profileCode,
+    tournament.data.qualify,
   );
   const {enrolledUids, teamsByCategory, teamIdsInTournament} =
     await loadEnrollmentState(db, projectId, tournamentId);
@@ -1083,6 +1172,9 @@ module.exports = {
   MAX_TEAMS_PER_CATEGORY,
   KOC_CATEGORY_ID,
   KOC_SOURCE_CATEGORY_ID,
+  QUALIFY_BRACKET_FORMAT,
+  buildQualifyLinks,
+  addQualifyPools,
   dayKeyInSaoPaulo,
   athleteLevelCode,
   buildCategories,

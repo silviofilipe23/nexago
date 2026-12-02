@@ -270,8 +270,8 @@ export interface SponsorTier {
 
 /**
  * Cotas de patrocínio do plano do torneio: 1 Master, 2 Ouro, 4 Prata e os apoiadores (sem limite
- * no plano; a seção reserva 4). Nenhuma marca foi anunciada, então cada espaço sai como reservado.
- * Quando uma cota fechar, a marca entra em `SPONSORS`.
+ * no plano; a seção reserva 4). Cada espaço sem marca sai como reservado. Quando uma cota fechar, a
+ * marca entra em `SPONSORS`.
  */
 export const SPONSOR_TIERS: readonly SponsorTier[] = [
   { name: 'Master', label: 'Cota Master', slots: 1, size: 'hero' },
@@ -287,8 +287,10 @@ export interface Sponsor {
   readonly logo: string;
 }
 
-/** Marcas confirmadas. Vazio de propósito até a primeira cota fechar. */
-export const SPONSORS: readonly Sponsor[] = [];
+/** Marcas confirmadas pelo dono. Fast Açaí na cota Prata desde 02/12/2026. */
+export const SPONSORS: readonly Sponsor[] = [
+  { tier: 'Prata', name: 'Fast Açaí', logo: 'img/patrocinadores/fast-acai.webp' },
+];
 
 export interface SponsorSlot {
   readonly tier: string;

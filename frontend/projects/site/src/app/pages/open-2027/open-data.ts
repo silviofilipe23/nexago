@@ -6,6 +6,8 @@
  * parceiro de mídia. Desde 02/12 são 3 quadras de jogo (mais 1 de aquecimento) e o anel é só dos
  * campeões dos dois Open. A grade com 3 quadras está a definir no plano: a página mostra a grade
  * prevista (a de 4 quadras, finais mantidas às 14h30) e avisa que os horários vão ser confirmados.
+ * Também de 02/12: prêmio do Open em R$ 2.000, R$ 1.200 e R$ 800, inscrição isenta na próxima etapa
+ * para os pódios do Iniciante e uniforme diferenciado para o top 3 do ranking de equipes.
  */
 
 /** Destino de todo CTA da página: a lista de torneios do app. No Android com o app instalado o
@@ -145,6 +147,16 @@ export const STATS: readonly Stat[] = [
   { value: 3, label: 'jogos garantidos para cada dupla' },
 ];
 
+/**
+ * Prêmio em dinheiro do Open por lugar do pódio (valores do dono em 02/12/2026; antes eram
+ * R$ 1.000, R$ 500 e R$ 300). Tudo que mostra o prêmio na página lê daqui.
+ */
+export const OPEN_CASH_PRIZES: Readonly<Record<1 | 2 | 3, string>> = {
+  1: 'R$ 2.000',
+  2: 'R$ 1.200',
+  3: 'R$ 800',
+};
+
 export type AttractionArt = 'ring' | 'sparks' | 'live' | 'prize' | 'podium' | 'app';
 
 export interface Attraction {
@@ -177,7 +189,7 @@ export const ATTRACTIONS: readonly Attraction[] = [
     art: 'prize',
     tag: 'Open',
     title: 'Prêmio em dinheiro garantido',
-    text: 'No Open Masculino e no Open Feminino o prêmio é garantido: R$ 1.000 para a dupla campeã, R$ 500 para a vice e R$ 300 para a terceira.',
+    text: `No Open Masculino e no Open Feminino o prêmio é garantido: ${OPEN_CASH_PRIZES[1]} para o 1º lugar, ${OPEN_CASH_PRIZES[2]} para o 2º e ${OPEN_CASH_PRIZES[3]} para o 3º.`,
   },
   {
     art: 'podium',
@@ -205,7 +217,7 @@ export interface Category {
 const INICIANTE_LEVEL = 'Para quem está no nível Iniciante 1 ou 2';
 const OPEN_LEVEL = 'Do nível Intermediário para cima';
 const INICIANTE_PRIZE = 'Medalhas do 1º ao 3º lugar';
-const OPEN_PRIZE = 'R$ 1.000 · R$ 500 · R$ 300, anel e medalhas';
+const OPEN_PRIZE = `${OPEN_CASH_PRIZES[1]} · ${OPEN_CASH_PRIZES[2]} · ${OPEN_CASH_PRIZES[3]}, anel e medalhas`;
 const INICIANTE_NOTE = 'Lotou? Abre lista de espera.';
 const OPEN_NOTE = 'Passou de 16 duplas? Qualify na sexta, 12/03, vale 4 vagas.';
 
@@ -366,15 +378,22 @@ export interface PodiumGift {
   /** Complemento do valor, logo abaixo dele. */
   readonly caption: string;
   readonly text: string;
-  readonly partner: Partner;
+  /** Quem oferece. Sem parceiro, é prêmio do próprio torneio. */
+  readonly partner?: Partner;
+  /** Categoria em que vale, quando não é para todas. */
+  readonly scope?: string;
 }
 
 /**
- * Brindes dos parceiros para quem sobe no pódio (decisão do dono em 02/12/2026). Para incluir
- * outro, basta mais uma linha com o lugar do pódio: a seção empilha os vales de cada degrau.
- * Em quais categorias vale e se é por atleta ou por dupla ainda não foi definido: a página não diz.
+ * O que cada degrau do pódio leva (decisões do dono em 02/12/2026): o prêmio em dinheiro do Open
+ * e os brindes dos parceiros. Para incluir outro, basta mais uma linha com o lugar do pódio: a
+ * seção empilha os vales de cada degrau, na ordem daqui. Em quais categorias o brinde da Maximize
+ * vale, e se prêmio e brinde são por atleta ou por dupla, não foi definido: a página não diz.
  */
 export const PODIUM_GIFTS: readonly PodiumGift[] = [
+  { place: 1, value: OPEN_CASH_PRIZES[1], caption: 'em dinheiro', text: 'Prêmio do Open para o 1º lugar.', scope: 'Open' },
+  { place: 2, value: OPEN_CASH_PRIZES[2], caption: 'em dinheiro', text: 'Prêmio do Open para o 2º lugar.', scope: 'Open' },
+  { place: 3, value: OPEN_CASH_PRIZES[3], caption: 'em dinheiro', text: 'Prêmio do Open para o 3º lugar.', scope: 'Open' },
   { place: 1, value: 'Grátis', caption: 'uma sessão', text: 'Uma sessão gratuita na Maximize Fisioterapia.', partner: MAXIMIZE },
   { place: 2, value: '50%', caption: 'de desconto', text: 'Voucher de 50% de desconto na sessão da Maximize Fisioterapia.', partner: MAXIMIZE },
   { place: 3, value: '30%', caption: 'de desconto', text: 'Voucher de 30% de desconto na sessão da Maximize Fisioterapia.', partner: MAXIMIZE },
@@ -384,13 +403,33 @@ export function podiumGiftsFor(place: PodiumPlace, gifts: readonly PodiumGift[])
   return gifts.filter((gift) => gift.place === place);
 }
 
-export type ExtraKind = 'draw' | 'show' | 'gift';
+export interface PodiumBonus {
+  /** Categoria em que vale. */
+  readonly scope: string;
+  readonly headline: string;
+  readonly text: string;
+}
+
+/**
+ * O que vale para o pódio inteiro de uma categoria, do 1º ao 3º lugar (decisão do dono em
+ * 02/12/2026). Vira uma faixa abaixo dos degraus; um bônus novo é mais uma linha.
+ */
+export const PODIUM_BONUSES: readonly PodiumBonus[] = [
+  {
+    scope: 'Iniciante',
+    headline: 'Inscrição isenta na próxima etapa',
+    text: 'Todos os pódios da categoria Iniciante têm inscrição isenta na próxima etapa.',
+  },
+];
+
+export type ExtraKind = 'draw' | 'show' | 'gift' | 'ranking';
 
 /** Rótulo de cada tipo; o desenho do cartão também sai do tipo. */
 export const EXTRA_KIND_LABEL: Readonly<Record<ExtraKind, string>> = {
   draw: 'Sorteio',
   show: 'Atração',
   gift: 'Brinde',
+  ranking: 'Ranking',
 };
 
 export interface Extra {
@@ -398,12 +437,14 @@ export interface Extra {
   /** A chamada em letras grandes: o prêmio, o nome da atração, o brinde. */
   readonly headline: string;
   readonly text: string;
-  readonly partner: Partner;
+  /** Quem oferece. Sem parceiro, é do próprio torneio. */
+  readonly partner?: Partner;
 }
 
 /**
- * Sorteios, atrações e brindes fora da quadra (decisão do dono em 02/12/2026). Um item novo é
- * mais uma linha aqui. Dia, horário e quem concorre ao sorteio ainda não foram definidos.
+ * Sorteios, atrações e brindes fora da quadra (decisões do dono em 02/12/2026). Um item novo é
+ * mais uma linha aqui. Dia, horário e quem concorre ao sorteio ainda não foram definidos, nem
+ * qual ranking de equipes conta e como é o uniforme diferenciado.
  */
 export const EXTRAS: readonly Extra[] = [
   {
@@ -417,5 +458,10 @@ export const EXTRAS: readonly Extra[] = [
     headline: 'Leduo',
     text: 'Música ao vivo com o dueto Leduo.',
     partner: { name: 'Leduo', instagram: 'leduooficial' },
+  },
+  {
+    kind: 'ranking',
+    headline: 'Top 3',
+    text: 'O top 3 do ranking de equipes terá uniformes diferenciados.',
   },
 ];

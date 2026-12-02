@@ -13,8 +13,8 @@ const BARS = Array.from({ length: EQUALIZER_BARS }, (_, index) => ({
 
 /**
  * Sorteios, atrações e brindes fora da quadra. Cada item de EXTRAS vira um cartão, e o tipo dele
- * escolhe o desenho de fundo: raios de holofote girando para o sorteio, equalizador para a música
- * e um laço para brinde. Com número ímpar de itens, o último ocupa a linha inteira.
+ * escolhe o desenho de fundo: raios de holofote girando para o sorteio, equalizador para a música,
+ * um laço para brinde e os três lugares do pódio para o ranking. Com número ímpar de itens, o último ocupa a linha inteira.
  */
 @Component({
   selector: 'app-open-extras',
@@ -29,7 +29,7 @@ const BARS = Array.from({ length: EQUALIZER_BARS }, (_, index) => ({
           Tem festa <span class="text-brand">fora da quadra.</span>
         </h2>
         <p class="mt-6 max-w-2xl text-pretty text-lg leading-relaxed text-text-mute sm:text-xl">
-          Sorteio e música ao vivo já estão confirmados. O que mais entrar até o torneio aparece aqui.
+          Sorteio, música ao vivo e uniforme diferenciado para o top 3 do ranking já estão confirmados. O que mais entrar até o torneio aparece aqui.
         </p>
 
         <ul class="mt-12 grid gap-4 lg:grid-cols-2">
@@ -54,6 +54,9 @@ const BARS = Array.from({ length: EQUALIZER_BARS }, (_, index) => ({
                         <path d="M32 22c-4-10-16-12-16-5s10 5 16 5zm0 0c4-10 16-12 16-5s-10 5-16 5z" />
                       </svg>
                     }
+                    @case ('ranking') {
+                      <div class="places op-display"><span>2</span><span>1</span><span>3</span></div>
+                    }
                   }
                   <div class="fade absolute inset-0"></div>
                 </div>
@@ -66,13 +69,13 @@ const BARS = Array.from({ length: EQUALIZER_BARS }, (_, index) => ({
                 <h3 class="headline op-display relative mt-auto pt-40 text-[clamp(5rem,23vw,9rem)] lg:text-[clamp(6rem,11vw,12rem)]">{{ extra.headline }}</h3>
                 <p class="relative mt-4 max-w-md text-pretty text-lg leading-relaxed text-fg/85 sm:text-xl">{{ extra.text }}</p>
 
-                @if (extra.partner.instagram; as handle) {
+                @if (extra.partner?.instagram; as handle) {
                   <a
                     [href]="instagram(handle)"
                     target="_blank"
                     rel="noopener noreferrer"
                     class="handle op-mono relative mt-6 inline-flex items-center gap-2 self-start rounded-1 border border-line-strong px-3.5 py-3 text-fg"
-                    [attr.aria-label]="'Instagram de ' + extra.partner.name + ' (abre em outra aba)'"
+                    [attr.aria-label]="'Instagram de ' + extra.partner?.name + ' (abre em outra aba)'"
                     data-cursor
                   >
                     &#64;{{ handle }}
@@ -93,7 +96,8 @@ const BARS = Array.from({ length: EQUALIZER_BARS }, (_, index) => ({
     }
 
     .is-show,
-    .is-gift {
+    .is-gift,
+    .is-ranking {
       --accent: var(--color-sand);
     }
 
@@ -169,6 +173,24 @@ const BARS = Array.from({ length: EQUALIZER_BARS }, (_, index) => ({
       width: 62%;
       color: var(--color-sand);
       opacity: 0.35;
+    }
+
+    /* Ranking: os três lugares em contorno, o primeiro mais alto e em laranja. */
+    .places {
+      position: absolute;
+      inset: 2.5rem 1.5rem auto auto;
+      display: flex;
+      align-items: flex-end;
+      gap: 0.06em;
+      font-size: clamp(9rem, 26vw, 20rem);
+      line-height: 0.8;
+      color: transparent;
+      -webkit-text-stroke: 1.5px color-mix(in srgb, var(--color-sand) 55%, transparent);
+    }
+
+    .places span:nth-child(2) {
+      font-size: 1.3em;
+      -webkit-text-stroke-color: var(--color-brand);
     }
 
     @keyframes spin {

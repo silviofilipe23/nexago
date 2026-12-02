@@ -2,6 +2,8 @@ import {
   ATTRACTIONS,
   CATEGORIES,
   EXTRAS,
+  OPEN_CASH_PRIZES,
+  PODIUM_BONUSES,
   EXTRA_KIND_LABEL,
   GAME_COURTS,
   JERSEY_NAME_MAX,
@@ -220,16 +222,45 @@ describe('kit do atleta', () => {
 
 describe('brindes do pódio', () => {
   it('dá sessão gratuita aos campeões, 50% ao segundo lugar e 30% ao terceiro', () => {
-    expect(podiumGiftsFor(1, PODIUM_GIFTS).map((gift) => gift.text)).toEqual(['Uma sessão gratuita na Maximize Fisioterapia.']);
-    expect(podiumGiftsFor(2, PODIUM_GIFTS).map((gift) => gift.value)).toEqual(['50%']);
-    expect(podiumGiftsFor(3, PODIUM_GIFTS).map((gift) => gift.value)).toEqual(['30%']);
+    const fromPartner = (place: 1 | 2 | 3) => podiumGiftsFor(place, PODIUM_GIFTS).filter((gift) => gift.partner);
+
+    expect(fromPartner(1).map((gift) => gift.text)).toEqual(['Uma sessão gratuita na Maximize Fisioterapia.']);
+    expect(fromPartner(2).map((gift) => gift.value)).toEqual(['50%']);
+    expect(fromPartner(3).map((gift) => gift.value)).toEqual(['30%']);
   });
 
-  it('tem brinde para os três degraus, todos com parceiro', () => {
+  it('paga R$ 2.000, R$ 1.200 e R$ 800 no Open, primeiro vale de cada degrau', () => {
+    const cash = PODIUM_PLACES.map(({ place }) => podiumGiftsFor(place, PODIUM_GIFTS)[0]);
+
+    expect(cash.map((gift) => gift.value)).toEqual(['R$ 2.000', 'R$ 1.200', 'R$ 800']);
+    expect(cash.every((gift) => gift.scope === 'Open' && !gift.partner)).toBe(true);
+  });
+
+  it('mostra o mesmo prêmio do Open nas atrações e nas categorias', () => {
+    const texts = [
+      ATTRACTIONS.find((attraction) => attraction.art === 'prize')?.text ?? '',
+      ...CATEGORIES.filter((category) => category.open).map((category) => category.prize),
+    ];
+
+    for (const text of texts) {
+      for (const prize of Object.values(OPEN_CASH_PRIZES)) {
+        expect(text).toContain(prize);
+      }
+      expect(text).not.toContain('R$ 1.000');
+    }
+  });
+
+  it('isenta a inscrição da próxima etapa para todos os pódios do Iniciante', () => {
+    expect(PODIUM_BONUSES.length).toBe(1);
+    expect(PODIUM_BONUSES[0].scope).toBe('Iniciante');
+    expect(PODIUM_BONUSES[0].text).toBe('Todos os pódios da categoria Iniciante têm inscrição isenta na próxima etapa.');
+  });
+
+  it('tem vale para os três degraus, cada um de um parceiro ou de uma categoria', () => {
     for (const { place } of PODIUM_PLACES) {
       expect(podiumGiftsFor(place, PODIUM_GIFTS).length).toBeGreaterThan(0);
     }
-    expect(PODIUM_GIFTS.every((gift) => gift.partner.name.length > 0)).toBe(true);
+    expect(PODIUM_GIFTS.every((gift) => Boolean(gift.partner?.name ?? gift.scope))).toBe(true);
   });
 
   it('empilha um brinde novo no degrau dele, sem mexer nos outros', () => {
@@ -237,8 +268,8 @@ describe('brindes do pódio', () => {
 
     const gifts = [...PODIUM_GIFTS, extra];
 
-    expect(podiumGiftsFor(1, gifts).length).toBe(2);
-    expect(podiumGiftsFor(2, gifts).length).toBe(1);
+    expect(podiumGiftsFor(1, gifts).length).toBe(podiumGiftsFor(1, PODIUM_GIFTS).length + 1);
+    expect(podiumGiftsFor(2, gifts).length).toBe(podiumGiftsFor(2, PODIUM_GIFTS).length);
   });
 });
 
@@ -248,9 +279,16 @@ describe('sorteios e atrações', () => {
     const show = EXTRAS.find((extra) => extra.kind === 'show');
 
     expect(draw?.headline).toBe('R$ 500');
-    expect(draw?.partner.instagram).toBe('larissadioniziopmu');
+    expect(draw?.partner?.instagram).toBe('larissadioniziopmu');
     expect(show?.text).toContain('Música ao vivo');
-    expect(show?.partner.instagram).toBe('leduooficial');
+    expect(show?.partner?.instagram).toBe('leduooficial');
+  });
+
+  it('avisa do uniforme diferenciado para o top 3 do ranking de equipes', () => {
+    const ranking = EXTRAS.find((extra) => extra.kind === 'ranking');
+
+    expect(ranking?.text).toBe('O top 3 do ranking de equipes terá uniformes diferenciados.');
+    expect(ranking?.partner).toBeUndefined();
   });
 
   it('tem rótulo para o tipo de todo item', () => {
@@ -261,7 +299,7 @@ describe('sorteios e atrações', () => {
 
   it('guarda o Instagram sem arroba e monta o endereço do perfil', () => {
     for (const extra of EXTRAS) {
-      expect(extra.partner.instagram?.startsWith('@')).toBeFalsy();
+      expect(extra.partner?.instagram?.startsWith('@')).toBeFalsy();
     }
     expect(instagramUrl('leduooficial')).toBe('https://www.instagram.com/leduooficial/');
   });

@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RevealDirective } from '../../shared/reveal.directive';
-import { PODIUM_GIFTS, PODIUM_PLACES, instagramUrl, podiumGiftsFor } from './open-data';
+import { PODIUM_BONUSES, PODIUM_GIFTS, PODIUM_PLACES, instagramUrl, podiumGiftsFor } from './open-data';
 
 /**
- * Brindes do pódio: um degrau por colocação e, em cima de cada um, os vales que os parceiros dão
- * a quem termina ali. No desktop os degraus formam o pódio (2º, 1º, 3º); no celular vêm na ordem
- * de chegada. Um brinde novo em PODIUM_GIFTS vira mais um vale empilhado no degrau dele.
+ * Brindes do pódio: um degrau por colocação e, em cima de cada um, o que leva quem termina ali
+ * (o prêmio em dinheiro do Open e os vales dos parceiros). No desktop os degraus formam o pódio
+ * (2º, 1º, 3º); no celular vêm na ordem de chegada. Uma linha nova em PODIUM_GIFTS vira mais um
+ * vale empilhado no degrau dela. O que vale para o pódio inteiro de uma categoria (PODIUM_BONUSES)
+ * vira uma faixa abaixo dos degraus.
  */
 @Component({
   selector: 'app-open-podium-gifts',
@@ -20,7 +22,7 @@ import { PODIUM_GIFTS, PODIUM_PLACES, instagramUrl, podiumGiftsFor } from './ope
           Subiu no pódio, <span class="text-brand">levou mais.</span>
         </h2>
         <p class="mt-6 max-w-2xl text-pretty text-lg leading-relaxed text-text-mute sm:text-xl">
-          Além das medalhas, quem termina entre os três primeiros desce do pódio com um presente dos parceiros do torneio.
+          Além das medalhas, quem termina entre os três primeiros desce do pódio com prêmio em dinheiro no Open e um presente dos parceiros do torneio.
         </p>
 
         <ol class="mt-14 grid gap-12 lg:grid-cols-3 lg:items-end lg:gap-5">
@@ -32,20 +34,20 @@ import { PODIUM_GIFTS, PODIUM_PLACES, instagramUrl, podiumGiftsFor } from './ope
               </div>
 
               <ul class="flex flex-col gap-3">
-                @for (gift of step.gifts; track gift.partner.name + gift.value) {
+                @for (gift of step.gifts; track gift.value + gift.text) {
                   <li nxReveal [nxRevealDelay]="index * 120">
                     <article class="ticket relative overflow-hidden rounded-3">
                       <div class="p-6">
                         <p class="op-mono flex items-center justify-between gap-3">
-                          <span>Vale</span>
-                          <span class="text-right">{{ gift.partner.name }}</span>
+                          <span>{{ gift.partner ? 'Vale' : 'Prêmio' }}</span>
+                          <span class="text-right">{{ gift.partner?.name ?? gift.scope }}</span>
                         </p>
-                        <p class="value op-display mt-8 text-[clamp(4.6rem,20vw,7rem)] lg:text-[clamp(4rem,7.4vw,7.5rem)]">{{ gift.value }}</p>
+                        <p class="value op-display mt-8 whitespace-nowrap text-[clamp(4.6rem,20vw,7rem)] lg:text-[clamp(4rem,7.4vw,7.5rem)]">{{ gift.value }}</p>
                         <p class="op-display mt-1 text-3xl sm:text-4xl">{{ gift.caption }}</p>
                       </div>
                       <div class="stub relative p-6 pt-5">
                         <p class="text-base leading-relaxed">{{ gift.text }}</p>
-                        @if (gift.partner.instagram; as handle) {
+                        @if (gift.partner?.instagram; as handle) {
                           <a [href]="instagram(handle)" target="_blank" rel="noopener noreferrer" class="op-mono mt-3 inline-block underline underline-offset-4" data-cursor>&#64;{{ handle }}</a>
                         }
                       </div>
@@ -56,6 +58,18 @@ import { PODIUM_GIFTS, PODIUM_PLACES, instagramUrl, podiumGiftsFor } from './ope
             </li>
           }
         </ol>
+
+        @if (bonuses.length) {
+          <ul class="mt-12 flex flex-col gap-3 lg:mt-5">
+            @for (bonus of bonuses; track bonus.headline) {
+              <li nxReveal class="bonus flex flex-col gap-4 rounded-3 border border-line-strong bg-surface-1 p-6 sm:p-8 lg:flex-row lg:items-center lg:gap-10">
+                <p class="op-mono shrink-0 text-sand">{{ bonus.scope }} · do 1º ao 3º lugar</p>
+                <p class="op-display text-[clamp(2.6rem,9vw,4.5rem)] text-fg">{{ bonus.headline }}</p>
+                <p class="max-w-md text-pretty text-base leading-relaxed text-text-mute lg:ml-auto">{{ bonus.text }}</p>
+              </li>
+            }
+          </ul>
+        }
       </div>
     </section>
   `,
@@ -197,5 +211,6 @@ import { PODIUM_GIFTS, PODIUM_PLACES, instagramUrl, podiumGiftsFor } from './ope
 })
 export class OpenPodiumGifts {
   protected readonly steps = PODIUM_PLACES.map((step) => ({ ...step, gifts: podiumGiftsFor(step.place, PODIUM_GIFTS) }));
+  protected readonly bonuses = PODIUM_BONUSES;
   protected readonly instagram = instagramUrl;
 }

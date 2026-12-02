@@ -3711,6 +3711,13 @@ service cloud.firestore {
       allow write: if request.auth != null && isAdmin();
     }
 
+    // Retrospectiva anual ("Seu ano na areia"): gerada pela callable getYearRecap.
+    // Só o dono lê; escrita só pelo servidor.
+    match /users/{userId}/yearRecap/{year} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if false;
+    }
+
     // Auditoria de mudanças de nível (promoção/rebaixamento/self-upgrade/
     // migração). O atleta lê o próprio histórico; escrita só pela engine.
     match /users/{userId}/levelHistory/{entryId} {

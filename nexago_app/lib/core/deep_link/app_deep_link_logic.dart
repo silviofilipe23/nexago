@@ -58,6 +58,13 @@ String? resolveAppDeepLinkPath(Uri uri) {
     return _arenaBookingPath(segments, uri);
   }
 
+  // Retrospectiva anual: `nexago://retrospectiva/2026` (só pelo esquema do
+  // app; o portal ainda não tem essa página). Sem ano válido, não resolve.
+  if (segments.first == 'retrospectiva' && uri.scheme == 'nexago') {
+    final year = segments.length >= 2 ? int.tryParse(segments[1]) : null;
+    return year == null ? null : '/athlete/retrospectiva/$year';
+  }
+
   // Loja: só pelo esquema do app (`nexago://loja`). O `/loja` HTTPS é do
   // portal e segue abrindo no navegador. Produto: `produto/:id` ou `p/:id`
   // (o caminho curto do link do portal); `pedidos` e `pedidos/:id` (Meus
@@ -111,6 +118,9 @@ List<String>? _deepLinkPathSegments(Uri uri) {
       return ['loja', ...uri.pathSegments.where((s) => s.isNotEmpty)];
     }
     if (uri.host == 'agenda') return const ['agenda'];
+    if (uri.host == 'retrospectiva') {
+      return ['retrospectiva', ...uri.pathSegments.where((s) => s.isNotEmpty)];
+    }
     if (uri.host == 'reserva') {
       return ['reserva', ...uri.pathSegments.where((s) => s.isNotEmpty)];
     }

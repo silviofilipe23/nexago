@@ -177,7 +177,7 @@ function scoreLabelFor(match: MatchRecord, athleteASide: "A" | "B"): string {
 }
 
 /** Times em que o atleta aparece: `player1Id`/`player2Id` (dupla legada) ou `memberUids` (equipe e individual). */
-async function loadAthleteTeams(
+export async function loadAthleteTeams(
   db: Firestore,
   projectId: string,
   athleteId: string,
@@ -234,7 +234,7 @@ function matchRecordFromDoc(
 }
 
 /** Todas as partidas (qualquer status) de um conjunto de times, deduplicadas. */
-async function loadMatchesForTeams(
+export async function loadMatchesForTeams(
   db: Firestore,
   projectId: string,
   teamIds: Iterable<string>,

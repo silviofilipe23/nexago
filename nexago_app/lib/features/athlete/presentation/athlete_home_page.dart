@@ -68,6 +68,7 @@ import 'widgets/athlete_home/athlete_home_next_reservation_card.dart';
 import 'widgets/athlete_home/athlete_home_registration_tracker.dart';
 import 'widgets/athlete_home/athlete_home_shortcuts_grid.dart';
 import '../../arenas/presentation/arena_booking_navigation.dart';
+import '../../year_recap/presentation/widgets/year_recap_home_card.dart';
 
 /// Aba Início do atleta — convites de dupla recebidos aparecem primeiro,
 /// logo após o header (pedido do dono, 27/08); em seguida convites enviados
@@ -382,6 +383,9 @@ class AthleteHomePage extends ConsumerWidget {
                       // Novidades do app (backoffice): segundo assunto da
                       // Home, logo abaixo dos atalhos. Sem novidade, some.
                       const HomeNewsSection(),
+                      // Retrospectiva anual: só com a campanha ligada em
+                      // `appConfig/yearRecap`.
+                      const YearRecapHomeCard(),
                       // nexaGO+ (lista de espera): só com a flag e enquanto
                       // o atleta não respondeu.
                       const AthletePlusWaitlistCard(),

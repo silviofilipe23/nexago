@@ -171,6 +171,7 @@ import '../../features/athlete/presentation/athlete_settings_page.dart';
 import '../../features/athlete/presentation/athlete_referral_page.dart';
 import '../../features/app_guide/presentation/app_guide_page.dart';
 import '../../features/app_guide/presentation/app_guide_topic_page.dart';
+import '../../features/year_recap/presentation/year_recap_page.dart';
 import '../../features/app_news/domain/app_news.dart';
 import '../../features/app_news/domain/app_news_logic.dart';
 import '../../features/app_news/presentation/app_news_detail_page.dart';
@@ -1634,6 +1635,20 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.appNews,
         name: AppRouteNames.appNews,
         builder: (context, state) => const AppNewsPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.yearRecap,
+        name: AppRouteNames.yearRecap,
+        pageBuilder: (context, state) => CustomTransitionPage<void>(
+          key: state.pageKey,
+          child: YearRecapPage(
+            // Ano ilegível cai no corrente: a callable valida e responde.
+            year: int.tryParse(state.pathParameters['year'] ?? '') ??
+                DateTime.now().year,
+          ),
+          transitionsBuilder: (context, animation, _, child) =>
+              FadeTransition(opacity: animation, child: child),
+        ),
       ),
       // Literal antes do :featureId (senão "stories" vira um id).
       GoRoute(

@@ -198,3 +198,82 @@ describe("seed de torneio: categoria King of the Court", () => {
     assert.ok(ids.includes(KOC_SOURCE_CATEGORY_ID));
   });
 });
+
+describe("seed de torneio: qualify", () => {
+  const {QUALIFY_BRACKET_FORMAT, buildQualifyLinks, addQualifyPools} =
+    require("../scripts/seed-tournament-enrollments-lib");
+
+  const openMale = (qualify) => grid({
+    levels: ["open"],
+    genders: ["male"],
+    maxTeamsPerCategory: 8,
+    qualify,
+  });
+
+  it("põe o qualify logo depois da principal, que fica só com as vagas diretas", () => {
+    const [main, qualify, ...rest] = openMale({spots: 4, teams: 12});
+
+    assert.equal(rest.length, 0);
+    assert.equal(main.id, "open-masc");
+    assert.deepEqual(capacities(main), [4, 4, 4]);
+    assert.equal(qualify.id, "open-masc-qualify");
+    assert.equal(qualify.categoryName, `${main.categoryName} · Qualify`);
+    assert.equal(qualify.bracketFormat, QUALIFY_BRACKET_FORMAT);
+    assert.deepEqual(capacities(qualify), [12, 12, 12]);
+    assert.equal(qualify.useDefaultPrice, false);
+    assert.deepEqual(qualify.prizes, []);
+    assert.equal(qualify.genderType, main.genderType);
+    assert.equal(qualify.level, main.level);
+  });
+
+  it("vínculo no formato do painel: só mainCategoryId, spots e directSpots", () => {
+    const categories = openMale({spots: 4, teams: 12});
+    assert.deepEqual(buildQualifyLinks(categories, 4), {
+      "open-masc-qualify": {mainCategoryId: "open-masc", spots: 4, directSpots: 4},
+    });
+  });
+
+  it("sem a opção, nenhuma categoria de qualify", () => {
+    const categories = openMale(undefined);
+    assert.equal(categories.length, 1);
+    assert.deepEqual(buildQualifyLinks(categories, 4), {});
+  });
+
+  it("recusa qualify com vagas demais para a principal ou duplas de menos", () => {
+    assert.throws(() => openMale({spots: 8, teams: 12}), RangeError);
+    assert.throws(() => openMale({spots: 4, teams: 4}), RangeError);
+  });
+
+  it("pool do qualify são os atletas que sobram das vagas diretas", () => {
+    const athletes = Array.from({length: 32}, (_, i) => ({uid: `a${i}`}));
+    const byCategory = new Map([["open-masc", athletes]]);
+
+    addQualifyPools(byCategory, {
+      "open-masc-qualify": {mainCategoryId: "open-masc", spots: 4, directSpots: 4},
+    });
+
+    const pool = byCategory.get("open-masc-qualify");
+    assert.equal(pool.length, 24);
+    assert.equal(pool[0].uid, "a8");
+    const mainUids = new Set(athletes.slice(0, 8).map((a) => a.uid));
+    assert.ok(pool.every((a) => !mainUids.has(a.uid)));
+  });
+});
+
+describe("seed-test-data: opções desconhecidas", () => {
+  const {unknownFlags} = require("../scripts/seed-test-data");
+
+  it("aceita as opções do seed do qualify, com os valores", () => {
+    assert.deepEqual(unknownFlags([
+      "--project", "volley-track-dev-4596c",
+      "--tournament-name", "Qualify seed nexaGO",
+      "--levels", "open", "--genders", "male",
+      "--teams-per-category", "8", "--qualify", "4", "--qualify-teams", "12",
+      "--count", "32", "--yes",
+    ]), []);
+  });
+
+  it("aponta opção que não existe, em vez de ignorá-la", () => {
+    assert.deepEqual(unknownFlags(["--project", "p", "--qualifi", "4", "--yes"]), ["--qualifi", "4"]);
+  });
+});

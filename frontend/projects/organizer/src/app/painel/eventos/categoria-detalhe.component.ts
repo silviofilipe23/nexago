@@ -1,6 +1,8 @@
 import { participantUnit } from '../data/team-size';
 import { qualifyLinkOfMain, qualifyLinkOfQualifier } from '../data/qualify-link';
 import { DRAW_WAITING_TITLE, mainDrawGate, type MainDrawGate } from './qualify-category-view';
+import { QualifyRebalanceComponent } from './qualify-rebalance.component';
+import { canonicalCategoryId, movable, rebalanceLinkOf } from './qualify-rebalance-view';
 import { ChangeDetectionStrategy, Component, computed, effect, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LEVEL_OPTIONS, tournamentSportToLevelSportCode } from '@nexago/levels';
@@ -62,7 +64,7 @@ export function categoryFormatLabel(raw: string | null | undefined): string {
 @Component({
   selector: 'og-categoria-detalhe',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, OgPageHeaderComponent, OgIconComponent, OgPillComponent, OgAvatarComponent, OgAthleteLevelDialogComponent],
+  imports: [RouterLink, OgPageHeaderComponent, OgIconComponent, OgPillComponent, OgAvatarComponent, OgAthleteLevelDialogComponent, QualifyRebalanceComponent],
   host: {
     /** Largura do slot = maior elenco da lista (1–5); nomes ficam alinhados sem reservar 5 à toa. */
     '[style.--cat-avatar-n]': 'maxAvatarStack()',
@@ -81,6 +83,16 @@ export function categoryFormatLabel(raw: string | null | undefined): string {
           <og-icon name="copy" [size]="13" />Exportar lista
         </button>
       }
+      <!-- Remanejamento principal ↔ qualify por nível. Fora de qualquer @if: a gaveta da dupla
+           abre o "Trocar com…" pela referência #rebalance. O botão só aparece com vínculo. -->
+      <og-qualify-rebalance
+        #rebalance
+        [tournament]="tournament()"
+        [categoryId]="catId()"
+        [inscriptions]="linkedInscriptions()"
+        [scores]="linkedScores()"
+        (changed)="onRebalanced($event)"
+      />
       <!-- Some quando a chave já foi gerada (categoria com jogos) — regerar apagaria resultados. -->
       @if (!loading() && matches().length === 0) {
         @if (drawGate().state === 'waiting') {
@@ -191,6 +203,13 @@ export function categoryFormatLabel(raw: string | null | undefined): string {
                        partidas (Task 8 do plano de calibração). O backend (setAthleteLevel) é o
                        gate real: dono do torneio, mesmo esporte e inscrição ativa — a UI só evita
                        oferecer o que já sabe que vai falhar (repetir/descer o degrau). -->
+                  @if (canSwap(i)) {
+                    <div class="og-categoria-promote">
+                      <button type="button" class="og-mini-btn" data-testid="open-swap" [disabled]="busy()" (click)="rebalance.openSwap(i.id)">
+                        Trocar com…
+                      </button>
+                    </div>
+                  }
                   @if (promotableFor(i); as promotable) {
                     @if (promotable.length) {
                       <div class="og-categoria-promote">
@@ -210,7 +229,7 @@ export function categoryFormatLabel(raw: string | null | undefined): string {
                           </span>
                         }
                       </div>
-                    } @else {
+                    } @else if (!canSwap(i)) {
                       <p class="og-categoria-empty-actions">Nenhuma ação disponível</p>
                     }
                   }
@@ -481,6 +500,20 @@ export class CategoriaDetalheComponent {
     );
   });
 
+  /** Inscrições das duas categorias do vínculo de qualify (principal e qualify) — o
+   *  remanejamento precisa enxergar o outro lado. Vazio sem vínculo. */
+  protected readonly linkedInscriptions = signal<TournamentInscription[]>([]);
+  protected readonly linkedScores = computed(() => {
+    const sportCode = this.sportCode();
+    const ratings = this.ratings();
+    return new Map<string, TeamLevelScore>(
+      this.linkedInscriptions().map((i) => [
+        i.id,
+        teamLevelScore(i.participants, sportCode, i.participants.map((p) => ratings.get(p.uid))),
+      ]),
+    );
+  });
+
   protected readonly sportLabel = computed(() => this.tournament()?.sportLabel ?? '');
 
   protected readonly pagasCount = computed(() => this.inscriptions().filter((i) => i.paid).length);
@@ -526,6 +559,7 @@ export class CategoriaDetalheComponent {
       const cid = this.catId();
       this.tournament.set(null);
       this.inscriptions.set([]);
+      this.linkedInscriptions.set([]);
       this.matches.set([]);
       this.openTeamId.set(null);
       if (!tid || !cid) {
@@ -543,10 +577,18 @@ export class CategoriaDetalheComponent {
       this.tournament.set(tournament);
       const categoryInscriptions = allInscriptions.filter((i) => i.categoryId === cid);
       this.inscriptions.set(categoryInscriptions);
+      const link = tournament ? (qualifyLinkOfMain(tournament, cid) ?? qualifyLinkOfQualifier(tournament, cid)) : null;
+      // Id canônico: inscrição legada grava o nome da categoria no lugar do id.
+      const linked = link
+        ? allInscriptions
+            .map((i) => ({ ...i, categoryId: canonicalCategoryId(tournament, i.categoryId) }))
+            .filter((i) => i.categoryId === link.mainCategoryId || i.categoryId === link.qualifyCategoryId)
+        : [];
+      this.linkedInscriptions.set(linked);
       this.matches.set(allMatches.filter((m) => m.categoryId === cid));
       this.ratings.set(
         await fetchAthleteRatings(
-          categoryInscriptions.flatMap((i) => i.participants.map((p) => p.uid)),
+          [...categoryInscriptions, ...linked].flatMap((i) => i.participants.map((p) => p.uid)),
           tournamentSportToLevelSportCode(tournament?.sportId),
         ),
       );
@@ -579,6 +621,23 @@ export class CategoriaDetalheComponent {
       // anterior no grupo achando que mandou a lista.
       this.feedback.set({ ok: false, message: 'Não foi possível copiar a lista — o navegador bloqueou a área de transferência.' });
     }
+  }
+
+  /** "Trocar com…" na gaveta: só com vínculo aberto e dupla que entra no remanejamento. */
+  protected canSwap(i: TournamentInscription): boolean {
+    return (
+      rebalanceLinkOf(this.tournament(), this.catId()) != null && movable(i)
+    );
+  }
+
+  /** Alguma dupla mudou de lado: banner e recarga (ela sai desta lista ou entra nela). */
+  protected onRebalanced(message: string): void {
+    this.feedback.set({ ok: true, message });
+    const tid = this.id();
+    const cid = this.catId();
+    if (!tid || !cid) return;
+    this.loading.set(true);
+    void this.load(tid, cid);
   }
 
   protected pad(n: number): string {

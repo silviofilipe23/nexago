@@ -38,6 +38,7 @@ function inscription(over: Partial<TournamentInscription> = {}): TournamentInscr
     captainUid: null,
     viaQualify: false,
     paidAmount: 0,
+    onWaitlist: false,
     cancellationRequest: null,
     createdAt: new Date('2026-08-20T10:00:00Z'),
     ...over,

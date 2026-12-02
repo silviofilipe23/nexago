@@ -937,6 +937,12 @@ export {
 // O organizador troca a dupla de lado (principal ↔ qualify) —
 // docs/superpowers/specs/2026-12-02-qualify-mover-lado-design.md
 export {organizerMoveQualifySide} from "./organizer-qualify-side-move";
+// Remanejamento por nível na tela Equipes —
+// docs/superpowers/specs/2026-12-02-qualify-remanejo-por-nivel-design.md
+export {
+  organizerDistributeQualifyByLevel,
+  organizerSwapQualifySides,
+} from "./organizer-qualify-rebalance";
 // Fan-out do placar ao vivo para quem segue a partida (tela bloqueada) —
 // docs/superpowers/specs/2026-09-05-seguir-partida-tela-bloqueada-design.md
 export {

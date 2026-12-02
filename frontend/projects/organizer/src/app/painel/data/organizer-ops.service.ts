@@ -146,6 +146,32 @@ export interface MoveQualifySideResult {
   toSide: 'main' | 'qualify';
 }
 
+export interface QualifyDistributionResult {
+  applied: boolean;
+  moves: Array<{ registrationId: string; toSide: 'main' | 'qualify'; points: number | null; rating: number | null }>;
+}
+
+/** "Distribuir por nível": sem `expectedMoves` devolve a prévia; com eles, aplica — e o servidor
+ *  recusa (`plan_changed`) se as inscrições mudaram desde a prévia. */
+export function distributeQualifyByLevel(
+  tournamentId: string,
+  categoryId: string,
+  expectedMoves?: ReadonlyArray<{ registrationId: string; toSide: 'main' | 'qualify' }>,
+): Promise<QualifyDistributionResult> {
+  return call<QualifyDistributionResult>('organizerDistributeQualifyByLevel', {
+    tournamentId,
+    categoryId,
+    ...(expectedMoves
+      ? { apply: true, expectedMoves: expectedMoves.map((m) => ({ registrationId: m.registrationId, toSide: m.toSide })) }
+      : {}),
+  });
+}
+
+/** "Trocar com…": duas duplas de lados opostos trocam de lugar (funciona com os dois cheios). */
+export function swapQualifySides(registrationId: string, otherRegistrationId: string): Promise<unknown> {
+  return call('organizerSwapQualifySides', { registrationId, otherRegistrationId });
+}
+
 /** Troca a dupla de lado: da principal para o qualify da mesma categoria, ou o inverso. */
 export function moveQualifySide(registrationId: string): Promise<MoveQualifySideResult> {
   return call<MoveQualifySideResult>('organizerMoveQualifySide', { registrationId: registrationId.trim() });

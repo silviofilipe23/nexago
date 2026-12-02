@@ -1,19 +1,11 @@
 import {onCall, HttpsError} from "firebase-functions/v2/https";
-import {
-  FieldValue,
-  getFirestore,
-  type Firestore,
-  type Query,
-  type QuerySnapshot,
-} from "firebase-admin/firestore";
+import {getFirestore, type QuerySnapshot} from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
 import {assertCanManageTournament} from "./tournament-acl";
 import {artifactsInscriptionsPath, artifactsTeamsPath, getFirebaseProjectId} from "./firebase-paths";
 import {CLIENT_FACING_REGIONS} from "./function-regions";
 import {asaasArenaSecrets} from "./asaas-client";
-import {cancelOpenPixChargesOrThrow} from "./tournament-registration-pix-cancel";
 import {registrationAthleteUids} from "./tournament-registration-pix-helpers";
-import {deliverNotificationToUser} from "./notification-delivery";
 import {
   findCategory,
   resolveCategoryCapacity,
@@ -22,36 +14,19 @@ import {
 import {
   qualifySideAthleteClashBlock,
   qualifySideCapacityBlock,
-  qualifySideMoveNotification,
   qualifySideMoveTarget,
   qualifySideTeamPatch,
-  type QualifySideMoveBlock,
   type QualifySideMoveTarget,
 } from "./qualify-side-move";
-
-/** Motivo gravado no `pixPending` cancelado pela troca de lado. */
-const PIX_CANCELLED_QUALIFY_SIDE_MOVED = "qualifySideMoved";
-
-function blockError(block: QualifySideMoveBlock): HttpsError {
-  return new HttpsError("failed-precondition", block.message, {reason: block.reason});
-}
-
-/** Inscrições da categoria de destino (todas as chaves equivalentes, fila de espera inclusive). */
-function destinationQuery(
-  db: Firestore,
-  projectId: string,
-  tournamentId: string,
-  tournament: Record<string, unknown>,
-  toCategoryId: string,
-): Query | null {
-  // `in` aceita no máximo 10 valores; as chaves de uma categoria são 4 no pior caso.
-  const keys = [...resolveCategoryMatchKeys(tournament, toCategoryId)].filter((k) => k !== "").slice(0, 10);
-  if (keys.length === 0) return null;
-  return db
-    .collection(artifactsInscriptionsPath(projectId))
-    .where("tournamentId", "==", tournamentId)
-    .where("categoryId", "in", keys);
-}
+import {
+  cancelOpenPixForSideMove,
+  categoryKeysOf,
+  entrantUidsOf,
+  inscriptionsInCategoriesQuery,
+  notifySideMoved,
+  sideBlockError,
+  sideMovedFields,
+} from "./qualify-side-move-io";
 
 /**
  * Todas as travas da troca para o estado lido: lado/chave/fila, vagas do destino (mesma conta do
@@ -65,7 +40,7 @@ function assertMovable(params: {
 }): QualifySideMoveTarget {
   const {tournament, registration, team, destination} = params;
   const target = qualifySideMoveTarget(tournament, registration);
-  if (!target.ok) throw blockError(target);
+  if (!target.ok) throw sideBlockError(target);
 
   const docs = (destination?.docs ?? []).map((d) => d.data() ?? {});
   const capacityBlock = qualifySideCapacityBlock({
@@ -73,18 +48,13 @@ function assertMovable(params: {
     capacity: resolveCategoryCapacity(findCategory(tournament, target.toCategoryId)),
     occupied: docs.filter((d) => d.waitlist !== true).length,
   });
-  if (capacityBlock) throw blockError(capacityBlock);
+  if (capacityBlock) throw sideBlockError(capacityBlock);
 
-  // União de equipe e inscrição: com equipe, `registrationAthleteUids` ignora os
-  // `participantUids` da inscrição — doc de equipe incompleto deixaria a checagem cega.
   const clash = qualifySideAthleteClashBlock({
-    entrantUids: [
-      ...registrationAthleteUids(registration, team),
-      ...registrationAthleteUids(registration, null),
-    ],
+    entrantUids: entrantUidsOf(registration, team),
     destinationInscriptions: docs,
   });
-  if (clash) throw blockError(clash);
+  if (clash) throw sideBlockError(clash);
   return target;
 }
 
@@ -121,13 +91,17 @@ export const organizerMoveQualifySide = onCall({
   const teamId = String(registration.teamId ?? "").trim();
   const teamRef = teamId ? db.doc(`${artifactsTeamsPath(projectId)}/${teamId}`) : null;
 
+  const destinationOf = (tournament: Record<string, unknown>, reg: Record<string, unknown>) => {
+    const pre = qualifySideMoveTarget(tournament, reg);
+    if (!pre.ok) throw sideBlockError(pre);
+    return inscriptionsInCategoriesQuery(db, projectId, tournamentId, categoryKeysOf(tournament, pre.toCategoryId));
+  };
+
   // Checagem completa ANTES de mexer em cobrança: troca que vai ser recusada (lotado, atleta do
   // outro lado) não pode matar o QR do atleta. A transação abaixo checa de novo.
   {
     const tournament = (await tournamentRef.get()).data() ?? {};
-    const preTarget = qualifySideMoveTarget(tournament, registration);
-    if (!preTarget.ok) throw blockError(preTarget);
-    const query = destinationQuery(db, projectId, tournamentId, tournament, preTarget.toCategoryId);
+    const query = destinationOf(tournament, registration);
     const teamSnap = teamRef ? await teamRef.get() : null;
     assertMovable({
       tournament,
@@ -137,24 +111,7 @@ export const organizerMoveQualifySide = onCall({
     });
   }
 
-  // Só as cobranças ABERTAS morrem (o doc `paid` é o registro do pagamento e fica). Falha do
-  // Asaas propaga: a inscrição fica intacta e o organizador tenta de novo.
-  const openPix = (await regRef.collection("pixPending").get()).docs.filter((d) => {
-    const status = d.data()?.status;
-    return status !== "paid" && status !== "cancelled";
-  });
-  await cancelOpenPixChargesOrThrow({registrationId, pendingDocs: openPix});
-  if (openPix.length > 0) {
-    const batch = db.batch();
-    for (const doc of openPix) {
-      batch.set(doc.ref, {
-        status: "cancelled",
-        cancelledReason: PIX_CANCELLED_QUALIFY_SIDE_MOVED,
-        updatedAt: FieldValue.serverTimestamp(),
-      }, {merge: true});
-    }
-    await batch.commit();
-  }
+  await cancelOpenPixForSideMove(db, regRef);
 
   const result = await db.runTransaction(async (tx) => {
     const [tSnap, rSnap, teamSnap] = await Promise.all([
@@ -167,9 +124,7 @@ export const organizerMoveQualifySide = onCall({
     const reg = rSnap.data() ?? {};
     const team = teamSnap?.exists ? teamSnap.data() ?? null : null;
 
-    const pre = qualifySideMoveTarget(tournament, reg);
-    if (!pre.ok) throw blockError(pre);
-    const query = destinationQuery(db, projectId, tournamentId, tournament, pre.toCategoryId);
+    const query = destinationOf(tournament, reg);
     const target = assertMovable({
       tournament,
       registration: reg,
@@ -184,12 +139,7 @@ export const organizerMoveQualifySide = onCall({
       toCategoryId: target.toCategoryId,
     });
 
-    tx.update(regRef, {
-      categoryId: target.toCategoryId,
-      qualifySideMovedAt: FieldValue.serverTimestamp(),
-      qualifySideMovedBy: uid,
-      updatedAt: FieldValue.serverTimestamp(),
-    });
+    tx.update(regRef, sideMovedFields(target.toCategoryId, uid));
     if (teamRef && teamPatch) tx.update(teamRef, teamPatch);
 
     const main = findCategory(tournament, target.toSide === "main" ? target.toCategoryId : target.fromCategoryId);
@@ -200,16 +150,12 @@ export const organizerMoveQualifySide = onCall({
     };
   });
 
-  const notice = qualifySideMoveNotification({toSide: result.target.toSide, categoryName: result.mainName});
-  await Promise.all(result.athleteUids.map((athleteUid) =>
-    deliverNotificationToUser({
-      userId: athleteUid,
-      title: notice.title,
-      body: notice.body,
-      type: "tournament_registration_side_moved",
-      data: {tournamentId, url: `/torneios/${tournamentId}`},
-    }).catch(() => undefined),
-  ));
+  await notifySideMoved({
+    athleteUids: result.athleteUids,
+    toSide: result.target.toSide,
+    mainName: result.mainName,
+    tournamentId,
+  });
 
   logger.info("Organizer moved registration across qualify sides", {
     registrationId, tournamentId, uid, ...result.target,

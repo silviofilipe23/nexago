@@ -30,6 +30,7 @@ function inscription(overrides: Partial<TournamentInscription> = {}): Tournament
     captainUid: null,
     viaQualify: false,
     paidAmount: 0,
+    onWaitlist: false,
     cancellationRequest: null,
     createdAt: null,
     ...overrides,

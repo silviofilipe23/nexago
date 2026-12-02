@@ -20,11 +20,12 @@ export interface QualifySideMove {
 const PUBLISHED_BRACKET_STATUSES = new Set(['published', 'completed']);
 
 export function qualifySideMoveFor(
-  inscription: { categoryId: string | null; viaQualify: boolean; paymentStatus: string },
+  inscription: { categoryId: string | null; viaQualify: boolean; paymentStatus: string; onWaitlist?: boolean },
   tournament: Pick<OrganizerTournament, 'qualifyLinks' | 'categories'> | null,
 ): QualifySideMove | null {
   const categoryId = inscription.categoryId?.trim() ?? '';
-  if (!tournament || !categoryId || inscription.viaQualify || inscription.paymentStatus === 'waitlist') return null;
+  const waitlisted = inscription.onWaitlist === true || inscription.paymentStatus === 'waitlist';
+  if (!tournament || !categoryId || inscription.viaQualify || waitlisted) return null;
 
   const asQualifier = qualifyLinkOfQualifier(tournament, categoryId);
   const link = asQualifier ?? qualifyLinkOfMain(tournament, categoryId);
@@ -63,7 +64,7 @@ function toCents(reais: number): number {
 
 /** Valor já pago fica como está (decisão de 02/12/2026): o aviso mostra a diferença para o
  *  organizador acertar à mão. */
-function feeNotice(toSide: QualifySide, paidAmount: number, targetFee: number): string {
+export function feeNotice(toSide: QualifySide, paidAmount: number, targetFee: number): string {
   const paid = toCents(paidAmount);
   const fee = toCents(targetFee);
   if (paid <= 0 || paid === fee) return '';

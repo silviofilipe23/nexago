@@ -102,6 +102,9 @@ export interface TournamentInscription {
   viaQualify: boolean;
   /** Quanto já entrou nesta inscrição, em reais (`paidAmount`); `0` = nada pago. */
   paidAmount: number;
+  /** `waitlist` do doc, cru: `paymentStatus` põe `paid`/`toVerify` na frente da fila de espera,
+   *  então uma dupla paga na fila não aparece como `waitlist` ali. */
+  onWaitlist: boolean;
   /** Pedido de cancelamento aberto pelo atleta (inscrição paga), quando houver. */
   cancellationRequest: InscriptionCancellationRequest | null;
   createdAt: Date | null;
@@ -418,6 +421,7 @@ export function buildInscriptions(
       captainUid: r.captainUid,
       viaQualify: r.viaQualify,
       paidAmount: r.paidAmount,
+      onWaitlist: r.waitlist,
       cancellationRequest: r.cancellationRequest,
       createdAt: r.createdAt,
     };

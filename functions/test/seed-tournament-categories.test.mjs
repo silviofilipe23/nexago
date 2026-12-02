@@ -259,3 +259,21 @@ describe("seed de torneio: qualify", () => {
     assert.ok(pool.every((a) => !mainUids.has(a.uid)));
   });
 });
+
+describe("seed-test-data: opções desconhecidas", () => {
+  const {unknownFlags} = require("../scripts/seed-test-data");
+
+  it("aceita as opções do seed do qualify, com os valores", () => {
+    assert.deepEqual(unknownFlags([
+      "--project", "volley-track-dev-4596c",
+      "--tournament-name", "Qualify seed nexaGO",
+      "--levels", "open", "--genders", "male",
+      "--teams-per-category", "8", "--qualify", "4", "--qualify-teams", "12",
+      "--count", "32", "--yes",
+    ]), []);
+  });
+
+  it("aponta opção que não existe, em vez de ignorá-la", () => {
+    assert.deepEqual(unknownFlags(["--project", "p", "--qualifi", "4", "--yes"]), ["--qualifi", "4"]);
+  });
+});

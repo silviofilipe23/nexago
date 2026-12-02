@@ -128,7 +128,50 @@ function optionalListArg(flag, allowed) {
   return values;
 }
 
+/** Opções que o script entende. As que recebem valor estão em `VALUE_FLAGS`. */
+const BOOLEAN_FLAGS = ["--yes", "--today"];
+const VALUE_FLAGS = [
+  "--project",
+  "--manager-uid",
+  "--tournament-name",
+  "--count",
+  "--categories",
+  "--teams-per-category",
+  "--levels",
+  "--genders",
+  "--qualify",
+  "--qualify-teams",
+  "--sport",
+  "--credentials",
+];
+
+/**
+ * Opções que o script não conhece. Antes elas eram ignoradas: rodado de uma árvore
+ * anterior ao `--qualify`, o seed criou o torneio SEM qualify e não avisou nada.
+ *
+ * @param {string[]} args Argumentos depois do nome do script.
+ * @returns {string[]}
+ */
+function unknownFlags(args) {
+  const unknown = [];
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (VALUE_FLAGS.includes(arg)) {
+      i += 1; // pula o valor
+      continue;
+    }
+    if (!BOOLEAN_FLAGS.includes(arg)) unknown.push(arg);
+  }
+  return unknown;
+}
+
 function parseArgs() {
+  const unknown = unknownFlags(process.argv.slice(2));
+  if (unknown.length) {
+    console.error(`Opção não reconhecida: ${unknown.join(" ")}`);
+    console.error(`Aceitas: ${[...BOOLEAN_FLAGS, ...VALUE_FLAGS].join(" ")}`);
+    process.exit(1);
+  }
   const APPLY = process.argv.includes("--yes");
   const TODAY = process.argv.includes("--today");
 
@@ -459,4 +502,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = {run, DEFAULT_SEED_PASSWORD};
+module.exports = {run, unknownFlags, DEFAULT_SEED_PASSWORD};

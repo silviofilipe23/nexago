@@ -2,6 +2,7 @@ import { isNamedTeamSize } from '../data/team-size';
 import type { AthleteContact, TwinRegistrationPair } from '../data/athlete-contacts-repository';
 import type { TournamentInscription } from '../data/inscriptions-repository';
 import type { OrganizerTournament } from '../data/tournament.model';
+import { qualifySideMoveFor } from './qualify-side-move';
 import {
   normalizeSearch,
   type InscricaoAthlete,
@@ -169,6 +170,8 @@ export function buildInscricaoRows(
             : TWIN_NOTE_SAME_TEAM,
       cancelPending: insc.cancellationRequest?.status === 'pending',
       cancelReason: insc.cancellationRequest?.reason ?? '',
+      qualifyMove: qualifySideMoveFor(insc, tournament),
+      paidAmount: insc.paidAmount,
       lgpd,
       lgpdMissing: missing.map((p) => p.name),
       date: insc.createdAt ? SHORT_DATE.format(insc.createdAt) : '—',

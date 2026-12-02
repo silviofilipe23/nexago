@@ -345,6 +345,20 @@ interface PhoneLinks {
                         {{ busyKey() === 'waitlist:' + r.id ? 'Movendo…' : 'Mover pra espera' }}
                       </button>
                     }
+                    @if (r.qualifyMove; as move) {
+                      <button
+                        type="button"
+                        class="og-mini-btn"
+                        data-testid="qualify-move"
+                        [disabled]="busy()"
+                        (click)="emitAction('qualify-move', r)"
+                      >
+                        @if (busyKey() === 'qualify-move:' + r.id) {
+                          <app-nx-spinner [size]="12" />
+                        }
+                        {{ busyKey() === 'qualify-move:' + r.id ? 'Movendo…' : move.label }}
+                      </button>
+                    }
                     <span class="og-insc-actions-gap"></span>
                     <button type="button" class="og-mini-btn og-mini-btn-danger" [disabled]="busy()" (click)="emitAction('remove', r)">
                       @if (busyKey() === 'remove:' + r.id) {

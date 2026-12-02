@@ -42,6 +42,8 @@ function row(over: Partial<InscricaoRow> = {}): InscricaoRow {
     twinNote: null,
     cancelPending: false,
     cancelReason: '',
+    qualifyMove: null,
+    paidAmount: 0,
     lgpd: 'aceito',
     lgpdMissing: [],
     date: '12 ago',
@@ -350,6 +352,22 @@ describe('OgInscricoesListComponent', () => {
 
       expect(emitted.map((a) => a.kind)).toEqual(['revert-payment']);
       expect(emitted[0].row.id).toBe('i1');
+    });
+
+    it('troca de lado: botão só com qualify e emite "qualify-move"', async () => {
+      expect(await actionsOf({})).not.toContain('Mover para o qualify');
+
+      const emitted: InscricaoAction[] = [];
+      fixture.componentInstance.action.subscribe((a) => emitted.push(a));
+      const acoes = await actionsOf({
+        qualifyMove: { toSide: 'qualify', toCategoryId: 'open-q', label: 'Mover para o qualify' },
+      });
+      expect(acoes).toContain('Mover para o qualify');
+
+      const el = fixture.nativeElement as HTMLElement;
+      (el.querySelector('[data-testid="qualify-move"]') as HTMLButtonElement).click();
+
+      expect(emitted.map((a) => a.kind)).toEqual(['qualify-move']);
     });
   });
 

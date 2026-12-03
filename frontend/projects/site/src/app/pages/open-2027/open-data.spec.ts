@@ -441,10 +441,10 @@ describe('sorteios e atrações', () => {
     expect(show?.partner?.instagram).toBe('leduooficial');
   });
 
-  it('avisa do uniforme diferenciado para o top 3 do ranking de equipes', () => {
+  it('avisa do uniforme personalizado para os 3 primeiros do ranking de equipes', () => {
     const ranking = EXTRAS.find((extra) => extra.kind === 'ranking');
 
-    expect(ranking?.text).toBe('O top 3 do ranking de equipes terá uniformes diferenciados.');
+    expect(ranking?.text).toBe('Os 3 primeiros colocados no ranking de equipes terão uniformes personalizados.');
     expect(ranking?.partner).toBeUndefined();
   });
 

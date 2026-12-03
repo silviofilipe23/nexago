@@ -153,10 +153,20 @@ describe('SPONSORS', () => {
     expect(slots.slice(2).every((slot) => slot.sponsor === null)).toBe(true);
   });
 
-  it('mostra só o logo de cada marca, sem frase', () => {
-    for (const sponsor of SPONSORS) {
-      expect(Object.keys(sponsor).sort()).toEqual(['logo', 'name', 'tier']);
+  it('mostra só o logo das marcas da Prata, sem frase', () => {
+    for (const sponsor of SPONSORS.filter((item) => item.tier === 'Prata')) {
+      expect(sponsor.note).toBeUndefined();
     }
+  });
+
+  it('põe o CT Goiânia Sports no 1º espaço dos apoiadores, com o prêmio dos campeões', () => {
+    const apoio = SPONSOR_TIERS.find((tier) => tier.name === 'Apoio');
+    const slots = sponsorSlots(apoio!, SPONSORS);
+
+    expect(slots[0].sponsor?.name).toBe('CT Goiânia Sports');
+    expect(slots[0].sponsor?.logo).toBe('img/patrocinadores/ct-goiania-sports.webp');
+    expect(slots[0].sponsor?.note).toBe('1 mês de treinamento personal de vôlei de praia para os campeões');
+    expect(slots.slice(1).every((slot) => slot.sponsor === null)).toBe(true);
   });
 
   it('só usa cotas que existem', () => {
@@ -201,10 +211,11 @@ describe('patrocinadores da página', () => {
     ]);
   });
 
-  it('anuncia só a Fast Açaí e a Gelo Mineral, na cota Prata', () => {
+  it('anuncia a Fast Açaí e a Gelo Mineral na Prata e o CT Goiânia Sports entre os apoiadores', () => {
     expect(SPONSORS.map((sponsor) => [sponsor.tier, sponsor.name])).toEqual([
       ['Prata', 'Fast Açaí'],
       ['Prata', 'Gelo Mineral'],
+      ['Apoio', 'CT Goiânia Sports'],
     ]);
   });
 });

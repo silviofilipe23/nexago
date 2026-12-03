@@ -299,15 +299,24 @@ export interface Sponsor {
   readonly name: string;
   /** Caminho do logo em `public/`. */
   readonly logo: string;
+  /** O que a marca dá no torneio, em uma linha abaixo do logo. Sem ela, o espaço mostra só o logo. */
+  readonly note?: string;
 }
 
 /**
- * Marcas confirmadas pelo dono. Fast Açaí e Gelo Mineral na cota Prata desde 02/12/2026. O espaço
- * mostra só o logo, sem frase (o dono tirou a da água da Gelo Mineral no mesmo dia).
+ * Marcas confirmadas pelo dono. Fast Açaí e Gelo Mineral na cota Prata desde 02/12/2026, só com o
+ * logo (o dono tirou a frase da água da Gelo Mineral no mesmo dia). CT Goiânia Sports entre os
+ * apoiadores, com o prêmio que dá aos campeões; em quais categorias vale não foi definido.
  */
 export const SPONSORS: readonly Sponsor[] = [
   { tier: 'Prata', name: 'Fast Açaí', logo: 'img/patrocinadores/fast-acai.webp' },
   { tier: 'Prata', name: 'Gelo Mineral', logo: 'img/patrocinadores/gelo-mineral.webp' },
+  {
+    tier: 'Apoio',
+    name: 'CT Goiânia Sports',
+    logo: 'img/patrocinadores/ct-goiania-sports.webp',
+    note: '1 mês de treinamento personal de vôlei de praia para os campeões',
+  },
 ];
 
 export interface SponsorSlot {

@@ -30,9 +30,9 @@ const SKIES: readonly string[] = [
 ];
 
 /**
- * O fim de semana contado pela rolagem: o palco fica preso, o céu atravessa o dia, o sol cruza
- * a tela em arco e cada horário da grade prevista toma o centro. Nas quatro finais a quadra
- * central ganha a chuva de faíscas, e a página é avisada para estalar o som.
+ * O dia do torneio contado pela rolagem: o palco fica preso, o céu atravessa o dia, o sol cruza
+ * a tela em arco e cada horário da programação toma o centro. Nas finais a quadra central ganha
+ * a chuva de faíscas, e a página é avisada para estalar o som.
  */
 @Component({
   selector: 'app-open-sunday',
@@ -56,8 +56,8 @@ const SKIES: readonly string[] = [
 
         <div class="mx-auto grid w-full max-w-[92rem] flex-1 items-center gap-10 px-5 pb-10 pt-24 sm:px-8 lg:grid-cols-[1.25fr_1fr]">
           <div>
-            <p class="op-mono text-sand">Programação prevista · 13 e 14/03 · horários a confirmar</p>
-            <h2 class="op-display mt-4 text-[clamp(2.4rem,5vw,4.5rem)] text-fg">O fim de semana, hora a hora</h2>
+            <p class="op-mono text-sand">Programação · Sábado, 13/03</p>
+            <h2 class="op-display mt-4 text-[clamp(2.4rem,5vw,4.5rem)] text-fg">Do primeiro saque às finais</h2>
 
             <div class="mt-8" aria-live="polite">
               <p class="op-mono flex items-center gap-3 text-fg">

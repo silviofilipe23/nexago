@@ -70,7 +70,7 @@ const HEADLINES: Record<SignupPhase, { readonly lead: string; readonly hot: stri
       <app-open-sparks class="-z-10" />
 
       <div class="mx-auto w-full max-w-[92rem] px-5 pb-8 pt-40 sm:px-8">
-        <p class="op-mono text-sand">13 e 14 de março de 2027 · {{ venue }}</p>
+        <p class="op-mono text-sand">13 de março de 2027 · {{ venue }}</p>
         <h2 class="op-display mt-5 text-[clamp(4.2rem,min(17vw,23svh),16rem)] text-fg">
           <span class="block">A areia</span>
           <span class="block">está <span class="text-brand">chamando.</span></span>

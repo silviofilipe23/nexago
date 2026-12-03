@@ -78,6 +78,7 @@ dependencies:
   in_app_review: ^2.0.12
   screen_brightness: ^2.1.11
   mobile_scanner: ^7.4.2
+  youtube_player_iframe: ^6.0.4
 
 dev_dependencies:
   firebase_auth_mocks: ^0.14.1

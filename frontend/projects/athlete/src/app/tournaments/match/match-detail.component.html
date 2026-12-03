@@ -28,6 +28,10 @@
         </div>
       </header>
 
+      @if (liveStream(); as stream) {
+        <nx-live-stream-player class="md-video" [videoId]="stream.videoId" [title]="store.tournament()?.name ?? ''" [autoplay]="true" />
+      }
+
       <section class="md-board" [class.md-board--live]="live()">
         <div class="md-board-top">
           <div class="md-board-flags">

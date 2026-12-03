@@ -12,6 +12,7 @@ import '../../../domain/tournament_detail_model.dart';
 import '../../../domain/tournament_detail_tabs_logic.dart';
 import '../../../domain/tournament_discovery_providers.dart';
 import '../../../domain/tournament_match_card_view_model.dart';
+import '../../widgets/live_stream/tournament_live_stream_section.dart';
 import '../focus_bottom_clearance.dart';
 import '../focus_section_header.dart';
 import '../widgets/focus_match_card.dart';
@@ -125,6 +126,9 @@ class _FocusArenaSectionState extends ConsumerState<FocusArenaSection> {
           segment: segment,
           onSelect: (value) => setState(() => _chosen = value),
         ),
+        // A live vale pra quem está no torneio todo — por isso mora na única
+        // seção do Focus sem recorte de categoria.
+        TournamentLiveStreamSection(tournament: widget.tournament),
         if (live.isEmpty && upcoming.isEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(

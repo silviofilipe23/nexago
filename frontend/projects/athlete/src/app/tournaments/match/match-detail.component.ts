@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import type { LivePointEvent } from '@nexago/live-scoring';
+import { LiveStreamPlayerComponent, liveStreamShowsCourt } from '@nexago/live-stream';
 import { AuthService } from '../../auth/auth.service';
 import { AtPanelShellComponent } from '../../painel/at-panel-shell.component';
 import { NxPageLoadingComponent } from '../../shared/loading/nx-page-loading.component';
@@ -79,7 +80,7 @@ export interface SetRowView {
  */
 @Component({
   selector: 'app-match-detail',
-  imports: [RouterLink, AtPanelShellComponent, NxPageLoadingComponent, MatchShareDialogComponent, MatchPointByPointComponent],
+  imports: [RouterLink, AtPanelShellComponent, NxPageLoadingComponent, MatchShareDialogComponent, MatchPointByPointComponent, LiveStreamPlayerComponent],
   templateUrl: './match-detail.component.html',
   styleUrl: './match-detail.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -139,6 +140,15 @@ export class MatchDetailComponent {
   protected readonly live = computed(() => {
     const m = this.match();
     return m ? matchIsLive(m) : false;
+  });
+
+  /** Vídeo da live acima do placar — só com a partida AO VIVO e na quadra da câmera: partida
+   *  encerrada ou de outra quadra tocaria o vídeo de outro jogo. */
+  protected readonly liveStream = computed(() => {
+    const stream = this.store.liveStream();
+    const m = this.match();
+    if (!m || !this.live() || !liveStreamShowsCourt(stream, m.courtId)) return null;
+    return stream;
   });
 
   protected readonly completed = computed(() => {

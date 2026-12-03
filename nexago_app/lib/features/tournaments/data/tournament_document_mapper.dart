@@ -6,6 +6,7 @@ import '../domain/registration_payment_method.dart';
 import '../domain/tournament_detail_model.dart';
 import '../domain/tournament_discovery_models.dart';
 import '../domain/tournament_listing_status.dart';
+import '../domain/tournament_live_stream.dart';
 import '../domain/tournament_payment_mode.dart';
 import '../domain/tournament_uniform_selection.dart';
 
@@ -156,6 +157,7 @@ abstract final class TournamentDocumentMapper {
       requireFormedPair: data['requireFormedPair'] == true,
       enrolledTeamsVisible: data['enrolledTeamsVisible'] != false,
       registrationHoldMinutes: _registrationHoldMinutes(data),
+      liveStream: TournamentLiveStream.fromTournamentData(data),
     );
   }
 

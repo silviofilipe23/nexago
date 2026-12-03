@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { LiveStreamPlayerComponent } from '@nexago/live-stream';
 import { tournamentCoverOrDefault } from '@nexago/tournament-covers';
 import { fetchAllLeagues } from '../../data/leagues-repository';
 import {
@@ -13,6 +14,7 @@ import {
   type TournamentCategoryOffer,
 } from '../../data/tournaments-repository';
 import { leagueContextLabel, resolveLeagueContext } from '../tournament-league.helpers';
+import { liveStreamCourtLabel } from '../tournament-live.selectors';
 import type { DiscoveryLeague } from '../tournament-discovery.models';
 import { TournamentLiveStore } from '../tournament-live.store';
 import { TournamentReviewCtaComponent } from '../review/tournament-review-cta.component';
@@ -50,7 +52,7 @@ const CATEGORY_START_TIME = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', 
  *  ou etapas fictícias — o Flutter também não tem nada disso no detalhe. */
 @Component({
   selector: 'app-overview-tab',
-  imports: [RouterLink, TournamentReviewCtaComponent, TournamentReviewAspectsComponent],
+  imports: [RouterLink, TournamentReviewCtaComponent, TournamentReviewAspectsComponent, LiveStreamPlayerComponent],
   templateUrl: './overview-tab.component.html',
   styleUrl: './overview-tab.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -128,6 +130,9 @@ export class OverviewTabComponent {
 
   /** Capa do organizador, senão a arte do esporte; o gradiente segue por baixo
    *  enquanto carrega e vira fallback se falhar. */
+  /** "Quadra 1" ao lado do selo AO VIVO do player. */
+  protected readonly liveCaption = computed(() => liveStreamCourtLabel(this.store.liveStream(), this.store.matches()));
+
   protected readonly heroCover = computed(() => {
     const t = this.tournament();
     if (!t || this.coverFailed()) return null;

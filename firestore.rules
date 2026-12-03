@@ -169,6 +169,21 @@ service cloud.firestore {
           get(/databases/$(database)/documents/tournaments/$(tournamentId)/staff/$(request.auth.uid)).data.role
         ]);
     }
+    // Doc `tournaments/{id}/broadcast/stream` (live do YouTube). O painel grava o doc INTEIRO
+    // (sem merge), então os campos obrigatórios vêm em toda escrita.
+    function isValidLiveStreamDoc(data) {
+      return data.keys().hasOnly([
+          'provider', 'videoId', 'status', 'courtId', 'startedAt', 'updatedAt', 'updatedBy'
+        ]) &&
+        data.keys().hasAll(['provider', 'videoId', 'status', 'updatedAt', 'updatedBy']) &&
+        data.provider == 'youtube' &&
+        data.videoId is string &&
+        data.videoId.matches('^[A-Za-z0-9_-]{11}$') &&
+        data.status in ['live', 'ended'] &&
+        (!('courtId' in data) || data.courtId == null ||
+          (data.courtId is string && data.courtId.size() <= 128)) &&
+        (!('startedAt' in data) || data.startedAt == null || data.startedAt is timestamp);
+    }
     function canManageTournament(tournamentId) {
       return request.auth != null && (
         isAdmin() ||
@@ -3438,7 +3453,13 @@ service cloud.firestore {
             ])) ||
             (docId == 'interviewQueue' && request.resource.data.keys().hasOnly([
               'items', 'current', 'questionIndex', 'reporter', 'show', 'updatedAt', 'updatedBy'
-            ]))
+            ])) ||
+            // `stream`: a live do YouTube que o app e o portal embutem ("No ar"/"Encerrar" do
+            // painel). Pública como o `control` — o link da live é público por natureza. A CF
+            // `onTournamentLiveStreamWritten` espelha em `tournaments/{id}.liveStream` e avisa.
+            // Só o id do vídeo (11 caracteres), nunca a URL: o app e o portal montam o embed, então
+            // nenhum endereço arbitrário vira iframe.
+            (docId == 'stream' && isValidLiveStreamDoc(request.resource.data))
           );
         allow delete: if false;
       }

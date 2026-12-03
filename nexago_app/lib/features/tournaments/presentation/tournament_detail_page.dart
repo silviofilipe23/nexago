@@ -35,6 +35,7 @@ import 'widgets/tournament_review/tournament_review_cta.dart';
 import '../../organizer/domain/tournament_reviews/organizer_tournament_review_providers.dart';
 import '../domain/tournament_review_public_logic.dart';
 import 'widgets/tournament_review/tournament_public_reviews_section.dart';
+import 'widgets/live_stream/tournament_live_stream_section.dart';
 import '../../organizer_public_profile/domain/organizer_public_profile_logic.dart';
 import '../../organizer_public_profile/domain/organizer_public_profile_models.dart';
 import '../../organizer_public_profile/domain/organizer_public_profile_providers.dart';
@@ -410,6 +411,11 @@ class _TournamentDetailContentState
                   topInset: 0,
                   toolbar: const SizedBox.shrink(),
                   reviewBadge: reviewBadge,
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: TournamentLiveStreamSection(
+                  tournament: widget.tournament,
                 ),
               ),
               SliverToBoxAdapter(

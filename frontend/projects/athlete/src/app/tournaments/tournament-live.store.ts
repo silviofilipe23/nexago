@@ -12,6 +12,8 @@ import { fetchCategoryEnrolledCounts, fetchTournament, type TournamentCategoryOf
 import { fetchMyTournamentReview, watchTournamentReviewInvite } from '../data/tournament-reviews-repository';
 import type { OrganizerNameLookup } from '../data/organizer-name-lookup';
 import { PublicTournamentReviewsSource } from '../data/public-tournament-reviews.source';
+import { TournamentLiveStreamSource } from '../data/tournament-live-stream.source';
+import type { TournamentLiveStream } from '@nexago/live-stream';
 import {
   shouldLoadMyReview,
   type MyReviewStatus,
@@ -64,6 +66,7 @@ export class TournamentLiveStore {
   private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly publicReviews = inject(PublicTournamentReviewsSource);
+  private readonly liveStreamSource = inject(TournamentLiveStreamSource);
   private readonly db = createFirestore();
   private readonly projectId = environment.firebase.projectId ?? '';
 
@@ -80,6 +83,8 @@ export class TournamentLiveStore {
   readonly myRegistrations = signal<readonly AthleteTournamentRegistration[]>([]);
   readonly enrolledByCategory = signal<ReadonlyMap<string, number>>(new Map());
   readonly isLiveConnected = signal(false);
+  /** Live do YouTube no ar (player da Visão geral e da partida); `null` = sem live. */
+  readonly liveStream = signal<TournamentLiveStream | null>(null);
   /** Convite do atleta para avaliar ESTE torneio (`users/{uid}/tournamentReviewInvites/{id}`). */
   readonly reviewInvite = signal<TournamentReviewInvite | null>(null);
   /** A avaliação do próprio atleta — só é lida depois de o convite dizer `submitted`. */
@@ -298,6 +303,15 @@ export class TournamentLiveStore {
       this.reviewSummary.set(null);
       if (!tournamentId) return;
       onCleanup(this.publicReviews.watchSummary(tournamentId, (summary) => this.reviewSummary.set(summary)));
+    });
+
+    // Live do YouTube ao vivo: o player aparece quando a mídia põe no ar e some ao encerrar, sem
+    // refresh. Um doc só, que muda poucas vezes por dia — barato deixar ligado em toda aba.
+    effect((onCleanup) => {
+      const tournamentId = this.tournamentId();
+      this.liveStream.set(null);
+      if (!tournamentId) return;
+      onCleanup(this.liveStreamSource.watch(tournamentId, (stream) => this.liveStream.set(stream)));
     });
 
     // Organizador do torneio: nome (uma leitura) e reputação (ao vivo). O nome que chegar depois

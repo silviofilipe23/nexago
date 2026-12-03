@@ -9,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { Title } from '@angular/platform-browser';
+import { LiveStreamPlayerComponent } from '@nexago/live-stream';
 import { matchSetWins } from '../painel/data/live-set-display';
 import { resolveCourtNames } from '../painel/data/matches-repository';
 import { spDayLabel, spTimeLabel } from '../painel/data/schedule-format';
@@ -36,7 +37,7 @@ const STATUS_LABEL: Record<string, string> = {
   selector: 'pub-tournament-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [PublicTournamentStore],
-  imports: [PublicCourtCardComponent],
+  imports: [PublicCourtCardComponent, LiveStreamPlayerComponent],
   template: `
     <main class="pub-page">
       @if (store.notFound()) {
@@ -50,6 +51,12 @@ const STATUS_LABEL: Record<string, string> = {
           <h1 class="pub-title">{{ t.name }}</h1>
           <p class="pub-sub">{{ subtitle() }}</p>
         </header>
+
+        @if (t.liveStream; as live) {
+          <section class="pub-section pub-live">
+            <nx-live-stream-player [videoId]="live.videoId" [title]="t.name" [caption]="liveCaption()" />
+          </section>
+        }
 
         <section class="pub-section">
           <h2 class="pub-h2">Agora nas quadras</h2>
@@ -282,6 +289,14 @@ export class PublicTournamentPageComponent {
   );
 
   protected readonly matchCount = computed(() => this.store.matches().length);
+
+  /** "Quadra 1" ao lado do selo AO VIVO; live do torneio inteiro não tem legenda. */
+  protected readonly liveCaption = computed(() => {
+    const t = this.store.tournament();
+    const courtId = t?.liveStream?.courtId;
+    if (!t || !courtId) return '';
+    return t.courts.find((c) => c.id === courtId)?.name ?? '';
+  });
 
   protected readonly statusLabel = computed(
     () => STATUS_LABEL[this.store.tournament()?.status ?? ''] ?? 'Torneio',

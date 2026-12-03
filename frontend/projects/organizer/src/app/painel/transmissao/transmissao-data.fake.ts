@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { DEFAULT_BROADCAST_CONTROL, type BroadcastControl, type BroadcastInterview } from '../data/broadcast-control';
 import type { BroadcastControlPatch } from '../data/broadcast-control-repository';
 import { EMPTY_INTERVIEW_QUEUE, type InterviewQueue } from '../data/interview-queue';
+import type { LiveStreamState, LiveStreamWrite } from '../data/live-stream-repository';
 import type { TournamentMatch } from '../data/matches-repository';
 import type { RankingParticipant } from '../data/ranking-positions';
 import type { OrganizerTournament } from '../data/tournament.model';
@@ -63,7 +64,9 @@ type FakedMembers =
   | 'save'
   | 'saveQueue'
   | 'saveAir'
-  | 'ensureRanking';
+  | 'ensureRanking'
+  | 'liveStream'
+  | 'saveLiveStream';
 
 export class FakeTransmissaoData implements Pick<TransmissaoDataService, FakedMembers> {
   readonly tournamentId = signal<string | null>(null);
@@ -78,8 +81,12 @@ export class FakeTransmissaoData implements Pick<TransmissaoDataService, FakedMe
   readonly athleteRanking = signal<readonly RankingParticipant[]>([]);
   readonly teamRanking = signal<readonly RankingParticipant[]>([]);
   readonly saveError = signal(false);
+  readonly liveStream = signal<LiveStreamState | null>(null);
 
   readonly saved: BroadcastControlPatch[] = [];
+  readonly savedLiveStreams: LiveStreamWrite[] = [];
+  /** Liga pra simular a escrita recusada (sem rede, sem permissão). */
+  failLiveStreamWrites = false;
   readonly savedQueues: InterviewQueue[] = [];
   readonly aired: { interview: BroadcastInterview | null; queue: InterviewQueue | null }[] = [];
   rankingRequests = 0;
@@ -106,5 +113,18 @@ export class FakeTransmissaoData implements Pick<TransmissaoDataService, FakedMe
 
   ensureRanking(): void {
     this.rankingRequests++;
+  }
+
+  /** Como o real com a volta do snapshot: o estado novo aparece na tela. */
+  saveLiveStream(next: LiveStreamWrite): Promise<boolean> {
+    if (this.failLiveStreamWrites) {
+      this.saveError.set(true);
+      return Promise.resolve(false);
+    }
+    this.savedLiveStreams.push(next);
+    const previous = this.liveStream();
+    const startedAtMs = next.status === 'live' && previous?.status !== 'live' ? Date.now() : (previous?.startedAtMs ?? null);
+    this.liveStream.set({ ...next, startedAtMs });
+    return Promise.resolve(true);
   }
 }

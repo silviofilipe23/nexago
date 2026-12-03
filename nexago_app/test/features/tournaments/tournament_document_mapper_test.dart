@@ -450,4 +450,28 @@ void main() {
 
     expect(d.sport, '');
   });
+
+  test('detailFromMap lê a live do YouTube espelhada pela CF', () {
+    final d = TournamentDocumentMapper.detailFromMap('d-live', {
+      'name': 'Etapa ao vivo',
+      'startDate': DateTime(2026, 12, 3),
+      'dateLabel': '03/12',
+      'liveStream': {
+        'provider': 'youtube',
+        'videoId': 'dQw4w9WgXcQ',
+        'courtId': 'q1',
+      },
+    });
+    expect(d.liveStream?.videoId, 'dQw4w9WgXcQ');
+    expect(d.liveStream?.courtId, 'q1');
+  });
+
+  test('detailFromMap sem live deixa liveStream nulo', () {
+    final d = TournamentDocumentMapper.detailFromMap('d-sem', {
+      'name': 'Etapa sem live',
+      'startDate': DateTime(2026, 12, 3),
+      'dateLabel': '03/12',
+    });
+    expect(d.liveStream, isNull);
+  });
 }

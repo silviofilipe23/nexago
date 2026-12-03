@@ -793,6 +793,10 @@ export {
   sendScheduledOrganizerFollowerPushes,
 } from "./organizer-follower-push";
 
+// Transmissão no YouTube embutida no app/portal: espelho `liveStream` no torneio + push
+// "Começou a transmissão". Guia da conta: docs/transmissao-youtube.md
+export {onTournamentLiveStreamWritten} from "./tournament-live-stream";
+
 export {
   onGamificationSummaryWrittenSyncSandRank,
   backfillSandRanks,

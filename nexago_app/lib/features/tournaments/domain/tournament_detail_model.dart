@@ -1,4 +1,5 @@
 import 'tournament_discovery_models.dart';
+import 'tournament_live_stream.dart';
 import 'registration_payment_method.dart';
 import 'tournament_payment_mode.dart';
 
@@ -60,7 +61,11 @@ class TournamentDetail {
     this.requireFormedPair = false,
     this.enrolledTeamsVisible = true,
     this.registrationHoldMinutes = 30,
+    this.liveStream,
   });
+
+  /// Live do YouTube no ar (`tournaments/{id}.liveStream`, espelho da CF). `null` = sem live.
+  final TournamentLiveStream? liveStream;
 
   final String id;
   final String name;

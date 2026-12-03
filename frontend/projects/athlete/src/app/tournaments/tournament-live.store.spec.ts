@@ -6,6 +6,11 @@ import type { TournamentSummary } from '../data/tournaments-repository';
 import { PublicTournamentReviewsSource } from '../data/public-tournament-reviews.source';
 import type { OrganizerReputation, PublicReviewSummary } from '../data/tournament-reviews';
 import type { OrganizerNameLookup } from '../data/organizer-name-lookup';
+import { TournamentLiveStreamSource } from '../data/tournament-live-stream.source';
+import type { TournamentLiveStream } from '@nexago/live-stream';
+
+/** Sem Firestore: a live do YouTube nunca chega. */
+const NO_LIVE_STREAM = { provide: TournamentLiveStreamSource, useValue: { watch: () => () => undefined } };
 
 /**
  * Fixação do bug do round 1 de review da seção Agora: o reconhecimento da chamada de quadra
@@ -26,6 +31,7 @@ describe('TournamentLiveStore — reconhecimento da chamada de quadra', () => {
         TournamentLiveStore,
         // Só `user` importa: `acknowledgeCall`/`acknowledgedCall` não tocam auth nem Firestore.
         { provide: AuthService, useValue: { user: signal(null) } },
+        NO_LIVE_STREAM,
       ],
     });
     return TestBed.inject(TournamentLiveStore);
@@ -66,6 +72,7 @@ describe('TournamentLiveStore — avaliação do torneio', () => {
         TournamentLiveStore,
         { provide: AuthService, useValue: { user: signal(null) } },
         { provide: PublicTournamentReviewsSource, useValue: { watchSummary: () => () => undefined, watchReputation: () => () => undefined, fetchOrganizerName: () => Promise.resolve(null) } },
+        NO_LIVE_STREAM,
       ],
     });
     const store = TestBed.inject(TournamentLiveStore);
@@ -110,6 +117,7 @@ describe('TournamentLiveStore — avaliação pública', () => {
         TournamentLiveStore,
         { provide: AuthService, useValue: { user: signal(null) } },
         { provide: PublicTournamentReviewsSource, useValue: source.value },
+        NO_LIVE_STREAM,
       ],
     });
     return TestBed.inject(TournamentLiveStore);
@@ -178,6 +186,65 @@ describe('TournamentLiveStore — avaliação pública', () => {
  * Seletor de categoria do Focus: quem joga duas ou mais categorias escolhe qual o Focus mostra.
  * Sem ele, o Focus seguia só a categoria da próxima partida e a outra ficava inalcançável.
  */
+describe('TournamentLiveStore — live do YouTube', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const LIVE: TournamentLiveStream = { provider: 'youtube', videoId: 'dQw4w9WgXcQ', courtId: 'q1', startedAtMs: null };
+
+  function setup() {
+    const listeners = new Map<string, (stream: TournamentLiveStream | null) => void>();
+    const stopped: string[] = [];
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        TournamentLiveStore,
+        { provide: AuthService, useValue: { user: signal(null) } },
+        { provide: PublicTournamentReviewsSource, useValue: { watchSummary: () => () => undefined, watchReputation: () => () => undefined, fetchOrganizerName: () => Promise.resolve(null) } },
+        {
+          provide: TournamentLiveStreamSource,
+          useValue: {
+            watch: (id: string, cb: (stream: TournamentLiveStream | null) => void) => {
+              listeners.set(id, cb);
+              return () => stopped.push(id);
+            },
+          },
+        },
+      ],
+    });
+    return { store: TestBed.inject(TournamentLiveStore), listeners, stopped };
+  }
+
+  it('sem torneio não escuta nada', () => {
+    const { store, listeners } = setup();
+    TestBed.tick();
+    expect(listeners.size).toBe(0);
+    expect(store.liveStream()).toBeNull();
+  });
+
+  it('a live aparece e some ao vivo, sem refresh', () => {
+    const { store, listeners } = setup();
+    store.tournamentId.set('t1');
+    TestBed.tick();
+    expect(store.liveStream()).toBeNull();
+    listeners.get('t1')!(LIVE);
+    expect(store.liveStream()).toEqual(LIVE);
+    listeners.get('t1')!(null);
+    expect(store.liveStream()).toBeNull();
+  });
+
+  it('trocar de torneio para de escutar o anterior e zera a live na hora', () => {
+    const { store, listeners, stopped } = setup();
+    store.tournamentId.set('t1');
+    TestBed.tick();
+    listeners.get('t1')!(LIVE);
+    store.tournamentId.set('t2');
+    TestBed.tick();
+    expect(stopped).toEqual(['t1']);
+    expect(store.liveStream()).toBeNull();
+    expect(listeners.has('t2')).toBeTrue();
+  });
+});
+
 describe('TournamentLiveStore — categoria em foco escolhida pelo atleta', () => {
   function setup(): TournamentLiveStore {
     TestBed.configureTestingModule({
@@ -185,6 +252,7 @@ describe('TournamentLiveStore — categoria em foco escolhida pelo atleta', () =
         provideZonelessChangeDetection(),
         TournamentLiveStore,
         { provide: AuthService, useValue: { user: signal(null) } },
+        NO_LIVE_STREAM,
       ],
     });
     const store = TestBed.inject(TournamentLiveStore);

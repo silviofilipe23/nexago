@@ -49,8 +49,8 @@ const SKIES: readonly string[] = [
         <div class="absolute inset-0 -z-10 bg-[linear-gradient(to_top,rgba(5,5,5,0.92)_0%,rgba(5,5,5,0.35)_45%,rgba(5,5,5,0.55)_100%)]" aria-hidden="true"></div>
         <app-open-sparks class="-z-10" mode="fountain" [active]="!reducedMotion && current().final === true" />
 
-        <!-- A quadra central no rodapé do palco, na mesma caixa da rede em linhas que havia aqui. -->
-        <div class="absolute inset-x-0 bottom-0 -z-10 h-[22%] w-full" aria-hidden="true">
+        <!-- A quadra central no rodapé do palco. No celular sobe a altura do botão fixo de baixo, para ele não cobrir a quadra. -->
+        <div class="absolute inset-x-0 bottom-[5.25rem] -z-10 h-[22%] w-full sm:bottom-0" aria-hidden="true">
           <img ngSrc="rede" ngSrcset="800w, 1600w" [loaderParams]="{ fallback: 1600 }" sizes="(min-width: 1024px) 60vw, 100vw" fill alt="" class="object-contain object-bottom" />
         </div>
 

@@ -155,13 +155,14 @@ describe('conteúdo do torneio', () => {
     expect(STATS.find((stat) => stat.label.startsWith('jogos garantidos'))?.value).toBe(2);
   });
 
-  it('segue a programação do sábado, do congresso técnico à premiação, em ordem', () => {
+  it('segue a programação do sábado, do congresso técnico à resenha liberada, em ordem', () => {
     expect(SCHEDULE.map((moment) => [moment.time, moment.title])).toEqual([
       ['07h30', 'Congresso técnico'],
       ['08h00', 'Primeiro saque'],
       ['17h30', 'Semifinais da chave dos vencedores'],
       ['18h00', 'Finais'],
       ['19h00', 'Premiação e show ao vivo'],
+      ['19h01', 'Resenha liberada'],
     ]);
   });
 

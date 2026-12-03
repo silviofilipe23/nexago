@@ -153,10 +153,10 @@ describe('SPONSORS', () => {
     expect(slots.slice(2).every((slot) => slot.sponsor === null)).toBe(true);
   });
 
-  it('diz, na Gelo Mineral, que tem água para os atletas em todas as quadras', () => {
-    const notes = SPONSORS.filter((sponsor) => sponsor.note).map((sponsor) => [sponsor.name, sponsor.note]);
-
-    expect(notes).toEqual([['Gelo Mineral', 'Água para os atletas em todas as quadras']]);
+  it('mostra só o logo de cada marca, sem frase', () => {
+    for (const sponsor of SPONSORS) {
+      expect(Object.keys(sponsor).sort()).toEqual(['logo', 'name', 'tier']);
+    }
   });
 
   it('só usa cotas que existem', () => {

@@ -299,22 +299,15 @@ export interface Sponsor {
   readonly name: string;
   /** Caminho do logo em `public/`. */
   readonly logo: string;
-  /** O que a marca leva para o torneio, em uma linha abaixo do logo. */
-  readonly note?: string;
 }
 
 /**
- * Marcas confirmadas pelo dono. Fast Açaí na cota Prata desde 02/12/2026; Gelo Mineral também na
- * Prata, com a água para os atletas em todas as quadras.
+ * Marcas confirmadas pelo dono. Fast Açaí e Gelo Mineral na cota Prata desde 02/12/2026. O espaço
+ * mostra só o logo, sem frase (o dono tirou a da água da Gelo Mineral no mesmo dia).
  */
 export const SPONSORS: readonly Sponsor[] = [
   { tier: 'Prata', name: 'Fast Açaí', logo: 'img/patrocinadores/fast-acai.webp' },
-  {
-    tier: 'Prata',
-    name: 'Gelo Mineral',
-    logo: 'img/patrocinadores/gelo-mineral.webp',
-    note: 'Água para os atletas em todas as quadras',
-  },
+  { tier: 'Prata', name: 'Gelo Mineral', logo: 'img/patrocinadores/gelo-mineral.webp' },
 ];
 
 export interface SponsorSlot {

@@ -3,8 +3,7 @@ import { RevealDirective } from '../../shared/reveal.directive';
 import { SPONSORS, SPONSOR_TIERS, sponsorSlots } from './open-data';
 
 /**
- * Patrocinadores, por cota. O espaço de uma marca de `SPONSORS` mostra o logo dela e, quando há,
- * a linha do que ela leva para o torneio (`note`); os que sobram
+ * Patrocinadores, por cota. O espaço de uma marca de `SPONSORS` mostra o logo dela; os que sobram
  * aparecem como reservados (tracejado, com a cota e a posição), sem nome ou logo de exemplo.
  */
 @Component({
@@ -36,9 +35,6 @@ import { SPONSORS, SPONSOR_TIERS, sponsorSlots } from './open-data';
                   <li nxReveal [nxRevealDelay]="index * 80" class="slot" [class.is-empty]="!slot.sponsor">
                     @if (slot.sponsor; as sponsor) {
                       <img [src]="sponsor.logo" [alt]="sponsor.name" loading="lazy" class="max-h-[85%] max-w-[85%] object-contain" />
-                      @if (sponsor.note) {
-                        <span class="op-mono text-text-mute">{{ sponsor.note }}</span>
-                      }
                     } @else {
                       <span class="op-mono text-text-mute">Espaço reservado</span>
                       <span class="op-mono text-text-dim">{{ tier.name }} · {{ pad(slot.position) }}</span>

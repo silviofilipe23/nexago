@@ -140,7 +140,7 @@ describe('conteúdo do torneio', () => {
 });
 
 describe('SPONSORS', () => {
-  it('põe a Fast Açaí no 1º espaço da cota Prata e deixa os outros 3 reservados', () => {
+  it('põe a Fast Açaí e a Gelo Mineral nos dois primeiros espaços da cota Prata e deixa os outros 2 reservados', () => {
     const prata = SPONSOR_TIERS.find((tier) => tier.name === 'Prata');
     expect(prata).toBeDefined();
     const slots = sponsorSlots(prata!, SPONSORS);
@@ -148,7 +148,15 @@ describe('SPONSORS', () => {
     expect(slots.length).toBe(4);
     expect(slots[0].sponsor?.name).toBe('Fast Açaí');
     expect(slots[0].sponsor?.logo).toBe('img/patrocinadores/fast-acai.webp');
-    expect(slots.slice(1).every((slot) => slot.sponsor === null)).toBe(true);
+    expect(slots[1].sponsor?.name).toBe('Gelo Mineral');
+    expect(slots[1].sponsor?.logo).toBe('img/patrocinadores/gelo-mineral.webp');
+    expect(slots.slice(2).every((slot) => slot.sponsor === null)).toBe(true);
+  });
+
+  it('diz, na Gelo Mineral, que tem água para os atletas em todas as quadras', () => {
+    const notes = SPONSORS.filter((sponsor) => sponsor.note).map((sponsor) => [sponsor.name, sponsor.note]);
+
+    expect(notes).toEqual([['Gelo Mineral', 'Água para os atletas em todas as quadras']]);
   });
 
   it('só usa cotas que existem', () => {
@@ -193,8 +201,11 @@ describe('patrocinadores da página', () => {
     ]);
   });
 
-  it('anuncia só a Fast Açaí, na cota Prata', () => {
-    expect(SPONSORS.map((sponsor) => [sponsor.tier, sponsor.name])).toEqual([['Prata', 'Fast Açaí']]);
+  it('anuncia só a Fast Açaí e a Gelo Mineral, na cota Prata', () => {
+    expect(SPONSORS.map((sponsor) => [sponsor.tier, sponsor.name])).toEqual([
+      ['Prata', 'Fast Açaí'],
+      ['Prata', 'Gelo Mineral'],
+    ]);
   });
 });
 

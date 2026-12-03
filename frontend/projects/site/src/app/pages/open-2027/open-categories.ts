@@ -5,7 +5,7 @@ import { OpenTilt } from './open-tilt';
 
 /**
  * As quatro categorias, em bloco claro (areia) para quebrar a noite da página. Os cartões
- * inclinam na direção do ponteiro; o formato do torneio vem embaixo, em quatro passos.
+ * inclinam na direção do ponteiro; o formato do torneio (dupla eliminatória) vem embaixo, em três passos.
  */
 @Component({
   selector: 'app-open-categories',
@@ -42,7 +42,7 @@ import { OpenTilt } from './open-tilt';
 
         <div class="mt-16 border-t border-on-brand/25 pt-8">
           <p class="op-mono">Como é o torneio</p>
-          <ol class="mt-6 grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
+          <ol class="mt-6 grid gap-x-6 gap-y-8 sm:grid-cols-3">
             @for (step of steps; track step; let index = $index) {
               <li nxReveal [nxRevealDelay]="index * 110">
                 <p class="op-display text-6xl text-brand-dark tabular-nums">0{{ index + 1 }}</p>
@@ -51,8 +51,8 @@ import { OpenTilt } from './open-tilt';
             }
           </ol>
           <p class="mt-8 max-w-2xl text-pretty text-base leading-relaxed text-on-brand/75 sm:text-lg">
-            No grupo todo mundo joga contra todo mundo, em set único de 21 pontos: são pelo menos três jogos para cada dupla.
-            Os dois melhores de cada grupo seguem para o mata-mata, em melhor de três sets.
+            Dupla eliminatória: ninguém sai na primeira derrota. Quem perde cai para a repescagem e segue vivo; só a segunda
+            derrota tira a dupla do torneio. São pelo menos dois jogos para cada dupla.
           </p>
         </div>
       </div>

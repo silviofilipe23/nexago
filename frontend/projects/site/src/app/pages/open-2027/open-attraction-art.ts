@@ -33,7 +33,7 @@ const SPRAY = Array.from({ length: 18 }, (_, index) => ({
 }));
 
 const PUSHES: readonly { readonly title: string; readonly text: string }[] = [
-  { title: 'Chaves publicadas', text: 'Seu grupo saiu. Veja contra quem você estreia.' },
+  { title: 'Chaves publicadas', text: 'Sua chave saiu. Veja contra quem você estreia.' },
   { title: 'Chamada para a quadra', text: 'Seu jogo é o próximo na quadra central.' },
   { title: 'Vitória registrada', text: 'Você subiu no ranking nexaGO.' },
 ];

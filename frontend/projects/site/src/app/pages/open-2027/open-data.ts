@@ -3,9 +3,9 @@
  *
  * Tudo aqui vem do plano do torneio (decisões do dono até 02/12/2026). O que o plano marca como
  * "a definir" fica de fora de propósito: prêmio em dinheiro dos Iniciantes, formato do qualify e
- * parceiro de mídia. Desde 02/12 são 3 quadras de jogo (mais 1 de aquecimento) e o anel é só dos
- * campeões dos dois Open. A grade com 3 quadras está a definir no plano: a página mostra a grade
- * prevista (a de 4 quadras, finais mantidas às 14h30) e avisa que os horários vão ser confirmados.
+ * parceiro de mídia. O anel é só dos campeões dos dois Open. Desde 03/12 o torneio é num dia só,
+ * sábado 13/03, em 4 quadras de jogo (mais 1 de aquecimento), com as categorias em dupla
+ * eliminatória: primeiro saque às 08h00 e finais às 18h00 (decisão do dono em 03/12/2026).
  * Também de 02/12: prêmio do Open em R$ 2.000, R$ 1.200 e R$ 800, inscrição isenta na próxima etapa
  * para os pódios do Iniciante e uniforme diferenciado para o top 3 do ranking de equipes.
  */
@@ -23,7 +23,7 @@ export const EVENT_VENUE = 'Vegeton Beach Club';
 export const SIGNUP_OPENS_AT = new Date('2027-01-11T00:00:00-03:00');
 export const SECOND_BATCH_STARTS_AT = new Date('2027-02-08T00:00:00-03:00');
 export const SIGNUP_CLOSES_AT = new Date('2027-03-01T00:00:00-03:00');
-export const EVENT_STARTS_AT = new Date('2027-03-13T07:00:00-03:00');
+export const EVENT_STARTS_AT = new Date('2027-03-13T08:00:00-03:00');
 
 export interface Countdown {
   readonly days: number;
@@ -91,10 +91,10 @@ export function jerseyNumber(raw: string): string {
 }
 
 export const TICKER: readonly string[] = [
-  '13 e 14 de março de 2027',
+  '13 de março de 2027',
   '64 duplas',
-  '128 jogos',
-  '3 quadras de jogo',
+  'Dupla eliminatória',
+  '4 quadras de jogo',
   'Anel de campeão no Open',
   'Espumante no pódio',
   'Ao vivo no YouTube',
@@ -106,16 +106,10 @@ export const TICKER: readonly string[] = [
 
 /** Frase do manifesto: cada palavra acende com a rolagem; as marcadas ficam em laranja. */
 export const MANIFESTO: readonly { readonly word: string; readonly hot?: boolean }[] = [
-  { word: 'Dois' },
-  { word: 'dias.' },
-  { word: 'Três' },
+  { word: 'Um' },
+  { word: 'dia.' },
+  { word: 'Quatro' },
   { word: 'quadras.' },
-  { word: 'Cento' },
-  { word: 'e' },
-  { word: 'vinte' },
-  { word: 'e' },
-  { word: 'oito' },
-  { word: 'jogos.' },
   { word: 'Sessenta' },
   { word: 'e' },
   { word: 'quatro' },
@@ -138,13 +132,13 @@ export interface Stat {
 }
 
 /** Quadras de jogo do torneio; a de aquecimento fica fora da conta. */
-export const GAME_COURTS = 3;
+export const GAME_COURTS = 4;
 
 export const STATS: readonly Stat[] = [
   { value: 64, label: 'duplas na chave principal' },
-  { value: 128, label: 'jogos em dois dias' },
+  { value: 4, label: 'categorias' },
   { value: GAME_COURTS, label: 'quadras de jogo, mais 1 de aquecimento' },
-  { value: 3, label: 'jogos garantidos para cada dupla' },
+  { value: 2, label: 'jogos garantidos para cada dupla' },
 ];
 
 /**
@@ -183,7 +177,7 @@ export const ATTRACTIONS: readonly Attraction[] = [
     art: 'live',
     tag: 'Transmissão',
     title: 'Ao vivo, com narrador',
-    text: 'A quadra central passa no YouTube da nexaGO nos dois dias, com narração e placar na tela. Avise a família.',
+    text: 'A quadra central passa no YouTube da nexaGO, com narração e placar na tela. Avise a família.',
   },
   {
     art: 'prize',
@@ -228,27 +222,22 @@ export const CATEGORIES: readonly Category[] = [
   { name: 'Open', gender: 'Masculino', level: OPEN_LEVEL, prize: OPEN_PRIZE, note: OPEN_NOTE, open: true },
 ];
 
-export const FORMAT_STEPS: readonly string[] = ['4 grupos de 4', 'Quartas', 'Semifinais', 'Final'];
+/** Dupla eliminatória: quem perde cai para a repescagem; a segunda derrota tira a dupla. */
+export const FORMAT_STEPS: readonly string[] = ['Chave dos vencedores', 'Repescagem', 'Final'];
 
 export interface ScheduleMoment {
-  readonly day: 'Sábado' | 'Domingo';
+  readonly day: 'Sábado';
   readonly time: string;
   readonly title: string;
   readonly note: string;
-  /** Finais na quadra central: ganham destaque e faíscas. */
+  /** As finais na quadra central: ganham destaque e faíscas. */
   readonly final?: boolean;
 }
 
-/** Grade prevista (a de 4 quadras; com 3, os horários vão ser confirmados). A ordem é a do dia: a rolagem atravessa do sábado cedo ao pódio. */
+/** O dia do torneio, sábado 13/03 (horários do dono em 03/12/2026). A rolagem atravessa do primeiro saque às finais. */
 export const SCHEDULE: readonly ScheduleMoment[] = [
-  { day: 'Sábado', time: '07h00', title: 'Primeiro saque', note: 'Fase de grupos nas 3 quadras de jogo.' },
-  { day: 'Domingo', time: '08h40', title: 'Quartas de final', note: 'Mata-mata em melhor de 3 sets.' },
-  { day: 'Domingo', time: '12h40', title: 'Semifinais', note: 'Só quatro duplas por categoria seguem vivas.' },
-  { day: 'Domingo', time: '14h30', title: 'Final Iniciante Feminino', note: 'Quadra central, ao vivo.', final: true },
-  { day: 'Domingo', time: '15h30', title: 'Final Iniciante Masculino', note: 'Quadra central, ao vivo.', final: true },
-  { day: 'Domingo', time: '16h30', title: 'Final Open Feminino', note: 'Quadra central, ao vivo.', final: true },
-  { day: 'Domingo', time: '17h30', title: 'Final Open Masculino', note: 'Quadra central, ao vivo.', final: true },
-  { day: 'Domingo', time: '18h40', title: 'Pódio', note: 'Anéis, medalhas, confetes e espumante.' },
+  { day: 'Sábado', time: '08h00', title: 'Primeiro saque', note: `Dupla eliminatória nas ${GAME_COURTS} quadras de jogo.` },
+  { day: 'Sábado', time: '18h00', title: 'Finais', note: 'As quatro finais, ao vivo na quadra central. Depois, o pódio.', final: true },
 ];
 
 export interface Batch {
@@ -353,7 +342,7 @@ export interface KitItem {
 export const KIT_ITEMS: readonly KitItem[] = [
   { icon: 'jersey', name: 'Uniforme', text: 'As duas peças do uniforme do torneio, com o seu nome e o seu número.' },
   { icon: 'wristband', name: 'Pulseira', text: 'A sua credencial: é ela que libera a entrada na área das quadras.' },
-  { icon: 'towel', name: 'Toalha personalizada', text: 'Para levar para a areia nos dois dias de jogo.' },
+  { icon: 'towel', name: 'Toalha personalizada', text: 'Para levar para a areia no dia do torneio.' },
   { icon: 'gel', name: 'Carbogel', text: 'Energia à mão entre um jogo e outro.' },
   {
     icon: 'acai',

@@ -1,7 +1,9 @@
 import {
   ATTRACTIONS,
   CATEGORIES,
+  EVENT_STARTS_AT,
   EXTRAS,
+  FORMAT_STEPS,
   OPEN_CASH_PRIZES,
   PODIUM_BONUSES,
   EXTRA_KIND_LABEL,
@@ -112,26 +114,61 @@ describe('conteúdo do torneio', () => {
     expect(ring?.text).toContain('Open Masculino e do Open Feminino');
   });
 
-  it('fala em 3 quadras de jogo, nunca em 4', () => {
-    expect(GAME_COURTS).toBe(3);
-    expect(STATS.find((stat) => stat.label.startsWith('quadras'))?.value).toBe(GAME_COURTS);
-    expect(TICKER).not.toContain('4 quadras');
-    expect(MANIFESTO.map((part) => part.word)).not.toContain('Quatro');
-    expect(SCHEDULE[0].note).toContain('3 quadras');
+  it('fala em 4 quadras de jogo, mais 1 de aquecimento, nunca em 3', () => {
+    const courts = STATS.find((stat) => stat.label.startsWith('quadras'));
+
+    expect(GAME_COURTS).toBe(4);
+    expect(courts?.value).toBe(GAME_COURTS);
+    expect(courts?.label).toContain('mais 1 de aquecimento');
+    expect(TICKER).toContain('4 quadras de jogo');
+    expect(TICKER).not.toContain('3 quadras de jogo');
+    expect(MANIFESTO.map((part) => part.word)).toContain('Quatro');
+    expect(MANIFESTO.map((part) => part.word)).not.toContain('Três');
+    expect(SCHEDULE[0].note).toContain('4 quadras');
   });
 
-  it('tem uma final por categoria na grade', () => {
-    expect(SCHEDULE.filter((moment) => moment.final).length).toBe(CATEGORIES.length);
+  it('é num dia só, sábado 13/03, com o primeiro saque às 08h00', () => {
+    expect(EVENT_STARTS_AT).toEqual(new Date('2027-03-13T08:00:00-03:00'));
+    expect(TICKER).toContain('13 de março de 2027');
+    expect(MANIFESTO.slice(0, 2).map((part) => part.word)).toEqual(['Um', 'dia.']);
+    expect(SCHEDULE.every((moment) => moment.day === 'Sábado')).toBe(true);
+    expect(SCHEDULE[0].time).toBe('08h00');
   });
 
-  it('leva o espumante ao pódio, na atração e na grade', () => {
+  it('não fala mais em dois dias nem em 128 jogos', () => {
+    const texts = [
+      ...TICKER,
+      ...STATS.map((stat) => stat.label),
+      ...ATTRACTIONS.map((attraction) => attraction.text),
+      ...KIT_ITEMS.map((item) => item.text),
+      ...SCHEDULE.map((moment) => moment.note),
+    ];
+
+    expect(texts.filter((text) => /dois dias|13 e 14|domingo/i.test(text))).toEqual([]);
+    expect(STATS.map((stat) => stat.value)).not.toContain(128);
+    expect(TICKER).not.toContain('128 jogos');
+  });
+
+  it('as categorias são em dupla eliminatória, com dois jogos garantidos', () => {
+    expect(FORMAT_STEPS).toEqual(['Chave dos vencedores', 'Repescagem', 'Final']);
+    expect(TICKER).toContain('Dupla eliminatória');
+    expect(STATS.find((stat) => stat.label.startsWith('jogos garantidos'))?.value).toBe(2);
+  });
+
+  it('termina nas finais, às 18h00, na quadra central e com o pódio depois', () => {
+    const finals = SCHEDULE[SCHEDULE.length - 1];
+
+    expect(finals.final).toBe(true);
+    expect(finals.time).toBe('18h00');
+    expect(finals.note).toContain('quadra central');
+    expect(finals.note).toContain('pódio');
+  });
+
+  it('leva o espumante ao pódio', () => {
     const podium = ATTRACTIONS.find((attraction) => attraction.art === 'podium');
-    const ceremony = SCHEDULE[SCHEDULE.length - 1];
 
     expect(podium?.title).toContain('espumante');
     expect(podium?.text).toContain('espumante');
-    expect(ceremony.title).toBe('Pódio');
-    expect(ceremony.note).toContain('espumante');
   });
 
   it('não repete arte entre as atrações', () => {

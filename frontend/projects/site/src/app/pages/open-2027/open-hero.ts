@@ -64,7 +64,7 @@ function twoDigits(value: number): string {
 
       <div #content class="mx-auto w-full max-w-[92rem] px-5 pb-8 pt-28 sm:px-8 sm:pb-10">
         <p class="fade op-mono flex flex-wrap items-center gap-x-4 gap-y-2 text-sand">
-          <span class="flex items-center gap-2"><span class="size-1.5 animate-pulse rounded-full bg-brand" aria-hidden="true"></span>13 e 14 de março de 2027</span>
+          <span class="flex items-center gap-2"><span class="size-1.5 animate-pulse rounded-full bg-brand" aria-hidden="true"></span>13 de março de 2027</span>
           <span class="text-text-mute">{{ venue }}</span>
         </p>
 
@@ -87,7 +87,7 @@ function twoDigits(value: number): string {
         <div class="fade mt-8 flex flex-col gap-8 border-t border-line-strong pt-6 [animation-delay:900ms] lg:flex-row lg:items-end lg:justify-between">
           <div class="max-w-xl">
             <p class="hidden text-pretty text-lg leading-relaxed text-fg/85 sm:block sm:text-xl">
-              O torneio de vôlei de praia da nexaGO. Sessenta e quatro duplas, três quadras de jogo, finais ao vivo e um anel para
+              O torneio de vôlei de praia da nexaGO. Sessenta e quatro duplas, quatro quadras de jogo, finais ao vivo e um anel para
               os campeões do Open.
             </p>
             <div class="sm:mt-6"><app-open-cta [large]="true" /></div>

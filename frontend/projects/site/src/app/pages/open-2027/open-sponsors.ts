@@ -89,6 +89,11 @@ import { SPONSORS, SPONSOR_TIERS, sponsorSlots } from './open-data';
       text-align: center;
     }
 
+    /* Nos apoiadores, o logo não passa da altura do espaço, para a linha não ficar maior que a da Prata. */
+    .is-small .slot img {
+      max-height: var(--slot-height);
+    }
+
     /* Reservado: tracejado e hachurado, para ninguém confundir com uma marca. */
     .slot.is-empty {
       border: 1px dashed var(--color-line-strong);

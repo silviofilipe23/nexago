@@ -301,9 +301,17 @@ export interface Sponsor {
   readonly logo: string;
 }
 
-/** Marcas confirmadas pelo dono. Fast Açaí na cota Prata desde 02/12/2026. */
+/**
+ * Marcas confirmadas pelo dono em 02/12/2026: Fast Açaí e Gelo Mineral na cota Prata, CT Goiânia
+ * Sports, Fast Salgados e Maximize Fisioterapia entre os apoiadores. Cada espaço mostra só o logo; o que a marca dá aos campeões fica em
+ * PODIUM_GIFTS.
+ */
 export const SPONSORS: readonly Sponsor[] = [
   { tier: 'Prata', name: 'Fast Açaí', logo: 'img/patrocinadores/fast-acai.webp' },
+  { tier: 'Prata', name: 'Gelo Mineral', logo: 'img/patrocinadores/gelo-mineral.webp' },
+  { tier: 'Apoio', name: 'CT Goiânia Sports', logo: 'img/patrocinadores/ct-goiania-sports.webp' },
+  { tier: 'Apoio', name: 'Fast Salgados', logo: 'img/patrocinadores/fast-salgados.webp' },
+  { tier: 'Apoio', name: 'Maximize Fisioterapia', logo: 'img/patrocinadores/maximize-fisioterapia.webp' },
 ];
 
 export interface SponsorSlot {
@@ -325,17 +333,20 @@ export function sponsorSlots(tier: SponsorTier, sponsors: readonly Sponsor[]): r
   }));
 }
 
-export type KitIcon = 'jersey' | 'wristband' | 'towel' | 'gel' | 'gift';
+export type KitIcon = 'jersey' | 'wristband' | 'towel' | 'gel' | 'acai' | 'gift';
 
 export interface KitItem {
   readonly icon: KitIcon;
   readonly name: string;
   readonly text: string;
+  /** Foto do item em `public/`. Sem foto, o cartão mostra o desenho de traço do ícone. */
+  readonly photo?: string;
 }
 
 /**
  * O kit do atleta, como o dono definiu em 01/12/2026: uniforme, pulseira, toalha personalizada,
- * Carbogel e brindes dos patrocinadores. A pulseira é a de credencial do plano do torneio ("só quem
+ * Carbogel e brindes dos patrocinadores. Em 02/12 entrou o tubo de açaí da Fast Açaí, o único item
+ * com marca e com foto (a do produto, enviada pelo dono). A pulseira é a de credencial do plano do torneio ("só quem
  * tem pulseira entra na área das quadras"). Sem quantidade, tamanho, valor nem marca de patrocinador: nada disso
  * está definido, e os brindes ficam genéricos de propósito.
  */
@@ -344,6 +355,12 @@ export const KIT_ITEMS: readonly KitItem[] = [
   { icon: 'wristband', name: 'Pulseira', text: 'A sua credencial: é ela que libera a entrada na área das quadras.' },
   { icon: 'towel', name: 'Toalha personalizada', text: 'Para levar para a areia nos dois dias de jogo.' },
   { icon: 'gel', name: 'Carbogel', text: 'Energia à mão entre um jogo e outro.' },
+  {
+    icon: 'acai',
+    name: 'Açaí no tubo',
+    text: 'Um tubo de açaí da Fast Açaí.',
+    photo: 'img/patrocinadores/fast-acai-tubo.webp',
+  },
   { icon: 'gift', name: 'Brindes dos patrocinadores', text: 'Alguns brindes das marcas que apoiam o torneio.' },
 ];
 
@@ -351,6 +368,14 @@ export const KIT_ITEMS: readonly KitItem[] = [
 export const KIT_PICKUP: readonly { readonly day: string; readonly time: string }[] = [
   { day: 'Sexta, 12/03', time: 'das 16h às 20h' },
   { day: 'Sábado, 13/03', time: 'a partir das 6h30' },
+];
+
+/**
+ * O que o atleta encontra na quadra, fora do kit (decisão do dono em 02/12/2026). Vira uma linha
+ * abaixo da retirada do kit; um item novo é mais uma linha aqui.
+ */
+export const COURT_PERKS: readonly { readonly title: string; readonly text: string }[] = [
+  { title: 'Água', text: 'Para os atletas, em todas as quadras.' },
 ];
 
 /** Quem oferece um brinde, um sorteio ou uma atração. O Instagram é o usuário, sem a arroba. */
@@ -364,6 +389,7 @@ export function instagramUrl(handle: string): string {
 }
 
 const MAXIMIZE: Partner = { name: 'Maximize Fisioterapia' };
+const CT_GOIANIA: Partner = { name: 'CT Goiânia Sports' };
 
 export type PodiumPlace = 1 | 2 | 3;
 
@@ -388,15 +414,23 @@ export interface PodiumGift {
 
 /**
  * O que cada degrau do pódio leva (decisões do dono em 02/12/2026): o prêmio em dinheiro do Open
- * e os brindes dos parceiros. Para incluir outro, basta mais uma linha com o lugar do pódio: a
- * seção empilha os vales de cada degrau, na ordem daqui. Em quais categorias o brinde da Maximize
- * vale, e se prêmio e brinde são por atleta ou por dupla, não foi definido: a página não diz.
+ * e os brindes dos parceiros (Maximize Fisioterapia nos três degraus; CT Goiânia Sports, apoiador,
+ * só para os campeões). Para incluir outro, basta mais uma linha com o lugar do pódio: a
+ * seção empilha os vales de cada degrau, na ordem daqui. Em quais categorias os brindes dos parceiros
+ * valem, e se prêmio e brinde são por atleta ou por dupla, não foi definido: a página não diz.
  */
 export const PODIUM_GIFTS: readonly PodiumGift[] = [
   { place: 1, value: OPEN_CASH_PRIZES[1], caption: 'em dinheiro', text: 'Prêmio do Open para o 1º lugar.', scope: 'Open' },
   { place: 2, value: OPEN_CASH_PRIZES[2], caption: 'em dinheiro', text: 'Prêmio do Open para o 2º lugar.', scope: 'Open' },
   { place: 3, value: OPEN_CASH_PRIZES[3], caption: 'em dinheiro', text: 'Prêmio do Open para o 3º lugar.', scope: 'Open' },
   { place: 1, value: 'Grátis', caption: 'uma sessão', text: 'Uma sessão gratuita na Maximize Fisioterapia.', partner: MAXIMIZE },
+  {
+    place: 1,
+    value: '1 mês',
+    caption: 'de personal',
+    text: '1 mês de treinamento personal de vôlei de praia no CT Goiânia Sports.',
+    partner: CT_GOIANIA,
+  },
   { place: 2, value: '50%', caption: 'de desconto', text: 'Voucher de 50% de desconto na sessão da Maximize Fisioterapia.', partner: MAXIMIZE },
   { place: 3, value: '30%', caption: 'de desconto', text: 'Voucher de 30% de desconto na sessão da Maximize Fisioterapia.', partner: MAXIMIZE },
 ];

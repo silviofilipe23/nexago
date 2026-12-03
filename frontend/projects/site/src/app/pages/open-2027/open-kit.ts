@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RevealDirective } from '../../shared/reveal.directive';
-import { KIT_ITEMS, KIT_PICKUP } from './open-data';
+import { COURT_PERKS, KIT_ITEMS, KIT_PICKUP } from './open-data';
 
 /**
- * Kit do atleta: os cinco itens numerados, cada um com um desenho de traço, e a retirada. Os
- * desenhos são genéricos de propósito (não há arte nem foto dos itens) e os brindes dos
- * patrocinadores não citam marca.
+ * Kit do atleta: os itens numerados, a retirada e, logo abaixo, o que o atleta encontra na quadra
+ * (COURT_PERKS). Cada item tem um desenho de traço, genérico de propósito (não há arte nem foto
+ * deles); a exceção é o que traz foto (o tubo de açaí), que mostra a foto do produto. Os brindes
+ * dos patrocinadores não citam marca.
  */
 @Component({
   selector: 'app-open-kit',
@@ -23,16 +24,18 @@ import { KIT_ITEMS, KIT_PICKUP } from './open-data';
           Todo atleta inscrito retira o seu kit antes do primeiro saque.
         </p>
 
-        <!-- Cinco cartões: 1 coluna no celular, 2 e depois 3 no meio (o último estica para fechar a
-             linha) e 5 no desktop largo. -->
-        <ul class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <!-- Seis cartões: 1 coluna no celular, 2 no meio e 3 no desktop. -->
+        <ul class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           @for (item of items; track item.icon; let index = $index) {
-            <li nxReveal [nxRevealDelay]="index * 90" class="item flex flex-col rounded-3 border border-line-strong bg-surface-1 p-6 sm:last:col-span-2 xl:last:col-span-1">
+            <li nxReveal [nxRevealDelay]="index * 90" class="item flex flex-col rounded-3 border border-line-strong bg-surface-1 p-6">
               <p class="op-mono flex items-center justify-between text-text-mute">
                 <span>Item</span>
                 <span class="text-sand">{{ pad(index + 1) }} / {{ pad(items.length) }}</span>
               </p>
 
+              @if (item.photo; as photo) {
+                <img [src]="photo" alt="" loading="lazy" class="art photo my-4 h-36 w-auto self-start sm:my-6 sm:h-40" />
+              } @else {
               <svg class="art my-8 h-28 w-28 text-sand sm:my-10 sm:h-32 sm:w-32" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 @switch (item.icon) {
                   @case ('jersey') {
@@ -63,8 +66,9 @@ import { KIT_ITEMS, KIT_PICKUP } from './open-data';
                   }
                 }
               </svg>
+              }
 
-              <h3 class="op-display mt-auto text-[clamp(2.2rem,8vw,3rem)] text-fg sm:text-[clamp(2rem,4.4vw,3rem)] lg:text-[clamp(2rem,3.2vw,2.6rem)] xl:text-[clamp(1.45rem,1.85vw,1.9rem)]">{{ item.name }}</h3>
+              <h3 class="op-display mt-auto text-[clamp(2.2rem,8vw,3rem)] text-fg sm:text-[clamp(2rem,4.4vw,3rem)] lg:text-[clamp(2rem,3.2vw,2.6rem)]">{{ item.name }}</h3>
               <p class="mt-3 text-base leading-relaxed text-text-mute">{{ item.text }}</p>
             </li>
           }
@@ -81,6 +85,20 @@ import { KIT_ITEMS, KIT_PICKUP } from './open-data';
             }
           </dl>
         </div>
+
+        @if (perks.length) {
+          <div class="mt-8 grid gap-4 border-t border-line-strong pt-6 lg:grid-cols-[11rem_1fr] lg:gap-8">
+            <p class="op-mono text-fg">Na quadra</p>
+            <dl class="grid gap-6 sm:grid-cols-2">
+              @for (perk of perks; track perk.title) {
+                <div>
+                  <dt class="op-display text-[clamp(2.2rem,4.6vw,3.6rem)] text-sand">{{ perk.title }}</dt>
+                  <dd class="mt-1 text-lg text-fg/80">{{ perk.text }}</dd>
+                </div>
+              }
+            </dl>
+          </div>
+        }
       </div>
     </section>
   `,
@@ -91,6 +109,12 @@ import { KIT_ITEMS, KIT_PICKUP } from './open-data';
 
     .art {
       transition: transform 500ms cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* A foto do produto entra inclinada, com a altura do desenho mais a margem dele. */
+    .photo {
+      margin-left: 1.25rem;
+      rotate: 14deg;
     }
 
     /* O detalhe laranja de cada desenho: a faixa da regata, o fecho da pulseira, as listras da toalha, o raio, o laço. */
@@ -113,6 +137,7 @@ import { KIT_ITEMS, KIT_PICKUP } from './open-data';
 export class OpenKit {
   protected readonly items = KIT_ITEMS;
   protected readonly pickups = KIT_PICKUP;
+  protected readonly perks = COURT_PERKS;
 
   protected pad(value: number): string {
     return String(value).padStart(2, '0');

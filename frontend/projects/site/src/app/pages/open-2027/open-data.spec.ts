@@ -7,6 +7,7 @@ import {
   EXTRA_KIND_LABEL,
   GAME_COURTS,
   JERSEY_NAME_MAX,
+  COURT_PERKS,
   KIT_ITEMS,
   KIT_PICKUP,
   MANIFESTO,
@@ -139,7 +140,7 @@ describe('conteúdo do torneio', () => {
 });
 
 describe('SPONSORS', () => {
-  it('põe a Fast Açaí no 1º espaço da cota Prata e deixa os outros 3 reservados', () => {
+  it('põe a Fast Açaí e a Gelo Mineral nos dois primeiros espaços da cota Prata e deixa os outros 2 reservados', () => {
     const prata = SPONSOR_TIERS.find((tier) => tier.name === 'Prata');
     expect(prata).toBeDefined();
     const slots = sponsorSlots(prata!, SPONSORS);
@@ -147,7 +148,28 @@ describe('SPONSORS', () => {
     expect(slots.length).toBe(4);
     expect(slots[0].sponsor?.name).toBe('Fast Açaí');
     expect(slots[0].sponsor?.logo).toBe('img/patrocinadores/fast-acai.webp');
-    expect(slots.slice(1).every((slot) => slot.sponsor === null)).toBe(true);
+    expect(slots[1].sponsor?.name).toBe('Gelo Mineral');
+    expect(slots[1].sponsor?.logo).toBe('img/patrocinadores/gelo-mineral.webp');
+    expect(slots.slice(2).every((slot) => slot.sponsor === null)).toBe(true);
+  });
+
+  it('mostra só o logo de cada marca, sem frase', () => {
+    for (const sponsor of SPONSORS) {
+      expect(Object.keys(sponsor).sort()).toEqual(['logo', 'name', 'tier']);
+    }
+  });
+
+  it('põe CT Goiânia Sports, Fast Salgados e Maximize Fisioterapia nos três primeiros espaços dos apoiadores', () => {
+    const apoio = SPONSOR_TIERS.find((tier) => tier.name === 'Apoio');
+    const slots = sponsorSlots(apoio!, SPONSORS);
+
+    expect(slots[0].sponsor?.name).toBe('CT Goiânia Sports');
+    expect(slots[0].sponsor?.logo).toBe('img/patrocinadores/ct-goiania-sports.webp');
+    expect(slots[1].sponsor?.name).toBe('Fast Salgados');
+    expect(slots[1].sponsor?.logo).toBe('img/patrocinadores/fast-salgados.webp');
+    expect(slots[2].sponsor?.name).toBe('Maximize Fisioterapia');
+    expect(slots[2].sponsor?.logo).toBe('img/patrocinadores/maximize-fisioterapia.webp');
+    expect(slots.slice(3).every((slot) => slot.sponsor === null)).toBe(true);
   });
 
   it('só usa cotas que existem', () => {
@@ -192,20 +214,34 @@ describe('patrocinadores da página', () => {
     ]);
   });
 
-  it('anuncia só a Fast Açaí, na cota Prata', () => {
-    expect(SPONSORS.map((sponsor) => [sponsor.tier, sponsor.name])).toEqual([['Prata', 'Fast Açaí']]);
+  it('anuncia a Fast Açaí e a Gelo Mineral na Prata e três apoiadores', () => {
+    expect(SPONSORS.map((sponsor) => [sponsor.tier, sponsor.name])).toEqual([
+      ['Prata', 'Fast Açaí'],
+      ['Prata', 'Gelo Mineral'],
+      ['Apoio', 'CT Goiânia Sports'],
+      ['Apoio', 'Fast Salgados'],
+      ['Apoio', 'Maximize Fisioterapia'],
+    ]);
   });
 });
 
 describe('kit do atleta', () => {
-  it('tem os cinco itens definidos, nesta ordem', () => {
+  it('tem os seis itens definidos, nesta ordem', () => {
     expect(KIT_ITEMS.map((item) => item.name)).toEqual([
       'Uniforme',
       'Pulseira',
       'Toalha personalizada',
       'Carbogel',
+      'Açaí no tubo',
       'Brindes dos patrocinadores',
     ]);
+  });
+
+  it('traz o tubo de açaí da Fast Açaí, o único item com foto', () => {
+    const withPhoto = KIT_ITEMS.filter((item) => item.photo);
+
+    expect(withPhoto.map((item) => item.text)).toEqual(['Um tubo de açaí da Fast Açaí.']);
+    expect(withPhoto[0].photo).toBe('img/patrocinadores/fast-acai-tubo.webp');
   });
 
   it('não repete ícone entre os itens', () => {
@@ -236,15 +272,27 @@ describe('kit do atleta', () => {
   it('traz os dois momentos de retirada do plano', () => {
     expect(KIT_PICKUP.map((pickup) => pickup.day)).toEqual(['Sexta, 12/03', 'Sábado, 13/03']);
   });
+
+  it('avisa que tem água para os atletas em todas as quadras', () => {
+    expect(COURT_PERKS).toEqual([{ title: 'Água', text: 'Para os atletas, em todas as quadras.' }]);
+  });
 });
 
 describe('brindes do pódio', () => {
   it('dá sessão gratuita aos campeões, 50% ao segundo lugar e 30% ao terceiro', () => {
     const fromPartner = (place: 1 | 2 | 3) => podiumGiftsFor(place, PODIUM_GIFTS).filter((gift) => gift.partner);
 
-    expect(fromPartner(1).map((gift) => gift.text)).toEqual(['Uma sessão gratuita na Maximize Fisioterapia.']);
+    expect(fromPartner(1)[0].text).toBe('Uma sessão gratuita na Maximize Fisioterapia.');
     expect(fromPartner(2).map((gift) => gift.value)).toEqual(['50%']);
     expect(fromPartner(3).map((gift) => gift.value)).toEqual(['30%']);
+  });
+
+  it('dá aos campeões 1 mês de treinamento personal de vôlei de praia no CT Goiânia Sports', () => {
+    const ct = PODIUM_GIFTS.filter((gift) => gift.partner?.name === 'CT Goiânia Sports');
+
+    expect(ct.map((gift) => [gift.place, gift.text])).toEqual([
+      [1, '1 mês de treinamento personal de vôlei de praia no CT Goiânia Sports.'],
+    ]);
   });
 
   it('paga R$ 2.000, R$ 1.200 e R$ 800 no Open, primeiro vale de cada degrau', () => {

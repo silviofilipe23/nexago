@@ -47,8 +47,9 @@ const PUSHES: readonly { readonly title: string; readonly text: string }[] = [
   template: `
     @switch (art()) {
       @case ('ring') {
-        <!-- O palco fica parado e escuta o mouse (opTilt); quem inclina é a joia. -->
-        <div opTilt class="ring-stage grid size-full place-items-center">
+        <!-- O palco fica parado e escuta o mouse (opTilt); quem inclina é a joia. A linha da grade tem
+             a altura do palco, para a joia (80% dela) encolher junto quando o texto ocupa mais no celular. -->
+        <div opTilt class="ring-stage grid size-full grid-rows-1 place-items-center">
           <div class="ring-glow absolute size-[70%] rounded-full"></div>
           <div class="op-tilt jewel">
             <img ngSrc="anel" ngSrcset="640w, 1280w" [loaderParams]="{ fallback: 1280 }" sizes="(min-width: 1024px) 480px, 70vw" width="1280" height="1170" alt="" class="size-full object-contain" />

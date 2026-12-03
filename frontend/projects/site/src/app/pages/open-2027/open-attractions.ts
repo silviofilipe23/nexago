@@ -35,6 +35,9 @@ gsap.registerPlugin(ScrollTrigger);
                 <p class="op-mono text-brand">{{ pad(index + 1) }} · {{ attraction.tag }}</p>
                 <h3 class="op-display mt-4 text-[clamp(2.8rem,6.6vw,6.5rem)] text-fg">{{ attraction.title }}</h3>
                 <p class="mt-5 text-pretty text-lg leading-relaxed text-text-mute sm:text-xl">{{ attraction.text }}</p>
+                @if (attraction.detail; as detail) {
+                  <p class="mt-4 text-pretty text-lg leading-relaxed text-text-mute sm:text-xl">{{ detail }}</p>
+                }
               </div>
             </article>
           }

@@ -159,13 +159,15 @@ describe('SPONSORS', () => {
     }
   });
 
-  it('põe o CT Goiânia Sports no 1º espaço dos apoiadores', () => {
+  it('põe o CT Goiânia Sports e a Fast Salgados nos dois primeiros espaços dos apoiadores', () => {
     const apoio = SPONSOR_TIERS.find((tier) => tier.name === 'Apoio');
     const slots = sponsorSlots(apoio!, SPONSORS);
 
     expect(slots[0].sponsor?.name).toBe('CT Goiânia Sports');
     expect(slots[0].sponsor?.logo).toBe('img/patrocinadores/ct-goiania-sports.webp');
-    expect(slots.slice(1).every((slot) => slot.sponsor === null)).toBe(true);
+    expect(slots[1].sponsor?.name).toBe('Fast Salgados');
+    expect(slots[1].sponsor?.logo).toBe('img/patrocinadores/fast-salgados.webp');
+    expect(slots.slice(2).every((slot) => slot.sponsor === null)).toBe(true);
   });
 
   it('só usa cotas que existem', () => {
@@ -210,11 +212,12 @@ describe('patrocinadores da página', () => {
     ]);
   });
 
-  it('anuncia a Fast Açaí e a Gelo Mineral na Prata e o CT Goiânia Sports entre os apoiadores', () => {
+  it('anuncia a Fast Açaí e a Gelo Mineral na Prata e o CT Goiânia Sports e a Fast Salgados entre os apoiadores', () => {
     expect(SPONSORS.map((sponsor) => [sponsor.tier, sponsor.name])).toEqual([
       ['Prata', 'Fast Açaí'],
       ['Prata', 'Gelo Mineral'],
       ['Apoio', 'CT Goiânia Sports'],
+      ['Apoio', 'Fast Salgados'],
     ]);
   });
 });

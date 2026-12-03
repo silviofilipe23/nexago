@@ -546,6 +546,6 @@ export const EXTRAS: readonly Extra[] = [
   {
     kind: 'ranking',
     headline: 'Top 3',
-    text: 'O top 3 do ranking de equipes terá uniformes diferenciados.',
+    text: 'Os 3 primeiros colocados no ranking de equipes terão uniformes personalizados.',
   },
 ];

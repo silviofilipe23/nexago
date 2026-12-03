@@ -332,7 +332,7 @@ export function sponsorSlots(tier: SponsorTier, sponsors: readonly Sponsor[]): r
   }));
 }
 
-export type KitIcon = 'jersey' | 'wristband' | 'towel' | 'gel' | 'acai' | 'gift';
+export type KitIcon = 'jersey' | 'towel' | 'gel' | 'acai' | 'gift';
 
 export interface KitItem {
   readonly icon: KitIcon;
@@ -343,15 +343,14 @@ export interface KitItem {
 }
 
 /**
- * O kit do atleta, como o dono definiu em 01/12/2026: uniforme, pulseira, toalha personalizada,
- * Carbogel e brindes dos patrocinadores. Em 02/12 entrou o tubo de açaí da Fast Açaí, o único item
- * com marca e com foto (a do produto, enviada pelo dono). A pulseira é a de credencial do plano do torneio ("só quem
- * tem pulseira entra na área das quadras"). Sem quantidade, tamanho, valor nem marca de patrocinador: nada disso
- * está definido, e os brindes ficam genéricos de propósito.
+ * O kit do atleta, como o dono definiu em 01/12/2026: uniforme, toalha personalizada, Carbogel e
+ * brindes dos patrocinadores. Em 02/12 entrou o tubo de açaí da Fast Açaí, o único item com marca e
+ * com foto (a do produto, enviada pelo dono). Em 03/12 o dono tirou o cartão da pulseira. Sem
+ * quantidade, tamanho, valor nem marca de patrocinador: nada disso está definido, e os brindes
+ * ficam genéricos de propósito.
  */
 export const KIT_ITEMS: readonly KitItem[] = [
   { icon: 'jersey', name: 'Uniforme', text: 'As duas peças do uniforme do torneio, com o seu nome e o seu número.' },
-  { icon: 'wristband', name: 'Pulseira', text: 'A sua credencial: é ela que libera a entrada na área das quadras.' },
   { icon: 'towel', name: 'Toalha personalizada', text: 'Para levar para a areia no dia do torneio.' },
   { icon: 'gel', name: 'Carbogel', text: 'Energia à mão entre um jogo e outro.' },
   {

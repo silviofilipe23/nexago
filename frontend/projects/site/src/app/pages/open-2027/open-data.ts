@@ -160,6 +160,8 @@ export interface Attraction {
   readonly tag: string;
   readonly title: string;
   readonly text: string;
+  /** Segundo parágrafo, opcional, no mesmo estilo do texto. */
+  readonly detail?: string;
 }
 
 export const ATTRACTIONS: readonly Attraction[] = [
@@ -168,6 +170,8 @@ export const ATTRACTIONS: readonly Attraction[] = [
     tag: 'Campeões',
     title: 'Anel de campeão',
     text: 'Aqui não tem troféu para dividir. Cada atleta campeão do Open Masculino e do Open Feminino leva para casa um anel personalizado.',
+    detail:
+      'O anel será de prata pura com cristais de zircônia. Uma verdadeira joia que será a marca dos eventos da nexaGO. Só os melhores terão o prazer de usá-lo.',
   },
   {
     art: 'sparks',

@@ -114,6 +114,14 @@ describe('conteúdo do torneio', () => {
     expect(ring?.text).toContain('Open Masculino e do Open Feminino');
   });
 
+  it('descreve o anel: prata pura com cristais de zircônia', () => {
+    const ring = ATTRACTIONS.find((attraction) => attraction.art === 'ring');
+
+    expect(ring?.detail).toBe(
+      'O anel será de prata pura com cristais de zircônia. Uma verdadeira joia que será a marca dos eventos da nexaGO. Só os melhores terão o prazer de usá-lo.',
+    );
+  });
+
   it('fala em 4 quadras de jogo, mais 1 de aquecimento, nunca em 3', () => {
     const courts = STATS.find((stat) => stat.label.startsWith('quadras'));
 

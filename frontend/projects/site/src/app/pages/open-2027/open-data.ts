@@ -9,7 +9,8 @@
  * vencedores às 17h30, finais às 18h00, premiação com show ao vivo às 19h00 e resenha liberada às
  * 19h01 (dono, 03/12/2026).
  * A chave principal tem 16 duplas por categoria; no Open, passando disso, o qualify entra sozinho e
- * vale 4 vagas (dono, 03/12/2026). O formato do qualify continua de fora.
+ * vale 4 vagas, e a preferência nas outras 12 é das duplas de nível Open (dono, 03/12/2026). O
+ * formato do qualify continua de fora.
  * Também de 02/12: prêmio do Open em R$ 2.000, R$ 1.200 e R$ 800, inscrição isenta na próxima etapa
  * para os pódios do Iniciante e uniforme diferenciado para o top 3 do ranking de equipes.
  */
@@ -210,6 +211,8 @@ export const ATTRACTIONS: readonly Attraction[] = [
 /** Duplas na chave principal de cada categoria e vagas que o qualify do Open dá nela. */
 export const MAIN_DRAW_TEAMS = 16;
 export const QUALIFY_SPOTS = 4;
+/** As vagas do Open que não vêm do qualify; a preferência nelas é das duplas de nível Open (dono, 03/12/2026). */
+const OPEN_PREFERRED_SPOTS = MAIN_DRAW_TEAMS - QUALIFY_SPOTS;
 const QUALIFY_DAY = 'sexta, 12/03';
 
 export type DrawRuleKind = 'main' | 'qualify' | 'open-only';
@@ -237,7 +240,7 @@ export const DRAW_RULES: readonly DrawRule[] = [
     tag: `Qualify · ${QUALIFY_DAY}`,
     figure: String(QUALIFY_SPOTS),
     title: 'vagas pelo qualify',
-    text: `Se um Open tiver mais de ${MAIN_DRAW_TEAMS} duplas inscritas, o qualify acontece automaticamente e vale ${QUALIFY_SPOTS} vagas na chave principal.`,
+    text: `Se um Open tiver mais de ${MAIN_DRAW_TEAMS} duplas inscritas, o qualify acontece automaticamente e vale ${QUALIFY_SPOTS} vagas na chave principal. As outras ${OPEN_PREFERRED_SPOTS} vagas têm preferência para as duplas de nível Open.`,
   },
   {
     kind: 'open-only',

@@ -144,6 +144,13 @@ describe('conteúdo do torneio', () => {
     expect(qualify?.text).toContain('4 vagas');
   });
 
+  it('dá a preferência das outras 12 vagas do Open às duplas de nível Open', () => {
+    const qualify = DRAW_RULES.find((rule) => rule.kind === 'qualify');
+
+    expect(MAIN_DRAW_TEAMS - QUALIFY_SPOTS).toBe(12);
+    expect(qualify?.text).toContain('As outras 12 vagas têm preferência para as duplas de nível Open.');
+  });
+
   it('deixa claro que o qualify é só do Open; nos Iniciantes é lista de espera', () => {
     const openOnly = DRAW_RULES.find((rule) => rule.kind === 'open-only');
 

@@ -6,6 +6,7 @@ import { OpenAttractions } from './open-attractions';
 import { OpenAudio } from './open-audio';
 import { OpenCategories } from './open-categories';
 import { OpenCta } from './open-cta';
+import { OpenDraw } from './open-draw';
 import { OpenExtras } from './open-extras';
 import { OpenGate } from './open-gate';
 import { OpenHero } from './open-hero';
@@ -22,7 +23,7 @@ const PAGE_DESCRIPTION =
   'O torneio de vôlei de praia da nexaGO: 64 duplas, 4 categorias, 4 quadras de jogo, finais ao vivo, anel de campeão e prêmio em dinheiro no Open. Inscrições pelo app a partir de 11 de janeiro.';
 
 /** A música cresce até as finais (pouco depois da metade da página) e baixa para a chamada do fim. */
-const MUSIC_PEAK_AT = 0.55;
+const MUSIC_PEAK_AT = 0.57;
 const MUSIC_FLOOR = 0.12;
 const MUSIC_OUTRO = 0.45;
 
@@ -39,7 +40,7 @@ function musicIntensity(progress: number): number {
 @Component({
   selector: 'app-open-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [OpenGate, OpenHero, OpenManifesto, OpenAttractions, OpenCategories, OpenSunday, OpenJersey, OpenKit, OpenPodiumGifts, OpenExtras, OpenSponsors, OpenSignup, OpenCta],
+  imports: [OpenGate, OpenHero, OpenManifesto, OpenAttractions, OpenCategories, OpenDraw, OpenSunday, OpenJersey, OpenKit, OpenPodiumGifts, OpenExtras, OpenSponsors, OpenSignup, OpenCta],
   providers: [HOME_IMAGE_LOADER],
   host: { class: 'nx-night block bg-bg', '(window:scroll)': 'onScroll()', '(window:pointermove)': 'onPointer($event)' },
   template: `
@@ -75,6 +76,7 @@ function musicIntensity(progress: number): number {
     <app-open-manifesto />
     <app-open-attractions />
     <app-open-categories />
+    <app-open-draw />
     <app-open-sunday (finalStarted)="audio.spark()" />
     <app-open-jersey />
     <app-open-kit />

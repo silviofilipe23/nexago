@@ -124,7 +124,7 @@ describe('conteúdo do torneio', () => {
     expect(TICKER).not.toContain('3 quadras de jogo');
     expect(MANIFESTO.map((part) => part.word)).toContain('Quatro');
     expect(MANIFESTO.map((part) => part.word)).not.toContain('Três');
-    expect(SCHEDULE[0].note).toContain('4 quadras');
+    expect(SCHEDULE.find((moment) => moment.title === 'Primeiro saque')?.note).toContain('4 quadras');
   });
 
   it('é num dia só, sábado 13/03, com o primeiro saque às 08h00', () => {
@@ -132,7 +132,7 @@ describe('conteúdo do torneio', () => {
     expect(TICKER).toContain('13 de março de 2027');
     expect(MANIFESTO.slice(0, 2).map((part) => part.word)).toEqual(['Um', 'dia.']);
     expect(SCHEDULE.every((moment) => moment.day === 'Sábado')).toBe(true);
-    expect(SCHEDULE[0].time).toBe('08h00');
+    expect(SCHEDULE.find((moment) => moment.title === 'Primeiro saque')?.time).toBe('08h00');
   });
 
   it('não fala mais em dois dias nem em 128 jogos', () => {
@@ -141,7 +141,7 @@ describe('conteúdo do torneio', () => {
       ...STATS.map((stat) => stat.label),
       ...ATTRACTIONS.map((attraction) => attraction.text),
       ...KIT_ITEMS.map((item) => item.text),
-      ...SCHEDULE.map((moment) => moment.note),
+      ...SCHEDULE.map((moment) => moment.note ?? ''),
     ];
 
     expect(texts.filter((text) => /dois dias|13 e 14|domingo/i.test(text))).toEqual([]);
@@ -155,13 +155,23 @@ describe('conteúdo do torneio', () => {
     expect(STATS.find((stat) => stat.label.startsWith('jogos garantidos'))?.value).toBe(2);
   });
 
-  it('termina nas finais, às 18h00, na quadra central e com o pódio depois', () => {
-    const finals = SCHEDULE[SCHEDULE.length - 1];
+  it('segue a programação do sábado, do congresso técnico à premiação, em ordem', () => {
+    expect(SCHEDULE.map((moment) => [moment.time, moment.title])).toEqual([
+      ['07h30', 'Congresso técnico'],
+      ['08h00', 'Primeiro saque'],
+      ['17h30', 'Semifinais da chave dos vencedores'],
+      ['18h00', 'Finais'],
+      ['19h00', 'Premiação e show ao vivo'],
+    ]);
+  });
 
-    expect(finals.final).toBe(true);
-    expect(finals.time).toBe('18h00');
-    expect(finals.note).toContain('quadra central');
-    expect(finals.note).toContain('pódio');
+  it('tem as finais às 18h00, na quadra central, como o único momento com faíscas', () => {
+    const finals = SCHEDULE.filter((moment) => moment.final);
+
+    expect(finals.length).toBe(1);
+    expect(finals[0].time).toBe('18h00');
+    expect(finals[0].note).toContain('quadra central');
+    expect(finals[0].note).toContain('pódio');
   });
 
   it('leva o espumante ao pódio', () => {

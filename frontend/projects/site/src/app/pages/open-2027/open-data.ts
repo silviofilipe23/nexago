@@ -329,17 +329,20 @@ export function sponsorSlots(tier: SponsorTier, sponsors: readonly Sponsor[]): r
   }));
 }
 
-export type KitIcon = 'jersey' | 'wristband' | 'towel' | 'gel' | 'gift';
+export type KitIcon = 'jersey' | 'wristband' | 'towel' | 'gel' | 'acai' | 'gift';
 
 export interface KitItem {
   readonly icon: KitIcon;
   readonly name: string;
   readonly text: string;
+  /** Foto do item em `public/`. Sem foto, o cartão mostra o desenho de traço do ícone. */
+  readonly photo?: string;
 }
 
 /**
  * O kit do atleta, como o dono definiu em 01/12/2026: uniforme, pulseira, toalha personalizada,
- * Carbogel e brindes dos patrocinadores. A pulseira é a de credencial do plano do torneio ("só quem
+ * Carbogel e brindes dos patrocinadores. Em 02/12 entrou o tubo de açaí da Fast Açaí, o único item
+ * com marca e com foto (a do produto, enviada pelo dono). A pulseira é a de credencial do plano do torneio ("só quem
  * tem pulseira entra na área das quadras"). Sem quantidade, tamanho, valor nem marca de patrocinador: nada disso
  * está definido, e os brindes ficam genéricos de propósito.
  */
@@ -348,6 +351,12 @@ export const KIT_ITEMS: readonly KitItem[] = [
   { icon: 'wristband', name: 'Pulseira', text: 'A sua credencial: é ela que libera a entrada na área das quadras.' },
   { icon: 'towel', name: 'Toalha personalizada', text: 'Para levar para a areia nos dois dias de jogo.' },
   { icon: 'gel', name: 'Carbogel', text: 'Energia à mão entre um jogo e outro.' },
+  {
+    icon: 'acai',
+    name: 'Açaí no tubo',
+    text: 'Um tubo de açaí da Fast Açaí.',
+    photo: 'img/patrocinadores/fast-acai-tubo.webp',
+  },
   { icon: 'gift', name: 'Brindes dos patrocinadores', text: 'Alguns brindes das marcas que apoiam o torneio.' },
 ];
 

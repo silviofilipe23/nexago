@@ -210,14 +210,22 @@ describe('patrocinadores da página', () => {
 });
 
 describe('kit do atleta', () => {
-  it('tem os cinco itens definidos, nesta ordem', () => {
+  it('tem os seis itens definidos, nesta ordem', () => {
     expect(KIT_ITEMS.map((item) => item.name)).toEqual([
       'Uniforme',
       'Pulseira',
       'Toalha personalizada',
       'Carbogel',
+      'Açaí no tubo',
       'Brindes dos patrocinadores',
     ]);
+  });
+
+  it('traz o tubo de açaí da Fast Açaí, o único item com foto', () => {
+    const withPhoto = KIT_ITEMS.filter((item) => item.photo);
+
+    expect(withPhoto.map((item) => item.text)).toEqual(['Um tubo de açaí da Fast Açaí.']);
+    expect(withPhoto[0].photo).toBe('img/patrocinadores/fast-acai-tubo.webp');
   });
 
   it('não repete ícone entre os itens', () => {

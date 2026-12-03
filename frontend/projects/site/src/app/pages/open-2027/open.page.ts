@@ -22,7 +22,7 @@ const PAGE_DESCRIPTION =
   'O torneio de vôlei de praia da nexaGO: 64 duplas, 4 categorias, 4 quadras de jogo, finais ao vivo, anel de campeão e prêmio em dinheiro no Open. Inscrições pelo app a partir de 11 de janeiro.';
 
 /** A música cresce até as finais (pouco depois da metade da página) e baixa para a chamada do fim. */
-const MUSIC_PEAK_AT = 0.56;
+const MUSIC_PEAK_AT = 0.55;
 const MUSIC_FLOOR = 0.12;
 const MUSIC_OUTRO = 0.45;
 

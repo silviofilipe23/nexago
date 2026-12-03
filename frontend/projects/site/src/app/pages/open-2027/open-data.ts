@@ -6,7 +6,8 @@
  * parceiro de mídia. O anel é só dos campeões dos dois Open. Desde 03/12 o torneio é num dia só,
  * sábado 13/03, em 4 quadras de jogo (mais 1 de aquecimento), com as categorias em dupla
  * eliminatória: congresso técnico às 07h30, primeiro saque às 08h00, semifinais da chave dos
- * vencedores às 17h30, finais às 18h00 e premiação com show ao vivo às 19h00 (dono, 03/12/2026).
+ * vencedores às 17h30, finais às 18h00, premiação com show ao vivo às 19h00 e resenha liberada às
+ * 19h01 (dono, 03/12/2026).
  * Também de 02/12: prêmio do Open em R$ 2.000, R$ 1.200 e R$ 800, inscrição isenta na próxima etapa
  * para os pódios do Iniciante e uniforme diferenciado para o top 3 do ranking de equipes.
  */
@@ -238,7 +239,7 @@ export interface ScheduleMoment {
 
 /**
  * O dia do torneio, sábado 13/03 (horários do dono em 03/12/2026). A rolagem atravessa do
- * congresso técnico à premiação. Só os horários que o dono deu: nada de fase intermediária inventada.
+ * congresso técnico à resenha liberada. Só os horários que o dono deu: nada de fase intermediária inventada.
  */
 export const SCHEDULE: readonly ScheduleMoment[] = [
   { day: 'Sábado', time: '07h30', title: 'Congresso técnico', note: 'Meia hora antes do primeiro saque.' },
@@ -246,6 +247,7 @@ export const SCHEDULE: readonly ScheduleMoment[] = [
   { day: 'Sábado', time: '17h30', title: 'Semifinais da chave dos vencedores' },
   { day: 'Sábado', time: '18h00', title: 'Finais', note: 'As quatro finais, ao vivo na quadra central. Depois, o pódio.', final: true },
   { day: 'Sábado', time: '19h00', title: 'Premiação e show ao vivo', note: 'Anéis, medalhas, confetes e espumante.' },
+  { day: 'Sábado', time: '19h01', title: 'Resenha liberada' },
 ];
 
 export interface Batch {
@@ -330,7 +332,7 @@ export function sponsorSlots(tier: SponsorTier, sponsors: readonly Sponsor[]): r
   }));
 }
 
-export type KitIcon = 'jersey' | 'wristband' | 'towel' | 'gel' | 'acai' | 'gift';
+export type KitIcon = 'jersey' | 'towel' | 'gel' | 'acai' | 'gift';
 
 export interface KitItem {
   readonly icon: KitIcon;
@@ -341,15 +343,14 @@ export interface KitItem {
 }
 
 /**
- * O kit do atleta, como o dono definiu em 01/12/2026: uniforme, pulseira, toalha personalizada,
- * Carbogel e brindes dos patrocinadores. Em 02/12 entrou o tubo de açaí da Fast Açaí, o único item
- * com marca e com foto (a do produto, enviada pelo dono). A pulseira é a de credencial do plano do torneio ("só quem
- * tem pulseira entra na área das quadras"). Sem quantidade, tamanho, valor nem marca de patrocinador: nada disso
- * está definido, e os brindes ficam genéricos de propósito.
+ * O kit do atleta, como o dono definiu em 01/12/2026: uniforme, toalha personalizada, Carbogel e
+ * brindes dos patrocinadores. Em 02/12 entrou o tubo de açaí da Fast Açaí, o único item com marca e
+ * com foto (a do produto, enviada pelo dono). Em 03/12 o dono tirou o cartão da pulseira. Sem
+ * quantidade, tamanho, valor nem marca de patrocinador: nada disso está definido, e os brindes
+ * ficam genéricos de propósito.
  */
 export const KIT_ITEMS: readonly KitItem[] = [
   { icon: 'jersey', name: 'Uniforme', text: 'As duas peças do uniforme do torneio, com o seu nome e o seu número.' },
-  { icon: 'wristband', name: 'Pulseira', text: 'A sua credencial: é ela que libera a entrada na área das quadras.' },
   { icon: 'towel', name: 'Toalha personalizada', text: 'Para levar para a areia no dia do torneio.' },
   { icon: 'gel', name: 'Carbogel', text: 'Energia à mão entre um jogo e outro.' },
   {

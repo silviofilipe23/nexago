@@ -24,7 +24,7 @@ import { COURT_PERKS, KIT_ITEMS, KIT_PICKUP } from './open-data';
           Todo atleta inscrito retira o seu kit antes do primeiro saque.
         </p>
 
-        <!-- Seis cartões: 1 coluna no celular, 2 no meio e 3 no desktop. -->
+        <!-- Cinco cartões: 1 coluna no celular, 2 no meio e 3 no desktop. -->
         <ul class="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           @for (item of items; track item.icon; let index = $index) {
             <li nxReveal [nxRevealDelay]="index * 90" class="item flex flex-col rounded-3 border border-line-strong bg-surface-1 p-6">
@@ -42,11 +42,6 @@ import { COURT_PERKS, KIT_ITEMS, KIT_PICKUP } from './open-data';
                     <path d="M22 6c2 5 5 7 10 7s8-2 10-7l8 3c-1 8 1 14 6 18v27a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V27c5-4 7-10 6-18z" />
                     <path d="M8 46h48" class="hot" />
                     <path d="M27 24h10M32 30v10" />
-                  }
-                  @case ('wristband') {
-                    <path d="M6 24h52a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4v-8a4 4 0 0 1 4-4z" />
-                    <path d="M40 24v16M48 24v16" class="hot" />
-                    <path d="M10 32h3M18 32h3M26 32h3" />
                   }
                   @case ('towel') {
                     <path d="M14 8h30a6 6 0 0 1 6 6v36a6 6 0 0 1-6 6H14z" />
@@ -117,7 +112,7 @@ import { COURT_PERKS, KIT_ITEMS, KIT_PICKUP } from './open-data';
       rotate: 14deg;
     }
 
-    /* O detalhe laranja de cada desenho: a faixa da regata, o fecho da pulseira, as listras da toalha, o raio, o laço. */
+    /* O detalhe laranja de cada desenho: a faixa da regata, as listras da toalha, o raio, o laço. */
     .hot {
       stroke: var(--color-brand);
     }

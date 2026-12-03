@@ -155,13 +155,14 @@ describe('conteúdo do torneio', () => {
     expect(STATS.find((stat) => stat.label.startsWith('jogos garantidos'))?.value).toBe(2);
   });
 
-  it('segue a programação do sábado, do congresso técnico à premiação, em ordem', () => {
+  it('segue a programação do sábado, do congresso técnico à resenha liberada, em ordem', () => {
     expect(SCHEDULE.map((moment) => [moment.time, moment.title])).toEqual([
       ['07h30', 'Congresso técnico'],
       ['08h00', 'Primeiro saque'],
       ['17h30', 'Semifinais da chave dos vencedores'],
       ['18h00', 'Finais'],
       ['19h00', 'Premiação e show ao vivo'],
+      ['19h01', 'Resenha liberada'],
     ]);
   });
 
@@ -273,10 +274,9 @@ describe('patrocinadores da página', () => {
 });
 
 describe('kit do atleta', () => {
-  it('tem os seis itens definidos, nesta ordem', () => {
+  it('tem os cinco itens definidos, nesta ordem', () => {
     expect(KIT_ITEMS.map((item) => item.name)).toEqual([
       'Uniforme',
-      'Pulseira',
       'Toalha personalizada',
       'Carbogel',
       'Açaí no tubo',
@@ -301,12 +301,8 @@ describe('kit do atleta', () => {
     }
   });
 
-  it('descreve a pulseira só pelo que o plano diz: credencial de acesso à área das quadras', () => {
-    const wristband = KIT_ITEMS.find((item) => item.icon === 'wristband');
-
-    expect(wristband?.name).toBe('Pulseira');
-    expect(wristband?.text).toContain('credencial');
-    expect(wristband?.text).toContain('área das quadras');
+  it('não tem mais o cartão da pulseira (decisão do dono em 03/12/2026)', () => {
+    expect(KIT_ITEMS.some((item) => /pulseira/i.test(item.name + item.text))).toBe(false);
   });
 
   it('descreve os brindes sem citar marca: o nome de nenhum patrocinador aparece', () => {

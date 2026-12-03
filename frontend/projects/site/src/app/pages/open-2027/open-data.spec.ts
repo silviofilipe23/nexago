@@ -1,6 +1,7 @@
 import {
   ATTRACTIONS,
   CATEGORIES,
+  DRAW_RULES,
   EVENT_STARTS_AT,
   EXTRAS,
   FORMAT_STEPS,
@@ -12,9 +13,11 @@ import {
   COURT_PERKS,
   KIT_ITEMS,
   KIT_PICKUP,
+  MAIN_DRAW_TEAMS,
   MANIFESTO,
   PODIUM_GIFTS,
   PODIUM_PLACES,
+  QUALIFY_SPOTS,
   SCHEDULE,
   SECOND_BATCH_STARTS_AT,
   SIGNUP_CLOSES_AT,
@@ -120,6 +123,36 @@ describe('conteúdo do torneio', () => {
     expect(ring?.detail).toBe(
       'O anel será de prata pura com cristais de zircônia. Uma verdadeira joia que será a marca dos eventos da nexaGO. Só os melhores terão o prazer de usá-lo.',
     );
+  });
+
+  it('limita a chave principal a 16 duplas por categoria, 64 no total', () => {
+    const main = DRAW_RULES.find((rule) => rule.kind === 'main');
+
+    expect(MAIN_DRAW_TEAMS).toBe(16);
+    expect(main?.figure).toBe('16');
+    expect(main?.text).toContain('no máximo 16 duplas');
+    expect(STATS.find((stat) => stat.label.startsWith('duplas'))?.value).toBe(MAIN_DRAW_TEAMS * CATEGORIES.length);
+  });
+
+  it('abre o qualify sozinho quando passa de 16 duplas, valendo 4 vagas na chave principal', () => {
+    const qualify = DRAW_RULES.find((rule) => rule.kind === 'qualify');
+
+    expect(QUALIFY_SPOTS).toBe(4);
+    expect(qualify?.figure).toBe('4');
+    expect(qualify?.text).toContain('mais de 16 duplas');
+    expect(qualify?.text).toContain('automaticamente');
+    expect(qualify?.text).toContain('4 vagas');
+  });
+
+  it('deixa claro que o qualify é só do Open; nos Iniciantes é lista de espera', () => {
+    const openOnly = DRAW_RULES.find((rule) => rule.kind === 'open-only');
+
+    expect(openOnly?.text).toContain('apenas para o Open Masculino e o Open Feminino');
+    expect(openOnly?.text).toContain('lista de espera');
+    for (const category of CATEGORIES) {
+      expect(category.note.includes('Qualify')).toBe(category.open);
+    }
+    expect(DRAW_RULES.map((rule) => rule.kind)).toEqual(['main', 'qualify', 'open-only']);
   });
 
   it('fala em 4 quadras de jogo, mais 1 de aquecimento, nunca em 3', () => {

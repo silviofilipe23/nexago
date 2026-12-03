@@ -8,6 +8,8 @@
  * eliminatória: congresso técnico às 07h30, primeiro saque às 08h00, semifinais da chave dos
  * vencedores às 17h30, finais às 18h00, premiação com show ao vivo às 19h00 e resenha liberada às
  * 19h01 (dono, 03/12/2026).
+ * A chave principal tem 16 duplas por categoria; no Open, passando disso, o qualify entra sozinho e
+ * vale 4 vagas (dono, 03/12/2026). O formato do qualify continua de fora.
  * Também de 02/12: prêmio do Open em R$ 2.000, R$ 1.200 e R$ 800, inscrição isenta na próxima etapa
  * para os pódios do Iniciante e uniforme diferenciado para o top 3 do ranking de equipes.
  */
@@ -205,6 +207,47 @@ export const ATTRACTIONS: readonly Attraction[] = [
   },
 ];
 
+/** Duplas na chave principal de cada categoria e vagas que o qualify do Open dá nela. */
+export const MAIN_DRAW_TEAMS = 16;
+export const QUALIFY_SPOTS = 4;
+const QUALIFY_DAY = 'sexta, 12/03';
+
+export type DrawRuleKind = 'main' | 'qualify' | 'open-only';
+
+export interface DrawRule {
+  readonly kind: DrawRuleKind;
+  readonly tag: string;
+  /** O destaque do cartão, em letra grande. */
+  readonly figure: string;
+  readonly title: string;
+  readonly text: string;
+}
+
+/** Quem entra na chave principal: o limite por categoria, o qualify e para quem ele vale. */
+export const DRAW_RULES: readonly DrawRule[] = [
+  {
+    kind: 'main',
+    tag: 'Evento principal',
+    figure: String(MAIN_DRAW_TEAMS),
+    title: 'duplas por categoria',
+    text: `A chave principal de cada categoria tem no máximo ${MAIN_DRAW_TEAMS} duplas. É esse o tamanho do torneio no sábado.`,
+  },
+  {
+    kind: 'qualify',
+    tag: `Qualify · ${QUALIFY_DAY}`,
+    figure: String(QUALIFY_SPOTS),
+    title: 'vagas pelo qualify',
+    text: `Se um Open tiver mais de ${MAIN_DRAW_TEAMS} duplas inscritas, o qualify acontece automaticamente e vale ${QUALIFY_SPOTS} vagas na chave principal.`,
+  },
+  {
+    kind: 'open-only',
+    tag: 'Para quem vale',
+    figure: 'Open',
+    title: 'Masculino e Feminino',
+    text: 'O qualify vale apenas para o Open Masculino e o Open Feminino. Nos Iniciantes não tem qualify: lotou, abre lista de espera.',
+  },
+];
+
 export interface Category {
   readonly name: string;
   readonly gender: string;
@@ -219,7 +262,7 @@ const OPEN_LEVEL = 'Do nível Intermediário para cima';
 const INICIANTE_PRIZE = 'Medalhas do 1º ao 3º lugar';
 const OPEN_PRIZE = `${OPEN_CASH_PRIZES[1]} · ${OPEN_CASH_PRIZES[2]} · ${OPEN_CASH_PRIZES[3]}, anel e medalhas`;
 const INICIANTE_NOTE = 'Lotou? Abre lista de espera.';
-const OPEN_NOTE = 'Passou de 16 duplas? Qualify na sexta, 12/03, vale 4 vagas.';
+const OPEN_NOTE = `Passou de ${MAIN_DRAW_TEAMS} duplas? Qualify na ${QUALIFY_DAY}, vale ${QUALIFY_SPOTS} vagas.`;
 
 export const CATEGORIES: readonly Category[] = [
   { name: 'Iniciante', gender: 'Feminino', level: INICIANTE_LEVEL, prize: INICIANTE_PRIZE, note: INICIANTE_NOTE, open: false },

@@ -153,19 +153,18 @@ describe('SPONSORS', () => {
     expect(slots.slice(2).every((slot) => slot.sponsor === null)).toBe(true);
   });
 
-  it('mostra só o logo das marcas da Prata, sem frase', () => {
-    for (const sponsor of SPONSORS.filter((item) => item.tier === 'Prata')) {
-      expect(sponsor.note).toBeUndefined();
+  it('mostra só o logo de cada marca, sem frase', () => {
+    for (const sponsor of SPONSORS) {
+      expect(Object.keys(sponsor).sort()).toEqual(['logo', 'name', 'tier']);
     }
   });
 
-  it('põe o CT Goiânia Sports no 1º espaço dos apoiadores, com o prêmio dos campeões', () => {
+  it('põe o CT Goiânia Sports no 1º espaço dos apoiadores', () => {
     const apoio = SPONSOR_TIERS.find((tier) => tier.name === 'Apoio');
     const slots = sponsorSlots(apoio!, SPONSORS);
 
     expect(slots[0].sponsor?.name).toBe('CT Goiânia Sports');
     expect(slots[0].sponsor?.logo).toBe('img/patrocinadores/ct-goiania-sports.webp');
-    expect(slots[0].sponsor?.note).toBe('1 mês de treinamento personal de vôlei de praia para os campeões');
     expect(slots.slice(1).every((slot) => slot.sponsor === null)).toBe(true);
   });
 
@@ -277,9 +276,17 @@ describe('brindes do pódio', () => {
   it('dá sessão gratuita aos campeões, 50% ao segundo lugar e 30% ao terceiro', () => {
     const fromPartner = (place: 1 | 2 | 3) => podiumGiftsFor(place, PODIUM_GIFTS).filter((gift) => gift.partner);
 
-    expect(fromPartner(1).map((gift) => gift.text)).toEqual(['Uma sessão gratuita na Maximize Fisioterapia.']);
+    expect(fromPartner(1)[0].text).toBe('Uma sessão gratuita na Maximize Fisioterapia.');
     expect(fromPartner(2).map((gift) => gift.value)).toEqual(['50%']);
     expect(fromPartner(3).map((gift) => gift.value)).toEqual(['30%']);
+  });
+
+  it('dá aos campeões 1 mês de treinamento personal de vôlei de praia no CT Goiânia Sports', () => {
+    const ct = PODIUM_GIFTS.filter((gift) => gift.partner?.name === 'CT Goiânia Sports');
+
+    expect(ct.map((gift) => [gift.place, gift.text])).toEqual([
+      [1, '1 mês de treinamento personal de vôlei de praia no CT Goiânia Sports.'],
+    ]);
   });
 
   it('paga R$ 2.000, R$ 1.200 e R$ 800 no Open, primeiro vale de cada degrau', () => {

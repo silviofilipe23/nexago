@@ -299,24 +299,17 @@ export interface Sponsor {
   readonly name: string;
   /** Caminho do logo em `public/`. */
   readonly logo: string;
-  /** O que a marca dá no torneio, em uma linha abaixo do logo. Sem ela, o espaço mostra só o logo. */
-  readonly note?: string;
 }
 
 /**
- * Marcas confirmadas pelo dono. Fast Açaí e Gelo Mineral na cota Prata desde 02/12/2026, só com o
- * logo (o dono tirou a frase da água da Gelo Mineral no mesmo dia). CT Goiânia Sports entre os
- * apoiadores, com o prêmio que dá aos campeões; em quais categorias vale não foi definido.
+ * Marcas confirmadas pelo dono em 02/12/2026: Fast Açaí e Gelo Mineral na cota Prata e CT Goiânia
+ * Sports entre os apoiadores. Cada espaço mostra só o logo; o que a marca dá aos campeões fica em
+ * PODIUM_GIFTS.
  */
 export const SPONSORS: readonly Sponsor[] = [
   { tier: 'Prata', name: 'Fast Açaí', logo: 'img/patrocinadores/fast-acai.webp' },
   { tier: 'Prata', name: 'Gelo Mineral', logo: 'img/patrocinadores/gelo-mineral.webp' },
-  {
-    tier: 'Apoio',
-    name: 'CT Goiânia Sports',
-    logo: 'img/patrocinadores/ct-goiania-sports.webp',
-    note: '1 mês de treinamento personal de vôlei de praia para os campeões',
-  },
+  { tier: 'Apoio', name: 'CT Goiânia Sports', logo: 'img/patrocinadores/ct-goiania-sports.webp' },
 ];
 
 export interface SponsorSlot {
@@ -394,6 +387,7 @@ export function instagramUrl(handle: string): string {
 }
 
 const MAXIMIZE: Partner = { name: 'Maximize Fisioterapia' };
+const CT_GOIANIA: Partner = { name: 'CT Goiânia Sports' };
 
 export type PodiumPlace = 1 | 2 | 3;
 
@@ -418,15 +412,23 @@ export interface PodiumGift {
 
 /**
  * O que cada degrau do pódio leva (decisões do dono em 02/12/2026): o prêmio em dinheiro do Open
- * e os brindes dos parceiros. Para incluir outro, basta mais uma linha com o lugar do pódio: a
- * seção empilha os vales de cada degrau, na ordem daqui. Em quais categorias o brinde da Maximize
- * vale, e se prêmio e brinde são por atleta ou por dupla, não foi definido: a página não diz.
+ * e os brindes dos parceiros (Maximize Fisioterapia nos três degraus; CT Goiânia Sports, apoiador,
+ * só para os campeões). Para incluir outro, basta mais uma linha com o lugar do pódio: a
+ * seção empilha os vales de cada degrau, na ordem daqui. Em quais categorias os brindes dos parceiros
+ * valem, e se prêmio e brinde são por atleta ou por dupla, não foi definido: a página não diz.
  */
 export const PODIUM_GIFTS: readonly PodiumGift[] = [
   { place: 1, value: OPEN_CASH_PRIZES[1], caption: 'em dinheiro', text: 'Prêmio do Open para o 1º lugar.', scope: 'Open' },
   { place: 2, value: OPEN_CASH_PRIZES[2], caption: 'em dinheiro', text: 'Prêmio do Open para o 2º lugar.', scope: 'Open' },
   { place: 3, value: OPEN_CASH_PRIZES[3], caption: 'em dinheiro', text: 'Prêmio do Open para o 3º lugar.', scope: 'Open' },
   { place: 1, value: 'Grátis', caption: 'uma sessão', text: 'Uma sessão gratuita na Maximize Fisioterapia.', partner: MAXIMIZE },
+  {
+    place: 1,
+    value: '1 mês',
+    caption: 'de personal',
+    text: '1 mês de treinamento personal de vôlei de praia no CT Goiânia Sports.',
+    partner: CT_GOIANIA,
+  },
   { place: 2, value: '50%', caption: 'de desconto', text: 'Voucher de 50% de desconto na sessão da Maximize Fisioterapia.', partner: MAXIMIZE },
   { place: 3, value: '30%', caption: 'de desconto', text: 'Voucher de 30% de desconto na sessão da Maximize Fisioterapia.', partner: MAXIMIZE },
 ];

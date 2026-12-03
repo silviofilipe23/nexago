@@ -3,8 +3,7 @@ import { RevealDirective } from '../../shared/reveal.directive';
 import { SPONSORS, SPONSOR_TIERS, sponsorSlots } from './open-data';
 
 /**
- * Patrocinadores, por cota. O espaço de uma marca de `SPONSORS` mostra o logo dela e, quando há,
- * a linha do que ela dá no torneio (`note`); os que sobram
+ * Patrocinadores, por cota. O espaço de uma marca de `SPONSORS` mostra o logo dela; os que sobram
  * aparecem como reservados (tracejado, com a cota e a posição), sem nome ou logo de exemplo.
  */
 @Component({
@@ -35,10 +34,7 @@ import { SPONSORS, SPONSOR_TIERS, sponsorSlots } from './open-data';
                 @for (slot of tier.slots; track slot.position; let index = $index) {
                   <li nxReveal [nxRevealDelay]="index * 80" class="slot" [class.is-empty]="!slot.sponsor">
                     @if (slot.sponsor; as sponsor) {
-                      <img [src]="sponsor.logo" [alt]="sponsor.name" loading="lazy" class="max-h-[85%] max-w-[85%] object-contain" [class.has-note]="sponsor.note" />
-                      @if (sponsor.note) {
-                        <span class="op-mono text-pretty text-fg/80">{{ sponsor.note }}</span>
-                      }
+                      <img [src]="sponsor.logo" [alt]="sponsor.name" loading="lazy" class="max-h-[85%] max-w-[85%] object-contain" />
                     } @else {
                       <span class="op-mono text-text-mute">Espaço reservado</span>
                       <span class="op-mono text-text-dim">{{ tier.name }} · {{ pad(slot.position) }}</span>
@@ -93,11 +89,9 @@ import { SPONSORS, SPONSOR_TIERS, sponsorSlots } from './open-data';
       text-align: center;
     }
 
-    /* Com frase, o logo tem altura própria e a frase vem logo abaixo; o espaço cresce para caber os dois. */
-    .slot img.has-note {
-      height: clamp(4rem, 6vw, 5.5rem);
-      max-height: none;
-      width: auto;
+    /* Nos apoiadores, o logo não passa da altura do espaço, para a linha não ficar maior que a da Prata. */
+    .is-small .slot img {
+      max-height: var(--slot-height);
     }
 
     /* Reservado: tracejado e hachurado, para ninguém confundir com uma marca. */

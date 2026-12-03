@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="../guia/wide.css">
+<style>
+  /* Capa: três telas da retrospectiva em leque. O principal fica no centro (o app corta quadrado nas listas). */
+  .art { background:
+      radial-gradient(48% 75% at 50% 48%, rgba(255,106,26,.42), rgba(255,106,26,0) 70%),
+      radial-gradient(60% 60% at 100% 0%, rgba(122,42,5,.55), rgba(122,42,5,0) 70%),
+      radial-gradient(50% 60% at 0% 100%, rgba(122,42,5,.35), rgba(122,42,5,0) 70%),
+      linear-gradient(180deg, #120703, #070302); }
+  .story { position: absolute; top: 50%; left: 50%; border-radius: 16px; overflow: hidden;
+    box-shadow: 0 30px 70px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.08); }
+  .story img { display: block; width: 100%; height: 100%; }
+  .side { width: 186px; height: 331px; filter: brightness(.78); }
+  .l { transform: translate(-50%,-50%) translateX(-158px) translateY(8px) rotate(-8deg); }
+  .r { transform: translate(-50%,-50%) translateX(158px) translateY(8px) rotate(8deg); }
+  .c { width: 222px; height: 395px; transform: translate(-50%,-50%); z-index: 2;
+    box-shadow: 0 40px 90px rgba(0,0,0,.75), 0 0 0 1px rgba(255,255,255,.12), 0 0 80px rgba(255,106,26,.25); }
+</style></head>
+<body><div class="art">
+  <div class="story side l"><img src="telas/1-time.webp"></div>
+  <div class="story side r"><img src="telas/8-style.webp"></div>
+  <div class="story c"><img src="telas/9-summary.webp"></div>
+</div></body></html>

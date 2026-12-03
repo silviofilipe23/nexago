@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="../guia/wide.css">
+<style>
+  /* Cinco telas lado a lado: arena, torneios, parceria, rival, evolução. */
+  .rowt { position: absolute; left: 12px; right: 12px; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 14px; }
+  .s { width: 144px; height: 256px; border-radius: 12px; overflow: hidden; flex-shrink: 0;
+    box-shadow: 0 22px 50px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.08); }
+  .s img { display: block; width: 100%; height: 100%; }
+  .s:nth-child(odd) { transform: translateY(-12px); }
+  .s:nth-child(even) { transform: translateY(12px); }
+</style></head>
+<body><div class="art">
+  <div class="rowt">
+    <div class="s"><img src="telas/2-arena.webp"></div>
+    <div class="s"><img src="telas/3-tournaments.webp"></div>
+    <div class="s"><img src="telas/5-partner.webp"></div>
+    <div class="s"><img src="telas/6-rival.webp"></div>
+    <div class="s"><img src="telas/7-evolution.webp"></div>
+  </div>
+</div></body></html>

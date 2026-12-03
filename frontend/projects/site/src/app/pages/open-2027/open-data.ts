@@ -303,7 +303,7 @@ export interface Sponsor {
 
 /**
  * Marcas confirmadas pelo dono em 02/12/2026: Fast Açaí e Gelo Mineral na cota Prata, CT Goiânia
- * Sports e Fast Salgados entre os apoiadores. Cada espaço mostra só o logo; o que a marca dá aos campeões fica em
+ * Sports, Fast Salgados e Maximize Fisioterapia entre os apoiadores. Cada espaço mostra só o logo; o que a marca dá aos campeões fica em
  * PODIUM_GIFTS.
  */
 export const SPONSORS: readonly Sponsor[] = [
@@ -311,6 +311,7 @@ export const SPONSORS: readonly Sponsor[] = [
   { tier: 'Prata', name: 'Gelo Mineral', logo: 'img/patrocinadores/gelo-mineral.webp' },
   { tier: 'Apoio', name: 'CT Goiânia Sports', logo: 'img/patrocinadores/ct-goiania-sports.webp' },
   { tier: 'Apoio', name: 'Fast Salgados', logo: 'img/patrocinadores/fast-salgados.webp' },
+  { tier: 'Apoio', name: 'Maximize Fisioterapia', logo: 'img/patrocinadores/maximize-fisioterapia.webp' },
 ];
 
 export interface SponsorSlot {

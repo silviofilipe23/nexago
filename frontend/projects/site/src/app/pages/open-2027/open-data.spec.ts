@@ -159,7 +159,7 @@ describe('SPONSORS', () => {
     }
   });
 
-  it('põe o CT Goiânia Sports e a Fast Salgados nos dois primeiros espaços dos apoiadores', () => {
+  it('põe CT Goiânia Sports, Fast Salgados e Maximize Fisioterapia nos três primeiros espaços dos apoiadores', () => {
     const apoio = SPONSOR_TIERS.find((tier) => tier.name === 'Apoio');
     const slots = sponsorSlots(apoio!, SPONSORS);
 
@@ -167,7 +167,9 @@ describe('SPONSORS', () => {
     expect(slots[0].sponsor?.logo).toBe('img/patrocinadores/ct-goiania-sports.webp');
     expect(slots[1].sponsor?.name).toBe('Fast Salgados');
     expect(slots[1].sponsor?.logo).toBe('img/patrocinadores/fast-salgados.webp');
-    expect(slots.slice(2).every((slot) => slot.sponsor === null)).toBe(true);
+    expect(slots[2].sponsor?.name).toBe('Maximize Fisioterapia');
+    expect(slots[2].sponsor?.logo).toBe('img/patrocinadores/maximize-fisioterapia.webp');
+    expect(slots.slice(3).every((slot) => slot.sponsor === null)).toBe(true);
   });
 
   it('só usa cotas que existem', () => {
@@ -212,12 +214,13 @@ describe('patrocinadores da página', () => {
     ]);
   });
 
-  it('anuncia a Fast Açaí e a Gelo Mineral na Prata e o CT Goiânia Sports e a Fast Salgados entre os apoiadores', () => {
+  it('anuncia a Fast Açaí e a Gelo Mineral na Prata e três apoiadores', () => {
     expect(SPONSORS.map((sponsor) => [sponsor.tier, sponsor.name])).toEqual([
       ['Prata', 'Fast Açaí'],
       ['Prata', 'Gelo Mineral'],
       ['Apoio', 'CT Goiânia Sports'],
       ['Apoio', 'Fast Salgados'],
+      ['Apoio', 'Maximize Fisioterapia'],
     ]);
   });
 });

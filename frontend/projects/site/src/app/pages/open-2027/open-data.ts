@@ -5,7 +5,8 @@
  * "a definir" fica de fora de propósito: prêmio em dinheiro dos Iniciantes, formato do qualify e
  * parceiro de mídia. O anel é só dos campeões dos dois Open. Desde 03/12 o torneio é num dia só,
  * sábado 13/03, em 4 quadras de jogo (mais 1 de aquecimento), com as categorias em dupla
- * eliminatória: primeiro saque às 08h00 e finais às 18h00 (decisão do dono em 03/12/2026).
+ * eliminatória: congresso técnico às 07h30, primeiro saque às 08h00, semifinais da chave dos
+ * vencedores às 17h30, finais às 18h00 e premiação com show ao vivo às 19h00 (dono, 03/12/2026).
  * Também de 02/12: prêmio do Open em R$ 2.000, R$ 1.200 e R$ 800, inscrição isenta na próxima etapa
  * para os pódios do Iniciante e uniforme diferenciado para o top 3 do ranking de equipes.
  */
@@ -229,15 +230,22 @@ export interface ScheduleMoment {
   readonly day: 'Sábado';
   readonly time: string;
   readonly title: string;
-  readonly note: string;
+  /** Linha de apoio embaixo do título; sem ela, o momento mostra só hora e título. */
+  readonly note?: string;
   /** As finais na quadra central: ganham destaque e faíscas. */
   readonly final?: boolean;
 }
 
-/** O dia do torneio, sábado 13/03 (horários do dono em 03/12/2026). A rolagem atravessa do primeiro saque às finais. */
+/**
+ * O dia do torneio, sábado 13/03 (horários do dono em 03/12/2026). A rolagem atravessa do
+ * congresso técnico à premiação. Só os horários que o dono deu: nada de fase intermediária inventada.
+ */
 export const SCHEDULE: readonly ScheduleMoment[] = [
+  { day: 'Sábado', time: '07h30', title: 'Congresso técnico', note: 'Meia hora antes do primeiro saque.' },
   { day: 'Sábado', time: '08h00', title: 'Primeiro saque', note: `Dupla eliminatória nas ${GAME_COURTS} quadras de jogo.` },
+  { day: 'Sábado', time: '17h30', title: 'Semifinais da chave dos vencedores' },
   { day: 'Sábado', time: '18h00', title: 'Finais', note: 'As quatro finais, ao vivo na quadra central. Depois, o pódio.', final: true },
+  { day: 'Sábado', time: '19h00', title: 'Premiação e show ao vivo', note: 'Anéis, medalhas, confetes e espumante.' },
 ];
 
 export interface Batch {

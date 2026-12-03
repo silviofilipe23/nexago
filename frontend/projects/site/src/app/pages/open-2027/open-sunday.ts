@@ -57,7 +57,7 @@ const SKIES: readonly string[] = [
         <div class="mx-auto grid w-full max-w-[92rem] flex-1 items-center gap-10 px-5 pb-10 pt-24 sm:px-8 lg:grid-cols-[1.25fr_1fr]">
           <div>
             <p class="op-mono text-sand">Programação · Sábado, 13/03</p>
-            <h2 class="op-display mt-4 text-[clamp(2.4rem,5vw,4.5rem)] text-fg">Do primeiro saque às finais</h2>
+            <h2 class="op-display mt-4 text-[clamp(2.4rem,5vw,4.5rem)] text-fg">O sábado, hora a hora</h2>
 
             <div class="mt-8" aria-live="polite">
               <p class="op-mono flex items-center gap-3 text-fg">
@@ -70,7 +70,9 @@ const SKIES: readonly string[] = [
               <p class="op-display text-[clamp(2.2rem,5.4vw,5rem)]" [class.text-brand]="current().final" [class.text-sand]="!current().final">
                 {{ current().title }}
               </p>
-              <p class="mt-3 text-lg text-fg/80 sm:text-xl">{{ current().note }}</p>
+              @if (current().note; as note) {
+                <p class="mt-3 text-lg text-fg/80 sm:text-xl">{{ note }}</p>
+              }
             </div>
           </div>
 

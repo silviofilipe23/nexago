@@ -32,3 +32,12 @@ export function artifactsTournamentsPath(projectId: string = getFirebaseProjectI
 export function artifactsDrawSessionsPath(projectId: string = getFirebaseProjectId()): string {
   return `${artifactsPublicDataBase(projectId)}/drawSessions`;
 }
+
+/**
+ * Sorteio de brindes (`prizeDraws/{tournamentId}`). Leitura pública (telão e
+ * comprovante abrem sem login); `entries/{uid}` só o próprio atleta e quem
+ * gerencia o torneio. Escrita só via CF.
+ */
+export function artifactsPrizeDrawsPath(projectId: string = getFirebaseProjectId()): string {
+  return `${artifactsPublicDataBase(projectId)}/prizeDraws`;
+}

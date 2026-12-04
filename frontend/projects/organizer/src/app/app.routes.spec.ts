@@ -64,4 +64,17 @@ describe('app.routes', () => {
     expect(findRoute(routes, ['painel', 'eventos/:id', 'telao'])).not.toBeNull();
     expect((findRoute(routes, ['painel'])?.canActivate ?? []).length).toBe(2);
   });
+
+  it('serve o Sorteio de brindes e o console como abas do torneio', () => {
+    expect(findRoute(routes, ['painel', 'eventos/:id', 'brindes', ''])).not.toBeNull();
+    expect(findRoute(routes, ['painel', 'eventos/:id', 'brindes', 'console'])).not.toBeNull();
+  });
+
+  it('abre o telão e o comprovante dos brindes sem login', () => {
+    for (const path of ['brindes/:tournamentId', 'brindes/:tournamentId/comprovante']) {
+      const rota = findRoute(routes, [path]);
+      expect(rota).not.toBeNull();
+      expect(rota?.canActivate ?? []).toEqual([]);
+    }
+  });
 });

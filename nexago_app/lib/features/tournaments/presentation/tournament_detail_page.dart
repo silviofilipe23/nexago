@@ -36,6 +36,7 @@ import '../../organizer/domain/tournament_reviews/organizer_tournament_review_pr
 import '../domain/tournament_review_public_logic.dart';
 import 'widgets/tournament_review/tournament_public_reviews_section.dart';
 import 'widgets/live_stream/tournament_live_stream_section.dart';
+import '../../prize_draw/presentation/widgets/prize_draw_tournament_card.dart';
 import '../../organizer_public_profile/domain/organizer_public_profile_logic.dart';
 import '../../organizer_public_profile/domain/organizer_public_profile_models.dart';
 import '../../organizer_public_profile/domain/organizer_public_profile_providers.dart';
@@ -416,6 +417,11 @@ class _TournamentDetailContentState
               SliverToBoxAdapter(
                 child: TournamentLiveStreamSection(
                   tournament: widget.tournament,
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: PrizeDrawTournamentCard(
+                  tournamentId: widget.tournament.id,
                 ),
               ),
               SliverToBoxAdapter(

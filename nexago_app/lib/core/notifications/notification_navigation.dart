@@ -601,6 +601,15 @@ String? resolveNotificationRoute(Map<String, dynamic> data) {
   // (item antigo do inbox), o tipo ainda leva a Meu cashback.
   if (type.startsWith('cashback_')) return AppRoutes.athleteCashback;
 
+  // Sorteio de brindes (`prize_draw_started`, `prize_draw_won`): o `url` já
+  // é `/torneios/{id}/brindes`; sem ele, monta pelo `tournamentId`.
+  if (type.startsWith('prize_draw_')) {
+    final prizeTournamentId = (data['tournamentId'] as String?)?.trim() ?? '';
+    if (prizeTournamentId.isEmpty) return null;
+    return AppRoutes.tournamentPrizeDraw
+        .replaceAll(':tournamentId', prizeTournamentId);
+  }
+
   // Post do blog (e resposta à dúvida nele): sem `url`, monta pelo `postId`;
   // sem os dois, o feed.
   if (type == blogPostNotificationType ||

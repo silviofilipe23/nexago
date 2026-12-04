@@ -90,6 +90,18 @@ import {
   publishDrawSession,
   voidDrawSession,
 } from "./draw-sessions";
+// Sorteio de brindes — cadastro, console ao vivo e entrada do atleta.
+import {
+  upsertPrizeDrawPrize,
+  deletePrizeDrawPrize,
+  updatePrizeDrawRules,
+  startPrizeDraw,
+  drawNextPrizeAward,
+  resolvePrizeAward,
+  closePrizeDraw,
+  joinPrizeDraw,
+  leavePrizeDraw,
+} from "./prize-draws";
 import {
   generateCategoryBracket,
   organizerConfirmRegistrationPayment,
@@ -616,6 +628,15 @@ export {
   replaceRevealPhrase,
   publishDrawSession,
   voidDrawSession,
+  upsertPrizeDrawPrize,
+  deletePrizeDrawPrize,
+  updatePrizeDrawRules,
+  startPrizeDraw,
+  drawNextPrizeAward,
+  resolvePrizeAward,
+  closePrizeDraw,
+  joinPrizeDraw,
+  leavePrizeDraw,
   generateCategoryBracket,
   organizerConfirmRegistrationPayment,
   organizerRevertRegistrationPayment,

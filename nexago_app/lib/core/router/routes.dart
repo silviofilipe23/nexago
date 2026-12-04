@@ -1022,6 +1022,18 @@ abstract final class AppRoutes {
   static const String tournamentPredictions =
       '/torneios/:tournamentId/palpites';
 
+  /// Sorteio de brindes do torneio: `/torneios/:tournamentId/brindes`
+  /// (destino dos pushes `prize_draw_started` e `prize_draw_won`).
+  static const String tournamentPrizeDraw = '/torneios/:tournamentId/brindes';
+
+  /// Requisitos do apoiador de um brinde.
+  static const String tournamentPrizeDrawRequirements =
+      '/torneios/:tournamentId/brindes/requisitos/:prizeId';
+
+  /// Montar o story do brinde ganho.
+  static const String tournamentPrizeDrawStory =
+      '/torneios/:tournamentId/brindes/story/:prizeId';
+
   /// Chave interativa (dupla eliminatória): `/torneios/:tournamentId/chave/:categoryId`
   static const String tournamentDoubleEliminationBracket =
       '/torneios/:tournamentId/chave/:categoryId';
@@ -1536,6 +1548,10 @@ abstract final class AppRouteNames {
   static const String tournamentReview = 'tournamentReview';
   static const String tournamentEnrolledAthletes = 'tournamentEnrolledAthletes';
   static const String tournamentPredictions = 'tournamentPredictions';
+  static const String tournamentPrizeDraw = 'tournamentPrizeDraw';
+  static const String tournamentPrizeDrawRequirements =
+      'tournamentPrizeDrawRequirements';
+  static const String tournamentPrizeDrawStory = 'tournamentPrizeDrawStory';
   static const String tournamentDoubleEliminationBracket =
       'tournamentDoubleEliminationBracket';
   static const String tournamentRegistration = 'tournamentRegistration';

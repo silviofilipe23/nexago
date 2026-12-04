@@ -470,3 +470,17 @@ export function liveSideScoreOf(m: TournamentMatch, side: 'A' | 'B'): { mine: nu
   const score = live.superTiebreak ? (m.currentGame ?? { a: 0, b: 0 }) : live;
   return side === 'A' ? { mine: score.a, theirs: score.b } : { mine: score.b, theirs: score.a };
 }
+
+/**
+ * Legenda da live do YouTube ("Quadra 1"): o nome sai das partidas daquela quadra, porque o
+ * resumo do torneio do portal não traz a lista de quadras. Live do torneio inteiro, ou quadra
+ * sem partida nenhuma ainda, fica sem legenda — melhor nada que um id cru.
+ */
+export function liveStreamCourtLabel(
+  stream: { courtId: string | null } | null,
+  matches: readonly TournamentMatch[],
+): string {
+  const courtId = stream?.courtId;
+  if (!courtId) return '';
+  return matches.find((m) => m.courtId === courtId && m.courtName)?.courtName ?? '';
+}

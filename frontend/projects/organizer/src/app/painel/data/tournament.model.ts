@@ -2,6 +2,7 @@
  *  filtrado por `managerId == uid` — quem organiza o torneio. Ver `tournaments-repository.ts`
  *  pro mapeamento de campos. */
 
+import type { TournamentLiveStream } from '@nexago/live-stream';
 import type { TournamentPaymentMode, TournamentVisibility } from './tournament-create.model';
 import type { TournamentCollected } from './tournament-collected';
 import type { KocPhaseSpec } from './koc-phase-plan';
@@ -160,6 +161,9 @@ export interface OrganizerTournament {
    *  minuto sozinha quando a soma do set chega a 21. Ausente = desligado. */
   autoTechnicalTimeout?: boolean;
   sponsors: OrganizerTournamentSponsor[];
+  /** Live do YouTube no ar (espelho que a CF grava a partir de `broadcast/stream`). Ausente/null
+   *  = sem live. Opcional: fixtures antigas não precisam declarar. */
+  liveStream?: TournamentLiveStream | null;
   /** Papel de quem está logado NESTE torneio — `'owner'` quando `managerId` é o
    *  próprio uid, senão vem do espelho de staff. Só `listMyTournaments` sabe
    *  calcular isso hoje (é quem recebe o uid). As outras fontes de

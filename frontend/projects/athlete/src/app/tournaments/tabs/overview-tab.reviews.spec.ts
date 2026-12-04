@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService } from '../../auth/auth.service';
 import { PublicTournamentReviewsSource } from '../../data/public-tournament-reviews.source';
+import { TournamentLiveStreamSource } from '../../data/tournament-live-stream.source';
 import type { TournamentSummary } from '../../data/tournaments-repository';
 import { TournamentLiveStore } from '../tournament-live.store';
 import { OverviewTabComponent } from './overview-tab.component';
@@ -60,6 +61,7 @@ describe('Visão geral — avaliação pública', () => {
           provide: PublicTournamentReviewsSource,
           useValue: { watchSummary: () => () => undefined, watchReputation: () => () => undefined, fetchOrganizerName: () => Promise.resolve(null) },
         },
+        { provide: TournamentLiveStreamSource, useValue: { watch: () => () => undefined } },
       ],
     });
     const store = TestBed.inject(TournamentLiveStore);

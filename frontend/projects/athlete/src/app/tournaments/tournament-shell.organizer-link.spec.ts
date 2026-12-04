@@ -9,6 +9,7 @@ import { StaffTournamentsService } from '../data/staff-tournaments.service';
 import type { TournamentSummary } from '../data/tournaments-repository';
 import { TournamentLiveStore } from './tournament-live.store';
 import { TournamentShellComponent } from './tournament-shell.component';
+import { TournamentLiveStreamSource } from '../data/tournament-live-stream.source';
 
 @Component({ template: '' })
 class EmptyTabComponent {}
@@ -83,6 +84,7 @@ describe('TournamentShellComponent — linha "Organizado por"', () => {
           },
         },
         { provide: PartnerInvitesService, useValue: { pending: signal([]), pendingCount: signal(0), markAnswered: () => undefined } },
+        { provide: TournamentLiveStreamSource, useValue: { watch: () => () => undefined } },
         { provide: StaffTournamentsService, useValue: { count: signal(0) } },
       ],
     });

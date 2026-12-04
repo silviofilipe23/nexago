@@ -11,6 +11,7 @@ import {
   isSameSaoPauloDay,
   knockoutLabelOf,
   liveMatchesOf,
+  liveStreamCourtLabel,
   myDayTimeline,
   nextMatchOf,
   outcomeOf,
@@ -529,5 +530,24 @@ describe('categoryViewsOf / defaultCategoryViewOf', () => {
     const views = categoryViewsOf({ hasMatches: false, hasGroups: false });
     expect(views).toEqual(['chave']);
     expect(defaultCategoryViewOf(views)).toBe('chave');
+  });
+});
+
+describe('liveStreamCourtLabel', () => {
+  const matches = [
+    match({ id: 'a', courtId: 'q1', courtName: null }),
+    match({ id: 'b', courtId: 'q1', courtName: 'Quadra Central' }),
+    match({ id: 'c', courtId: 'q2', courtName: 'Quadra 2' }),
+  ];
+
+  it('nome da quadra da live, pela primeira partida que o traz', () => {
+    expect(liveStreamCourtLabel({ courtId: 'q1' }, matches)).toBe('Quadra Central');
+    expect(liveStreamCourtLabel({ courtId: 'q2' }, matches)).toBe('Quadra 2');
+  });
+
+  it('sem live, live do torneio inteiro ou quadra sem partida: vazio', () => {
+    expect(liveStreamCourtLabel(null, matches)).toBe('');
+    expect(liveStreamCourtLabel({ courtId: null }, matches)).toBe('');
+    expect(liveStreamCourtLabel({ courtId: 'q9' }, matches)).toBe('');
   });
 });

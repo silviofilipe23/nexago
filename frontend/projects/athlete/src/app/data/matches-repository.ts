@@ -83,6 +83,9 @@ export interface TournamentMatch {
   winnerAdvanceSlot: 'A' | 'B' | null;
   scheduleTime: Date | null;
   courtName: string | null;
+  /** Id da quadra — decide se a live do YouTube (presa a uma quadra) mostra esta partida.
+   *  Opcional: as fábricas de partida dos specs não precisam declarar. */
+  courtId?: string | null;
   /** Campos da operação ao vivo (`organizer-match-ops.ts`). */
   liveScore: MatchLiveScore | null;
   matchStartedAt: Date | null;
@@ -189,6 +192,7 @@ export function matchFromDoc(id: string, data: Record<string, unknown>): Tournam
     winnerAdvanceSlot: advanceSlotOf(data['winnerAdvance']),
     scheduleTime: toDate(data['scheduleTime']),
     courtName: optionalStr(data['courtName']),
+    courtId: optionalStr(data['courtId']),
     liveScore: liveScoreFromRaw(data['liveScore']),
     matchStartedAt: toDate(data['matchStartedAt']),
     checkIn: checkInFromRaw(data['checkIn']),

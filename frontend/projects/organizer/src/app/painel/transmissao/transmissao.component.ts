@@ -27,6 +27,7 @@ import { TransmissaoMultiComponent } from './transmissao-multi.component';
 import { TransmissaoPrejogoComponent } from './transmissao-prejogo.component';
 import { TransmissaoRankingComponent } from './transmissao-ranking.component';
 import { courtChipsOf, transmissaoUrl } from './transmissao-selectors';
+import { TransmissaoYoutubeComponent } from './transmissao-youtube.component';
 
 const ROUND_END_OPTIONS: readonly { value: KocRoundEndScreen; label: string }[] = [
   { value: 'rodizio', label: 'Rodízio' },
@@ -80,7 +81,7 @@ function typingTarget(t: EventTarget | null): boolean {
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [TransmissaoDataService],
   host: { '(document:keydown)': 'onKey($event)' },
-  imports: [TransmissaoEntrevistaComponent, TransmissaoPrejogoComponent, TransmissaoRankingComponent, TransmissaoMultiComponent, TransmissaoBolaoComponent, TransmissaoGradeComponent, TransmissaoIntervaloComponent, TransmissaoTelasComponent, TransmissaoLancesComponent, TransmissaoAtletaComponent, TransmissaoComentaristasComponent, TransmissaoGrupoComponent, TransmissaoChaveComponent, TransmissaoEventosComponent, RouterLink],
+  imports: [TransmissaoEntrevistaComponent, TransmissaoPrejogoComponent, TransmissaoRankingComponent, TransmissaoMultiComponent, TransmissaoBolaoComponent, TransmissaoGradeComponent, TransmissaoIntervaloComponent, TransmissaoTelasComponent, TransmissaoLancesComponent, TransmissaoAtletaComponent, TransmissaoComentaristasComponent, TransmissaoGrupoComponent, TransmissaoChaveComponent, TransmissaoEventosComponent, TransmissaoYoutubeComponent, RouterLink],
   template: `
     <div class="og-tx-page">
       <header class="og-tx-bar">
@@ -124,6 +125,8 @@ function typingTarget(t: EventTarget | null): boolean {
           }
         </div>
       </header>
+
+      <og-tx-youtube />
 
       @if (svc.saveError()) {
         <p class="og-tx-erro" role="alert">Não deu pra salvar a última mudança — confira a conexão e tente de novo.</p>

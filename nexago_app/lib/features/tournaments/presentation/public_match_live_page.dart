@@ -2,23 +2,41 @@ import 'package:flutter/material.dart';
 import 'package:nexago_app/core/layout/nexa_app_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nexago_app/core/theme/app_spacing.dart';
+import 'package:nexago_app/core/theme/app_theme_colors.dart';
+import 'package:nexago_app/core/theme/app_typography.dart';
 import 'package:nexago_app/core/ui/nexa_share.dart';
 
 import '../../organizer/domain/match_ops/match_ops_providers.dart';
 import '../../organizer/presentation/match_ops/organizer_match_navigation.dart';
 import '../domain/tournament_detail_model.dart';
 import '../domain/tournament_discovery_providers.dart';
+import '../domain/tournament_live_stream.dart';
+import '../domain/tournament_match.dart';
 import 'focus/widgets/focus_match_card.dart';
 import 'public_koc_round_page.dart';
 import 'widgets/follow_match_button.dart';
+import 'widgets/live_stream/tournament_live_stream_player.dart';
 import '../../../core/errors/friendly_error_message.dart';
+
+/// Live do torneio que mostra ESTA partida: só com ela em andamento e na
+/// quadra da câmera. Partida encerrada ou de outra quadra tocaria o vídeo de
+/// outro jogo.
+TournamentLiveStream? liveStreamForMatch(
+  TournamentDetail? tournament,
+  TournamentMatch match,
+) {
+  final stream = tournament?.liveStream;
+  if (stream == null || !match.isInProgress) return null;
+  return stream.showsCourt(match.courtId) ? stream : null;
+}
 
 /// J2 — Transmissão pública (read-only).
 ///
 /// Reaproveita o card de partida do Modo Focus (fotos, placar por sets,
 /// badge AO VIVO) em vez de um layout próprio: é o mesmo desenho, então
-/// qualquer ajuste ali já reflete aqui.
-class PublicMatchLivePage extends ConsumerWidget {
+/// qualquer ajuste ali já reflete aqui. Com a live do YouTube no ar, o vídeo
+/// entra acima do card.
+class PublicMatchLivePage extends ConsumerStatefulWidget {
   const PublicMatchLivePage({
     super.key,
     required this.tournamentId,
@@ -27,6 +45,16 @@ class PublicMatchLivePage extends ConsumerWidget {
 
   final String tournamentId;
   final String matchId;
+
+  @override
+  ConsumerState<PublicMatchLivePage> createState() =>
+      _PublicMatchLivePageState();
+}
+
+class _PublicMatchLivePageState extends ConsumerState<PublicMatchLivePage> {
+  /// O vídeo do YouTube chega segundos depois do placar, que sai do Firestore
+  /// na hora: quem assiste pode esconder o placar para não saber o ponto antes.
+  bool _hideScore = false;
 
   /// Nome da categoria pela oferta do torneio — mesmo padrão de
   /// `FocusArenaSection._categoryNameOf`.
@@ -40,7 +68,9 @@ class PublicMatchLivePage extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
+    final tournamentId = widget.tournamentId;
+    final matchId = widget.matchId;
     final cardsAsync = ref.watch(organizerMatchCardsByIdProvider(tournamentId));
     final tournament =
         ref.watch(tournamentDetailProvider(tournamentId)).valueOrNull;
@@ -92,14 +122,66 @@ class PublicMatchLivePage extends ConsumerWidget {
           final categoryName = tournament == null
               ? ''
               : _categoryNameOf(tournament, card.match.categoryId);
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.screenH),
-              child:
-                  FocusMatchCard(viewModel: card, categoryName: categoryName),
+          final scoreCard =
+              FocusMatchCard(viewModel: card, categoryName: categoryName);
+          final stream = liveStreamForMatch(tournament, card.match);
+          if (stream == null) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.screenH),
+                child: scoreCard,
+              ),
+            );
+          }
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.screenH),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TournamentLiveStreamPlayer(
+                  stream: stream,
+                  caption: card.match.courtName ?? '',
+                  autoplay: true,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  value: _hideScore,
+                  onChanged: (value) => setState(() => _hideScore = value),
+                  title: const Text('Esconder placar'),
+                  subtitle: const Text(
+                    'O vídeo chega alguns segundos depois do placar.',
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                if (_hideScore) const _HiddenScore() else scoreCard,
+              ],
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _HiddenScore extends StatelessWidget {
+  const _HiddenScore();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surfaceRaised,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Text(
+          'Placar escondido para não adiantar o vídeo.',
+          textAlign: TextAlign.center,
+          style: AppTypography.bodyM.copyWith(color: colors.onSurfaceMuted),
+        ),
       ),
     );
   }

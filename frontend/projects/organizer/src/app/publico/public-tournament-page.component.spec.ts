@@ -120,6 +120,37 @@ async function render(store: ReturnType<typeof fakeStore>) {
   return fixture;
 }
 
+describe('PublicTournamentPageComponent — live do YouTube', () => {
+  const live = { provider: 'youtube' as const, videoId: 'dQw4w9WgXcQ', courtId: 'q1', startedAtMs: null };
+
+  it('sem live: nenhum player', async () => {
+    const fixture = await render(fakeStore({ tournament: tournament() }));
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('nx-live-stream-player')).toBeNull();
+    expect(el.querySelector('iframe')).toBeNull();
+  });
+
+  it('com live: player do youtube-nocookie com o id, selo e legenda da quadra', async () => {
+    const fixture = await render(fakeStore({ tournament: tournament({ liveStream: live }) }));
+    const el = fixture.nativeElement as HTMLElement;
+    const iframe = el.querySelector<HTMLIFrameElement>('nx-live-stream-player iframe');
+    expect(iframe?.src).toBe('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?playsinline=1&rel=0');
+    expect(iframe?.title).toBe('Transmissão ao vivo: Copa de Verão');
+    expect(el.querySelector('nx-live-stream-player .badge')?.textContent).toContain('AO VIVO');
+    expect(el.querySelector('nx-live-stream-player .caption')?.textContent?.trim()).toBe('1');
+    expect(el.querySelector<HTMLAnchorElement>('nx-live-stream-player a.open')?.href).toBe(
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    );
+  });
+
+  it('live do torneio inteiro: sem legenda de quadra', async () => {
+    const fixture = await render(fakeStore({ tournament: tournament({ liveStream: { ...live, courtId: null } }) }));
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('nx-live-stream-player iframe')).not.toBeNull();
+    expect(el.querySelector('nx-live-stream-player .caption')).toBeNull();
+  });
+});
+
 describe('PublicTournamentPageComponent', () => {
   it('mostra o torneio, a quadra ao vivo e o resultado encerrado', async () => {
     const fixture = await render(

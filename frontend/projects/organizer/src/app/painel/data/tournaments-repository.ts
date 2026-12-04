@@ -1,3 +1,4 @@
+import { tournamentLiveStreamOf } from '@nexago/live-stream';
 import { parseTeamSizeField } from './team-size';
 import {
   collection,
@@ -304,6 +305,7 @@ export function tournamentFromDoc(id: string, data: Record<string, unknown>, myR
     sponsors: Array.isArray(data['sponsors'])
       ? data['sponsors'].map(sponsorFromRaw).filter((s): s is OrganizerTournamentSponsor => s != null)
       : [],
+    liveStream: tournamentLiveStreamOf(data),
     myRole,
   };
 }

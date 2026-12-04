@@ -11,6 +11,12 @@ import {
   type BroadcastControlPatch,
 } from '../data/broadcast-control-repository';
 import { EMPTY_INTERVIEW_QUEUE, type InterviewQueue } from '../data/interview-queue';
+import {
+  saveLiveStream,
+  watchLiveStream,
+  type LiveStreamState,
+  type LiveStreamWrite,
+} from '../data/live-stream-repository';
 import { organizerFirestore } from '../data/firestore';
 import { watchMatches, type TournamentMatch } from '../data/matches-repository';
 import type { RankingParticipant } from '../data/ranking-positions';
@@ -34,6 +40,8 @@ export class TransmissaoDataService {
   readonly control = signal<BroadcastControl>(DEFAULT_BROADCAST_CONTROL);
   /** Fila de entrevistas (`broadcast/interviewQueue`) — a mesma pra todo operador. */
   readonly queue = signal<InterviewQueue>(EMPTY_INTERVIEW_QUEUE);
+  /** Live do YouTube embutida no app/portal (`broadcast/stream`); `null` = nunca configurada. */
+  readonly liveStream = signal<LiveStreamState | null>(null);
   readonly rosters = signal<ReadonlyMap<string, TeamRoster>>(new Map());
   /** Cidade/UF e nível por atleta, dos MESMOS docs de perfil que montam os elencos. */
   readonly details = signal<ReadonlyMap<string, AthleteDetails>>(new Map());
@@ -63,6 +71,7 @@ export class TransmissaoDataService {
       this.matches.set([]);
       this.control.set(DEFAULT_BROADCAST_CONTROL);
       this.queue.set(EMPTY_INTERVIEW_QUEUE);
+      this.liveStream.set(null);
       this.rosters.set(new Map());
       this.details.set(new Map());
       this.hydrated.clear();
@@ -85,11 +94,13 @@ export class TransmissaoDataService {
       );
       const unsubControl = watchBroadcastControl(id, (c) => this.control.set(c), () => {});
       const unsubQueue = watchInterviewQueue(id, (q) => this.queue.set(q), () => {});
+      const unsubLive = watchLiveStream(id, (s) => this.liveStream.set(s), () => {});
       onCleanup(() => {
         unsubTournament();
         unsubMatches();
         unsubControl();
         unsubQueue();
+        unsubLive();
       });
     });
   }
@@ -112,15 +123,25 @@ export class TransmissaoDataService {
     await this.write((id, uid) => saveInterviewOnAir(id, interview, queue, uid));
   }
 
-  private async write(op: (tournamentId: string, uid: string) => Promise<void>): Promise<void> {
+  /** "No ar", "Encerrar" e troca de link/quadra da live do YouTube. `false` = a escrita falhou. */
+  async saveLiveStream(next: LiveStreamWrite): Promise<boolean> {
+    const previous = this.liveStream();
+    return this.write((id, uid) => saveLiveStream(id, next, previous, uid));
+  }
+
+  /** `true` só quando ESTA escrita foi aceita — o `saveError` é compartilhado pela tela e outra
+   *  escrita terminando no meio o viraria. Sem torneio ou sem sessão, nada foi gravado: `false`. */
+  private async write(op: (tournamentId: string, uid: string) => Promise<void>): Promise<boolean> {
     const id = this.tournamentId();
     const uid = this.auth.user()?.uid;
-    if (!id || !uid) return;
+    if (!id || !uid) return false;
     try {
       await op(id, uid);
       this.saveError.set(false);
+      return true;
     } catch {
       this.saveError.set(true);
+      return false;
     }
   }
 

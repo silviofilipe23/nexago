@@ -33,6 +33,10 @@
       </div>
     </div>
 
+    @if (store.liveStream(); as live) {
+      <nx-live-stream-player class="tdv-live" [videoId]="live.videoId" [title]="t.name" [caption]="liveCaption()" />
+    }
+
     <div class="tdv-main-grid" [class.tdv-main-grid--single]="!hasMainColumn()">
       @if (hasMainColumn()) {
         <div class="tdv-col">

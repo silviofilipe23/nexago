@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="../guia/wide.css">
+<style>
+  /* 1: o card da Início. 2: a retrospectiva aberta (barras + Compartilhar). 3: o resumo com "Postar meu 2026" e a folha do celular. */
+  .home { left: 40px; top: 150px; width: 232px; padding: 15px; border: 0;
+    background: radial-gradient(170% 190% at 98% -45%, #FF6A1A 0%, #7A2A05 45%, #120703 100%); }
+  .home .k { font-family: JB; font-weight: 700; font-size: 7px; letter-spacing: .16em; color: #F4F4F5; }
+  .home h3 { margin: 7px 0 4px; font-size: 19px; font-weight: 800; letter-spacing: -.03em; line-height: 1.05; color: #F4F4F5; }
+  .home p { margin: 0; font-size: 9.5px; font-weight: 500; line-height: 1.35; color: rgba(244,244,245,.86); }
+  .home .go { font-size: 17px; color: #F4F4F5; }
+  .tap { position: absolute; left: 236px; top: 181px; width: 34px; height: 34px; border-radius: 99px;
+    background: rgba(255,255,255,.22); box-shadow: 0 0 0 7px rgba(255,255,255,.08); }
+  .phone { position: absolute; top: 64px; width: 172px; height: 366px; border-radius: 24px; background: #000;
+    border: 1px solid var(--line2); box-shadow: 0 24px 60px rgba(0,0,0,.65); overflow: hidden; }
+  .phone img { position: absolute; left: 0; top: 30px; width: 172px; height: 306px; }
+  .bars { position: absolute; left: 10px; right: 26px; top: 12px; display: flex; gap: 2px; }
+  .bars span { flex: 1; height: 2px; border-radius: 2px; background: rgba(255,255,255,.32); }
+  .bars span.on { background: #fff; }
+  .x { position: absolute; right: 8px; top: 6px; color: #fff; font-size: 13px; }
+  .share { position: absolute; left: 14px; right: 14px; bottom: 12px; height: 28px; border-radius: 99px; background: #fff; color: #140A03;
+    display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 9.5px; font-weight: 600; }
+  .share.or { background: var(--or); }
+  .share .i { font-size: 12px; }
+  .sheet { left: 612px; top: 262px; width: 172px; padding: 12px; z-index: 3; background: var(--surf2); border-color: var(--line2); }
+  .opt { display: flex; align-items: center; gap: 8px; height: 30px; font-size: 10px; font-weight: 600; }
+  .opt + .opt { border-top: 1px solid var(--line); }
+  .opt .ic { width: 20px; height: 20px; border-radius: 7px; display: grid; place-items: center; background: var(--surf3); color: var(--or); }
+  .opt .ic .i { font-size: 12px; }
+</style></head>
+<body><div class="art">
+  <div class="step" style="left:40px;top:40px"><span class="n">1</span><span class="t">Na Início, toque no card</span></div>
+  <div class="card home">
+    <div class="row"><div style="flex:1">
+      <div class="k">RETROSPECTIVA 2026</div>
+      <h3>Seu 2026 na areia</h3>
+      <p>Seu ano em números, pronto para postar.</p>
+    </div><span class="i go">&#xf57a;</span></div>
+  </div>
+  <div class="tap"></div>
+
+  <div class="arrow" style="left:282px;top:236px"><span class="i">&#xf57a;</span></div>
+
+  <div class="step" style="left:318px;top:40px"><span class="n">2</span><span class="t">Passe as telas</span></div>
+  <div class="phone" style="left:318px">
+    <div class="bars"><span class="on"></span><span class="on"></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <span class="i x">&#xf647;</span>
+    <img src="telas/1-time.webp">
+    <div class="share"><span class="i">&#xf826;</span>Compartilhar</div>
+  </div>
+
+  <div class="arrow" style="left:500px;top:236px"><span class="i">&#xf57a;</span></div>
+
+  <div class="step" style="left:536px;top:40px"><span class="n">3</span><span class="t">Poste no story</span></div>
+  <div class="phone" style="left:536px">
+    <div class="bars"><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span><span class="on"></span></div>
+    <span class="i x">&#xf647;</span>
+    <img src="telas/9-summary.webp">
+    <div class="share or"><span class="i">&#xf826;</span>Postar meu 2026</div>
+  </div>
+  <div class="card sheet">
+    <div class="kicker" style="margin-bottom:6px">Compartilhar imagem</div>
+    <div class="opt"><span class="ic"><span class="i">&#xe4b6;</span></span>Instagram Stories</div>
+    <div class="opt"><span class="ic"><span class="i">&#xf630;</span></span>WhatsApp</div>
+    <div class="opt"><span class="ic"><span class="i">&#xf6df;</span></span>Salvar imagem</div>
+  </div>
+</div></body></html>

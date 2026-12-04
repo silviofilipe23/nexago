@@ -439,6 +439,7 @@ export class PanelShellComponent {
         { label: 'Agendamento', icon: 'calendar', link: `${base}/agendamento` },
         { label: 'Telão', icon: 'tv', link: `${base}/telao` },
         { label: 'Transmissão', icon: 'broadcast', link: `${base}/transmissao` },
+        { label: 'Sorteio de brindes', icon: 'trophy', link: `${base}/brindes`, matchPrefixes: [`${base}/brindes`] },
         { label: 'Comunicação', icon: 'mail', link: `${base}/comunicacao` },
         { label: 'Equipe', icon: 'team', link: `${base}/equipe` },
         { label: 'Avaliações', icon: 'star', link: `${base}/avaliacoes` },

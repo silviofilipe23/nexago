@@ -491,6 +491,15 @@ AthleteNotificationPresentation _basePresentation(
         routePath:
             appRouteForNotificationUrl(data['url']) ?? AppRoutes.athleteRanking,
       );
+    // Sorteio de brindes: o `url` (`/torneios/{id}/brindes`) decide o destino.
+    case 'prize_draw_started':
+    case 'prize_draw_won':
+      return AthleteNotificationPresentation(
+        icon: Icons.card_giftcard_rounded,
+        iconColor: AppColors.brand,
+        iconBackground: AppColors.brand.withValues(alpha: 0.15),
+        routePath: resolveNotificationRoute({...data, 'type': type}),
+      );
     case 'tournament_review_request':
     case 'tournament_review_reminder':
       final reviewTournamentId = data['tournamentId'] ?? '';

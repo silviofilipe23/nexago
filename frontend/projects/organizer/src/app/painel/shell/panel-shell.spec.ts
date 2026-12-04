@@ -216,6 +216,7 @@ describe('PanelShellComponent — avaliações no menu', () => {
     ctx.level.set('torneio');
     await fixture.whenStable();
     expect(labels(fixture)).toContain('Avaliações');
+    expect(labels(fixture)).toContain('Sorteio de brindes');
   });
 
   it('mídia no torneio vê só a Transmissão — nem "Editar torneio"', async () => {
@@ -233,6 +234,7 @@ describe('PanelShellComponent — avaliações no menu', () => {
     expect(visiveis).toContain('Transmissão');
     expect(visiveis).not.toContain('Editar torneio');
     expect(visiveis).not.toContain('Inscrições');
+    expect(visiveis).not.toContain('Sorteio de brindes');
   });
 
   it('nível global tem Reputação', async () => {

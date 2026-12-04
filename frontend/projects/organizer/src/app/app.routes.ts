@@ -97,6 +97,23 @@ export const routes: Routes = [
       import('./publico/sorteio-comprovante.component').then((m) => m.SorteioComprovanteComponent),
   },
   {
+    // Telão do Sorteio de brindes — PÚBLICO, sem guard (TV da arena / OBS), como o do sorteio
+    // de chaves. Lê só `prizeDraws/{id}` (leitura pública, escrita só por callable) e o nome
+    // do torneio.
+    path: 'brindes/:tournamentId',
+    title: 'Sorteio de brindes — NexaGO',
+    loadComponent: () =>
+      import('./publico/brindes-telao-page.component').then((m) => m.BrindesTelaoPageComponent),
+  },
+  {
+    // Comprovante público do Sorteio de brindes: o registro encadeado por hash. Nunca mostra
+    // código de retirada (ele não está no doc público).
+    path: 'brindes/:tournamentId/comprovante',
+    title: 'Comprovante do sorteio de brindes — NexaGO',
+    loadComponent: () =>
+      import('./publico/brindes-comprovante.component').then((m) => m.BrindesComprovanteComponent),
+  },
+  {
     // Fora do shell do painel: fica aberta na TV da arena em tela cheia, e PÚBLICA — sem
     // guard nenhum, como o telão do sorteio. Exigir login era pedir pra digitar senha de
     // organizador num controle de smart TV minutos antes de a rodada começar, e a senha
@@ -269,6 +286,23 @@ export const routes: Routes = [
             path: 'transmissao',
             title: 'Transmissão — NexaGO Organizador',
             loadComponent: () => import('./painel/transmissao/transmissao.component').then((m) => m.TransmissaoComponent),
+          },
+          {
+            path: 'brindes',
+            children: [
+              {
+                path: '',
+                pathMatch: 'full',
+                title: 'Sorteio de brindes — NexaGO Organizador',
+                loadComponent: () => import('./painel/brindes/brindes.component').then((m) => m.BrindesComponent),
+              },
+              {
+                path: 'console',
+                title: 'Console do sorteio de brindes — NexaGO Organizador',
+                loadComponent: () =>
+                  import('./painel/brindes/brindes-console.component').then((m) => m.BrindesConsoleComponent),
+              },
+            ],
           },
           {
             path: 'comunicacao',

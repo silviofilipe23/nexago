@@ -3725,6 +3725,24 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ── Sorteio de brindes ───────────────────────────────────────────────
+    // `prizeDraws/{tournamentId}`: leitura pública (telão e comprovante abrem
+    // sem login). Não guarda código de retirada. Escrita só pelas callables de
+    // `prize-draws.ts` (Admin SDK).
+    match /artifacts/{appId}/public/data/prizeDraws/{tournamentId} {
+      allow read: if true;
+      allow write: if false;
+
+      // Entrada do atleta: tem o @ do Instagram e os códigos de retirada, então
+      // só o próprio atleta e quem gerencia o torneio leem.
+      match /entries/{uid} {
+        allow read: if request.auth != null && (
+          request.auth.uid == uid || canManageTournament(tournamentId)
+        );
+        allow write: if false;
+      }
+    }
+
     // Ledger append-only de eventos de rating (auditoria/replay). Escrita
     // exclusiva da engine.
     match /artifacts/{appId}/public/data/ratingEvents/{eventId} {

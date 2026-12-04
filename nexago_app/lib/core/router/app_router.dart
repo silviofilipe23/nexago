@@ -351,6 +351,9 @@ import '../../features/tournaments/presentation/tournament_review_page.dart';
 import '../../features/tournaments/presentation/tournament_enrolled_athletes_page.dart';
 import '../../features/tournaments/presentation/tournament_prizes_page.dart';
 import '../../features/tournaments/presentation/tournament_predictions_page.dart';
+import '../../features/prize_draw/presentation/prize_draw_page.dart';
+import '../../features/prize_draw/presentation/prize_requirements_page.dart';
+import '../../features/prize_draw/presentation/prize_story_page.dart';
 import '../../features/tournaments/presentation/tournament_external_invite_page.dart';
 import '../../features/tournaments/presentation/tournament_partner_invite_page.dart';
 import '../../features/tournaments/domain/registration_wizard_step.dart';
@@ -2535,6 +2538,34 @@ final goRouterProvider = Provider<GoRouter>((ref) {
               final id = state.pathParameters['tournamentId']?.trim() ?? '';
               return TournamentPredictionsPage(tournamentId: id);
             },
+          ),
+          GoRoute(
+            path: 'brindes',
+            name: AppRouteNames.tournamentPrizeDraw,
+            builder: (context, state) {
+              final id = state.pathParameters['tournamentId']?.trim() ?? '';
+              return PrizeDrawPage(tournamentId: id);
+            },
+            routes: [
+              GoRoute(
+                path: 'requisitos/:prizeId',
+                name: AppRouteNames.tournamentPrizeDrawRequirements,
+                builder: (context, state) => PrizeRequirementsPage(
+                  tournamentId:
+                      state.pathParameters['tournamentId']?.trim() ?? '',
+                  prizeId: state.pathParameters['prizeId']?.trim() ?? '',
+                ),
+              ),
+              GoRoute(
+                path: 'story/:prizeId',
+                name: AppRouteNames.tournamentPrizeDrawStory,
+                builder: (context, state) => PrizeStoryPage(
+                  tournamentId:
+                      state.pathParameters['tournamentId']?.trim() ?? '',
+                  prizeId: state.pathParameters['prizeId']?.trim() ?? '',
+                ),
+              ),
+            ],
           ),
         ],
       ),

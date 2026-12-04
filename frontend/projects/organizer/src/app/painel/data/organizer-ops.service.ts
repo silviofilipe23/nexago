@@ -2,6 +2,8 @@ import { httpsCallable } from 'firebase/functions';
 import { spDayKey } from './auto-schedule-preview';
 import { organizerFunctions } from './functions';
 import type { DrawFormat, DrawSessionConfig } from './draw-session.model';
+import type { PrizeAward, PrizeDrawRules } from './prize-draw.model';
+import type { PrizeUpsertPayload } from './prize-requirements';
 
 /** Write-paths do organizador — mesmos Cloud Functions onCall que o app Flutter chama
  *  (`organizer_category_ops_service.dart`, `organizer_match_schedule_service.dart`,
@@ -672,4 +674,64 @@ export function removeKocTeam(params: { matchId: string; teamId: string; descrip
     teamId: params.teamId.trim(),
     description: params.description.trim(),
   });
+}
+
+// ── Sorteio de brindes (prize-draws) ─────────────────────────────────────────
+// Contrato: docs/superpowers/specs/2026-12-04-sorteio-de-brindes-design.md. O acaso nasce
+// no servidor; o painel só pede e lê `prizeDraws/{tournamentId}`.
+
+export function upsertPrizeDrawPrize(tournamentId: string, prize: PrizeUpsertPayload): Promise<{ prizeId: string }> {
+  return call('upsertPrizeDrawPrize', { tournamentId: tournamentId.trim(), prize: { ...prize } });
+}
+
+export function deletePrizeDrawPrize(tournamentId: string, prizeId: string): Promise<unknown> {
+  return call('deletePrizeDrawPrize', { tournamentId: tournamentId.trim(), prizeId: prizeId.trim() });
+}
+
+/** `drawAt` em milissegundos (mesma convenção do `scheduledAt` do Sorteio ao Vivo); `null` limpa. */
+export function updatePrizeDrawRules(tournamentId: string, rules: PrizeDrawRules, drawAt?: number | null): Promise<unknown> {
+  return call('updatePrizeDrawRules', {
+    tournamentId: tournamentId.trim(),
+    rules: { ...rules },
+    ...(drawAt !== undefined ? { drawAt } : {}),
+  });
+}
+
+export function startPrizeDraw(tournamentId: string): Promise<unknown> {
+  return call('startPrizeDraw', { tournamentId: tournamentId.trim() });
+}
+
+export type DrawNextPrizeAwardStatus = 'drawn' | 'stale' | 'exhausted' | 'no_eligible';
+
+/** Idempotente pelo índice: clique duplo ou dois aparelhos voltam `stale` em vez de sortear duas vezes. */
+export function drawNextPrizeAward(
+  tournamentId: string,
+  prizeId: string,
+  expectedAwardIndex: number,
+): Promise<{ status: DrawNextPrizeAwardStatus; award?: PrizeAward }> {
+  return call('drawNextPrizeAward', { tournamentId: tournamentId.trim(), prizeId: prizeId.trim(), expectedAwardIndex });
+}
+
+export type PrizeAwardOutcome = 'delivered' | 'absent' | 'unmet';
+
+export function resolvePrizeAward(params: {
+  tournamentId: string;
+  prizeId: string;
+  awardIndex: number;
+  outcome: PrizeAwardOutcome;
+  unmetRequirementId?: string;
+  checkedRequirementIds?: readonly string[];
+}): Promise<unknown> {
+  return call('resolvePrizeAward', {
+    tournamentId: params.tournamentId.trim(),
+    prizeId: params.prizeId.trim(),
+    awardIndex: params.awardIndex,
+    outcome: params.outcome,
+    ...(params.unmetRequirementId ? { unmetRequirementId: params.unmetRequirementId } : {}),
+    ...(params.checkedRequirementIds ? { checkedRequirementIds: [...params.checkedRequirementIds] } : {}),
+  });
+}
+
+export function closePrizeDraw(tournamentId: string): Promise<unknown> {
+  return call('closePrizeDraw', { tournamentId: tournamentId.trim() });
 }

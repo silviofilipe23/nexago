@@ -7,6 +7,35 @@ import WidgetKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  /// `true` depois que o UIKit avisou `didFinishLaunching`: plugin registrado
+  /// depois disso perdeu o aviso (ver `replayMissedMessagingLaunchSetup`).
+  private var didPostFinishLaunching = false
+  private var launchOptions: [UIApplication.LaunchOptionsKey: Any]?
+  /// Plugins já registrados: daqui em diante o toque segue o caminho normal.
+  private var isEngineReady = false
+  /// Toque no push FCM que abriu o app, entregue antes do engine existir.
+  private var pendingLaunchPushUserInfo: [AnyHashable: Any]?
+
+  // App fechado: o iOS entrega o toque logo após o launch, antes de o engine
+  // implícito registrar os plugins — o repasse do FlutterAppDelegate não acha
+  // ninguém e o destino se perdia. Com UIScene o push também não vem nas
+  // `launchOptions`. Guarda o toque e entrega ao firebase_messaging como
+  // notificação inicial (o Dart lê em `getInitialMessage`).
+  override func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
+    let userInfo = response.notification.request.content.userInfo
+    if !isEngineReady && userInfo["gcm.message_id"] != nil {
+      pendingLaunchPushUserInfo = userInfo
+      completionHandler()
+      return
+    }
+    super.userNotificationCenter(
+      center, didReceive: response, withCompletionHandler: completionHandler)
+  }
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -14,6 +43,22 @@ import WidgetKit
     // Inicializa Firebase nativo antes do engine (FCM/APNs). O Dart também chama
     // Firebase.initializeApp; se o default app já existir, o plugin reutiliza.
     FirebaseApp.configure()
+
+    // Toque em push: o iOS entrega a resposta ao delegate do
+    // UNUserNotificationCenter, que estava nil — o toque abria o app e não
+    // chegava ao Dart (nem `onMessageOpenedApp`, nem a rota). O FlutterAppDelegate
+    // repassa aos plugins que se registram como application delegate
+    // (firebase_messaging e flutter_local_notifications). Tem de ser antes do
+    // fim do launch para o iOS entregar o toque que abriu o app.
+    UNUserNotificationCenter.current().delegate = self
+    self.launchOptions = launchOptions
+    NotificationCenter.default.addObserver(
+      forName: UIApplication.didFinishLaunchingNotification,
+      object: nil,
+      queue: nil
+    ) { [weak self] _ in
+      self?.didPostFinishLaunching = true
+    }
 
     let result = super.application(application, didFinishLaunchingWithOptions: launchOptions)
 
@@ -55,6 +100,7 @@ import WidgetKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    replayMissedMessagingLaunchSetup(engineBridge.pluginRegistry)
     InterfaceStyleChannel.register(messenger: engineBridge.applicationRegistrar.messenger())
     LiveActivityChannel.register(messenger: engineBridge.applicationRegistrar.messenger())
     NextMatchLiveActivityChannel.register(messenger: engineBridge.applicationRegistrar.messenger())
@@ -63,6 +109,37 @@ import WidgetKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "NexaQuickActions") {
       QuickActionsChannel.register(with: registrar)
     }
+  }
+
+  /// O firebase_messaging só se liga ao toque em push (application delegate,
+  /// swizzle do APNs, delegate de notificações) no observer de
+  /// `didFinishLaunching`. Com o engine implícito os plugins registram DEPOIS
+  /// desse aviso, e o observer nunca rodava: o toque em qualquer push com o app
+  /// em segundo plano ou fechado não navegava. Repete o aviso só para o plugin,
+  /// e só se ele de fato o perdeu.
+  private func replayMissedMessagingLaunchSetup(_ registry: FlutterPluginRegistry) {
+    defer {
+      isEngineReady = true
+      pendingLaunchPushUserInfo = nil
+    }
+    guard didPostFinishLaunching,
+      let plugin = registry.valuePublished(byPlugin: "FLTFirebaseMessagingPlugin") as? NSObject
+    else { return }
+    let selector = NSSelectorFromString("application_onDidFinishLaunchingNotification:")
+    guard plugin.responds(to: selector) else { return }
+    var userInfo: [AnyHashable: Any] = [:]
+    for (key, value) in launchOptions ?? [:] {
+      userInfo[key.rawValue] = value
+    }
+    if let push = pendingLaunchPushUserInfo {
+      userInfo[UIApplication.LaunchOptionsKey.remoteNotification.rawValue] = push
+    }
+    let note = Notification(
+      name: UIApplication.didFinishLaunchingNotification,
+      object: UIApplication.shared,
+      userInfo: userInfo
+    )
+    plugin.perform(selector, with: note)
   }
 }
 

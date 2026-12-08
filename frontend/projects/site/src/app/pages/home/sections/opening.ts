@@ -7,7 +7,7 @@ import { DownloadQr } from '../../../shared/ui/download-qr';
 
 gsap.registerPlugin(ScrollTrigger);
 
-/** "domingo, 15 de novembro" — a data de quem está lendo é o que torna o "hoje" do título literal. */
+/** "domingo, 15 de novembro" — a data de quem está lendo, acima do título. */
 function todayLabel(): string {
   return new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 }
@@ -52,10 +52,11 @@ function todayLabel(): string {
           {{ today }}
         </p>
 
-        <!-- Duas linhas no celular; uma só a partir de lg, para o jogo continuar à vista acima do título. -->
-        <h1 class="nx-shout mt-3 text-[clamp(4rem,19.5vw,9.5rem)] text-fg lg:text-[clamp(6.5rem,10.4vw,9.2rem)]">
-          <span class="line lg:mr-[0.2em]"><span class="line-in">Hoje tem</span></span>
-          <span class="line"><span class="line-in [animation-delay:90ms]">jogo.</span></span>
+        <!-- Duas linhas em toda largura: "ecossistema" é a palavra mais longa e manda no tamanho.
+             No celular a fonte acompanha a tela para a primeira linha caber sem quebrar a palavra. -->
+        <h1 class="nx-shout mt-3 text-[clamp(2rem,11.8vw,8rem)] text-fg lg:text-[clamp(5.5rem,8vw,7.5rem)]">
+          <span class="line"><span class="line-in">O ecossistema</span></span>
+          <span class="line"><span class="line-in [animation-delay:90ms]">do esporte.</span></span>
         </h1>
 
         <div class="rule mt-6 h-px bg-fg/25 sm:mt-8" aria-hidden="true"></div>
@@ -85,13 +86,6 @@ function todayLabel(): string {
       overflow: hidden;
       padding: 0.06em 0.12em 0.04em 0;
       margin: -0.06em 0 -0.04em;
-    }
-
-    @media (min-width: 1024px) {
-      .line {
-        display: inline-block;
-        vertical-align: bottom;
-      }
     }
 
     .line-in {

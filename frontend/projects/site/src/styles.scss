@@ -140,20 +140,20 @@
 }
 
 // ── Página do Open 2027 (/open-2027) ────────────────────────────────────────────────────────
-// Página editorial clara, com paleta própria (areia, grafite, azul-oceano e um único acento
-// quente). As variáveis e as vozes compartilhadas pelas seções ficam aqui porque cada folha de
-// componente tem orçamento de 8 kB. O laranja é só detalhe e fundo de botão, nunca texto.
+// Página editorial no padrão nexaGO: sempre escura, laranja da marca como único acento e areia
+// como segunda cor. As variáveis apontam para os tokens do site e as vozes compartilhadas pelas
+// seções ficam aqui porque cada folha de componente tem orçamento de 8 kB.
 .o3 {
-  --o3-bg: #f4f1ec;
-  --o3-paper: #fbfaf7;
-  --o3-ink: #15161a;
-  --o3-ocean: #1e2a3a;
-  --o3-sun: #ff6a2b;
-  --o3-mute: rgb(21 22 26 / 0.62);
-  --o3-line: rgb(21 22 26 / 0.16);
-  --o3-display: 'Space Grotesk', system-ui, sans-serif;
-  --o3-sans: 'Inter', system-ui, sans-serif;
-  --o3-mono: 'Space Mono', ui-monospace, monospace;
+  --o3-bg: #050505;
+  --o3-paper: #131316;
+  --o3-ink: #f4f4f5;
+  --o3-ocean: #e6cfa4;
+  --o3-sun: #ff6a1a;
+  --o3-mute: rgb(244 244 245 / 0.62);
+  --o3-line: rgb(255 255 255 / 0.14);
+  --o3-display: var(--font-athletic);
+  --o3-sans: var(--font-sans);
+  --o3-mono: var(--font-mono);
   --o3-ease: cubic-bezier(0.22, 1, 0.36, 1);
   display: block;
   background: var(--o3-bg);
@@ -163,7 +163,7 @@
 
 .o3 ::selection {
   background: var(--o3-sun);
-  color: var(--o3-ink);
+  color: #0a0a0a;
 }
 
 .o3 :focus-visible {
@@ -190,9 +190,11 @@
 
 .o3-title {
   font-family: var(--o3-display);
-  font-weight: 500;
-  line-height: 0.98;
-  letter-spacing: -0.035em;
+  font-weight: 900;
+  font-stretch: 68%;
+  line-height: 0.9;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
   text-wrap: balance;
 }
 
@@ -243,6 +245,7 @@
 .o3-cta {
   border-color: var(--o3-sun);
   background: var(--o3-sun);
+  color: #0a0a0a;
   padding: 1.15rem 1.75rem;
   font-size: 12px;
   font-weight: 700;

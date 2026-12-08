@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRe
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { EVENT_VENUE, EVENT_YEAR, GAME_COURTS, MAIN_DRAW_TEAMS, SCHEDULE, countdownTarget, countdownTo, signupPhase } from './open-data';
-import { JOURNEY, progressOfStop } from './open-journey';
+import { JOURNEY, filmFrame, journeyState, progressOfStop } from './open-journey';
 import type { OpenScene, SceneFrame } from './scene/open-scene';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -11,6 +11,10 @@ const HOLD_MS = 900;
 /** A partir de quanto da carga o saque sai ao soltar. */
 const SERVE_THRESHOLD = 0.3;
 const BLUR_MS = 650;
+const FILM_LARGE = 'video/open-2027/arena.mp4';
+const FILM_SMALL = 'video/open-2027/arena-m.mp4';
+/** Menor passo de tempo que vale um novo pedido de quadro (um quadro a 24 fps). */
+const FILM_STEP = 1 / 24;
 
 const CLOCK = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
@@ -33,6 +37,8 @@ function pad(value: number): string {
       <div #pin class="pin" [class.is-ready]="ready()" [class.is-served]="served()" [class.is-journey]="stop() > 0" [class.is-aerial]="aerial()" (pointermove)="onPointer($event)">
         <div class="fallback" aria-hidden="true"></div>
         <canvas #canvas class="canvas" aria-hidden="true"></canvas>
+        <!-- Filme da arena: a rolagem escolhe o quadro. A fonte só entra quando o visitante começa a rolar. -->
+        <video #film class="film" muted playsinline preload="auto" disablepictureinpicture aria-hidden="true"></video>
 
         <!-- HUD: ficha técnica ao vivo. No celular vira uma faixa horizontal no topo. -->
         <dl class="hud" [class.is-dim]="stop() > 0">
@@ -149,6 +155,7 @@ export class OpenStage {
   private readonly pin = viewChild.required<ElementRef<HTMLElement>>('pin');
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly notes = viewChild.required<ElementRef<HTMLElement>>('notes');
+  private readonly film = viewChild.required<ElementRef<HTMLVideoElement>>('film');
   private readonly serveButton = viewChild.required<ElementRef<HTMLElement>>('serve');
 
   private readonly calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -156,9 +163,12 @@ export class OpenStage {
   private noteElements: HTMLElement[][] = [];
   private shownGroup = -1;
   private width = window.innerWidth;
+  private filmCover = 0;
+  private filmTarget = 0;
   private holdStartedAt = 0;
   private holdFrame = 0;
   private destroyed = false;
+  private onScreen = true;
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -174,6 +184,7 @@ export class OpenStage {
         // Sem a cena, a rolagem ainda escolhe a legenda da parada.
         if (!this.scene) this.showStop(Math.round(scroll.progress * (this.stops.length - 1)), 1);
         if (scroll.progress > 0.02 && this.aerial()) this.toggleAerial();
+        this.showFilm(scroll.progress);
       };
       const ctx = gsap.context(() => {
         gsap.to(scroll, {
@@ -190,7 +201,14 @@ export class OpenStage {
       });
       resize.observe(pin);
       // O observador pode entregar vários avisos de uma vez: vale o mais recente.
-      const visibility = new IntersectionObserver((entries) => (entries[entries.length - 1].isIntersecting ? this.scene?.start() : this.scene?.stop()));
+      const visibility = new IntersectionObserver((entries) => {
+        this.onScreen = entries[entries.length - 1].isIntersecting;
+        this.syncScene();
+      });
+      const film = this.film().nativeElement;
+      const seek = (): void => this.seekFilm();
+      film.addEventListener('seeked', seek);
+      film.addEventListener('loadeddata', seek);
       visibility.observe(pin);
 
       void this.loadScene(scroll);
@@ -199,6 +217,8 @@ export class OpenStage {
         ctx.revert();
         resize.disconnect();
         visibility.disconnect();
+        film.removeEventListener('seeked', seek);
+        film.removeEventListener('loadeddata', seek);
       });
     });
 
@@ -223,8 +243,8 @@ export class OpenStage {
         onFrame: (frame) => this.onFrame(frame),
       });
       scene.setProgress(scroll.progress);
-      scene.start();
       this.scene = scene;
+      this.syncScene();
       this.ready.set(true);
     } catch {
       // Sem WebGL (ou sem rede para o pacote): fica a bola desenhada em CSS.
@@ -254,6 +274,46 @@ export class OpenStage {
     this.noteElements[index]?.forEach((element) => element.classList.add('is-shown'));
     this.shownGroup = index;
     this.stop.set(index);
+  }
+
+  /**
+   * Nas paradas filmadas o filme cobre a cena 3D e a rolagem escolhe o quadro. O arquivo só
+   * começa a baixar quando o visitante sai do hero; enquanto não há quadro, a cena 3D continua.
+   */
+  private showFilm(progress: number): void {
+    const film = this.film().nativeElement;
+    if (progress > 0.01 && !film.src) {
+      film.src = window.matchMedia('(max-width: 767px)').matches ? FILM_SMALL : FILM_LARGE;
+      film.load();
+    }
+    const raw = journeyState(progress, this.stops.length);
+    const state = this.calm ? { ...raw, blend: raw.active === raw.to ? 1 : 0 } : raw;
+    const frame = filmFrame(state, this.stops);
+    const cover = frame && film.readyState >= 2 ? frame.cover : 0;
+    if (frame) {
+      this.filmTarget = frame.time;
+      this.seekFilm();
+      film.style.objectPosition = `${(frame.focus * 100).toFixed(1)}% 50%`;
+    }
+    // Com o filme cobrindo tudo a cena 3D para de desenhar, e é a rolagem que escolhe a legenda.
+    if (cover >= 1) this.showStop(state.active, this.calm ? 1 : state.focus);
+    if (cover === this.filmCover) return;
+    this.filmCover = cover;
+    this.pin().nativeElement.style.setProperty('--film', cover.toFixed(3));
+    this.syncScene();
+  }
+
+  /** Um pedido de quadro por vez: o navegador avisa (seeked) e o próximo sai com o tempo mais novo. */
+  private seekFilm(): void {
+    const film = this.film().nativeElement;
+    if (film.readyState < 1 || film.seeking || Math.abs(film.currentTime - this.filmTarget) < FILM_STEP) return;
+    film.currentTime = this.filmTarget;
+  }
+
+  /** A cena 3D só desenha quando está na tela e o filme não a cobre inteira. */
+  private syncScene(): void {
+    if (this.onScreen && this.filmCover < 1) this.scene?.start();
+    else this.scene?.stop();
   }
 
   protected onPointer(event: PointerEvent): void {

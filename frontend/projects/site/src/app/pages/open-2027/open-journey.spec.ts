@@ -1,4 +1,4 @@
-import { JOURNEY, journeyState, progressOfStop } from './open-journey';
+import { JOURNEY, filmFrame, journeyState, progressOfStop } from './open-journey';
 
 describe('open-journey', () => {
   const stops = JOURNEY.length;
@@ -43,6 +43,24 @@ describe('open-journey', () => {
       expect(stop.title.length).toBeGreaterThan(0);
       expect(stop.text.length).toBeGreaterThan(0);
     }
+  });
+
+  it('deixa o filme fora das paradas da cena 3D e inteiro nas filmadas', () => {
+    const first = JOURNEY.findIndex((stop) => stop.film !== undefined);
+    expect(first).toBeGreaterThan(0);
+    expect(filmFrame(journeyState(progressOfStop(first - 1, stops), stops), JOURNEY)?.cover ?? 0).toBe(0);
+    const last = filmFrame(journeyState(1, stops), JOURNEY);
+    expect(last).toEqual({ time: JOURNEY[stops - 1].film as number, cover: 1, focus: JOURNEY[stops - 1].filmFocus ?? 0.5 });
+  });
+
+  it('anda o filme para a frente conforme a rolagem avança', () => {
+    const times: number[] = [];
+    for (let progress = 0; progress <= 1.0001; progress += 0.01) {
+      const frame = filmFrame(journeyState(progress, stops), JOURNEY);
+      if (frame) times.push(frame.time);
+    }
+    expect(times.length).toBeGreaterThan(10);
+    for (let index = 1; index < times.length; index++) expect(times[index]).toBeGreaterThanOrEqual(times[index - 1] - 1e-9);
   });
 
   it('passa pelos lugares do roteiro na ordem pedida', () => {

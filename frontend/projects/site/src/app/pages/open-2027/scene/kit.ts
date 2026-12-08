@@ -1,23 +1,25 @@
 import * as THREE from 'three';
 
 /**
- * Peças de montagem da cena: tudo na arena é "maquete de papel" (volume claro com as arestas
- * riscadas em grafite, como desenho técnico). Cor de verdade só na bola e em poucos detalhes.
+ * Peças de montagem da cena: tudo na arena é maquete (volume escuro com as arestas riscadas em
+ * claro, como desenho técnico à noite). Cor de verdade só na bola e em poucos detalhes.
  */
 
-export const INK = 0x15161a;
-export const PAPER = 0xfbfaf7;
-export const OCEAN = 0x1e2a3a;
-export const SUN = 0xff6a2b;
-export const SAND = 0xefe9dd;
-export const BACKDROP = 0xf4f1ec;
+export const INK = 0xf4f4f5;
+export const PAPER = 0x1b1b1f;
+export const OCEAN = 0x34343b;
+export const SUN = 0xff6a1a;
+export const SAND = 0xe6cfa4;
+export const BACKDROP = 0x050505;
 
 export class Kit {
   readonly paper = new THREE.MeshStandardMaterial({ color: PAPER, roughness: 0.95 });
   readonly ocean = new THREE.MeshStandardMaterial({ color: OCEAN, roughness: 0.85 });
   readonly sun = new THREE.MeshStandardMaterial({ color: SUN, roughness: 0.7 });
+  /** Areia: linhas da quadra, rede e silhuetas. */
+  readonly sand = new THREE.MeshStandardMaterial({ color: SAND, roughness: 0.9 });
   readonly silver = new THREE.MeshStandardMaterial({ color: 0xdfe2e6, roughness: 0.22, metalness: 1 });
-  readonly ink = new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: 0.5 });
+  readonly ink = new THREE.LineBasicMaterial({ color: INK, transparent: true, opacity: 0.34 });
   private readonly loader = new THREE.TextureLoader();
 
   /** Material liso de uma cor fora da paleta base (frutas, açaí, medalhas). */

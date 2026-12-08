@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Kit, SAND, at, group } from './kit';
+import { Kit, at, group } from './kit';
 
 /** A quadra central com as medidas oficiais, as silhuetas dos atletas, a arbitragem e o chão de areia. */
 
@@ -26,7 +26,7 @@ function netMesh(): THREE.Mesh {
   canvas.height = 128;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.strokeStyle = 'rgba(21, 22, 26, 0.55)';
+    ctx.strokeStyle = 'rgba(244, 244, 245, 0.5)';
     ctx.lineWidth = 1.5;
     const cell = 128 / 10;
     for (let x = 0; x <= 1024; x += cell) {
@@ -52,18 +52,18 @@ function netMesh(): THREE.Mesh {
 
 function courtLines(kit: Kit): THREE.Group {
   const lines = new THREE.Group();
-  for (const z of [-HALF_WIDTH, HALF_WIDTH]) lines.add(at(kit.box(HALF_LENGTH * 2 + TAPE, 0.012, TAPE, kit.ocean, false), 0, 0.012, z));
-  for (const x of [-HALF_LENGTH, HALF_LENGTH]) lines.add(at(kit.box(TAPE, 0.012, HALF_WIDTH * 2 + TAPE, kit.ocean, false), x, 0.012, 0));
+  for (const z of [-HALF_WIDTH, HALF_WIDTH]) lines.add(at(kit.box(HALF_LENGTH * 2 + TAPE, 0.012, TAPE, kit.sand, false), 0, 0.012, z));
+  for (const x of [-HALF_LENGTH, HALF_LENGTH]) lines.add(at(kit.box(TAPE, 0.012, HALF_WIDTH * 2 + TAPE, kit.sand, false), x, 0.012, 0));
   return lines;
 }
 
 function netGroup(kit: Kit): THREE.Group {
   const net = new THREE.Group();
   net.add(at(netMesh(), 0, NET_TOP - NET_HEIGHT / 2, 0));
-  net.add(at(kit.box(0.025, 0.07, NET_LENGTH, kit.ocean, false), 0, NET_TOP - 0.035, 0));
-  net.add(at(kit.box(0.025, 0.05, NET_LENGTH, kit.ocean, false), 0, NET_TOP - NET_HEIGHT + 0.025, 0));
+  net.add(at(kit.box(0.025, 0.07, NET_LENGTH, kit.sand, false), 0, NET_TOP - 0.035, 0));
+  net.add(at(kit.box(0.025, 0.05, NET_LENGTH, kit.sand, false), 0, NET_TOP - NET_HEIGHT + 0.025, 0));
   for (const z of [-POST_Z, POST_Z]) {
-    net.add(at(kit.cyl(0.05, 0.05, 2.55, kit.ocean, 12, false), 0, 1.275, z));
+    net.add(at(kit.cyl(0.05, 0.05, 2.55, kit.sand, 12, false), 0, 1.275, z));
     net.add(at(kit.cyl(0.13, 0.13, 1.7, kit.paper, 16), 0, 0.85, z));
   }
   return net;
@@ -90,7 +90,7 @@ export interface Plan {
 
 /** Cotas da vista aérea, deitadas na areia como em planta técnica: comprimento, largura e altura da rede. */
 export function createPlan(kit: Kit): Plan {
-  const ink = new THREE.MeshBasicMaterial({ color: 0x15161a, transparent: true, opacity: 0 });
+  const ink = new THREE.MeshBasicMaterial({ color: 0xf4f4f5, transparent: true, opacity: 0 });
   const materials: THREE.Material[] = [ink];
   const root = new THREE.Group();
   const bar = (w: number, d: number, x: number, z: number): void => {
@@ -98,10 +98,10 @@ export function createPlan(kit: Kit): Plan {
   };
   const text = (value: string, width: number, x: number, z: number, turn: number): void => {
     const plate = kit.drawing(width, 0.9, 640, (ctx, w, h) => {
-      ctx.font = `400 ${h * 0.46}px "Space Mono", ui-monospace, monospace`;
+      ctx.font = `400 ${h * 0.46}px "JetBrains Mono", ui-monospace, monospace`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#15161a';
+      ctx.fillStyle = '#f4f4f5';
       ctx.fillText(value, w / 2, h / 2);
     });
     const material = plate.material as THREE.MeshBasicMaterial;
@@ -152,11 +152,11 @@ export function createGround(): THREE.Mesh {
   canvas.height = 512;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    ctx.fillStyle = '#efe9dd';
+    ctx.fillStyle = '#100f0d';
     ctx.fillRect(0, 0, 512, 512);
     for (let i = 0; i < 9000; i++) {
       const dark = Math.random() < 0.6;
-      ctx.fillStyle = dark ? `rgba(120, 100, 70, ${Math.random() * 0.1})` : `rgba(255, 255, 255, ${Math.random() * 0.35})`;
+      ctx.fillStyle = dark ? `rgba(0, 0, 0, ${Math.random() * 0.4})` : `rgba(230, 207, 164, ${Math.random() * 0.22})`;
       ctx.fillRect(Math.random() * 512, Math.random() * 512, 1 + Math.random() * 1.6, 1 + Math.random() * 1.6);
     }
   }
@@ -164,7 +164,7 @@ export function createGround(): THREE.Mesh {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(90, 90);
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(160, 48), new THREE.MeshStandardMaterial({ color: SAND, map: texture, roughness: 1 }));
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(160, 48), new THREE.MeshStandardMaterial({ map: texture, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2;
   return ground;
 }
@@ -176,8 +176,8 @@ export function createBlobShadow(): THREE.Mesh {
   const ctx = canvas.getContext('2d');
   if (ctx) {
     const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-    gradient.addColorStop(0, 'rgba(21, 22, 26, 0.5)');
-    gradient.addColorStop(1, 'rgba(21, 22, 26, 0)');
+    gradient.addColorStop(0, 'rgba(0, 0, 0, 0.85)');
+    gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, 128, 128);
   }
@@ -209,7 +209,7 @@ function figure(kit: Kit, material: THREE.Material, pose: Pose): THREE.Group {
 
 /** Duas silhuetas: o bloqueio subindo na rede e a defesa baixa no fundo. O material controla o surgimento. */
 export function createAthletes(kit: Kit): { readonly root: THREE.Group; readonly material: THREE.MeshStandardMaterial } {
-  const material = kit.tone(0x1e2a3a, { transparent: true, opacity: 0, roughness: 0.9 });
+  const material = kit.tone(0xe6cfa4, { transparent: true, opacity: 0, roughness: 0.9 });
   const blocker = figure(kit, material, {
     head: [0.5, 2.1, 0.9],
     neck: [0.52, 1.86, 0.9],
@@ -253,7 +253,7 @@ export function createReferee(kit: Kit, position: THREE.Vector3Tuple): THREE.Gro
   stand.add(at(kit.box(0.7, 0.05, 0.7), 0, deck, 0));
   stand.add(kit.limb([-0.3, deck + 1.05, -0.3], [0.3, deck + 1.05, -0.3], 0.02));
   stand.add(
-    figure(kit, kit.ocean, {
+    figure(kit, kit.sand, {
       head: [0, deck + 1.62, 0],
       neck: [0, deck + 1.4, 0],
       hips: [0, deck + 0.88, 0],
@@ -273,13 +273,13 @@ export function createReferee(kit: Kit, position: THREE.Vector3Tuple): THREE.Gro
     ctx.fillRect(0, 0, w, h);
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'center';
-    ctx.font = `700 ${h * 0.52}px "Space Mono", ui-monospace, monospace`;
+    ctx.font = `700 ${h * 0.52}px "JetBrains Mono", ui-monospace, monospace`;
     ctx.fillStyle = '#f4f1ec';
     ctx.fillText('20', w * 0.25, h * 0.56);
-    ctx.fillStyle = '#ff6a2b';
+    ctx.fillStyle = '#ff6a1a';
     ctx.fillText('19', w * 0.75, h * 0.56);
     ctx.fillStyle = 'rgba(244, 241, 236, 0.6)';
-    ctx.font = `400 ${h * 0.08}px "Space Mono", ui-monospace, monospace`;
+    ctx.font = `400 ${h * 0.08}px "JetBrains Mono", ui-monospace, monospace`;
     ctx.fillText('SET 1  ·  QUADRA CENTRAL', w / 2, h * 0.13);
   });
   face.rotation.y = Math.PI;

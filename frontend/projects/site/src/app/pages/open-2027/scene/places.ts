@@ -168,10 +168,10 @@ export function createPrizes(kit: Kit, position: THREE.Vector3Tuple): THREE.Grou
   for (const [x, height, place] of steps) {
     result.add(at(kit.box(1, height, 0.8), x, height / 2, 0));
     const number = kit.drawing(0.3, 0.3, 128, (ctx, w, h) => {
-      ctx.font = `700 ${h * 0.8}px "Space Grotesk", system-ui, sans-serif`;
+      ctx.font = `700 ${h * 0.8}px "Archivo", system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = place === '1' ? '#ff6a2b' : '#15161a';
+      ctx.fillStyle = place === '1' ? '#ff6a1a' : '#f4f4f5';
       ctx.fillText(place, w / 2, h * 0.55);
     });
     result.add(at(number, x, height / 2, 0.405));
@@ -236,7 +236,7 @@ export function createStage(kit: Kit, position: THREE.Vector3Tuple, calm: boolea
   }
   root.add(at(kit.box(6.84, 0.14, 0.14), 0, 4.5, -1.35), at(kit.box(6.84, 0.14, 0.14), 0, 4.5, 2.35));
 
-  const beam = new THREE.MeshBasicMaterial({ color: 0xff6a2b, transparent: true, opacity: 0.06, depthWrite: false, side: THREE.DoubleSide });
+  const beam = new THREE.MeshBasicMaterial({ color: 0xff6a1a, transparent: true, opacity: 0.06, depthWrite: false, side: THREE.DoubleSide });
   for (let i = 0; i < 5; i++) {
     const x = -2.4 + i * 1.2;
     root.add(at(kit.cyl(0.09, 0.12, 0.2, kit.ocean, 12), x, 4.34, -1.35));
@@ -259,7 +259,7 @@ export function createStage(kit: Kit, position: THREE.Vector3Tuple, calm: boolea
   const seeds = Array.from({ length: count }, () => ({ phase: Math.random(), angle: Math.random() * Math.PI * 2, spread: Math.random() * 0.5, lift: 3.6 + Math.random() * 1.6 }));
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  const sparks = new THREE.Points(geometry, new THREE.PointsMaterial({ color: 0xff6a2b, size: 0.045, map: sparkDot(), alphaTest: 0.4, transparent: true, depthWrite: false }));
+  const sparks = new THREE.Points(geometry, new THREE.PointsMaterial({ color: 0xff6a1a, size: 0.045, map: sparkDot(), alphaTest: 0.4, transparent: true, depthWrite: false }));
   for (const [x, , z] of fountains) root.add(at(kit.cyl(0.07, 0.09, 0.26, kit.ocean, 12), x, 0.13, z));
   root.add(sparks);
 
@@ -297,17 +297,17 @@ function jersey(kit: Kit): THREE.Mesh {
     ctx.lineTo(w * 0.06, h * 0.42);
     ctx.quadraticCurveTo(w * 0.2, h * 0.3, w * 0.1, h * 0.06);
     ctx.closePath();
-    ctx.fillStyle = '#1e2a3a';
+    ctx.fillStyle = '#131316';
     ctx.fill();
     ctx.lineWidth = w * 0.022;
-    ctx.strokeStyle = '#ff6a2b';
+    ctx.strokeStyle = '#ff6a1a';
     ctx.stroke();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#f4f1ec';
-    ctx.font = `700 ${h * 0.065}px "Space Mono", ui-monospace, monospace`;
+    ctx.font = `700 ${h * 0.065}px "JetBrains Mono", ui-monospace, monospace`;
     ctx.fillText('SEU NOME', w / 2, h * 0.36);
-    ctx.font = `700 ${h * 0.34}px "Space Grotesk", system-ui, sans-serif`;
+    ctx.font = `700 ${h * 0.34}px "Archivo", system-ui, sans-serif`;
     ctx.fillText('10', w / 2, h * 0.64);
   });
 }

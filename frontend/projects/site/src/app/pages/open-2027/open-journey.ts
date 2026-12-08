@@ -2,6 +2,9 @@
  * Roteiro da bola pela arena do Open (`/open-2027`): cada parada é um lugar do torneio, com o
  * texto que a página mostra e a posição da bola, da câmera e das legendas técnicas na cena 3D.
  *
+ * Da parada dos atletas em diante a página mostra o filme da arena (`public/video/open-2027/`,
+ * gerado no Higgsfield em 08/12/2026) e `film` diz em que segundo dele cada parada aparece.
+ *
  * Só dados e funções puras: a cena (`scene/open-scene.ts`, carregada sob demanda) e o palco
  * (`open-stage.ts`) leem daqui. Os textos repetem o que já está em `open-data.ts`; a mesa de
  * frutas e a máquina de açaí vieram do dono em 08/12/2026. Medidas da quadra são as oficiais do
@@ -34,6 +37,10 @@ export interface JourneyStop {
   /** 0 a 1: quanto as silhuetas dos atletas aparecem. */
   readonly athletes: number;
   readonly notes: readonly StopNote[];
+  /** Segundo do filme da arena em que a parada aparece. Sem ele, a parada é só da cena 3D. */
+  readonly film?: number;
+  /** Onde está o assunto no quadro do filme, de 0 (esquerda) a 1 (direita): a tela em pé corta em volta dele. */
+  readonly filmFocus?: number;
 }
 
 /** Onde fica cada lugar da arena na cena (metros; a quadra central é a origem, rede no eixo Z). */
@@ -103,6 +110,8 @@ export const JOURNEY: readonly JourneyStop[] = [
     look: [1.4, 1.55, 0],
     explode: 0,
     athletes: 1,
+    film: 0.7,
+    filmFocus: 0.55,
     notes: [
       { label: 'Bloqueio', detail: 'acima da fita', at: [0.42, 2.72, 0.9], side: 'right' },
       { label: 'Defesa', detail: 'manchete baixa', at: [4.4, 0.95, -1.1], side: 'right' },
@@ -118,6 +127,8 @@ export const JOURNEY: readonly JourneyStop[] = [
     look: [0.2, 1.75, -5.8],
     explode: 0,
     athletes: 1,
+    film: 2.8,
+    filmFocus: 0.62,
     notes: [
       { label: 'Cadeira do árbitro', detail: 'visão por cima da rede', at: [0, 2.05, -6.1], side: 'left' },
       { label: 'Placar', detail: 'ao vivo no app', at: [-1.05, 2.12, -6.6], side: 'left' },
@@ -133,6 +144,8 @@ export const JOURNEY: readonly JourneyStop[] = [
     look: [-5.4, 0.6, -7.6],
     explode: 0,
     athletes: 1,
+    film: 4.6,
+    filmFocus: 0.64,
     notes: [
       { label: 'Cooler', detail: 'Gelo Mineral · patrocinadora', at: [-5.0, 0.52, -8.1], side: 'right' },
       { label: 'Cadeiras', detail: 'uma dupla, um tempo', at: [-6.05, 1.03, -7.08], side: 'left' },
@@ -148,6 +161,8 @@ export const JOURNEY: readonly JourneyStop[] = [
     look: [-12.5, 0.95, -7],
     explode: 0,
     athletes: 1,
+    film: 7.0,
+    filmFocus: 0.5,
     notes: [{ label: 'Mesa de frutas', detail: 'para os atletas', at: [-13.3, 1.0, -7], side: 'left' }],
   },
   {
@@ -160,6 +175,8 @@ export const JOURNEY: readonly JourneyStop[] = [
     look: [-16, 1.1, -1.5],
     explode: 0,
     athletes: 1,
+    film: 8.8,
+    filmFocus: 0.46,
     notes: [{ label: 'Máquina de açaí', detail: 'Fast Açaí · cota Prata', at: [-15.63, 1.62, -1.5], side: 'right' }],
   },
   {
@@ -172,6 +189,8 @@ export const JOURNEY: readonly JourneyStop[] = [
     look: [-14.42, 1.12, 5.65],
     explode: 0,
     athletes: 1,
+    film: 11.2,
+    filmFocus: 0.72,
     notes: [
       { label: 'Anel de campeão', detail: 'prata e zircônia · Open', at: [-14.3, 1.07, 5.9], side: 'right' },
       { label: 'Medalhas', detail: '1º ao 3º · 4 categorias', at: [-14.75, 1.3, 5.25], side: 'left' },
@@ -187,6 +206,8 @@ export const JOURNEY: readonly JourneyStop[] = [
     look: [-8, 1.9, 12],
     explode: 0,
     athletes: 1,
+    film: 12.4,
+    filmFocus: 0.5,
     notes: [
       { label: 'Palco', detail: 'Leduo · música ao vivo', at: [-8, 3.95, 12.6], side: 'right' },
       { label: 'Faíscas', detail: 'na entrada das finais', at: [-10.6, 1.3, 10.4], side: 'left' },
@@ -202,6 +223,8 @@ export const JOURNEY: readonly JourneyStop[] = [
     look: [1.5, 1.0, 9.2],
     explode: 0,
     athletes: 1,
+    film: 14.6,
+    filmFocus: 0.5,
     notes: [
       { label: 'Uniforme', detail: 'nome e número', at: [2.27, 1.84, 9.45], side: 'right' },
       { label: 'Brindes', detail: 'dos patrocinadores', at: [0.75, 0.98, 9.1], side: 'left' },
@@ -247,6 +270,35 @@ export function journeyState(progress: number, stops: number): JourneyState {
   const distance = local < 0.5 ? local : 1 - local;
   const focus = last === 0 ? 1 : clamp01(1 - (distance - DWELL * 0.6) / (DWELL * 0.9));
   return { from, to, blend: easeInOut(travel), active, focus };
+}
+
+/** Quanto do filme toca antes da primeira parada filmada, enquanto ele toma o lugar da cena 3D. */
+const FILM_LEAD_SECONDS = 2;
+
+export interface FilmFrame {
+  /** Segundo do filme a mostrar. */
+  readonly time: number;
+  /** 0 a 1: quanto o filme cobre a cena 3D. */
+  readonly cover: number;
+  /** 0 a 1: ponto do quadro que fica no centro quando a tela corta os lados. */
+  readonly focus: number;
+}
+
+/**
+ * O que o filme da arena mostra num ponto do roteiro: entre duas paradas filmadas ele anda de um
+ * tempo ao outro; chegando na primeira, entra por cima da cena 3D; fora delas, não aparece.
+ */
+export function filmFrame(state: JourneyState, stops: readonly JourneyStop[]): FilmFrame | null {
+  const to = stops[state.to].film;
+  const from = stops[state.from].film;
+  if (to === undefined) return null;
+  const toFocus = stops[state.to].filmFocus ?? 0.5;
+  if (from === undefined) {
+    const lead = Math.max(0, to - FILM_LEAD_SECONDS);
+    return { time: lead + (to - lead) * state.blend, cover: clamp01((state.blend - 0.25) / 0.5), focus: toFocus };
+  }
+  const fromFocus = stops[state.from].filmFocus ?? 0.5;
+  return { time: from + (to - from) * state.blend, cover: 1, focus: fromFocus + (toFocus - fromFocus) * state.blend };
 }
 
 /** Rolagem (0 a 1) em que a parada `index` fica parada no centro. */

@@ -97,14 +97,17 @@ export class OpenScene {
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const room = new RoomEnvironment();
     this.scene.environment = pmrem.fromScene(room, 0.04).texture;
-    this.scene.environmentIntensity = 0.55;
+    this.scene.environmentIntensity = 0.32;
     room.dispose();
     pmrem.dispose();
     this.scene.fog = this.fog;
 
-    const sun = new THREE.DirectionalLight(0xfff1dc, 2.6);
-    sun.position.set(-6, 14, 9);
-    this.scene.add(sun, new THREE.HemisphereLight(0xffffff, 0xe6dccb, 0.9));
+    // Noite de refletor: uma luz quente de frente e um contraluz laranja, a cor da marca.
+    const key = new THREE.DirectionalLight(0xfff1dc, 2.4);
+    key.position.set(-6, 14, 9);
+    const rim = new THREE.DirectionalLight(0xff6a1a, 2.2);
+    rim.position.set(8, 5, -12);
+    this.scene.add(key, rim, new THREE.HemisphereLight(0xffffff, 0x1a1512, 0.45));
 
     this.ball = createBall({ lite, anisotropy: this.renderer.capabilities.getMaxAnisotropy() });
     this.shadow = createBlobShadow();

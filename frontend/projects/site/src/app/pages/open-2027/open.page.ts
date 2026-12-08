@@ -14,8 +14,7 @@ import { OpenTorneio } from './open-torneio';
 const PAGE_TITLE = 'nexaGO Beach Volley Open 2027 · 13 de março';
 const PAGE_DESCRIPTION =
   'O torneio de vôlei de praia da nexaGO: 64 duplas, 4 categorias, 4 quadras de jogo, finais ao vivo, anel de campeão e prêmio em dinheiro no Open. Inscrições pelo app a partir de 11 de janeiro.';
-const FONTS_URL = 'https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap';
-const PAGE_THEME_COLOR = '#f4f1ec';
+const PAGE_THEME_COLOR = '#050505';
 
 /** A música cresce até a parada do show (perto do meio da página) e baixa para a chamada do fim. */
 const MUSIC_PEAK_AT = 0.5;
@@ -36,10 +35,9 @@ const NAV: readonly { readonly id: string; readonly label: string }[] = [
 ];
 
 /**
- * Página do nexaGO Beach Volley Open 2027 (`/open-2027`): editorial, clara, com a bola oficial em
+ * Página do nexaGO Beach Volley Open 2027 (`/open-2027`): editorial, no padrão escuro da nexaGO, com a bola oficial em
  * 3D no hero e o roteiro dela pela arena na rolagem (`OpenStage`). Sai sem o cabeçalho e o rodapé
- * do site (ver `BARE_PREFIXES` em `app.ts`): tem os seus. As fontes da página (Space Grotesk e
- * Space Mono) entram só aqui, por um link no `head` que sai junto com a página.
+ * do site (ver `BARE_PREFIXES` em `app.ts`): tem os seus.
  */
 @Component({
   selector: 'app-open-page',
@@ -108,8 +106,8 @@ const NAV: readonly { readonly id: string; readonly label: string }[] = [
       height: 3.4rem;
       padding: 0 clamp(1.25rem, 4vw, 3.5rem);
       border-bottom: 1px solid var(--o3-line);
-      /* Metal escovado bem claro: um brilho estreito atravessando o cinza. */
-      background: linear-gradient(100deg, rgb(226 223 217 / 0.82), rgb(250 249 246 / 0.9) 42%, rgb(232 229 223 / 0.82) 60%, rgb(244 241 236 / 0.86));
+      /* Metal escuro escovado: um brilho estreito atravessando o preto. */
+      background: linear-gradient(100deg, rgb(8 8 9 / 0.78), rgb(34 34 38 / 0.72) 42%, rgb(12 12 13 / 0.78) 60%, rgb(5 5 5 / 0.8));
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       font-family: var(--o3-mono);
@@ -221,16 +219,10 @@ export class OpenPage {
     meta.updateTag({ name: 'description', content: PAGE_DESCRIPTION });
     meta.updateTag({ name: 'theme-color', content: PAGE_THEME_COLOR });
 
-    const fonts = document.createElement('link');
-    fonts.rel = 'stylesheet';
-    fonts.href = FONTS_URL;
-    document.head.appendChild(fonts);
-
     afterNextRender(() => this.onScroll());
 
     inject(DestroyRef).onDestroy(() => {
       this.audio.dispose();
-      fonts.remove();
       title.setTitle(previousTitle);
       meta.updateTag({ name: 'description', content: previousDescription });
       meta.updateTag({ name: 'theme-color', content: previousThemeColor });

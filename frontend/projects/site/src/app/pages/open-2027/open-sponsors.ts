@@ -2,8 +2,7 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { SPONSORS, SPONSOR_TIERS, sponsorSlots } from './open-data';
 
 /**
- * PATROCINADORES: faixa discreta, com os logos em monocromático (o filtro tira a cor e o fundo
- * branco do arquivo some na página clara). Espaço sem marca aparece como reservado, com a cota e
+ * PATROCINADORES: faixa discreta, com os logos em monocromático (o filtro tira a cor; no ponteiro, ela volta). Espaço sem marca aparece como reservado, com a cota e
  * a posição, sem nome ou logo de exemplo.
  */
 @Component({
@@ -78,9 +77,9 @@ import { SPONSORS, SPONSOR_TIERS, sponsorSlots } from './open-data';
       width: auto;
       max-width: 9.5rem;
       object-fit: contain;
-      filter: grayscale(1) contrast(1.15);
-      mix-blend-mode: multiply;
-      opacity: 0.82;
+      border-radius: 6px;
+      filter: grayscale(1);
+      opacity: 0.78;
       transition: filter 300ms, opacity 300ms;
     }
 

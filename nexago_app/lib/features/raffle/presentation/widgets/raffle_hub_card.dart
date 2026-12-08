@@ -5,6 +5,13 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/router/routes.dart';
 import '../../../tournaments/presentation/widgets/compete_hub/compete_hub_wide_card.dart';
 import '../../application/raffle_providers.dart';
+import '../../domain/raffle.dart';
+
+/// Um sorteio só: o título; no modo "todo mundo", avisa que não precisa
+/// se inscrever.
+String _singleDescription(Raffle raffle) => raffle.isEveryone
+    ? '${raffle.title} · todo mundo concorre, sem inscrição'
+    : raffle.title;
 
 /// Entrada do Hub para os sorteios nexaGO. Só aparece com sorteio aberto a
 /// inscrição; carregando, sem sorteio ou com erro não ocupa espaço.
@@ -21,7 +28,7 @@ class RaffleHubCard extends ConsumerWidget {
     final open = ref.watch(openRafflesProvider);
     if (open.isEmpty) return const SizedBox.shrink();
     final description = open.length == 1
-        ? open.single.title
+        ? _singleDescription(open.single)
         : '${open.length} sorteios abertos para atletas';
     return Padding(
       padding: EdgeInsets.only(bottom: bottomGap),

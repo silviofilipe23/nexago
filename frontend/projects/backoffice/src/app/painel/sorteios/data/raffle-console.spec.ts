@@ -1,5 +1,13 @@
 import { raffleFromDoc, type RaffleLogEntry, type RaffleWinner } from './raffle';
-import { drawBlockReason, logLine, logNames, skippedCount, winnersByPrize } from './raffle-console';
+import {
+  drawBlockReason,
+  drawDescription,
+  everyoneEntrantsLine,
+  logLine,
+  logNames,
+  skippedCount,
+  winnersByPrize,
+} from './raffle-console';
 import { raffleErrorMessage } from './raffle-error';
 import { raffleImageError, raffleImageExtension } from './raffle-image';
 
@@ -66,6 +74,43 @@ describe('raffle-console', () => {
     expect(drawBlockReason({ ...base, status: 'closed', entrantCount: 0 }, 0)).toBe('Ninguém entrou neste sorteio.');
     expect(drawBlockReason({ ...base, status: 'drawn' }, 0)).toBe('Já sorteado.');
     expect(drawBlockReason({ ...base, status: 'draft' }, 0)).toBe('Publique o sorteio antes.');
+  });
+});
+
+describe('raffle-console (todo mundo)', () => {
+  const everyone = { ...raffleFromDoc('x', { entryMode: 'everyone' }), entrantCount: 0, closesAtMs: 1_000 };
+
+  it('sem número da sorte: o registro mostra só o nome', () => {
+    const names = logNames({
+      prizes: PRIZES,
+      winners: [winner(0, 'p1', { uid: 'ana', publicName: 'Ana P.', luckyNumber: null })],
+      alternatesList: [{ uid: 'bia', publicName: 'Bia R.', photoUrl: null, luckyNumber: null, tickets: 1, promoted: false }],
+    });
+    expect(logLine(log(3, { uid: 'ana', prizeId: 'p1' }), names)).toBe('#3 sorteado · Ana P. · Raquete');
+    expect(logLine(log(4, { uid: 'bia' }), names)).toBe('#4 sorteado · Bia R.');
+  });
+
+  it('sortear não depende de entradas; só do prazo', () => {
+    expect(drawBlockReason({ ...everyone, status: 'closed' }, 0)).toBeNull();
+    expect(drawBlockReason({ ...everyone, status: 'open' }, 2_000)).toBeNull();
+    expect(drawBlockReason({ ...everyone, status: 'open' }, 500)).toBe('O sorteio ainda está aberto. Encerre antes de sortear.');
+  });
+
+  it('total de quem concorreu sai do comprovante', () => {
+    expect(everyoneEntrantsLine({ drawProof: null })).toBeNull();
+    expect(everyoneEntrantsLine({ drawProof: { entriesDigest: 'd', entrantCount: 1234, ticketCount: 1234 } })).toBe(
+      'Concorreram 1.234 atletas.',
+    );
+    expect(everyoneEntrantsLine({ drawProof: { entriesDigest: 'd', entrantCount: 1, ticketCount: 1 } })).toBe('Concorreu 1 atleta.');
+  });
+
+  it('confirmação de sortear conforme a modalidade', () => {
+    const base = { prizes: PRIZES, alternates: 2, entrantCount: 40 };
+    expect(drawDescription({ ...base, status: 'closed', entryMode: 'everyone' })).toContain(
+      'entre todos os atletas ativos com o app instalado que cumprem os requisitos (1 chance cada)',
+    );
+    expect(drawDescription({ ...base, status: 'open', entryMode: 'everyone' })).toMatch(/^O sorteio é encerrado e 3 ganhador/);
+    expect(drawDescription({ ...base, status: 'closed', entryMode: 'signup' })).toContain('ponderados pelas chances, entre 40 participantes');
   });
 });
 

@@ -14,7 +14,7 @@ export interface DrawCandidate {
   uid: string;
   publicName: string;
   photoUrl: string | null;
-  luckyNumber: number;
+  luckyNumber: number | null;
   tickets: number;
 }
 
@@ -39,6 +39,12 @@ export function prizeSlots(prizes: readonly RafflePrize[]): string[] {
   return prizes.flatMap((p) => Array.from({length: p.quantity}, () => p.id));
 }
 
+function byStableOrder(a: DrawCandidate, b: DrawCandidate): number {
+  const byNumber = (a.luckyNumber ?? 0) - (b.luckyNumber ?? 0);
+  if (byNumber !== 0) return byNumber;
+  return a.uid < b.uid ? -1 : a.uid > b.uid ? 1 : 0;
+}
+
 export async function runWeightedDraw(params: {
   candidates: readonly DrawCandidate[];
   prizes: readonly RafflePrize[];
@@ -46,10 +52,11 @@ export async function runWeightedDraw(params: {
   randomIndex: (max: number) => number;
   isStillEligible: (candidate: DrawCandidate) => Promise<boolean>;
 }): Promise<DrawOutcome> {
-  // Ordem estável (número da sorte) para que a mesma sequência de acaso dê o mesmo resultado.
+  // Ordem estável (número da sorte; sem número, o uid) para que a mesma sequência de
+  // acaso dê o mesmo resultado.
   const pool = [...params.candidates]
     .filter((c) => c.tickets > 0)
-    .sort((a, b) => a.luckyNumber - b.luckyNumber);
+    .sort(byStableOrder);
   const slots = prizeSlots(params.prizes);
   const wanted = slots.length + params.alternates;
   const picked: DrawCandidate[] = [];

@@ -1,9 +1,29 @@
 /// Doc público `raffles/{raffleId}` do sorteio nexaGO para atletas (contrato
 /// em `docs/superpowers/specs/2026-12-08-sorteio-nexago-atletas-design.md`).
-/// O `log` encadeado e o `drawProof` não são lidos pelo app.
+/// O `log` encadeado não é lido pelo app; do `drawProof` só o total de
+/// concorrentes.
 library;
 
 import 'raffle_parsing.dart';
+
+/// Modalidade de participação: com inscrição (`joinRaffle`) ou "todo mundo"
+/// (vale para a base ativa com o app instalado, sem inscrição).
+enum RaffleEntryMode {
+  signup('signup'),
+  everyone('everyone');
+
+  const RaffleEntryMode(this.key);
+
+  final String key;
+
+  /// Ausente ou desconhecido = `signup` (o comportamento de sempre).
+  static RaffleEntryMode fromKey(Object? raw) {
+    for (final mode in values) {
+      if (mode.key == raw) return mode;
+    }
+    return RaffleEntryMode.signup;
+  }
+}
 
 enum RaffleStatus {
   draft('draft'),
@@ -206,7 +226,7 @@ class RaffleWinner {
       uid: uid,
       publicName: readString(map['publicName']),
       photoUrl: readOptionalString(map['photoUrl']),
-      luckyNumber: readInt(map['luckyNumber']),
+      luckyNumber: readOptionalInt(map['luckyNumber']),
       tickets: readInt(map['tickets'], fallback: 1),
       status: RaffleWinnerStatus.fromKey(map['status']),
       fromAlternate: map['fromAlternate'] == true,
@@ -218,7 +238,9 @@ class RaffleWinner {
   final String uid;
   final String publicName;
   final String? photoUrl;
-  final int luckyNumber;
+
+  /// `null` no modo "todo mundo" (não há número da sorte).
+  final int? luckyNumber;
   final int tickets;
   final RaffleWinnerStatus status;
   final bool fromAlternate;
@@ -232,6 +254,7 @@ class Raffle {
     required this.id,
     required this.title,
     required this.status,
+    this.entryMode = RaffleEntryMode.signup,
     this.description = '',
     this.coverUrl,
     this.closesAt,
@@ -243,6 +266,7 @@ class Raffle {
     this.entrantCount = 0,
     this.ticketCount = 0,
     this.winners = const [],
+    this.drawEntrantCount,
     this.cancelReason,
   });
 
@@ -254,6 +278,7 @@ class Raffle {
       description: readString(map['description']),
       coverUrl: readOptionalString(map['coverUrl']),
       status: RaffleStatus.fromKey(map['status']),
+      entryMode: RaffleEntryMode.fromKey(map['entryMode']),
       closesAt: readDate(map['closesAt']),
       drawAt: readDate(map['drawAt']),
       drawnAt: readDate(map['drawnAt']),
@@ -276,6 +301,9 @@ class Raffle {
             RaffleWinner.fromMap(winners[i], i),
         ].whereType<RaffleWinner>(),
       ),
+      drawEntrantCount: readOptionalInt(
+        readMap(map['drawProof'])['entrantCount'],
+      ),
       cancelReason: readOptionalString(map['cancelReason']),
     );
   }
@@ -285,6 +313,7 @@ class Raffle {
   final String description;
   final String? coverUrl;
   final RaffleStatus status;
+  final RaffleEntryMode entryMode;
   final DateTime? closesAt;
   final DateTime? drawAt;
   final DateTime? drawnAt;
@@ -294,7 +323,14 @@ class Raffle {
   final int entrantCount;
   final int ticketCount;
   final List<RaffleWinner> winners;
+
+  /// `drawProof.entrantCount`: quantos concorreram (`null` antes do sorteio).
+  /// No modo "todo mundo" é o único total, já que `entrantCount` fica 0.
+  final int? drawEntrantCount;
   final String? cancelReason;
+
+  /// Vale para todos, sem inscrição.
+  bool get isEveryone => entryMode == RaffleEntryMode.everyone;
 
   /// Total de unidades sorteadas (`soma(quantity)`).
   int get prizeUnits => prizes.fold(0, (sum, p) => sum + p.quantity);

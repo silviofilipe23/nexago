@@ -64,7 +64,7 @@ async function assertBackoffice(uid: string | undefined): Promise<UserRecord> {
   return caller;
 }
 
-async function listAllAuthUsers(): Promise<UserRecord[]> {
+export async function listAllAuthUsers(): Promise<UserRecord[]> {
   const out: UserRecord[] = [];
   let pageToken: string | undefined;
   do {
@@ -75,7 +75,7 @@ async function listAllAuthUsers(): Promise<UserRecord[]> {
   return out;
 }
 
-async function userDocs(uids: readonly string[]): Promise<Map<string, DocumentData>> {
+export async function userDocs(uids: readonly string[]): Promise<Map<string, DocumentData>> {
   const db = getFirestore();
   const out = new Map<string, DocumentData>();
   for (let i = 0; i < uids.length; i += DOCS_PER_GET_ALL) {

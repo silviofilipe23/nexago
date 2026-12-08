@@ -16,7 +16,16 @@ import { httpsCallable } from 'firebase/functions';
 import { getDownloadURL, ref as storageRef, uploadBytesResumable } from 'firebase/storage';
 import { environment } from '../../../../environments/environment';
 import { backofficeDb, backofficeFunctions, backofficeStorage } from '../../data/firebase';
-import { entryFromDoc, raffleFromDoc, type Raffle, type RaffleEntry } from './raffle';
+import {
+  contactFromEntry,
+  contactFromUser,
+  entryFromDoc,
+  raffleFromDoc,
+  type EntryMode,
+  type Raffle,
+  type RaffleContact,
+  type RaffleEntry,
+} from './raffle';
 import type { UpsertRafflePayload } from './raffle-form';
 import { raffleImageExtension } from './raffle-image';
 
@@ -85,6 +94,27 @@ export class RafflesRepository {
     const found = new Map<string, RaffleEntry>();
     for (const snap of snaps) {
       if (snap.exists()) found.set(snap.id, entryFromDoc(snap.id, snap.data()));
+    }
+    return found;
+  }
+
+  /**
+   * Contato de ganhadores e suplentes para a entrega. `signup`: da entrada no sorteio. `everyone`
+   * (sem entradas): de `users/{uid}`, que a equipe lê pelas rules. Quem não achar fica de fora (a
+   * tela mostra o nome público).
+   */
+  async contactsOf(raffleId: string, mode: EntryMode, uids: readonly string[]): Promise<Map<string, RaffleContact>> {
+    if (mode === 'signup') {
+      const entries = await this.entriesOf(raffleId, uids);
+      return new Map([...entries].map(([uid, entry]) => [uid, contactFromEntry(entry)]));
+    }
+    const unique = [...new Set(uids.filter(Boolean))];
+    const snaps = await Promise.all(
+      unique.map((uid) => getDoc(doc(backofficeDb(), 'users', uid)).catch(() => null)),
+    );
+    const found = new Map<string, RaffleContact>();
+    for (const snap of snaps) {
+      if (snap?.exists()) found.set(snap.id, contactFromUser(snap.data()));
     }
     return found;
   }

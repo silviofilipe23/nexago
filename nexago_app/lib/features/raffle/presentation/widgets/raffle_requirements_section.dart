@@ -109,9 +109,11 @@ String _actionLabel(RaffleRequirementAction action) => switch (action) {
   RaffleRequirementAction.editProfile => 'Editar perfil',
   RaffleRequirementAction.findTournaments => 'Ver torneios',
   RaffleRequirementAction.bookCourt => 'Reservar quadra',
+  RaffleRequirementAction.enableNotifications => 'Ativar notificações',
   RaffleRequirementAction.none => '',
 };
 
+/// Um requisito automático do doc com o resultado da checagem.
 class _AutomaticRow extends StatelessWidget {
   const _AutomaticRow({
     required this.requirement,
@@ -126,14 +128,48 @@ class _AutomaticRow extends StatelessWidget {
   final ValueChanged<RaffleRequirementAction> onAction;
 
   @override
+  Widget build(BuildContext context) => RaffleCheckRow(
+    id: requirement.id,
+    label: raffleRequirementLabel(requirement),
+    note: raffleRequirementNote(requirement),
+    check: check,
+    loading: loading,
+    action: raffleRequirementAction(requirement.kind),
+    onAction: onAction,
+  );
+}
+
+/// Linha de checagem: bolinha (carregando, cumprido ou não), rótulo,
+/// observação e, quando não cumprido, o progresso/dica e o atalho.
+class RaffleCheckRow extends StatelessWidget {
+  const RaffleCheckRow({
+    super.key,
+    required this.id,
+    required this.label,
+    required this.check,
+    required this.loading,
+    required this.action,
+    required this.onAction,
+    this.note,
+  });
+
+  /// Id do requisito (ou `app_installed`), para as chaves dos testes.
+  final String id;
+  final String label;
+  final String? note;
+  final RaffleRequirementCheck? check;
+  final bool loading;
+  final RaffleRequirementAction action;
+  final ValueChanged<RaffleRequirementAction> onAction;
+
+  @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
     final met = check?.met;
-    final action = raffleRequirementAction(requirement.kind);
-    final note = raffleRequirementNote(requirement);
     final progress = check?.progress;
+    final note = this.note;
     return Padding(
-      key: ValueKey('raffle-auto-${requirement.id}'),
+      key: ValueKey('raffle-auto-$id'),
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -145,7 +181,7 @@ class _AutomaticRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  raffleRequirementLabel(requirement),
+                  label,
                   style: AppTypography.soraRegular(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
@@ -166,7 +202,7 @@ class _AutomaticRow extends StatelessWidget {
                   ),
                 if (met == false && action != RaffleRequirementAction.none)
                   TextButton(
-                    key: ValueKey('raffle-action-${requirement.id}'),
+                    key: ValueKey('raffle-action-$id'),
                     onPressed: () => onAction(action),
                     style: TextButton.styleFrom(
                       foregroundColor: colors.brandText,

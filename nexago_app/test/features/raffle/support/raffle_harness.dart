@@ -31,6 +31,11 @@ Future<void> pumpRaffleScreen(
         builder: (_, _) => marker('perfil'),
       ),
       GoRoute(
+        path: '/notificacoes',
+        name: AppRouteNames.athleteNotificationSettings,
+        builder: (_, _) => marker('notificacoes'),
+      ),
+      GoRoute(
         path: '/sorteio/:raffleId',
         name: AppRouteNames.raffleDetail,
         builder: (_, state) =>

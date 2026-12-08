@@ -8,6 +8,16 @@
  * Arquivo puro: nada de Firebase, para entrar em qualquer chunk e ser testado sem emulador.
  */
 
+/**
+ * `signup`: o atleta se inscreve (`joinRaffle`). `everyone`: vale para todos os atletas ativos com o
+ * app instalado, sem inscrição. Sorteio sem o campo é `signup`.
+ */
+export const ENTRY_MODES = ['signup', 'everyone'] as const;
+export type EntryMode = (typeof ENTRY_MODES)[number];
+
+/** Item extra que `getRaffleEligibility` devolve em `everyone` (não é um requisito configurado). */
+export const APP_INSTALLED_CHECK_ID = 'app_installed';
+
 export const RAFFLE_STATUSES = ['draft', 'open', 'closed', 'drawn', 'cancelled'] as const;
 export type RaffleStatus = (typeof RAFFLE_STATUSES)[number];
 
@@ -63,7 +73,8 @@ export interface RaffleWinner {
   uid: string;
   publicName: string;
   photoUrl: string | null;
-  luckyNumber: number;
+  /** `null` em `everyone` (sem inscrição, sem número da sorte). */
+  luckyNumber: number | null;
   tickets: number;
   status: WinnerStatus;
   fromAlternate: boolean;
@@ -73,7 +84,8 @@ export interface RaffleAlternate {
   uid: string;
   publicName: string;
   photoUrl: string | null;
-  luckyNumber: number;
+  /** `null` em `everyone`. */
+  luckyNumber: number | null;
   tickets: number;
   promoted: boolean;
 }
@@ -110,11 +122,13 @@ export interface Raffle {
   description: string;
   coverUrl: string | null;
   status: RaffleStatus;
+  entryMode: EntryMode;
   closesAtMs: number;
   drawAtMs: number | null;
   prizes: RafflePrize[];
   requirements: RaffleRequirement[];
   referral: RaffleReferral;
+  /** Sempre 0 em `everyone`: o total de concorrentes sai em `drawProof.entrantCount`. */
   entrantCount: number;
   ticketCount: number;
   winners: RaffleWinner[];
@@ -147,9 +161,14 @@ export interface RequirementCheck {
 }
 
 export interface RaffleEligibility {
+  entryMode: EntryMode;
+  /** Em `everyone`, inclui o item `app_installed`. */
   checks: RequirementCheck[];
   /** Só os automáticos. */
   eligible: boolean;
+  /** `signup`: tem entrada. `everyone`: cumpre tudo e tem o cadastro concluído. */
+  participating: boolean;
+  /** Sempre `null` em `everyone`. */
   entry: RaffleEntry | null;
 }
 
@@ -194,6 +213,10 @@ function numOrNull(value: unknown): number | null {
 
 function list(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
+}
+
+export function entryModeOf(value: unknown): EntryMode {
+  return value === 'everyone' ? 'everyone' : 'signup';
 }
 
 /** `Timestamp` do SDK (`toMillis`), `{seconds}` serializado ou ms → ms. */
@@ -263,7 +286,7 @@ function winnerFrom(raw: unknown): RaffleWinner | null {
     uid,
     publicName: text(raw['publicName']) || 'Atleta',
     photoUrl: textOrNull(raw['photoUrl']),
-    luckyNumber: num(raw['luckyNumber']),
+    luckyNumber: numOrNull(raw['luckyNumber']),
     tickets: Math.max(1, num(raw['tickets'], 1)),
     status: status === 'delivered' || status === 'disqualified' ? status : 'pending',
     fromAlternate: raw['fromAlternate'] === true,
@@ -278,7 +301,7 @@ function alternateFrom(raw: unknown): RaffleAlternate | null {
     uid,
     publicName: text(raw['publicName']) || 'Atleta',
     photoUrl: textOrNull(raw['photoUrl']),
-    luckyNumber: num(raw['luckyNumber']),
+    luckyNumber: numOrNull(raw['luckyNumber']),
     tickets: Math.max(1, num(raw['tickets'], 1)),
     promoted: raw['promoted'] === true,
   };
@@ -328,6 +351,7 @@ export function raffleFromDoc(id: string, data: unknown): Raffle | null {
     description: text(data['description']),
     coverUrl: textOrNull(data['coverUrl']),
     status,
+    entryMode: entryModeOf(data['entryMode']),
     closesAtMs,
     drawAtMs: millisOf(data['drawAt']),
     prizes: compact(list(data['prizes']).map(prizeFrom)),
@@ -377,10 +401,16 @@ function checkFrom(raw: unknown): RequirementCheck | null {
 /** Resposta de `getRaffleEligibility`. */
 export function eligibilityFrom(raw: unknown): RaffleEligibility {
   const data = isObj(raw) ? raw : {};
+  const entryMode = entryModeOf(data['entryMode']);
+  const entry = entryMode === 'everyone' ? null : entryFrom(data['entry']);
+  const participating = data['participating'];
   return {
+    entryMode,
     checks: compact(list(data['checks']).map(checkFrom)),
     eligible: data['eligible'] === true,
-    entry: entryFrom(data['entry']),
+    // Servidor antigo (sem o campo): em `signup`, participa quem tem entrada.
+    participating: typeof participating === 'boolean' ? participating : entry !== null,
+    entry,
   };
 }
 

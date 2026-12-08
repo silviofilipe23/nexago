@@ -2,6 +2,7 @@ import {
   AUTO_REQUIREMENT_KINDS,
   DEFAULT_REFERRAL,
   RAFFLE_LIMITS as L,
+  type EntryMode,
   type Raffle,
   type RaffleReferral,
   type RaffleRequirement,
@@ -42,6 +43,8 @@ export interface RequirementForm {
 }
 
 export interface RaffleForm {
+  /** Só muda no rascunho; depois vai sempre o gravado. */
+  entryMode: EntryMode;
   title: string;
   description: string;
   coverUrl: string | null;
@@ -77,6 +80,7 @@ export interface RequirementPayload {
 
 export interface UpsertRafflePayload {
   raffleId?: string;
+  entryMode: EntryMode;
   title: string;
   description: string;
   coverUrl: string | null;
@@ -154,6 +158,7 @@ export function emptyRaffleForm(nowMs: number, key: KeyFactory): RaffleForm {
   const closes = new Date(nowMs + DEFAULT_OPEN_DAYS * DAY_MS);
   closes.setHours(23, 59, 0, 0);
   return {
+    entryMode: 'signup',
     title: '',
     description: '',
     coverUrl: null,
@@ -184,6 +189,7 @@ function requirementForm(r: RaffleRequirement, key: string): RequirementForm {
 
 export function formFromRaffle(raffle: Raffle, key: KeyFactory): RaffleForm {
   return {
+    entryMode: raffle.entryMode,
     title: raffle.title,
     description: raffle.description,
     coverUrl: raffle.coverUrl,
@@ -233,6 +239,48 @@ export function isEditableStatus(status: RaffleStatus): boolean {
 /** Requisitos, indicação e suplentes travam no primeiro participante (o servidor recusa mudança). */
 export function rulesLocked(raffle: Pick<Raffle, 'status' | 'entrantCount'> | null): boolean {
   return raffle !== null && raffle.status !== 'draft' && raffle.entrantCount > 0;
+}
+
+/** A modalidade só muda enquanto o sorteio é rascunho (o servidor recusa depois). */
+export function entryModeLocked(raffle: Pick<Raffle, 'status'> | null): boolean {
+  return raffle !== null && raffle.status !== 'draft';
+}
+
+/** Modalidade que vai para o servidor: a do form no rascunho; a gravada depois. */
+export function effectiveEntryMode(form: Pick<RaffleForm, 'entryMode'>, saved: Pick<Raffle, 'status' | 'entryMode'> | null): EntryMode {
+  return saved !== null && entryModeLocked(saved) ? saved.entryMode : form.entryMode;
+}
+
+/**
+ * No `everyone` não há inscrição: requisitos declarados e indicação não se aplicam (o servidor
+ * recusa declarados e desliga a indicação). O form guarda o que tinha, para voltar a `signup` sem
+ * perder; o payload sai sem eles.
+ */
+export function requirementsForMode(list: readonly RequirementForm[], mode: EntryMode): RequirementForm[] {
+  return mode === 'everyone' ? list.filter((r) => isAutoKind(r.kind)) : [...list];
+}
+
+export interface EveryoneStripped {
+  declared: number;
+  referral: boolean;
+}
+
+/** O que o modo `everyone` vai deixar de fora ao salvar; `null` = nada. */
+export function everyoneStripped(form: Pick<RaffleForm, 'requirements' | 'referral'>): EveryoneStripped | null {
+  const declared = form.requirements.filter((r) => !isAutoKind(r.kind)).length;
+  const referral = form.referral.enabled;
+  return declared > 0 || referral ? { declared, referral } : null;
+}
+
+/** "Ao salvar, saem 2 requisitos declarados e a indicação de amigos: não valem para todo mundo." */
+export function everyoneStrippedNote(stripped: EveryoneStripped | null): string {
+  if (stripped === null) return '';
+  const parts: string[] = [];
+  if (stripped.declared > 0) {
+    parts.push(stripped.declared === 1 ? '1 requisito declarado' : `${stripped.declared} requisitos declarados`);
+  }
+  if (stripped.referral) parts.push('a indicação de amigos');
+  return `Ao salvar, saem ${parts.join(' e ')}: sem inscrição não há como o atleta declarar nem indicar.`;
 }
 
 /** Aberto: não entra nem sai prêmio, e a quantidade só aumenta. */
@@ -292,8 +340,11 @@ export function savedRequirementPayload(r: RaffleRequirement): RequirementPayloa
  */
 export function raffleFormPayload(form: RaffleForm, raffleId: string | null, saved: Raffle | null): UpsertRafflePayload {
   const locked = rulesLocked(saved);
+  const entryMode = effectiveEntryMode(form, saved);
+  const everyone = entryMode === 'everyone';
   return {
     ...(raffleId ? { raffleId } : {}),
+    entryMode,
     title: form.title.trim(),
     description: form.description.trim(),
     coverUrl: form.coverUrl,
@@ -307,8 +358,10 @@ export function raffleFormPayload(form: RaffleForm, raffleId: string | null, sav
       imageUrl: p.imageUrl,
     })),
     requirements:
-      locked && saved ? saved.requirements.map(savedRequirementPayload) : sortRequirements(form.requirements).map(requirementPayload),
-    referral: locked && saved ? { ...saved.referral } : referralPayload(form.referral),
+      locked && saved
+        ? saved.requirements.map(savedRequirementPayload)
+        : sortRequirements(requirementsForMode(form.requirements, entryMode)).map(requirementPayload),
+    referral: locked && saved ? { ...saved.referral } : everyone ? { ...DEFAULT_REFERRAL } : referralPayload(form.referral),
     alternates: locked && saved ? saved.alternates : Math.trunc(form.alternates),
   };
 }
@@ -406,12 +459,16 @@ export function validateRaffleForm(form: RaffleForm, nowMs: number, saved: Raffl
   errors.push(...dateErrors(form, nowMs, saved));
   errors.push(...prizeErrors(form, saved));
   if (!rulesLocked(saved)) {
-    if (form.requirements.length > L.requirementsMax) errors.push(`No máximo ${L.requirementsMax} requisitos.`);
-    for (const r of form.requirements) {
+    // Só o que vai ser enviado: no `everyone`, declarados e indicação saem do payload.
+    const mode = effectiveEntryMode(form, saved);
+    const everyone = mode === 'everyone';
+    const requirements = requirementsForMode(form.requirements, mode);
+    if (requirements.length > L.requirementsMax) errors.push(`No máximo ${L.requirementsMax} requisitos.`);
+    for (const r of requirements) {
       const e = requirementError(r);
       if (e && !errors.includes(e)) errors.push(e);
     }
-    if (form.referral.enabled) {
+    if (form.referral.enabled && !everyone) {
       if (!intIn(form.referral.ticketsPerReferral, 1, L.ticketsPerReferralMax)) {
         errors.push(`Chances por amigo: de 1 a ${L.ticketsPerReferralMax}.`);
       }

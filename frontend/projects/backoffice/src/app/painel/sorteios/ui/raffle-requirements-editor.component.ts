@@ -30,6 +30,8 @@ import {
  * Requisitos do sorteio. Automáticos (o nexaGO confere na entrada e no sorteio): um de cada tipo,
  * ligados por chave. Declarados (o atleta confirma; a equipe confere na entrega): quantos quiser.
  * Travados (`locked`) depois do primeiro participante: aí só mostra o texto que o atleta vê.
+ * Sem declarados (`declaredAllowed` falso, sorteio `everyone`): a seção some e os que existirem
+ * ficam guardados no form, sem ir para o servidor.
  */
 @Component({
   selector: 'bo-raffle-requirements-editor',
@@ -37,11 +39,11 @@ import {
   imports: [CityStateFieldComponent, IconComponent, PillComponent, ToggleComponent],
   template: `
     @if (readonly()) {
-      @if (requirements().length === 0) {
-        <p class="none">Sem requisitos: qualquer atleta com conta pode entrar.</p>
+      @if (visible().length === 0) {
+        <p class="none">{{ declaredAllowed() ? 'Sem requisitos: qualquer atleta com conta pode entrar.' : 'Sem requisitos extras.' }}</p>
       } @else {
         <ul class="labels">
-          @for (r of requirements(); track r.key) {
+          @for (r of visible(); track r.key) {
             <li>
               <bo-pill [tone]="auto(r) ? 'green' : 'yellow'">{{ auto(r) ? 'Conferido' : 'Declarado' }}</bo-pill>
               <span>{{ label(r) }}</span>
@@ -126,42 +128,49 @@ import {
       <div class="section-head declared">
         <span class="kicker">O atleta declara</span>
       </div>
-      @for (r of declared(); track r.key) {
-        <div class="req on">
-          <bo-pill tone="yellow">{{ titles[r.kind] }}</bo-pill>
-          <div class="req-main">
-            @switch (r.kind) {
-              @case ('comment') {
-                <input class="bo-input" type="url" placeholder="https://www.instagram.com/p/…" aria-label="Link do post" [value]="r.url" (input)="patch(r.key, { url: text($event) })" />
+      @if (!declaredAllowed()) {
+        <p class="foot">
+          Não valem no modo Todo mundo: sem inscrição, ninguém passa por uma tela para declarar que segue,
+          postou ou comentou.
+        </p>
+      } @else {
+        @for (r of declared(); track r.key) {
+          <div class="req on">
+            <bo-pill tone="yellow">{{ titles[r.kind] }}</bo-pill>
+            <div class="req-main">
+              @switch (r.kind) {
+                @case ('comment') {
+                  <input class="bo-input" type="url" placeholder="https://www.instagram.com/p/…" aria-label="Link do post" [value]="r.url" (input)="patch(r.key, { url: text($event) })" />
+                }
+                @case ('custom') {
+                  <input class="bo-input" type="text" placeholder="O que o atleta precisa fazer" aria-label="Texto do requisito" [maxLength]="limits.requirementTextMax" [value]="r.text" (input)="patch(r.key, { text: text($event) })" />
+                }
+                @default {
+                  <input class="bo-input" type="text" placeholder="@perfil" aria-label="Perfil do Instagram" [value]="r.handle" (input)="patch(r.key, { handle: text($event) })" (blur)="patch(r.key, { handle: handle(r.handle) })" />
+                }
               }
-              @case ('custom') {
-                <input class="bo-input" type="text" placeholder="O que o atleta precisa fazer" aria-label="Texto do requisito" [maxLength]="limits.requirementTextMax" [value]="r.text" (input)="patch(r.key, { text: text($event) })" />
+              @if (r.kind !== 'custom') {
+                <input class="bo-input note" type="text" placeholder="Observação (opcional, ex.: nos stories)" aria-label="Observação" [maxLength]="limits.requirementTextMax" [value]="r.text" (input)="patch(r.key, { text: text($event) })" />
               }
-              @default {
-                <input class="bo-input" type="text" placeholder="@perfil" aria-label="Perfil do Instagram" [value]="r.handle" (input)="patch(r.key, { handle: text($event) })" (blur)="patch(r.key, { handle: handle(r.handle) })" />
-              }
-            }
-            @if (r.kind !== 'custom') {
-              <input class="bo-input note" type="text" placeholder="Observação (opcional, ex.: nos stories)" aria-label="Observação" [maxLength]="limits.requirementTextMax" [value]="r.text" (input)="patch(r.key, { text: text($event) })" />
-            }
-            <div class="req-hint">{{ hints[r.kind] }}</div>
+              <div class="req-hint">{{ hints[r.kind] }}</div>
+            </div>
+            <button type="button" class="remove" [attr.aria-label]="'Remover ' + titles[r.kind]" (click)="remove(r.key)">
+              <bo-icon name="trash" [size]="14" />
+            </button>
           </div>
-          <button type="button" class="remove" [attr.aria-label]="'Remover ' + titles[r.kind]" (click)="remove(r.key)">
-            <bo-icon name="trash" [size]="14" />
-          </button>
-        </div>
-      }
-      <div class="add-row">
-        @for (kind of declaredKinds; track kind) {
-          <button type="button" class="bo-mini-btn" [disabled]="full()" (click)="addDeclared(kind)">
-            <bo-icon name="plus" [size]="12" /> {{ titles[kind] }}
-          </button>
         }
-      </div>
-      <p class="foot">
-        {{ requirements().length }}/{{ limits.requirementsMax }} requisitos. Seguir, postar e comentar pedem o
-        Instagram do atleta na entrada.
-      </p>
+        <div class="add-row">
+          @for (kind of declaredKinds; track kind) {
+            <button type="button" class="bo-mini-btn" [disabled]="full()" (click)="addDeclared(kind)">
+              <bo-icon name="plus" [size]="12" /> {{ titles[kind] }}
+            </button>
+          }
+        </div>
+        <p class="foot">
+          {{ requirements().length }}/{{ limits.requirementsMax }} requisitos. Seguir, postar e comentar pedem o
+          Instagram do atleta na entrada.
+        </p>
+      }
     }
   `,
   styles: `
@@ -196,6 +205,8 @@ export class RaffleRequirementsEditorComponent {
   readonly requirements = input.required<RequirementForm[]>();
   /** Travado (participante já entrou) ou sorteio fora de edição: só o texto. */
   readonly readonly = input(false);
+  /** `false` no sorteio `everyone`: só os conferidos pelo nexaGO. */
+  readonly declaredAllowed = input(true);
   readonly requirementsChange = output<RequirementForm[]>();
 
   protected readonly autoKinds: readonly AutoRequirementKind[] = AUTO_REQUIREMENT_KINDS;
@@ -206,7 +217,11 @@ export class RaffleRequirementsEditorComponent {
   protected readonly sports = SPORT_CATALOG;
 
   protected readonly declared = computed(() => this.requirements().filter((r) => !isAutoKind(r.kind)));
-  protected readonly full = computed(() => this.requirements().length >= RAFFLE_LIMITS.requirementsMax);
+  /** O que vale na modalidade: sem declarados, só os automáticos. */
+  protected readonly visible = computed(() =>
+    this.declaredAllowed() ? this.requirements() : this.requirements().filter((r) => isAutoKind(r.kind)),
+  );
+  protected readonly full = computed(() => this.visible().length >= RAFFLE_LIMITS.requirementsMax);
 
   protected find(kind: AutoRequirementKind): RequirementForm | undefined {
     return this.requirements().find((r) => r.kind === kind);

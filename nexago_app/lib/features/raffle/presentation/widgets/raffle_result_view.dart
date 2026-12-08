@@ -103,6 +103,7 @@ class _YouWonCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.themeColors;
     final date = drawnAt;
+    final luckyNumber = win.luckyNumber;
     return PrizeCard(
       highlight: true,
       child: Column(
@@ -139,14 +140,15 @@ class _YouWonCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Text(
-                formatRaffleLuckyNumber(win.luckyNumber),
-                style: AppTypography.mono(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: colors.brandText,
+              if (luckyNumber != null)
+                Text(
+                  formatRaffleLuckyNumber(luckyNumber),
+                  style: AppTypography.mono(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: colors.brandText,
+                  ),
                 ),
-              ),
             ],
           ),
           const SizedBox(height: 10),
@@ -180,6 +182,7 @@ class _WinnerRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
+    final luckyNumber = winner.luckyNumber;
     return Padding(
       key: ValueKey('raffle-winner-${winner.slot}'),
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -208,14 +211,16 @@ class _WinnerRow extends StatelessWidget {
               ],
             ),
           ),
-          Text(
-            formatRaffleLuckyNumber(winner.luckyNumber),
-            style: AppTypography.mono(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: colors.onSurface,
+          // Modo "todo mundo": sem número da sorte.
+          if (luckyNumber != null)
+            Text(
+              formatRaffleLuckyNumber(luckyNumber),
+              style: AppTypography.mono(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: colors.onSurface,
+              ),
             ),
-          ),
         ],
       ),
     );

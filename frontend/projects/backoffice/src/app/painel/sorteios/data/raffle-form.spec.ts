@@ -1,7 +1,11 @@
 import { raffleFromDoc, type Raffle } from './raffle';
 import {
+  effectiveEntryMode,
   emptyRaffleForm,
   endOfDayMs,
+  entryModeLocked,
+  everyoneStripped,
+  everyoneStrippedNote,
   formFromRaffle,
   formSnapshot,
   fromDateTimeInput,
@@ -183,6 +187,80 @@ describe('raffle-form', () => {
       const payload = raffleFormPayload(formFromRaffle(saved, key), saved.id, saved);
       expect(payload.prizes).toEqual([{ id: 'p1', name: 'Raquete', quantity: 2, sponsorName: null, imageUrl: null }]);
       expect(payload.requirements).toEqual([{ id: 'r1', kind: 'follow', handle: '@nexago.app' }]);
+    });
+  });
+
+  describe('modalidade de participação', () => {
+    it('sorteio novo e doc sem o campo são "inscrição"', () => {
+      expect(emptyRaffleForm(NOW, key).entryMode).toBe('signup');
+      expect(formFromRaffle(raffleFromDoc('x', {}), key).entryMode).toBe('signup');
+      expect(formFromRaffle(raffleFromDoc('x', { entryMode: 'everyone' }), key).entryMode).toBe('everyone');
+    });
+
+    it('inscrição manda entryMode signup com declarados e indicação como estão', () => {
+      const payload = raffleFormPayload(
+        form({
+          requirements: [req('profile_complete'), req('follow', { handle: 'nexago.app' })],
+          referral: { enabled: true, ticketsPerReferral: 2, maxBonusTickets: 8 },
+        }),
+        null,
+        null,
+      );
+      expect(payload.entryMode).toBe('signup');
+      expect(payload.requirements.map((r) => r.kind)).toEqual(['profile_complete', 'follow']);
+      expect(payload.referral.enabled).toBeTrue();
+    });
+
+    it('todo mundo: tira declarados e desliga a indicação no payload', () => {
+      const f = form({
+        entryMode: 'everyone',
+        requirements: [req('follow', { handle: 'nexago.app' }), req('phone_verified'), req('custom', { text: 'x' })],
+        referral: { enabled: true, ticketsPerReferral: 2, maxBonusTickets: 8 },
+      });
+      const payload = raffleFormPayload(f, null, null);
+      expect(payload.entryMode).toBe('everyone');
+      expect(payload.requirements).toEqual([{ kind: 'phone_verified' }]);
+      expect(payload.referral).toEqual({ enabled: false, ticketsPerReferral: 1, maxBonusTickets: 10 });
+      // O form guarda o que tinha (voltar para inscrição não perde nada).
+      expect(f.requirements.length).toBe(3);
+    });
+
+    it('todo mundo: declarado incompleto e indicação fora da faixa não barram (não vão ao servidor)', () => {
+      const f = form({
+        entryMode: 'everyone',
+        requirements: [req('follow', { handle: '' })],
+        referral: { enabled: true, ticketsPerReferral: 99, maxBonusTickets: 0 },
+      });
+      expect(validateRaffleForm(f, NOW, null)).toEqual([]);
+      expect(validateRaffleForm({ ...f, entryMode: 'signup' }, NOW, null).length).toBeGreaterThan(0);
+    });
+
+    it('avisa o que sai ao salvar no todo mundo', () => {
+      expect(everyoneStripped(form())).toBeNull();
+      const stripped = everyoneStripped(
+        form({
+          requirements: [req('follow'), req('comment'), req('profile_complete')],
+          referral: { enabled: true, ticketsPerReferral: 1, maxBonusTickets: 10 },
+        }),
+      );
+      expect(stripped).toEqual({ declared: 2, referral: true });
+      expect(everyoneStrippedNote(stripped)).toBe(
+        'Ao salvar, saem 2 requisitos declarados e a indicação de amigos: sem inscrição não há como o atleta declarar nem indicar.',
+      );
+      expect(everyoneStrippedNote({ declared: 1, referral: false })).toContain('saem 1 requisito declarado:');
+      expect(everyoneStrippedNote(null)).toBe('');
+    });
+
+    it('só muda no rascunho: publicado manda a modalidade gravada', () => {
+      expect(entryModeLocked(null)).toBeFalse();
+      expect(entryModeLocked({ status: 'draft' })).toBeFalse();
+      expect(entryModeLocked({ status: 'open' })).toBeTrue();
+      const draft = savedRaffle({ status: 'draft', entrantCount: 0, entryMode: 'signup' });
+      expect(effectiveEntryMode({ entryMode: 'everyone' }, draft)).toBe('everyone');
+      const open = savedRaffle({ status: 'open', entrantCount: 0, entryMode: 'signup' });
+      expect(effectiveEntryMode({ entryMode: 'everyone' }, open)).toBe('signup');
+      const payload = raffleFormPayload({ ...formFromRaffle(open, key), entryMode: 'everyone' }, open.id, open);
+      expect(payload.entryMode).toBe('signup');
     });
   });
 

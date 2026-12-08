@@ -72,7 +72,7 @@ describe('RaffleDetailComponent', () => {
       return () => undefined;
     });
     api.getEligibility.and.resolveTo(
-      opts.eligibility ?? { checks: [], eligible: true, entry: null },
+      opts.eligibility ?? { entryMode: 'signup', checks: [], eligible: true, participating: false, entry: null },
     );
     api.fetchInstagramHandle.and.resolveTo(null);
     const user = opts.uid ? { uid: opts.uid, displayName: 'Mariana Souza', email: null } : null;
@@ -142,6 +142,8 @@ describe('RaffleDetailComponent', () => {
           { requirementId: 'r2', met: null, progress: null },
         ],
         eligible: true,
+        entryMode: 'signup',
+        participating: false,
         entry: null,
       },
     });
@@ -176,7 +178,13 @@ describe('RaffleDetailComponent', () => {
     const { host, detect } = await render({
       doc: raffle({ requirements: [{ id: 'r3', kind: 'custom', text: 'Usar a camisa' }] }),
       uid: 'u1',
-      eligibility: { checks: [{ requirementId: 'r3', met: null, progress: null }], eligible: true, entry: null },
+      eligibility: {
+        entryMode: 'signup',
+        checks: [{ requirementId: 'r3', met: null, progress: null }],
+        eligible: true,
+        participating: false,
+        entry: null,
+      },
     });
     const checkbox = host.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     checkbox.checked = true;
@@ -206,9 +214,11 @@ describe('RaffleDetailComponent', () => {
         drawProof: { entriesDigest: 'abc123', entrantCount: 2, ticketCount: 4 },
       }),
       uid: 'u1',
-      eligibility: { checks: [], eligible: true, entry: ENTRY },
+      eligibility: { entryMode: 'signup', checks: [], eligible: true, participating: true, entry: ENTRY },
     });
     expect(text(host)).toContain('Você ganhou!');
+    expect(text(host)).toContain('Número da sorte 0427');
+    expect(text(host)).toContain('nº 0012');
     expect(host.querySelector('.rd-win-photo')?.getAttribute('src')).toBe('https://img.example.com/raquete.jpg');
     expect(text(host)).toContain('Pedro A.');
     expect(text(host)).toContain('abc123');
@@ -222,6 +232,126 @@ describe('RaffleDetailComponent', () => {
     });
     expect(text(host)).toContain('Este sorteio foi cancelado');
     expect(text(host)).toContain('Apoiador desistiu.');
+  });
+
+  it('signup: visitante vê "Participando" com o número de inscritos e nada do modo todo mundo', async () => {
+    const { host } = await render({ doc: raffle(), uid: null });
+    expect(text(host)).toContain('Participando');
+    expect(text(host)).toContain('1.284');
+    expect(text(host)).toContain('Inscrições abertas');
+    expect(text(host)).not.toContain('Ter o app nexaGO instalado');
+    expect(text(host)).not.toContain('Vale para todos');
+  });
+
+  describe('modalidade todo mundo (everyone)', () => {
+    const everyoneDoc = (over: Record<string, unknown> = {}) =>
+      raffle({
+        entryMode: 'everyone',
+        requirements: [{ id: 'r1', kind: 'location', state: 'GO' }],
+        referral: { enabled: false, ticketsPerReferral: 1, maxBonusTickets: 1 },
+        entrantCount: 0,
+        drawAt: Date.now() + 5 * DAY,
+        ...over,
+      });
+
+    const everyoneEligibility = (over: Partial<RaffleEligibility> = {}): RaffleEligibility => ({
+      entryMode: 'everyone',
+      checks: [
+        { requirementId: 'r1', met: true, progress: null },
+        { requirementId: 'app_installed', met: true, progress: null },
+      ],
+      eligible: true,
+      participating: true,
+      entry: null,
+      ...over,
+    });
+
+    const buttonOrLink = (host: HTMLElement, label: string) =>
+      Array.from(host.querySelectorAll<HTMLElement>('a, button')).find((el) => el.textContent!.includes(label)) ?? null;
+
+    it('visitante: vale para todos, sem inscrição; entra para conferir ou baixa o app', async () => {
+      const { host } = await render({ doc: everyoneDoc(), uid: null });
+      expect(text(host)).toContain(
+        'Este sorteio vale para todos os atletas nexaGO ativos com o app instalado — não precisa se inscrever.',
+      );
+      expect(text(host)).toContain('Morar no GO');
+      expect(text(host)).toContain('Ter o app nexaGO instalado');
+      expect(text(host)).toContain('Vale para todos');
+      expect(text(host)).not.toContain('Participando');
+      expect(text(host)).not.toContain('Inscrições abertas');
+      expect(buttonOrLink(host, 'Quero participar')).toBeNull();
+      expect(buttonOrLink(host, 'Participar do sorteio')).toBeNull();
+
+      const login = buttonOrLink(host, 'Entrar para ver se você está concorrendo');
+      expect(login?.getAttribute('href')).toBe(`/entrar?redirect=${encodeURIComponent(`/sorteios/${RAFFLE_ID}`)}`);
+      expect(buttonOrLink(host, 'Baixar o app')?.getAttribute('href')).toBe('https://nexago.com.br/baixar');
+      expect(api.getEligibility).not.toHaveBeenCalled();
+    });
+
+    it('logado e concorrendo: "Você está concorrendo", sem botão, número ou convite', async () => {
+      const { host } = await render({ doc: everyoneDoc(), uid: 'u1', eligibility: everyoneEligibility() });
+      expect(text(host)).toContain('Você está concorrendo');
+      expect(text(host)).not.toContain('Ainda falta');
+      expect(buttonOrLink(host, 'Participar do sorteio')).toBeNull();
+      expect(text(host)).not.toContain('Número da sorte');
+      expect(text(host)).not.toContain('Convide');
+    });
+
+    it('logado sem o app: checklist com "Baixar o app" e o que falta', async () => {
+      const { host } = await render({
+        doc: everyoneDoc(),
+        uid: 'u1',
+        eligibility: everyoneEligibility({
+          checks: [
+            { requirementId: 'r1', met: true, progress: null },
+            { requirementId: 'app_installed', met: false, progress: null },
+          ],
+          eligible: false,
+          participating: false,
+        }),
+      });
+      expect(text(host)).toContain('Ainda falta: ter o app nexaGO instalado.');
+      expect(text(host)).not.toContain('Você está concorrendo');
+      const cta = host.querySelector<HTMLAnchorElement>('.rd-req-cta');
+      expect(cta?.textContent).toContain('Baixar o app');
+      expect(cta?.getAttribute('href')).toBe('https://nexago.com.br/baixar');
+    });
+
+    it('logado, cumpre tudo mas cadastro incompleto: pede para concluir o cadastro', async () => {
+      const { host } = await render({
+        doc: everyoneDoc(),
+        uid: 'u1',
+        eligibility: everyoneEligibility({ participating: false }),
+      });
+      expect(text(host)).toContain('Ainda falta: concluir seu cadastro no nexaGO.');
+      expect(buttonOrLink(host, 'Completar cadastro')?.getAttribute('href')).toBe('/perfil');
+    });
+
+    it('sorteado: ganhadores sem número da sorte, total que concorreu e "Você ganhou!"', async () => {
+      const { host } = await render({
+        doc: everyoneDoc({
+          status: 'drawn',
+          closesAt: Date.now() - DAY,
+          drawnAt: Date.now() - 1000,
+          winners: [
+            { slot: 0, prizeId: 'p1', uid: 'u1', publicName: 'Mariana S.', luckyNumber: null, status: 'pending' },
+            { slot: 1, prizeId: 'p2', uid: 'u2', publicName: 'Pedro A.', luckyNumber: null, status: 'pending' },
+          ],
+          alternatesList: [{ uid: 'u3', publicName: 'Bia C.', luckyNumber: null }],
+          drawProof: { entriesDigest: 'abc123', entrantCount: 812, ticketCount: 812 },
+        }),
+        uid: 'u1',
+        eligibility: everyoneEligibility(),
+      });
+      expect(text(host)).toContain('Você ganhou!');
+      expect(text(host)).toContain('Pedro A.');
+      expect(text(host)).toContain('Bia C.');
+      expect(text(host)).toContain('Concorreram 812 atletas');
+      expect(text(host)).not.toContain('0000');
+      expect(text(host)).not.toContain('nº');
+      expect(text(host)).not.toContain('Número da sorte');
+      expect(text(host)).not.toContain('Você está concorrendo');
+    });
   });
 
   it('link sem sorteio mostra "não encontrado"', async () => {

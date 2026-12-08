@@ -6,6 +6,10 @@
     }
   </h2>
 
+  @if (competitors(); as label) {
+    <p class="rf-fine">{{ label }}: todos os atletas ativos com o app instalado que cumpriam os requisitos.</p>
+  }
+
   @if (rows().length === 0) {
     <p class="rf-fine">Nenhum ganhador registrado.</p>
   } @else {
@@ -22,7 +26,10 @@
           <span class="rr-text">
             <strong>{{ row.winner.publicName }}</strong>
             <span>
-              {{ row.prize?.name ?? 'Prêmio' }} · nº {{ lucky(row.winner.luckyNumber) }}
+              {{ row.prize?.name ?? 'Prêmio' }}
+              @if (lucky(row.winner.luckyNumber); as number) {
+                · nº {{ number }}
+              }
               @if (row.winner.fromAlternate) {
                 · era suplente
               }
@@ -44,7 +51,9 @@
           <span class="rr-alt-pos">{{ $index + 1 }}º</span>
           <span class="rr-text">
             <strong>{{ alt.publicName }}</strong>
-            <span>nº {{ lucky(alt.luckyNumber) }}</span>
+            @if (lucky(alt.luckyNumber); as number) {
+              <span>nº {{ number }}</span>
+            }
           </span>
           @if (alt.promoted) {
             <span class="rr-status rr-status--win">Promovido</span>
@@ -58,8 +67,13 @@
     <summary>Ver comprovante do sorteio</summary>
     <div class="rr-proof-body">
       <p class="rf-fine">
-        O sorteio roda no servidor, ponderado pelas chances de cada participante. Cada passo fica num
-        registro com hash encadeado: mudar qualquer linha muda todos os hashes seguintes.
+        @if (everyone()) {
+          O sorteio roda no servidor, com 1 chance para cada atleta que concorreu. Cada passo fica num
+          registro com hash encadeado: mudar qualquer linha muda todos os hashes seguintes.
+        } @else {
+          O sorteio roda no servidor, ponderado pelas chances de cada participante. Cada passo fica num
+          registro com hash encadeado: mudar qualquer linha muda todos os hashes seguintes.
+        }
       </p>
       @if (raffle().drawProof; as proof) {
         <dl class="rr-dl">

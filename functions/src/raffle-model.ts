@@ -13,6 +13,32 @@ import type {Timestamp} from "firebase-admin/firestore";
 export const RAFFLE_STATUSES = ["draft", "open", "closed", "drawn", "cancelled"] as const;
 export type RaffleStatus = (typeof RAFFLE_STATUSES)[number];
 
+/**
+ * Como os participantes entram. `signup`: o atleta se inscreve (`joinRaffle`).
+ * `everyone`: vale para toda a base ativa, sem inscrição; a lista sai na hora do
+ * sorteio. Sorteio sem o campo (criado antes da opção) é `signup`.
+ */
+export const ENTRY_MODES = ["signup", "everyone"] as const;
+export type EntryMode = (typeof ENTRY_MODES)[number];
+
+export const entryModeOf = (doc: {entryMode?: unknown}): EntryMode =>
+  doc.entryMode === "everyone" ? "everyone" : "signup";
+
+/**
+ * Requisito implícito do sorteio `everyone`: ter o app instalado. Não é configurável;
+ * `getRaffleEligibility` devolve um check com este id para as telas mostrarem.
+ */
+export const APP_INSTALLED_CHECK_ID = "app_installed";
+
+/** Requisitos que dá para conferir só com o perfil e a conta, sem consulta extra. */
+export const PROFILE_ONLY_REQUIREMENT_KINDS = [
+  "profile_complete",
+  "phone_verified",
+  "sport",
+  "location",
+  "account_before",
+] as const;
+
 export const AUTO_REQUIREMENT_KINDS = [
   "profile_complete",
   "phone_verified",
@@ -84,7 +110,8 @@ export interface RaffleWinner {
   uid: string;
   publicName: string;
   photoUrl: string | null;
-  luckyNumber: number;
+  /** `null` em sorteio `everyone`: sem inscrição não há número da sorte. */
+  luckyNumber: number | null;
   tickets: number;
   status: WinnerStatus;
   fromAlternate: boolean;
@@ -96,7 +123,7 @@ export interface RaffleAlternate {
   uid: string;
   publicName: string;
   photoUrl: string | null;
-  luckyNumber: number;
+  luckyNumber: number | null;
   tickets: number;
   promoted: boolean;
 }
@@ -126,6 +153,8 @@ export interface RaffleDoc {
   description: string;
   coverUrl: string | null;
   status: RaffleStatus;
+  /** Ausente em sorteio antigo: ler com `entryModeOf`. */
+  entryMode?: EntryMode;
   closesAt: Timestamp;
   drawAt: Timestamp | null;
   prizes: RafflePrize[];

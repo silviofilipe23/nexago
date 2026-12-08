@@ -17,16 +17,19 @@ import { RaffleEntryCardComponent } from './raffle-entry-card.component';
 import { RafflePrizesComponent } from './raffle-prizes.component';
 import { RaffleResultComponent } from './raffle-result.component';
 import {
-  VIEW_STATE_LABELS,
+  APP_DOWNLOAD_URL,
+  EVERYONE_EXPLAINER,
   countdownLabel,
+  entrantsStat,
+  everyoneStatus,
   formatDayTime,
-  formatLuckyNumber,
   heroImage,
   isValidRaffleId,
   joinErrorReason,
   joinReadiness,
   missingLabel,
   myWinnings,
+  optionalLuckyNumber,
   parseInstagramInput,
   prizesSummary,
   raffleErrorMessage,
@@ -34,6 +37,8 @@ import {
   raffleViewState,
   requirementRows,
   resolveRaffleRef,
+  stillMissingText,
+  viewStateLabel,
   type RequirementAction,
 } from './raffle.logic';
 import type { Raffle, RaffleEligibility, RaffleEntry } from './raffle.model';
@@ -47,6 +52,8 @@ const ACTIONS: Readonly<Record<RequirementAction, { link: string; label: string 
   tournaments: { link: '/torneios', label: 'Ver torneios' },
   bookings: { link: '/reservar', label: 'Reservar quadra' },
   sports: { link: '/perfil/esportes', label: 'Meus esportes' },
+  // Fora do portal: o template abre em nova aba (`href`), não pelo router.
+  app: { link: APP_DOWNLOAD_URL, label: 'Baixar o app' },
 };
 
 /**
@@ -54,6 +61,10 @@ const ACTIONS: Readonly<Record<RequirementAction, { link: string; label: string 
  * requisitos, prazo e resultado; "Quero participar" leva ao cadastro e volta para cá com o `?ref=`
  * do amigo preservado (na URL e na sessão). Logado, mostra o que já cumpre (`getRaffleEligibility`),
  * pede as confirmações e entra (`joinRaffle`); quem já entrou vê o número da sorte e o convite.
+ *
+ * Sorteio `everyone` (todo mundo): não há inscrição. O visitante vê que vale para todos e entra só
+ * para conferir se está concorrendo; logado, a checagem (com o app instalado) diz se concorre ou o
+ * que ainda falta. Sem número da sorte, sem link de convite.
  */
 @Component({
   selector: 'app-raffle-detail',
@@ -100,9 +111,13 @@ export class RaffleDetailComponent {
     const raffle = this.raffle();
     return raffle ? raffleViewState(raffle, this.now()) : null;
   });
+  protected readonly everyone = computed(() => this.raffle()?.entryMode === 'everyone');
+  /** Antes do resultado: no `everyone`, a base só é lida na hora do sorteio. */
+  protected readonly preDraw = computed(() => this.state() === 'open' || this.state() === 'awaiting_draw');
   protected readonly stateLabel = computed(() => {
+    const raffle = this.raffle();
     const state = this.state();
-    return state ? VIEW_STATE_LABELS[state] : '';
+    return raffle && state ? viewStateLabel(state, raffle.entryMode) : '';
   });
   protected readonly hero = computed(() => {
     const raffle = this.raffle();
@@ -116,7 +131,11 @@ export class RaffleDetailComponent {
     const raffle = this.raffle();
     return raffle ? countdownLabel(raffle.closesAtMs, this.now()) : null;
   });
-  protected readonly entrants = computed(() => (this.raffle()?.entrantCount ?? 0).toLocaleString('pt-BR'));
+  protected readonly entrants = computed(() => {
+    const raffle = this.raffle();
+    const state = this.state();
+    return raffle && state ? entrantsStat(raffle, state) : null;
+  });
   protected readonly drawAtLabel = computed(() => {
     const drawAt = this.raffle()?.drawAtMs;
     return drawAt ? formatDayTime(drawAt) : null;
@@ -124,7 +143,11 @@ export class RaffleDetailComponent {
 
   protected readonly entry = computed(() => this.joinedEntry() ?? this.eligibility()?.entry ?? null);
   protected readonly rows = computed(() =>
-    requirementRows(this.raffle()?.requirements ?? [], this.eligibility()?.checks ?? null),
+    requirementRows(
+      this.raffle()?.requirements ?? [],
+      this.eligibility()?.checks ?? null,
+      this.raffle()?.entryMode ?? 'signup',
+    ),
   );
   protected readonly readiness = computed(() =>
     joinReadiness(
@@ -135,17 +158,28 @@ export class RaffleDetailComponent {
     ),
   );
   protected readonly missingText = computed(() => missingLabel(this.readiness().missing));
-  /** Logado, aberto e ainda fora: a lista vira checklist com o botão de entrar. */
+  /** Logado, aberto e ainda fora: a lista vira checklist com o botão de entrar (só `signup`). */
   protected readonly canJoin = computed(
-    () => this.state() === 'open' && !!this.uid() && !!this.eligibility() && !this.entry(),
+    () => !this.everyone() && this.state() === 'open' && !!this.uid() && !!this.eligibility() && !this.entry(),
   );
+  /** `everyone` logado, antes do resultado: "Você está concorrendo" ou o que falta. */
+  protected readonly everyoneState = computed(() => {
+    const eligibility = this.eligibility();
+    if (!this.everyone() || !this.preDraw() || !this.uid() || !eligibility) return null;
+    const status = everyoneStatus(this.rows(), eligibility);
+    return { ...status, missingText: stillMissingText(status.missing) };
+  });
+  /** Atalho de cada requisito que falta ("Ver torneios", "Baixar o app"…). */
+  protected readonly showRowActions = computed(() => this.canJoin() || this.everyoneState() !== null);
   protected readonly wins = computed(() => {
     const raffle = this.raffle();
     return raffle ? myWinnings(raffle, this.uid()) : [];
   });
 
   protected readonly actions = ACTIONS;
-  protected readonly lucky = formatLuckyNumber;
+  protected readonly lucky = optionalLuckyNumber;
+  protected readonly appDownloadUrl = APP_DOWNLOAD_URL;
+  protected readonly everyoneExplainer = EVERYONE_EXPLAINER;
 
   constructor() {
     this.watchRaffle();

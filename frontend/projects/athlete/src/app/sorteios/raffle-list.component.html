@@ -36,8 +36,13 @@
                 }
               </span>
               <span class="rl-text">
-                <span class="rf-pill" [class.rf-pill--open]="card.state === 'open'" [class.rf-pill--drawn]="card.state === 'drawn'">
-                  {{ card.stateLabel }}
+                <span class="rl-pills">
+                  <span class="rf-pill" [class.rf-pill--open]="card.state === 'open'" [class.rf-pill--drawn]="card.state === 'drawn'">
+                    {{ card.stateLabel }}
+                  </span>
+                  <span class="rf-pill rl-mode" [class.rl-mode--everyone]="card.raffle.entryMode === 'everyone'">
+                    {{ card.modeTag }}
+                  </span>
                 </span>
                 <span class="rl-title">{{ card.raffle.title }}</span>
                 <span class="rl-meta">{{ card.summary }}</span>

@@ -1,29 +1,24 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, inject, signal, viewChild } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { HOME_IMAGE_LOADER } from '../../../lib/home-images';
-import { OpenAttractions } from './open-attractions';
+import { OpenArena } from './open-arena';
+import { OpenAthletes } from './open-athletes';
 import { OpenAudio } from './open-audio';
-import { OpenCategories } from './open-categories';
-import { OpenCta } from './open-cta';
-import { OpenDraw } from './open-draw';
-import { OpenExtras } from './open-extras';
-import { OpenGate } from './open-gate';
-import { OpenHero } from './open-hero';
-import { OpenJersey } from './open-jersey';
-import { OpenKit } from './open-kit';
-import { OpenManifesto } from './open-manifesto';
-import { OpenPodiumGifts } from './open-podium-gifts';
+import { OpenBracket } from './open-bracket';
+import { APP_TOURNAMENTS_URL, EVENT_NAME, EVENT_VENUE, EVENT_YEAR } from './open-data';
+import { OpenInfo } from './open-info';
 import { OpenSignup } from './open-signup';
 import { OpenSponsors } from './open-sponsors';
-import { OpenSunday } from './open-sunday';
+import { OpenStage } from './open-stage';
+import { OpenTorneio } from './open-torneio';
 
 const PAGE_TITLE = 'nexaGO Beach Volley Open 2027 · 13 de março';
 const PAGE_DESCRIPTION =
   'O torneio de vôlei de praia da nexaGO: 64 duplas, 4 categorias, 4 quadras de jogo, finais ao vivo, anel de campeão e prêmio em dinheiro no Open. Inscrições pelo app a partir de 11 de janeiro.';
+const FONTS_URL = 'https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap';
+const PAGE_THEME_COLOR = '#f4f1ec';
 
-/** A música cresce até as finais (pouco depois da metade da página) e baixa para a chamada do fim. */
-const MUSIC_PEAK_AT = 0.57;
+/** A música cresce até a parada do show (perto do meio da página) e baixa para a chamada do fim. */
+const MUSIC_PEAK_AT = 0.5;
 const MUSIC_FLOOR = 0.12;
 const MUSIC_OUTRO = 0.45;
 
@@ -32,194 +27,214 @@ function musicIntensity(progress: number): number {
   return 1 - (1 - MUSIC_OUTRO) * ((progress - MUSIC_PEAK_AT) / (1 - MUSIC_PEAK_AT));
 }
 
+const NAV: readonly { readonly id: string; readonly label: string }[] = [
+  { id: 'torneio', label: 'Torneio' },
+  { id: 'chaves', label: 'Chaves' },
+  { id: 'atletas', label: 'Atletas' },
+  { id: 'arena', label: 'Arena' },
+  { id: 'info', label: 'Info' },
+];
+
 /**
- * Página de pré-lançamento do nexaGO Beach Volley Open 2027 (`/open-2027`). Sai sem o cabeçalho
- * e o rodapé do site (ver `BARE_PREFIXES` em `app.ts`): tem cabeçalho próprio, porta de entrada
- * com escolha de som, trilha que acompanha a rolagem e é sempre noturna (`nx-night`).
+ * Página do nexaGO Beach Volley Open 2027 (`/open-2027`): editorial, clara, com a bola oficial em
+ * 3D no hero e o roteiro dela pela arena na rolagem (`OpenStage`). Sai sem o cabeçalho e o rodapé
+ * do site (ver `BARE_PREFIXES` em `app.ts`): tem os seus. As fontes da página (Space Grotesk e
+ * Space Mono) entram só aqui, por um link no `head` que sai junto com a página.
  */
 @Component({
   selector: 'app-open-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [OpenGate, OpenHero, OpenManifesto, OpenAttractions, OpenCategories, OpenDraw, OpenSunday, OpenJersey, OpenKit, OpenPodiumGifts, OpenExtras, OpenSponsors, OpenSignup, OpenCta],
-  providers: [HOME_IMAGE_LOADER],
-  host: { class: 'nx-night block bg-bg', '(window:scroll)': 'onScroll()', '(window:pointermove)': 'onPointer($event)' },
+  imports: [OpenStage, OpenTorneio, OpenBracket, OpenAthletes, OpenArena, OpenInfo, OpenSponsors, OpenSignup],
+  host: { class: 'o3', '(window:scroll)': 'onScroll()' },
   template: `
-    @if (gateOpen()) {
-      <app-open-gate (enter)="onEnter($event)" (gone)="gateOpen.set(false)" />
-    }
+    <div class="progress" aria-hidden="true"><div #progress></div></div>
 
-    <div class="fixed inset-x-0 top-0 z-50 h-0.5" aria-hidden="true"><div #progress class="h-full origin-left scale-x-0 bg-brand"></div></div>
-
-    <header class="pointer-events-none fixed inset-x-0 top-0 z-40 flex items-center justify-between gap-4 p-4 sm:p-6">
-      <a href="/" class="pointer-events-auto flex items-center gap-3" aria-label="nexaGO, página inicial" data-cursor>
-        <img src="brand/logo.png" width="36" height="36" alt="" class="size-9" />
+    <header class="bar">
+      <a href="/" class="brand" aria-label="nexaGO, página inicial">
+        <strong>nexaGO Open</strong>
+        <span>BV-27</span>
       </a>
-
-      <div class="pointer-events-auto flex items-center gap-3">
-        <button
-          type="button"
-          class="sound flex h-[3.1rem] items-center gap-3 rounded-1 border border-line-strong bg-glass px-3.5 backdrop-blur"
-          [class.is-playing]="soundOn()"
-          [attr.aria-pressed]="soundOn()"
-          aria-label="Som da página"
-          (click)="toggleSound()"
-          data-cursor
-        >
-          <span class="flex h-4 items-end gap-[3px]" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-          <span class="op-mono hidden text-fg sm:inline">{{ soundOn() ? 'Som ligado' : 'Som desligado' }}</span>
-        </button>
-        <div class="hidden sm:block"><app-open-cta label="Abrir no app" /></div>
-      </div>
+      <nav aria-label="Seções da página">
+        @for (item of nav; track item.id) {
+          <a [href]="'open-2027#' + item.id" (click)="goTo($event, item.id)">{{ item.label }}</a>
+        }
+      </nav>
+      <a class="o3-btn enroll" [href]="url">Inscrever</a>
     </header>
 
-    <app-open-hero [entered]="entered()" />
-    <app-open-manifesto />
-    <app-open-attractions />
-    <app-open-categories />
-    <app-open-draw />
-    <app-open-sunday (finalStarted)="audio.spark()" />
-    <app-open-jersey />
-    <app-open-kit />
-    <app-open-podium-gifts />
-    <app-open-extras />
-    <app-open-sponsors />
-    <app-open-signup />
+    <main>
+      <app-open-stage [soundOn]="soundOn()" (soundToggle)="toggleSound()" (ballServed)="audio.spark()" />
+      <app-open-torneio />
+      <app-open-bracket />
+      <app-open-athletes />
+      <app-open-arena />
+      <app-open-info />
+      <app-open-sponsors />
+      <app-open-signup />
+    </main>
 
-    <!-- Barra do celular: o CTA do cabeçalho não cabe lá em cima. -->
-    <div class="mobile-cta fixed inset-x-0 bottom-0 z-40 p-3 sm:hidden" [class.is-shown]="barShown()">
-      <app-open-cta />
-    </div>
-
-    <div class="grain pointer-events-none fixed inset-0 z-[60]" aria-hidden="true"></div>
-    <div #cursor class="cursor pointer-events-none fixed left-0 top-0 z-[70] hidden rounded-full border border-fg" [class.is-hover]="cursorHover()" aria-hidden="true"></div>
+    <footer class="foot o3-rule">
+      <p class="o3-label">{{ name }} {{ year }} · {{ venue }} · Goiânia</p>
+      <p class="links o3-label">
+        <a href="https://instagram.com/nexagobr" target="_blank" rel="noopener">Instagram</a>
+        <a href="mailto:contato@nexago.com.br">contato&#64;nexago.com.br</a>
+        <a href="/">nexago.com.br</a>
+      </p>
+    </footer>
   `,
   styles: `
-    .sound i {
-      display: block;
-      width: 3px;
-      height: 3px;
-      background: var(--color-text-mute);
-      transition: height 200ms;
+    .progress {
+      position: fixed;
+      inset: 0 0 auto;
+      z-index: 60;
+      height: 2px;
     }
 
-    .sound.is-playing i {
-      background: var(--color-brand);
-      animation: bars 900ms ease-in-out infinite alternate;
+    .progress div {
+      height: 100%;
+      background: var(--o3-sun);
+      transform: scaleX(0);
+      transform-origin: left;
     }
 
-    .sound.is-playing i:nth-child(2) {
-      animation-delay: -300ms;
+    .bar {
+      position: fixed;
+      inset: 0 0 auto;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.5rem;
+      height: 3.4rem;
+      padding: 0 clamp(1.25rem, 4vw, 3.5rem);
+      border-bottom: 1px solid var(--o3-line);
+      /* Metal escovado bem claro: um brilho estreito atravessando o cinza. */
+      background: linear-gradient(100deg, rgb(226 223 217 / 0.82), rgb(250 249 246 / 0.9) 42%, rgb(232 229 223 / 0.82) 60%, rgb(244 241 236 / 0.86));
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      font-family: var(--o3-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
     }
 
-    .sound.is-playing i:nth-child(3) {
-      animation-delay: -600ms;
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 0.9rem;
+      white-space: nowrap;
     }
 
-    .sound.is-playing i:nth-child(4) {
-      animation-delay: -150ms;
+    .brand strong {
+      font-weight: 700;
     }
 
-    @keyframes bars {
-      from {
-        height: 3px;
-      }
-      to {
-        height: 16px;
-      }
+    .brand span {
+      color: var(--o3-mute);
     }
 
-    .mobile-cta {
-      transform: translateY(110%);
-      transition: transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
+    .brand span::before {
+      content: '·';
+      margin-right: 0.9rem;
     }
 
-    .mobile-cta.is-shown {
+    nav {
+      display: none;
+      gap: 2.2rem;
+    }
+
+    nav a {
+      position: relative;
+      padding: 0.4rem 0;
+      color: var(--o3-mute);
+      transition: color 200ms;
+    }
+
+    nav a::after {
+      content: '';
+      position: absolute;
+      inset: auto 0.3em 0 0;
+      height: 1px;
+      background: var(--o3-sun);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 350ms var(--o3-ease);
+    }
+
+    nav a:hover {
+      color: var(--o3-ink);
+    }
+
+    nav a:hover::after {
       transform: none;
     }
 
-    .mobile-cta ::ng-deep .op-cta {
+    .enroll {
+      padding: 0.5rem 0.9rem;
+      font-size: 10.5px;
+    }
+
+    .foot {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
-      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+      gap: 1.2rem 2rem;
+      padding: 2.2rem clamp(1.25rem, 4vw, 3.5rem) 2.6rem;
     }
 
-    /* Grão de filme por cima de tudo: tira a cara de tela e junta as fotos com o desenhado. */
-    .grain {
-      opacity: 0.09;
-      mix-blend-mode: overlay;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    .links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.8rem 2rem;
     }
 
-    .cursor {
-      width: 28px;
-      height: 28px;
-      margin: -14px 0 0 -14px;
-      mix-blend-mode: difference;
-      transition: width 250ms, height 250ms, margin 250ms, background-color 250ms;
+    .links a:hover {
+      color: var(--o3-ink);
     }
 
-    .cursor.is-hover {
-      width: 64px;
-      height: 64px;
-      margin: -32px 0 0 -32px;
-      background: var(--color-fg);
-    }
-
-    @media (hover: hover) and (pointer: fine) {
-      .cursor {
-        display: block;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .cursor {
-        display: none;
+    @media (min-width: 900px) {
+      nav {
+        display: flex;
       }
     }
   `,
 })
 export class OpenPage {
-  protected readonly gateOpen = signal(true);
-  protected readonly entered = signal(false);
+  protected readonly nav = NAV;
+  protected readonly url = APP_TOURNAMENTS_URL;
+  protected readonly name = EVENT_NAME;
+  protected readonly year = EVENT_YEAR;
+  protected readonly venue = EVENT_VENUE;
   protected readonly soundOn = signal(false);
-  protected readonly cursorHover = signal(false);
-  /** Barra do celular: some no hero e na chamada final, que já têm o botão na tela. */
-  protected readonly barShown = signal(false);
   protected readonly audio = new OpenAudio();
 
   private readonly progress = viewChild.required<ElementRef<HTMLElement>>('progress');
-  private readonly cursor = viewChild.required<ElementRef<HTMLElement>>('cursor');
+  private readonly calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   constructor() {
     const title = inject(Title);
     const meta = inject(Meta);
     const previousTitle = title.getTitle();
     const previousDescription = meta.getTag('name="description"')?.content ?? '';
+    const previousThemeColor = meta.getTag('name="theme-color"')?.content ?? '';
     title.setTitle(PAGE_TITLE);
     meta.updateTag({ name: 'description', content: PAGE_DESCRIPTION });
+    meta.updateTag({ name: 'theme-color', content: PAGE_THEME_COLOR });
 
-    // A porta cobre a tela: a página não rola atrás dela.
-    const root = document.documentElement;
-    root.style.overflow = 'hidden';
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    const fonts = document.createElement('link');
+    fonts.rel = 'stylesheet';
+    fonts.href = FONTS_URL;
+    document.head.appendChild(fonts);
 
     afterNextRender(() => this.onScroll());
 
     inject(DestroyRef).onDestroy(() => {
       this.audio.dispose();
-      root.style.overflow = '';
+      fonts.remove();
       title.setTitle(previousTitle);
       meta.updateTag({ name: 'description', content: previousDescription });
+      meta.updateTag({ name: 'theme-color', content: previousThemeColor });
     });
-  }
-
-  protected onEnter(withSound: boolean): void {
-    document.documentElement.style.overflow = '';
-    this.entered.set(true);
-    if (withSound) this.soundOn.set(this.audio.start());
-    this.onScroll();
-    // A barra de rolagem voltou: os gatilhos medem de novo.
-    ScrollTrigger.refresh();
   }
 
   protected toggleSound(): void {
@@ -230,19 +245,16 @@ export class OpenPage {
     this.onScroll();
   }
 
+  protected goTo(event: Event, id: string): void {
+    event.preventDefault();
+    document.getElementById(id)?.scrollIntoView({ behavior: this.calm ? 'instant' : 'smooth' });
+  }
+
   protected onScroll(): void {
     const root = document.documentElement;
     const range = root.scrollHeight - window.innerHeight;
     const progress = range > 0 ? Math.min(1, Math.max(0, window.scrollY / range)) : 0;
     this.progress().nativeElement.style.transform = `scaleX(${progress})`;
     this.audio.setIntensity(musicIntensity(progress));
-    this.barShown.set(window.scrollY > window.innerHeight * 0.8 && range - window.scrollY > window.innerHeight * 0.9);
-  }
-
-  protected onPointer(event: PointerEvent): void {
-    if (event.pointerType !== 'mouse') return;
-    this.cursor().nativeElement.style.transform = `translate3d(${event.clientX}px, ${event.clientY}px, 0)`;
-    const target = event.target as Element | null;
-    this.cursorHover.set(Boolean(target?.closest?.('[data-cursor]')));
   }
 }

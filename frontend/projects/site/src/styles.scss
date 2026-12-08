@@ -140,85 +140,132 @@
 }
 
 // ── Página do Open 2027 (/open-2027) ────────────────────────────────────────────────────────
-// Vozes compartilhadas pelas seções da página (cada folha de componente tem orçamento de 8 kB):
-// o letreiro condensado, a etiqueta de transmissão em mono e o botão com a seta na caixa.
-.op-display {
-  font-family: var(--font-athletic);
-  font-weight: 900;
-  font-stretch: 62%;
-  line-height: 0.84;
-  letter-spacing: -0.012em;
-  text-transform: uppercase;
+// Página editorial clara, com paleta própria (areia, grafite, azul-oceano e um único acento
+// quente). As variáveis e as vozes compartilhadas pelas seções ficam aqui porque cada folha de
+// componente tem orçamento de 8 kB. O laranja é só detalhe e fundo de botão, nunca texto.
+.o3 {
+  --o3-bg: #f4f1ec;
+  --o3-paper: #fbfaf7;
+  --o3-ink: #15161a;
+  --o3-ocean: #1e2a3a;
+  --o3-sun: #ff6a2b;
+  --o3-mute: rgb(21 22 26 / 0.62);
+  --o3-line: rgb(21 22 26 / 0.16);
+  --o3-display: 'Space Grotesk', system-ui, sans-serif;
+  --o3-sans: 'Inter', system-ui, sans-serif;
+  --o3-mono: 'Space Mono', ui-monospace, monospace;
+  --o3-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  display: block;
+  background: var(--o3-bg);
+  color: var(--o3-ink);
+  font-family: var(--o3-sans);
 }
 
-.op-mono {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
+.o3 ::selection {
+  background: var(--o3-sun);
+  color: var(--o3-ink);
 }
 
-.op-outline {
-  color: transparent;
-  -webkit-text-stroke: 1.5px currentColor;
-  -webkit-text-stroke-color: var(--color-sand);
-}
-
-.op-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.9rem;
-  padding: 0.5rem 0.5rem 0.5rem 1.15rem;
-  border-radius: var(--radius-1);
-  background: var(--color-brand);
-  color: var(--color-on-brand);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  transition: transform 300ms var(--ease-out), box-shadow 300ms var(--ease-out), background-color 200ms;
-}
-
-.op-cta-box {
-  display: grid;
-  place-items: center;
-  width: 2.1rem;
-  height: 2.1rem;
-  border-radius: 4px;
-  background: var(--color-on-brand);
-  color: var(--color-brand);
-  transition: transform 300ms var(--ease-out);
-}
-
-.op-cta:hover {
-  background: var(--color-brand-light);
-  box-shadow: var(--shadow-glow-orange);
-  transform: translateY(-2px);
-}
-
-.op-cta:hover .op-cta-box {
-  transform: translateX(3px);
-}
-
-.op-cta:focus-visible {
-  outline: 2px solid var(--color-fg);
+.o3 :focus-visible {
+  outline: 2px solid var(--o3-ink);
   outline-offset: 3px;
 }
 
-.op-cta-lg {
-  padding: 0.75rem 0.75rem 0.75rem 1.6rem;
-  font-size: 14px;
+/* Rótulo de ficha técnica: mono pequeno, caixa alta, bem espaçado. */
+.o3-label {
+  font-family: var(--o3-mono);
+  font-size: 10.5px;
+  line-height: 1.5;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--o3-mute);
 }
 
-.op-cta-lg .op-cta-box {
-  width: 2.9rem;
-  height: 2.9rem;
+.o3-mono {
+  font-family: var(--o3-mono);
+  font-size: 13px;
+  line-height: 1.55;
+  letter-spacing: 0.02em;
 }
 
-/* Inclinação na direção do ponteiro (diretiva opTilt): cartões de categorias, título do hero e anel. */
-.op-tilt {
-  transform: perspective(900px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
-  transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+.o3-title {
+  font-family: var(--o3-display);
+  font-weight: 500;
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
 }
+
+.o3-body {
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  color: var(--o3-mute);
+  text-wrap: pretty;
+}
+
+/* Seção: muito respiro, uma linha fina em cima e o rótulo com o número à esquerda. */
+.o3-section {
+  border-top: 1px solid var(--o3-line);
+  padding: clamp(4.5rem, 11vw, 10rem) clamp(1.25rem, 4vw, 3.5rem);
+  scroll-margin-top: 3.5rem;
+}
+
+.o3-wrap {
+  max-width: 88rem;
+  margin: 0 auto;
+}
+
+.o3-rule {
+  border-top: 1px solid var(--o3-line);
+}
+
+.o3-btn,
+.o3-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  border: 1px solid var(--o3-ink);
+  padding: 0.7rem 1.15rem;
+  font-family: var(--o3-mono);
+  font-size: 11px;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--o3-ink);
+  transition: background-color 250ms, color 250ms, transform 400ms var(--o3-ease);
+}
+
+.o3-btn:hover {
+  background: var(--o3-ink);
+  color: var(--o3-bg);
+}
+
+.o3-cta {
+  border-color: var(--o3-sun);
+  background: var(--o3-sun);
+  padding: 1.15rem 1.75rem;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.o3-cta:hover {
+  transform: translateY(-2px);
+  border-color: var(--o3-ink);
+  background: var(--o3-ink);
+  color: var(--o3-bg);
+}
+
+.o3-dot {
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--o3-sun);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .o3-cta:hover {
+    transform: none;
+  }
+}
+

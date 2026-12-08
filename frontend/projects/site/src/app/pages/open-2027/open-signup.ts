@@ -1,119 +1,174 @@
-import { NgOptimizedImage } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterNextRender, inject, viewChild } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { RevealDirective } from '../../shared/reveal.directive';
-import { OpenCta } from './open-cta';
-import { BATCHES, EVENT_NAME, EVENT_VENUE, EVENT_YEAR, SIGNUP_FACTS, type SignupPhase, signupPhase } from './open-data';
-import { OpenSparks } from './open-sparks';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { APP_TOURNAMENTS_URL, BATCHES, SIGNUP_FACTS, type SignupPhase, countdownTarget, countdownTo, signupPhase } from './open-data';
 
-gsap.registerPlugin(ScrollTrigger);
-
-const HEADLINES: Record<SignupPhase, { readonly lead: string; readonly hot: string }> = {
-  before: { lead: 'Abrem em', hot: '11 de janeiro.' },
-  'first-batch': { lead: 'Estão', hot: 'abertas.' },
-  'second-batch': { lead: 'Últimas', hot: 'vagas.' },
-  closed: { lead: 'Inscrições', hot: 'encerradas.' },
+const HEADLINE: Readonly<Record<SignupPhase, string>> = {
+  before: 'As inscrições abrem em 11 de janeiro.',
+  'first-batch': 'Inscrições abertas. 1º lote até 07/02.',
+  'second-batch': 'Últimas semanas. Inscrições até 28/02.',
+  closed: 'Inscrições encerradas. Nos vemos na areia.',
 };
 
-/** Inscrições (lotes e regras) e a chamada final, sobre a foto do atleta chegando à quadra. */
+function pad(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+/**
+ * INSCRIÇÃO: o bloco final. Preço por dupla dos dois lotes, o prazo com contagem e o botão que
+ * leva aos torneios do app (`APP_TOURNAMENTS_URL`). A fase das inscrições troca o título e destaca
+ * o lote da vez sem novo deploy.
+ */
 @Component({
   selector: 'app-open-signup',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgOptimizedImage, RouterLink, RevealDirective, OpenCta, OpenSparks],
   host: { class: 'block' },
   template: `
-    <section class="border-t border-line-strong">
-      <div class="mx-auto max-w-[92rem] px-5 py-20 sm:px-8 sm:py-28">
-        <p class="op-mono text-sand">Inscrições</p>
-        <h2 class="op-display mt-5 text-[clamp(3.4rem,10vw,9.5rem)] text-fg">
-          {{ headline.lead }} <span class="text-brand">{{ headline.hot }}</span>
-        </h2>
+    <section id="inscricao" class="o3-section" aria-labelledby="signup-title">
+      <div class="o3-wrap">
+        <p class="o3-label">07 — Inscrição</p>
+        <h2 id="signup-title" class="o3-title title">{{ headline() }}</h2>
 
-        <div class="mt-12 grid gap-4 lg:grid-cols-[1fr_1fr_1.1fr]">
-          @for (batch of batches; track batch.name; let index = $index) {
-            <article nxReveal [nxRevealDelay]="index * 100" class="rounded-3 border p-6 sm:p-8" [class.border-brand]="batch.phase === phase" [class.border-line-strong]="batch.phase !== phase">
-              <p class="op-mono flex items-center justify-between text-text-mute">
-                <span>{{ batch.name }}</span>
-                @if (batch.phase === phase) {
-                  <span class="rounded-1 bg-brand px-2 py-1 text-on-brand">Aberto agora</span>
-                } @else {
-                  <span>{{ batch.period }}</span>
-                }
-              </p>
-              <p class="op-display mt-8 text-[clamp(4.5rem,9vw,8rem)] text-fg">{{ batch.perTeam }}</p>
-              <p class="mt-2 text-base text-text-mute">por dupla · {{ batch.perAthlete }}</p>
-            </article>
-          }
-
-          <ul nxReveal [nxRevealDelay]="200" class="flex flex-col justify-center gap-4 rounded-3 bg-surface-1 p-6 sm:p-8">
-            @for (fact of facts; track fact) {
-              <li class="flex gap-3 text-base text-fg/85 sm:text-lg">
-                <svg viewBox="0 0 24 24" class="mt-1 size-5 shrink-0 text-brand" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="m5 12 5 5 9-10" />
-                </svg>
-                {{ fact }}
+        <div class="grid">
+          <ul class="batches">
+            @for (batch of batches; track batch.name) {
+              <li [class.is-current]="batch.phase === phase()">
+                <span class="o3-label">
+                  @if (batch.phase === phase()) {
+                    <span class="o3-dot"></span>
+                  }
+                  {{ batch.name }} · {{ batch.period }}
+                </span>
+                <span class="o3-title price">{{ batch.perTeam }}</span>
+                <span class="o3-mono">por dupla · {{ batch.perAthlete }}</span>
               </li>
             }
-            <li class="op-mono mt-2 border-t border-line-strong pt-4 text-text-mute">Inscrições até 28/02, para o uniforme sair com o seu nome.</li>
           </ul>
+
+          <div class="side">
+            <p class="o3-label">{{ countdown().label }}</p>
+            <p class="o3-title clock tabular-nums" aria-live="off">{{ countdown().value }}</p>
+            <ul class="facts">
+              @for (fact of facts; track fact) {
+                <li class="o3-mono">{{ fact }}</li>
+              }
+            </ul>
+            <a class="o3-cta cta" [href]="url">
+              Inscrever dupla
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+            </a>
+          </div>
         </div>
       </div>
     </section>
+  `,
+  styles: `
+    .title {
+      max-width: 62rem;
+      margin-top: 1.5rem;
+      font-size: clamp(2.6rem, 7.4vw, 7.5rem);
+    }
 
-    <section #finale class="relative isolate flex min-h-svh flex-col justify-end overflow-hidden bg-black">
-      <div #media class="absolute inset-0 -z-10 will-change-transform">
-        <img ngSrc="atleta" ngSrcset="960w, 1920w" [loaderParams]="{ fallback: 1920 }" sizes="100vw" fill alt="" class="object-cover object-[62%_50%]" />
-      </div>
-      <div class="absolute inset-0 -z-10 bg-[linear-gradient(to_top,#000_0%,rgba(0,0,0,0.6)_40%,rgba(0,0,0,0.25)_100%)]" aria-hidden="true"></div>
-      <app-open-sparks class="-z-10" />
+    .grid {
+      display: grid;
+      gap: 3rem;
+      margin-top: clamp(3rem, 7vw, 6rem);
+    }
 
-      <div class="mx-auto w-full max-w-[92rem] px-5 pb-8 pt-40 sm:px-8">
-        <p class="op-mono text-sand">13 de março de 2027 · {{ venue }}</p>
-        <h2 class="op-display mt-5 text-[clamp(4.2rem,min(17vw,23svh),16rem)] text-fg">
-          <span class="block">A areia</span>
-          <span class="block">está <span class="text-brand">chamando.</span></span>
-        </h2>
-        <div class="mt-9 flex flex-col gap-5 sm:flex-row sm:items-center sm:gap-8">
-          <app-open-cta label="Abrir torneios no app" [large]="true" />
-          <p class="max-w-sm text-base text-fg/75">Ative as notificações do app para saber na hora em que as inscrições abrirem.</p>
-        </div>
+    .batches {
+      display: grid;
+      border-top: 1px solid var(--o3-ink);
+    }
 
-        <footer class="op-mono mt-20 flex flex-col gap-3 border-t border-line-strong pt-5 text-text-mute sm:flex-row sm:items-center sm:justify-between">
-          <p>{{ name }} {{ year }} · Regras oficiais de vôlei de praia · Pontua no ranking nexaGO</p>
-          <a routerLink="/" class="text-fg underline underline-offset-4 hover:text-brand" data-cursor>nexago.com.br</a>
-        </footer>
-      </div>
-    </section>
+    .batches li {
+      display: grid;
+      gap: 0.7rem;
+      padding: 1.8rem 0;
+      border-bottom: 1px solid var(--o3-line);
+      color: var(--o3-mute);
+    }
+
+    .batches li.is-current {
+      color: var(--o3-ink);
+    }
+
+    .price {
+      font-size: clamp(3.2rem, 6vw, 5.6rem);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      color: var(--o3-ink);
+    }
+
+    .side {
+      display: grid;
+      align-content: start;
+      gap: 1rem;
+    }
+
+    .clock {
+      font-size: clamp(1.8rem, 3.2vw, 2.9rem);
+    }
+
+    .facts {
+      margin: 1rem 0 1.5rem;
+      border-top: 1px solid var(--o3-line);
+    }
+
+    .facts li {
+      padding: 0.75rem 0;
+      border-bottom: 1px solid var(--o3-line);
+    }
+
+    .cta {
+      justify-self: start;
+    }
+
+    .cta svg {
+      width: 1.1rem;
+      height: 1.1rem;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    @media (min-width: 900px) {
+      .grid {
+        grid-template-columns: 1.5fr 1fr;
+        gap: 5rem;
+      }
+
+      .batches {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .batches li {
+        padding-right: 2rem;
+        border-bottom: 0;
+      }
+
+      .batches li + li {
+        padding-left: 2rem;
+        border-left: 1px solid var(--o3-line);
+      }
+    }
   `,
 })
 export class OpenSignup {
   protected readonly batches = BATCHES;
   protected readonly facts = SIGNUP_FACTS;
-  protected readonly phase = signupPhase(new Date());
-  protected readonly headline = HEADLINES[this.phase];
-  protected readonly name = EVENT_NAME;
-  protected readonly year = EVENT_YEAR;
-  protected readonly venue = EVENT_VENUE;
+  protected readonly url = APP_TOURNAMENTS_URL;
 
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly finale = viewChild.required<ElementRef<HTMLElement>>('finale');
-  private readonly media = viewChild.required<ElementRef<HTMLElement>>('media');
+  private readonly now = signal(new Date());
+  protected readonly phase = computed(() => signupPhase(this.now()));
+  protected readonly headline = computed(() => HEADLINE[this.phase()]);
+  protected readonly countdown = computed(() => {
+    const { label, target } = countdownTarget(this.phase());
+    const left = countdownTo(target, this.now());
+    return { label, value: `${left.days}d ${pad(left.hours)}h ${pad(left.minutes)}m ${pad(left.seconds)}s` };
+  });
 
   constructor() {
-    const destroyRef = inject(DestroyRef);
-
-    afterNextRender(() => {
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      const ctx = gsap.context(() => {
-        gsap.fromTo(
-          this.media().nativeElement,
-          { scale: 1.25, yPercent: -8 },
-          { scale: 1, yPercent: 0, ease: 'none', scrollTrigger: { trigger: this.finale().nativeElement, start: 'top bottom', end: 'bottom bottom', scrub: true } },
-        );
-      }, this.host.nativeElement);
-      destroyRef.onDestroy(() => ctx.revert());
-    });
+    const timer = setInterval(() => this.now.set(new Date()), 1000);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 }

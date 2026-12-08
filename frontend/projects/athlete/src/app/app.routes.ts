@@ -359,6 +359,13 @@ export const routes: Routes = [
     loadChildren: () => import('./loja/loja.routes').then((m) => m.LOJA_ROUTES),
   },
   {
+    // Sorteio nexaGO para atletas. O sorteio (`/sorteios/:raffleId`) é o link público que a equipe
+    // divulga e abre SEM login (o "Quero participar" leva ao cadastro com volta para cá); a lista
+    // pede login. Guard e telas moram em `sorteios/sorteios.routes.ts`, carregados sob demanda.
+    path: 'sorteios',
+    loadChildren: () => import('./sorteios/sorteios.routes').then((m) => m.SORTEIOS_ROUTES),
+  },
+  {
     // Área do professor: vínculos com arenas (Minhas arenas e o detalhe de cada vínculo). Mora no
     // portal do atleta porque é a mesma conta global — não existe portal do professor.
     path: 'professor',

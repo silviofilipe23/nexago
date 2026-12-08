@@ -1,0 +1,152 @@
+@use 'raffle-ui';
+
+:host {
+  display: block;
+}
+
+.rr-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rr-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--nx-r-3);
+  background: var(--nx-surface-1);
+}
+
+.rr-row--out {
+  opacity: 0.6;
+
+  strong {
+    text-decoration: line-through;
+  }
+}
+
+.rr-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: var(--nx-font-ui);
+  font-size: 12.5px;
+  color: var(--nx-text-dim);
+
+  strong {
+    font-family: var(--nx-font-display);
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--nx-text);
+  }
+}
+
+.rr-status {
+  flex: none;
+  font-family: var(--nx-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--nx-text-dim);
+}
+
+.rr-status--win {
+  color: var(--nx-win);
+}
+
+.rr-sub {
+  margin-top: 6px;
+}
+
+.rr-alt-pos {
+  flex: none;
+  width: 36px;
+  text-align: center;
+  font-family: var(--nx-font-display);
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--nx-text-mute);
+}
+
+.rr-proof {
+  border-top: 1px solid var(--nx-line);
+  padding-top: 12px;
+
+  summary {
+    cursor: pointer;
+    min-height: 32px;
+    font-family: var(--nx-font-display);
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--nx-orange-500);
+  }
+}
+
+.rr-proof-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 8px;
+}
+
+.rr-dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 12px;
+  font-family: var(--nx-font-ui);
+  font-size: 12.5px;
+
+  dt {
+    color: var(--nx-text-dim);
+  }
+
+  dd {
+    margin: 0;
+    color: var(--nx-text);
+  }
+
+  @media (max-width: 480px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.rr-hash {
+  font-family: var(--nx-font-mono);
+  font-size: 11px;
+  color: var(--nx-text-mute);
+  overflow-wrap: anywhere;
+}
+
+.rr-log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+}
+
+.rr-log-head {
+  font-family: var(--nx-font-ui);
+  font-size: 12.5px;
+  color: var(--nx-text-dim);
+
+  strong {
+    color: var(--nx-text);
+  }
+}

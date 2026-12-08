@@ -23,6 +23,8 @@ const PUBLIC_PATHS = new Set([
   'indicacao',
   // Vitrine aberta a visitante (spec da Loja); carrinho e favoritos têm guard nas filhas.
   'loja',
+  // Link público do sorteio nexaGO; a lista tem guard na filha.
+  'sorteios',
   '**',
 ]);
 
@@ -53,6 +55,16 @@ describe('app.routes', () => {
     expect(guarded('')).toEqual([]);
     expect(guarded('carrinho')).toContain(authGuard);
     expect(guarded('favoritos')).toContain(authGuard);
+  });
+
+  it('Sorteios: link do sorteio aberto, lista exige login e onboarding', async () => {
+    const route = routes.find((r) => r.path === 'sorteios');
+    expect(route?.canActivate).toBeUndefined();
+    expect(routes.indexOf(route!)).toBeLessThan(routes.findIndex((r) => r.path === '**'));
+    const { SORTEIOS_ROUTES } = await import('./sorteios/sorteios.routes');
+    const guarded = (path: string) => SORTEIOS_ROUTES.find((r) => r.path === path)?.canActivate ?? [];
+    expect(guarded('')).toEqual([authGuard, onboardingGuard]);
+    expect(guarded(':raffleId')).toEqual([]);
   });
 
   // As três abas leem UM store (a rota vazia componentless provê): trocar de aba não relê a callable.

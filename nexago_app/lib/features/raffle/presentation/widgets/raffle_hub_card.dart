@@ -1,0 +1,42 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/router/routes.dart';
+import '../../../tournaments/presentation/widgets/compete_hub/compete_hub_wide_card.dart';
+import '../../application/raffle_providers.dart';
+
+/// Entrada do Hub para os sorteios nexaGO. Só aparece com sorteio aberto a
+/// inscrição; carregando, sem sorteio ou com erro não ocupa espaço.
+class RaffleHubCard extends ConsumerWidget {
+  const RaffleHubCard({super.key, this.bottomGap = 0});
+
+  static const Key cardKey = Key('compete-hub-raffles');
+
+  /// Respiro depois do card — só existe quando o card aparece.
+  final double bottomGap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final open = ref.watch(openRafflesProvider);
+    if (open.isEmpty) return const SizedBox.shrink();
+    final description = open.length == 1
+        ? open.single.title
+        : '${open.length} sorteios abertos para atletas';
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottomGap),
+      child: CompeteHubWideCard(
+        key: cardKey,
+        icon: Icons.confirmation_number_outlined,
+        title: 'Sorteio nexaGO',
+        description: description,
+        onTap: () => open.length == 1
+            ? context.pushNamed(
+                AppRouteNames.raffleDetail,
+                pathParameters: {'raffleId': open.single.id},
+              )
+            : context.pushNamed(AppRouteNames.raffles),
+      ),
+    );
+  }
+}

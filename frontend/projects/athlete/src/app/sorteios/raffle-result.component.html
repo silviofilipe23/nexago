@@ -1,0 +1,100 @@
+<section class="rf-card" aria-labelledby="rr-title">
+  <h2 id="rr-title" class="rf-section-title">
+    Resultado público
+    @if (raffle().drawnAtMs; as drawnAt) {
+      · {{ dayTime(drawnAt) }}
+    }
+  </h2>
+
+  @if (rows().length === 0) {
+    <p class="rf-fine">Nenhum ganhador registrado.</p>
+  } @else {
+    <ul class="rr-list">
+      @for (row of rows(); track row.winner.slot) {
+        <li class="rr-row" [class.rr-row--out]="row.winner.status === 'disqualified'">
+          <span class="rf-avatar" aria-hidden="true">
+            @if (row.winner.photoUrl; as photo) {
+              <img [src]="photo" alt="" loading="lazy" />
+            } @else {
+              {{ initials(row.winner.publicName) }}
+            }
+          </span>
+          <span class="rr-text">
+            <strong>{{ row.winner.publicName }}</strong>
+            <span>
+              {{ row.prize?.name ?? 'Prêmio' }} · nº {{ lucky(row.winner.luckyNumber) }}
+              @if (row.winner.fromAlternate) {
+                · era suplente
+              }
+            </span>
+          </span>
+          <span class="rr-status" [class.rr-status--win]="row.winner.status !== 'disqualified'">
+            {{ statusLabels[row.winner.status] }}
+          </span>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (alternates().length > 0) {
+    <h3 class="rf-section-title rr-sub">Suplentes</h3>
+    <ol class="rr-list rr-list--alt">
+      @for (alt of alternates(); track alt.uid) {
+        <li class="rr-row">
+          <span class="rr-alt-pos">{{ $index + 1 }}º</span>
+          <span class="rr-text">
+            <strong>{{ alt.publicName }}</strong>
+            <span>nº {{ lucky(alt.luckyNumber) }}</span>
+          </span>
+          @if (alt.promoted) {
+            <span class="rr-status rr-status--win">Promovido</span>
+          }
+        </li>
+      }
+    </ol>
+  }
+
+  <details class="rr-proof">
+    <summary>Ver comprovante do sorteio</summary>
+    <div class="rr-proof-body">
+      <p class="rf-fine">
+        O sorteio roda no servidor, ponderado pelas chances de cada participante. Cada passo fica num
+        registro com hash encadeado: mudar qualquer linha muda todos os hashes seguintes.
+      </p>
+      @if (raffle().drawProof; as proof) {
+        <dl class="rr-dl">
+          <dt>Participantes</dt>
+          <dd>{{ proof.entrantCount }}</dd>
+          <dt>Chances no total</dt>
+          <dd>{{ proof.ticketCount }}</dd>
+          <dt>Resumo das entradas (sha256)</dt>
+          <dd class="rr-hash">{{ proof.entriesDigest }}</dd>
+        </dl>
+      }
+      @if (raffle().genesisHash) {
+        <dl class="rr-dl">
+          <dt>Hash inicial</dt>
+          <dd class="rr-hash">{{ raffle().genesisHash }}</dd>
+        </dl>
+      }
+      @if (raffle().log.length > 0) {
+        <ol class="rr-log">
+          @for (entry of raffle().log; track entry.index) {
+            <li>
+              <span class="rr-log-head">
+                <strong>{{ entry.index }}. {{ logLabels[entry.kind] }}</strong>
+                @if (entry.prizeId && prizeNames().get(entry.prizeId); as prizeName) {
+                  · {{ prizeName }}
+                }
+                @if (entry.atMs; as at) {
+                  · {{ dayTime(at) }}
+                }
+              </span>
+              <span class="rr-hash">{{ entry.hash }}</span>
+            </li>
+          }
+        </ol>
+      }
+    </div>
+  </details>
+</section>

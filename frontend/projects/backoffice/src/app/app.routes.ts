@@ -314,6 +314,29 @@ export const routes: Routes = [
       import('./painel/conteudo/blog/blog-post-editor.component').then((m) => m.BlogPostEditorComponent),
   },
   {
+    path: 'painel/sorteios',
+    title: 'Sorteios — NexaGO Backoffice',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./painel/sorteios/panel-sorteios.component').then((m) => m.PanelSorteiosComponent),
+  },
+  {
+    path: 'painel/sorteios/:id/console',
+    title: 'Console do sorteio — NexaGO Backoffice',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./painel/sorteios/raffle-console.component').then((m) => m.RaffleConsoleComponent),
+  },
+  {
+    // `novo` = sorteio novo; depois de salvar a URL troca para o id.
+    path: 'painel/sorteios/:id',
+    title: 'Sorteio — NexaGO Backoffice',
+    canActivate: [authGuard],
+    canDeactivate: [leaveWithConfirm],
+    loadComponent: () =>
+      import('./painel/sorteios/raffle-editor.component').then((m) => m.RaffleEditorComponent),
+  },
+  {
     path: 'painel/tarefas',
     title: 'Tarefas da equipe — NexaGO Backoffice',
     canActivate: [authGuard],

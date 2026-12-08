@@ -1,0 +1,200 @@
+// Peças comuns das telas do sorteio: cartão, título de seção, botões, estados e spinner.
+// Incluído pelos componentes com `@use` — cada um leva a sua cópia escopada.
+
+.rf-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-radius: var(--nx-r-4);
+  background: var(--nx-surface-0);
+  border: 1px solid var(--nx-line);
+}
+
+.rf-section-title {
+  margin: 0;
+  font-family: var(--nx-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--nx-text-dim);
+}
+
+.rf-fine {
+  margin: 0;
+  font-family: var(--nx-font-ui);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--nx-text-dim);
+}
+
+.rf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--nx-r-2);
+  border: 1px solid var(--nx-line-strong);
+  background: var(--nx-surface-1);
+  color: var(--nx-text);
+  font-family: var(--nx-font-display);
+  font-weight: 700;
+  font-size: 14px;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: var(--nx-text-dim);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.rf-btn--primary {
+  border-color: var(--nx-orange-500);
+  background: var(--nx-orange-500);
+  color: var(--nx-text-on-orange);
+
+  &:hover:not(:disabled) {
+    border-color: var(--nx-orange-400);
+    background: var(--nx-orange-400);
+  }
+}
+
+.rf-btn--block {
+  width: 100%;
+}
+
+.rf-btn--small {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.rf-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 560px;
+  padding: 22px;
+  border-radius: var(--nx-r-4);
+  background: var(--nx-surface-0);
+  border: 1px solid var(--nx-line);
+  font-family: var(--nx-font-ui);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--nx-text-mute);
+
+  p {
+    margin: 0;
+  }
+}
+
+.rf-state[role='status'] {
+  flex-direction: row;
+  align-items: center;
+}
+
+.rf-state--error {
+  border-color: color-mix(in srgb, var(--nx-live) 35%, transparent);
+}
+
+.rf-state-title {
+  font-family: var(--nx-font-display);
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--nx-text);
+}
+
+.rf-spinner {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid var(--nx-line-strong);
+  border-top-color: var(--nx-orange-500);
+  animation: rf-spin 0.8s linear infinite;
+}
+
+@keyframes rf-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rf-spinner {
+    animation-duration: 2.4s;
+  }
+}
+
+.rf-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  padding: 4px 10px;
+  border-radius: var(--nx-r-pill);
+  font-family: var(--nx-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  background: var(--nx-surface-1);
+  color: var(--nx-text-mute);
+  border: 1px solid var(--nx-line);
+}
+
+.rf-pill--open {
+  background: var(--nx-orange-tint);
+  color: var(--nx-orange-500);
+  border-color: transparent;
+}
+
+.rf-pill--drawn {
+  background: color-mix(in srgb, var(--nx-win) 14%, transparent);
+  color: var(--nx-win);
+  border-color: transparent;
+}
+
+.rf-pill--cancelled {
+  background: color-mix(in srgb, var(--nx-live) 14%, transparent);
+  color: var(--nx-live);
+  border-color: transparent;
+}
+
+.rf-avatar {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 99px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--nx-surface-1);
+  color: var(--nx-orange-500);
+  font-family: var(--nx-font-display);
+  font-weight: 800;
+  font-size: 13px;
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--nx-orange-500);
+  outline-offset: 3px;
+}

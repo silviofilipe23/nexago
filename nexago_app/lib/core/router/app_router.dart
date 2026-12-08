@@ -187,6 +187,8 @@ import '../../features/benefits_club/presentation/my_benefits_page.dart';
 import '../../features/benefits_club/presentation/benefits_search_page.dart';
 import '../../features/benefits_club/presentation/partner_lead_form_page.dart';
 import '../../features/cashback/presentation/cashback_page.dart';
+import '../../features/raffle/presentation/raffle_detail_page.dart';
+import '../../features/raffle/presentation/raffle_list_page.dart';
 import '../../features/weather/presentation/booking_weather_choice_page.dart';
 import '../../features/athlete/presentation/arena_review_page.dart';
 import '../../features/athlete/presentation/widgets/arena_review/arena_review_widgets.dart'
@@ -1753,6 +1755,21 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.athleteCashback,
         name: AppRouteNames.athleteCashback,
         builder: (context, state) => const CashbackPage(),
+      ),
+      // Sorteio nexaGO: `?ref=` é o código de indicação do amigo que mandou o
+      // link (vai no `joinRaffle`).
+      GoRoute(
+        path: AppRoutes.raffles,
+        name: AppRouteNames.raffles,
+        builder: (context, state) => const RaffleListPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.raffleDetail,
+        name: AppRouteNames.raffleDetail,
+        builder: (context, state) => RaffleDetailPage(
+          raffleId: state.pathParameters['raffleId']?.trim() ?? '',
+          refCode: state.uri.queryParameters['ref']?.trim(),
+        ),
       ),
       GoRoute(
         path: AppRoutes.bookingWeatherChoice,

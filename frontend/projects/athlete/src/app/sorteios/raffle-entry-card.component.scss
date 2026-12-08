@@ -1,0 +1,89 @@
+@use 'raffle-ui';
+
+:host {
+  display: block;
+}
+
+.re-card {
+  border-color: color-mix(in srgb, var(--nx-orange-500) 45%, transparent);
+}
+
+.re-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--nx-win);
+}
+
+.re-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+
+  @media (max-width: 520px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.re-lucky,
+.re-tickets {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+  border-radius: var(--nx-r-3);
+  background: var(--nx-surface-1);
+}
+
+.re-lucky {
+  border: 1px dashed var(--nx-orange-500);
+}
+
+.re-label {
+  font-family: var(--nx-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--nx-text-dim);
+}
+
+.re-number {
+  font-family: var(--nx-font-display);
+  font-weight: 800;
+  font-size: 40px;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  color: var(--nx-orange-500);
+  font-variant-numeric: tabular-nums;
+}
+
+.re-number--small {
+  font-size: 32px;
+  color: var(--nx-text);
+}
+
+.re-invite {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--nx-line);
+}
+
+.re-link {
+  padding: 10px 12px;
+  border-radius: var(--nx-r-2);
+  background: var(--nx-surface-1);
+  font-family: var(--nx-font-mono);
+  font-size: 12px;
+  color: var(--nx-text);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.re-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

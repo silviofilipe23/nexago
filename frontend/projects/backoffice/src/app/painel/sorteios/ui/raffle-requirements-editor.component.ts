@@ -10,6 +10,7 @@ import {
   RAFFLE_LIMITS,
   type AutoRequirementKind,
   type DeclaredRequirementKind,
+  type RaffleGender,
 } from '../data/raffle';
 import {
   endOfDayMs,
@@ -110,6 +111,22 @@ import {
                       <input class="bo-input small" type="number" min="1" [max]="limits.minCountMax" [value]="r.min" (input)="patch(r.key, { min: number($event) })" />
                       reserva(s)
                     </label>
+                  }
+                  @case ('gender') {
+                    <div class="chips" role="radiogroup" aria-label="Gênero aceito">
+                      @for (g of genders; track g.value) {
+                        <button
+                          type="button"
+                          role="radio"
+                          class="bo-chip"
+                          [class.active]="r.gender === g.value"
+                          [attr.aria-checked]="r.gender === g.value"
+                          (click)="patch(r.key, { gender: g.value })"
+                        >
+                          {{ g.label }}
+                        </button>
+                      }
+                    </div>
                   }
                   @case ('account_before') {
                     <label class="inline">
@@ -215,6 +232,10 @@ export class RaffleRequirementsEditorComponent {
   protected readonly hints = REQUIREMENT_KIND_HINTS;
   protected readonly limits = RAFFLE_LIMITS;
   protected readonly sports = SPORT_CATALOG;
+  protected readonly genders: readonly { value: RaffleGender; label: string }[] = [
+    { value: 'M', label: 'Masculino' },
+    { value: 'F', label: 'Feminino' },
+  ];
 
   protected readonly declared = computed(() => this.requirements().filter((r) => !isAutoKind(r.kind)));
   /** O que vale na modalidade: sem declarados, só os automáticos. */
@@ -242,6 +263,7 @@ export class RaffleRequirementsEditorComponent {
       handle: normalizeHandle(r.handle) || null,
       url: r.url || null,
       text: r.text || null,
+      gender: r.gender || null,
     });
   }
 

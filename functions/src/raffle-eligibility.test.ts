@@ -42,6 +42,17 @@ const facts = (over: Partial<AthleteFacts> = {}): AthleteFacts => ({
 });
 
 describe("evaluateRequirement", () => {
+  it("gênero segue o cadastro (\"Masculino\", \"M\"...); sem gênero não passa", () => {
+    const male = req({kind: "gender", gender: "M"});
+    const female = req({kind: "gender", gender: "F"});
+    assert.equal(evaluateRequirement(male, facts({user: {...readyUser, gender: "Masculino"}})).met, true);
+    assert.equal(evaluateRequirement(male, facts({user: {...readyUser, gender: "M"}})).met, true);
+    assert.equal(evaluateRequirement(male, facts({user: {...readyUser, gender: "Feminino"}})).met, false);
+    assert.equal(evaluateRequirement(female, facts({user: {...readyUser, gender: "Feminino"}})).met, true);
+    assert.equal(evaluateRequirement(female, facts({user: readyUser})).met, false);
+    assert.equal(evaluateRequirement(female, facts({user: null})).met, false);
+  });
+
   it("cadastro completo segue a régua da inscrição em torneio", () => {
     assert.equal(evaluateRequirement(req({}), facts()).met, true);
     assert.equal(evaluateRequirement(req({}), facts({user: {onboardingCompleted: true}})).met, false);

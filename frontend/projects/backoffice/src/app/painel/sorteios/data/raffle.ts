@@ -24,11 +24,16 @@ export const AUTO_REQUIREMENT_KINDS = [
   'min_tournaments',
   'min_bookings',
   'account_before',
+  'gender',
 ] as const;
 export const DECLARED_REQUIREMENT_KINDS = ['follow', 'post_tag', 'comment', 'custom'] as const;
 export type AutoRequirementKind = (typeof AUTO_REQUIREMENT_KINDS)[number];
 export type DeclaredRequirementKind = (typeof DECLARED_REQUIREMENT_KINDS)[number];
 export type RequirementKind = AutoRequirementKind | DeclaredRequirementKind;
+
+/** Requisito `gender`: "M" ou "F", conferido no `gender` do cadastro do atleta. */
+export const RAFFLE_GENDERS = ['M', 'F'] as const;
+export type RaffleGender = (typeof RAFFLE_GENDERS)[number];
 
 /** Mesmos limites de `RAFFLE_LIMITS` (`functions/src/raffle-model.ts`). */
 export const RAFFLE_LIMITS = {
@@ -71,6 +76,7 @@ export interface RaffleRequirement {
   handle: string | null;
   url: string | null;
   text: string | null;
+  gender: RaffleGender | null;
 }
 
 export interface RaffleReferral {
@@ -236,6 +242,7 @@ function requirementFrom(raw: Raw): RaffleRequirement {
     handle: strOrNull(raw['handle']),
     url: strOrNull(raw['url']),
     text: strOrNull(raw['text']),
+    gender: raw['gender'] === 'M' || raw['gender'] === 'F' ? raw['gender'] : null,
   };
 }
 

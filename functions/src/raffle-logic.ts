@@ -23,6 +23,7 @@ function toRequirement(input: RequirementInput, newId: () => string): RaffleRequ
     handle: input.handle,
     url: input.url,
     text: input.text,
+    gender: input.gender,
   };
 }
 
@@ -39,7 +40,7 @@ function toPrize(input: RaffleInput["prizes"][number], newId: () => string): Raf
 /** Forma comparável de um requisito (sem id, `before` em ms). */
 function requirementKey(r: RaffleRequirement | RequirementInput): string {
   const beforeMs = "beforeMs" in r ? r.beforeMs : r.before?.toMillis() ?? null;
-  return JSON.stringify([r.kind, r.sports, r.state, r.city, r.min, beforeMs, r.handle, r.url, r.text]);
+  return JSON.stringify([r.kind, r.sports, r.state, r.city, r.min, beforeMs, r.handle, r.url, r.text, r.gender ?? null]);
 }
 
 export function newRaffleDoc(id: string, input: RaffleInput, now: Timestamp, newId: () => string): RaffleDoc {

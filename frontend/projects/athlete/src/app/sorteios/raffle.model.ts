@@ -29,6 +29,7 @@ export const AUTO_REQUIREMENT_KINDS = [
   'min_tournaments',
   'min_bookings',
   'account_before',
+  'gender',
 ] as const;
 export const DECLARED_REQUIREMENT_KINDS = ['follow', 'post_tag', 'comment', 'custom'] as const;
 export type AutoRequirementKind = (typeof AUTO_REQUIREMENT_KINDS)[number];
@@ -57,6 +58,8 @@ export interface RaffleRequirement {
   handle: string | null;
   url: string | null;
   text: string | null;
+  /** Só no `gender`: "M" ou "F". */
+  gender: 'M' | 'F' | null;
 }
 
 export interface RaffleReferral {
@@ -262,6 +265,7 @@ function requirementFrom(raw: unknown): RaffleRequirement | null {
     handle: textOrNull(raw['handle']),
     url: textOrNull(raw['url']),
     text: textOrNull(raw['text']),
+    gender: raw['gender'] === 'M' || raw['gender'] === 'F' ? raw['gender'] : null,
   };
 }
 

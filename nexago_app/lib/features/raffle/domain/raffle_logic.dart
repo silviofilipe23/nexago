@@ -131,7 +131,8 @@ RaffleRequirementAction raffleRequirementAction(RaffleRequirementKind kind) =>
       RaffleRequirementKind.phoneVerified =>
         RaffleRequirementAction.completeProfile,
       RaffleRequirementKind.sport ||
-      RaffleRequirementKind.location => RaffleRequirementAction.editProfile,
+      RaffleRequirementKind.location ||
+      RaffleRequirementKind.gender => RaffleRequirementAction.editProfile,
       RaffleRequirementKind.minTournaments =>
         RaffleRequirementAction.findTournaments,
       RaffleRequirementKind.minBookings => RaffleRequirementAction.bookCourt,

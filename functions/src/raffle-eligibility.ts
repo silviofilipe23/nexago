@@ -3,6 +3,7 @@ import {isPaidActiveInscription} from "./benefits-club-eligibility";
 import {normalizeCity} from "./blog-push";
 import {artifactsInscriptionsPath} from "./firebase-paths";
 import {isTournamentProfileReady} from "./athlete-tournament-access";
+import {normalizeAthleteGenderBucket} from "./tournament-registration-pix-helpers";
 import {isAutoRequirement, type RaffleRequirement} from "./raffle-model";
 
 /**
@@ -98,6 +99,10 @@ export function evaluateRequirement(req: RaffleRequirement, facts: AthleteFacts)
     return {requirementId: req.id, ...counted(facts.paidTournaments, req.min ?? 1, "torneio", "torneios")};
   case "min_bookings":
     return {requirementId: req.id, ...counted(facts.bookings, req.min ?? 1, "reserva", "reservas")};
+  case "gender": {
+    const gender = normalizeAthleteGenderBucket(str(user["gender"]));
+    return {...none, met: req.gender != null && gender === req.gender};
+  }
   case "account_before":
     return {
       ...none,

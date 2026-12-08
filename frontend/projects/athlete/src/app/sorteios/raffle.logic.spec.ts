@@ -42,6 +42,7 @@ function req(over: Partial<RaffleRequirement> & Pick<RaffleRequirement, 'kind'>)
     handle: null,
     url: null,
     text: null,
+    gender: null,
     ...over,
   };
 }
@@ -95,6 +96,8 @@ describe('raffle.logic', () => {
       expect(requirementLabel(req({ kind: 'account_before', beforeMs: Date.UTC(2026, 2, 15, 15) }))).toBe(
         'Ter conta no nexaGO criada até 15/03/2026',
       );
+      expect(requirementLabel(req({ kind: 'gender', gender: 'M' }))).toBe('Ser do gênero masculino no cadastro');
+      expect(requirementLabel(req({ kind: 'gender', gender: 'F' }))).toBe('Ser do gênero feminino no cadastro');
     });
 
     it('escreve os declarados', () => {

@@ -61,6 +61,7 @@ function savedRaffle(over: Partial<Raffle> = {}): Raffle {
         handle: '@nexago.app',
         url: null,
         text: null,
+        gender: null,
       },
     ],
     referral: { enabled: true, ticketsPerReferral: 2, maxBonusTickets: 10 },
@@ -126,6 +127,7 @@ describe('raffle-form', () => {
             req('location', { state: 'go', city: '' }),
             req('min_tournaments', { min: 2 }),
             req('account_before', { before: '2026-12-01' }),
+            req('gender', { gender: 'F' }),
             req('comment', { url: ' https://instagram.com/p/1 ' }),
             req('custom', { text: ' Usar #nexago ' }),
           ],
@@ -148,6 +150,7 @@ describe('raffle-form', () => {
         { kind: 'location', state: 'GO', city: null },
         { kind: 'min_tournaments', min: 2 },
         { kind: 'account_before', beforeMs: new Date(2026, 11, 1, 23, 59, 59, 999).getTime() },
+        { kind: 'gender', gender: 'F' },
         { kind: 'follow', handle: '@dropshotbrasil', text: 'nos stories' },
         { kind: 'comment', url: 'https://instagram.com/p/1' },
         { kind: 'custom', text: 'Usar #nexago' },
@@ -305,6 +308,7 @@ describe('raffle-form', () => {
             req('follow', { handle: 'https://instagram.com/x' }),
             req('comment', { url: 'http://x' }),
             req('custom'),
+            req('gender'),
           ],
         }),
         NOW,
@@ -317,6 +321,7 @@ describe('raffle-form', () => {
         'Informe o @ do perfil do Instagram (sem link).',
         'O link do post para comentar precisa começar com https://.',
         'O requisito de texto livre precisa de texto.',
+        'Escolha o gênero no requisito de gênero.',
       ]);
     });
 

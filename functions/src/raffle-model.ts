@@ -37,6 +37,7 @@ export const PROFILE_ONLY_REQUIREMENT_KINDS = [
   "sport",
   "location",
   "account_before",
+  "gender",
 ] as const;
 
 export const AUTO_REQUIREMENT_KINDS = [
@@ -47,6 +48,7 @@ export const AUTO_REQUIREMENT_KINDS = [
   "min_tournaments",
   "min_bookings",
   "account_before",
+  "gender",
 ] as const;
 export const DECLARED_REQUIREMENT_KINDS = ["follow", "post_tag", "comment", "custom"] as const;
 export type AutoRequirementKind = (typeof AUTO_REQUIREMENT_KINDS)[number];
@@ -81,6 +83,10 @@ export interface RafflePrize {
   imageUrl: string | null;
 }
 
+/** Gênero do requisito `gender`: "M" ou "F", na régua de `users/{uid}.gender` (ver `normalizeAthleteGenderBucket`). */
+export const RAFFLE_GENDERS = ["M", "F"] as const;
+export type RaffleGender = (typeof RAFFLE_GENDERS)[number];
+
 export interface RaffleRequirement {
   id: string;
   kind: RequirementKind;
@@ -92,6 +98,8 @@ export interface RaffleRequirement {
   handle: string | null;
   url: string | null;
   text: string | null;
+  /** Só no `gender`. Opcional: sorteio salvo antes do requisito não tem o campo. */
+  gender?: RaffleGender | null;
 }
 
 export interface RaffleReferral {

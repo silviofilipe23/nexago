@@ -13,6 +13,7 @@ function req(over: Partial<RaffleRequirement>): RaffleRequirement {
     handle: null,
     url: null,
     text: null,
+    gender: null,
     ...over,
   };
 }
@@ -52,6 +53,9 @@ describe('raffle-requirements (rótulos do contrato)', () => {
       'Comentar no post (https://instagram.com/p/1)',
     );
     expect(requirementLabel(req({ kind: 'custom', text: 'Usar a hashtag #nexago' }))).toBe('Usar a hashtag #nexago');
+    expect(requirementLabel(req({ kind: 'gender', gender: 'M' }))).toBe('Ser do gênero masculino no cadastro');
+    expect(requirementLabel(req({ kind: 'gender', gender: 'F' }))).toBe('Ser do gênero feminino no cadastro');
+    expect(isAutoKind('gender')).toBeTrue();
   });
 
   it('esporte fora do catálogo aparece pelo código em palavras', () => {

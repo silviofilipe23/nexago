@@ -208,6 +208,13 @@ export const routes: Routes = [
       import('./painel/financeiro/panel-financeiro.component').then((m) => m.PanelFinanceiroComponent),
   },
   {
+    path: 'painel/contatos',
+    title: 'Contatos do site — NexaGO Backoffice',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./painel/contatos/panel-contatos.component').then((m) => m.PanelContatosComponent),
+  },
+  {
     path: 'painel/atletas',
     title: 'Atletas — NexaGO Backoffice',
     canActivate: [authGuard],

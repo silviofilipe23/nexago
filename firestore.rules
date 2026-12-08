@@ -4156,7 +4156,10 @@ service cloud.firestore {
     // Leads B2B do site (organizadores e arenas). Criação pública e validada
     // (sem auth, via Route Handler); leitura/edição/remoção bloqueadas.
     match /leads/{docId} {
-      allow read, update, delete: if false;
+      // Contatos do site (/arenas, /organizadores, /contato): só a equipe do
+      // backoffice lê (tela "Contatos do site"). Ninguém edita nem apaga pelo cliente.
+      allow read: if isAdmin() || isSuperAdmin();
+      allow update, delete: if false;
       allow create: if
         request.resource.data.keys().hasOnly(
           ['name', 'email', 'phone', 'org', 'message', 'persona', 'source', 'createdAt']

@@ -204,6 +204,8 @@ const NAV_ITEMS: readonly PanelNavItem[] = [
     icon: 'flag',
     route: '/painel/centros',
   },
+  // Formulários de contato do site público (/arenas, /organizadores, /contato).
+  { kind: 'link', id: 'contatos', label: 'Contatos do site', icon: 'mail', route: '/painel/contatos' },
   { kind: 'link', id: 'atletas', label: 'Atletas', icon: 'users', route: '/painel/atletas' },
   SQUAD_GROUP,
   APP_GROUP,
@@ -780,6 +782,9 @@ export class PanelShellComponent {
     }
     if (path.startsWith('/painel/atletas')) {
       return 'atletas';
+    }
+    if (path.startsWith('/painel/contatos')) {
+      return 'contatos';
     }
     if (path.startsWith('/painel/app/versoes')) {
       return 'app-versoes';

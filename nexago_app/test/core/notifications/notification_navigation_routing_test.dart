@@ -8,6 +8,7 @@ import 'package:nexago_app/core/auth/auth_providers.dart';
 import 'package:nexago_app/core/deep_link/deep_link_providers.dart';
 import 'package:nexago_app/core/notifications/notification_navigation.dart';
 import 'package:nexago_app/core/router/routes.dart';
+import 'package:nexago_app/features/auth/domain/post_login_bootstrap.dart';
 
 /// Payload real do push de convite de dupla (`sendTournamentPartnerInvite`).
 const _partnerInvitePayload = <String, dynamic>{
@@ -18,6 +19,16 @@ const _partnerInvitePayload = <String, dynamic>{
 };
 
 const _invitePath = '/torneios-convite/inv-9';
+
+/// Payload real do push de post do blog (`onBlogPostPublishedPush`).
+const _blogPostPayload = <String, dynamic>{
+  'type': 'blog_post',
+  'url': '/athlete/blog/post-1',
+  'postId': 'post-1',
+  'category': 'atletas',
+};
+
+const _blogPostPath = '/athlete/blog/post-1';
 
 /// Router mínimo, mas com o mesmo redirect do app: enquanto o auth carrega
 /// nada é decidido; resolvido sem usuário, tudo cai no login. É esse redirect
@@ -38,6 +49,11 @@ GoRouter _buildRouter(ProviderContainer container, Listenable refresh) {
     routes: [
       GoRoute(path: AppRoutes.discover, builder: (_, __) => stub('descobrir')),
       GoRoute(path: AppRoutes.login, builder: (_, __) => stub('login')),
+      GoRoute(
+        path: AppRoutes.authLoading,
+        builder: (_, __) => stub('carregando'),
+      ),
+      GoRoute(path: AppRoutes.blogPost, builder: (_, __) => stub('post')),
       GoRoute(
         path: AppRoutes.tournamentPartnerInvite,
         builder: (_, __) => stub('convite'),
@@ -204,6 +220,58 @@ void main() {
       expect(_location(router), athleteChargesLocation);
     });
   });
+
+  testWidgets('cold start com sessão: o push do blog abre o post', (
+    tester,
+  ) async {
+    final (ref, router) = await _pumpApp(
+      tester,
+      authStream: Stream<User?>.fromFuture(
+        Future<User?>.delayed(
+          const Duration(milliseconds: 120),
+          () => MockUser(uid: 'atleta-1'),
+        ),
+      ),
+    );
+
+    final navigation = navigateFromNotificationData(
+      _blogPostPayload,
+      router,
+      ref: ref,
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    await navigation;
+    await tester.pumpAndSettle();
+
+    expect(_location(router), _blogPostPath);
+  });
+
+  testWidgets(
+    'login recém-feito: o destino do push espera a tela de carregamento',
+    (tester) async {
+      // Com o pós-login rodando, o redirect real desvia qualquer rota para a
+      // tela de carregamento, que depois vai à home: o post se perdia.
+      final (ref, router) = await _pumpApp(
+        tester,
+        authStream: Stream<User?>.value(MockUser(uid: 'atleta-1')),
+      );
+      await tester.pump();
+      ref.read(sessionBootstrapProvider.notifier).reset();
+
+      final navigation = navigateFromNotificationData(
+        _blogPostPayload,
+        router,
+        ref: ref,
+      );
+      await tester.pump();
+      await navigation;
+      await tester.pumpAndSettle();
+
+      expect(_location(router), AppRoutes.authLoading);
+      // Consumido por `resolvePostLoginDestination` ao sair do carregamento.
+      expect(ref.read(pendingDeepLinkPathProvider), _blogPostPath);
+    },
+  );
 
   testWidgets('payload sem rota conhecida não navega', (tester) async {
     final (ref, router) = await _pumpApp(

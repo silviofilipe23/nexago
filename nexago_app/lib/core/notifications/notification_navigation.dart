@@ -8,6 +8,8 @@ import '../deep_link/deep_link_providers.dart';
 import '../links/open_external_url.dart';
 import '../router/routes.dart';
 
+import 'package:nexago_app/features/auth/domain/post_login_bootstrap.dart';
+
 /// Reserva dividida ("Dividir com os jogadores"): o convidado recebe o Pix
 /// da fatia dele (`splitArenaBookingPaymentCore` em
 /// `functions/src/arena-booking-split.ts`).
@@ -289,6 +291,15 @@ Future<void> navigateFromNotificationData(
     // Mesmo mecanismo dos deep links: consumido em `leavingAuthRoute`.
     ref.read(pendingDeepLinkPathProvider.notifier).state = destination.path;
     router.go(AppRoutes.login);
+    return;
+  }
+
+  // Login recém-feito, com a tela de carregamento à vista: o redirect desvia
+  // qualquer rota para ela, e ela termina na home — o destino se perdia. Fica
+  // pendente e o pós-login consome (mesmo caminho da Quick Action).
+  if (ref.read(sessionBootstrapProvider) == SessionBootstrapState.pending) {
+    ref.read(pendingDeepLinkPathProvider.notifier).state = destination.path;
+    router.go(AppRoutes.authLoading);
     return;
   }
 

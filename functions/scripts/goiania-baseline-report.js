@@ -59,7 +59,8 @@ const brl = (reais) => `R$ ${reais.toFixed(2).replace('.', ',')}`;
 const tsMs = (v) => (v && typeof v.toMillis === 'function' ? v.toMillis() : typeof v === 'number' ? v : null);
 
 async function arenasReport() {
-  const snap = await db.collection('arenas').select('name', 'city', 'courtsCount').get();
+  const snap = await db.collection('arenas')
+    .select('name', 'city', 'courtsCount', 'unclaimed', 'contactAthletesCount', 'contactClicksTotal').get();
   const arenas = snap.docs.filter((d) => inRegion(d.get('city')));
   const rows = [];
   for (const doc of arenas) {
@@ -74,9 +75,19 @@ async function arenasReport() {
       gross += num(l.get('grossReais'));
       fee += num(l.get('platformFeeReais'));
     }
-    rows.push({ name: doc.get('name') || doc.id, city: doc.get('city'), courts: num(doc.get('courtsCount')), credits, gross, fee });
+    rows.push({
+      name: doc.get('name') || doc.id,
+      city: doc.get('city'),
+      unclaimed: doc.get('unclaimed') === true,
+      contactAthletes: num(doc.get('contactAthletesCount')),
+      contactClicks: num(doc.get('contactClicksTotal')),
+      courts: num(doc.get('courtsCount')),
+      credits,
+      gross,
+      fee,
+    });
   }
-  return rows.sort((a, b) => b.gross - a.gross);
+  return rows.sort((a, b) => b.gross - a.gross || b.contactAthletes - a.contactAthletes);
 }
 
 async function centersReport() {
@@ -154,10 +165,12 @@ async function main() {
   ]);
 
   console.log(`== ARENAS na região: ${arenas.length}`);
+  console.log(`   pré-cadastradas sem dono (unclaimed): ${arenas.filter((a) => a.unclaimed).length}`);
   console.log(`   com quadra cadastrada: ${arenas.filter((a) => a.courts > 0).length}`);
+  console.log(`   atletas que clicaram em "Entre em contato": ${sum(arenas, 'contactAthletes')} (${sum(arenas, 'contactClicks')} cliques)`);
   console.log(`   recebendo pelo app no período: ${arenas.filter((a) => a.credits > 0).length}`);
   console.log(`   volume: ${brl(sum(arenas, 'gross'))} · taxa NexaGO: ${brl(sum(arenas, 'fee'))}`);
-  console.table(arenas.map((a) => ({ arena: a.name, cidade: a.city, quadras: a.courts, pagamentos: a.credits, volume: brl(a.gross), taxa: brl(a.fee) })));
+  console.table(arenas.map((a) => ({ arena: a.name, cidade: a.city, dono: a.unclaimed ? 'não' : 'sim', 'atletas procuraram': a.contactAthletes, quadras: a.courts, pagamentos: a.credits, volume: brl(a.gross), taxa: brl(a.fee) })));
 
   console.log(`\n== CENTROS DE TREINAMENTO na região: ${centers.length}`);
   console.log(`   ativos: ${centers.filter((c) => c.status === 'active').length} · com recebimento conectado: ${centers.filter((c) => c.receiving).length}`);

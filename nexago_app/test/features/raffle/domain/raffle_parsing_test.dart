@@ -68,6 +68,7 @@ void main() {
         'min_tournaments',
         'min_bookings',
         'account_before',
+        'gender',
       ]);
       expect(
         RaffleRequirementKind.values

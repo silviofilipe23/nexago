@@ -59,6 +59,13 @@ describe("everyoneCandidates", () => {
     assert.deepEqual(out.map((c) => c.uid), ["a"]);
   });
 
+  it("gênero filtra antes do sorteio", () => {
+    const ana = member("ana", {doc: {...readyDoc, gender: "Feminino"}});
+    const bruno = member("bruno", {doc: {...readyDoc, gender: "Masculino"}});
+    const out = everyoneCandidates([ana, bruno, member("sem")], [req({kind: "gender", gender: "F"})]);
+    assert.deepEqual(out.map((c) => c.uid), ["ana"]);
+  });
+
   it("torneios e reservas não filtram aqui (ficam para quem for sorteado)", () => {
     const out = everyoneCandidates([member("a")], [req({kind: "min_tournaments", min: 3})]);
     assert.deepEqual(out.map((c) => c.uid), ["a"]);

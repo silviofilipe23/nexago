@@ -52,6 +52,7 @@ enum RaffleRequirementKind {
   minTournaments('min_tournaments', automatic: true),
   minBookings('min_bookings', automatic: true),
   accountBefore('account_before', automatic: true),
+  gender('gender', automatic: true),
   follow('follow'),
   postTag('post_tag'),
   comment('comment'),
@@ -90,6 +91,7 @@ class RaffleRequirement {
     this.handle,
     this.url,
     this.text,
+    this.gender,
   });
 
   static RaffleRequirement? fromMap(Map<Object?, Object?> map) {
@@ -106,6 +108,11 @@ class RaffleRequirement {
       handle: readOptionalString(map['handle']),
       url: readOptionalString(map['url']),
       text: readOptionalString(map['text']),
+      gender: switch (map['gender']) {
+        'M' => 'M',
+        'F' => 'F',
+        _ => null,
+      },
     );
   }
 
@@ -133,6 +140,9 @@ class RaffleRequirement {
 
   /// `custom`: o pedido; observação nos demais.
   final String? text;
+
+  /// `gender`: "M" ou "F", conferido no `gender` do cadastro.
+  final String? gender;
 
   bool get isAutomatic => kind.automatic;
 }

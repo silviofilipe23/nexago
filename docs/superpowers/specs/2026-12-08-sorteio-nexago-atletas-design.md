@@ -56,7 +56,7 @@ Decisões fechadas:
     desligado nas preferências do app, ele não grava token novo mas mantém o existente. O app
     orienta o atleta a permitir as notificações quando o check volta falso.
   - Requisitos de perfil/conta (`profile_complete`, `phone_verified`, `sport`, `location`,
-    `account_before`) filtram a lista antes do sorteio; `min_tournaments`/`min_bookings` são
+    `account_before`, `gender`) filtram a lista antes do sorteio; `min_tournaments`/`min_bookings` são
     conferidos só em quem for sorteado (pulado = `skipped` no registro).
   - Requisitos declarados não são aceitos (`upsertRaffle` recusa) e a indicação fica desligada.
   - Não há entradas nem número da sorte: `luckyNumber` de ganhadores/suplentes é `null`;
@@ -109,7 +109,7 @@ RafflePrize { id, name (1..80), quantity (1..20), sponsorName: string | null, im
 RaffleRequirement {
   id: string,
   kind: 'profile_complete' | 'phone_verified' | 'sport' | 'location' |
-        'min_tournaments' | 'min_bookings' | 'account_before' |        // automáticos
+        'min_tournaments' | 'min_bookings' | 'account_before' | 'gender' | // automáticos
         'follow' | 'post_tag' | 'comment' | 'custom',                   // declarados
   sports: string[] | null,     // 'sport': códigos de `sports/catalog.json` (ex. 'beachTennis'); casa com qualquer um das chaves de `users/{uid}.sportOnboarding.levelsBySport`
   state: string | null,        // 'location': UF, 2 letras
@@ -118,7 +118,10 @@ RaffleRequirement {
   before: Timestamp | null,    // 'account_before': conta criada até
   handle: string | null,       // 'follow' | 'post_tag': "@perfil" normalizado
   url: string | null,          // 'comment': link do post
-  text: string | null          // 'custom': obrigatório; observação nos demais
+  text: string | null,         // 'custom': obrigatório; observação nos demais
+  gender?: 'M' | 'F' | null    // 'gender' (08/12/2026): confere `users/{uid}.gender` ("Masculino"/"M"…,
+                               // régua de `normalizeAthleteGenderBucket`); sem gênero no cadastro não passa.
+                               // Ausente nos sorteios salvos antes.
 }
 
 RaffleWinner {
@@ -150,6 +153,7 @@ Rótulos (PT, iguais nos três clientes):
 | min_tournaments | Ter jogado {min} torneio(s) pelo nexaGO |
 | min_bookings | Ter feito {min} reserva(s) de quadra pelo nexaGO |
 | account_before | Ter conta no nexaGO criada até {dd/mm/aaaa} |
+| gender | Ser do gênero masculino/feminino no cadastro |
 | follow | Seguir {handle} |
 | post_tag | Postar e marcar {handle} |
 | comment | Comentar no post ({url}) |

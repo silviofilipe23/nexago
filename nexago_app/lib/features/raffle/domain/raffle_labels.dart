@@ -62,6 +62,11 @@ String raffleRequirementLabel(RaffleRequirement requirement) {
         'Ter conta no nexaGO criada até ${raffleDateLabel(before)}',
       null => 'Ter conta no nexaGO',
     },
+    RaffleRequirementKind.gender => switch (requirement.gender) {
+      'F' => 'Ser do gênero feminino no cadastro',
+      'M' => 'Ser do gênero masculino no cadastro',
+      _ => 'Ter o gênero informado no cadastro',
+    },
     RaffleRequirementKind.follow => 'Seguir $handle'.trim(),
     RaffleRequirementKind.postTag => 'Postar e marcar $handle'.trim(),
     RaffleRequirementKind.comment =>

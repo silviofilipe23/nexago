@@ -46,6 +46,10 @@ describe("parseRaffleInput", () => {
     assert.throws(() => parseRequirement({kind: "magic"}), /Tipo/);
     assert.equal(parseRequirement({kind: "location", state: "go", city: "Goiânia"}).state, "GO");
     assert.equal(parseRequirement({kind: "account_before", beforeMs: NOW}).beforeMs, NOW);
+    assert.throws(() => parseRequirement({kind: "gender"}), /gênero/);
+    assert.throws(() => parseRequirement({kind: "gender", gender: "X"}), /gênero/);
+    assert.equal(parseRequirement({kind: "gender", gender: "f"}).gender, "F");
+    assert.equal(parseRequirement({kind: "sport", sports: ["beachTennis"]}).gender, null);
   });
 
   it("indicação desligada ignora os números", () => {

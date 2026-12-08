@@ -107,6 +107,9 @@ export function requirementLabel(req: RaffleRequirement): string {
     }
     case 'account_before':
       return `Ter conta no nexaGO criada até ${req.beforeMs === null ? '—' : formatDate(req.beforeMs)}`;
+    case 'gender':
+      if (req.gender === 'F') return 'Ser do gênero feminino no cadastro';
+      return req.gender === 'M' ? 'Ser do gênero masculino no cadastro' : 'Ter o gênero informado no cadastro';
     case 'follow':
       return `Seguir ${req.handle ?? ''}`;
     case 'post_tag':

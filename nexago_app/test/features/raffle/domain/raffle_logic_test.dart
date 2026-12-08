@@ -145,6 +145,11 @@ void main() {
         raffleRequirementAction(RaffleRequirementKind.accountBefore),
         RaffleRequirementAction.none,
       );
+      // Sem gênero no cadastro: o atleta informa no perfil.
+      expect(
+        raffleRequirementAction(RaffleRequirementKind.gender),
+        RaffleRequirementAction.editProfile,
+      );
     });
 
     test('link do Abrir Instagram: post ou perfil', () {

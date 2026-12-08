@@ -4,6 +4,7 @@ import {
   RAFFLE_LIMITS as L,
   type EntryMode,
   type Raffle,
+  type RaffleGender,
   type RaffleReferral,
   type RaffleRequirement,
   type RaffleStatus,
@@ -40,6 +41,8 @@ export interface RequirementForm {
   handle: string;
   url: string;
   text: string;
+  /** `gender`: '' até escolher. */
+  gender: RaffleGender | '';
 }
 
 export interface RaffleForm {
@@ -76,6 +79,7 @@ export interface RequirementPayload {
   handle?: string;
   url?: string;
   text?: string;
+  gender?: RaffleGender;
 }
 
 export interface UpsertRafflePayload {
@@ -150,7 +154,20 @@ export function newPrize(key: string): PrizeForm {
 }
 
 export function newRequirement(kind: RequirementKind, key: string): RequirementForm {
-  return { key, id: null, kind, sports: [], state: '', city: '', min: 1, before: '', handle: '', url: '', text: '' };
+  return {
+    key,
+    id: null,
+    kind,
+    sports: [],
+    state: '',
+    city: '',
+    min: 1,
+    before: '',
+    handle: '',
+    url: '',
+    text: '',
+    gender: '',
+  };
 }
 
 /** Sorteio novo: um prêmio em branco, cadastro completo ligado e inscrições por 14 dias. */
@@ -184,6 +201,7 @@ function requirementForm(r: RaffleRequirement, key: string): RequirementForm {
     handle: r.handle ?? '',
     url: r.url ?? '',
     text: r.text ?? '',
+    gender: r.gender ?? '',
   };
 }
 
@@ -305,6 +323,8 @@ function requirementPayload(r: RequirementForm): RequirementPayload {
       const beforeMs = endOfDayMs(r.before);
       return beforeMs === null ? base : { ...base, beforeMs };
     }
+    case 'gender':
+      return r.gender ? { ...base, gender: r.gender } : base;
     case 'follow':
     case 'post_tag':
       return { ...base, handle: normalizeHandle(r.handle), ...(note ? { text: note } : {}) };
@@ -330,6 +350,7 @@ export function savedRequirementPayload(r: RaffleRequirement): RequirementPayloa
     ...(r.handle ? { handle: r.handle } : {}),
     ...(r.url ? { url: r.url } : {}),
     ...(r.text ? { text: r.text } : {}),
+    ...(r.gender ? { gender: r.gender } : {}),
   };
 }
 
@@ -397,6 +418,8 @@ function requirementError(r: RequirementForm): string | null {
       return intIn(r.min, 1, L.minCountMax) ? null : `O mínimo de torneios/reservas vai de 1 a ${L.minCountMax}.`;
     case 'account_before':
       return endOfDayMs(r.before) === null ? 'Informe a data limite de criação da conta.' : null;
+    case 'gender':
+      return r.gender ? null : 'Escolha o gênero no requisito de gênero.';
     case 'follow':
     case 'post_tag': {
       const bare = normalizeHandle(r.handle).slice(1);

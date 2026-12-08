@@ -25,6 +25,7 @@ describe('raffle.model', () => {
         { id: 'r1', kind: 'sport', sports: ['beachTennis'] },
         { id: 'r2', kind: 'account_before', before: ts(5) },
         { id: 'r3', kind: 'desconhecido' },
+        { id: 'r4', kind: 'gender', gender: 'F' },
       ],
       referral: { enabled: true, ticketsPerReferral: 2, maxBonusTickets: 10 },
       winners: [
@@ -44,8 +45,9 @@ describe('raffle.model', () => {
     expect(raffle!.coverUrl).toBeNull();
     expect(raffle!.closesAtMs).toBe(10);
     expect(raffle!.prizes.map((p) => p.id)).toEqual(['p1']);
-    expect(raffle!.requirements.map((r) => r.id)).toEqual(['r1', 'r2']);
+    expect(raffle!.requirements.map((r) => r.id)).toEqual(['r1', 'r2', 'r4']);
     expect(raffle!.requirements[1]!.beforeMs).toBe(5);
+    expect(raffle!.requirements[2]!.gender).toBe('F');
     expect(raffle!.winners.map((w) => w.uid)).toEqual(['u1', 'u2']);
     expect(raffle!.log.map((l) => l.index)).toEqual([1, 2]);
     expect(raffle!.drawProof?.ticketCount).toBe(3);

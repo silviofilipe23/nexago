@@ -35,6 +35,7 @@ Map<String, Object?> requirementMap(
   String? handle,
   String? url,
   String? text,
+  String? gender,
 }) => {
   'id': id,
   'kind': kind,
@@ -46,6 +47,7 @@ Map<String, Object?> requirementMap(
   'handle': handle,
   'url': url,
   'text': text,
+  'gender': gender,
 };
 
 Map<String, Object?> winnerMap({

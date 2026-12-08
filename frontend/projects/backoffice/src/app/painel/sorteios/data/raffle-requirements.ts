@@ -17,6 +17,7 @@ export const REQUIREMENT_KIND_TITLES: Record<RequirementKind, string> = {
   min_tournaments: 'Jogou torneios pelo nexaGO',
   min_bookings: 'Reservou quadra pelo nexaGO',
   account_before: 'Conta criada até',
+  gender: 'Gênero',
   follow: 'Seguir',
   post_tag: 'Postar e marcar',
   comment: 'Comentar no post',
@@ -32,6 +33,7 @@ export const REQUIREMENT_KIND_HINTS: Partial<Record<RequirementKind, string>> = 
   min_tournaments: 'Inscrição paga, fora da lista de espera.',
   min_bookings: 'Reservas de quadra feitas pelo nexaGO.',
   account_before: 'Evita conta nova só para o sorteio.',
+  gender: 'Confere o gênero do cadastro. Quem não informou fica de fora.',
   follow: 'O atleta declara que segue; a equipe confere na entrega.',
   post_tag: 'O atleta declara que postou e marcou.',
   comment: 'O atleta declara que comentou no post.',
@@ -62,7 +64,7 @@ function plural(n: number, one: string, many: string): string {
 
 type RequirementText = Pick<
   RaffleRequirement,
-  'kind' | 'sports' | 'state' | 'city' | 'min' | 'beforeMs' | 'handle' | 'url' | 'text'
+  'kind' | 'sports' | 'state' | 'city' | 'min' | 'beforeMs' | 'handle' | 'url' | 'text' | 'gender'
 >;
 
 /** Texto do requisito para o atleta (tabela "Rótulos" do contrato, igual nos três clientes). */
@@ -88,6 +90,9 @@ export function requirementLabel(r: RequirementText): string {
     }
     case 'account_before':
       return `Ter conta no nexaGO criada até ${formatDate(r.beforeMs)}`;
+    case 'gender':
+      if (r.gender === 'F') return 'Ser do gênero feminino no cadastro';
+      return r.gender === 'M' ? 'Ser do gênero masculino no cadastro' : 'Ter o gênero informado no cadastro';
     case 'follow':
       return `Seguir ${r.handle ?? ''}`.trim();
     case 'post_tag':

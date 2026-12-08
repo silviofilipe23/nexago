@@ -62,6 +62,14 @@ void main() {
         ),
         'Ter conta no nexaGO criada até 01/12/2026',
       );
+      expect(
+        _label(requirementMap('a', 'gender', gender: 'M')),
+        'Ser do gênero masculino no cadastro',
+      );
+      expect(
+        _label(requirementMap('a', 'gender', gender: 'F')),
+        'Ser do gênero feminino no cadastro',
+      );
     });
 
     test('declarados', () {

@@ -5,6 +5,8 @@ import {
   DECLARED_REQUIREMENT_KINDS,
   isAutoRequirement,
   type EntryMode,
+  RAFFLE_GENDERS,
+  type RaffleGender,
   RAFFLE_LIMITS as L,
   type RaffleReferral,
   type RequirementKind,
@@ -94,6 +96,7 @@ export interface RequirementInput {
   handle: string | null;
   url: string | null;
   text: string | null;
+  gender: RaffleGender | null;
 }
 
 function parseSports(raw: unknown): string[] {
@@ -120,6 +123,7 @@ export function parseRequirement(raw: unknown): RequirementInput {
     handle: null,
     url: null,
     text: optionalText(raw["text"], L.requirementTextMax, "Texto do requisito"),
+    gender: null,
   };
   switch (base.kind) {
   case "sport":
@@ -134,6 +138,11 @@ export function parseRequirement(raw: unknown): RequirementInput {
     return {...base, min: intInRange(raw["min"], 1, L.minCountMax, "Mínimo")};
   case "account_before":
     return {...base, beforeMs: millis(raw["beforeMs"] ?? raw["before"], "Data limite da conta")};
+  case "gender": {
+    const gender = str(raw["gender"]).toUpperCase();
+    if (!(RAFFLE_GENDERS as readonly string[]).includes(gender)) throw invalid("Escolha o gênero: masculino ou feminino.");
+    return {...base, gender: gender as RaffleGender};
+  }
   case "follow":
   case "post_tag": {
     const handle = normalizeInstagramHandle(raw["handle"]);

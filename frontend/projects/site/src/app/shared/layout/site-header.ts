@@ -60,7 +60,7 @@ export class SiteHeader {
     const compact = this.compact();
     const hidden = this.isHidden();
     return [
-      'fixed inset-x-0 top-0 z-[60] px-4 transition-all duration-300 ease-out motion-reduce:transition-none',
+      'fixed inset-x-0 top-0 z-[60] px-3 min-[360px]:px-4 transition-all duration-300 ease-out motion-reduce:transition-none',
       compact ? 'pt-2' : 'pt-4',
       hidden ? '-translate-y-[150%] opacity-0' : 'translate-y-0 opacity-100',
     ].join(' ');
@@ -69,8 +69,8 @@ export class SiteHeader {
   protected readonly pillClasses = computed(() => {
     const compact = this.compact();
     return [
-      'mx-auto flex max-w-3xl lg:max-w-[52rem] items-center justify-between gap-4 rounded-pill border border-line bg-glass backdrop-blur-md backdrop-saturate-150 transition-all duration-300 ease-out motion-reduce:transition-none',
-      compact ? 'h-12 px-4 shadow-elev-3' : 'h-14 px-5 shadow-elev-2',
+      'mx-auto flex max-w-3xl lg:max-w-[52rem] items-center justify-between gap-2 min-[360px]:gap-4 rounded-pill border border-line bg-glass backdrop-blur-md backdrop-saturate-150 transition-all duration-300 ease-out motion-reduce:transition-none',
+      compact ? 'h-12 px-3 min-[360px]:px-4 shadow-elev-3' : 'h-14 px-3 min-[360px]:px-5 shadow-elev-2',
     ].join(' ');
   });
 

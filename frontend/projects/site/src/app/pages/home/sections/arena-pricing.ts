@@ -62,7 +62,7 @@ export const PRICING_INCLUDED: readonly string[] = [
 
       <div class="mt-14 grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-stretch">
         <div nxReveal class="h-full">
-          <app-spotlight-card className="flex h-full flex-col border-brand/50 p-7 shadow-glow-orange sm:p-9">
+          <app-spotlight-card className="flex h-full flex-col border-brand/50 p-5 shadow-glow-orange min-[360px]:p-7 sm:p-9">
             <p class="text-sm font-600 text-text-mute">Mensalidade</p>
             <div class="mt-2 flex items-baseline gap-1.5">
               <span class="font-display text-6xl font-800 tracking-tight text-fg [font-variant-numeric:tabular-nums]">R$ 0</span>
@@ -98,8 +98,8 @@ export const PRICING_INCLUDED: readonly string[] = [
         <div class="flex flex-col gap-5">
           @for (fee of fees; track fee.title; let i = $index) {
             <div nxReveal [nxRevealDelay]="(i + 1) * 80">
-              <app-spotlight-card className="flex items-center gap-5 p-6 sm:p-7">
-                <span class="w-20 shrink-0 font-display text-4xl font-800 tracking-tight text-brand [font-variant-numeric:tabular-nums] sm:w-24 sm:text-5xl">
+              <app-spotlight-card className="flex items-center gap-4 p-5 min-[360px]:gap-5 min-[360px]:p-6 sm:p-7">
+                <span class="w-16 shrink-0 font-display text-4xl min-[360px]:w-20 font-800 tracking-tight text-brand [font-variant-numeric:tabular-nums] sm:w-24 sm:text-5xl">
                   {{ fee.rate }}
                 </span>
                 <div class="min-w-0">

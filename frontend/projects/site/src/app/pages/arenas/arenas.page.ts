@@ -163,7 +163,7 @@ const FAQ_ITEMS: QA[] = [
         <div class="grid gap-5 sm:grid-cols-2">
           @for (b of benefits; track b.title; let i = $index) {
             <div nxReveal [nxRevealDelay]="i * 60" class="h-full">
-              <app-spotlight-card className="h-full p-7">
+              <app-spotlight-card className="block h-full p-7">
                 <div class="mb-5 inline-flex size-12 items-center justify-center rounded-3 border border-brand/20 bg-brand-tint text-brand transition-transform duration-300 ease-out group-hover/spot:scale-105 motion-reduce:transition-none">
                   @switch (b.icon) {
                     @case ('eye') {

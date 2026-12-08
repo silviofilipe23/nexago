@@ -41,6 +41,17 @@ abstract final class AppShareLinks {
   static String arenaBooking(String arenaId) =>
       '${AppDomains.athletePortal}/reservar/${Uri.encodeComponent(arenaId)}';
 
+  /// Sorteio nexaGO (`/sorteios/:raffleId`), público no portal. Com
+  /// [refCode], vira o link pessoal de indicação (`?ref=`). Reivindicado só no
+  /// Android por enquanto (o AASA do iOS ganha `/sorteios/*` quando o app com
+  /// a rota estiver nas lojas); sem o app, o portal atende.
+  static String raffle(String raffleId, {String? refCode}) {
+    final base =
+        '${AppDomains.athletePortal}/sorteios/${Uri.encodeComponent(raffleId)}';
+    final ref = refCode?.trim() ?? '';
+    return ref.isEmpty ? base : '$base?ref=${Uri.encodeQueryComponent(ref)}';
+  }
+
   /// Perfil público do organizador no portal do atleta. Exceção à regra acima, de
   /// propósito: `/organizadores/**` NÃO é reivindicado como App Link (nem no
   /// AndroidManifest nem no AASA), então o link abre o portal — o app publicado

@@ -92,6 +92,18 @@
                     android:host="atleta.nexago.com.br"
                     android:pathPrefix="/reservar/"/>
             </intent-filter>
+            <!-- App Links: sorteio nexaGO (AppShareLinks.raffle), com ou sem
+                 `?ref=` da indicação. O AASA do iOS ainda NÃO reivindica
+                 /sorteios: só depois que o app com a rota estiver nas lojas. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data
+                    android:scheme="https"
+                    android:host="atleta.nexago.com.br"
+                    android:pathPrefix="/sorteios"/>
+            </intent-filter>
             <!-- Deep link custom scheme (dev / fallback) -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>

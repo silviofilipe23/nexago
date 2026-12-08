@@ -494,6 +494,8 @@ AthleteNotificationPresentation _basePresentation(
     // Sorteio de brindes: o `url` (`/torneios/{id}/brindes`) decide o destino.
     case 'prize_draw_started':
     case 'prize_draw_won':
+    // Sorteio nexaGO: o `url` (`/sorteios/{id}`) decide o destino.
+    case 'raffle_won':
       return AthleteNotificationPresentation(
         icon: Icons.card_giftcard_rounded,
         iconColor: AppColors.brand,

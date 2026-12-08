@@ -49,6 +49,11 @@ describe('chromeHiddenForUrl', () => {
     expect(chromeHiddenForUrl('/lojas')).toBe(false);
   });
 
+  it('usa a moldura do painel nos Sorteios e no link público', () => {
+    expect(chromeHiddenForUrl('/sorteios')).toBe(true);
+    expect(chromeHiddenForUrl('/sorteios/r7Kq2AbCdE?ref=MARI77')).toBe(true);
+  });
+
   it('usa a moldura do painel no Squad e nas abas', () => {
     expect(chromeHiddenForUrl('/squad')).toBe(true);
     expect(chromeHiddenForUrl('/squad/ganhos')).toBe(true);

@@ -13,6 +13,7 @@ import '../../athlete/domain/tournament_access_providers.dart';
 import '../../athlete/domain/athlete_shell_providers.dart';
 import '../../athlete/presentation/widgets/tournament_access_banner.dart';
 import '../../benefits_club/presentation/widgets/benefits_club_hub_card.dart';
+import '../../raffle/presentation/widgets/raffle_hub_card.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import 'widgets/compete_hub/compete_hub_live_cards.dart';
 import 'widgets/compete_hub/compete_hub_menu_card.dart';
@@ -178,6 +179,8 @@ class TournamentDiscoveryPage extends ConsumerWidget {
                     const SizedBox(height: _gridGap),
                     // Só ocupa espaço quando aparece (flag ou quem testa).
                     const BenefitsClubHubCard(bottomGap: _gridGap),
+                    // Só aparece com sorteio nexaGO aberto a inscrição.
+                    const RaffleHubCard(bottomGap: _gridGap),
                     CompeteHubWideCard(
                       icon: Icons.storefront_outlined,
                       title: 'Organizadores',

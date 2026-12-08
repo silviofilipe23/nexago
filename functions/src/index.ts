@@ -102,6 +102,17 @@ import {
   joinPrizeDraw,
   leavePrizeDraw,
 } from "./prize-draws";
+// Sorteio nexaGO para atletas — backoffice cria e sorteia; atleta entra pelo link.
+import {
+  upsertRaffle,
+  publishRaffle,
+  closeRaffle,
+  cancelRaffle,
+  drawRaffle,
+  resolveRaffleWinner,
+  getRaffleEligibility,
+  joinRaffle,
+} from "./raffles";
 import {
   generateCategoryBracket,
   organizerConfirmRegistrationPayment,
@@ -637,6 +648,14 @@ export {
   closePrizeDraw,
   joinPrizeDraw,
   leavePrizeDraw,
+  upsertRaffle,
+  publishRaffle,
+  closeRaffle,
+  cancelRaffle,
+  drawRaffle,
+  resolveRaffleWinner,
+  getRaffleEligibility,
+  joinRaffle,
   generateCategoryBracket,
   organizerConfirmRegistrationPayment,
   organizerRevertRegistrationPayment,

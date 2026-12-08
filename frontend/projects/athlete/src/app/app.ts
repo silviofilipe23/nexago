@@ -34,6 +34,7 @@ const SHELL_ROUTE_PREFIXES = [
   '/convite',
   '/professor',
   '/clube',
+  '/sorteios',
 ];
 const AUTH_ROUTES = [
   '/entrar',

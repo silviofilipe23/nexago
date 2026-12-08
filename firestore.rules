@@ -3743,6 +3743,25 @@ service cloud.firestore {
       }
     }
 
+    // Sorteio nexaGO para atletas (`raffles/{raffleId}`): o link abre sem login, então
+    // a leitura é pública fora de rascunho (rascunho só a equipe). Escrita só pelas
+    // callables de `raffles.ts` (Admin SDK). Contrato:
+    // docs/superpowers/specs/2026-12-08-sorteio-nexago-atletas-design.md.
+    match /artifacts/{appId}/public/data/raffles/{raffleId} {
+      allow get: if resource == null || resource.data.status != 'draft' || isAdmin() || isSuperAdmin();
+      allow list: if isAdmin() || isSuperAdmin() ||
+        resource.data.status in ['open', 'closed', 'drawn'];
+      allow write: if false;
+
+      // Entrada do atleta: Instagram e código de indicação. Só o próprio atleta e a equipe.
+      match /entries/{uid} {
+        allow read: if request.auth != null && (
+          request.auth.uid == uid || isAdmin() || isSuperAdmin()
+        );
+        allow write: if false;
+      }
+    }
+
     // Ledger append-only de eventos de rating (auditoria/replay). Escrita
     // exclusiva da engine.
     match /artifacts/{appId}/public/data/ratingEvents/{eventId} {

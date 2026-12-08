@@ -22,7 +22,7 @@ interface CompetirSection {
   link: string;
   title: string;
   desc: string;
-  icon: 'trophy' | 'chart' | 'team' | 'people' | 'flag';
+  icon: 'trophy' | 'chart' | 'team' | 'people' | 'flag' | 'gift';
 }
 
 /** Hub do Competir — espelha o hub do app (Competir agrupa torneios, ranking,
@@ -59,6 +59,9 @@ interface CompetirSection {
                   }
                   @case ('flag') {
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4" /><path d="M5 4h11l-2 4 2 4H5" /></svg>
+                  }
+                  @case ('gift') {
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" /><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5" /></svg>
                   }
                   @case ('people') {
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2" /><path d="M2.5 20c0-3.4 2.9-6 6.5-6s6.5 2.6 6.5 6" /><path d="M16 4.5c1.8.3 3.2 1.9 3.2 3.7 0 1.9-1.4 3.4-3.2 3.7" /><path d="M17.5 14.3c2.3.5 4 2.5 4 5" /></svg>
@@ -186,6 +189,7 @@ export class CompetirHubComponent {
     { link: '/equipes', title: 'Equipes', desc: 'Suas duplas e times, com histórico de jogos', icon: 'team' },
     { link: '/atletas', title: 'Atletas', desc: 'Encontre jogadores da comunidade', icon: 'people' },
     { link: '/organizadores', title: 'Organizadores', desc: 'Conheça quem organiza os torneios e ligas', icon: 'flag' },
+    { link: '/sorteios', title: 'Sorteios', desc: 'Sorteios nexaGO com prêmios para atletas', icon: 'gift' },
   ];
 
   protected readonly accountLabel = computed(() => {

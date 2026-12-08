@@ -1,0 +1,54 @@
+<app-at-panel-shell [userName]="accountLabel()">
+  <header class="rl-page-header">
+    <div>
+      <h1>Sorteios</h1>
+      <div class="rl-page-header-sub">Sorteios nexaGO para atletas</div>
+    </div>
+  </header>
+
+  <div class="rl-body">
+    @if (loading() && cards().length === 0) {
+      <div class="rf-state" role="status" aria-live="polite">
+        <span class="rf-spinner" aria-hidden="true"></span>
+        <span>Carregando os sorteios…</span>
+      </div>
+    } @else if (error(); as message) {
+      <div class="rf-state rf-state--error" role="alert">
+        <p>{{ message }}</p>
+        <button type="button" class="rf-btn" (click)="load()">Tentar de novo</button>
+      </div>
+    } @else if (cards().length === 0) {
+      <div class="rf-state">
+        <p class="rf-state-title">Nenhum sorteio no momento</p>
+        <p>Quando a equipe nexaGO abrir um sorteio, ele aparece aqui. Fique de olho nas notificações.</p>
+        <a class="rf-btn" routerLink="/competir">Voltar ao Competir</a>
+      </div>
+    } @else {
+      <ul class="rl-grid">
+        @for (card of cards(); track card.raffle.id) {
+          <li>
+            <a class="rl-card" [routerLink]="['/sorteios', card.raffle.id]">
+              <span class="rl-image">
+                @if (card.image; as src) {
+                  <img [src]="src" alt="" loading="lazy" />
+                } @else {
+                  <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" /><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5" /></svg>
+                }
+              </span>
+              <span class="rl-text">
+                <span class="rf-pill" [class.rf-pill--open]="card.state === 'open'" [class.rf-pill--drawn]="card.state === 'drawn'">
+                  {{ card.stateLabel }}
+                </span>
+                <span class="rl-title">{{ card.raffle.title }}</span>
+                <span class="rl-meta">{{ card.summary }}</span>
+                @if (card.when; as when) {
+                  <span class="rl-meta">{{ when }}</span>
+                }
+              </span>
+            </a>
+          </li>
+        }
+      </ul>
+    }
+  </div>
+</app-at-panel-shell>

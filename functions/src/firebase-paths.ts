@@ -41,3 +41,12 @@ export function artifactsDrawSessionsPath(projectId: string = getFirebaseProject
 export function artifactsPrizeDrawsPath(projectId: string = getFirebaseProjectId()): string {
   return `${artifactsPublicDataBase(projectId)}/prizeDraws`;
 }
+
+/**
+ * Sorteio nexaGO para atletas (`raffles/{raffleId}`). Leitura pública fora de
+ * rascunho (o link abre sem login); `entries/{uid}` só o próprio atleta e admin.
+ * Escrita só via CF.
+ */
+export function artifactsRafflesPath(projectId: string = getFirebaseProjectId()): string {
+  return `${artifactsPublicDataBase(projectId)}/raffles`;
+}

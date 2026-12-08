@@ -1,0 +1,37 @@
+/// Leitura tolerante dos mapas do sorteio nexaGO: campo ausente ou de tipo
+/// errado vira o vazio do tipo, nunca exceção. Datas chegam como [DateTime]
+/// (a infraestrutura converte o `Timestamp`) ou em ms (resposta das callables).
+library;
+
+String readString(Object? raw) => raw is String ? raw.trim() : '';
+
+String? readOptionalString(Object? raw) {
+  final value = readString(raw);
+  return value.isEmpty ? null : value;
+}
+
+int readInt(Object? raw, {int fallback = 0}) =>
+    raw is num ? raw.toInt() : fallback;
+
+int? readOptionalInt(Object? raw) => raw is num ? raw.toInt() : null;
+
+DateTime? readDate(Object? raw) {
+  if (raw is DateTime) return raw;
+  if (raw is num) return DateTime.fromMillisecondsSinceEpoch(raw.toInt());
+  return null;
+}
+
+Map<Object?, Object?> readMap(Object? raw) =>
+    raw is Map<Object?, Object?> ? raw : const {};
+
+List<Map<Object?, Object?>> readMapList(Object? raw) {
+  if (raw is! List) return const [];
+  return List.unmodifiable(raw.whereType<Map<Object?, Object?>>());
+}
+
+List<String> readStringList(Object? raw) {
+  if (raw is! List) return const [];
+  return List.unmodifiable(
+    raw.whereType<String>().map((s) => s.trim()).where((s) => s.isNotEmpty),
+  );
+}

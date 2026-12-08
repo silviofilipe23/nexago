@@ -58,6 +58,10 @@ bool isAthleteExperiencePath(String path) {
   if (path.startsWith('/competir/')) return true;
   if (path.startsWith('/torneios')) return true;
   if (path.startsWith('/ligas/')) return true;
+  // Sorteio nexaGO (lista, detalhe e o push `raffle_won`).
+  if (path == AppRoutes.raffles || path.startsWith('${AppRoutes.raffles}/')) {
+    return true;
+  }
   if (path.startsWith('/torneios-convite/')) return true;
   if (path.startsWith('/convite/')) return true;
   // Convite do professor para a carteira: o atleta responde no modo Atleta.

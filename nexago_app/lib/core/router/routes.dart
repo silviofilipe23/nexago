@@ -461,6 +461,12 @@ abstract final class AppRoutes {
   static const String benefitsPartnerLead =
       '/athlete/clube/:partnerId/contratar';
 
+  /// Sorteio nexaGO para atletas: lista e detalhe. Mesmo caminho do portal
+  /// (link público `atleta.nexago.com.br/sorteios/:raffleId`, com `?ref=` no
+  /// link de indicação) e do `url` do push `raffle_won`.
+  static const String raffles = '/sorteios';
+  static const String raffleDetail = '/sorteios/:raffleId';
+
   /// Meu cashback (saldo, regras e extrato). Mesmo caminho do portal e do
   /// `url` dos pushes `cashback_released` / `cashback_expiring`.
   static const String athleteCashback = '/cashback';
@@ -1361,6 +1367,8 @@ abstract final class AppRouteNames {
   static const String benefitsSearch = 'benefitsSearch';
   static const String benefitsPartner = 'benefitsPartner';
   static const String benefitsPartnerLead = 'benefitsPartnerLead';
+  static const String raffles = 'raffles';
+  static const String raffleDetail = 'raffleDetail';
   static const String athleteCashback = 'athleteCashback';
   static const String bookingWeatherChoice = 'bookingWeatherChoice';
   static const String bookingArenaReview = 'bookingArenaReview';

@@ -27,7 +27,7 @@ import { AtInviteAnnouncerComponent } from '../shared/partner-invite/at-invite-a
 /** Rotas que o hub Competir agrupa — mantêm o item "Competir" aceso na bottom-nav mobile. */
 const COMPETIR_PREFIXES = ['/competir', '/torneios', '/ligas', '/ranking', '/equipes', '/atletas', '/organizadores'];
 /** Seções do Competir que só casam o segmento inteiro: `/clube` não pode acender em `/clubinho`. */
-const COMPETIR_SECTIONS = ['/clube'];
+const COMPETIR_SECTIONS = ['/clube', '/sorteios'];
 
 function isCompetirUrl(path: string): boolean {
   return (

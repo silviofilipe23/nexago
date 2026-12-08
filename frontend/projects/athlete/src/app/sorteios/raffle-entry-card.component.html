@@ -1,0 +1,38 @@
+<section class="rf-card re-card" aria-labelledby="re-title">
+  <h2 id="re-title" class="rf-section-title re-title">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+    Você está participando
+  </h2>
+
+  <div class="re-grid">
+    <div class="re-lucky">
+      <span class="re-label">Seu número da sorte</span>
+      <span class="re-number">{{ luckyNumber() }}</span>
+      <span class="rf-fine">{{ drawLine() }}</span>
+    </div>
+    <div class="re-tickets">
+      <span class="re-label">Suas chances</span>
+      <span class="re-number re-number--small">{{ entry().tickets }}</span>
+      <span class="rf-fine">{{ ticketsText() }}</span>
+    </div>
+  </div>
+
+  @if (showReferral()) {
+    <div class="re-invite">
+      <h3 class="rf-section-title">Convide e ganhe chances</h3>
+      <p class="rf-fine">{{ bonusText() }}</p>
+      <div class="re-link" title="Seu link de convite">{{ shareUrl() }}</div>
+      <div class="re-actions">
+        <a class="rf-btn rf-btn--primary rf-btn--small" [href]="whatsappUrl()" target="_blank" rel="noopener">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.3z" /></svg>
+          WhatsApp
+        </a>
+        <button type="button" class="rf-btn rf-btn--small" (click)="copyLink()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></svg>
+          Copiar link
+        </button>
+      </div>
+      <p class="rf-fine">Só conta amigo que cumpre os requisitos e entra no sorteio.</p>
+    </div>
+  }
+</section>

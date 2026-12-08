@@ -1,0 +1,269 @@
+<app-at-panel-shell [userName]="accountLabel()" [guest]="guest()">
+  <div class="rd-page">
+    @if (!guest()) {
+      <a class="rd-back" routerLink="/sorteios">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
+        Sorteios
+      </a>
+    }
+
+    @if (loadError(); as error) {
+      <div class="rf-state rf-state--error" role="alert">
+        <p>{{ error }}</p>
+        <button type="button" class="rf-btn" (click)="reload()">Tentar de novo</button>
+      </div>
+    } @else if (raffle() === undefined) {
+      <div class="rf-state" role="status" aria-live="polite">
+        <span class="rf-spinner" aria-hidden="true"></span>
+        <span>Carregando o sorteio…</span>
+      </div>
+    } @else if (raffle() === null || state() === 'unavailable') {
+      <div class="rf-state">
+        <p class="rf-state-title">Sorteio não encontrado</p>
+        <p>O link pode estar incompleto, ou o sorteio ainda não foi publicado.</p>
+        <a class="rf-btn" [routerLink]="guest() ? '/cadastro' : '/sorteios'">
+          {{ guest() ? 'Conhecer o nexaGO' : 'Ver sorteios' }}
+        </a>
+      </div>
+    } @else {
+      @let r = raffle()!;
+
+      <header class="rd-hero">
+        @if (hero(); as src) {
+          <div class="rd-cover">
+            <img [src]="src" [alt]="r.title" />
+          </div>
+        }
+        <div class="rd-hero-text">
+          <span class="rf-pill" [class.rf-pill--open]="state() === 'open'" [class.rf-pill--drawn]="state() === 'drawn'" [class.rf-pill--cancelled]="state() === 'cancelled'">
+            {{ stateLabel() }}
+          </span>
+          <span class="rd-kicker">Sorteio nexaGO</span>
+          <h1>{{ r.title }}</h1>
+          <p class="rd-summary">{{ summary() }}</p>
+          @if (r.description) {
+            <p class="rd-description">{{ r.description }}</p>
+          }
+        </div>
+
+        <dl class="rd-stats">
+          @if (state() === 'open') {
+            <div>
+              <dt>Encerra em</dt>
+              <dd>{{ countdown() }}</dd>
+            </div>
+          } @else if (state() === 'awaiting_draw') {
+            <div>
+              <dt>Inscrições</dt>
+              <dd>Encerradas</dd>
+            </div>
+          }
+          <div>
+            <dt>Participando</dt>
+            <dd>{{ entrants() }}</dd>
+          </div>
+          @if (drawAtLabel(); as drawAt) {
+            @if (state() === 'open' || state() === 'awaiting_draw') {
+              <div>
+                <dt>Resultado</dt>
+                <dd>{{ drawAt }}</dd>
+              </div>
+            }
+          }
+        </dl>
+      </header>
+
+      @if (state() === 'cancelled') {
+        <div class="rf-state rf-state--error" role="status">
+          <p class="rf-state-title">Este sorteio foi cancelado</p>
+          @if (r.cancelReason; as reason) {
+            <p>{{ reason }}</p>
+          }
+        </div>
+      }
+
+      @for (win of wins(); track win.winner.slot) {
+        <section class="rd-win" aria-live="polite">
+          @if (win.prize?.imageUrl; as src) {
+            <img class="rd-win-photo" [src]="src" [alt]="win.prize?.name ?? 'Prêmio'" />
+          }
+          <div class="rd-win-text">
+            <span class="rd-win-kicker">Resultado</span>
+            <h2>Você ganhou!</h2>
+            <p class="rd-win-prize">{{ win.prize?.name ?? 'Prêmio' }}</p>
+            <p class="rd-win-number">Número da sorte {{ lucky(win.winner.luckyNumber) }}</p>
+            <p class="rf-fine">
+              @if (win.winner.status === 'delivered') {
+                Prêmio entregue. Aproveite!
+              } @else {
+                A equipe nexaGO vai chamar você no WhatsApp cadastrado para combinar a entrega.
+              }
+            </p>
+          </div>
+        </section>
+      }
+
+      @if (entry(); as e) {
+        @if (justJoined()) {
+          <p class="rd-joined" role="status">Pronto! Você entrou no sorteio.</p>
+        }
+        @if (state() !== 'cancelled') {
+          <app-raffle-entry-card [raffle]="r" [entry]="e" [canInvite]="state() === 'open'" />
+        }
+      }
+
+      @if (state() === 'drawn') {
+        <app-raffle-result [raffle]="r" />
+      }
+
+      <section class="rd-section" aria-labelledby="rd-prizes-title">
+        <h2 id="rd-prizes-title" class="rf-section-title">{{ r.prizes.length === 1 ? 'Prêmio' : 'Prêmios' }}</h2>
+        <app-raffle-prizes [prizes]="r.prizes" />
+      </section>
+
+      @if (r.requirements.length > 0 || state() === 'open') {
+        <section class="rf-card" aria-labelledby="rd-req-title">
+          <h2 id="rd-req-title" class="rf-section-title">
+            {{ canJoin() ? 'Requisitos para participar' : 'Para participar' }}
+          </h2>
+
+          @if (r.requirements.length === 0) {
+            <p class="rf-fine">Sem requisitos: basta ter conta no nexaGO.</p>
+          } @else {
+            <ul class="rd-reqs">
+              @for (row of rows(); track row.requirement.id) {
+                <li class="rd-req">
+                  @if (canJoin() && row.declared) {
+                    <label class="rd-check">
+                      <input
+                        type="checkbox"
+                        [checked]="isConfirmed(row.requirement.id)"
+                        (change)="toggleConfirmed(row.requirement.id, $any($event.target).checked)"
+                      />
+                      <span class="rd-req-text">
+                        <span class="rd-req-title">{{ row.title }}</span>
+                        @if (row.note; as note) {
+                          <span class="rd-req-note">{{ note }}</span>
+                        }
+                      </span>
+                    </label>
+                  } @else {
+                    <span
+                      class="rd-req-icon"
+                      [class.rd-req-icon--ok]="row.met === true"
+                      [class.rd-req-icon--no]="row.met === false"
+                      aria-hidden="true"
+                    >
+                      @if (row.met === true) {
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10" /></svg>
+                      } @else if (row.met === false) {
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v6M12 17h.01" /></svg>
+                      }
+                    </span>
+                    <span class="rd-req-text">
+                      <span class="rd-req-title">{{ row.title }}</span>
+                      @if (row.met === false) {
+                        <span class="rd-req-status rd-req-status--no">
+                          Falta cumprir{{ row.progress ? ' · ' + row.progress : '' }}
+                        </span>
+                      } @else if (row.met === true) {
+                        <span class="rd-req-status rd-req-status--ok">
+                          Cumprido{{ row.progress ? ' · ' + row.progress : '' }}
+                        </span>
+                      }
+                      @if (row.note; as note) {
+                        <span class="rd-req-note">{{ note }}</span>
+                      }
+                    </span>
+                  }
+                  @if (row.link; as link) {
+                    <a class="rf-btn rf-btn--small rd-req-cta" [href]="link.href" target="_blank" rel="noopener">{{ link.label }}</a>
+                  } @else if (row.action && canJoin()) {
+                    <a class="rf-btn rf-btn--small rd-req-cta" [routerLink]="actions[row.action].link">{{ actions[row.action].label }}</a>
+                  }
+                </li>
+              }
+            </ul>
+          }
+
+          @if (state() === 'open') {
+            @if (guest()) {
+              @if (r.referral.enabled) {
+                <p class="rf-fine">Veio pelo link de um amigo? Ao entrar, ele ganha chance extra no sorteio.</p>
+              }
+              <div class="rd-actions">
+                <button type="button" class="rf-btn rf-btn--primary rf-btn--block" (click)="goToSignup()">Quero participar</button>
+                <a class="rf-btn rf-btn--block" routerLink="/entrar" [queryParams]="loginQuery()">Já tenho conta</a>
+              </div>
+              <p class="rf-fine">
+                Entre ou crie sua conta grátis.
+                @if (drawAtLabel(); as drawAt) {
+                  Resultado em {{ drawAt }}.
+                }
+              </p>
+            } @else if (eligibilityLoading()) {
+              <div class="rd-inline" role="status" aria-live="polite">
+                <span class="rf-spinner" aria-hidden="true"></span>
+                <span>Conferindo seus requisitos…</span>
+              </div>
+            } @else if (eligibilityError(); as error) {
+              <div class="rd-inline rd-inline--error" role="alert">
+                <span>{{ error }}</span>
+                <button type="button" class="rf-btn rf-btn--small" (click)="retryEligibility()">Tentar de novo</button>
+              </div>
+            } @else if (canJoin()) {
+              @if (readiness().needsInstagram) {
+                <label class="rd-field">
+                  <span class="rd-field-label">Seu Instagram</span>
+                  <input
+                    type="text"
+                    inputmode="text"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    placeholder="@seuperfil"
+                    maxlength="31"
+                    [value]="instagram()"
+                    (input)="onInstagramInput($any($event.target).value)"
+                    [attr.aria-invalid]="instagram() !== '' && !readiness().instagramOk"
+                    aria-describedby="rd-ig-hint"
+                  />
+                  <span id="rd-ig-hint" class="rf-fine">
+                    @if (instagram() !== '' && !readiness().instagramOk) {
+                      Informe só o seu &#64;, sem link (ex.: &#64;seuperfil).
+                    } @else {
+                      A equipe confere seu perfil na entrega do prêmio.
+                    }
+                  </span>
+                </label>
+              }
+
+              @if (joinError(); as error) {
+                <p class="rd-inline rd-inline--error" role="alert">{{ error }}</p>
+              }
+
+              <button
+                type="button"
+                class="rf-btn rf-btn--primary rf-btn--block"
+                [disabled]="!readiness().ready || joining()"
+                (click)="join()"
+              >
+                @if (joining()) {
+                  <span class="rf-spinner" aria-hidden="true"></span>
+                  Entrando…
+                } @else {
+                  Participar do sorteio
+                }
+              </button>
+              @if (readiness().missing > 0) {
+                <p class="rf-fine rd-center">{{ missingText() }}</p>
+              } @else if (!readiness().instagramOk) {
+                <p class="rf-fine rd-center">Informe seu &#64; do Instagram</p>
+              }
+            }
+          }
+        </section>
+      }
+    }
+  </div>
+</app-at-panel-shell>

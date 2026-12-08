@@ -610,6 +610,15 @@ String? resolveNotificationRoute(Map<String, dynamic> data) {
         .replaceAll(':tournamentId', prizeTournamentId);
   }
 
+  // Sorteio nexaGO (`raffle_won`): o `url` já é `/sorteios/{id}`; sem ele,
+  // monta pelo `raffleId` (sem os dois, a lista).
+  if (type.startsWith('raffle_')) {
+    final raffleId = (data['raffleId'] as String?)?.trim() ?? '';
+    if (raffleId.isEmpty) return AppRoutes.raffles;
+    return AppRoutes.raffleDetail
+        .replaceAll(':raffleId', Uri.encodeComponent(raffleId));
+  }
+
   // Post do blog (e resposta à dúvida nele): sem `url`, monta pelo `postId`;
   // sem os dois, o feed.
   if (type == blogPostNotificationType ||

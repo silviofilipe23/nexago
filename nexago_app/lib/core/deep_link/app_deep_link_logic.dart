@@ -5,8 +5,9 @@ import 'app_domains.dart';
 /// Só vale host que sirva de fato `/.well-known/apple-app-site-association` e
 /// `assetlinks.json` — sem esses arquivos o sistema operacional nunca entrega
 /// o link pro app. Hoje isso é o portal do atleta, que também é quem serve o
-/// convite de dupla por link (prefixo `/convite-dupla`) e a página de reserva
-/// da arena (`/reservar/:arenaId`) — ver [resolveAppDeepLinkPath] e o
+/// convite de dupla por link (prefixo `/convite-dupla`), a página de reserva
+/// da arena (`/reservar/:arenaId`) e o sorteio nexaGO (`/sorteios/:id`, só no
+/// Android por enquanto) — ver [resolveAppDeepLinkPath] e o
 /// `AndroidManifest`; o resto do portal continua abrindo no navegador.
 const kAppDeepLinkHosts = {AppDomains.athletePortalHost};
 
@@ -30,6 +31,14 @@ String? resolveAppDeepLinkPath(Uri uri) {
   // não é detalhe: é o que liga a indicação a quem convidou.
   if (segments.first == 'convite-dupla' && segments.length >= 2) {
     return _withQuery('/convite-dupla/${segments[1]}', uri);
+  }
+
+  // Sorteio nexaGO (`AppShareLinks.raffle`): a query leva o `ref` da
+  // indicação, que o `joinRaffle` credita a quem mandou o link. Sem id, a
+  // lista.
+  if (segments.first == 'sorteios') {
+    if (segments.length < 2) return '/sorteios';
+    return _withQuery('/sorteios/${Uri.encodeComponent(segments[1])}', uri);
   }
 
   if (segments.first == 'torneios' && segments.length >= 2) {
@@ -113,6 +122,9 @@ List<String>? _deepLinkPathSegments(Uri uri) {
     }
     if (uri.host == 'convite-dupla') {
       return ['convite-dupla', ...uri.pathSegments.where((s) => s.isNotEmpty)];
+    }
+    if (uri.host == 'sorteios') {
+      return ['sorteios', ...uri.pathSegments.where((s) => s.isNotEmpty)];
     }
     if (uri.host == 'loja') {
       return ['loja', ...uri.pathSegments.where((s) => s.isNotEmpty)];

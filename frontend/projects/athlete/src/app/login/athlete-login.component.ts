@@ -75,6 +75,9 @@ export class AthleteLoginComponent {
     if (u.startsWith('/atletas/')) {
       // Link de perfil compartilhado: sem isso a tela pede login sem dizer por quê.
       this.contextMessage.set('Entre para ver o perfil do atleta.');
+    } else if (u.startsWith('/sorteios/')) {
+      // Link do sorteio: o atleta clicou em participar e precisa saber por que caiu no login.
+      this.contextMessage.set('Entre para participar do sorteio.');
     } else if (u.includes('inscricao') || u.includes('inscri')) {
       this.contextMessage.set('Faça login para confirmar sua inscrição.');
     } else if (u.includes('checkout') || u.includes('reserva')) {

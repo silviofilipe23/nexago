@@ -7,7 +7,7 @@ import { SpotlightCard } from '../../shared/ui/spotlight-card';
 import { ArenasCarouselSection } from '../home/sections/arenas-carousel';
 import { ConviteArenaSection } from '../home/sections/convite-arena';
 import { StepsSection, type Step } from '../home/sections/steps';
-import { ArenaPlanosSection } from '../home/sections/arena-planos';
+import { ArenaPricingSection } from '../home/sections/arena-pricing';
 import { TestimonialsMarqueeSection } from '../home/sections/testimonials-marquee';
 import type { Testimonial } from '../home/sections/testimonial-card';
 import { FaqSection } from '../home/sections/faq';
@@ -87,7 +87,11 @@ const TESTIMONIALS: Testimonial[] = [
 const FAQ_ITEMS: QA[] = [
   {
     q: 'Quanto custa colocar minha arena no nexaGO?',
-    a: 'Há um plano gratuito para começar e planos pagos conforme sua arena cresce — veja a seção de planos acima. Os valores oficiais serão confirmados em breve; fale com a gente para desenhar a melhor parceria.',
+    a: 'Nada por mês: não há mensalidade, ativação nem fidelidade, e todas as funções vêm liberadas. A nexaGO só fica com uma taxa sobre o que você recebe pelo app — 8% nas reservas, 5% no clubinho, com piso de R$ 1,50. Recebeu fora do app, não paga nada.',
+  },
+  {
+    q: 'Tem limite de quadras, equipe ou recursos?',
+    a: 'Não. Quadras, equipe, horários fixos, clubinho, promoções, comandas, estoque, relatórios e torneios valem para toda arena, sem plano e sem trava.',
   },
   {
     q: 'Preciso organizar torneios para participar?',
@@ -107,7 +111,7 @@ const FAQ_ITEMS: QA[] = [
  * Porta de `arenas/page.tsx` (site Next.js) — landing B2B para arenas e gestores de quadra
  * (não é uma listagem/diretório de arenas para atletas; a vitrine de arenas reais fica dentro
  * de `ArenasCarouselSection`, reaproveitada tal qual já roda na home). Todas as seções
- * "genéricas" (Steps, ArenaPlanos, ConviteArena, TestimonialsMarquee, FAQ, LeadForm) já tinham
+ * "genéricas" (Steps, ConviteArena, TestimonialsMarquee, FAQ, LeadForm) já tinham
  * sido portadas antecipando esta rota — aqui só a composição da página, hero e grid de
  * benefícios (específicos desta página) mudam.
  */
@@ -122,7 +126,7 @@ const FAQ_ITEMS: QA[] = [
     ArenasCarouselSection,
     ConviteArenaSection,
     StepsSection,
-    ArenaPlanosSection,
+    ArenaPricingSection,
     TestimonialsMarqueeSection,
     FaqSection,
     LeadFormSection,
@@ -205,7 +209,7 @@ const FAQ_ITEMS: QA[] = [
 
       <app-steps-section eyebrow="Como funciona" title="Da estrutura à quadra lotada em 3 passos" [steps]="steps" />
 
-      <app-arena-planos-section />
+      <app-arena-pricing-section />
 
       <!-- Prova social -->
       <section class="relative mx-auto max-w-6xl px-5 py-16 sm:px-6 sm:py-20">

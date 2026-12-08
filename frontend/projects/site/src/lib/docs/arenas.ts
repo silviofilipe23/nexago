@@ -6,7 +6,7 @@ export const ARENAS: DocAudience = {
   surface: 'Painel web da arena · nexago.com.br',
   tagline: 'A operação da arena, do horário à carteira',
   description:
-    'Perfil público, quadras, agenda de reservas, mensalistas, clubinho, promoções, comandas e financeiro — com uma equipe de cargos bem definidos e planos que crescem com a arena. Este guia cobre cada área do painel do gestor.',
+    'Perfil público, quadras, agenda de reservas, mensalistas, clubinho, promoções, comandas e financeiro — com uma equipe de cargos bem definidos. Todas as funções vêm liberadas, sem mensalidade: a nexaGO só cobra uma taxa sobre o que a arena recebe pelo app. Este guia cobre cada área do painel do gestor.',
   hero: { src: '/app/arenas.png', alt: 'Tela de busca de horários do nexaGO, com quadras, preços e botão de reservar' },
   groups: [
     {
@@ -65,7 +65,6 @@ export const ARENAS: DocAudience = {
             'Os horários de funcionamento definem quando os clientes conseguem reservar: escolha a duração dos blocos (30 min, 1 h ou 2 h) e ligue cada dia da semana com abertura e fechamento. A grade vale para todas as quadras de uma vez, e fora do horário de funcionamento as quadras simplesmente não aparecem disponíveis no app.',
           ],
           rules: [
-            'Limite de quadras por plano: Starter 2 · Pro 5 · Elite ilimitado.',
             'Toda quadra precisa de ao menos um esporte; sem preço configurado, não recebe reserva.',
             'Os horários exigem ao menos uma quadra cadastrada; o padrão de fábrica é todos os dias, 08h–22h, blocos de 1 h.',
           ],
@@ -133,7 +132,6 @@ export const ARENAS: DocAudience = {
             'As ocorrências futuras são geradas automaticamente e aparecem na agenda e na lista de reservas. Pausar libera as ocorrências futuras da agenda até retomar; encerrar cancela as futuras e preserva as já realizadas no histórico.',
           ],
           rules: [
-            'Limite por plano: Starter até 3 horários fixos ativos; Pro e Elite, ilimitado.',
             'A estimativa mensal usa a média de 4,33 semanas por mês.',
             'Séries encerradas saem da lista; pausadas ficam marcadas com a data da pausa.',
           ],
@@ -161,7 +159,7 @@ export const ARENAS: DocAudience = {
             },
           ],
           rules: [
-            'Clubinho é recurso dos planos Pro e Elite; a taxa da plataforma é de 5% sobre o PIX antecipado.',
+            'A taxa da plataforma no clubinho é de 5% sobre o PIX antecipado; quem paga no local não gera taxa.',
             'Alterações no clubinho valem para as próximas sessões — as já criadas mantêm preço, vagas e horário.',
             'Só sessões agendadas aceitam adicionar, remover ou cancelar.',
           ],
@@ -193,7 +191,6 @@ export const ARENAS: DocAudience = {
             'Quando os dois valem ao mesmo tempo, ninguém empilha desconto: vale sempre o maior para o cliente.',
           ],
           rules: [
-            'Criar e editar pico e promoções exige plano Pro ou Elite (excluir é sempre permitido).',
             'Reserva mínima entre 1 h e 6 h; liberação antecipada entre 1 e 48 horas.',
             'Cupom não se edita — cria, lista e desativa (desativar é irreversível).',
             'Cupom e promoção automática não acumulam — vale o maior desconto.',
@@ -215,7 +212,6 @@ export const ARENAS: DocAudience = {
             'O estoque organiza o catálogo por categoria (bebidas, alimentação, equipamentos, serviços), com emoji de identificação, preço, quantidade e o alerta de estoque mínimo. Movimentações são tipadas — compra, ajuste, perda e venda (esta só nasce de comanda) — sempre com motivo.',
           ],
           rules: [
-            'PDV e estoque são recursos dos planos Pro e Elite; com plano rebaixado, os dados ficam somente leitura (receber pagamento e estornar continuam liberados).',
             'Itens já cobertos por pagamento não podem ser estornados antes de estornar o pagamento.',
             'Comanda com consumo só fecha depois de paga; sem consumo, fecha direto.',
             'Ajustes de estoque exigem quantidade e motivo.',
@@ -229,7 +225,6 @@ export const ARENAS: DocAudience = {
           summary: 'Acompanhe os torneios e ligas que acontecem na casa — inscritos, status e arrecadação.',
           body: [
             'A área de Torneios & ligas mostra as competições sediadas na arena com status, barra de inscritos e arrecadação. É uma tela de consulta: quem cria e gerencia torneios é sempre uma conta de organizador — a arena sedia, acompanha e recebe o movimento.',
-            'Receber torneios pelo painel é um recurso dos planos Pro e Elite.',
           ],
           keywords: ['torneios', 'ligas', 'sediar', 'etapa'],
         },
@@ -268,7 +263,7 @@ export const ARENAS: DocAudience = {
       ],
     },
     {
-      title: 'Financeiro, equipe e planos',
+      title: 'Financeiro, equipe e taxas',
       features: [
         {
           id: 'financeiro-da-arena',
@@ -277,12 +272,12 @@ export const ARENAS: DocAudience = {
           summary: 'O saldo da carteira, o extrato de recebimentos e o saque PIX — exclusivo do dono da arena.',
           body: [
             'O Financeiro mostra o saldo disponível, o recebido e o sacado por período, e as movimentações com status. O saque é por PIX para a chave cadastrada (CPF, CNPJ, e-mail, celular ou aleatória): valores até R$ 500 saem automaticamente; acima disso, passam pela aprovação da plataforma.',
-            'O relatório de ocupação (planos Pro e Elite) mede o uso das quadras num período: reservas, horas reservadas, atletas únicos, taxa de no-show, recorrência e o detalhamento por quadra.',
+            'O relatório de ocupação mede o uso das quadras num período: reservas, horas reservadas, atletas únicos, taxa de no-show, recorrência e o detalhamento por quadra.',
             'Dinheiro é assunto do dono: nenhum cargo de equipe solicita saque ou troca a chave PIX — nem o Gestor, que consulta o financeiro sem alterar nada.',
           ],
           rules: [
             'Saque mínimo de R$ 20, um saque pendente por vez.',
-            'Tarifa de R$ 1,75 por saque — isenta no plano Elite.',
+            'Tarifa de R$ 1,75 por saque.',
             'Até R$ 500 o PIX sai na hora; acima, aguarda aprovação da plataforma.',
           ],
           keywords: ['financeiro', 'saldo', 'saque', 'pix', 'extrato', 'ocupação', 'relatórios'],
@@ -295,7 +290,7 @@ export const ARENAS: DocAudience = {
           body: [
             'Cada pessoa da equipe entra com um cargo que define o que vê e o que edita. O Gestor opera a arena inteira e consulta o financeiro sem poder alterá-lo; a Recepção cuida de agenda, reservas, comandas e clubinho; o Financeiro consulta números e escreve cupons e promoções; a Manutenção mexe em quadras e estoque, sem acesso a dinheiro. O menu lateral de cada um mostra só o que o cargo alcança — e a URL também é bloqueada.',
             'O convite vai por e-mail (vários de uma vez): quem já tem conta entra na hora; quem não tem recebe um link para criar a conta e aceitar — e o convite só vale para o e-mail que o recebeu. Trocar o cargo aplica na hora; remover corta o acesso imediatamente.',
-            '"Equipe" e "Planos" são áreas exclusivas do dono — nenhum cargo as enxerga, e só o dono movimenta dinheiro.',
+            '"Equipe" e o financeiro são áreas exclusivas do dono — nenhum cargo as enxerga, e só o dono movimenta dinheiro.',
           ],
           flows: [
             {
@@ -308,39 +303,40 @@ export const ARENAS: DocAudience = {
             },
           ],
           rules: [
-            'Assentos por plano: Starter sem equipe · Pro até 5 · Elite ilimitado.',
+            'Equipe sem limite de pessoas.',
             'O dono tem acesso total; saque e chave PIX são só dele.',
             'Cargo sem acesso a uma área não a vê no menu — e é redirecionado se tentar pela URL.',
           ],
           keywords: ['equipe', 'cargos', 'permissões', 'rbac', 'convite', 'gestor', 'recepção', 'financeiro', 'manutenção'],
         },
         {
-          id: 'planos-da-arena',
-          title: 'Planos e assinatura',
-          icon: 'gem',
-          summary: 'Starter, Pro e Elite — cada um libera mais operação e reduz a taxa por reserva.',
+          id: 'quanto-custa',
+          title: 'Quanto custa: sem mensalidade',
+          icon: 'percent',
+          summary: 'R$ 0 de mensalidade, sem ativação e sem fidelidade. A arena só paga uma taxa sobre o que recebe pelo app.',
           body: [
-            'O Starter (R$ 99/mês) coloca a arena online: até 2 quadras, agenda e reservas pelo app, avaliações e saque PIX, com taxa de 8% por reserva paga no app. O Pro (R$ 249/mês) é a operação completa: até 5 quadras, equipe com 5 assentos, PDV/comandas, estoque, promoções, horários de pico, clubinho, relatórios e torneios — com taxa de 6%. O Elite (R$ 499/mês) atende arenas grandes e redes: tudo ilimitado, taxa de 5% e saque PIX sem tarifa.',
-            'Sem plano ativo, a arena opera no essencial com taxa de 8% por reserva. A assinatura tem ciclo mensal ou anual (o anual dá 1 mês grátis), pagamento por PIX ou cartão, e uma taxa de ativação única de R$ 97 somada à primeira fatura. Trocar de plano é automático — a assinatura anterior é cancelada antes da nova, sem cobrança dupla.',
-            'Ao cancelar, o acesso do plano continua até o fim do período já pago; depois a arena volta ao modo sem plano. Dados de recursos pagos nunca somem — ficam somente leitura até um novo upgrade.',
+            'Toda arena usa todas as funções do painel, sem plano, sem trava e sem limite: quadras, equipe, horários fixos, clubinho, promoções, PDV, estoque, relatórios e torneios. Não há mensalidade nem taxa de ativação.',
+            'A nexaGO ganha só quando a arena recebe online pelo app: 8% sobre reservas, horários fixos, aulas e cobranças, e 5% no clubinho, com piso de R$ 1,50 por pagamento. A taxa sai do valor recebido; o atleta paga o preço anunciado.',
+            'Recebeu fora do app (dinheiro, PIX direto, cartão na maquininha)? Não paga nada para a nexaGO.',
           ],
           rules: [
-            'Pagamento atrasado tem 7 dias de carência antes de derrubar o acesso.',
-            'A tela de planos é exclusiva do dono.',
+            'Sem mensalidade, sem ativação e sem fidelidade.',
+            'Taxa de 8% sobre o recebido pelo app (5% no clubinho), piso de R$ 1,50 por pagamento.',
+            'Pagamento fora do app não gera taxa.',
+            'Tarifa de R$ 1,75 por saque PIX.',
           ],
-          keywords: ['planos', 'starter', 'pro', 'elite', 'assinatura', 'taxa', 'upgrade', 'cancelar assinatura', 'ativação'],
+          keywords: ['quanto custa', 'preço', 'mensalidade', 'grátis', 'taxa', 'comissão', 'planos', 'assinatura'],
           screen: {
             kind: 'mock',
             frame: 'browser',
-            alt: 'Comparativo de planos da arena',
+            alt: 'Resumo de quanto a arena paga para usar a nexaGO',
             screen: {
-              eyebrow: 'Planos & assinatura',
-              title: 'Starter · Pro · Elite',
+              eyebrow: 'Quanto custa',
+              title: 'Só paga quando recebe',
               blocks: [
-                { kind: 'stats', items: [{ label: 'Starter', value: 'R$ 99' }, { label: 'Pro', value: 'R$ 249' }, { label: 'Elite', value: 'R$ 499' }] },
-                { kind: 'row', title: 'Taxa por reserva', sub: '8% · 6% · 5% (sem plano: 8%)' },
-                { kind: 'row', title: 'Quadras', sub: '2 · 5 · ilimitadas' },
-                { kind: 'button', label: 'Assinar Pro' },
+                { kind: 'stats', items: [{ label: 'Mensalidade', value: 'R$ 0' }, { label: 'Reservas', value: '8%' }, { label: 'Clubinho', value: '5%' }] },
+                { kind: 'row', title: 'Funções', sub: 'Todas liberadas, sem limite' },
+                { kind: 'row', title: 'Pagamento fora do app', sub: 'Sem taxa' },
               ],
             },
           },

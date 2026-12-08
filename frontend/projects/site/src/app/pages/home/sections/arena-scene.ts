@@ -32,7 +32,7 @@ import { ArenaPhone } from './arena-phone';
 
 const PIN_VIEWPORTS = 3;
 
-/** A cena fala com quem tem arena: o desfecho leva à página das arenas (planos e contato), não ao download. */
+/** A cena fala com quem tem arena: o desfecho leva à página das arenas (quanto custa e contato), não ao download. */
 const ARENA_PAGE = '/arenas';
 
 /**

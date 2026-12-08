@@ -20,6 +20,7 @@ import '../domain/raffle.dart';
 import '../domain/raffle_entry.dart';
 import '../domain/raffle_labels.dart';
 import '../domain/raffle_logic.dart';
+import 'widgets/raffle_everyone_view.dart';
 import 'widgets/raffle_participating_view.dart';
 import 'widgets/raffle_prize_gallery.dart';
 import 'widgets/raffle_requirements_section.dart';
@@ -27,7 +28,8 @@ import 'widgets/raffle_result_view.dart';
 
 /// `/sorteios/:raffleId`: requisitos e "Participar" (A1), participando (A2),
 /// resultado (A3), encerrado e cancelado — tudo derivado do doc público, da
-/// entrada do atleta e da checagem do servidor.
+/// entrada do atleta e da checagem do servidor. No modo "todo mundo" não há
+/// inscrição: a tela diz se o atleta está concorrendo.
 class RaffleDetailPage extends ConsumerStatefulWidget {
   const RaffleDetailPage({super.key, required this.raffleId, this.refCode});
 
@@ -102,6 +104,9 @@ class _RaffleDetailPageState extends ConsumerState<RaffleDetailPage> {
         context.go('${AppRoutes.discover}?tab=torneios');
       case RaffleRequirementAction.bookCourt:
         context.go('${AppRoutes.discover}?tab=reservar');
+      case RaffleRequirementAction.enableNotifications:
+        await context.pushNamed(AppRouteNames.athleteNotificationSettings);
+        if (mounted) ref.invalidate(raffleEligibilityProvider(_id));
       case RaffleRequirementAction.none:
         return;
     }
@@ -278,29 +283,52 @@ class _RaffleDetailPageState extends ConsumerState<RaffleDetailPage> {
         );
       case RaffleViewState.open:
         return _requirements(raffle);
+      case RaffleViewState.everyone:
+        return _everyone(raffle);
     }
+  }
+
+  /// Falha da checagem com o "Tentar de novo" (vazio sem erro).
+  List<Widget> _eligibilityError(AsyncValue<RaffleEligibility?> value) {
+    final error = value.error;
+    if (error == null || value.isLoading) return const [];
+    return [
+      PrizeNotice(
+        icon: Icons.error_outline_rounded,
+        text: friendlyErrorMessage(
+          error,
+          action: 'Não foi possível conferir seus requisitos',
+        ),
+      ),
+      TextButton(
+        onPressed: () => ref.invalidate(raffleEligibilityProvider(_id)),
+        child: const Text('Tentar de novo'),
+      ),
+      const SizedBox(height: 8),
+    ];
+  }
+
+  Widget _everyone(Raffle raffle) {
+    final eligibilityAsync = ref.watch(raffleEligibilityProvider(_id));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ..._eligibilityError(eligibilityAsync),
+        RaffleEveryoneView(
+          raffle: raffle,
+          eligibility: eligibilityAsync.valueOrNull,
+          onAction: _runAction,
+        ),
+      ],
+    );
   }
 
   Widget _requirements(Raffle raffle) {
     final eligibilityAsync = ref.watch(raffleEligibilityProvider(_id));
-    final error = eligibilityAsync.error;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (error != null && !eligibilityAsync.isLoading) ...[
-          PrizeNotice(
-            icon: Icons.error_outline_rounded,
-            text: friendlyErrorMessage(
-              error,
-              action: 'Não foi possível conferir seus requisitos',
-            ),
-          ),
-          TextButton(
-            onPressed: () => ref.invalidate(raffleEligibilityProvider(_id)),
-            child: const Text('Tentar de novo'),
-          ),
-          const SizedBox(height: 8),
-        ],
+        ..._eligibilityError(eligibilityAsync),
         RaffleRequirementsSection(
           raffle: raffle,
           eligibility: eligibilityAsync.valueOrNull,
@@ -377,9 +405,14 @@ class _Intro extends StatelessWidget {
     final colors = context.themeColors;
     final cover = raffleCoverImage(raffle);
     final closesAt = raffle.closesAt;
-    final countdown = state == RaffleViewState.open && closesAt != null
-        ? raffleCountdownLabel(closesAt, now)
-        : null;
+    final countdown = closesAt == null
+        ? null
+        : switch (state) {
+            RaffleViewState.open => _signupCountdown(closesAt),
+            RaffleViewState.everyone => _everyoneCountdown(closesAt),
+            _ => null,
+          };
+    final participation = raffleParticipationLabel(raffle);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -395,12 +428,20 @@ class _Intro extends StatelessWidget {
             color: colors.onSurface,
           ),
         ),
-        if (countdown != null && closesAt != null) ...[
+        if (countdown != null) ...[
           const SizedBox(height: 4),
           Text(
-            '$countdown · inscrições até ${raffleDateTimeLabel(closesAt)}',
+            countdown,
             key: const Key('raffle-countdown'),
             style: AppTypography.bodyS.copyWith(color: colors.brandText),
+          ),
+        ],
+        if (participation != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            participation,
+            key: const Key('raffle-participation'),
+            style: AppTypography.bodyS.copyWith(color: colors.onSurfaceMuted),
           ),
         ],
         if (raffle.description.isNotEmpty) ...[
@@ -417,5 +458,20 @@ class _Intro extends StatelessWidget {
         RafflePrizeGallery(prizes: raffle.prizes),
       ],
     );
+  }
+
+  String? _signupCountdown(DateTime closesAt) {
+    final countdown = raffleCountdownLabel(closesAt, now);
+    if (countdown == null) return null;
+    return '$countdown · inscrições até ${raffleDateTimeLabel(closesAt)}';
+  }
+
+  /// Sem inscrição: o prazo é só quando o sorteio fecha; vale o resultado.
+  String? _everyoneCountdown(DateTime closesAt) {
+    final countdown = raffleCountdownLabel(closesAt, now);
+    if (countdown == null) return null;
+    final drawAt = raffle.drawAt;
+    if (drawAt == null) return countdown;
+    return '$countdown · resultado ${raffleDateTimeLabel(drawAt)}';
   }
 }

@@ -54,14 +54,16 @@
             </div>
           } @else if (state() === 'awaiting_draw') {
             <div>
-              <dt>Inscrições</dt>
-              <dd>Encerradas</dd>
+              <dt>{{ everyone() ? 'Prazo' : 'Inscrições' }}</dt>
+              <dd>{{ everyone() ? 'Encerrado' : 'Encerradas' }}</dd>
             </div>
           }
-          <div>
-            <dt>Participando</dt>
-            <dd>{{ entrants() }}</dd>
-          </div>
+          @if (entrants(); as stat) {
+            <div>
+              <dt>{{ stat.label }}</dt>
+              <dd>{{ stat.value }}</dd>
+            </div>
+          }
           @if (drawAtLabel(); as drawAt) {
             @if (state() === 'open' || state() === 'awaiting_draw') {
               <div>
@@ -91,7 +93,9 @@
             <span class="rd-win-kicker">Resultado</span>
             <h2>Você ganhou!</h2>
             <p class="rd-win-prize">{{ win.prize?.name ?? 'Prêmio' }}</p>
-            <p class="rd-win-number">Número da sorte {{ lucky(win.winner.luckyNumber) }}</p>
+            @if (lucky(win.winner.luckyNumber); as number) {
+              <p class="rd-win-number">Número da sorte {{ number }}</p>
+            }
             <p class="rf-fine">
               @if (win.winner.status === 'delivered') {
                 Prêmio entregue. Aproveite!
@@ -121,24 +125,28 @@
         <app-raffle-prizes [prizes]="r.prizes" />
       </section>
 
-      @if (r.requirements.length > 0 || state() === 'open') {
+      @if (rows().length > 0 || state() === 'open') {
         <section class="rf-card" aria-labelledby="rd-req-title">
           <h2 id="rd-req-title" class="rf-section-title">
-            {{ canJoin() ? 'Requisitos para participar' : 'Para participar' }}
+            {{ everyone() ? 'Quem concorre' : canJoin() ? 'Requisitos para participar' : 'Para participar' }}
           </h2>
 
-          @if (r.requirements.length === 0) {
+          @if (everyone()) {
+            <p class="rd-explainer">{{ everyoneExplainer }}</p>
+          }
+
+          @if (rows().length === 0) {
             <p class="rf-fine">Sem requisitos: basta ter conta no nexaGO.</p>
           } @else {
             <ul class="rd-reqs">
-              @for (row of rows(); track row.requirement.id) {
+              @for (row of rows(); track row.id) {
                 <li class="rd-req">
                   @if (canJoin() && row.declared) {
                     <label class="rd-check">
                       <input
                         type="checkbox"
-                        [checked]="isConfirmed(row.requirement.id)"
-                        (change)="toggleConfirmed(row.requirement.id, $any($event.target).checked)"
+                        [checked]="isConfirmed(row.id)"
+                        (change)="toggleConfirmed(row.id, $any($event.target).checked)"
                       />
                       <span class="rd-req-text">
                         <span class="rd-req-title">{{ row.title }}</span>
@@ -178,7 +186,9 @@
                   }
                   @if (row.link; as link) {
                     <a class="rf-btn rf-btn--small rd-req-cta" [href]="link.href" target="_blank" rel="noopener">{{ link.label }}</a>
-                  } @else if (row.action && canJoin()) {
+                  } @else if (row.action === 'app' && showRowActions()) {
+                    <a class="rf-btn rf-btn--small rd-req-cta" [href]="appDownloadUrl" target="_blank" rel="noopener">{{ actions.app.label }}</a>
+                  } @else if (row.action && showRowActions()) {
                     <a class="rf-btn rf-btn--small rd-req-cta" [routerLink]="actions[row.action].link">{{ actions[row.action].label }}</a>
                   }
                 </li>
@@ -186,7 +196,51 @@
             </ul>
           }
 
-          @if (state() === 'open') {
+          @if (everyone()) {
+            @if (preDraw()) {
+              @if (guest()) {
+                <div class="rd-actions">
+                  <a class="rf-btn rf-btn--primary rf-btn--block" routerLink="/entrar" [queryParams]="loginQuery()">
+                    Entrar para ver se você está concorrendo
+                  </a>
+                  <a class="rf-btn rf-btn--block" [href]="appDownloadUrl" target="_blank" rel="noopener">Baixar o app</a>
+                </div>
+                @if (drawAtLabel(); as drawAt) {
+                  <p class="rf-fine">Resultado em {{ drawAt }}.</p>
+                }
+              } @else if (eligibilityLoading()) {
+                <div class="rd-inline" role="status" aria-live="polite">
+                  <span class="rf-spinner" aria-hidden="true"></span>
+                  <span>Conferindo se você está concorrendo…</span>
+                </div>
+              } @else if (eligibilityError(); as error) {
+                <div class="rd-inline rd-inline--error" role="alert">
+                  <span>{{ error }}</span>
+                  <button type="button" class="rf-btn rf-btn--small" (click)="retryEligibility()">Tentar de novo</button>
+                </div>
+              } @else if (everyoneState(); as status) {
+                @if (status.participating) {
+                  <div class="rd-status rd-status--ok" role="status">
+                    <strong>Você está concorrendo</strong>
+                    <span class="rf-fine">
+                      @if (drawAtLabel(); as drawAt) {
+                        Resultado em {{ drawAt }}. Avisamos por notificação.
+                      } @else {
+                        Avisamos por notificação quando sair o resultado.
+                      }
+                    </span>
+                  </div>
+                } @else {
+                  <div class="rd-status rd-status--no" role="status">
+                    <strong>{{ status.missingText }}</strong>
+                    @if (status.profileIncomplete) {
+                      <a class="rf-btn rf-btn--small" routerLink="/perfil">{{ actions.profile.label }}</a>
+                    }
+                  </div>
+                }
+              }
+            }
+          } @else if (state() === 'open') {
             @if (guest()) {
               @if (r.referral.enabled) {
                 <p class="rf-fine">Veio pelo link de um amigo? Ao entrar, ele ganha chance extra no sorteio.</p>

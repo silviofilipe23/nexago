@@ -167,4 +167,40 @@ String raffleJoinRejectionMessage(RaffleJoinRejection reason) =>
         'Confirme todos os requisitos para entrar.',
       RaffleJoinRejection.missingInstagram =>
         'Informe seu @ do Instagram para a equipe conferir.',
+      RaffleJoinRejection.noSignupNeeded =>
+        'Este sorteio vale para todos os atletas: não precisa se inscrever.',
     };
+
+// ── Modo "todo mundo" ──────────────────────────────────────────────────────
+
+/// Etiqueta da modalidade na lista.
+String raffleEntryModeLabel(RaffleEntryMode mode) => switch (mode) {
+  RaffleEntryMode.everyone => 'Todo mundo',
+  RaffleEntryMode.signup => 'Inscrição',
+};
+
+/// Rótulo do item `app_installed` da checagem (igual ao do portal).
+const String raffleAppInstalledLabel = 'Ter o app nexaGO instalado';
+
+/// Dica quando o servidor não acha o app: o token só é gravado com a
+/// permissão de notificação concedida e o push ligado nas preferências (o
+/// app apaga o token quando a permissão é negada).
+const String raffleAppInstalledHint =
+    'O nexaGO só registra este celular com as notificações permitidas. '
+    'Permita as notificações do app (e deixe o push ligado) e abra o app de '
+    'novo com sua conta.';
+
+const String raffleEveryoneExplanation =
+    'Este sorteio vale para todos os atletas ativos com o app instalado — '
+    'não precisa se inscrever.';
+
+/// Antes do sorteio: "Vale para todos"; depois: "Concorreram 312 atletas".
+/// `null` no modo com inscrição (a tela segue como sempre).
+String? raffleParticipationLabel(Raffle raffle) {
+  if (!raffle.isEveryone) return null;
+  final count = raffle.drawEntrantCount;
+  if (raffle.status != RaffleStatus.drawn || count == null) {
+    return 'Vale para todos';
+  }
+  return count == 1 ? 'Concorreu 1 atleta' : 'Concorreram $count atletas';
+}

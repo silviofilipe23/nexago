@@ -17,7 +17,9 @@ import {deliverNotificationToUser} from "./notification-delivery";
 import {isObj} from "./prize-draw-input";
 import {resolveProfilePhotoUrl} from "./profile-completion-shared";
 import {runWeightedDraw, resolveWinner, type DrawCandidate} from "./raffle-draw";
-import {evaluateAll, loadAthleteFacts, unmetAutomatic} from "./raffle-eligibility";
+import {evaluateAll, loadAthleteFacts, unmetAutomatic, type RequirementCheck} from "./raffle-eligibility";
+import {hasAppInstalled, loadEveryoneCandidates} from "./raffle-everyone";
+import {isProfileComplete} from "./athlete-base-model";
 import {
   parseCancelReason,
   parseJoinInput,
@@ -28,6 +30,8 @@ import {
 import {appendRaffleLog, entriesDigest, type RaffleLogDraft} from "./raffle-log";
 import {applyRaffleEdit, canDraw, joinGate, newRaffleDoc} from "./raffle-logic";
 import {
+  APP_INSTALLED_CHECK_ID,
+  entryModeOf,
   INSTAGRAM_REQUIREMENT_KINDS,
   isAutoRequirement,
   publicNameOf,
@@ -158,7 +162,9 @@ async function notifyWinners(doc: RaffleDoc, winners: readonly RaffleWinner[]): 
         await deliverNotificationToUser({
           userId: w.uid,
           title: "Você ganhou o sorteio nexaGO!",
-          body: `Seu número ${String(w.luckyNumber).padStart(4, "0")} levou ${prize}. ` +
+          body: (w.luckyNumber == null ?
+            `Você foi sorteado e levou ${prize}. ` :
+            `Seu número ${String(w.luckyNumber).padStart(4, "0")} levou ${prize}. `) +
             "A equipe vai chamar você no WhatsApp para combinar a entrega.",
           type: RAFFLE_WON_PUSH_TYPE,
           data: raffleLinks(doc.id),
@@ -261,16 +267,15 @@ export const drawRaffle = onCall({...OPTS, timeoutSeconds: 300, memory: "512MiB"
       "Este sorteio não pode ser sorteado.");
   }
 
-  const entriesSnap = await ref.collection("entries").get();
-  const entries = entriesSnap.docs.map((d) => d.data() as RaffleEntry);
-  if (entries.length === 0) throw precondition("Ninguém entrou neste sorteio.");
-  const candidates: DrawCandidate[] = entries.map((e) => ({
-    uid: e.uid,
-    publicName: e.publicName,
-    photoUrl: e.photoUrl,
-    luckyNumber: e.luckyNumber,
-    tickets: Math.max(1, e.tickets),
-  }));
+  const everyone = entryModeOf(doc) === "everyone";
+  const candidates = everyone ?
+    await loadEveryoneCandidates(doc.requirements) :
+    await signupCandidates(ref);
+  if (candidates.length === 0) {
+    throw precondition(everyone ?
+      "Nenhum atleta ativo com o app instalado cumpre os requisitos." :
+      "Ninguém entrou neste sorteio.");
+  }
   const hasAuto = doc.requirements.some((r) => isAutoRequirement(r.kind));
   const outcome = await runWeightedDraw({
     candidates,
@@ -288,7 +293,7 @@ export const drawRaffle = onCall({...OPTS, timeoutSeconds: 300, memory: "512MiB"
   const final = await db.runTransaction(async (tx) => {
     const current = await readRaffle(ref, tx);
     if (!canDraw(current, Date.now())) throw precondition("O sorteio mudou enquanto era feito. Recarregue.");
-    if (current.entrantCount !== doc.entrantCount) {
+    if (!everyone && current.entrantCount !== doc.entrantCount) {
       throw new HttpsError("aborted", "Entrou gente nova durante o sorteio. Tente de novo.");
     }
     const drafts: RaffleLogDraft[] = [];
@@ -320,6 +325,20 @@ export const drawRaffle = onCall({...OPTS, timeoutSeconds: 300, memory: "512MiB"
     skipped: outcome.skipped.length,
   };
 });
+
+async function signupCandidates(ref: DocumentReference): Promise<DrawCandidate[]> {
+  const entriesSnap = await ref.collection("entries").get();
+  return entriesSnap.docs.map((d) => {
+    const e = d.data() as RaffleEntry;
+    return {
+      uid: e.uid,
+      publicName: e.publicName,
+      photoUrl: e.photoUrl,
+      luckyNumber: e.luckyNumber,
+      tickets: Math.max(1, e.tickets),
+    };
+  });
+}
 
 export const resolveRaffleWinner = onCall(OPTS, async (request) => {
   await assertRaffleAdmin(request);
@@ -368,14 +387,26 @@ export const getRaffleEligibility = onCall(OPTS, async (request) => {
   const db = getFirestore();
   const doc = await readRaffle(raffleRef(db, raffleId));
   if (doc.status === "draft") throw new HttpsError("not-found", "Sorteio não encontrado.");
+  const entryMode = entryModeOf(doc);
+  if (entryMode === "everyone") {
+    const [{facts, checks}, hasApp] = await Promise.all([checksFor(db, doc, uid), hasAppInstalled(uid)]);
+    const appCheck: RequirementCheck = {requirementId: APP_INSTALLED_CHECK_ID, met: hasApp, progress: null};
+    const all = [...checks, appCheck];
+    const eligible = unmetAutomatic(all).length === 0;
+    // Concorre quem cumpre tudo E está na base ativa (cadastro concluído) — a mesma régua do sorteio.
+    return {entryMode, checks: all, eligible, participating: eligible && isProfileComplete(facts.user ?? undefined), entry: null};
+  }
   const [{checks}, entrySnap] = await Promise.all([
     checksFor(db, doc, uid),
     entryRef(db, raffleId, uid).get(),
   ]);
+  const entry = entrySnap.exists ? (entrySnap.data() as RaffleEntry) : null;
   return {
+    entryMode,
     checks,
     eligible: unmetAutomatic(checks).length === 0,
-    entry: entryForClient(entrySnap.exists ? (entrySnap.data() as RaffleEntry) : null),
+    participating: entry != null,
+    entry: entryForClient(entry),
   };
 });
 
@@ -407,8 +438,10 @@ export const joinRaffle = onCall(OPTS, async (request) => {
 
   const gate = joinGate(doc, Date.now());
   if (!gate.ok) {
-    throw precondition(gate.reason === "closed" ? "As inscrições deste sorteio já encerraram." :
-      "Este sorteio não está aberto.", {reason: gate.reason});
+    const message = gate.reason === "closed" ? "As inscrições deste sorteio já encerraram." :
+      gate.reason === "no_signup_needed" ? "Este sorteio vale para todos os atletas: não precisa se inscrever." :
+        "Este sorteio não está aberto.";
+    throw precondition(message, {reason: gate.reason});
   }
 
   const {facts, checks} = await checksFor(db, doc, uid);

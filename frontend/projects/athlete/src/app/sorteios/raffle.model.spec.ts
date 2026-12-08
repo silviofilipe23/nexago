@@ -79,4 +79,46 @@ describe('raffle.model', () => {
     });
     expect(() => joinResultFrom({ entry: null })).toThrow();
   });
+
+  it('sem entryMode o sorteio é de inscrição (signup)', () => {
+    const base = { title: 'Oi', status: 'open', closesAt: ts(1) };
+    expect(raffleFromDoc('x', base)!.entryMode).toBe('signup');
+    expect(raffleFromDoc('x', { ...base, entryMode: 'qualquer' })!.entryMode).toBe('signup');
+    expect(raffleFromDoc('x', { ...base, entryMode: 'everyone' })!.entryMode).toBe('everyone');
+  });
+
+  it('everyone: ganhador e suplente sem número da sorte ficam com luckyNumber null', () => {
+    const raffle = raffleFromDoc('x', {
+      title: 'Oi',
+      status: 'drawn',
+      entryMode: 'everyone',
+      closesAt: ts(1),
+      winners: [{ slot: 0, prizeId: 'p1', uid: 'u1', publicName: 'Ana B.', luckyNumber: null }],
+      alternatesList: [{ uid: 'u2', publicName: 'Bia C.', luckyNumber: null }],
+      drawProof: { entriesDigest: 'abc', entrantCount: 812, ticketCount: 812 },
+    })!;
+    expect(raffle.winners[0]!.luckyNumber).toBeNull();
+    expect(raffle.alternatesList[0]!.luckyNumber).toBeNull();
+    expect(raffle.entrantCount).toBe(0);
+    expect(raffle.drawProof?.entrantCount).toBe(812);
+  });
+
+  it('eligibilityFrom lê entryMode e participating (e cai no padrão do servidor antigo)', () => {
+    const everyone = eligibilityFrom({
+      entryMode: 'everyone',
+      checks: [{ requirementId: 'app_installed', met: false, progress: null }],
+      eligible: false,
+      participating: false,
+      entry: null,
+    });
+    expect(everyone.entryMode).toBe('everyone');
+    expect(everyone.participating).toBeFalse();
+    expect(everyone.checks[0]!.requirementId).toBe('app_installed');
+
+    const entry = { uid: 'u1', refCode: 'MARI77', luckyNumber: 427, tickets: 1 };
+    const legacy = eligibilityFrom({ checks: [], eligible: true, entry });
+    expect(legacy.entryMode).toBe('signup');
+    expect(legacy.participating).toBeTrue();
+    expect(eligibilityFrom({ checks: [], eligible: true, entry: null }).participating).toBeFalse();
+  });
 });

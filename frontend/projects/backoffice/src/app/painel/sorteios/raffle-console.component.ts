@@ -8,16 +8,30 @@ import { PageHeaderComponent } from '../ui/page-header.component';
 import { PanelCardComponent } from '../ui/panel-card.component';
 import { PanelShellComponent } from '../ui/panel-shell.component';
 import {
+  ENTRY_MODE_LABELS,
+  EVERYONE_NOTICE,
   RAFFLE_LIMITS,
+  chancesCell,
   formatDateTime,
+  participantsCell,
   publicLink,
   shortHash,
   totalWinners,
+  type EntryMode,
   type Raffle,
+  type RaffleContact,
   type RaffleEntry,
   type RaffleWinner,
 } from './data/raffle';
-import { drawBlockReason, logLine, logNames, logTime, skippedCount } from './data/raffle-console';
+import {
+  drawBlockReason,
+  drawDescription,
+  everyoneEntrantsLine,
+  logLine,
+  logNames,
+  logTime,
+  skippedCount,
+} from './data/raffle-console';
 import { raffleErrorMessage } from './data/raffle-error';
 import { RafflesRepository } from './data/raffles.repository';
 import { RaffleStatusPillComponent } from './ui/raffle-badges.component';
@@ -29,7 +43,10 @@ type Dialog = { kind: 'draw' } | { kind: 'deliver'; winner: RaffleWinner } | { k
 
 const NOTICE_MS = 5000;
 
-/** Console do sorteio: números ao vivo, participantes, sortear, entregar/desclassificar e registro. */
+/**
+ * Console do sorteio: números ao vivo, participantes, sortear, entregar/desclassificar e registro.
+ * No `everyone` não há entradas: no lugar da tabela, quem concorre e, depois do sorteio, quantos.
+ */
 @Component({
   selector: 'bo-raffle-console',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -95,10 +112,18 @@ const NOTICE_MS = 5000;
               }
 
               <div class="stats">
-                <div class="stat"><span class="k">Participantes</span><span class="v">{{ count(r.entrantCount) }}</span></div>
-                <div class="stat"><span class="k">Chances</span><span class="v">{{ count(r.ticketCount) }}</span></div>
+                <div class="stat">
+                  <span class="k">Participantes</span><span class="v">{{ participants(r) }}</span>
+                  <span class="s">{{ modeLabel(r.entryMode) }}</span>
+                </div>
+                <div class="stat">
+                  <span class="k">Chances</span><span class="v">{{ chances(r) }}</span>
+                  @if (everyone()) {
+                    <span class="s">1 por atleta</span>
+                  }
+                </div>
                 <div class="stat"><span class="k">Ganhadores</span><span class="v">{{ winnersTotal() }}</span><span class="s">+ {{ r.alternates }} suplentes</span></div>
-                <div class="stat"><span class="k">Inscrições até</span><span class="v small">{{ date(r.closesAtMs) }}</span></div>
+                <div class="stat"><span class="k">{{ everyone() ? 'Encerra em' : 'Inscrições até' }}</span><span class="v small">{{ date(r.closesAtMs) }}</span></div>
                 @if (r.status === 'drawn') {
                   <div class="stat"><span class="k">Pulados no sorteio</span><span class="v">{{ skipped() }}</span><span class="s">perderam um requisito</span></div>
                 }
@@ -117,19 +142,35 @@ const NOTICE_MS = 5000;
                       />
                     </bo-panel-card>
                   }
-                  <bo-panel-card pad="sm" kicker="Por número da sorte" title="Participantes">
-                    <button card-actions type="button" class="bo-mini-btn" [disabled]="entriesLoading()" (click)="reloadEntries()">Atualizar</button>
-                    @if (entriesError(); as text) {
-                      <div class="bo-alert" role="alert"><bo-icon name="alert" [size]="16" /><span>{{ text }}</span></div>
-                    }
-                    <bo-raffle-entries-table
-                      [entries]="entries()"
-                      [total]="r.entrantCount"
-                      [hasMore]="cursor() !== null"
-                      [loading]="entriesLoading()"
-                      (loadMore)="loadEntries()"
-                    />
-                  </bo-panel-card>
+                  @if (everyone()) {
+                    <bo-panel-card kicker="Todo mundo" title="Quem concorre">
+                      <div class="everyone">
+                        <p>{{ everyoneNotice }}</p>
+                        @if (r.requirements.length === 0) {
+                          <p class="muted">Sem requisitos extras: vale a base ativa inteira com o app instalado.</p>
+                        }
+                        @if (entrantsLine(); as line) {
+                          <p class="total">{{ line }}</p>
+                        } @else {
+                          <p class="muted">A lista sai na hora do sorteio, com a base do momento.</p>
+                        }
+                      </div>
+                    </bo-panel-card>
+                  } @else {
+                    <bo-panel-card pad="sm" kicker="Por número da sorte" title="Participantes">
+                      <button card-actions type="button" class="bo-mini-btn" [disabled]="entriesLoading()" (click)="reloadEntries()">Atualizar</button>
+                      @if (entriesError(); as text) {
+                        <div class="bo-alert" role="alert"><bo-icon name="alert" [size]="16" /><span>{{ text }}</span></div>
+                      }
+                      <bo-raffle-entries-table
+                        [entries]="entries()"
+                        [total]="r.entrantCount"
+                        [hasMore]="cursor() !== null"
+                        [loading]="entriesLoading()"
+                        (loadMore)="loadEntries()"
+                      />
+                    </bo-panel-card>
+                  }
                 </div>
 
                 <div class="side">
@@ -225,6 +266,10 @@ const NOTICE_MS = 5000;
     .proof { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; margin-bottom: 8px; border-radius: var(--nx-r-2); background: var(--nx-surface-1); font-size: 12px; }
     .hash { font-family: var(--nx-font-mono); font-size: 11px; color: var(--nx-text-mute); }
     .muted { margin: 8px 0 0; font-size: 11.5px; color: var(--nx-text-dim); }
+    .everyone { display: flex; flex-direction: column; gap: 6px; }
+    .everyone p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--nx-text-mute); }
+    .everyone .muted { font-size: 11.5px; color: var(--nx-text-dim); }
+    .everyone .total { font-family: var(--nx-font-display); font-weight: 700; font-size: 16px; color: var(--nx-text); }
     .bo-input.area { height: auto; min-height: 76px; padding: 10px 13px; resize: vertical; line-height: 1.45; font-family: var(--nx-font-ui); }
     .skeleton { height: 420px; border-radius: var(--nx-r-4); background: var(--nx-surface-1); opacity: 0.5; }
     .empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 60px 0; color: var(--nx-text-dim); text-align: center; }
@@ -243,7 +288,7 @@ export class RaffleConsoleComponent {
   protected readonly cursor = signal<QueryDocumentSnapshot<DocumentData> | null>(null);
   protected readonly entriesLoading = signal(false);
   protected readonly entriesError = signal('');
-  protected readonly contacts = signal<ReadonlyMap<string, RaffleEntry>>(new Map());
+  protected readonly contacts = signal<ReadonlyMap<string, RaffleContact>>(new Map());
   protected readonly busy = signal(false);
   protected readonly dialog = signal<Dialog>(null);
   protected readonly dialogError = signal<string | null>(null);
@@ -252,7 +297,15 @@ export class RaffleConsoleComponent {
   /** Relógio de minuto: o botão de sortear libera sozinho quando o prazo vence. */
   private readonly now = signal(Date.now());
   private noticeTimer: ReturnType<typeof setTimeout> | null = null;
+  /** A tabela de participantes só carrega no `signup`, quando o doc chega. */
+  private entriesStarted = false;
 
+  protected readonly everyoneNotice = EVERYONE_NOTICE;
+  protected readonly everyone = computed(() => this.raffle()?.entryMode === 'everyone');
+  protected readonly entrantsLine = computed(() => {
+    const r = this.raffle();
+    return r ? everyoneEntrantsLine(r) : null;
+  });
   protected readonly winnersTotal = computed(() => totalWinners(this.raffle()?.prizes ?? []));
   protected readonly skipped = computed(() => skippedCount(this.raffle()?.log ?? []));
   protected readonly names = computed(() => logNames(this.raffle() ?? { prizes: [], winners: [], alternatesList: [] }));
@@ -262,19 +315,19 @@ export class RaffleConsoleComponent {
   });
   protected readonly drawDescription = computed(() => {
     const r = this.raffle();
-    if (!r) return '';
-    const closing = r.status === 'open' ? 'As inscrições são encerradas e ' : '';
-    return `${closing}${this.winnersTotal()} ganhador(es) e ${r.alternates} suplente(s) saem agora, ponderados pelas chances, entre ${this.count(r.entrantCount)} participantes. Os ganhadores recebem push. Não dá para refazer.`;
+    return r ? drawDescription(r) : '';
   });
   protected readonly dialogWinnerName = computed(() => {
     const d = this.dialog();
     if (!d || d.kind === 'draw') return '';
     return this.contacts().get(d.winner.uid)?.displayName ?? d.winner.publicName;
   });
-  /** uids de ganhadores e suplentes: muda só quando o sorteio muda de resultado. */
-  private readonly resultUids = computed(() => {
+  /** Modalidade + uids de ganhadores e suplentes: muda só quando o sorteio muda de resultado. */
+  private readonly resultKey = computed(() => {
     const r = this.raffle();
-    return r ? [...r.winners.map((w) => w.uid), ...r.alternatesList.map((a) => a.uid)].sort().join(',') : '';
+    if (!r || (r.winners.length === 0 && r.alternatesList.length === 0)) return '';
+    const uids = [...r.winners.map((w) => w.uid), ...r.alternatesList.map((a) => a.uid)].sort().join(',');
+    return `${r.entryMode}|${uids}`;
   });
 
   constructor() {
@@ -284,6 +337,10 @@ export class RaffleConsoleComponent {
       (raffle) => {
         this.raffle.set(raffle);
         this.state.set(raffle ? 'ok' : 'missing');
+        if (raffle?.entryMode === 'signup' && !this.entriesStarted) {
+          this.entriesStarted = true;
+          void this.loadEntries();
+        }
       },
       (error) => {
         this.loadError.set(`Não foi possível carregar o sorteio. ${raffleErrorMessage(error)}`);
@@ -296,17 +353,18 @@ export class RaffleConsoleComponent {
       clearInterval(clock);
       if (this.noticeTimer !== null) clearTimeout(this.noticeTimer);
     });
-    // Contato (nome completo, Instagram) de quem ganhou, para a entrega.
+    // Contato (nome completo, Instagram, telefone) de quem ganhou, para a entrega.
     effect(() => {
-      const uids = this.resultUids();
-      if (uids) void this.loadContacts(uids.split(','));
+      const key = this.resultKey();
+      if (!key) return;
+      const [mode, uids] = key.split('|') as [EntryMode, string];
+      void this.loadContacts(mode, uids.split(','));
     });
-    void this.loadEntries();
   }
 
-  private async loadContacts(uids: string[]): Promise<void> {
+  private async loadContacts(mode: EntryMode, uids: string[]): Promise<void> {
     try {
-      this.contacts.set(await this.repository.entriesOf(this.raffleId, uids));
+      this.contacts.set(await this.repository.contactsOf(this.raffleId, mode, uids));
     } catch {
       // Sem contato a tela segue com o nome público.
     }
@@ -404,6 +462,18 @@ export class RaffleConsoleComponent {
 
   protected short(hash: string): string {
     return shortHash(hash);
+  }
+
+  protected participants(r: Raffle): string {
+    return participantsCell(r);
+  }
+
+  protected chances(r: Raffle): string {
+    return chancesCell(r);
+  }
+
+  protected modeLabel(mode: EntryMode): string {
+    return ENTRY_MODE_LABELS[mode];
   }
 
   protected count(n: number): string {

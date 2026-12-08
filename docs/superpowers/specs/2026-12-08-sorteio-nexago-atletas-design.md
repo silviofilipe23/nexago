@@ -41,6 +41,34 @@ Decisões fechadas:
 - Fora desta entrega: aviso em massa para a base, agendamento automático do sorteio,
   verificação automática do Instagram.
 
+## Modalidade de participação (`entryMode`, 08/12/2026)
+
+- `signup` (padrão; sorteio sem o campo também é `signup`): o atleta se inscreve (`joinRaffle`),
+  como descrito no resto deste contrato.
+- `everyone`: vale para todos, sem inscrição. Concorre a base que o backoffice conta como
+  **ativa** (`athlete-base-model.ts`: conta de atleta, cadastro válido, já entrou, não
+  desativada, não robô, não marcada inativa) **com o app instalado**, 1 chance cada.
+  - "App instalado" = ao menos um doc em `users/{uid}/tokens` (o app grava o token FCM a cada
+    boot e apaga ao sair da conta; o envio de push apaga token inválido; os portais web não
+    escrevem ali). É requisito implícito: não se configura e vale sempre nessa modalidade.
+    **Na prática é "app instalado com notificações permitidas"**: o app só grava o token com a
+    permissão de notificação do aparelho concedida (e apaga quando ela é negada); com só o push
+    desligado nas preferências do app, ele não grava token novo mas mantém o existente. O app
+    orienta o atleta a permitir as notificações quando o check volta falso.
+  - Requisitos de perfil/conta (`profile_complete`, `phone_verified`, `sport`, `location`,
+    `account_before`) filtram a lista antes do sorteio; `min_tournaments`/`min_bookings` são
+    conferidos só em quem for sorteado (pulado = `skipped` no registro).
+  - Requisitos declarados não são aceitos (`upsertRaffle` recusa) e a indicação fica desligada.
+  - Não há entradas nem número da sorte: `luckyNumber` de ganhadores/suplentes é `null`;
+    `entrantCount`/`ticketCount` ficam 0; o total de concorrentes sai em `drawProof.entrantCount`.
+  - `joinRaffle` recusa com `details.reason = 'no_signup_needed'`.
+  - A modalidade só muda enquanto o sorteio é rascunho.
+
+`getRaffleEligibility` devolve também `entryMode` e `participating: boolean`
+(`signup`: tem entrada; `everyone`: cumpre tudo e tem cadastro concluído). Em `everyone`,
+`checks` ganha um item extra `{requirementId: 'app_installed', met, progress: null}`, com o
+rótulo "Ter o app nexaGO instalado" (CTA: baixar o app); `entry` é sempre `null`.
+
 ## Firestore
 
 Base: `artifacts/{projectId}/public/data/`.
@@ -55,6 +83,7 @@ title: string                       // 3..80
 description: string                 // 0..1000
 coverUrl: string | null
 status: 'draft' | 'open' | 'closed' | 'drawn' | 'cancelled'
+entryMode?: 'signup' | 'everyone'   // ausente = 'signup'
 closesAt: Timestamp                 // fim das inscrições
 drawAt: Timestamp | null            // informativo ("resultado em…")
 prizes: RafflePrize[]               // 1..10
@@ -95,7 +124,7 @@ RaffleRequirement {
 RaffleWinner {
   slot: number,                // posição em winners
   prizeId: string,
-  uid, publicName, photoUrl: string | null, luckyNumber, tickets,
+  uid, publicName, photoUrl: string | null, luckyNumber: number | null, tickets,
   status: 'pending' | 'delivered' | 'disqualified',
   fromAlternate: boolean,
   reason: string | null,       // motivo da desclassificação
@@ -153,7 +182,7 @@ Admin — `callerCanAccessBackoffice` (claim `admin` ou `superAdmin`):
 
 | Nome | Entrada | Efeito |
 |---|---|---|
-| `upsertRaffle` | `{raffleId?, title, description, coverUrl?, closesAt (ms), drawAt? (ms), prizes: [{id?, name, quantity, sponsorName?, imageUrl?}], requirements: [{id?, kind, sports?, state?, city?, min?, beforeMs?, handle?, url?, text?}], referral, alternates}` | Cria (rascunho) ou edita. Aberto: muda texto, capa, prêmios (nome, foto, apoiador, aumentar quantidade), estende `closesAt`, `drawAt`; requisitos/indicação/suplentes só sem participante. Devolve `{raffleId}`. |
+| `upsertRaffle` | `{raffleId?, entryMode?, title, description, coverUrl?, closesAt (ms), drawAt? (ms), prizes: [{id?, name, quantity, sponsorName?, imageUrl?}], requirements: [{id?, kind, sports?, state?, city?, min?, beforeMs?, handle?, url?, text?}], referral, alternates}` | Cria (rascunho) ou edita. Aberto: muda texto, capa, prêmios (nome, foto, apoiador, aumentar quantidade), estende `closesAt`, `drawAt`; requisitos/indicação/suplentes só sem participante. Devolve `{raffleId}`. |
 | `publishRaffle` | `{raffleId}` | `draft → open`. Exige `closesAt` no futuro e 1+ prêmio. Log `published`. |
 | `closeRaffle` | `{raffleId}` | `open → closed` antes do prazo. Log `closed`. |
 | `cancelRaffle` | `{raffleId, reason}` | Qualquer status menos `drawn`. Log `cancelled`. |

@@ -7,10 +7,13 @@ import { PageHeaderComponent } from '../ui/page-header.component';
 import { PanelCardComponent } from '../ui/panel-card.component';
 import { PanelShellComponent } from '../ui/panel-shell.component';
 import { ToggleComponent } from '../ui/toggle.component';
-import { RAFFLE_LIMITS, STATUS_LABELS, type Raffle } from './data/raffle';
+import { RAFFLE_LIMITS, STATUS_LABELS, type EntryMode, type Raffle } from './data/raffle';
 import { raffleErrorMessage } from './data/raffle-error';
 import {
   emptyRaffleForm,
+  entryModeLocked,
+  everyoneStripped,
+  everyoneStrippedNote,
   formFromRaffle,
   formSnapshot,
   isEditableStatus,
@@ -25,6 +28,7 @@ import {
 import { RAFFLE_IMAGE_SPEC, raffleImageError } from './data/raffle-image';
 import { RafflesRepository } from './data/raffles.repository';
 import { RaffleStatusPillComponent, RaffleThumbComponent } from './ui/raffle-badges.component';
+import { RaffleEntryModePickerComponent } from './ui/raffle-entry-mode-picker.component';
 import { RafflePrizesEditorComponent, type PrizePhotoPick } from './ui/raffle-prizes-editor.component';
 import { RaffleRequirementsEditorComponent } from './ui/raffle-requirements-editor.component';
 import { RaffleShareCardComponent } from './ui/raffle-share-card.component';
@@ -37,7 +41,7 @@ export const NEW_RAFFLE_ROUTE_ID = 'novo';
 const NOTICE_MS = 4000;
 const key = (): string => crypto.randomUUID();
 
-/** Editor do sorteio: textos, prazos, prêmios com foto, requisitos, indicação e link. */
+/** Editor do sorteio: modalidade, textos, prazos, prêmios com foto, requisitos, indicação e link. */
 @Component({
   selector: 'bo-raffle-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -53,6 +57,7 @@ const key = (): string => crypto.randomUUID();
     ConfirmDialogComponent,
     RaffleStatusPillComponent,
     RaffleThumbComponent,
+    RaffleEntryModePickerComponent,
     RafflePrizesEditorComponent,
     RaffleRequirementsEditorComponent,
     RaffleShareCardComponent,
@@ -74,7 +79,7 @@ const key = (): string => crypto.randomUUID();
             </a>
           }
           @if (r.status === 'open') {
-            <button type="button" class="bo-mini-btn" [disabled]="busy()" (click)="dialog.set('close')">Encerrar inscrições</button>
+            <button type="button" class="bo-mini-btn" [disabled]="busy()" (click)="dialog.set('close')">{{ everyone() ? 'Encerrar agora' : 'Encerrar inscrições' }}</button>
           }
           @if (r.status !== 'drawn' && r.status !== 'cancelled') {
             <button type="button" class="bo-mini-btn danger" [disabled]="busy()" (click)="openCancel()">Cancelar sorteio</button>
@@ -149,6 +154,15 @@ const key = (): string => crypto.randomUUID();
 
             <div class="grid">
               <div class="main">
+                <bo-panel-card kicker="Participação" title="Como os atletas entram">
+                  <bo-raffle-entry-mode-picker
+                    [mode]="form().entryMode"
+                    [readonly]="!editable() || modeLocked()"
+                    [strippedNote]="strippedNote()"
+                    (modeChange)="setEntryMode($event)"
+                  />
+                </bo-panel-card>
+
                 <bo-panel-card kicker="Sorteio" title="Textos e prazos">
                   <div class="stack">
                     <bo-field label="Título" [hint]="form().title.length + '/' + limits.titleMax">
@@ -158,7 +172,7 @@ const key = (): string => crypto.randomUUID();
                       <textarea class="bo-input area" rows="4" [maxLength]="limits.descriptionMax" placeholder="O que está em jogo, quem apoia, como funciona a entrega." [value]="form().description" [disabled]="!editable()" (input)="patch({ description: text($event) })"></textarea>
                     </bo-field>
                     <div class="g3">
-                      <bo-field label="Inscrições até" hint="Horário do seu computador.">
+                      <bo-field [label]="everyone() ? 'Encerra em' : 'Inscrições até'" hint="Horário do seu computador.">
                         <input class="bo-input mono" type="datetime-local" [value]="form().closesAt" [disabled]="!editable()" (input)="patch({ closesAt: text($event) })" />
                       </bo-field>
                       <bo-field label="Sorteio em (opcional)" hint="Só informa o atleta.">
@@ -191,10 +205,11 @@ const key = (): string => crypto.randomUUID();
                   </div>
                 </bo-panel-card>
 
-                <bo-panel-card kicker="Requisitos" title="Quem pode entrar">
+                <bo-panel-card kicker="Requisitos" [title]="everyone() ? 'Quem concorre' : 'Quem pode entrar'">
                   <bo-raffle-requirements-editor
                     [requirements]="form().requirements"
                     [readonly]="!editable() || locked()"
+                    [declaredAllowed]="!everyone()"
                     (requirementsChange)="setRequirements($event)"
                   />
                 </bo-panel-card>
@@ -216,19 +231,26 @@ const key = (): string => crypto.randomUUID();
                 </bo-panel-card>
 
                 <bo-panel-card kicker="Chances extras" title="Indicação de amigos">
-                  <div class="switch">
-                    <bo-toggle [checked]="form().referral.enabled" [disabled]="!editable() || locked()" ariaLabel="Indicação de amigos" (checkedChange)="patchReferral({ enabled: $event })" />
-                    <span>Cada amigo que entra pelo link do atleta dá chances extras a ele. Só conta quem cumpre os requisitos.</span>
-                  </div>
-                  @if (form().referral.enabled) {
-                    <div class="g2 referral">
-                      <bo-field label="Chances por amigo" [hint]="'1 a ' + limits.ticketsPerReferralMax">
-                        <input class="bo-input mono" type="number" min="1" [max]="limits.ticketsPerReferralMax" [value]="form().referral.ticketsPerReferral" [disabled]="!editable() || locked()" (input)="patchReferral({ ticketsPerReferral: number($event) })" />
-                      </bo-field>
-                      <bo-field label="Teto de extras" [hint]="'1 a ' + limits.maxBonusTicketsMax">
-                        <input class="bo-input mono" type="number" min="1" [max]="limits.maxBonusTicketsMax" [value]="form().referral.maxBonusTickets" [disabled]="!editable() || locked()" (input)="patchReferral({ maxBonusTickets: number($event) })" />
-                      </bo-field>
+                  @if (everyone()) {
+                    <p class="hint">
+                      Não vale no modo Todo mundo: sem inscrição não há link de entrada para indicar, e cada atleta
+                      concorre com 1 chance.
+                    </p>
+                  } @else {
+                    <div class="switch">
+                      <bo-toggle [checked]="form().referral.enabled" [disabled]="!editable() || locked()" ariaLabel="Indicação de amigos" (checkedChange)="patchReferral({ enabled: $event })" />
+                      <span>Cada amigo que entra pelo link do atleta dá chances extras a ele. Só conta quem cumpre os requisitos.</span>
                     </div>
+                    @if (form().referral.enabled) {
+                      <div class="g2 referral">
+                        <bo-field label="Chances por amigo" [hint]="'1 a ' + limits.ticketsPerReferralMax">
+                          <input class="bo-input mono" type="number" min="1" [max]="limits.ticketsPerReferralMax" [value]="form().referral.ticketsPerReferral" [disabled]="!editable() || locked()" (input)="patchReferral({ ticketsPerReferral: number($event) })" />
+                        </bo-field>
+                        <bo-field label="Teto de extras" [hint]="'1 a ' + limits.maxBonusTicketsMax">
+                          <input class="bo-input mono" type="number" min="1" [max]="limits.maxBonusTicketsMax" [value]="form().referral.maxBonusTickets" [disabled]="!editable() || locked()" (input)="patchReferral({ maxBonusTickets: number($event) })" />
+                        </bo-field>
+                      </div>
+                    }
                   }
                 </bo-panel-card>
 
@@ -248,7 +270,7 @@ const key = (): string => crypto.randomUUID();
       <bo-confirm-dialog
         [open]="dialog() === 'publish'"
         title="Publicar o sorteio?"
-        description="O link passa a abrir para todos os atletas e as inscrições começam. Os requisitos travam no primeiro participante."
+        [description]="publishDescription()"
         confirmLabel="Publicar"
         [busy]="saving()"
         [error]="dialogError()"
@@ -257,9 +279,9 @@ const key = (): string => crypto.randomUUID();
       />
       <bo-confirm-dialog
         [open]="dialog() === 'close'"
-        title="Encerrar as inscrições agora?"
-        description="Ninguém mais entra. Depois é só sortear pelo console. Não dá para reabrir."
-        confirmLabel="Encerrar inscrições"
+        [title]="everyone() ? 'Encerrar o sorteio agora?' : 'Encerrar as inscrições agora?'"
+        [description]="closeDescription()"
+        [confirmLabel]="everyone() ? 'Encerrar agora' : 'Encerrar inscrições'"
         tone="danger"
         [busy]="saving()"
         [error]="dialogError()"
@@ -369,6 +391,21 @@ export class RaffleEditorComponent {
     return r === null || isEditableStatus(r.status);
   });
   protected readonly locked = computed(() => rulesLocked(this.saved()));
+  protected readonly modeLocked = computed(() => entryModeLocked(this.saved()));
+  protected readonly everyone = computed(() => this.form().entryMode === 'everyone');
+  /** No `everyone`, o que o form tem e não vai para o servidor (declarados, indicação). */
+  protected readonly stripped = computed(() => (this.everyone() && !this.locked() ? everyoneStripped(this.form()) : null));
+  protected readonly strippedNote = computed(() => everyoneStrippedNote(this.stripped()));
+  protected readonly publishDescription = computed(() =>
+    this.everyone()
+      ? 'O link passa a abrir para todos os atletas. Concorrem todos os atletas ativos com o app instalado que cumprem os requisitos, sem inscrição. A modalidade não muda mais.'
+      : 'O link passa a abrir para todos os atletas e as inscrições começam. Os requisitos travam no primeiro participante.',
+  );
+  protected readonly closeDescription = computed(() =>
+    this.everyone()
+      ? 'O sorteio fica pronto para sortear pelo console. Não dá para reabrir.'
+      : 'Ninguém mais entra. Depois é só sortear pelo console. Não dá para reabrir.',
+  );
   protected readonly listLocked = computed(() => prizeListLocked(this.saved()));
   protected readonly minQuantities = computed<ReadonlyMap<string, number>>(() => {
     const r = this.saved();
@@ -453,6 +490,12 @@ export class RaffleEditorComponent {
     this.patch({ requirements });
   }
 
+  /** Troca a modalidade; o form guarda declarados e indicação (o aviso diz que saem ao salvar). */
+  protected setEntryMode(entryMode: EntryMode): void {
+    if (this.modeLocked()) return;
+    this.patch({ entryMode });
+  }
+
   // ---------- gravar ----------
 
   /** Grava (cria ou edita) e relê o doc. Devolve o id, ou `null` se não deu. */
@@ -463,13 +506,15 @@ export class RaffleEditorComponent {
     this.saving.set(true);
     try {
       const wasNew = this.isNew();
+      const strippedNote = this.strippedNote();
       const id = await this.repository.upsert(raffleFormPayload(this.form(), this.raffleId(), this.saved()));
       await this.reload(id);
       this.submitted.set(false);
       if (wasNew) {
         await this.router.navigate(['/painel/sorteios', id], { replaceUrl: true });
       }
-      this.showNotice(wasNew ? 'Rascunho criado.' : 'Alterações salvas.');
+      const saved = wasNew ? 'Rascunho criado.' : 'Alterações salvas.';
+      this.showNotice(strippedNote ? `${saved} Requisitos declarados e indicação saíram: não valem no modo Todo mundo.` : saved);
       return id;
     } catch (error) {
       this.actionError.set(raffleErrorMessage(error));

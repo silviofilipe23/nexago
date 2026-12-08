@@ -31,6 +31,10 @@ enum RaffleViewState {
 
   /// Aberto: requisitos e "Participar".
   open,
+
+  /// Modo "todo mundo" antes do sorteio: sem inscrição, a checagem diz se o
+  /// atleta está concorrendo.
+  everyone,
 }
 
 /// Inscrições abertas agora (o servidor recusa com `closed` depois do prazo).
@@ -56,6 +60,7 @@ RaffleViewState raffleViewState({
     case RaffleStatus.draft:
     case RaffleStatus.open:
     case RaffleStatus.closed:
+      if (raffle.isEveryone) return RaffleViewState.everyone;
       if (entry != null) return RaffleViewState.participating;
       return raffleAcceptsEntries(raffle, now)
           ? RaffleViewState.open
@@ -114,6 +119,9 @@ enum RaffleRequirementAction {
   editProfile,
   findTournaments,
   bookCourt,
+
+  /// `app_installed` não cumprido: o token só existe com notificação ligada.
+  enableNotifications,
   none,
 }
 
@@ -141,6 +149,20 @@ List<RaffleRequirement> unmetAutomaticRequirements(
       (r) => eligibility.checkFor(r.id)?.met == false,
     ),
   );
+}
+
+/// Modo "todo mundo": cumpre os requisitos mas o cadastro não foi concluído
+/// (o servidor só põe na lista quem tem cadastro concluído).
+bool raffleEveryoneProfileIncomplete(RaffleEligibility eligibility) =>
+    eligibility.eligible && !eligibility.participating;
+
+/// Modo "todo mundo": automáticos não cumpridos + app não encontrado +
+/// cadastro não concluído.
+int raffleEveryoneMissingCount(Raffle raffle, RaffleEligibility eligibility) {
+  final unmet = unmetAutomaticRequirements(raffle, eligibility).length;
+  final app = eligibility.appInstalledCheck?.met == false ? 1 : 0;
+  final profile = raffleEveryoneProfileIncomplete(eligibility) ? 1 : 0;
+  return unmet + app + profile;
 }
 
 /// Quanto falta para o "Participar": automáticos não cumpridos + declarados

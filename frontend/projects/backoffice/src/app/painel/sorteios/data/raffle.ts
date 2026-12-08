@@ -9,6 +9,13 @@ import type { PillTone } from '../../ui/pill.component';
 export const RAFFLE_STATUSES = ['draft', 'open', 'closed', 'drawn', 'cancelled'] as const;
 export type RaffleStatus = (typeof RAFFLE_STATUSES)[number];
 
+/**
+ * Como os atletas participam. `signup`: o atleta se inscreve. `everyone`: vale para toda a base
+ * ativa com o app instalado, sem inscrição (a lista sai na hora do sorteio). Doc sem o campo = `signup`.
+ */
+export const ENTRY_MODES = ['signup', 'everyone'] as const;
+export type EntryMode = (typeof ENTRY_MODES)[number];
+
 export const AUTO_REQUIREMENT_KINDS = [
   'profile_complete',
   'phone_verified',
@@ -82,7 +89,8 @@ export interface RaffleWinner {
   uid: string;
   publicName: string;
   photoUrl: string | null;
-  luckyNumber: number;
+  /** `null` no sorteio `everyone`: sem inscrição não há número da sorte. */
+  luckyNumber: number | null;
   tickets: number;
   status: WinnerStatus;
   fromAlternate: boolean;
@@ -94,7 +102,7 @@ export interface RaffleAlternate {
   uid: string;
   publicName: string;
   photoUrl: string | null;
-  luckyNumber: number;
+  luckyNumber: number | null;
   tickets: number;
   promoted: boolean;
 }
@@ -131,6 +139,7 @@ export interface Raffle {
   description: string;
   coverUrl: string | null;
   status: RaffleStatus;
+  entryMode: EntryMode;
   closesAtMs: number | null;
   drawAtMs: number | null;
   prizes: RafflePrize[];
@@ -161,6 +170,13 @@ export interface RaffleEntry {
   referralCount: number;
   instagramHandle: string | null;
   createdAtMs: number | null;
+}
+
+/** Contato de ganhador/suplente para a entrega (da entrada, ou de `users/{uid}` no `everyone`). */
+export interface RaffleContact {
+  displayName: string;
+  instagramHandle: string | null;
+  phone: string | null;
 }
 
 type Raw = Record<string, unknown>;
@@ -239,7 +255,7 @@ function winnerFrom(raw: Raw, index: number): RaffleWinner {
     uid: str(raw['uid']),
     publicName: str(raw['publicName']) || 'Atleta',
     photoUrl: strOrNull(raw['photoUrl']),
-    luckyNumber: num(raw['luckyNumber']),
+    luckyNumber: numOrNull(raw['luckyNumber']),
     tickets: num(raw['tickets'], 1),
     status: oneOf(raw['status'], ['pending', 'delivered', 'disqualified'] as const, 'pending'),
     fromAlternate: raw['fromAlternate'] === true,
@@ -253,7 +269,7 @@ function alternateFrom(raw: Raw): RaffleAlternate {
     uid: str(raw['uid']),
     publicName: str(raw['publicName']) || 'Atleta',
     photoUrl: strOrNull(raw['photoUrl']),
-    luckyNumber: num(raw['luckyNumber']),
+    luckyNumber: numOrNull(raw['luckyNumber']),
     tickets: num(raw['tickets'], 1),
     promoted: raw['promoted'] === true,
   };
@@ -287,6 +303,7 @@ export function raffleFromDoc(id: string, data: Raw): Raffle {
     description: str(data['description']),
     coverUrl: strOrNull(data['coverUrl']),
     status: oneOf(data['status'], RAFFLE_STATUSES, 'draft'),
+    entryMode: oneOf(data['entryMode'], ENTRY_MODES, 'signup'),
     closesAtMs: millisOf(data['closesAt']),
     drawAtMs: millisOf(data['drawAt']),
     prizes: list(data['prizes']).map(prizeFrom),
@@ -322,7 +339,43 @@ export function entryFromDoc(uid: string, data: Raw): RaffleEntry {
   };
 }
 
+export function contactFromEntry(entry: RaffleEntry): RaffleContact {
+  return { displayName: entry.displayName, instagramHandle: entry.instagramHandle, phone: null };
+}
+
+const firstText = (data: Raw, keys: readonly string[]): string | null => {
+  for (const k of keys) {
+    const v = strOrNull(data[k]);
+    if (v) return v.trim();
+  }
+  return null;
+};
+
+/** `users/{uid}` → contato (nome completo, WhatsApp/telefone, Instagram). */
+export function contactFromUser(data: Raw): RaffleContact {
+  return {
+    displayName: firstText(data, ['fullName', 'displayName', 'name', 'nickname']) ?? 'Atleta',
+    instagramHandle: firstText(data, ['instagramHandle']),
+    phone: firstText(data, ['whatsapp', 'phone', 'phoneNumber']),
+  };
+}
+
 // ---------- apresentação ----------
+
+export const ENTRY_MODE_LABELS: Record<EntryMode, string> = {
+  signup: 'Inscrição',
+  everyone: 'Todo mundo',
+};
+
+export const ENTRY_MODE_DESCRIPTIONS: Record<EntryMode, string> = {
+  signup: 'O atleta se inscreve para participar.',
+  everyone: 'Vale para todos os atletas ativos, sem inscrição.',
+};
+
+/** Quem concorre no sorteio `everyone` (editor e console). */
+export const EVERYONE_NOTICE =
+  'Concorrem todos os atletas ativos com o app nexaGO instalado que cumprem os requisitos abaixo. ' +
+  'Não há inscrição nem número da sorte; 1 chance por atleta.';
 
 export const STATUS_LABELS: Record<RaffleStatus, string> = {
   draft: 'Rascunho',
@@ -361,9 +414,28 @@ export function publicLink(raffleId: string): string {
   return `${RAFFLE_PUBLIC_BASE}/${raffleId}`;
 }
 
-/** Número da sorte com 4 dígitos ("0427"). */
-export function padLucky(n: number): string {
-  return String(Math.max(0, Math.trunc(n))).padStart(4, '0');
+/** Número da sorte com 4 dígitos ("0427"); sem número (sorteio `everyone`), vazio. */
+export function padLucky(n: number | null): string {
+  return n === null ? '' : String(Math.max(0, Math.trunc(n))).padStart(4, '0');
+}
+
+const countText = (n: number): string => n.toLocaleString('pt-BR');
+
+/**
+ * Coluna "Participantes" da lista. Rascunho: "—". `everyone`: "Todos" até o sorteio; depois, quantos
+ * concorreram (`drawProof.entrantCount`).
+ */
+export function participantsCell(r: Pick<Raffle, 'status' | 'entryMode' | 'entrantCount' | 'drawProof'>): string {
+  if (r.status === 'draft') return '—';
+  if (r.entryMode === 'everyone') return r.drawProof ? countText(r.drawProof.entrantCount) : 'Todos';
+  return countText(r.entrantCount);
+}
+
+/** Coluna "Chances": como a de participantes (no `everyone`, 1 chance cada). */
+export function chancesCell(r: Pick<Raffle, 'status' | 'entryMode' | 'ticketCount' | 'drawProof'>): string {
+  if (r.status === 'draft') return '—';
+  if (r.entryMode === 'everyone') return r.drawProof ? countText(r.drawProof.ticketCount) : 'Todos';
+  return countText(r.ticketCount);
 }
 
 export function totalWinners(prizes: readonly Pick<RafflePrize, 'quantity'>[]): number {

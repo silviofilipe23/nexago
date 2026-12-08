@@ -1,7 +1,7 @@
 import {Timestamp} from "firebase-admin/firestore";
 import type {RaffleInput, RequirementInput} from "./raffle-input";
 import {raffleGenesisHash} from "./raffle-log";
-import type {RaffleDoc, RafflePrize, RaffleReferral, RaffleRequirement} from "./raffle-model";
+import {entryModeOf, type RaffleDoc, type RafflePrize, type RaffleReferral, type RaffleRequirement} from "./raffle-model";
 
 /**
  * Regras de edição do sorteio nexaGO — puras. A callable só lê, chama aqui e grava.
@@ -50,6 +50,7 @@ export function newRaffleDoc(id: string, input: RaffleInput, now: Timestamp, new
     description: input.description,
     coverUrl: input.coverUrl,
     status: "draft",
+    entryMode: input.entryMode,
     closesAt: Timestamp.fromMillis(input.closesAtMs),
     drawAt: input.drawAtMs === null ? null : Timestamp.fromMillis(input.drawAtMs),
     prizes: input.prizes.map((p) => toPrize(p, newId)),
@@ -113,6 +114,9 @@ export function applyRaffleEdit(
     return {doc: {...fresh, createdAt: doc.createdAt, log: doc.log, headHash: doc.headHash}};
   }
   if (doc.status !== "open") return {error: "Este sorteio não pode mais ser editado."};
+  if (input.entryMode !== entryModeOf(doc)) {
+    return {error: "A modalidade de participação só muda enquanto o sorteio é rascunho."};
+  }
   if (input.closesAtMs < doc.closesAt.toMillis()) {
     return {error: "Com o sorteio aberto o prazo de inscrição só pode ser estendido."};
   }
@@ -143,10 +147,14 @@ export function applyRaffleEdit(
 
 export type JoinGate =
   | {ok: true}
-  | {ok: false; reason: "not_open" | "closed"};
+  | {ok: false; reason: "not_open" | "closed" | "no_signup_needed"};
 
-/** Aceita entrada? `draft`/`cancelled` → not_open; fora do prazo ou depois → closed. */
-export function joinGate(doc: Pick<RaffleDoc, "status" | "closesAt">, nowMs: number): JoinGate {
+/**
+ * Aceita entrada? `draft`/`cancelled` → not_open; fora do prazo ou depois → closed;
+ * sorteio para todo mundo → no_signup_needed (não há inscrição).
+ */
+export function joinGate(doc: Pick<RaffleDoc, "status" | "closesAt" | "entryMode">, nowMs: number): JoinGate {
+  if (entryModeOf(doc) === "everyone") return {ok: false, reason: "no_signup_needed"};
   if (doc.status === "draft" || doc.status === "cancelled") return {ok: false, reason: "not_open"};
   if (doc.status !== "open" || nowMs >= doc.closesAt.toMillis()) return {ok: false, reason: "closed"};
   return {ok: true};

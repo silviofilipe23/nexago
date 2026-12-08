@@ -1,4 +1,7 @@
 import {
+  chancesCell,
+  contactFromEntry,
+  contactFromUser,
   coverOf,
   entryFromDoc,
   filterRaffles,
@@ -7,6 +10,7 @@ import {
   initialsOf,
   millisOf,
   padLucky,
+  participantsCell,
   prizeSummary,
   publicLink,
   raffleFromDoc,
@@ -115,5 +119,55 @@ describe('raffle (leitura e apresentação)', () => {
     expect(initialsOf('Mariana S.')).toBe('MS');
     expect(initialsOf('Pedro')).toBe('P');
     expect(shortHash('8f3a1234567890c21e')).toBe('8f3a…c21e');
+  });
+});
+
+describe('raffle (modalidade todo mundo)', () => {
+  it('lê a modalidade; ausente ou desconhecida = inscrição', () => {
+    expect(raffleFromDoc('x', {}).entryMode).toBe('signup');
+    expect(raffleFromDoc('x', { entryMode: 'weird' }).entryMode).toBe('signup');
+    expect(raffleFromDoc('x', { entryMode: 'everyone' }).entryMode).toBe('everyone');
+  });
+
+  it('ganhador e suplente sem número da sorte ficam com null (não 0)', () => {
+    const r = raffleFromDoc('x', {
+      winners: [{ slot: 0, prizeId: 'p1', uid: 'u1', publicName: 'Ana P.', luckyNumber: null }],
+      alternatesList: [{ uid: 'u2', publicName: 'Bia R.' }],
+    });
+    expect(r.winners[0]!.luckyNumber).toBeNull();
+    expect(r.alternatesList[0]!.luckyNumber).toBeNull();
+    expect(raffleFromDoc('x', { winners: [{ luckyNumber: 7 }] }).winners[0]!.luckyNumber).toBe(7);
+  });
+
+  it('número da sorte nulo não vira "0000"', () => {
+    expect(padLucky(null)).toBe('');
+    expect(padLucky(42)).toBe('0042');
+  });
+
+  it('colunas de participantes e chances na lista', () => {
+    const signup = { ...raffleFromDoc('a', {}), status: 'open' as const, entrantCount: 1200, ticketCount: 1500 };
+    expect(participantsCell(signup)).toBe('1.200');
+    expect(chancesCell(signup)).toBe('1.500');
+    expect(participantsCell({ ...signup, status: 'draft' })).toBe('—');
+
+    const everyone = { ...signup, entryMode: 'everyone' as const, entrantCount: 0, ticketCount: 0 };
+    expect(participantsCell(everyone)).toBe('Todos');
+    expect(chancesCell(everyone)).toBe('Todos');
+    expect(participantsCell({ ...everyone, status: 'draft' })).toBe('—');
+    const drawn = { ...everyone, status: 'drawn' as const, drawProof: { entriesDigest: 'd', entrantCount: 812, ticketCount: 812 } };
+    expect(participantsCell(drawn)).toBe('812');
+    expect(chancesCell(drawn)).toBe('812');
+  });
+
+  it('contato: da entrada (sem telefone) ou de users/{uid}', () => {
+    const entry = entryFromDoc('u1', { displayName: 'Ana Paula', publicName: 'Ana P.', instagramHandle: '@ana' });
+    expect(contactFromEntry(entry)).toEqual({ displayName: 'Ana Paula', instagramHandle: '@ana', phone: null });
+    expect(contactFromUser({ fullName: ' Bia Rocha ', phone: '62999990000', instagramHandle: '@bia' })).toEqual({
+      displayName: 'Bia Rocha',
+      instagramHandle: '@bia',
+      phone: '62999990000',
+    });
+    expect(contactFromUser({ displayName: 'Caio', whatsapp: '62988887777', phone: 'x' }).phone).toBe('62988887777');
+    expect(contactFromUser({})).toEqual({ displayName: 'Atleta', instagramHandle: null, phone: null });
   });
 });

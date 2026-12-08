@@ -4,7 +4,7 @@ import { AuthService } from '../auth/auth.service';
 import { AtPanelShellComponent } from '../painel/at-panel-shell.component';
 import { RAFFLE_API } from './data/raffle-api';
 import {
-  VIEW_STATE_LABELS,
+  ENTRY_MODE_TAGS,
   countdownLabel,
   formatDayTime,
   heroImage,
@@ -12,6 +12,7 @@ import {
   raffleErrorMessage,
   raffleViewState,
   sortRafflesForList,
+  viewStateLabel,
   type RaffleViewState,
 } from './raffle.logic';
 import type { Raffle } from './raffle.model';
@@ -20,6 +21,8 @@ interface RaffleCard {
   raffle: Raffle;
   state: RaffleViewState;
   stateLabel: string;
+  /** "Todo mundo" (vale para todos, sem inscrição) ou "Inscrição". */
+  modeTag: string;
   image: string | null;
   summary: string;
   /** "Encerra em 3d 04h", "Resultado em 21/12, às 20h", "Sorteado em 21/12, às 20h". */
@@ -36,7 +39,8 @@ function cardOf(raffle: Raffle, nowMs: number): RaffleCard {
   return {
     raffle,
     state,
-    stateLabel: VIEW_STATE_LABELS[state],
+    stateLabel: viewStateLabel(state, raffle.entryMode),
+    modeTag: ENTRY_MODE_TAGS[raffle.entryMode],
     image: heroImage(raffle),
     summary: prizesSummary(raffle.prizes),
     when,

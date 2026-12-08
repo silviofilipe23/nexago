@@ -7,7 +7,8 @@ import '../../domain/raffle.dart';
 import '../../domain/raffle_labels.dart';
 import '../../domain/raffle_logic.dart';
 
-/// Um sorteio na lista: foto, título, resumo e o status.
+/// Um sorteio na lista: foto, título, resumo, o status e a modalidade
+/// ("Todo mundo" ou "Inscrição").
 class RaffleListTile extends StatelessWidget {
   const RaffleListTile({super.key, required this.raffle, required this.onTap});
 
@@ -54,11 +55,24 @@ class RaffleListTile extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    PrizeTag(
-                      label: raffleStatusLabel(raffle.status),
-                      tone: raffle.status == RaffleStatus.open
-                          ? PrizeTagTone.open
-                          : PrizeTagTone.neutral,
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        PrizeTag(
+                          label: raffleStatusLabel(raffle.status),
+                          tone: raffle.status == RaffleStatus.open
+                              ? PrizeTagTone.open
+                              : PrizeTagTone.neutral,
+                        ),
+                        PrizeTag(
+                          key: ValueKey('raffle-mode-${raffle.id}'),
+                          label: raffleEntryModeLabel(raffle.entryMode),
+                          tone: raffle.isEveryone
+                              ? PrizeTagTone.registered
+                              : PrizeTagTone.neutral,
+                        ),
+                      ],
                     ),
                   ],
                 ),

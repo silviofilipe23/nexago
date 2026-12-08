@@ -1,5 +1,11 @@
 import {
+  APP_INSTALLED_LABEL,
+  ENTRY_MODE_TAGS,
+  PROFILE_INCOMPLETE_LABEL,
+  competitorsLabel,
   countdownLabel,
+  entrantsStat,
+  everyoneStatus,
   formatLuckyNumber,
   heroImage,
   joinErrorReason,
@@ -7,6 +13,7 @@ import {
   missingLabel,
   myWinnings,
   normalizeRefCode,
+  optionalLuckyNumber,
   parseInstagramInput,
   prizesSummary,
   raffleErrorMessage,
@@ -18,7 +25,9 @@ import {
   requirementRows,
   resolveRaffleRef,
   sortRafflesForList,
+  stillMissingText,
   ticketsExplanation,
+  viewStateLabel,
 } from './raffle.logic';
 import type { Raffle, RafflePrize, RaffleRequirement, RaffleWinner } from './raffle.model';
 
@@ -193,6 +202,100 @@ describe('raffle.logic', () => {
     expect(formatLuckyNumber(12345)).toBe('12345');
   });
 
+  it('optionalLuckyNumber: sem número (everyone) não vira "0000"', () => {
+    expect(optionalLuckyNumber(427)).toBe('0427');
+    expect(optionalLuckyNumber(null)).toBeNull();
+    expect(optionalLuckyNumber(undefined)).toBeNull();
+  });
+
+  describe('modalidade "todo mundo" (everyone)', () => {
+    const reqs = [req({ kind: 'phone_verified' }), req({ kind: 'location', state: 'GO' })];
+
+    it('requirementRows acrescenta "Ter o app nexaGO instalado" só no everyone', () => {
+      const guestRows = requirementRows(reqs, null, 'everyone');
+      expect(guestRows.map((r) => r.id)).toEqual(['phone_verified', 'location', 'app_installed']);
+      expect(guestRows[2]!.title).toBe(APP_INSTALLED_LABEL);
+      expect(APP_INSTALLED_LABEL).toBe('Ter o app nexaGO instalado');
+      expect(guestRows[2]!.requirement).toBeNull();
+      expect(guestRows[2]!.met).toBeNull();
+      expect(guestRows[2]!.action).toBeNull();
+
+      const checked = requirementRows(reqs, [{ requirementId: 'app_installed', met: false, progress: null }], 'everyone');
+      expect(checked[2]!.met).toBeFalse();
+      expect(checked[2]!.action).toBe('app');
+
+      expect(requirementRows(reqs, null).map((r) => r.id)).toEqual(['phone_verified', 'location']);
+      expect(requirementRows(reqs, null, 'signup').length).toBe(2);
+    });
+
+    it('everyoneStatus: concorrendo, o que falta e cadastro incompleto', () => {
+      const rows = requirementRows(
+        reqs,
+        [
+          { requirementId: 'phone_verified', met: true, progress: null },
+          { requirementId: 'location', met: false, progress: null },
+          { requirementId: 'app_installed', met: false, progress: null },
+        ],
+        'everyone',
+      );
+      expect(everyoneStatus(rows, { eligible: false, participating: false })).toEqual({
+        participating: false,
+        missing: ['Morar no GO', APP_INSTALLED_LABEL],
+        profileIncomplete: false,
+      });
+      expect(everyoneStatus(rows, { eligible: true, participating: true })).toEqual({
+        participating: true,
+        missing: [],
+        profileIncomplete: false,
+      });
+
+      const allMet = requirementRows(reqs, [
+        { requirementId: 'phone_verified', met: true, progress: null },
+        { requirementId: 'location', met: true, progress: null },
+        { requirementId: 'app_installed', met: true, progress: null },
+      ], 'everyone');
+      expect(everyoneStatus(allMet, { eligible: true, participating: false })).toEqual({
+        participating: false,
+        missing: [PROFILE_INCOMPLETE_LABEL],
+        profileIncomplete: true,
+      });
+    });
+
+    it('stillMissingText junta o que falta numa frase', () => {
+      expect(stillMissingText([APP_INSTALLED_LABEL])).toBe('Ainda falta: ter o app nexaGO instalado.');
+      expect(stillMissingText(['Morar no GO', APP_INSTALLED_LABEL, PROFILE_INCOMPLETE_LABEL])).toBe(
+        'Ainda falta: morar no GO, ter o app nexaGO instalado e concluir seu cadastro no nexaGO.',
+      );
+      expect(stillMissingText([])).toContain('Ainda falta');
+    });
+
+    it('entrantsStat: "Vale para todos" antes do sorteio e quantos concorreram depois', () => {
+      const proof = { entriesDigest: 'abc', entrantCount: 1284, ticketCount: 1284 };
+      expect(entrantsStat({ entryMode: 'everyone', entrantCount: 0, drawProof: null }, 'open')).toEqual({
+        label: 'Participação',
+        value: 'Vale para todos',
+      });
+      expect(entrantsStat({ entryMode: 'everyone', entrantCount: 0, drawProof: proof }, 'drawn')).toEqual({
+        label: 'Concorreram',
+        value: '1.284 atletas',
+      });
+      expect(entrantsStat({ entryMode: 'signup', entrantCount: 1284, drawProof: null }, 'open')).toEqual({
+        label: 'Participando',
+        value: '1.284',
+      });
+      expect(competitorsLabel({ entryMode: 'everyone', drawProof: proof })).toBe('Concorreram 1.284 atletas');
+      expect(competitorsLabel({ entryMode: 'signup', drawProof: proof })).toBeNull();
+      expect(competitorsLabel({ entryMode: 'everyone', drawProof: null })).toBeNull();
+    });
+
+    it('rótulos de estado e da modalidade', () => {
+      expect(viewStateLabel('open', 'signup')).toBe('Inscrições abertas');
+      expect(viewStateLabel('open', 'everyone')).toBe('Sorteio aberto');
+      expect(viewStateLabel('drawn', 'everyone')).toBe('Resultado saiu');
+      expect(ENTRY_MODE_TAGS).toEqual({ signup: 'Inscrição', everyone: 'Todo mundo' });
+    });
+  });
+
   describe('indicação (?ref=)', () => {
     it('normalizeRefCode aceita 6 caracteres [A-Z0-9]', () => {
       expect(normalizeRefCode(' mari77 ')).toBe('MARI77');
@@ -286,6 +389,13 @@ describe('raffle.logic', () => {
         'Você ainda não cumpre todos os requisitos.',
       );
       expect(joinErrorReason({ code: 'functions/internal' })).toBeNull();
+    });
+
+    it('no_signup_needed (joinRaffle num sorteio everyone) vira frase em português', () => {
+      expect(joinErrorReason(precondition('no_signup_needed'))).toBe('no_signup_needed');
+      expect(raffleErrorMessage(precondition('no_signup_needed'), 'x')).toBe(
+        'Este sorteio vale para todos os atletas nexaGO: não precisa se inscrever.',
+      );
     });
 
     it('nunca mostra o erro cru', () => {

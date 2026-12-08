@@ -1,15 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IconComponent } from '../ui/icon.component';
+import { PillComponent } from '../ui/pill.component';
 import { PageHeaderComponent } from '../ui/page-header.component';
 import { PanelCardComponent } from '../ui/panel-card.component';
 import { PanelShellComponent } from '../ui/panel-shell.component';
 import {
+  ENTRY_MODE_LABELS,
   RAFFLE_PUBLIC_BASE,
   STATUS_LABELS,
+  chancesCell,
   coverOf,
   filterRaffles,
   formatDateTime,
+  participantsCell,
   prizeSummary,
   statusCounts,
   type Raffle,
@@ -40,6 +44,7 @@ const FILTERS: readonly { id: RaffleFilter; label: string }[] = [
     PageHeaderComponent,
     PanelCardComponent,
     IconComponent,
+    PillComponent,
     RaffleThumbComponent,
     RaffleStatusPillComponent,
   ],
@@ -116,14 +121,17 @@ const FILTERS: readonly { id: RaffleFilter; label: string }[] = [
                               <bo-raffle-thumb [url]="cover(r)" />
                               <div class="raffle-text">
                                 <a class="title" [routerLink]="['/painel/sorteios', r.id]">{{ r.title || 'Sem título' }}</a>
-                                <span class="meta">{{ meta(r) }}</span>
+                                <span class="meta">
+                                  <bo-pill [tone]="r.entryMode === 'everyone' ? 'orange' : 'dim'">{{ modeLabel(r) }}</bo-pill>
+                                  {{ meta(r) }}
+                                </span>
                               </div>
                             </div>
                           </td>
                           <td><bo-raffle-status-pill [status]="r.status" /></td>
                           <td class="prizes">{{ prizes(r) }}</td>
-                          <td class="num">{{ r.status === 'draft' ? '—' : count(r.entrantCount) }}</td>
-                          <td class="num">{{ r.status === 'draft' ? '—' : count(r.ticketCount) }}</td>
+                          <td class="num">{{ participants(r) }}</td>
+                          <td class="num">{{ chances(r) }}</td>
                           <td class="date">{{ date(r.closesAtMs) }}</td>
                           <td class="actions">
                             @if (r.status === 'draft') {
@@ -167,7 +175,7 @@ const FILTERS: readonly { id: RaffleFilter; label: string }[] = [
     .raffle-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
     .title { color: var(--nx-text); text-decoration: none; font-family: var(--nx-font-display); font-weight: 700; font-size: 14px; line-height: 1.3; }
     .title:hover { color: var(--nx-orange-400); }
-    .meta { font-size: 12px; color: var(--nx-text-dim); }
+    .meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--nx-text-dim); }
     .prizes { color: var(--nx-text-mute); }
     .num { text-align: right; font-family: var(--nx-font-mono); }
     .date { font-family: var(--nx-font-mono); font-size: 12px; color: var(--nx-text-mute); white-space: nowrap; }
@@ -222,15 +230,24 @@ export class PanelSorteiosComponent {
   protected meta(r: Raffle): string {
     const n = r.requirements.length;
     const reqs = n === 0 ? 'sem requisitos' : `${n} ${n === 1 ? 'requisito' : 'requisitos'}`;
+    if (r.entryMode === 'everyone') return reqs;
     return `${reqs} · ${r.referral.enabled ? 'indicação ligada' : 'sem indicação'}`;
+  }
+
+  protected modeLabel(r: Raffle): string {
+    return ENTRY_MODE_LABELS[r.entryMode];
+  }
+
+  protected participants(r: Raffle): string {
+    return participantsCell(r);
+  }
+
+  protected chances(r: Raffle): string {
+    return chancesCell(r);
   }
 
   protected date(ms: number | null): string {
     return formatDateTime(ms);
-  }
-
-  protected count(n: number): string {
-    return n.toLocaleString('pt-BR');
   }
 
   protected actionLabel(r: Raffle): string {

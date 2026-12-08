@@ -2,7 +2,12 @@
 /// callables `getRaffleEligibility` e `joinRaffle`.
 library;
 
+import 'raffle.dart';
 import 'raffle_parsing.dart';
+
+/// Item extra da checagem no modo "todo mundo": ao menos um token FCM do app
+/// em `users/{uid}/tokens`. Não é um requisito do doc.
+const String raffleAppInstalledCheckId = 'app_installed';
 
 class RaffleEntry {
   const RaffleEntry({
@@ -79,32 +84,50 @@ class RaffleRequirementCheck {
 
 class RaffleEligibility {
   const RaffleEligibility({
+    this.entryMode = RaffleEntryMode.signup,
     this.checks = const [],
     this.eligible = false,
+    this.participating = false,
     this.entry,
   });
 
   factory RaffleEligibility.fromMap(String uid, Object? raw) {
     final map = readMap(raw);
-    final entry = map['entry'];
+    final rawEntry = map['entry'];
+    final entry = rawEntry is Map<Object?, Object?>
+        ? RaffleEntry.fromMap(uid, rawEntry)
+        : null;
+    final participating = map['participating'];
     return RaffleEligibility(
+      entryMode: RaffleEntryMode.fromKey(map['entryMode']),
       checks: List.unmodifiable(
         readMapList(map['checks'])
             .map(RaffleRequirementCheck.fromMap)
             .whereType<RaffleRequirementCheck>(),
       ),
       eligible: map['eligible'] == true,
-      entry: entry is Map<Object?, Object?>
-          ? RaffleEntry.fromMap(uid, entry)
-          : null,
+      // Servidor antigo não manda o campo: com inscrição, é ter a entrada.
+      participating: participating is bool ? participating : entry != null,
+      entry: entry,
     );
   }
 
+  final RaffleEntryMode entryMode;
   final List<RaffleRequirementCheck> checks;
 
   /// Considera só os automáticos.
   final bool eligible;
+
+  /// `signup`: tem entrada. `everyone`: cumpre tudo e tem cadastro concluído
+  /// (está na lista do sorteio).
+  final bool participating;
+
+  /// Sempre `null` no modo "todo mundo".
   final RaffleEntry? entry;
+
+  /// Item `app_installed` (só no modo "todo mundo").
+  RaffleRequirementCheck? get appInstalledCheck =>
+      checkFor(raffleAppInstalledCheckId);
 
   RaffleRequirementCheck? checkFor(String requirementId) {
     for (final check in checks) {
@@ -140,7 +163,10 @@ enum RaffleJoinRejection {
   closed('closed'),
   requirementsUnmet('requirements_unmet'),
   missingDeclarations('missing_declarations'),
-  missingInstagram('missing_instagram');
+  missingInstagram('missing_instagram'),
+
+  /// Sorteio "todo mundo": não tem inscrição.
+  noSignupNeeded('no_signup_needed');
 
   const RaffleJoinRejection(this.key);
 

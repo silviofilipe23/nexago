@@ -53,7 +53,7 @@ Map<String, Object?> winnerMap({
   required String prizeId,
   String uid = 'other',
   String publicName = 'Pedro A.',
-  int luckyNumber = 12,
+  int? luckyNumber = 12,
   String status = 'pending',
 }) => {
   'slot': slot,
@@ -78,8 +78,11 @@ Map<String, Object?> raffleMap({
   String? coverUrl,
   String? cancelReason,
   DateTime? closesAt,
+  String? entryMode,
+  int? drawEntrantCount,
 }) => {
   'id': testRaffleId,
+  if (entryMode != null) 'entryMode': entryMode,
   'title': 'Kit Drop Shot de verão',
   'description': 'Sorteio para a comunidade.',
   'coverUrl': coverUrl,
@@ -100,11 +103,18 @@ Map<String, Object?> raffleMap({
     'maxBonusTickets': 10,
   },
   'alternates': 2,
-  'entrantCount': 120,
-  'ticketCount': 180,
+  'entrantCount': entryMode == 'everyone' ? 0 : 120,
+  'ticketCount': entryMode == 'everyone' ? 0 : 180,
   'nextLuckyNumber': 121,
   'winners': winners,
   'alternatesList': const <Object?>[],
+  'drawProof': drawEntrantCount == null
+      ? null
+      : {
+          'entriesDigest': 'abc',
+          'entrantCount': drawEntrantCount,
+          'ticketCount': drawEntrantCount,
+        },
   'cancelReason': cancelReason,
 };
 
@@ -117,6 +127,8 @@ Raffle raffleOf({
   String? coverUrl,
   String? cancelReason,
   DateTime? closesAt,
+  String? entryMode,
+  int? drawEntrantCount,
 }) => Raffle.fromMap(
   testRaffleId,
   raffleMap(
@@ -128,8 +140,32 @@ Raffle raffleOf({
     coverUrl: coverUrl,
     cancelReason: cancelReason,
     closesAt: closesAt,
+    entryMode: entryMode,
+    drawEntrantCount: drawEntrantCount,
   ),
 );
+
+/// Checagem do modo "todo mundo" (com o item `app_installed`).
+RaffleEligibility everyoneEligibility({
+  Map<String, bool> requirements = const {},
+  bool appInstalled = true,
+  bool? participating,
+}) {
+  final eligible = appInstalled && !requirements.values.contains(false);
+  return RaffleEligibility(
+    entryMode: RaffleEntryMode.everyone,
+    checks: [
+      for (final e in requirements.entries)
+        RaffleRequirementCheck(requirementId: e.key, met: e.value),
+      RaffleRequirementCheck(
+        requirementId: raffleAppInstalledCheckId,
+        met: appInstalled,
+      ),
+    ],
+    eligible: eligible,
+    participating: participating ?? eligible,
+  );
+}
 
 RaffleEntry entryOf({int luckyNumber = 427, int tickets = 3}) =>
     RaffleEntry.fromMap(testUid, {

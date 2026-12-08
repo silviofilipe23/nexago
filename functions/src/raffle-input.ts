@@ -3,6 +3,8 @@ import {isObj, normalizeInstagramHandle, parseId} from "./prize-draw-input";
 import {
   AUTO_REQUIREMENT_KINDS,
   DECLARED_REQUIREMENT_KINDS,
+  isAutoRequirement,
+  type EntryMode,
   RAFFLE_LIMITS as L,
   type RaffleReferral,
   type RequirementKind,
@@ -183,6 +185,7 @@ function parseReferral(raw: unknown): RaffleReferral {
 
 export interface RaffleInput {
   raffleId: string | null;
+  entryMode: EntryMode;
   title: string;
   description: string;
   coverUrl: string | null;
@@ -202,6 +205,14 @@ export function parseRaffleInput(raw: unknown): RaffleInput {
   const reqRaw = raw["requirements"] ?? [];
   if (!Array.isArray(reqRaw)) throw invalid("Requisitos inválidos.");
   if (reqRaw.length > L.requirementsMax) throw invalid(`No máximo ${L.requirementsMax} requisitos.`);
+  const entryMode: EntryMode = raw["entryMode"] === "everyone" ? "everyone" : "signup";
+  if (raw["entryMode"] != null && raw["entryMode"] !== "signup" && raw["entryMode"] !== "everyone") {
+    throw invalid("Modalidade de participação inválida.");
+  }
+  const requirements = reqRaw.map(parseRequirement);
+  if (entryMode === "everyone" && requirements.some((r) => !isAutoRequirement(r.kind))) {
+    throw invalid("Sorteio para todo mundo não aceita requisitos que o atleta declara: ninguém passa pela inscrição para confirmar.");
+  }
   const closesAtMs = millis(raw["closesAt"], "Data de encerramento");
   const drawAtMs = optionalMillis(raw["drawAt"], "Data do sorteio");
   if (drawAtMs !== null && drawAtMs < closesAtMs) {
@@ -209,14 +220,16 @@ export function parseRaffleInput(raw: unknown): RaffleInput {
   }
   return {
     raffleId: raw["raffleId"] == null || raw["raffleId"] === "" ? null : parseRaffleId(raw["raffleId"]),
+    entryMode,
     title: requiredText(raw["title"], L.titleMin, L.titleMax, "Título"),
     description: optionalText(raw["description"], L.descriptionMax, "Descrição") ?? "",
     coverUrl: optionalHttpsUrl(raw["coverUrl"], "Capa"),
     closesAtMs,
     drawAtMs,
     prizes: prizesRaw.map(parsePrize),
-    requirements: reqRaw.map(parseRequirement),
-    referral: parseReferral(raw["referral"]),
+    requirements,
+    // Sem inscrição não há link de entrada: indicação não se aplica.
+    referral: entryMode === "everyone" ? parseReferral(null) : parseReferral(raw["referral"]),
     alternates: intInRange(raw["alternates"] ?? 0, 0, L.alternatesMax, "Suplentes"),
   };
 }

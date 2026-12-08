@@ -5,7 +5,7 @@ import {
   formatDateTime,
   padLucky,
   type Raffle,
-  type RaffleEntry,
+  type RaffleContact,
   type RaffleWinner,
   type WinnerStatus,
 } from '../data/raffle';
@@ -40,7 +40,9 @@ const WINNER_TONES: Record<WinnerStatus, PillTone> = { pending: 'yellow', delive
             <div class="who">
               <span class="name">
                 {{ contact(w)?.displayName ?? w.publicName }}
-                <span class="lucky">· {{ lucky(w.luckyNumber) }}</span>
+                @if (w.luckyNumber !== null) {
+                  <span class="lucky">· {{ lucky(w.luckyNumber) }}</span>
+                }
               </span>
               <span class="muted">{{ meta(w) }}</span>
               @if (w.reason) {
@@ -69,7 +71,9 @@ const WINNER_TONES: Record<WinnerStatus, PillTone> = { pending: 'yellow', delive
           <bo-raffle-avatar [name]="a.publicName" [photoUrl]="a.photoUrl" />
           <span class="name">
             {{ contacts().get(a.uid)?.displayName ?? a.publicName }}
-            <span class="lucky">· {{ lucky(a.luckyNumber) }}</span>
+            @if (a.luckyNumber !== null) {
+              <span class="lucky">· {{ lucky(a.luckyNumber) }}</span>
+            }
           </span>
           <span class="muted">{{ a.promoted ? 'promovido' : i + 1 + 'º suplente' }}</span>
         </div>
@@ -97,8 +101,8 @@ const WINNER_TONES: Record<WinnerStatus, PillTone> = { pending: 'yellow', delive
 })
 export class RaffleWinnersComponent {
   readonly raffle = input.required<Raffle>();
-  /** Entradas de ganhadores e suplentes (nome completo e Instagram para a entrega). */
-  readonly contacts = input<ReadonlyMap<string, RaffleEntry>>(new Map());
+  /** Contato de ganhadores e suplentes (nome completo, Instagram e, no `everyone`, telefone). */
+  readonly contacts = input<ReadonlyMap<string, RaffleContact>>(new Map());
   readonly busy = input(false);
 
   readonly deliver = output<RaffleWinner>();
@@ -108,18 +112,19 @@ export class RaffleWinnersComponent {
   protected readonly labels = WINNER_STATUS_LABELS;
   protected readonly tones = WINNER_TONES;
 
-  protected contact(w: RaffleWinner): RaffleEntry | undefined {
+  protected contact(w: RaffleWinner): RaffleContact | undefined {
     return this.contacts().get(w.uid);
   }
 
-  protected lucky(n: number): string {
+  protected lucky(n: number | null): string {
     return padLucky(n);
   }
 
   protected meta(w: RaffleWinner): string {
     const parts = [`${w.tickets} ${w.tickets === 1 ? 'chance' : 'chances'}`];
-    const ig = this.contact(w)?.instagramHandle;
-    if (ig) parts.push(ig);
+    const contact = this.contact(w);
+    if (contact?.phone) parts.push(contact.phone);
+    if (contact?.instagramHandle) parts.push(contact.instagramHandle);
     if (w.fromAlternate) parts.push('veio da suplência');
     if (w.resolvedAtMs !== null) parts.push(formatDateTime(w.resolvedAtMs));
     return parts.join(' · ');

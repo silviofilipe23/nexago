@@ -71,6 +71,17 @@ input::placeholder {
   color: rgba(244, 244, 245, 0.3);
 }
 
+/* O painel é só escuro, mas o :root não declara color-scheme: o navegador desenha
+   o ícone nativo do calendário/relógio no esquema claro (preto) sobre o fundo escuro.
+   Escopo só nos campos de data/hora pra não mudar o resto dos controles nativos. */
+input[type='date'],
+input[type='datetime-local'],
+input[type='time'],
+input[type='month'],
+input[type='week'] {
+  color-scheme: dark;
+}
+
 button {
   font: inherit;
 }

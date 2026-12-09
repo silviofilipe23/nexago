@@ -1,28 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
+import 'package:nexago_app/core/theme/app_theme_colors.dart';
 
 import '../../../core/formatting/app_currency_format.dart';
+import '../../../core/formatting/app_date_format.dart';
 import '../../../core/router/routes.dart';
-import '../../../core/theme/app_colors.dart';
-import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../../core/ui/app_status_views.dart';
 import '../../athlete/domain/athlete_profile_providers.dart';
 import '../domain/arena_booking_confirm_args.dart';
 import '../domain/arena_court.dart';
+import '../domain/arena_detail_agenda_labels.dart';
+import '../domain/arena_detail_agenda_logic.dart';
 import '../domain/arena_list_item.dart';
 import '../domain/arena_sport_codes.dart';
 import '../domain/capacity_slots_logic.dart';
+import '../domain/slot_vacancy_alert.dart';
+import '../domain/slot_vacancy_alerts_provider.dart';
 import '../domain/slots_page_logic.dart';
 import '../domain/slots_providers.dart';
-import 'widgets/slots/slots_bottom_bar.dart';
-import 'widgets/slots/slots_choice_chips.dart';
-import 'widgets/slots/slots_day_strip.dart';
-import 'widgets/slots/slots_page_header.dart';
+import 'slot_time_alert_toggle.dart';
+import 'widgets/arena_detail/arena_detail_agenda_controls.dart';
+import 'widgets/arena_detail/arena_detail_agenda_time_alert.dart';
+import 'widgets/slots/capacity_slots_widgets.dart';
 
-/// Escolha de horário numa arena "a arena define a quadra": esporte + dia + horário + duração,
-/// sem quadra. Ver `docs/product/reservas-por-capacidade.md` e o canvas (página do atleta).
+/// Escolha de horário numa arena "a arena define a quadra": dia, esporte,
+/// duração (com o preço) e horário, sem quadra. Desenho do canvas R1; ver
+/// também `docs/product/reservas-por-capacidade.md`.
 class CapacitySlotsView extends ConsumerStatefulWidget {
   const CapacitySlotsView({
     super.key,
@@ -35,8 +39,8 @@ class CapacitySlotsView extends ConsumerStatefulWidget {
 
   final ArenaListItem arena;
 
-  /// Esporte já escolhido (ex.: linha do esporte no perfil da arena). Fora dos reserváveis, vale
-  /// o padrão (principal do atleta ou o primeiro).
+  /// Esporte já escolhido (ex.: linha do esporte no perfil da arena). Fora
+  /// dos reserváveis, vale o padrão (principal do atleta ou o primeiro).
   final String? initialSport;
   final DateTime? initialDate;
   final VoidCallback? onBack;
@@ -50,12 +54,17 @@ class CapacitySlotsView extends ConsumerStatefulWidget {
 
 class _CapacitySlotsViewState extends ConsumerState<CapacitySlotsView> {
   static const _calendarDays = 21;
-  static final _metaDateFmt = DateFormat('EEE, d MMM', 'pt_BR');
+  static const _sidePadding = 16.0;
+  static const _sectionGap = 14.0;
 
   late DateTime _selectedDay;
   String? _sport;
   int? _durationMinutes;
   String? _selectedStart;
+
+  /// Horário lotado tocado: o do "Avise-me se abrir vaga às HH:MM".
+  String? _watchStart;
+  bool _alertLoading = false;
 
   @override
   void initState() {
@@ -64,12 +73,28 @@ class _CapacitySlotsViewState extends ConsumerState<CapacitySlotsView> {
     _sport = bookingSportCode(widget.initialSport);
   }
 
-  bool _sameDay(DateTime a, DateTime b) =>
-      a.year == b.year && a.month == b.month && a.day == b.day;
+  void _clearPick() {
+    _selectedStart = null;
+    _watchStart = null;
+  }
+
+  /// Livre: escolhe para reservar. Lotado: mostra o aviso daquele horário.
+  /// Um foco por vez; tocar de novo desfaz.
+  void _toggleTime(CapacityTime time) => setState(() {
+        if (time.isFull) {
+          _watchStart = _watchStart == time.startTime ? null : time.startTime;
+          _selectedStart = null;
+        } else {
+          _selectedStart =
+              _selectedStart == time.startTime ? null : time.startTime;
+          _watchStart = null;
+        }
+      });
 
   void _back() {
-    if (widget.onBack != null) {
-      widget.onBack!();
+    final onBack = widget.onBack;
+    if (onBack != null) {
+      onBack();
     } else if (context.canPop()) {
       context.pop();
     } else {
@@ -98,24 +123,62 @@ class _CapacitySlotsViewState extends ConsumerState<CapacitySlotsView> {
     );
   }
 
+  Future<void> _toggleAlert(
+    CapacityTime time,
+    List<ArenaCourt> candidates,
+    List<SlotVacancyAlert> dayAlerts,
+  ) async {
+    setState(() => _alertLoading = true);
+    try {
+      await toggleSlotTimeAlert(
+        context,
+        ref,
+        arenaId: widget.arena.id,
+        arenaName: widget.arena.name,
+        day: _selectedDay,
+        startTime: time.startTime,
+        endTime: time.endTime,
+        courtNames: {for (final c in candidates) c.id: c.name},
+        dayAlerts: dayAlerts,
+      );
+    } finally {
+      if (mounted) setState(() => _alertLoading = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final arena = widget.arena;
     final allocation = arena.bookingAllocation;
+    final now = DateTime.now();
+    final today = slotDayOnly(now);
     final courtsAsync = ref.watch(courtsStreamProvider(arena.id));
-    final slotsAsync = ref.watch(arenaDaySlotsProvider((arenaId: arena.id, day: _selectedDay)));
+    final slotsAsync = ref.watch(
+      arenaDaySlotsProvider((arenaId: arena.id, day: _selectedDay)),
+    );
     final courts = courtsAsync.valueOrNull ?? const <ArenaCourt>[];
     final primarySport = ref.watch(
-      athleteProfileProvider.select((p) => p.valueOrNull?.primarySportFirestoreId),
+      athleteProfileProvider.select(
+        (p) => p.valueOrNull?.primarySportFirestoreId,
+      ),
     );
     // O principal do atleta vem na frente e já selecionado.
-    final sports = capacitySportsForAthlete(capacitySports(allocation, courts), primarySport);
-    final sport = (_sport != null && sports.contains(_sport)) ? _sport : (sports.isNotEmpty ? sports.first : null);
-    final candidates = sport == null ? const <ArenaCourt>[] : capacityCandidateCourts(allocation, courts, sport);
+    final sports = capacitySportsForAthlete(
+      capacitySports(allocation, courts),
+      primarySport,
+    );
+    final sport = (_sport != null && sports.contains(_sport))
+        ? _sport
+        : (sports.isNotEmpty ? sports.first : null);
+    final candidates = sport == null
+        ? const <ArenaCourt>[]
+        : capacityCandidateCourts(allocation, courts, sport);
     final durations = capacityDurationOptions(candidates);
-    final duration = (_durationMinutes != null && durations.contains(_durationMinutes))
-        ? _durationMinutes!
-        : (durations.isNotEmpty ? durations.first : 60);
+    final chosenDuration = _durationMinutes;
+    final duration =
+        (chosenDuration != null && durations.contains(chosenDuration))
+            ? chosenDuration
+            : (durations.isNotEmpty ? durations.first : 60);
     final loading = courtsAsync.isLoading || slotsAsync.isLoading;
     final times = loading || sport == null
         ? const <CapacityTime>[]
@@ -124,18 +187,41 @@ class _CapacitySlotsViewState extends ConsumerState<CapacitySlotsView> {
             candidates: candidates,
             durationMinutes: duration,
             day: _selectedDay,
-            now: DateTime.now(),
+            now: now,
           );
     CapacityTime? selected;
+    CapacityTime? watched;
     for (final t in times) {
       if (t.startTime == _selectedStart && !t.isFull) selected = t;
+      if (t.startTime == _watchStart && t.isFull) watched = t;
     }
-    final price = sport == null ? null : capacityPriceFor(allocation, sport, duration);
+    final price =
+        sport == null ? null : capacityPriceFor(allocation, sport, duration);
     final stripStart = computeSlotsDayStripStart(
-      today: DateTime.now(),
+      today: now,
       selectedDay: _selectedDay,
       daysCount: _calendarDays,
     );
+
+    // Avisos do dia: só carrega quando há horário lotado para marcar.
+    final dayAlerts = times.any((t) => t.isFull)
+        ? ref
+                .watch(slotVacancyDayAlertsProvider((
+                  arenaId: arena.id,
+                  dateKey: calendarDateKey(_selectedDay),
+                )))
+                .valueOrNull ??
+            const <SlotVacancyAlert>[]
+        : const <SlotVacancyAlert>[];
+    final alertedStarts = activeAlertStartTimes(
+      dayAlerts,
+      {for (final c in candidates) c.id},
+    );
+
+    final dayLabel = agendaSelectionDayLabel(_selectedDay, today);
+    final chosen = selected;
+    final watchedTime = watched;
+    final chosenPrice = price;
 
     return Scaffold(
       backgroundColor: context.themeColors.canvas,
@@ -146,94 +232,145 @@ class _CapacitySlotsViewState extends ConsumerState<CapacitySlotsView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SlotsPageHeader(title: arena.name, onBack: _back, coverUrl: arena.coverUrl),
-                SlotsDayStrip(
+                CapacitySlotsHeader(arenaName: arena.name, onBack: _back),
+                ArenaDetailAgendaDays(
                   startDay: stripStart,
-                  selectedDay: _selectedDay,
                   daysCount: _calendarDays,
-                  calendarDays: null,
+                  selectedDay: _selectedDay,
+                  today: today,
+                  horizontalPadding: _sidePadding,
                   onSelect: (d) => setState(() {
-                    _selectedDay = d;
-                    _selectedStart = null;
+                    _selectedDay = slotDayOnly(d);
+                    _clearPick();
                   }),
-                  sameDay: _sameDay,
-                  dateOnly: slotDayOnly,
                 ),
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                    padding:
+                        const EdgeInsets.only(top: _sectionGap, bottom: 16),
                     children: [
                       if (sports.isNotEmpty) ...[
-                        _SectionLabel('Esporte'),
-                        // Todos numa linha só, rolando para o lado (sem quebrar em várias linhas).
-                        SlotsChoiceChipsRow<String>(
-                          scrollKey: const Key('capacity-sports'),
+                        ArenaDetailAgendaSportChips(
                           options: [
                             for (final s in sports)
-                              SlotsChoiceOption(value: s, label: courtSportLabel(s)),
+                              AgendaSportOption(
+                                value: s,
+                                label: courtSportLabel(s),
+                              ),
                           ],
-                          selected: sport ?? '',
+                          selected: sport,
+                          horizontalPadding: _sidePadding,
                           onSelected: (s) => setState(() {
                             _sport = s;
-                            _selectedStart = null;
+                            _clearPick();
                           }),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: _sectionGap),
                       ],
-                      const _CapacityNote(),
-                      if (widget.onChooseCourt != null)
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton(
-                            onPressed: widget.onChooseCourt,
-                            child: const Text('Prefiro escolher a quadra'),
-                          ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: _sidePadding,
                         ),
-                      const SizedBox(height: 12),
-                      if (durations.length > 1) ...[
-                        _SectionLabel('Duração'),
-                        SlotsDurationChips(
-                          durations: durations,
-                          selectedMinutes: duration,
-                          onSelected: (m) => setState(() {
-                            _durationMinutes = m;
-                            _selectedStart = null;
-                          }),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (durations.length > 1) ...[
+                              const CapacitySlotsSectionTitle('Duração'),
+                              const SizedBox(height: 8),
+                              CapacityDurationCards(
+                                durations: durations,
+                                selectedMinutes: duration,
+                                priceLabelFor: (minutes) =>
+                                    _priceLabel(sport, minutes),
+                                onSelected: (m) => setState(() {
+                                  _durationMinutes = m;
+                                  _clearPick();
+                                }),
+                              ),
+                              const SizedBox(height: _sectionGap),
+                            ],
+                            CapacitySlotsSectionTitle(
+                              'Horários livres',
+                              trailing: dayLabel,
+                            ),
+                            const SizedBox(height: 8),
+                            if (loading)
+                              const Padding(
+                                padding: EdgeInsets.only(top: 24),
+                                child: AppLoadingView(
+                                  message: 'Carregando horários…',
+                                ),
+                              )
+                            else if (sport == null)
+                              const _EmptyLine(
+                                'A arena ainda não abriu horários para reserva.',
+                              )
+                            else if (times.isEmpty)
+                              const _EmptyLine(
+                                'Sem horários neste dia. Escolha outro dia.',
+                              )
+                            else
+                              CapacityTimesGrid(
+                                times: times,
+                                selectedStart: chosen?.startTime,
+                                watchedStart: watchedTime?.startTime,
+                                alertedStarts: alertedStarts,
+                                onTimeTapped: _toggleTime,
+                              ),
+                            if (watchedTime != null) ...[
+                              const SizedBox(height: 8),
+                              ArenaDetailAgendaTimeAlertLink(
+                                startTime: watchedTime.startTime,
+                                active: alertedStarts
+                                    .contains(watchedTime.startTime),
+                                loading: _alertLoading,
+                                onTap: () => _toggleAlert(
+                                  watchedTime,
+                                  candidates,
+                                  dayAlerts,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: _sectionGap),
+                            const CapacitySlotsNote(),
+                            if (widget.onChooseCourt != null)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton(
+                                  onPressed: widget.onChooseCourt,
+                                  style: TextButton.styleFrom(
+                                    padding: EdgeInsets.zero,
+                                    foregroundColor:
+                                        context.themeColors.brandText,
+                                  ),
+                                  child: const Text(
+                                    'Prefiro escolher a quadra',
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
-                        const SizedBox(height: 12),
-                      ],
-                      if (loading)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 32),
-                          child: AppLoadingView(message: 'Carregando horários…'),
-                        )
-                      else if (sport == null)
-                        const _EmptyLine('A arena ainda não abriu horários para reserva.')
-                      else if (times.isEmpty)
-                        const _EmptyLine('Sem horários neste dia. Escolha outro dia.')
-                      else
-                        for (final t in times) ...[
-                          CapacityTimeTile(
-                            time: t,
-                            priceLabel: price != null ? formatBRLWhole(price) : null,
-                            selected: t.startTime == selected?.startTime,
-                            onTap: t.isFull ? null : () => setState(() => _selectedStart = t.startTime),
-                          ),
-                          const SizedBox(height: 10),
-                        ],
+                      ),
                     ],
                   ),
                 ),
-                SlotsBottomBar(
-                  enabled: selected != null && price != null && sport != null,
-                  metaLabel: selected == null
-                      ? null
-                      : '${formatSelectionDurationLabel(1, duration)} · ${_metaDateFmt.format(_selectedDay)}',
-                  totalLabel: selected == null || price == null ? null : formatBRLWhole(price),
-                  onPressed: () {
-                    if (selected == null || price == null || sport == null) return;
-                    _goToConfirm(sport, selected, price);
-                  },
+                CapacitySlotsBottomBar(
+                  title: chosen == null
+                      ? 'Escolha um horário'
+                      : '$dayLabel · ${chosen.startTime}–${chosen.endTime}',
+                  subtitle: sport == null
+                      ? ''
+                      : capacitySelectionSummary(
+                          sportLabel: courtSportLabel(sport),
+                          durationLabel: agendaDurationLabel(duration),
+                          priceLabel: chosenPrice == null
+                              ? null
+                              : formatBRLWhole(chosenPrice),
+                        ),
+                  onContinue:
+                      chosen == null || chosenPrice == null || sport == null
+                          ? null
+                          : () => _goToConfirm(sport, chosen, chosenPrice),
                 ),
               ],
             ),
@@ -242,64 +379,16 @@ class _CapacitySlotsViewState extends ConsumerState<CapacitySlotsView> {
       ),
     );
   }
-}
 
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(
-        text.toUpperCase(),
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: context.themeColors.onSurfaceMuted,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.2,
-            ),
-      ),
+  /// Preço de [minutes] no esporte escolhido, pronto para o cartão.
+  String? _priceLabel(String? sport, int minutes) {
+    if (sport == null) return null;
+    final price = capacityPriceFor(
+      widget.arena.bookingAllocation,
+      sport,
+      minutes,
     );
-  }
-}
-
-class _CapacityNote extends StatelessWidget {
-  const _CapacityNote();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.brand.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.brand.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.info_outline_rounded, size: 18, color: context.themeColors.brandText),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  const TextSpan(text: 'Você reserva o '),
-                  TextSpan(
-                    text: 'horário',
-                    style: TextStyle(fontWeight: FontWeight.w800, color: context.themeColors.onSurface),
-                  ),
-                  const TextSpan(text: '. A equipe da arena indica a quadra quando você chegar.'),
-                ],
-              ),
-              style: theme.textTheme.bodySmall?.copyWith(color: context.themeColors.onSurfaceMuted, height: 1.4),
-            ),
-          ),
-        ],
-      ),
-    );
+    return price == null ? null : formatBRLWhole(price);
   }
 }
 
@@ -310,123 +399,13 @@ class _EmptyLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 32),
+      padding: const EdgeInsets.symmetric(vertical: 24),
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.themeColors.onSurfaceMuted),
-      ),
-    );
-  }
-}
-
-/// Horário da grade por horário: preço, quantas quadras livres, "Últimas vagas", "Lotado".
-class CapacityTimeTile extends StatelessWidget {
-  const CapacityTimeTile({
-    super.key,
-    required this.time,
-    required this.selected,
-    required this.onTap,
-    this.priceLabel,
-  });
-
-  final CapacityTime time;
-  final bool selected;
-  final VoidCallback? onTap;
-  final String? priceLabel;
-
-  static String freeLabel(CapacityTime t) {
-    if (t.isFull) return 'todas as quadras ocupadas';
-    return t.freeCourts == 1 ? '1 quadra livre' : '${t.freeCourts} quadras livres';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = context.themeColors;
-    final full = time.isFull;
-    final last = time.isLastSpots;
-    final accent = selected ? AppColors.brand : (last ? colors.pending : colors.win);
-    final kicker = selected ? 'SELECIONADO' : (last ? 'ÚLTIMAS VAGAS' : null);
-    final detail = [if (priceLabel != null) priceLabel!, freeLabel(time)].join(' · ');
-
-    return Opacity(
-      opacity: full ? 0.45 : 1,
-      child: Material(
-        color: colors.surfaceCard,
-        borderRadius: BorderRadius.circular(14),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: selected ? AppColors.brand : colors.surfaceRaised,
-                width: selected ? 2 : 1,
-              ),
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: context.themeColors.onSurfaceMuted,
             ),
-            child: Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: colors.surfaceRaised,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(Icons.schedule_rounded, color: full ? colors.onSurfaceMuted : accent, size: 22),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (kicker != null && !full) ...[
-                        Text(
-                          kicker,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: selected ? AppColors.brand : colors.pending,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 0.4,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                      ],
-                      Text(
-                        '${time.startTime} - ${time.endTime}',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w900,
-                          color: full ? colors.onSurfaceMuted : colors.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        detail,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: colors.onSurfaceMuted,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (selected)
-                  const Icon(Icons.check_circle_rounded, color: AppColors.brand, size: 24)
-                else if (full)
-                  Text(
-                    'LOTADO',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: colors.onSurfaceMuted,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.8,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

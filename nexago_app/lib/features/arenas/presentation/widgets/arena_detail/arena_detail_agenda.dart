@@ -27,6 +27,7 @@ import '../../../domain/slot_vacancy_alerts_provider.dart';
 import '../../../domain/slots_page_logic.dart';
 import '../../../domain/slots_providers.dart';
 import '../../arena_booking_navigation.dart';
+import '../../slot_time_alert_toggle.dart';
 import '../slots/slots_vacancy_topic_prompt.dart';
 import 'arena_detail_agenda_section.dart';
 import 'arena_detail_bottom_cta.dart';
@@ -270,65 +271,19 @@ class _ArenaDetailAgendaState extends ConsumerState<ArenaDetailAgenda> {
     AgendaTime time,
     List<SlotVacancyAlert> dayAlerts,
   ) async {
-    final user = ref.read(authServiceProvider).currentUser;
-    if (user == null) {
-      showAppSnackBar(context, 'Entre na conta para ativar alertas.');
-      return;
-    }
-    final service = ref.read(slotVacancyAlertServiceProvider);
-    final courtIds = {for (final c in view.candidates) c.id};
-    final courtNames = {for (final c in view.candidates) c.id: c.name};
-    final active =
-        activeAlertStartTimes(dayAlerts, courtIds).contains(time.startTime);
     setState(() => _timeNotifyLoading = true);
     try {
-      if (active) {
-        for (final alert in dayAlerts) {
-          if (alert.startTime != time.startTime) continue;
-          if (!courtIds.contains(alert.courtId)) continue;
-          await service.unsubscribe(
-            userId: user.uid,
-            key: SlotVacancyAlertKey(
-              arenaId: alert.arenaId,
-              courtId: alert.courtId,
-              date: _day,
-              startTime: alert.startTime,
-            ),
-          );
-        }
-        if (mounted) showAppSnackBar(context, 'Aviso desativado.');
-        return;
-      }
-      await promptAvailableSlotsTopicIfOff(context, ref);
-      final keys = timeAlertKeys(
+      await toggleSlotTimeAlert(
+        context,
+        ref,
         arenaId: widget.arena.id,
-        courtIds: courtIds,
+        arenaName: widget.arena.name,
         day: _day,
         startTime: time.startTime,
         endTime: time.endTime,
+        courtNames: {for (final c in view.candidates) c.id: c.name},
+        dayAlerts: dayAlerts,
       );
-      for (final key in keys) {
-        await service.subscribe(
-          userId: user.uid,
-          key: key,
-          arenaName: widget.arena.name,
-          courtName: courtNames[key.courtId] ?? 'Quadra',
-        );
-      }
-      if (mounted) {
-        showAppSnackBar(
-          context,
-          'Avisamos você se abrir vaga às ${time.startTime}.',
-        );
-      }
-    } on Exception {
-      if (mounted) {
-        showAppSnackBar(
-          context,
-          'Não foi possível salvar o aviso. Tente de novo.',
-          isError: true,
-        );
-      }
     } finally {
       if (mounted) setState(() => _timeNotifyLoading = false);
     }

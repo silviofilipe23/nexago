@@ -7,6 +7,7 @@ import '../../../../../core/theme/app_colors.dart';
 import '../../../domain/arena_detail_agenda_logic.dart';
 import 'arena_detail_agenda_controls.dart';
 import 'arena_detail_agenda_time_alert.dart';
+import '../dashed_rrect_painter.dart';
 
 /// Agenda da aba Reservar, no desenho do canvas: dias, esportes, "Horários
 /// livres" com a duração e a grade de horários. Tocar num horário livre o
@@ -324,7 +325,7 @@ class _TimeChip extends StatelessWidget {
       excludeSemantics: true,
       child: full
           ? CustomPaint(
-              painter: _DashedRRectPainter(
+              painter: DashedRRectPainter(
                 color: selected
                     ? AppColors.brand
                     : colors.outline.withValues(alpha: 0.6),
@@ -353,47 +354,6 @@ class _TimeChip extends StatelessWidget {
             ),
     );
   }
-}
-
-/// Borda tracejada do horário lotado.
-class _DashedRRectPainter extends CustomPainter {
-  const _DashedRRectPainter({
-    required this.color,
-    required this.radius,
-    this.strokeWidth = 1,
-  });
-
-  static const double dash = 4;
-  static const double space = 3;
-
-  final Color color;
-  final double radius;
-  final double strokeWidth;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth;
-    final rect = (Offset.zero & size).deflate(strokeWidth / 2);
-    final path = Path()
-      ..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
-    for (final metric in path.computeMetrics()) {
-      var distance = 0.0;
-      while (distance < metric.length) {
-        final end = (distance + dash).clamp(0.0, metric.length);
-        canvas.drawPath(metric.extractPath(distance, end), paint);
-        distance += dash + space;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedRRectPainter old) =>
-      old.color != color ||
-      old.radius != radius ||
-      old.strokeWidth != strokeWidth;
 }
 
 /// Dia lotado ou sem horário: explica, oferece o próximo dia com vaga e, no

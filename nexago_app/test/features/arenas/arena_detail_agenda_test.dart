@@ -178,7 +178,7 @@ Future<_Navigation> _pump(
 }
 
 void main() {
-  testWidgets('shows free times by period with the cheapest price',
+  testWidgets('shows the free times in one grid with the cheapest price',
       (tester) async {
     await _pump(
       tester,
@@ -190,11 +190,14 @@ void main() {
       ],
     );
 
-    expect(find.text('Horários'), findsOneWidget);
-    expect(find.text('NOITE · 1 LIVRE'), findsOneWidget);
+    expect(find.text('Horários livres'), findsOneWidget);
+    expect(find.text('Hoje'), findsOneWidget);
+    expect(find.text('08'), findsOneWidget);
+    expect(find.text('Ver grade completa'), findsNothing);
+    expect(find.textContaining('LIVRE'), findsNothing);
     expect(find.text('19:00'), findsOneWidget);
     expect(find.textContaining('90'), findsWidgets);
-    expect(find.text('lotado'), findsOneWidget);
+    expect(find.text('Lotado'), findsOneWidget);
     expect(find.text('Reservar'), findsNothing);
   });
 
@@ -213,8 +216,11 @@ void main() {
     await tester.pump();
 
     expect(find.text('Reservar'), findsOneWidget);
-    expect(find.textContaining('19:00–20:00'), findsOneWidget);
-    expect(find.textContaining('Quadra 2'), findsOneWidget);
+    expect(find.text('Hoje · 19:00–20:00'), findsOneWidget);
+    expect(
+      find.textContaining('Quadra 2 · Beach tennis · R'),
+      findsOneWidget,
+    );
 
     await tester.tap(find.text('Reservar'));
     await tester.pumpAndSettle();

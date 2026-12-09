@@ -22,9 +22,13 @@ class ArenaProfessorLinkCard extends ConsumerWidget {
     required this.arenaId,
     required this.arenaName,
     this.arenaLogoUrl,
+    this.topSpacing = 28,
   });
 
   final String arenaId;
+
+  /// Espaço acima do título; a aba do perfil usa o vão dela.
+  final double topSpacing;
   final String arenaName;
   final String? arenaLogoUrl;
 
@@ -40,7 +44,7 @@ class ArenaProfessorLinkCard extends ConsumerWidget {
     final now = ref.watch(professorLinksClockProvider)();
     final open = link != null && effectiveProfessorLinkStatus(link, now).isOpen;
     return Padding(
-      padding: const EdgeInsets.only(top: 28),
+      padding: EdgeInsets.only(top: topSpacing),
       child: ProfessorLinksCard(
         key: const Key('arena-professor-card'),
         padding: const EdgeInsets.all(16),

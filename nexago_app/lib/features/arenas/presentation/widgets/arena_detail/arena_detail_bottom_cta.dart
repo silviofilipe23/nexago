@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
-import 'package:nexago_app/core/theme/app_typography.dart';
 
 import '../../../../../core/formatting/app_currency_format.dart';
 import '../../../../../core/theme/app_colors.dart';
@@ -13,10 +12,10 @@ class ArenaDetailBookingSelection {
     required this.onReserve,
   });
 
-  /// Ex.: "19:00–20:00".
+  /// Ex.: "Hoje · 19:00–20:00".
   final String title;
 
-  /// Ex.: "sex, 21 mar · Quadra 2 · R$ 120".
+  /// Ex.: "Quadra 2 · Beach tennis · R$ 120".
   final String subtitle;
   final VoidCallback onReserve;
 }
@@ -102,29 +101,15 @@ class ArenaDetailBottomCta extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text.rich(
-          TextSpan(
-            children: [
-              TextSpan(
-                text: 'a partir de ',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: colors.onSurfaceMuted,
-                ),
-              ),
-              TextSpan(
-                text: '${formatBRLWhole(price)}/h',
-                style: AppTypography.mono(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: colors.onSurface,
-                ),
-              ),
-            ],
-          ),
+        Text(
+          'A partir de ${formatBRLWhole(price)}/h',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: colors.onSurface,
+          ),
         ),
         if (availability != null) ...[
           const SizedBox(height: 2),
@@ -132,13 +117,7 @@ class ArenaDetailBottomCta extends StatelessWidget {
             availability,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: (freeSlotsToday ?? 0) > 0
-                  ? colors.win
-                  : colors.onSurfaceMuted,
-            ),
+            style: TextStyle(fontSize: 12, color: colors.onSurfaceMuted),
           ),
         ],
       ],
@@ -162,9 +141,9 @@ class _SelectionSummary extends StatelessWidget {
           selection.title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: AppTypography.mono(
-            fontSize: 14,
-            fontWeight: FontWeight.w800,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
             color: colors.onSurface,
           ),
         ),
@@ -173,11 +152,7 @@ class _SelectionSummary extends StatelessWidget {
           selection.subtitle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: colors.onSurfaceMuted,
-          ),
+          style: TextStyle(fontSize: 12, color: colors.onSurfaceMuted),
         ),
       ],
     );
@@ -199,21 +174,14 @@ class _CtaButton extends StatelessWidget {
         foregroundColor: AppColors.black,
         elevation: 0,
         minimumSize: const Size(0, 52),
-        padding: const EdgeInsets.symmetric(horizontal: 22),
+        padding: const EdgeInsets.symmetric(horizontal: 26),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(999),
         ),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(width: 8),
-          const Icon(Icons.arrow_forward_rounded, size: 20),
-        ],
+      child: Text(
+        label,
+        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
       ),
     );
   }

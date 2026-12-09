@@ -12,9 +12,16 @@ import '../../../domain/arena_club_session.dart';
 /// Seção "Clubinho" no detalhe da arena: próximas sessões abertas com vagas.
 /// Não renderiza nada quando a arena não tem sessões futuras.
 class ArenaDetailClubSection extends ConsumerWidget {
-  const ArenaDetailClubSection({super.key, required this.arenaId});
+  const ArenaDetailClubSection({
+    super.key,
+    required this.arenaId,
+    this.topSpacing = 28,
+  });
 
   final String arenaId;
+
+  /// Espaço acima do título; a aba do perfil usa o vão dela.
+  final double topSpacing;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -27,7 +34,7 @@ class ArenaDetailClubSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 28),
+        SizedBox(height: topSpacing),
         Text(
           'Clubinho',
           style: theme.textTheme.titleMedium?.copyWith(

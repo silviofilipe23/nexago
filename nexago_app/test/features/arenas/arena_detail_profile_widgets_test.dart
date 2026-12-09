@@ -18,7 +18,6 @@ import 'package:nexago_app/features/arenas/presentation/widgets/arena_detail/are
 import 'package:nexago_app/features/organizer_public_profile/data/organizer_event_mapper.dart';
 import 'package:nexago_app/features/organizer_public_profile/domain/organizer_event.dart';
 import 'package:nexago_app/features/tournaments/data/tournament_inscriptions_repository.dart';
-import 'package:nexago_app/features/arenas/presentation/widgets/arena_detail/arena_detail_anchor_bar.dart';
 import 'package:nexago_app/features/arenas/presentation/widgets/arena_detail/arena_detail_bottom_cta.dart';
 import 'package:nexago_app/features/arenas/presentation/widgets/arena_detail/arena_detail_other_offers.dart';
 import 'package:nexago_app/features/arenas/presentation/widgets/arena_detail/arena_detail_hero.dart';
@@ -145,7 +144,9 @@ void main() {
       );
 
       expect(find.text('4 horários livres hoje'), findsOneWidget);
-      expect(find.textContaining('/h', findRichText: true), findsOneWidget);
+      expect(find.textContaining('A partir de R'), findsOneWidget);
+      expect(find.textContaining('/h'), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
       await tester.tap(find.text('Ver horários'));
       expect(taps, 1);
     });
@@ -167,8 +168,7 @@ void main() {
       await _pump(tester, ArenaDetailBottomCta(onPressed: () {}));
 
       expect(find.text('Ver horários'), findsOneWidget);
-      expect(
-          find.textContaining('a partir de', findRichText: true), findsNothing);
+      expect(find.textContaining('A partir de'), findsNothing);
     });
   });
 
@@ -402,25 +402,6 @@ void main() {
     });
   });
 
-  group('ArenaDetailAnchorBar', () {
-    testWidgets('each shortcut calls its section', (tester) async {
-      final calls = <String>[];
-      await _pump(
-        tester,
-        ArenaDetailAnchorBar(
-          anchors: [
-            ArenaDetailAnchor(label: 'Horários', onTap: () => calls.add('h')),
-            ArenaDetailAnchor(label: 'Quadras', onTap: () => calls.add('q')),
-          ],
-        ),
-      );
-
-      await tester.tap(find.text('Quadras'));
-      await tester.tap(find.text('Horários'));
-      expect(calls, ['q', 'h']);
-    });
-  });
-
   group('ArenaDetailOpenStatusLine', () {
     testWidgets('shows the open label', (tester) async {
       await _pump(
@@ -452,7 +433,6 @@ void main() {
         ),
       );
 
-      expect(find.text('HORÁRIOS DE RESERVA'), findsOneWidget);
       expect(find.text('Seg–Sex'), findsOneWidget);
       expect(find.text('07:00–23:00'), findsOneWidget);
       expect(find.text('Fechado'), findsOneWidget);
@@ -461,7 +441,39 @@ void main() {
     testWidgets('renders nothing without rows', (tester) async {
       await _pump(tester, const ArenaDetailWeekHours(rows: []));
 
-      expect(find.text('HORÁRIOS DE RESERVA'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(ArenaDetailWeekHours),
+          matching: find.byType(DecoratedBox),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('marks the row that covers today', (tester) async {
+      await _pump(
+        tester,
+        const ArenaDetailWeekHours(
+          todayWeekday: DateTime.wednesday,
+          rows: [
+            ArenaWeekHoursRow(
+              daysLabel: 'Seg–Sex',
+              hoursLabel: '07:00–23:00',
+              firstWeekday: DateTime.monday,
+              lastWeekday: DateTime.friday,
+            ),
+            ArenaWeekHoursRow(
+              daysLabel: 'Sáb–Dom',
+              hoursLabel: 'Fechado',
+              firstWeekday: DateTime.saturday,
+              lastWeekday: DateTime.sunday,
+            ),
+          ],
+        ),
+      );
+
+      expect(find.text('Seg–Sex · hoje'), findsOneWidget);
+      expect(find.text('Sáb–Dom'), findsOneWidget);
     });
   });
 

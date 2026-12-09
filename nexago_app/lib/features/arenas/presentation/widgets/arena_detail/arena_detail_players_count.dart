@@ -9,7 +9,14 @@ import 'arena_detail_info_sections.dart';
 /// últimas semanas (regra de privacidade do dono: nenhum nome, foto ou
 /// amigo). Some sem atleta no período.
 class ArenaDetailPlayersCount extends ConsumerWidget {
-  const ArenaDetailPlayersCount({super.key, required this.arenaId});
+  const ArenaDetailPlayersCount({
+    super.key,
+    required this.arenaId,
+    this.topSpacing = 28,
+  });
+
+  /// Espaço acima do título; a aba do perfil usa o vão dela.
+  final double topSpacing;
 
   /// Mesma janela do resumo de movimento (`POPULAR_TIMES_WEEKS`).
   static const int weeks = 8;
@@ -33,7 +40,7 @@ class ArenaDetailPlayersCount extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 28),
+        SizedBox(height: topSpacing),
         const ArenaDetailSectionTitle('Quem joga aqui'),
         const SizedBox(height: 10),
         Row(

@@ -25,6 +25,8 @@ class ArenaClubSession {
     required this.pendingCount,
     required this.status,
     required this.source,
+    this.reopenedAsSessionId,
+    this.reopenedFromSessionId,
   });
 
   final String id;
@@ -56,6 +58,12 @@ class ArenaClubSession {
 
   /// `series` | `manual`.
   final String source;
+
+  /// Cancelada que já foi reativada: id da sessão nova no mesmo dia/horário.
+  final String? reopenedAsSessionId;
+
+  /// Sessão que reativou uma cancelada: id da cancelada.
+  final String? reopenedFromSessionId;
 
   bool get isScheduled => status == 'scheduled';
   bool get isCanceled => status == 'canceled';
@@ -129,6 +137,8 @@ class ArenaClubSession {
       pendingCount: _intOr(data['pendingCount'], 0),
       status: _stringOr(data['status'], ''),
       source: _stringOr(data['source'], 'series'),
+      reopenedAsSessionId: _trimmedOrNull(data['reopenedAsSessionId']),
+      reopenedFromSessionId: _trimmedOrNull(data['reopenedFromSessionId']),
     );
   }
 
@@ -140,8 +150,7 @@ class ArenaClubSession {
     return t.isEmpty ? fallback : t;
   }
 
-  static int _intOr(dynamic v, int fallback) =>
-      v is num ? v.toInt() : fallback;
+  static int _intOr(dynamic v, int fallback) => v is num ? v.toInt() : fallback;
 
   static double _doubleOr(dynamic v, double fallback) =>
       v is num ? v.toDouble() : fallback;

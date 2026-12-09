@@ -127,8 +127,8 @@ const SESSION_TONE: Record<ClubSessionStatus, PillTone> = {
         <ar-modal (close)="sessionModalOpen.set(false)">
           <p class="modal-title">Abrir em outro dia</p>
           <p class="modal-text">
-            A sessão usa a configuração atual do clubinho (quadras, vagas, valor) e bloqueia a
-            agenda na data e no horário escolhidos. A lista abre na hora.
+            A sessão usa a configuração atual do clubinho (quadras, valor) e bloqueia a agenda na
+            data e no horário escolhidos. As vagas valem só para esta sessão. A lista abre na hora.
           </p>
           <div class="field-label">Data</div>
           <input type="date" class="input-box" [min]="today" [value]="newSessionDate()" (input)="newSessionDate.set($any($event.target).value)" />
@@ -142,6 +142,16 @@ const SESSION_TONE: Record<ClubSessionStatus, PillTone> = {
               <input type="time" class="input-box" [value]="newSessionEnd()" (input)="newSessionEnd.set($any($event.target).value)" />
             </div>
           </div>
+          <div class="field-label spaced">Vagas desta sessão</div>
+          <input
+            type="number"
+            inputmode="numeric"
+            class="input-box"
+            min="1"
+            max="500"
+            [value]="newSessionCapacity()"
+            (input)="newSessionCapacity.set($any($event.target).value)"
+          />
           @if (modalError(); as err) {
             <div class="error-banner modal-error">{{ err }}</div>
           }
@@ -333,6 +343,10 @@ const SESSION_TONE: Record<ClubSessionStatus, PillTone> = {
       box-sizing: border-box;
     }
 
+    .field-label.spaced {
+      margin-top: 14px;
+    }
+
     /* minmax(0, 1fr): input de hora tem min-content largo e estoura a coluna no celular. */
     .time-row {
       display: grid;
@@ -430,9 +444,19 @@ export class PanelClubDetailComponent {
   protected readonly newSessionDate = signal('');
   protected readonly newSessionStart = signal('');
   protected readonly newSessionEnd = signal('');
-  protected readonly canCreateSession = computed(
-    () => !!this.newSessionDate() && !!this.newSessionStart() && !!this.newSessionEnd(),
-  );
+  protected readonly newSessionCapacity = signal('');
+  private readonly newSessionCapacityValue = computed(() => Number(this.newSessionCapacity()));
+  protected readonly canCreateSession = computed(() => {
+    const capacity = this.newSessionCapacityValue();
+    return (
+      !!this.newSessionDate() &&
+      !!this.newSessionStart() &&
+      !!this.newSessionEnd() &&
+      Number.isInteger(capacity) &&
+      capacity >= 1 &&
+      capacity <= 500
+    );
+  });
   protected readonly modalError = signal<string | null>(null);
 
   protected readonly subtitle = computed(() => {
@@ -443,7 +467,20 @@ export class PanelClubDetailComponent {
   private readonly clubId = this.route.snapshot.paramMap.get('clubId') ?? '';
 
   constructor() {
-    void this.load();
+    void this.load().then(() => this.openModalFromQuery());
+  }
+
+  /** "Cadastrar outra no mesmo horário" (tela da sessão cancelada) chega com o modal preenchido. */
+  private openModalFromQuery(): void {
+    const params = this.route.snapshot.queryParamMap;
+    const date = params.get('novaSessao');
+    if (!date || !this.club() || this.club()?.status !== 'active') return;
+    this.openSessionModal({
+      date,
+      start: params.get('inicio') ?? undefined,
+      end: params.get('fim') ?? undefined,
+      capacity: params.get('vagas') ?? undefined,
+    });
   }
 
   private async load(): Promise<void> {
@@ -491,13 +528,16 @@ export class PanelClubDetailComponent {
     }
   }
 
-  protected openSessionModal(): void {
+  protected openSessionModal(
+    prefill: { date?: string; start?: string; end?: string; capacity?: string } = {},
+  ): void {
     if (this.readOnly()) return;
     this.modalError.set(null);
-    // Padrão: hoje, no horário do clubinho — o caso comum é "abrir só hoje".
-    this.newSessionDate.set(this.today);
-    this.newSessionStart.set(this.club()?.startTime ?? '');
-    this.newSessionEnd.set(this.club()?.endTime ?? '');
+    // Padrão: hoje, no horário e com as vagas do clubinho — o caso comum é "abrir só hoje".
+    this.newSessionDate.set(prefill.date ?? this.today);
+    this.newSessionStart.set(prefill.start ?? this.club()?.startTime ?? '');
+    this.newSessionEnd.set(prefill.end ?? this.club()?.endTime ?? '');
+    this.newSessionCapacity.set(prefill.capacity ?? String(this.club()?.capacity ?? ''));
     this.sessionModalOpen.set(true);
   }
 
@@ -512,6 +552,7 @@ export class PanelClubDetailComponent {
         date,
         startTime: this.newSessionStart(),
         endTime: this.newSessionEnd(),
+        capacity: this.newSessionCapacityValue(),
       });
       this.sessionModalOpen.set(false);
       this.openSession(result.sessionId);

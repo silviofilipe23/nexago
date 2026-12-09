@@ -141,6 +141,8 @@ export interface CreateClubSessionInput {
   /** Horário desta sessão; ausente = horário padrão do clubinho. */
   startTime?: string;
   endTime?: string;
+  /** Vagas desta sessão; ausente = vagas do clubinho. */
+  capacity?: number;
 }
 
 export async function createClubSession(
@@ -152,6 +154,43 @@ export async function createClubSession(
       CreateClubSessionInput,
       { sessionId: string; skippedCourtIds: string[] }
     >(functions, 'createArenaClubSession')(input);
+    return result.data;
+  } catch (err) {
+    throw mapFunctionsError(err);
+  }
+}
+
+/** Vagas próprias de uma sessão agendada (nunca abaixo de confirmados + aguardando PIX). */
+export async function updateClubSessionCapacity(
+  functions: Functions,
+  sessionId: string,
+  capacity: number,
+): Promise<void> {
+  try {
+    await httpsCallable<{ sessionId: string; capacity: number }, unknown>(
+      functions,
+      'updateArenaClubSessionCapacity',
+    )({ sessionId, capacity });
+  } catch (err) {
+    throw mapFunctionsError(err);
+  }
+}
+
+export interface ReopenClubSessionResult {
+  sessionId: string;
+  reopenedFromSessionId: string;
+  skippedCourtIds: string[];
+  notified: number;
+}
+
+/** Reativa uma sessão cancelada: abre outra no mesmo dia/horário com a mesma configuração
+ *  (a cancelada fica como histórico, com os estornos) e avisa quem estava na lista. */
+export async function reopenClubSession(functions: Functions, sessionId: string): Promise<ReopenClubSessionResult> {
+  try {
+    const result = await httpsCallable<{ sessionId: string }, ReopenClubSessionResult>(
+      functions,
+      'reopenArenaClubSession',
+    )({ sessionId });
     return result.data;
   } catch (err) {
     throw mapFunctionsError(err);

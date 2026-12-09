@@ -16,6 +16,7 @@ import '../domain/arena_access_providers.dart';
 import '../domain/arena_club.dart';
 import '../domain/arena_club_admin_providers.dart';
 import '../domain/arena_staff_role.dart';
+import 'club_session_schedule_picker.dart';
 import 'widgets/arena_async_state.dart';
 import 'widgets/arena_dashboard_tokens.dart';
 
@@ -73,8 +74,7 @@ class _ArenaClubDetailsPageState extends ConsumerState<ArenaClubDetailsPage> {
                   }
                   return _buildBody(context, club, canWrite: canWrite);
                 },
-                loading: () =>
-                    const ArenaLoadingState(label: 'Carregando...'),
+                loading: () => const ArenaLoadingState(label: 'Carregando...'),
                 error: (e, _) => ArenaErrorState(message: '$e'),
               ),
             ),
@@ -84,7 +84,8 @@ class _ArenaClubDetailsPageState extends ConsumerState<ArenaClubDetailsPage> {
     );
   }
 
-  Widget _buildBody(BuildContext context, ArenaClub club, {required bool canWrite}) {
+  Widget _buildBody(BuildContext context, ArenaClub club,
+      {required bool canWrite}) {
     final theme = Theme.of(context);
     final sessionsAsync = ref.watch(arenaClubSessionsProvider(club.id));
 
@@ -167,9 +168,7 @@ class _ArenaClubDetailsPageState extends ConsumerState<ArenaClubDetailsPage> {
               padding: const EdgeInsets.symmetric(vertical: 14),
             ),
             icon: Icon(
-              club.isPaused
-                  ? Icons.play_arrow_rounded
-                  : Icons.pause_rounded,
+              club.isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
             ),
             label: Text(
               club.isPaused ? 'Reativar clubinho' : 'Pausar clubinho',
@@ -208,66 +207,27 @@ class _ArenaClubDetailsPageState extends ConsumerState<ArenaClubDetailsPage> {
   }
 
   Future<void> _createSingleSession(ArenaClub club) async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: now,
-      firstDate: DateTime(now.year, now.month, now.day),
-      lastDate: now.add(const Duration(days: 365)),
+    // Horário e vagas próprios da sessão (padrão = os do clubinho): permite
+    // abrir "só hoje, de tal hora a tal hora" sem mexer no clubinho.
+    final schedule = await pickClubSessionSchedule(
+      context,
+      initialStart:
+          clubParseTime(club.startTime) ?? const TimeOfDay(hour: 18, minute: 0),
+      initialEnd:
+          clubParseTime(club.endTime) ?? const TimeOfDay(hour: 21, minute: 0),
+      initialCapacity: club.capacity,
     );
-    if (picked == null || !mounted) return;
-
-    // Horário próprio da sessão (padrão = o do clubinho): permite abrir "só
-    // hoje, de tal hora a tal hora" sem mexer no clubinho.
-    final start = await showTimePicker(
-      context: context,
-      initialTime: _parseTime(club.startTime) ??
-          const TimeOfDay(hour: 18, minute: 0),
-      helpText: 'INÍCIO DA SESSÃO',
-    );
-    if (start == null || !mounted) return;
-    final end = await showTimePicker(
-      context: context,
-      initialTime:
-          _parseTime(club.endTime) ?? const TimeOfDay(hour: 21, minute: 0),
-      helpText: 'FIM DA SESSÃO',
-    );
-    if (end == null || !mounted) return;
-
-    final startMin = start.hour * 60 + start.minute;
-    final endMin = end.hour * 60 + end.minute;
-    // Fim 00:00 = meia-noite (mesma regra do servidor).
-    if (!(endMin == 0 && startMin > 0) && endMin <= startMin) {
-      showAppSnackBar(
-        context,
-        'O horário de fim precisa ser depois do início.',
-        isError: true,
-      );
-      return;
-    }
-    final startAt = DateTime(
-      picked.year,
-      picked.month,
-      picked.day,
-      start.hour,
-      start.minute,
-    );
-    if (!startAt.isAfter(DateTime.now())) {
-      showAppSnackBar(
-        context,
-        'O horário de início já passou — escolha um horário futuro.',
-        isError: true,
-      );
-      return;
-    }
+    if (schedule == null || !mounted) return;
+    final picked = schedule.date;
 
     setState(() => _busy = true);
     try {
       final result = await ref.read(arenaClubServiceProvider).createSession(
             clubId: club.id,
-            date: _dateKey(picked),
-            startTime: _formatTime(start),
-            endTime: _formatTime(end),
+            date: schedule.dateKey,
+            startTime: schedule.startLabel,
+            endTime: schedule.endLabel,
+            capacity: schedule.capacity,
           );
       if (!mounted) return;
       if (result.skippedCourtIds.isNotEmpty) {
@@ -359,24 +319,6 @@ class _ArenaClubDetailsPageState extends ConsumerState<ArenaClubDetailsPage> {
       if (mounted) setState(() => _busy = false);
     }
   }
-
-  static TimeOfDay? _parseTime(String hhmm) {
-    final match = RegExp(r'^(\d{2}):(\d{2})').firstMatch(hhmm.trim());
-    if (match == null) return null;
-    return TimeOfDay(
-      hour: int.parse(match.group(1)!),
-      minute: int.parse(match.group(2)!),
-    );
-  }
-
-  static String _formatTime(TimeOfDay t) =>
-      '${t.hour.toString().padLeft(2, '0')}:'
-      '${t.minute.toString().padLeft(2, '0')}';
-
-  static String _dateKey(DateTime d) =>
-      '${d.year.toString().padLeft(4, '0')}-'
-      '${d.month.toString().padLeft(2, '0')}-'
-      '${d.day.toString().padLeft(2, '0')}';
 }
 
 class _DetailsHeader extends StatelessWidget {
@@ -598,9 +540,7 @@ class _SessionTile extends StatelessWidget {
             child: Row(
               children: [
                 Icon(
-                  canceled
-                      ? Icons.event_busy_rounded
-                      : Icons.event_rounded,
+                  canceled ? Icons.event_busy_rounded : Icons.event_rounded,
                   size: 18,
                   color: canceled
                       ? context.themeColors.live

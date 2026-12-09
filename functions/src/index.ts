@@ -185,6 +185,10 @@ export {
   addArenaClubParticipant,
   removeArenaClubParticipant,
 } from "./arena-club";
+export {
+  updateArenaClubSessionCapacity,
+  reopenArenaClubSession,
+} from "./arena-club-session-admin";
 export {materializeArenaClubSessions} from "./arena-club-materializer";
 export {
   joinArenaClubSession,

@@ -140,6 +140,23 @@ void main() {
       expect(session.source, 'series');
     });
 
+    test('ids de reativação: trim, vazio vira null', () {
+      final canceled = sessionFrom({
+        'status': 'canceled',
+        'reopenedAsSessionId': ' club_c1_2026-07-24_r2 ',
+      });
+      expect(canceled.reopenedAsSessionId, 'club_c1_2026-07-24_r2');
+      expect(canceled.reopenedFromSessionId, isNull);
+
+      final reopened = sessionFrom({
+        'status': 'scheduled',
+        'reopenedFromSessionId': 'club_c1_2026-07-24',
+        'reopenedAsSessionId': '  ',
+      });
+      expect(reopened.reopenedFromSessionId, 'club_c1_2026-07-24');
+      expect(reopened.reopenedAsSessionId, isNull);
+    });
+
     test('startAt aceita DateTime além de Timestamp', () {
       final start = DateTime(2026, 7, 24, 15);
       expect(sessionFrom({'startAt': start}).startAt, start);

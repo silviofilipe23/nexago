@@ -21,6 +21,8 @@ import {
   type ClubParticipant,
   type ClubParticipantStatus,
 } from './club.model';
+import { ClubSessionBannerComponent } from './club-session-banner.component';
+import { ClubSessionCapacityModalComponent } from './club-session-capacity-modal.component';
 import {
   addClubParticipant,
   cancelClubSession,
@@ -45,7 +47,16 @@ const PARTICIPANT_TONE: Record<ClubParticipantStatus, PillTone> = {
 @Component({
   selector: 'ar-panel-club-session',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PanelShellComponent, PageHeaderComponent, PanelCardComponent, PillComponent, ModalComponent, IconComponent],
+  imports: [
+    PanelShellComponent,
+    PageHeaderComponent,
+    PanelCardComponent,
+    PillComponent,
+    ModalComponent,
+    IconComponent,
+    ClubSessionCapacityModalComponent,
+    ClubSessionBannerComponent,
+  ],
   template: `
     <ar-panel-shell>
       <ar-page-header [title]="headerTitle()" [subtitle]="headerSubtitle()">
@@ -55,6 +66,7 @@ const PARTICIPANT_TONE: Record<ClubParticipantStatus, PillTone> = {
             <ar-icon name="plus" [size]="14" />
             Adicionar atleta
           </button>
+          <button type="button" class="ar-mini-btn" [disabled]="readOnly()" (click)="capacityModalOpen.set(true)">Vagas</button>
           <button type="button" class="ar-mini-btn danger" [disabled]="readOnly()" (click)="cancelModalOpen.set(true)">Cancelar sessão</button>
         }
       </ar-page-header>
@@ -68,11 +80,12 @@ const PARTICIPANT_TONE: Record<ClubParticipantStatus, PillTone> = {
           @if (actionError(); as err) {
             <div class="error-banner">{{ err }}</div>
           }
-          @if (s.status === 'canceled') {
-            <div class="canceled-banner">
-              Sessão cancelada — os PIX dos confirmados foram estornados automaticamente.
-            </div>
-          }
+          <ar-club-session-banner
+            [session]="s"
+            [readOnly]="readOnly()"
+            (openSession)="openSiblingSession($event)"
+            (createAnother)="createAnother(s)"
+          />
 
           <div class="summary-row">
             <ar-panel-card pad="sm" class="summary-card">
@@ -230,6 +243,16 @@ const PARTICIPANT_TONE: Record<ClubParticipantStatus, PillTone> = {
         </ar-modal>
       }
 
+      @if (capacityModalOpen() && session(); as s) {
+        <ar-club-session-capacity-modal
+          [sessionId]="s.id"
+          [capacity]="s.capacity"
+          [taken]="s.confirmedCount + s.pendingCount"
+          (closed)="capacityModalOpen.set(false)"
+          (saved)="capacityModalOpen.set(false)"
+        />
+      }
+
       @if (cancelModalOpen()) {
         <ar-modal (close)="cancelModalOpen.set(false)">
           <p class="modal-title">Cancelar esta sessão?</p>
@@ -281,15 +304,6 @@ const PARTICIPANT_TONE: Record<ClubParticipantStatus, PillTone> = {
       color: var(--nx-live);
       padding: 10px 14px;
       font-size: 12.5px;
-    }
-
-    .canceled-banner {
-      border-radius: var(--nx-r-2);
-      border: 1px solid var(--nx-line-strong);
-      background: var(--nx-surface-1);
-      padding: 10px 14px;
-      font-size: 12.5px;
-      color: var(--nx-text-mute);
     }
 
     .summary-row {
@@ -642,6 +656,7 @@ export class PanelClubSessionComponent implements OnDestroy {
   protected readonly loading = signal(true);
   protected readonly actionError = signal<string | null>(null);
 
+  protected readonly capacityModalOpen = signal(false);
   protected readonly cancelModalOpen = signal(false);
   protected readonly cancelReason = signal('');
   protected readonly canceling = signal(false);
@@ -780,6 +795,22 @@ export class PanelClubSessionComponent implements OnDestroy {
     } finally {
       this.removing.set(false);
     }
+  }
+
+  protected openSiblingSession(sessionId: string): void {
+    void this.router.navigate(['/painel/clubinho', this.clubId, 'sessao', sessionId]);
+  }
+
+  /** Nova sessão no mesmo dia: abre o "Abrir em outro dia" do clubinho já preenchido. */
+  protected createAnother(session: ArenaClubSession): void {
+    void this.router.navigate(['/painel/clubinho', this.clubId], {
+      queryParams: {
+        novaSessao: session.date,
+        inicio: session.startTime,
+        fim: session.endTime,
+        vagas: session.capacity,
+      },
+    });
   }
 
   protected goBack(): void {

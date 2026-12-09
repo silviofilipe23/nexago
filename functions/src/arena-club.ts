@@ -116,9 +116,13 @@ function safeIdPart(s: string): string {
   return s.replace(/\//g, "_");
 }
 
-/** Uma sessão por clubinho por dia (limitação consciente da v1). */
-export function clubSessionId(clubId: string, dateKey: string): string {
-  return `club_${safeIdPart(clubId)}_${dateKey}`;
+/**
+ * Uma sessão ativa por clubinho por dia. `seq` > 1 = sessão aberta de novo no mesmo dia depois
+ * que a anterior foi cancelada (a cancelada fica como histórico, com a lista e os estornos dela).
+ */
+export function clubSessionId(clubId: string, dateKey: string, seq = 1): string {
+  const base = `club_${safeIdPart(clubId)}_${dateKey}`;
+  return seq > 1 ? `${base}_r${seq}` : base;
 }
 
 /** Booking de bloqueio por quadra da sessão. */
@@ -126,8 +130,32 @@ export function clubBlockBookingId(
   clubId: string,
   dateKey: string,
   courtId: string,
+  seq = 1,
 ): string {
-  return `club_${safeIdPart(clubId)}_${dateKey}_${safeIdPart(courtId)}`;
+  return `${clubSessionId(clubId, dateKey, seq)}_${safeIdPart(courtId)}`;
+}
+
+/**
+ * Próximo `seq` para abrir uma sessão no dia, dadas as sessões que já existem nele.
+ * `null` = já há uma sessão não cancelada nesse dia (agendada ou concluída).
+ */
+export function nextClubSessionSeq(
+  existing: ReadonlyArray<{status: string; seq: number}>,
+): number | null {
+  if (existing.some((s) => s.status !== "canceled")) return null;
+  return existing.reduce((max, s) => Math.max(max, s.seq), 0) + 1;
+}
+
+/** Erro de vagas de uma sessão (`taken` = confirmados + aguardando PIX), ou null se válido. */
+export function clubSessionCapacityError(capacity: number, taken: number): string | null {
+  if (!Number.isInteger(capacity) || capacity < 1 || capacity > MAX_CLUB_CAPACITY) {
+    return "Informe o número de vagas (1 a 500).";
+  }
+  if (capacity < taken) {
+    return `Já há ${taken} atleta(s) na lista (confirmados + aguardando PIX). ` +
+      `As vagas não podem ficar abaixo disso.`;
+  }
+  return null;
 }
 
 export function clubSessionStartAt(dateKey: string, startTime: string): Date {
@@ -169,14 +197,23 @@ export interface MaterializeSessionResult {
  * Quadra com conflito de lock/bloqueio é pulada; se todas conflitarem, a
  * sessão não é criada (`conflict`).
  */
+export interface MaterializeSessionOptions {
+  /** > 1 = sessão aberta de novo no dia depois de uma cancelada (ver `clubSessionId`). */
+  seq?: number;
+  /** Sessão cancelada que esta reabre (só "Reativar"). */
+  reopenedFromSessionId?: string;
+}
+
 export async function materializeClubSession(
   db: Firestore,
   clubId: string,
   club: ArenaClubData,
   dateKey: string,
   source: "series" | "manual",
+  options: MaterializeSessionOptions = {},
 ): Promise<MaterializeSessionResult> {
-  const sessionRef = db.collection(ARENA_CLUB_SESSIONS).doc(clubSessionId(clubId, dateKey));
+  const seq = options.seq ?? 1;
+  const sessionRef = db.collection(ARENA_CLUB_SESSIONS).doc(clubSessionId(clubId, dateKey, seq));
 
   // Pré-checagem de slots `blocked` (fora da transação, como no mensalista).
   const preUsable: Array<{courtId: string; courtName: string}> = [];
@@ -244,7 +281,7 @@ export async function materializeClubSession(
           courtId: court.courtId,
           lockRefs: locks.map((l) => l.ref),
         }, {
-          ownBookingId: clubBlockBookingId(clubId, dateKey, court.courtId),
+          ownBookingId: clubBlockBookingId(clubId, dateKey, court.courtId, seq),
           avoidCourtIds: club.courtIds,
           takenLockPaths,
           reason: "Quadra ocupada por clubinho",
@@ -264,7 +301,7 @@ export async function materializeClubSession(
 
       const blockBookingIds: string[] = [];
       for (const court of usable) {
-        const bookingId = clubBlockBookingId(clubId, dateKey, court.courtId);
+        const bookingId = clubBlockBookingId(clubId, dateKey, court.courtId, seq);
         blockBookingIds.push(bookingId);
         const bookingRef = db.collection(ARENA_BOOKINGS).doc(bookingId);
         const slotRef = db.collection(ARENA_SLOTS).doc(bookingId);
@@ -356,6 +393,10 @@ export async function materializeClubSession(
         pendingCount: 0,
         status: "scheduled",
         source,
+        seq,
+        ...(options.reopenedFromSessionId ?
+          {reopenedFromSessionId: options.reopenedFromSessionId} :
+          {}),
         blockBookingIds,
         skippedCourtIds,
         createdAt: FieldValue.serverTimestamp(),
@@ -940,7 +981,7 @@ export async function removeClubParticipantCore(
 // Clubinho é área "agenda" (mesma área da UI/rules) — dono da arena ou
 // membro de equipe ativo com cargo que escreve "agenda" (gestor/recepção),
 // arena com plano pago. Sem bypass de admin/superAdmin: nunca existiu aqui.
-async function requireArenaManager(
+export async function requireArenaManager(
   db: Firestore,
   arenaId: string,
   uid: string,
@@ -953,7 +994,7 @@ async function requireArenaManager(
   return arenaSnap.data() as Record<string, unknown>;
 }
 
-function requireClubEntitlement(arenaData: Record<string, unknown>): void {
+export function requireClubEntitlement(arenaData: Record<string, unknown>): void {
   if (!isArenaEntitledPro(arenaData, Date.now())) {
     throw new HttpsError(
       "permission-denied",
@@ -1342,6 +1383,8 @@ interface CreateSessionInput {
   /** Horário próprio desta sessão (opcional, os dois juntos); ausente = horário do clubinho. */
   startTime?: string;
   endTime?: string;
+  /** Vagas desta sessão (opcional); ausente = vagas do clubinho. */
+  capacity?: number;
 }
 
 export const createArenaClubSession = onCall({
@@ -1356,6 +1399,7 @@ export const createArenaClubSession = onCall({
   const date = input.date?.trim() ?? "";
   const startOverride = input.startTime?.trim() || null;
   const endOverride = input.endTime?.trim() || null;
+  const capacityOverride = input.capacity == null ? null : Number(input.capacity);
   if (!clubId) {
     throw new HttpsError("invalid-argument", "Clubinho inválido.");
   }
@@ -1372,6 +1416,12 @@ export const createArenaClubSession = onCall({
       throw new HttpsError("invalid-argument", timeError);
     }
   }
+  if (capacityOverride != null) {
+    const capacityError = clubSessionCapacityError(capacityOverride, 0);
+    if (capacityError) {
+      throw new HttpsError("invalid-argument", capacityError);
+    }
+  }
 
   const db = getFirestore();
   const clubRef = db.collection(ARENA_CLUBS).doc(clubId);
@@ -1386,10 +1436,14 @@ export const createArenaClubSession = onCall({
     throw new HttpsError("failed-precondition", "Reative o clubinho para criar sessões.");
   }
 
-  // Snapshot da sessão leva o horário próprio; o clubinho segue com o padrão dele.
-  const sessionClub: ArenaClubData = startOverride != null && endOverride != null ?
-    {...club, startTime: startOverride, endTime: endOverride} :
-    club;
+  // Snapshot da sessão leva horário e vagas próprios; o clubinho segue com o padrão dele.
+  const sessionClub: ArenaClubData = {
+    ...club,
+    ...(startOverride != null && endOverride != null ?
+      {startTime: startOverride, endTime: endOverride} :
+      {}),
+    ...(capacityOverride != null ? {capacity: capacityOverride} : {}),
+  };
   if (clubSessionAlreadyStarted(date, sessionClub.startTime, new Date())) {
     throw new HttpsError(
       "invalid-argument",
@@ -1397,7 +1451,9 @@ export const createArenaClubSession = onCall({
     );
   }
 
-  const result = await materializeClubSession(db, clubId, sessionClub, date, "manual");
+  // Sessão cancelada no dia não impede abrir outra: a nova ganha o próximo `seq`.
+  const seq = await resolveNextSessionSeq(db, clubId, date);
+  const result = await materializeClubSession(db, clubId, sessionClub, date, "manual", {seq});
   if (result.outcome === "exists") {
     throw new HttpsError(
       "already-exists",
@@ -1413,6 +1469,27 @@ export const createArenaClubSession = onCall({
 
   return {sessionId: result.sessionId, skippedCourtIds: result.skippedCourtIds};
 });
+
+/** Lê as sessões do clubinho no dia e devolve o próximo `seq` (erro se já há uma ativa). */
+export async function resolveNextSessionSeq(
+  db: Firestore,
+  clubId: string,
+  dateKey: string,
+): Promise<number> {
+  const snap = await db
+    .collection(ARENA_CLUB_SESSIONS)
+    .where("clubId", "==", clubId)
+    .where("date", "==", dateKey)
+    .get();
+  const seq = nextClubSessionSeq(snap.docs.map((d) => ({
+    status: String(d.data()["status"] ?? ""),
+    seq: Number(d.data()["seq"] ?? 1) || 1,
+  })));
+  if (seq == null) {
+    throw new HttpsError("already-exists", "Já existe uma sessão deste clubinho nessa data.");
+  }
+  return seq;
+}
 
 interface CancelSessionInput {
   sessionId?: string;

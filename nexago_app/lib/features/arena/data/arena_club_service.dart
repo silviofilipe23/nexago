@@ -173,8 +173,7 @@ class ArenaClubService {
   }) async {
     try {
       final result = await _functions.httpsCallable('upsertArenaClub').call({
-        if (clubId != null && clubId.trim().isNotEmpty)
-          'clubId': clubId.trim(),
+        if (clubId != null && clubId.trim().isNotEmpty) 'clubId': clubId.trim(),
         'arenaId': arenaId,
         'name': name,
         if (description != null && description.trim().isNotEmpty)
@@ -216,13 +215,14 @@ class ArenaClubService {
 
   /// Sessão avulsa em [date] (`YYYY-MM-DD`), opcionalmente com horário
   /// próprio ([startTime]/[endTime] `HH:mm`, os dois juntos; ausente = horário
-  /// do clubinho). Retorna quadras puladas por conflito de agenda.
-  Future<({String sessionId, List<String> skippedCourtIds})>
-      createSession({
+  /// do clubinho) e vagas próprias ([capacity]; ausente = vagas do clubinho).
+  /// Retorna quadras puladas por conflito de agenda.
+  Future<({String sessionId, List<String> skippedCourtIds})> createSession({
     required String clubId,
     required String date,
     String? startTime,
     String? endTime,
+    int? capacity,
   }) async {
     try {
       final result =
@@ -233,6 +233,7 @@ class ArenaClubService {
           'startTime': startTime,
           'endTime': endTime,
         },
+        if (capacity != null) 'capacity': capacity,
       });
       final data = result.data;
       if (data is! Map) {
@@ -331,6 +332,42 @@ class ArenaClubService {
     }
   }
 
+  /// Vagas próprias de uma sessão agendada (o servidor recusa abaixo de
+  /// confirmados + aguardando PIX).
+  Future<void> updateSessionCapacity({
+    required String sessionId,
+    required int capacity,
+  }) async {
+    try {
+      await _functions.httpsCallable('updateArenaClubSessionCapacity').call({
+        'sessionId': sessionId,
+        'capacity': capacity,
+      });
+    } on FirebaseFunctionsException catch (e) {
+      throw ArenaClubAdminException(_mapMessage(e), code: e.code);
+    }
+  }
+
+  /// Reativa uma sessão cancelada: abre outra no mesmo dia/horário com a
+  /// configuração dela e avisa quem estava na lista. Devolve o id da nova.
+  Future<String> reopenSession({required String sessionId}) async {
+    try {
+      final result =
+          await _functions.httpsCallable('reopenArenaClubSession').call({
+        'sessionId': sessionId,
+      });
+      final data = result.data;
+      final newId =
+          data is Map ? (data['sessionId'] as String?)?.trim() ?? '' : '';
+      if (newId.isEmpty) {
+        throw ArenaClubAdminException('Resposta inválida do servidor.');
+      }
+      return newId;
+    } on FirebaseFunctionsException catch (e) {
+      throw ArenaClubAdminException(_mapMessage(e), code: e.code);
+    }
+  }
+
   /// Cancela a sessão com estorno em massa automático dos confirmados.
   Future<ArenaClubCancelSessionResult> cancelSession({
     required String sessionId,
@@ -340,8 +377,7 @@ class ArenaClubService {
       final result =
           await _functions.httpsCallable('cancelArenaClubSession').call({
         'sessionId': sessionId,
-        if (reason != null && reason.trim().isNotEmpty)
-          'reason': reason.trim(),
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
       });
       final data = result.data;
       if (data is! Map) {

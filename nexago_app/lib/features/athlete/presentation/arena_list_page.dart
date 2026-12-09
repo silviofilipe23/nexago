@@ -650,9 +650,7 @@ class _ArenaListPageState extends ConsumerState<ArenaListPage>
         arenaId: item.result.arena.id,
         isFavorite: favoriteIds.contains(item.result.arena.id),
       ),
-      onReserve: (item) {
-        final slot = item.result.selectedSlot;
-        if (slot == null) return;
+      onReserve: (item, slot) {
         openArenaBookingSlots(
           context,
           arena: item.result.arena,

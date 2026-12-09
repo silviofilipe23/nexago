@@ -6,10 +6,13 @@ import '../../../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../../../../core/formatting/app_currency_format.dart';
 import '../../../../../core/text/safe_display_text.dart';
+import '../../../../arenas/domain/arena_detail_agenda_labels.dart';
 import '../../../../arenas/domain/arena_list_item.dart';
 import '../../../../arenas/domain/arena_search_filter_logic.dart';
 import '../../../../arenas/domain/arena_search_filters.dart';
+import '../../../../arenas/domain/arena_slot.dart';
 import '../../../../arenas/domain/nearby_arenas_logic.dart';
+import '../../../../arenas/domain/slots_page_logic.dart';
 import 'arena_search_highlight.dart';
 import 'arena_search_sport_chips.dart';
 
@@ -24,7 +27,7 @@ class ArenaSearchArenaCard extends StatelessWidget {
     required this.selectedSportChip,
     required this.onOpenArena,
     required this.onToggleFavorite,
-    required this.onReserve,
+    required this.onReserveSlot,
   });
 
   final FilteredArenaSearchResult item;
@@ -35,7 +38,10 @@ class ArenaSearchArenaCard extends StatelessWidget {
   final ArenaSportChip selectedSportChip;
   final VoidCallback onOpenArena;
   final VoidCallback? onToggleFavorite;
-  final VoidCallback? onReserve;
+
+  /// Toque num horário do card: reserva aquele horário direto. `null` deixa
+  /// os horários só de leitura.
+  final ValueChanged<ArenaSlot>? onReserveSlot;
 
   @override
   Widget build(BuildContext context) {
@@ -58,16 +64,11 @@ class ArenaSearchArenaCard extends StatelessWidget {
     final reviews = arena.reviewsCount;
     final score = arena.reputationScore;
     final slot = result.selectedSlot;
-    final slotMessage = switch ((result.isExactMatch, slot != null)) {
-      (true, true) => slot!.startTime,
-      (false, true) => slot!.startTime,
-      _ => '—',
-    };
-    final courtLine = result.courtName != null && result.courtName!.isNotEmpty
-        ? sanitizeUtf16(
-            '${result.courtName}${result.minutesDistance != null && result.minutesDistance! > 0 ? ' · em ${result.minutesDistance} min' : ''}',
-          )
-        : 'Sem horário no dia';
+    // Resultado montado fora da busca (sem a lista do card) ainda mostra o
+    // horário escolhido.
+    final slots = result.cardSlots.isNotEmpty
+        ? result.cardSlots
+        : [if (slot != null) slot];
 
     return Material(
       color: context.themeColors.surfaceCard,
@@ -212,76 +213,222 @@ class ArenaSearchArenaCard extends StatelessWidget {
                     ],
                   ),
                   SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: context.themeColors.surfaceRaised,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 36,
-                          height: 36,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: AppColors.brand.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Icon(
-                            arenaSearchSportChipIcon(selectedSportChip),
-                            color: context.themeColors.brandText,
-                            size: 20,
-                          ),
-                        ),
-                        SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                result.hasAvailability
-                                    ? 'Próximo: $slotMessage'
-                                    : 'Sem disponibilidade',
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  color: result.hasAvailability
-                                      ? context.themeColors.brandText
-                                      : context.themeColors.onSurfaceMuted,
-                                ),
-                              ),
-                              Text(
-                                courtLine,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: context.themeColors.onSurfaceMuted,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        SizedBox(width: 8),
-                        FilledButton(
-                          onPressed: onReserve,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.brand,
-                            foregroundColor: AppColors.black,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 10,
-                            ),
-                          ),
-                          child: Text(
-                            'Reservar',
-                            style: TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                        ),
-                      ],
-                    ),
+                  _CardSlots(
+                    slots: slots,
+                    highlightedStart: slot?.startTime,
+                    sportChip: selectedSportChip,
+                    onReserveSlot: onReserveSlot,
                   ),
                 ],
               ),
             ),
+            _ViewArenaRow(onTap: onOpenArena),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Horários do dia para reservar direto do card. O primeiro, o mais perto do
+/// que o atleta pediu, vem destacado.
+class _CardSlots extends StatelessWidget {
+  const _CardSlots({
+    required this.slots,
+    required this.highlightedStart,
+    required this.sportChip,
+    required this.onReserveSlot,
+  });
+
+  static const double chipHeight = 44;
+  static const double gap = 8;
+
+  final List<ArenaSlot> slots;
+  final String? highlightedStart;
+  final ArenaSportChip sportChip;
+  final ValueChanged<ArenaSlot>? onReserveSlot;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    final muted = AppTypography.mono(
+      fontSize: 10,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0.8,
+      color: colors.onSurfaceMuted,
+    );
+    if (slots.isEmpty) {
+      return Row(
+        children: [
+          Icon(Icons.event_busy_rounded, size: 16, color: colors.onSurfaceMuted),
+          const SizedBox(width: 6),
+          Text(
+            'Sem horário livre neste dia',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: colors.onSurfaceMuted,
+                ),
+          ),
+        ],
+      );
+    }
+    final day = agendaSelectionDayLabel(
+      slotDayOnly(slots.first.date),
+      slotDayOnly(DateTime.now()),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(
+              arenaSearchSportChipIcon(sportChip),
+              size: 14,
+              color: colors.brandText,
+            ),
+            const SizedBox(width: 6),
+            Text('RESERVAR ${day.toUpperCase()}', style: muted),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: chipHeight,
+          child: ListView.separated(
+            key: const Key('arena-card-slots'),
+            scrollDirection: Axis.horizontal,
+            itemCount: slots.length,
+            separatorBuilder: (_, _) => const SizedBox(width: gap),
+            itemBuilder: (context, i) {
+              final slot = slots[i];
+              final onReserve = onReserveSlot;
+              return _SlotChip(
+                label: slot.startTime,
+                highlighted: slot.startTime == highlightedStart,
+                onTap: onReserve == null ? null : () => onReserve(slot),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SlotChip extends StatelessWidget {
+  const _SlotChip({
+    required this.label,
+    required this.highlighted,
+    required this.onTap,
+  });
+
+  static const double minWidth = 66;
+
+  final String label;
+  final bool highlighted;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    return Semantics(
+      button: true,
+      label: 'Reservar às $label',
+      excludeSemantics: true,
+      child: Material(
+        color: colors.surfaceRaised,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: highlighted
+              ? const BorderSide(color: AppColors.brand, width: 1.5)
+              : BorderSide(color: colors.outline.withValues(alpha: 0.4)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: minWidth),
+            child: Center(
+              widthFactor: 1,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(
+                  label,
+                  style: AppTypography.mono(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: highlighted ? colors.brandText : colors.onSurface,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Rodapé do card: deixa claro que existe a página da arena e o que tem nela.
+class _ViewArenaRow extends StatelessWidget {
+  const _ViewArenaRow({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    final theme = Theme.of(context);
+    return Semantics(
+      button: true,
+      label: 'Ver arena: fotos, estrutura e avaliações',
+      excludeSemantics: true,
+      child: InkWell(
+        key: const Key('arena-card-view-arena'),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(color: colors.outline.withValues(alpha: 0.3)),
+            ),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Ver arena',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                    Text(
+                      'Fotos, estrutura e avaliações',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(
+                width: 40,
+                height: 40,
+                child: Icon(
+                  Icons.chevron_right_rounded,
+                  size: 26,
+                  color: colors.brandText,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

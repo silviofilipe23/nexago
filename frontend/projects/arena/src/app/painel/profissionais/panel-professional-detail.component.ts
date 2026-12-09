@@ -449,7 +449,7 @@ interface Notice {
     .discount-time { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--nx-text-dim); }
     .discount-time-input {
       height: 34px; padding: 0 10px; box-sizing: border-box; border: 1px solid var(--nx-line); border-radius: var(--nx-r-2);
-      background: var(--nx-surface-1); color: var(--nx-text); font-family: var(--nx-font-mono); font-size: 13px; color-scheme: inherit;
+      background: var(--nx-surface-1); color: var(--nx-text); font-family: var(--nx-font-mono); font-size: 13px; color-scheme: dark;
     }
     .discount-time-input:focus { outline: none; border-color: var(--nx-orange-500); }
     .discount-hint { font-size: 12px; color: var(--nx-text-mute); line-height: 1.45; margin: 10px 0 0; }

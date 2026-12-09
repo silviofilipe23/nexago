@@ -33,7 +33,7 @@ class ArenaClub {
   final String name;
   final String? description;
 
-  /// ISO 1=seg … 7=dom; `null` = só sessões avulsas.
+  /// ISO 1=seg … 7=dom; `null` = só dias específicos (sessões avulsas).
   final int? weekday;
   final String startTime;
   final String endTime;
@@ -75,10 +75,10 @@ class ArenaClub {
   String get weekdayLabel =>
       isWeekly ? _weekdayLabels[weekday! - 1] : 'avulso';
 
-  /// "Toda sexta · 15:00–19:00" ou "Sessões avulsas · 15:00–19:00".
+  /// "Toda sexta · 15:00–19:00" ou "Dias específicos · 15:00–19:00".
   String get recurrenceLabel => isWeekly
       ? 'Toda $weekdayLabel · $startTime–$endTime'
-      : 'Sessões avulsas · $startTime–$endTime';
+      : 'Dias específicos · $startTime–$endTime';
 
   String get statusLabel => switch (status) {
         'active' => 'Ativo',

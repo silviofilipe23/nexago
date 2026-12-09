@@ -102,12 +102,16 @@ export interface UpsertClubInput {
   cancelWindowHours: number;
   allowOnsitePayment: boolean;
   endDate?: string | null;
+  /** Clubinho de dia específico (weekday null, só na criação): abre a sessão nessa data. */
+  sessionDate?: string;
 }
 
 export interface UpsertClubResult {
   clubId: string;
   createdDates: string[];
   skippedDates: string[];
+  /** Presente quando a criação já abriu a sessão do dia específico. */
+  sessionId?: string;
 }
 
 export async function upsertClub(functions: Functions, input: UpsertClubInput): Promise<UpsertClubResult> {
@@ -131,16 +135,23 @@ export async function setClubStatus(
   }
 }
 
+export interface CreateClubSessionInput {
+  clubId: string;
+  date: string;
+  /** Horário desta sessão; ausente = horário padrão do clubinho. */
+  startTime?: string;
+  endTime?: string;
+}
+
 export async function createClubSession(
   functions: Functions,
-  clubId: string,
-  date: string,
+  input: CreateClubSessionInput,
 ): Promise<{ sessionId: string; skippedCourtIds: string[] }> {
   try {
     const result = await httpsCallable<
-      { clubId: string; date: string },
+      CreateClubSessionInput,
       { sessionId: string; skippedCourtIds: string[] }
-    >(functions, 'createArenaClubSession')({ clubId, date });
+    >(functions, 'createArenaClubSession')(input);
     return result.data;
   } catch (err) {
     throw mapFunctionsError(err);

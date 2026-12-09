@@ -7,7 +7,9 @@ import {
   addClubParticipantCore,
   cancelClubSessionCore,
   clubBlockBookingId,
+  clubSessionAlreadyStarted,
   clubSessionId,
+  clubTimeRangeError,
   materializeClubSession,
   parseArenaClub,
   removeClubParticipantCore,
@@ -51,7 +53,57 @@ describe("arena-club ids determinísticos", () => {
   });
 });
 
+describe("arena-club.clubTimeRangeError", () => {
+  it("aceita intervalo válido e fim à meia-noite", () => {
+    assert.equal(clubTimeRangeError("18:00", "22:00"), null);
+    assert.equal(clubTimeRangeError("20:00", "00:00"), null);
+  });
+
+  it("recusa formato inválido e fim antes do início", () => {
+    assert.equal(clubTimeRangeError("8:00", "10:00"), "Horário inválido.");
+    assert.equal(clubTimeRangeError("", "10:00"), "Horário inválido.");
+    assert.equal(clubTimeRangeError("19:00", "18:00"), "Intervalo de horário inválido.");
+    assert.equal(clubTimeRangeError("19:00", "19:00"), "Intervalo de horário inválido.");
+  });
+});
+
+describe("arena-club.clubSessionAlreadyStarted", () => {
+  // 09/12/2026 18:30 em Brasília (UTC-3).
+  const now = new Date("2026-12-09T21:30:00Z");
+
+  it("hoje com início mais tarde ainda não começou", () => {
+    assert.equal(clubSessionAlreadyStarted("2026-12-09", "19:00", now), false);
+  });
+
+  it("hoje com início já passado (ou agora) conta como começada", () => {
+    assert.equal(clubSessionAlreadyStarted("2026-12-09", "18:00", now), true);
+    assert.equal(clubSessionAlreadyStarted("2026-12-09", "18:30", now), true);
+  });
+
+  it("dia seguinte de madrugada não começou", () => {
+    assert.equal(clubSessionAlreadyStarted("2026-12-10", "06:00", now), false);
+  });
+});
+
 describe("arena-club.materializeClubSession", () => {
+  it("sessão de dia específico usa o horário próprio no snapshot e nos bloqueios", async () => {
+    const {fake, db} = makeDb();
+    const club = baseClub({weekday: null, startTime: "08:00", endTime: "10:00"});
+    const result = await materializeClubSession(db, "c1", club, "2026-12-09", "manual");
+
+    assert.equal(result.outcome, "created");
+    const session = fake.store.get("arenaClubSessions/club_c1_2026-12-09")!;
+    assert.equal(session["startTime"], "08:00");
+    assert.equal(session["endTime"], "10:00");
+    assert.equal(session["source"], "manual");
+    const booking = fake.store.get("arenaBookings/club_c1_2026-12-09_courtA")!;
+    assert.equal(booking["startTime"], "08:00");
+    assert.equal(booking["endTime"], "10:00");
+    assert.ok(fake.store.has("arenaSlotLocks/arena1_courtA_2026-12-09_h08"));
+    assert.ok(fake.store.has("arenaSlotLocks/arena1_courtA_2026-12-09_h09"));
+    assert.equal(fake.store.has("arenaSlotLocks/arena1_courtA_2026-12-09_h10"), false);
+  });
+
   it("cria sessão + booking/slot/locks por quadra com snapshot da config", async () => {
     const {fake, db} = makeDb();
     const result = await materializeClubSession(db, "c1", baseClub(), "2026-07-24", "series");

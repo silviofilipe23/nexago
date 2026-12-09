@@ -520,7 +520,7 @@ void main() {
     expect(find.text('Encerrar horário fixo'), findsOneWidget);
   });
 
-  // --- arena_club_details_page.dart: "Criar sessão avulsa" e editar ---
+  // --- arena_club_details_page.dart: "Abrir em outro dia" e editar ---
   // Idioma já usado na tela: esconder (callback nulo → placeholder do mesmo
   // tamanho no header; collection-if no corpo), não desabilitar.
 
@@ -569,13 +569,13 @@ void main() {
 
   testWidgets('manutencao nao ve acoes de escrita do clubinho', (tester) async {
     await pumpClubDetails(tester, overridesForRole(ArenaStaffRole.manutencao));
-    expect(find.text('Criar sessão avulsa'), findsNothing);
+    expect(find.text('Abrir em outro dia'), findsNothing);
     expect(find.byIcon(Icons.edit_outlined), findsNothing);
   });
 
   testWidgets('recepcao ve acoes de escrita do clubinho', (tester) async {
     await pumpClubDetails(tester, overridesForRole(ArenaStaffRole.recepcao));
-    expect(find.text('Criar sessão avulsa'), findsOneWidget);
+    expect(find.text('Abrir em outro dia'), findsOneWidget);
     expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
   });
 

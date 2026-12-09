@@ -18,7 +18,7 @@ export interface ArenaClub {
   arenaId: string;
   name: string;
   description: string | null;
-  /** ISO 1–7; null = só sessões avulsas. */
+  /** ISO 1–7; null = só dias específicos (sessões avulsas). */
   weekday: number | null;
   startTime: string;
   endTime: string;
@@ -159,7 +159,7 @@ export const WEEKDAY_LABELS: Record<number, string> = {
 };
 
 export function clubScheduleLabel(club: ArenaClub): string {
-  const day = club.weekday != null ? `Toda ${WEEKDAY_LABELS[club.weekday] ?? '?'}` : 'Sessões avulsas';
+  const day = club.weekday != null ? `Toda ${WEEKDAY_LABELS[club.weekday] ?? '?'}` : 'Dias específicos';
   return `${day} · ${club.startTime}–${club.endTime}`;
 }
 

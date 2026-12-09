@@ -42,7 +42,7 @@ const SESSION_TONE: Record<ClubSessionStatus, PillTone> = {
           @if (c.status === 'active') {
             <button type="button" class="ar-mini-btn" [disabled]="readOnly()" (click)="openSessionModal()">
               <ar-icon name="plus" [size]="14" />
-              Sessão avulsa
+              Abrir em outro dia
             </button>
             <button type="button" class="ar-mini-btn" [disabled]="mutating() || readOnly()" (click)="changeStatus('paused')">Pausar</button>
             <button type="button" class="ar-mini-btn ar-mini-btn-primary" [disabled]="readOnly()" (click)="editClub()">
@@ -113,7 +113,7 @@ const SESSION_TONE: Record<ClubSessionStatus, PillTone> = {
                     </div>
                   } @empty {
                     <p class="state-text empty-text">
-                      Nenhuma sessão futura. {{ c.weekday != null ? 'As sessões da semana são geradas automaticamente.' : 'Crie uma sessão avulsa para abrir a lista.' }}
+                      Nenhuma sessão futura. {{ c.weekday != null ? 'As sessões da semana são geradas automaticamente.' : 'Use “Abrir em outro dia” para abrir a lista.' }}
                     </p>
                   }
                 </div>
@@ -125,13 +125,23 @@ const SESSION_TONE: Record<ClubSessionStatus, PillTone> = {
 
       @if (sessionModalOpen()) {
         <ar-modal (close)="sessionModalOpen.set(false)">
-          <p class="modal-title">Nova sessão avulsa</p>
+          <p class="modal-title">Abrir em outro dia</p>
           <p class="modal-text">
             A sessão usa a configuração atual do clubinho (quadras, vagas, valor) e bloqueia a
-            agenda na data escolhida.
+            agenda na data e no horário escolhidos. A lista abre na hora.
           </p>
           <div class="field-label">Data</div>
-          <input type="date" class="input-box" [value]="newSessionDate()" (input)="newSessionDate.set($any($event.target).value)" />
+          <input type="date" class="input-box" [min]="today" [value]="newSessionDate()" (input)="newSessionDate.set($any($event.target).value)" />
+          <div class="time-row">
+            <div>
+              <div class="field-label">Início</div>
+              <input type="time" class="input-box" [value]="newSessionStart()" (input)="newSessionStart.set($any($event.target).value)" />
+            </div>
+            <div>
+              <div class="field-label">Fim</div>
+              <input type="time" class="input-box" [value]="newSessionEnd()" (input)="newSessionEnd.set($any($event.target).value)" />
+            </div>
+          </div>
           @if (modalError(); as err) {
             <div class="error-banner modal-error">{{ err }}</div>
           }
@@ -140,7 +150,7 @@ const SESSION_TONE: Record<ClubSessionStatus, PillTone> = {
             <button
               type="button"
               class="ar-mini-btn ar-mini-btn-primary"
-              [disabled]="!newSessionDate() || mutating() || readOnly()"
+              [disabled]="!canCreateSession() || mutating() || readOnly()"
               (click)="confirmCreateSession()"
             >
               {{ mutating() ? 'Criando…' : 'Criar sessão' }}
@@ -323,6 +333,14 @@ const SESSION_TONE: Record<ClubSessionStatus, PillTone> = {
       box-sizing: border-box;
     }
 
+    /* minmax(0, 1fr): input de hora tem min-content largo e estoura a coluna no celular. */
+    .time-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 12px;
+      margin-top: 14px;
+    }
+
     @include ar.below(lg) {
       .summary-row {
         grid-template-columns: 1fr 1fr;
@@ -408,7 +426,13 @@ export class PanelClubDetailComponent {
   protected readonly mutating = signal(false);
 
   protected readonly sessionModalOpen = signal(false);
+  protected readonly today = todayDateKey();
   protected readonly newSessionDate = signal('');
+  protected readonly newSessionStart = signal('');
+  protected readonly newSessionEnd = signal('');
+  protected readonly canCreateSession = computed(
+    () => !!this.newSessionDate() && !!this.newSessionStart() && !!this.newSessionEnd(),
+  );
   protected readonly modalError = signal<string | null>(null);
 
   protected readonly subtitle = computed(() => {
@@ -470,17 +494,25 @@ export class PanelClubDetailComponent {
   protected openSessionModal(): void {
     if (this.readOnly()) return;
     this.modalError.set(null);
-    this.newSessionDate.set('');
+    // Padrão: hoje, no horário do clubinho — o caso comum é "abrir só hoje".
+    this.newSessionDate.set(this.today);
+    this.newSessionStart.set(this.club()?.startTime ?? '');
+    this.newSessionEnd.set(this.club()?.endTime ?? '');
     this.sessionModalOpen.set(true);
   }
 
   protected async confirmCreateSession(): Promise<void> {
     const date = this.newSessionDate();
-    if (!date || this.mutating() || this.readOnly()) return;
+    if (!this.canCreateSession() || this.mutating() || this.readOnly()) return;
     this.mutating.set(true);
     this.modalError.set(null);
     try {
-      const result = await createClubSession(arenaFunctions(), this.clubId, date);
+      const result = await createClubSession(arenaFunctions(), {
+        clubId: this.clubId,
+        date,
+        startTime: this.newSessionStart(),
+        endTime: this.newSessionEnd(),
+      });
       this.sessionModalOpen.set(false);
       this.openSession(result.sessionId);
     } catch (err) {

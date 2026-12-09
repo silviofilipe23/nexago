@@ -134,6 +134,24 @@ export function clubSessionStartAt(dateKey: string, startTime: string): Date {
   return new Date(`${dateKey}T${startTime}:00${ARENA_TIMEZONE_OFFSET}`);
 }
 
+/** Mensagem de erro do intervalo `HH:mm`–`HH:mm` (fim `00:00` = meia-noite), ou null se válido. */
+export function clubTimeRangeError(startTime: string, endTime: string): string | null {
+  if (!/^\d{2}:\d{2}$/.test(startTime) || !/^\d{2}:\d{2}$/.test(endTime)) {
+    return "Horário inválido.";
+  }
+  const startMin = toMinutes(startTime);
+  let endMin = toMinutes(endTime);
+  if (endMin === 0 && startMin > 0) endMin = 24 * 60;
+  if (endMin <= startMin) return "Intervalo de horário inválido.";
+  return null;
+}
+
+/** A lista fecha no início da sessão (join recusa depois do `startAt`): sessão que já começou
+ *  não tem como receber atleta, então não deve ser aberta. */
+export function clubSessionAlreadyStarted(dateKey: string, startTime: string, now: Date): boolean {
+  return clubSessionStartAt(dateKey, startTime).getTime() <= now.getTime();
+}
+
 // ---------------------------------------------------------------------------
 // Materialização de uma sessão (compartilhada: callable, série e scheduler)
 // ---------------------------------------------------------------------------
@@ -963,6 +981,8 @@ interface UpsertClubInput {
   allowOnsitePayment?: boolean;
   startDate?: string;
   endDate?: string | null;
+  /** Só na criação de clubinho sem série (weekday null): abre já a sessão nesse dia. */
+  sessionDate?: string;
 }
 
 export const upsertArenaClub = onCall({
@@ -991,6 +1011,9 @@ export const upsertArenaClub = onCall({
   const todayKey = dayKeyFromEventDate(new Date());
   const startDate = input.startDate?.trim() || todayKey;
   const endDate = input.endDate?.trim() || null;
+  const sessionDate = clubId == null && weekday == null ?
+    input.sessionDate?.trim() || null :
+    null;
 
   if (!arenaId) {
     throw new HttpsError("invalid-argument", "Arena é obrigatória.");
@@ -1001,14 +1024,20 @@ export const upsertArenaClub = onCall({
   if (weekday != null && (!Number.isInteger(weekday) || weekday < 1 || weekday > 7)) {
     throw new HttpsError("invalid-argument", "Dia da semana inválido.");
   }
-  if (!/^\d{2}:\d{2}$/.test(startTime) || !/^\d{2}:\d{2}$/.test(endTime)) {
-    throw new HttpsError("invalid-argument", "Horário inválido.");
+  const timeError = clubTimeRangeError(startTime, endTime);
+  if (timeError) {
+    throw new HttpsError("invalid-argument", timeError);
   }
-  const startMin = toMinutes(startTime);
-  let endMin = toMinutes(endTime);
-  if (endMin === 0 && startMin > 0) endMin = 24 * 60;
-  if (endMin <= startMin) {
-    throw new HttpsError("invalid-argument", "Intervalo de horário inválido.");
+  if (sessionDate != null) {
+    if (!isValidDateKey(sessionDate) || sessionDate < todayKey) {
+      throw new HttpsError("invalid-argument", "Data da sessão inválida.");
+    }
+    if (clubSessionAlreadyStarted(sessionDate, startTime, new Date())) {
+      throw new HttpsError(
+        "invalid-argument",
+        "O horário de início já passou — escolha um horário futuro.",
+      );
+    }
   }
   if (courtIds.length === 0 || courtIds.length > MAX_CLUB_COURTS) {
     throw new HttpsError("invalid-argument", "Selecione de 1 a 12 quadras.");
@@ -1089,6 +1118,30 @@ export const upsertArenaClub = onCall({
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     });
+
+    if (sessionDate != null) {
+      const session = await materializeClubSession(db, clubRef.id, club, sessionDate, "manual");
+      if (session.outcome !== "created") {
+        // Clubinho de um dia só não faz sentido sem a sessão: desfaz a criação.
+        await clubRef.delete();
+        throw new HttpsError(
+          "failed-precondition",
+          "Todas as quadras escolhidas têm conflito nesse dia/horário.",
+        );
+      }
+      logger.info("upsertArenaClub: clubinho de dia específico criado", {
+        clubId: clubRef.id,
+        arenaId,
+        sessionDate,
+      });
+      return {
+        clubId: clubRef.id,
+        createdDates: [sessionDate],
+        skippedDates: [],
+        sessionId: session.sessionId,
+        skippedCourtIds: session.skippedCourtIds,
+      };
+    }
 
     let createdDates: string[] = [];
     let skippedDates: string[] = [];
@@ -1286,6 +1339,9 @@ export const setArenaClubStatus = onCall({
 interface CreateSessionInput {
   clubId?: string;
   date?: string;
+  /** Horário próprio desta sessão (opcional, os dois juntos); ausente = horário do clubinho. */
+  startTime?: string;
+  endTime?: string;
 }
 
 export const createArenaClubSession = onCall({
@@ -1298,12 +1354,23 @@ export const createArenaClubSession = onCall({
   const input = (request.data ?? {}) as CreateSessionInput;
   const clubId = input.clubId?.trim() ?? "";
   const date = input.date?.trim() ?? "";
+  const startOverride = input.startTime?.trim() || null;
+  const endOverride = input.endTime?.trim() || null;
   if (!clubId) {
     throw new HttpsError("invalid-argument", "Clubinho inválido.");
   }
   const todayKey = dayKeyFromEventDate(new Date());
   if (!isValidDateKey(date) || date < todayKey) {
     throw new HttpsError("invalid-argument", "Data inválida.");
+  }
+  if ((startOverride == null) !== (endOverride == null)) {
+    throw new HttpsError("invalid-argument", "Informe início e fim da sessão.");
+  }
+  if (startOverride != null && endOverride != null) {
+    const timeError = clubTimeRangeError(startOverride, endOverride);
+    if (timeError) {
+      throw new HttpsError("invalid-argument", timeError);
+    }
   }
 
   const db = getFirestore();
@@ -1319,7 +1386,18 @@ export const createArenaClubSession = onCall({
     throw new HttpsError("failed-precondition", "Reative o clubinho para criar sessões.");
   }
 
-  const result = await materializeClubSession(db, clubId, club, date, "manual");
+  // Snapshot da sessão leva o horário próprio; o clubinho segue com o padrão dele.
+  const sessionClub: ArenaClubData = startOverride != null && endOverride != null ?
+    {...club, startTime: startOverride, endTime: endOverride} :
+    club;
+  if (clubSessionAlreadyStarted(date, sessionClub.startTime, new Date())) {
+    throw new HttpsError(
+      "invalid-argument",
+      "O horário de início já passou — escolha um horário futuro.",
+    );
+  }
+
+  const result = await materializeClubSession(db, clubId, sessionClub, date, "manual");
   if (result.outcome === "exists") {
     throw new HttpsError(
       "already-exists",

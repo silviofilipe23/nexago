@@ -144,7 +144,9 @@ void main() {
       );
 
       expect(find.text('4 horários livres hoje'), findsOneWidget);
-      expect(find.textContaining('/h', findRichText: true), findsOneWidget);
+      expect(find.textContaining('A partir de R'), findsOneWidget);
+      expect(find.textContaining('/h'), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
       await tester.tap(find.text('Ver horários'));
       expect(taps, 1);
     });
@@ -166,8 +168,7 @@ void main() {
       await _pump(tester, ArenaDetailBottomCta(onPressed: () {}));
 
       expect(find.text('Ver horários'), findsOneWidget);
-      expect(
-          find.textContaining('a partir de', findRichText: true), findsNothing);
+      expect(find.textContaining('A partir de'), findsNothing);
     });
   });
 

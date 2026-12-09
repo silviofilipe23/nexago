@@ -12,7 +12,9 @@ import '../../../../athlete/domain/athlete_profile_providers.dart';
 import '../../../../weather/presentation/widgets/booking_forecast_card.dart';
 import '../../../domain/arena_booking_confirm_args.dart';
 import '../../../domain/arena_court.dart';
+import '../../../domain/arena_detail_agenda_labels.dart';
 import '../../../domain/arena_detail_agenda_logic.dart';
+import '../../../domain/arena_detail_logic.dart';
 import '../../../domain/arena_detail_providers.dart';
 import '../../../domain/arena_list_item.dart';
 import '../../../domain/arena_peak_rule.dart';
@@ -67,7 +69,6 @@ class ArenaDetailAgenda extends ConsumerStatefulWidget {
 }
 
 class _ArenaDetailAgendaState extends ConsumerState<ArenaDetailAgenda> {
-  static final _dayFmt = DateFormat('EEE, d MMM', 'pt_BR');
   static final _weekdayFmt = DateFormat('EEEE', 'pt_BR');
 
   late DateTime _day = slotDayOnly(widget.clock());
@@ -188,15 +189,6 @@ class _ArenaDetailAgendaState extends ConsumerState<ArenaDetailAgenda> {
     return null;
   }
 
-  void _openFullGrid(AgendaView? view) {
-    openArenaBookingSlots(
-      context,
-      arena: widget.arena,
-      date: _day,
-      sport: (view?.isCapacity ?? false) ? view?.sport : null,
-    );
-  }
-
   // ---- avise-me ----
 
   List<SlotVacancyAlertKey> _alertKeys(AgendaView view) => [
@@ -261,19 +253,31 @@ class _ArenaDetailAgendaState extends ConsumerState<ArenaDetailAgenda> {
     List<ArenaSlot> daySlots,
   ) {
     if (time == null) return null;
-    final where = view.isCapacity
-        ? 'A arena define a quadra'
-        : (_courtById(view.candidates, time.courtId)?.name ?? 'Quadra');
+    final court =
+        view.isCapacity ? null : _courtById(view.candidates, time.courtId);
+    final where =
+        view.isCapacity ? 'A arena define a quadra' : (court?.name ?? 'Quadra');
+    final sport = _sportLabel(view, court);
     final price = time.priceReais;
+    final day = agendaSelectionDayLabel(_day, slotDayOnly(widget.clock()));
     return ArenaDetailBookingSelection(
-      title: '${time.startTime}–${time.endTime}',
+      title: '$day · ${time.startTime}–${time.endTime}',
       subtitle: [
-        _dayFmt.format(_day).replaceAll('.', ''),
         where,
+        if (sport.isNotEmpty) sport,
         if (price != null) formatBRLWhole(price),
       ].join(' · '),
       onReserve: () => _reserve(view, time, daySlots),
     );
+  }
+
+  /// Esporte do horário: o do filtro; sem filtro, os da quadra.
+  static String _sportLabel(AgendaView view, ArenaCourt? court) {
+    final sport = view.sport;
+    if (view.isCapacity) return courtSportLabel(sport);
+    if (sport != null) return sport;
+    if (court == null) return '';
+    return courtSportLabelsOf(court).join(' / ');
   }
 
   void _report(DateTime day, ArenaDetailBookingSelection? selection) {
@@ -359,7 +363,7 @@ class _ArenaDetailAgendaState extends ConsumerState<ArenaDetailAgenda> {
       stripStart: stripStart,
       stripDays: ArenaDetailAgenda.stripDays,
       selectedDay: _day,
-      calendar: statuses,
+      today: slotDayOnly(now),
       selectedStart: selected?.startTime,
       horizontalPadding: widget.horizontalPadding,
       onDaySelected: _selectDay,
@@ -372,7 +376,6 @@ class _ArenaDetailAgendaState extends ConsumerState<ArenaDetailAgenda> {
         _start = null;
       }),
       onTimeTapped: _toggleTime,
-      onOpenFullGrid: () => _openFullGrid(view),
       nextOpenDay: nextOpen,
       notifyActive: notifyActive,
       notifyLoading: _notifyLoading,

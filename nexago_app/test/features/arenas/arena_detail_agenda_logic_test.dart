@@ -404,7 +404,7 @@ void main() {
   });
 
   group('buildAgendaView', () {
-    test('court arena: "Todas" plus each sport, all courts by default', () {
+    test('court arena: one chip per sport, opens on the first', () {
       final view = buildAgendaView(
         allocation: ArenaBookingAllocation.court,
         courts: [
@@ -417,12 +417,30 @@ void main() {
       );
 
       expect(view.isCapacity, isFalse);
-      expect(view.sportOptions.first.label, 'Todas');
-      expect(view.sportOptions.first.value, isNull);
-      expect(view.sportOptions, hasLength(3));
-      expect(view.sport, isNull);
-      expect(view.times.single.freeCourts, 2);
+      final labels = [for (final o in view.sportOptions) o.value];
+      expect(labels, hasLength(2));
+      expect(view.sportOptions.any((o) => o.label == 'Todas'), isFalse);
+      expect(view.sport, labels.first);
+      expect(view.candidates.single.id, '1');
+      expect(view.times.single.freeCourts, 1);
       expect(view.durationMinutes, 60);
+    });
+
+    test("court arena: opens on the athlete's main sport when offered", () {
+      final view = buildAgendaView(
+        allocation: ArenaBookingAllocation.court,
+        courts: [
+          _court('1'),
+          _court('2', sports: const ['Vôlei de Praia']),
+        ],
+        daySlots: [_slot('1', '19:00'), _slot('2', '19:00')],
+        day: _day,
+        now: _now,
+        primarySport: 'Vôlei de Praia',
+      );
+
+      expect(view.sport, view.sportOptions.last.value);
+      expect(view.candidates.single.id, '2');
     });
 
     test('court arena: a sport no longer offered falls back to all', () {
@@ -436,6 +454,7 @@ void main() {
         durationChoice: 999,
       );
 
+      // Um esporte só: sem filtro, todas as quadras.
       expect(view.sport, isNull);
       expect(view.sportOptions, isEmpty);
       expect(view.durationMinutes, 60);

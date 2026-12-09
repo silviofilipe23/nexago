@@ -1,20 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
-import 'package:nexago_app/core/theme/app_typography.dart';
 
 import '../../../../../core/formatting/app_currency_format.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../domain/arena_detail_agenda_logic.dart';
-import '../../../domain/slots_page_logic.dart';
-import '../../../domain/slots_page_providers.dart';
-import '../slots/slots_choice_chips.dart';
-import '../slots/slots_day_strip.dart';
-import 'arena_detail_info_sections.dart';
+import 'arena_detail_agenda_controls.dart';
 
-/// "Horários" no perfil da arena: dia, esporte, duração e os horários livres
-/// por período, juntando as quadras. Tocar num horário o escolhe (a barra de
-/// baixo passa a reservá-lo); tocar de novo desfaz.
+/// Agenda da aba Reservar, no desenho do canvas: dias, esportes, "Horários
+/// livres" com a duração e a grade de horários. Tocar num horário o escolhe
+/// (a barra de baixo passa a reservá-lo); tocar de novo desfaz.
 class ArenaDetailAgendaSection extends StatelessWidget {
   const ArenaDetailAgendaSection({
     super.key,
@@ -22,13 +17,12 @@ class ArenaDetailAgendaSection extends StatelessWidget {
     required this.stripStart,
     required this.stripDays,
     required this.selectedDay,
-    required this.calendar,
+    required this.today,
     required this.selectedStart,
     required this.onDaySelected,
     required this.onSportSelected,
     required this.onDurationSelected,
     required this.onTimeTapped,
-    required this.onOpenFullGrid,
     this.nextOpenDay,
     this.notifyActive = false,
     this.notifyLoading = false,
@@ -41,15 +35,12 @@ class ArenaDetailAgendaSection extends StatelessWidget {
   final DateTime stripStart;
   final int stripDays;
   final DateTime selectedDay;
-
-  /// Bolinha de cada dia da faixa; `null` sem dados ainda.
-  final List<SlotsCalendarDayStatus>? calendar;
+  final DateTime today;
   final String? selectedStart;
   final ValueChanged<DateTime> onDaySelected;
   final ValueChanged<String?> onSportSelected;
   final ValueChanged<int> onDurationSelected;
   final ValueChanged<AgendaTime> onTimeTapped;
-  final VoidCallback onOpenFullGrid;
 
   /// Próximo dia com vaga (dia lotado ou sem horário).
   final DateTime? nextOpenDay;
@@ -60,9 +51,6 @@ class ArenaDetailAgendaSection extends StatelessWidget {
   final VoidCallback? onNotifyToggle;
   final double horizontalPadding;
 
-  static bool _sameDay(DateTime a, DateTime b) =>
-      a.year == b.year && a.month == b.month && a.day == b.day;
-
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
@@ -72,30 +60,35 @@ class ArenaDetailAgendaSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        ArenaDetailAgendaDays(
+          startDay: stripStart,
+          daysCount: stripDays,
+          selectedDay: selectedDay,
+          today: today,
+          onSelect: onDaySelected,
+          horizontalPadding: horizontalPadding,
+        ),
+        if (view != null && view.sportOptions.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          ArenaDetailAgendaSportChips(
+            options: view.sportOptions,
+            selected: view.sport,
+            onSelected: onSportSelected,
+            horizontalPadding: horizontalPadding,
+          ),
+        ],
+        const SizedBox(height: 14),
         Padding(
           padding: side,
-          child: Row(
-            children: [
-              const Expanded(child: ArenaDetailSectionTitle('Horários')),
-              TextButton(
-                onPressed: onOpenFullGrid,
-                style: TextButton.styleFrom(
-                  foregroundColor: colors.brandText,
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(0, 36),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                child: const Text(
-                  'Ver grade completa',
-                  style: TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ),
-            ],
+          child: ArenaDetailAgendaFreeHeader(
+            durations: view?.durations ?? const [],
+            selectedMinutes: view?.durationMinutes ?? 0,
+            onSelected: onDurationSelected,
           ),
         ),
         if (view?.isCapacity ?? false)
           Padding(
-            padding: side.copyWith(top: 2),
+            padding: side.copyWith(top: 4),
             child: Text(
               'Você reserva o horário; a arena define a quadra.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -103,42 +96,7 @@ class ArenaDetailAgendaSection extends StatelessWidget {
                   ),
             ),
           ),
-        const SizedBox(height: 10),
-        SlotsDayStrip(
-          startDay: stripStart,
-          selectedDay: selectedDay,
-          daysCount: stripDays,
-          calendarDays: calendar,
-          onSelect: onDaySelected,
-          sameDay: _sameDay,
-          dateOnly: slotDayOnly,
-          horizontalPadding: horizontalPadding,
-        ),
-        if (view != null && view.sportOptions.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          SlotsChoiceChipsRow<String?>(
-            scrollKey: const Key('arena-agenda-sports'),
-            padding: side,
-            options: [
-              for (final o in view.sportOptions)
-                SlotsChoiceOption(value: o.value, label: o.label),
-            ],
-            selected: view.sport,
-            onSelected: onSportSelected,
-          ),
-        ],
-        if (view != null && view.durations.length > 1) ...[
-          const SizedBox(height: 8),
-          Padding(
-            padding: side,
-            child: SlotsDurationChips(
-              durations: view.durations,
-              selectedMinutes: view.durationMinutes,
-              onSelected: onDurationSelected,
-            ),
-          ),
-        ],
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         Padding(padding: side, child: _body(context, view)),
       ],
     );
@@ -179,8 +137,8 @@ class ArenaDetailAgendaSection extends StatelessWidget {
           onNotifyToggle: onNotifyToggle,
         );
       case AgendaDayState.open:
-        return _PeriodsGrid(
-          periods: view.periods,
+        return _TimesGrid(
+          times: view.times,
           selectedStart: selectedStart,
           onTimeTapped: onTimeTapped,
         );
@@ -188,9 +146,10 @@ class ArenaDetailAgendaSection extends StatelessWidget {
   }
 }
 
-class _PeriodsGrid extends StatelessWidget {
-  const _PeriodsGrid({
-    required this.periods,
+/// Horários do dia numa grade de 4 colunas, na ordem do dia.
+class _TimesGrid extends StatelessWidget {
+  const _TimesGrid({
+    required this.times,
     required this.selectedStart,
     required this.onTimeTapped,
   });
@@ -198,66 +157,33 @@ class _PeriodsGrid extends StatelessWidget {
   static const int columns = 4;
   static const double gap = 8;
 
-  final Map<SlotPeriodFilter, List<AgendaTime>> periods;
+  final List<AgendaTime> times;
   final String? selectedStart;
   final ValueChanged<AgendaTime> onTimeTapped;
 
-  static String _periodLabel(SlotPeriodFilter period) => switch (period) {
-        SlotPeriodFilter.morning => 'MANHÃ',
-        SlotPeriodFilter.afternoon => 'TARDE',
-        SlotPeriodFilter.evening => 'NOITE',
-        SlotPeriodFilter.all => 'HORÁRIOS',
-      };
-
   @override
   Widget build(BuildContext context) {
-    final colors = context.themeColors;
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
           children: [
-            for (final (i, entry) in periods.entries.indexed) ...[
-              if (i > 0) const SizedBox(height: 16),
-              Text(
-                '${_periodLabel(entry.key)} · '
-                '${_freeLabel(entry.value.where((t) => !t.isFull).length)}',
-                style: AppTypography.mono(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1,
-                  color: colors.onSurfaceMuted,
+            for (final t in times)
+              SizedBox(
+                width: width,
+                child: _TimeChip(
+                  time: t,
+                  selected: !t.isFull && t.startTime == selectedStart,
+                  onTap: t.isFull ? null : () => onTimeTapped(t),
                 ),
               ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: gap,
-                runSpacing: gap,
-                children: [
-                  for (final t in entry.value)
-                    SizedBox(
-                      width: width,
-                      child: _TimeChip(
-                        time: t,
-                        selected: !t.isFull && t.startTime == selectedStart,
-                        onTap: t.isFull ? null : () => onTimeTapped(t),
-                      ),
-                    ),
-                ],
-              ),
-            ],
           ],
         );
       },
     );
   }
-
-  static String _freeLabel(int n) => switch (n) {
-        0 => 'LOTADO',
-        1 => '1 LIVRE',
-        _ => '$n LIVRES',
-      };
 }
 
 class _TimeChip extends StatelessWidget {
@@ -267,6 +193,9 @@ class _TimeChip extends StatelessWidget {
     required this.onTap,
   });
 
+  static const double height = 56;
+  static const double radius = 14;
+
   final AgendaTime time;
   final bool selected;
   final VoidCallback? onTap;
@@ -274,72 +203,113 @@ class _TimeChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
+    final full = time.isFull;
     final price = time.priceReais;
-    final subtitle = time.isFull
-        ? 'lotado'
-        : (price == null ? 'livre' : formatBRLWhole(price));
-    final semantics = '${time.startTime}, $subtitle';
+    final subtitle =
+        full ? 'Lotado' : (price == null ? 'Livre' : formatBRLWhole(price));
+    final ink = selected
+        ? AppColors.black
+        : (full ? colors.onSurfaceMuted : colors.onSurface);
 
-    return Semantics(
-      button: !time.isFull,
-      selected: selected,
-      label: semantics,
-      excludeSemantics: true,
-      child: Opacity(
-        opacity: time.isFull ? 0.4 : 1,
-        child: Material(
-          color: selected
-              ? AppColors.brand.withValues(alpha: 0.14)
-              : colors.surfaceCard,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(
-              color: selected
-                  ? AppColors.brand
-                  : colors.outline.withValues(alpha: 0.4),
-              width: selected ? 2 : 1,
-            ),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 9),
-              child: Column(
-                children: [
-                  Text(
-                    time.startTime,
-                    style: AppTypography.mono(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      color: colors.onSurface,
-                    ).copyWith(
-                      decoration:
-                          time.isFull ? TextDecoration.lineThrough : null,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      subtitle,
-                      maxLines: 1,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color:
-                            selected ? colors.brandText : colors.onSurfaceMuted,
-                      ),
-                    ),
-                  ),
-                ],
+    final content = SizedBox(
+      height: height,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                time.startTime,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: ink,
+                  decoration: full ? TextDecoration.lineThrough : null,
+                  decorationColor: ink,
+                ),
               ),
-            ),
+              const SizedBox(height: 2),
+              Opacity(
+                opacity: full ? 1 : 0.85,
+                child: Text(
+                  subtitle,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: ink,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
+
+    return Semantics(
+      button: !full,
+      selected: selected,
+      label: '${time.startTime}, $subtitle',
+      excludeSemantics: true,
+      child: full
+          ? CustomPaint(
+              painter: _DashedRRectPainter(
+                color: colors.outline.withValues(alpha: 0.6),
+                radius: radius,
+              ),
+              child: content,
+            )
+          : Material(
+              color: selected ? AppColors.brand : colors.surfaceCard,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(radius),
+                side: selected
+                    ? BorderSide.none
+                    : BorderSide(color: colors.outline.withValues(alpha: 0.4)),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(onTap: onTap, child: content),
+            ),
+    );
   }
+}
+
+/// Borda tracejada do horário lotado.
+class _DashedRRectPainter extends CustomPainter {
+  const _DashedRRectPainter({required this.color, required this.radius});
+
+  static const double dash = 4;
+  static const double space = 3;
+
+  final Color color;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final rect = (Offset.zero & size).deflate(0.5);
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        final end = (distance + dash).clamp(0.0, metric.length);
+        canvas.drawPath(metric.extractPath(distance, end), paint);
+        distance += dash + space;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedRRectPainter old) =>
+      old.color != color || old.radius != radius;
 }
 
 /// Dia lotado ou sem horário: explica, oferece o próximo dia com vaga e, no

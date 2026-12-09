@@ -318,7 +318,7 @@ bool agendaNeedsPeakFlow({
 }
 
 /// Uma opção do filtro de esporte da agenda. Na arena em que o atleta escolhe
-/// a quadra, [value] é o rótulo da quadra e `null` é "Todas"; na que define a
+/// a quadra, [value] é o rótulo do esporte das quadras; na que define a
 /// quadra, é o código do esporte.
 class AgendaSportOption {
   const AgendaSportOption({required this.value, required this.label});
@@ -419,18 +419,15 @@ AgendaView buildAgendaView({
   }
 
   final labels = agendaCourtSportLabels(courts);
-  final sport = labels.contains(sportChoice) ? sportChoice : null;
+  final sport = _resolveCourtSport(labels, sportChoice, primarySport);
   final candidates = agendaCourtCandidates(courts, sport);
   final durations = capacityDurationOptions(candidates);
   final duration = _resolveDuration(durations, durationChoice);
   return AgendaView(
     isCapacity: false,
-    sportOptions: labels.isEmpty
-        ? const []
-        : [
-            const AgendaSportOption(value: null, label: 'Todas'),
-            for (final l in labels) AgendaSportOption(value: l, label: l),
-          ],
+    sportOptions: [
+      for (final l in labels) AgendaSportOption(value: l, label: l),
+    ],
     sport: sport,
     candidates: candidates,
     durations: durations,
@@ -443,6 +440,21 @@ AgendaView buildAgendaView({
       now: now,
     ),
   );
+}
+
+/// Esporte aberto na arena em que o atleta escolhe a quadra: a escolha dele,
+/// se ainda vale; senão o esporte principal dele, se a arena tem; senão o
+/// primeiro. `null` só quando a arena tem um esporte só (não há o que filtrar).
+String? _resolveCourtSport(
+  List<String> labels,
+  String? choice,
+  String? primarySport,
+) {
+  if (labels.isEmpty) return null;
+  if (labels.contains(choice)) return choice;
+  final primary = courtSportLabel(primarySport);
+  if (labels.contains(primary)) return primary;
+  return labels.first;
 }
 
 int _resolveDuration(List<int> durations, int? choice) {

@@ -235,3 +235,27 @@ double? capacityPriceFor(ArenaBookingAllocation allocation, String sport, int mi
   if (perHour == null || perHour <= 0 || minutes <= 0) return null;
   return (perHour * minutes / 60 * 100).roundToDouble() / 100;
 }
+
+/// Linha de baixo do horário na grade: até quando vai o jogo; com poucas
+/// quadras, quantas restam; sem quadra, "Lotado". O escolhido volta a mostrar
+/// o fim.
+String capacityTimeChipSubtitle(CapacityTime time, {required bool selected}) {
+  if (time.isFull) return 'Lotado';
+  if (time.isLastSpots && !selected) {
+    return time.freeCourts == 1 ? '1 livre' : '${time.freeCourts} livres';
+  }
+  return 'até ${time.endTime}';
+}
+
+/// Resumo da barra de baixo: "Vôlei de praia · 3h · R$ 450" (pula o que falta).
+String capacitySelectionSummary({
+  required String sportLabel,
+  required String durationLabel,
+  required String? priceLabel,
+}) {
+  return [
+    if (sportLabel.trim().isNotEmpty) sportLabel.trim(),
+    durationLabel,
+    if (priceLabel != null && priceLabel.isNotEmpty) priceLabel,
+  ].join(' · ');
+}

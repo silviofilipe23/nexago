@@ -376,18 +376,17 @@ export interface PropagateClubTimeChangeResult {
 }
 
 /**
- * Edição do clubinho: leva para o horário novo do clubinho as sessões agendadas
- * a partir de hoje que seguem o horário dele:
- * - sessão da série (`source: "series"`) sempre segue — inclusive a que ficou
- *   para trás por conflito numa edição anterior (salvar de novo, com a quadra
- *   liberada, tenta outra vez);
- * - sessão avulsa só se estava no horário anterior do clubinho; a aberta com
- *   horário próprio ("Abrir sessão" com outro horário) fica como está.
+ * Edição do clubinho: leva para o horário do clubinho toda sessão agendada a
+ * partir de hoje que esteja fora dele — da série ou avulsa —, menos a aberta
+ * com horário próprio (`timeOverride: true`, "Abrir sessão" com outro horário).
+ *
+ * Compara com o horário ATUAL do clubinho, não com o anterior: a sessão que
+ * ficou para trás (conflito numa edição anterior, ou editada antes de existir
+ * a propagação) volta a ser tentada quando o gestor salva de novo.
  */
 export async function propagateClubTimeChange(
   db: Firestore,
   clubId: string,
-  previous: ClubTimeRange,
   next: ClubTimeRange,
   todayKey: string,
   nowMs: number,
@@ -405,10 +404,9 @@ export async function propagateClubTimeChange(
   for (const doc of sessionsSnap.docs) {
     const data = doc.data();
     if (str(data["status"]) !== "scheduled") continue;
+    if (data["timeOverride"] === true) continue;
     const current = {startTime: str(data["startTime"]), endTime: str(data["endTime"])};
     if (sameRange(current, next)) continue;
-    const followsClub = str(data["source"]) === "series" || sameRange(current, previous);
-    if (!followsClub) continue;
 
     const result = await changeClubSessionTime(db, doc.id, next, nowMs, deps);
     if (result.outcome === "updated") out.updatedDates.push(result.date);

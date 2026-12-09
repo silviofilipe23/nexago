@@ -148,6 +148,18 @@ describe("reopenClubSessionCore", () => {
     assert.deepEqual(notified.sort(), ["ana", "bia"]);
   });
 
+  it("sessão com horário próprio continua com horário próprio ao reativar", async () => {
+    const {fake, db} = await setup();
+    fake.seedDoc(`arenaClubSessions/${SESSION}`, {
+      ...fake.store.get(`arenaClubSessions/${SESSION}`)!, timeOverride: true,
+    });
+    await cancelClubSessionCore(db, SESSION, "chuva", noopCancelDeps);
+
+    const result = await reopenClubSessionCore(db, SESSION, NOW, {notify: async () => undefined});
+
+    assert.equal(fake.store.get(`arenaClubSessions/${result.sessionId}`)!["timeOverride"], true);
+  });
+
   it("não reativa duas vezes nem sessão que não está cancelada", async () => {
     const {db} = await setup();
     await assert.rejects(reopenClubSessionCore(db, SESSION, NOW), isHttpsError("failed-precondition"));

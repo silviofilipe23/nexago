@@ -205,6 +205,11 @@ export interface MaterializeSessionOptions {
   seq?: number;
   /** Sessão cancelada que esta reabre (só "Reativar"). */
   reopenedFromSessionId?: string;
+  /**
+   * Sessão com horário próprio, diferente do clubinho: a edição do horário do
+   * clubinho não mexe nela (ver `propagateClubTimeChange`).
+   */
+  timeOverride?: boolean;
 }
 
 export async function materializeClubSession(
@@ -400,6 +405,7 @@ export async function materializeClubSession(
         ...(options.reopenedFromSessionId ?
           {reopenedFromSessionId: options.reopenedFromSessionId} :
           {}),
+        ...(options.timeOverride ? {timeOverride: true} : {}),
         blockBookingIds,
         skippedCourtIds,
         createdAt: FieldValue.serverTimestamp(),
@@ -1252,7 +1258,6 @@ export const upsertArenaClub = onCall({
   const timeChange = await propagateClubTimeChange(
     db,
     clubId,
-    {startTime: existing.startTime, endTime: existing.endTime},
     {startTime, endTime},
     todayKey,
     Date.now(),
@@ -1481,7 +1486,12 @@ export const createArenaClubSession = onCall({
 
   // Sessão cancelada no dia não impede abrir outra: a nova ganha o próximo `seq`.
   const seq = await resolveNextSessionSeq(db, clubId, date);
-  const result = await materializeClubSession(db, clubId, sessionClub, date, "manual", {seq});
+  // Horário próprio só quando difere do clubinho; igual, a sessão segue as edições dele.
+  const timeOverride = sessionClub.startTime !== club.startTime ||
+    sessionClub.endTime !== club.endTime;
+  const result = await materializeClubSession(
+    db, clubId, sessionClub, date, "manual", {seq, timeOverride},
+  );
   if (result.outcome === "exists") {
     throw new HttpsError(
       "already-exists",

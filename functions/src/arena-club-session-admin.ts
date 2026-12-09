@@ -225,7 +225,7 @@ export async function reopenClubSessionCore(
     clubDataForReopen(club, old),
     date,
     "manual",
-    {seq, reopenedFromSessionId: sessionId},
+    {seq, reopenedFromSessionId: sessionId, timeOverride: old["timeOverride"] === true},
   );
   if (result.outcome === "exists") {
     throw new HttpsError("already-exists", "Já existe uma sessão deste clubinho nessa data.");

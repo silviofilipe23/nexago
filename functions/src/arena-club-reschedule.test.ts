@@ -212,7 +212,6 @@ describe("arena-club-reschedule.propagateClubTimeChange", () => {
     const result = await propagateClubTimeChange(
       db,
       "c1",
-      {startTime: "15:00", endTime: "19:00"},
       {startTime: "16:00", endTime: "20:00"},
       "2026-07-20",
       NOW_MS,
@@ -233,52 +232,70 @@ describe("arena-club-reschedule.propagateClubTimeChange", () => {
     const {deps, sent} = recordingDeps();
 
     const result = await propagateClubTimeChange(
-      db, "c1", {startTime: "14:00", endTime: "18:00"}, {startTime: "15:00", endTime: "19:00"},
-      "2026-07-20", NOW_MS, deps,
+      db, "c1", {startTime: "15:00", endTime: "19:00"}, "2026-07-20", NOW_MS, deps,
     );
 
     assert.deepEqual(result, {updatedDates: [], conflictDates: []});
     assert.equal(sent.length, 0);
   });
 
-  it("sessão avulsa com horário próprio não segue o clubinho", async () => {
+  it("sessão aberta com horário próprio (timeOverride) não segue o clubinho", async () => {
     const {fake, db} = makeDb();
     await materializeClubSession(db, "c1", baseClub(), "2026-07-24", "series");
     await materializeClubSession(
       db, "c1", baseClub({startTime: "08:00", endTime: "10:00"}), "2026-07-25", "manual",
+      {timeOverride: true},
     );
     await materializeClubSession(db, "c1", baseClub(), "2026-07-26", "manual");
 
     const result = await propagateClubTimeChange(
-      db,
-      "c1",
-      {startTime: "15:00", endTime: "19:00"},
-      {startTime: "16:00", endTime: "20:00"},
-      "2026-07-20",
-      NOW_MS,
-      recordingDeps().deps,
+      db, "c1", {startTime: "16:00", endTime: "20:00"}, "2026-07-20", NOW_MS, recordingDeps().deps,
     );
 
     assert.deepEqual(result.updatedDates, ["2026-07-24", "2026-07-26"]);
     assert.equal(fake.store.get("arenaClubSessions/club_c1_2026-07-25")!["startTime"], "08:00");
+    assert.equal(fake.store.get("arenaClubSessions/club_c1_2026-07-25")!["timeOverride"], true);
+  });
+
+  it("avulsa que ficou para trás numa edição anterior segue o clubinho ao salvar de novo", async () => {
+    // Caso Vegeton (09/12): o horário do clubinho mudou de 09–22 para 09–17 antes de existir a
+    // propagação; a sessão avulsa ficou em 09–22. Salvar de novo (09–17 → 09–17) tem de levá-la.
+    const {fake, db} = makeDb();
+    await materializeClubSession(
+      db, "c1", baseClub({weekday: null, startTime: "09:00", endTime: "22:00"}), "2026-07-24", "manual",
+    );
+    seedParticipant(fake, "ath1", "confirmed");
+    const {deps, sent} = recordingDeps();
+
+    const result = await propagateClubTimeChange(
+      db, "c1", {startTime: "09:00", endTime: "17:00"}, "2026-07-20", NOW_MS, deps,
+    );
+
+    assert.deepEqual(result.updatedDates, ["2026-07-24"]);
+    const session = fake.store.get(SESSION)!;
+    assert.equal(session["startTime"], "09:00");
+    assert.equal(session["endTime"], "17:00");
+    for (const h of ["17", "18", "19", "20", "21"]) {
+      assert.equal(fake.store.has(lockPath("courtA", h)), false);
+    }
+    assert.ok(fake.store.has(lockPath("courtA", "16")));
+    assert.deepEqual(sent.map((s) => s.userId), ["ath1"]);
   });
 
   it("salvar de novo depois de liberar a quadra move a sessão que ficou para trás", async () => {
     const {fake, db} = makeDb();
     await materializeClubSession(db, "c1", baseClub(), "2026-07-24", "series");
     fake.seedDoc(lockPath("courtA", "19"), {bookingId: "outra"});
-    const previous = {startTime: "15:00", endTime: "19:00"};
     const next = {startTime: "16:00", endTime: "20:00"};
 
     const first = await propagateClubTimeChange(
-      db, "c1", previous, next, "2026-07-20", NOW_MS, recordingDeps().deps,
+      db, "c1", next, "2026-07-20", NOW_MS, recordingDeps().deps,
     );
     assert.deepEqual(first.conflictDates, ["2026-07-24"]);
 
     fake.store.delete(lockPath("courtA", "19"));
-    // Na segunda edição o clubinho já está no horário novo (anterior = novo).
     const second = await propagateClubTimeChange(
-      db, "c1", next, next, "2026-07-20", NOW_MS, recordingDeps().deps,
+      db, "c1", next, "2026-07-20", NOW_MS, recordingDeps().deps,
     );
     assert.deepEqual(second.updatedDates, ["2026-07-24"]);
     assert.equal(fake.store.get(SESSION)!["startTime"], "16:00");

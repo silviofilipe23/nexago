@@ -143,7 +143,9 @@ class ArenaClubService {
         .orderBy('date')
         .snapshots()
         .map(
-          (snap) => snap.docs.map(ArenaClubSession.fromFirestore).toList(),
+          (snap) => sortClubSessionsByStart(
+            snap.docs.map(ArenaClubSession.fromFirestore),
+          ),
         );
   }
 

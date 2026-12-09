@@ -22,6 +22,17 @@ void main() {
         ),
       );
 
+  group('sortClubSessionsByStart', () {
+    test('no mesmo dia ordena pelo horário de início', () {
+      final sorted = sortClubSessionsByStart([
+        sessionFrom({'date': '2026-07-25', 'startTime': '08:00'}, id: 'c'),
+        sessionFrom({'date': '2026-07-24', 'startTime': '15:00'}, id: 'a'),
+        sessionFrom({'date': '2026-07-24', 'startTime': '08:00'}, id: 'b_r2'),
+      ]);
+      expect(sorted.map((s) => s.id), ['b_r2', 'a', 'c']);
+    });
+  });
+
   group('ArenaClubSession.fromFirestore', () {
     test('parseia mapa completo (trim, HH:mm, num→double, Timestamp)', () {
       final startAt = DateTime(2026, 7, 24, 15);

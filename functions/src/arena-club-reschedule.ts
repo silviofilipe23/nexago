@@ -412,5 +412,9 @@ export async function propagateClubTimeChange(
     if (result.outcome === "updated") out.updatedDates.push(result.date);
     if (result.outcome === "conflict") out.conflictDates.push(result.date);
   }
-  return out;
+  // Várias sessões no mesmo dia: cada data aparece uma vez no aviso ao gestor.
+  return {
+    updatedDates: [...new Set(out.updatedDates)],
+    conflictDates: [...new Set(out.conflictDates)],
+  };
 }

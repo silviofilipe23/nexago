@@ -10,8 +10,10 @@ import {
   clubBlockBookingId,
   clubSessionCapacityError,
   clubSessionId,
+  materializeClubSeries,
   materializeClubSession,
   nextClubSessionSeq,
+  openClubSessionCore,
 } from "./arena-club";
 import {
   clubDataForReopen,
@@ -59,12 +61,18 @@ describe("clubinho: ids e regras puras", () => {
     assert.equal(clubBlockBookingId("c1", DATE, "courtA", 3), "club_c1_2030-07-26_r3_courtA");
   });
 
-  it("nextClubSessionSeq: só abre outra quando todas do dia estão canceladas", () => {
+  it("nextClubSessionSeq: sempre abre outra no dia, com o próximo seq", () => {
     assert.equal(nextClubSessionSeq([]), 1);
     assert.equal(nextClubSessionSeq([{status: "canceled", seq: 1}]), 2);
     assert.equal(nextClubSessionSeq([{status: "canceled", seq: 1}, {status: "canceled", seq: 2}]), 3);
-    assert.equal(nextClubSessionSeq([{status: "canceled", seq: 1}, {status: "scheduled", seq: 2}]), null);
-    assert.equal(nextClubSessionSeq([{status: "completed", seq: 1}]), null);
+    assert.equal(nextClubSessionSeq([{status: "canceled", seq: 1}, {status: "scheduled", seq: 2}]), 3);
+    assert.equal(nextClubSessionSeq([{status: "completed", seq: 1}]), 2);
+    assert.equal(nextClubSessionSeq([{status: "scheduled", seq: 3}, {status: "scheduled", seq: 1}]), 4);
+  });
+
+  it("nextClubSessionSeq: dia da série ainda sem sessão guarda o seq 1 para a série", () => {
+    assert.equal(nextClubSessionSeq([], {reserveSeriesSeq: true}), 2);
+    assert.equal(nextClubSessionSeq([{status: "scheduled", seq: 1}], {reserveSeriesSeq: true}), 2);
   });
 
   it("clubSessionCapacityError: faixa 1–500 e nunca abaixo de quem já está na lista", () => {
@@ -184,11 +192,107 @@ describe("reopenClubSessionCore", () => {
     assert.equal(fake.store.has(`arenaClubSessions/${clubSessionId("c1", DATE, 2)}`), false);
   });
 
-  it("com outra sessão já aberta no dia, recusa", async () => {
-    const {db} = await setup();
+  it("com outra sessão já aberta no dia em outro horário, reativa mesmo assim", async () => {
+    const {fake, db} = await setup();
     await cancelClubSessionCore(db, SESSION, null, noopCancelDeps);
-    await materializeClubSession(db, "c1", club, DATE, "manual", {seq: 2});
-    await assert.rejects(reopenClubSessionCore(db, SESSION, NOW), isHttpsError("already-exists"));
+    await materializeClubSession(
+      db, "c1", {...club, startTime: "19:00", endTime: "21:00"}, DATE, "manual",
+      {seq: 2, timeOverride: true},
+    );
+
+    const result = await reopenClubSessionCore(db, SESSION, NOW, {notify: async () => undefined});
+
+    assert.equal(result.sessionId, clubSessionId("c1", DATE, 3));
+    assert.equal(fake.store.get(`arenaClubSessions/${clubSessionId("c1", DATE, 2)}`)!["status"], "scheduled");
+    assert.equal(fake.store.get(`arenaClubSessions/${result.sessionId}`)!["startTime"], "15:00");
+  });
+});
+
+describe("openClubSessionCore (várias sessões no mesmo dia)", () => {
+  it("abre uma segunda sessão no dia da série, em outro horário, sem mexer na primeira", async () => {
+    const {fake, db} = await setup();
+
+    const result = await openClubSessionCore(
+      db, "c1", club, {...club, startTime: "18:00", endTime: "20:00", capacity: 10}, DATE, NOW,
+    );
+
+    assert.equal(result.sessionId, clubSessionId("c1", DATE, 2));
+    const second = fake.store.get(`arenaClubSessions/${result.sessionId}`)!;
+    assert.equal(second["status"], "scheduled");
+    assert.equal(second["source"], "manual");
+    assert.equal(second["seq"], 2);
+    assert.equal(second["startTime"], "18:00");
+    assert.equal(second["capacity"], 10);
+    assert.equal(second["timeOverride"], true);
+    assert.ok(fake.store.has("arenaSlotLocks/arena1_courtA_2030-07-26_h18"));
+    assert.ok(fake.store.has("arenaSlotLocks/arena1_courtA_2030-07-26_h19"));
+
+    const first = fake.store.get(`arenaClubSessions/${SESSION}`)!;
+    assert.equal(first["status"], "scheduled");
+    assert.equal(first["startTime"], "15:00");
+    assert.ok(fake.store.has("arenaSlotLocks/arena1_courtA_2030-07-26_h15"));
+  });
+
+  it("abre uma terceira sessão no mesmo dia", async () => {
+    const {fake, db} = await setup();
+    await openClubSessionCore(db, "c1", club, {...club, startTime: "18:00", endTime: "19:00"}, DATE, NOW);
+
+    const third = await openClubSessionCore(
+      db, "c1", club, {...club, startTime: "20:00", endTime: "21:00"}, DATE, NOW,
+    );
+
+    assert.equal(third.sessionId, clubSessionId("c1", DATE, 3));
+    assert.equal(fake.store.get(`arenaClubSessions/${third.sessionId}`)!["status"], "scheduled");
+  });
+
+  it("no mesmo horário e nas mesmas quadras de outra sessão, recusa por conflito", async () => {
+    const {fake, db} = await setup();
+
+    await assert.rejects(
+      openClubSessionCore(db, "c1", club, club, DATE, NOW),
+      isHttpsError("failed-precondition"),
+    );
+    assert.equal(fake.store.has(`arenaClubSessions/${clubSessionId("c1", DATE, 2)}`), false);
+    assert.equal(fake.store.get(`arenaClubSessions/${SESSION}`)!["status"], "scheduled");
+  });
+
+  it("no horário do clubinho, a sessão segue as edições dele (sem timeOverride)", async () => {
+    const fake = new FakeFirestore();
+    const db = fake as unknown as Firestore;
+    fake.seedDoc("arenas/arena1", {name: "Arena Sol"});
+    const avulso = {...club, weekday: null};
+    await openClubSessionCore(db, "c1", avulso, {...avulso, startTime: "08:00", endTime: "09:00"}, DATE, NOW);
+
+    const result = await openClubSessionCore(db, "c1", avulso, avulso, DATE, NOW);
+
+    assert.equal(result.sessionId, clubSessionId("c1", DATE, 2));
+    assert.equal(fake.store.get(`arenaClubSessions/${result.sessionId}`)!["timeOverride"], undefined);
+  });
+
+  it("dia futuro da série ainda não materializado: a extra não toma o lugar da sessão da série", async () => {
+    const fake = new FakeFirestore();
+    const db = fake as unknown as Firestore;
+    fake.seedDoc("arenas/arena1", {name: "Arena Sol"});
+    // 2030-07-26 é sexta (weekday 5), dia da série; ainda não há sessão nele.
+    const extra = await openClubSessionCore(
+      db, "c1", club, {...club, startTime: "08:00", endTime: "10:00"}, DATE, NOW,
+    );
+    assert.equal(extra.sessionId, clubSessionId("c1", DATE, 2));
+
+    const series = await materializeClubSeries(db, "c1", club, "2030-07-25", DATE);
+
+    assert.deepEqual(series.createdDates, [DATE]);
+    assert.equal(fake.store.get(`arenaClubSessions/${SESSION}`)!["source"], "series");
+    assert.equal(fake.store.get(`arenaClubSessions/${extra.sessionId}`)!["status"], "scheduled");
+  });
+
+  it("recusa horário que já começou", async () => {
+    const {db} = await setup();
+    const late = new Date("2030-07-26T18:30:00-03:00");
+    await assert.rejects(
+      openClubSessionCore(db, "c1", club, {...club, startTime: "18:00", endTime: "20:00"}, DATE, late),
+      isHttpsError("invalid-argument"),
+    );
   });
 });
 

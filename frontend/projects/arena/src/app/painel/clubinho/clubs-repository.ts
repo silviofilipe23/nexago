@@ -16,6 +16,7 @@ import {
   arenaClubFromDoc,
   clubParticipantFromDoc,
   clubSessionFromDoc,
+  sortClubSessionsByStart,
   type ArenaClub,
   type ArenaClubSession,
   type ClubParticipant,
@@ -59,7 +60,7 @@ export async function fetchClubSessions(
       orderBy('date'),
     ),
   );
-  return snap.docs.map(clubSessionFromDoc);
+  return sortClubSessionsByStart(snap.docs.map(clubSessionFromDoc));
 }
 
 export function watchClubSession(

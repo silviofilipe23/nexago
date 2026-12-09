@@ -6,10 +6,12 @@ import '../../../../../core/formatting/app_currency_format.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../domain/arena_detail_agenda_logic.dart';
 import 'arena_detail_agenda_controls.dart';
+import 'arena_detail_agenda_time_alert.dart';
 
 /// Agenda da aba Reservar, no desenho do canvas: dias, esportes, "Horários
-/// livres" com a duração e a grade de horários. Tocar num horário o escolhe
-/// (a barra de baixo passa a reservá-lo); tocar de novo desfaz.
+/// livres" com a duração e a grade de horários. Tocar num horário livre o
+/// escolhe (a barra de baixo passa a reservá-lo); tocar num lotado mostra o
+/// "Avise-me se abrir vaga às HH:MM" sob a grade; tocar de novo desfaz.
 class ArenaDetailAgendaSection extends StatelessWidget {
   const ArenaDetailAgendaSection({
     super.key,
@@ -27,6 +29,10 @@ class ArenaDetailAgendaSection extends StatelessWidget {
     this.notifyActive = false,
     this.notifyLoading = false,
     this.onNotifyToggle,
+    this.watchedStart,
+    this.alertedStarts = const {},
+    this.timeNotifyLoading = false,
+    this.onTimeNotifyToggle,
     this.horizontalPadding = 20,
   });
 
@@ -49,6 +55,16 @@ class ArenaDetailAgendaSection extends StatelessWidget {
 
   /// `null` esconde o "Avise-me" (dia sem horário, por exemplo).
   final VoidCallback? onNotifyToggle;
+
+  /// Horário lotado que o atleta tocou (o do link "Avise-me … às HH:MM").
+  final String? watchedStart;
+
+  /// Horários lotados com aviso por horário ligado.
+  final Set<String> alertedStarts;
+  final bool timeNotifyLoading;
+
+  /// `null` esconde o link do horário.
+  final VoidCallback? onTimeNotifyToggle;
   final double horizontalPadding;
 
   @override
@@ -137,10 +153,28 @@ class ArenaDetailAgendaSection extends StatelessWidget {
           onNotifyToggle: onNotifyToggle,
         );
       case AgendaDayState.open:
-        return _TimesGrid(
+        final grid = _TimesGrid(
           times: view.times,
           selectedStart: selectedStart,
+          watchedStart: watchedStart,
+          alertedStarts: alertedStarts,
           onTimeTapped: onTimeTapped,
+        );
+        final watched = watchedStart;
+        final toggle = onTimeNotifyToggle;
+        if (watched == null || toggle == null) return grid;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            grid,
+            const SizedBox(height: 8),
+            ArenaDetailAgendaTimeAlertLink(
+              startTime: watched,
+              active: alertedStarts.contains(watched),
+              loading: timeNotifyLoading,
+              onTap: toggle,
+            ),
+          ],
         );
     }
   }
@@ -151,6 +185,8 @@ class _TimesGrid extends StatelessWidget {
   const _TimesGrid({
     required this.times,
     required this.selectedStart,
+    required this.watchedStart,
+    required this.alertedStarts,
     required this.onTimeTapped,
   });
 
@@ -159,6 +195,8 @@ class _TimesGrid extends StatelessWidget {
 
   final List<AgendaTime> times;
   final String? selectedStart;
+  final String? watchedStart;
+  final Set<String> alertedStarts;
   final ValueChanged<AgendaTime> onTimeTapped;
 
   @override
@@ -175,8 +213,10 @@ class _TimesGrid extends StatelessWidget {
                 width: width,
                 child: _TimeChip(
                   time: t,
-                  selected: !t.isFull && t.startTime == selectedStart,
-                  onTap: t.isFull ? null : () => onTimeTapped(t),
+                  selected:
+                      t.startTime == (t.isFull ? watchedStart : selectedStart),
+                  alerted: t.isFull && alertedStarts.contains(t.startTime),
+                  onTap: () => onTimeTapped(t),
                 ),
               ),
           ],
@@ -186,19 +226,28 @@ class _TimesGrid extends StatelessWidget {
   }
 }
 
+/// Um horário da grade. Livre: cartão com o preço (laranja quando
+/// escolhido). Lotado: borda tracejada (laranja quando tocado) e um sino
+/// quando já tem aviso.
 class _TimeChip extends StatelessWidget {
   const _TimeChip({
     required this.time,
     required this.selected,
+    required this.alerted,
     required this.onTap,
   });
 
   static const double height = 56;
   static const double radius = 14;
 
+  static const double bellSize = 11;
+
   final AgendaTime time;
+
+  /// Livre: o escolhido para reservar. Lotado: o do link de aviso.
   final bool selected;
-  final VoidCallback? onTap;
+  final bool alerted;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -207,9 +256,18 @@ class _TimeChip extends StatelessWidget {
     final price = time.priceReais;
     final subtitle =
         full ? 'Lotado' : (price == null ? 'Livre' : formatBRLWhole(price));
-    final ink = selected
-        ? AppColors.black
-        : (full ? colors.onSurfaceMuted : colors.onSurface);
+    final ink = full
+        ? colors.onSurfaceMuted
+        : (selected ? AppColors.black : colors.onSurface);
+    final subtitleText = Text(
+      subtitle,
+      maxLines: 1,
+      style: TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        color: ink,
+      ),
+    );
 
     final content = SizedBox(
       height: height,
@@ -234,15 +292,20 @@ class _TimeChip extends StatelessWidget {
               const SizedBox(height: 2),
               Opacity(
                 opacity: full ? 1 : 0.85,
-                child: Text(
-                  subtitle,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: ink,
-                  ),
-                ),
+                child: alerted
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.notifications_active_rounded,
+                            size: bellSize,
+                            color: colors.brandText,
+                          ),
+                          const SizedBox(width: 3),
+                          subtitleText,
+                        ],
+                      )
+                    : subtitleText,
               ),
             ],
           ),
@@ -251,17 +314,31 @@ class _TimeChip extends StatelessWidget {
     );
 
     return Semantics(
-      button: !full,
+      button: true,
       selected: selected,
-      label: '${time.startTime}, $subtitle',
+      label: [
+        time.startTime,
+        subtitle,
+        if (alerted) 'aviso ativado',
+      ].join(', '),
       excludeSemantics: true,
       child: full
           ? CustomPaint(
               painter: _DashedRRectPainter(
-                color: colors.outline.withValues(alpha: 0.6),
+                color: selected
+                    ? AppColors.brand
+                    : colors.outline.withValues(alpha: 0.6),
                 radius: radius,
+                strokeWidth: selected ? 1.5 : 1,
               ),
-              child: content,
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  onTap: onTap,
+                  borderRadius: BorderRadius.circular(radius),
+                  child: content,
+                ),
+              ),
             )
           : Material(
               color: selected ? AppColors.brand : colors.surfaceCard,
@@ -280,21 +357,26 @@ class _TimeChip extends StatelessWidget {
 
 /// Borda tracejada do horário lotado.
 class _DashedRRectPainter extends CustomPainter {
-  const _DashedRRectPainter({required this.color, required this.radius});
+  const _DashedRRectPainter({
+    required this.color,
+    required this.radius,
+    this.strokeWidth = 1,
+  });
 
   static const double dash = 4;
   static const double space = 3;
 
   final Color color;
   final double radius;
+  final double strokeWidth;
 
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    final rect = (Offset.zero & size).deflate(0.5);
+      ..strokeWidth = strokeWidth;
+    final rect = (Offset.zero & size).deflate(strokeWidth / 2);
     final path = Path()
       ..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
     for (final metric in path.computeMetrics()) {
@@ -309,7 +391,9 @@ class _DashedRRectPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DashedRRectPainter old) =>
-      old.color != color || old.radius != radius;
+      old.color != color ||
+      old.radius != radius ||
+      old.strokeWidth != strokeWidth;
 }
 
 /// Dia lotado ou sem horário: explica, oferece o próximo dia com vaga e, no

@@ -1,10 +1,14 @@
+import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:nexago_app/core/auth/auth_providers.dart';
+import 'package:nexago_app/core/auth/auth_service.dart';
 import 'package:nexago_app/core/router/routes.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
+import 'package:nexago_app/features/arenas/data/slot_vacancy_alert_service.dart';
 import 'package:nexago_app/features/arenas/domain/arena_amenities.dart';
 import 'package:nexago_app/features/arenas/domain/arena_booking_allocation.dart';
 import 'package:nexago_app/features/arenas/domain/arena_booking_confirm_args.dart';
@@ -14,6 +18,7 @@ import 'package:nexago_app/features/arenas/domain/arena_peak_rule.dart';
 import 'package:nexago_app/features/arenas/domain/arena_popular_times.dart';
 import 'package:nexago_app/features/arenas/domain/arena_popular_times_providers.dart';
 import 'package:nexago_app/features/arenas/domain/arena_slot.dart';
+import 'package:nexago_app/features/arenas/domain/slot_vacancy_alert.dart';
 import 'package:nexago_app/features/arenas/domain/slot_vacancy_alerts_provider.dart';
 import 'package:nexago_app/features/arenas/domain/slots_providers.dart';
 import 'package:nexago_app/features/arenas/presentation/widgets/arena_detail/arena_detail_agenda.dart';
@@ -109,6 +114,43 @@ class _HostState extends State<_Host> {
   }
 }
 
+/// Guarda o que a agenda pediu ao serviço de avisos (sem Firestore).
+class _FakeAlertService implements SlotVacancyAlertService {
+  final subscribed = <SlotVacancyAlertKey>[];
+  final unsubscribed = <SlotVacancyAlertKey>[];
+
+  @override
+  Future<void> subscribe({
+    required String userId,
+    required SlotVacancyAlertKey key,
+    String? arenaName,
+    String? courtName,
+  }) async {
+    subscribed.add(key);
+  }
+
+  @override
+  Future<void> unsubscribe({
+    required String userId,
+    required SlotVacancyAlertKey key,
+  }) async {
+    unsubscribed.add(key);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+SlotVacancyAlert _timeAlert(String courtId, String startTime) =>
+    SlotVacancyAlert(
+      id: 'a1_${courtId}_2030-11-08_${startTime.replaceAll(':', '')}',
+      arenaId: 'a1',
+      courtId: courtId,
+      dateKey: '2030-11-08',
+      startTime: startTime,
+      endTime: '20:00',
+    );
+
 class _Navigation {
   final confirms = <ArenaBookingConfirmArgs>[];
   final slotsQueries = <Map<String, String>>[];
@@ -121,6 +163,8 @@ Future<_Navigation> _pump(
   List<ArenaPeakRule> peakRules = const [],
   ArenaPopularTimes? popularTimes,
   BookingWeatherForecast? forecast,
+  List<SlotVacancyAlert> dayAlerts = const [],
+  _FakeAlertService? alertService,
 }) async {
   tester.view.physicalSize = const Size(900, 2400);
   tester.view.devicePixelRatio = 1;
@@ -164,6 +208,17 @@ Future<_Navigation> _pump(
         slotVacancyAlertActiveProvider.overrideWith(
           (ref, key) => Stream.value(false),
         ),
+        slotVacancyDayAlertsProvider.overrideWith(
+          (ref, query) => Stream.value(dayAlerts),
+        ),
+        if (alertService != null) ...[
+          slotVacancyAlertServiceProvider.overrideWithValue(alertService),
+          authServiceProvider.overrideWithValue(
+            AuthService(
+              MockFirebaseAuth(signedIn: true, mockUser: MockUser(uid: 'u1')),
+            ),
+          ),
+        ],
         arenaPopularTimesProvider.overrideWith(
           (ref, id) => Stream.value(popularTimes),
         ),
@@ -409,5 +464,146 @@ void main() {
     await tester.pump();
 
     expect(find.text('Sem chuva no seu horário'), findsNothing);
+  });
+
+  group('alert for a full time', () {
+    final fullAt19 = [
+      _slot('q1', '19:00', '20:00', status: 'booked'),
+      _slot('q2', '19:00', '20:00', status: 'booked'),
+      _slot('q1', '20:00', '21:00'),
+    ];
+
+    testWidgets('tapping a full time offers the alert for that time',
+        (tester) async {
+      await _pump(tester, slots: fullAt19);
+
+      expect(find.textContaining('Avise-me'), findsNothing);
+
+      await tester.tap(find.text('19:00'));
+      await tester.pump();
+
+      expect(find.text('Avise-me se abrir vaga às 19:00'), findsOneWidget);
+      // O horário lotado não vira reserva na barra de baixo.
+      expect(find.text('Reservar'), findsNothing);
+
+      await tester.tap(find.text('19:00'));
+      await tester.pump();
+
+      expect(find.textContaining('Avise-me'), findsNothing);
+    });
+
+    testWidgets('picking a free time hides the alert link', (tester) async {
+      await _pump(tester, slots: fullAt19);
+
+      await tester.tap(find.text('19:00'));
+      await tester.pump();
+      await tester.tap(find.text('20:00'));
+      await tester.pump();
+
+      expect(find.textContaining('Avise-me'), findsNothing);
+    });
+
+    testWidgets('an active alert reads "Aviso ativado" and marks the time',
+        (tester) async {
+      await _pump(
+        tester,
+        slots: fullAt19,
+        dayAlerts: [_timeAlert('q2', '19:00')],
+      );
+
+      expect(
+        find.byIcon(Icons.notifications_active_rounded),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('19:00'));
+      await tester.pump();
+
+      expect(find.text('Aviso ativado'), findsOneWidget);
+      expect(find.textContaining('Avise-me'), findsNothing);
+    });
+
+    testWidgets('an alert on another sport court does not count',
+        (tester) async {
+      await _pump(
+        tester,
+        slots: fullAt19,
+        dayAlerts: [_timeAlert('q9', '19:00')],
+      );
+
+      await tester.tap(find.text('19:00'));
+      await tester.pump();
+
+      expect(find.text('Avise-me se abrir vaga às 19:00'), findsOneWidget);
+    });
+
+    testWidgets('turning it on saves one time alert per court', (tester) async {
+      final service = _FakeAlertService();
+      await _pump(tester, slots: fullAt19, alertService: service);
+
+      await tester.tap(find.text('19:00'));
+      await tester.pump();
+      await tester.tap(find.text('Avise-me se abrir vaga às 19:00'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(service.subscribed.map((k) => k.documentId), [
+        'a1_q1_2030-11-08_1900',
+        'a1_q2_2030-11-08_1900',
+      ]);
+      expect(service.subscribed.every((k) => k.endTime == '20:00'), isTrue);
+      expect(
+          find.text('Avisamos você se abrir vaga às 19:00.'), findsOneWidget);
+    });
+
+    testWidgets('turning it off removes the time alerts of those courts',
+        (tester) async {
+      final service = _FakeAlertService();
+      await _pump(
+        tester,
+        slots: fullAt19,
+        alertService: service,
+        dayAlerts: [
+          _timeAlert('q1', '19:00'),
+          _timeAlert('q2', '19:00'),
+          _timeAlert('q1', '21:00'),
+        ],
+      );
+
+      await tester.tap(find.text('19:00'));
+      await tester.pump();
+      await tester.tap(find.text('Aviso ativado'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(service.subscribed, isEmpty);
+      expect(service.unsubscribed.map((k) => k.documentId), [
+        'a1_q1_2030-11-08_1900',
+        'a1_q2_2030-11-08_1900',
+      ]);
+    });
+
+    testWidgets('capacity arena: the alert covers the sport courts',
+        (tester) async {
+      final service = _FakeAlertService();
+      await _pump(
+        tester,
+        arena: _capacityArena,
+        slots: fullAt19,
+        alertService: service,
+      );
+
+      await tester.tap(find.text('19:00'));
+      await tester.pump();
+      await tester.tap(find.text('Avise-me se abrir vaga às 19:00'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(
+        service.subscribed.map((k) => k.courtId).toSet(),
+        {'q1', 'q2'},
+      );
+      expect(service.subscribed.every((k) => k.startTime == '19:00'), isTrue);
+    });
   });
 }

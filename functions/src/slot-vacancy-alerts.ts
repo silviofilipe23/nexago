@@ -90,6 +90,52 @@ export function extractBookingSlotMatch(
   };
 }
 
+/** "HH:MM" → minutos do dia; `null` quando não é um horário. "24:00" vale 1440. */
+export function hhmmToMinutes(raw: unknown): number | null {
+  if (typeof raw !== "string") return null;
+  const m = /^(\d{1,2}):(\d{2})/.exec(raw.trim());
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h > 24 || min > 59 || (h === 24 && min > 0)) return null;
+  return h * 60 + min;
+}
+
+/** Duração assumida quando o aviso por horário não traz `endTime`. */
+export const DEFAULT_ALERT_WINDOW_MINUTES = 60;
+
+/**
+ * Janela [início, fim) em minutos; fim ≤ início vira o dia seguinte (horário
+ * que vira a meia-noite). `null` sem início válido.
+ */
+function windowOf(start: unknown, end: unknown, fallbackMinutes: number): [number, number] | null {
+  const from = hhmmToMinutes(start);
+  if (from == null) return null;
+  let to = hhmmToMinutes(end);
+  if (to == null) to = from + fallbackMinutes;
+  if (to <= from) to += 24 * 60;
+  return [from, to];
+}
+
+/**
+ * O aviso quer a vaga que a reserva cancelada abriu?
+ *
+ * - Aviso antigo (sem `startTime`): vale para o dia inteiro da quadra.
+ * - Aviso por horário: só quando a reserva liberada cruza a janela
+ *   `startTime`–`endTime` do aviso (sem `endTime`, uma hora).
+ * - Reserva sem horário legível: avisa (melhor um aviso a mais que perder a vaga).
+ */
+export function alertWantsFreedSlot(
+  alert: Record<string, unknown>,
+  match: Pick<BookingSlotMatch, "startTime" | "endTime">
+): boolean {
+  const wanted = windowOf(alert["startTime"], alert["endTime"], DEFAULT_ALERT_WINDOW_MINUTES);
+  if (!wanted) return true;
+  const freed = windowOf(match.startTime, match.endTime, 1);
+  if (!freed) return true;
+  return freed[0] < wanted[1] && wanted[0] < freed[1];
+}
+
 function userIdFromAlertPath(path: string): string | null {
   const parts = path.split("/");
   if (parts.length >= 4 && parts[0] === "users" && parts[2] === "slotVacancyAlerts") {
@@ -108,9 +154,14 @@ export function formatDateLabel(dateKey: string): string {
   });
 }
 
-export function buildSlotsDeepLink(match: BookingSlotMatch): string {
+/**
+ * Link da grade do dia na quadra liberada. [focusStartTime] (o horário do
+ * aviso) vence o início da reserva, para abrir no horário que o atleta pediu.
+ */
+export function buildSlotsDeepLink(match: BookingSlotMatch, focusStartTime?: string): string {
   const params = new URLSearchParams({date: match.dateKey, courtId: match.courtId});
-  if (match.startTime) params.set("startTime", match.startTime);
+  const startTime = focusStartTime?.trim() || match.startTime;
+  if (startTime) params.set("startTime", startTime);
   return `/arena/${match.arenaId}/slots?${params.toString()}`;
 }
 
@@ -134,12 +185,14 @@ async function notifySubscriber({
   match,
   courtName,
   alertArenaName,
+  alertStartTime,
 }: {
   userId: string;
   bookingId: string;
   match: BookingSlotMatch;
   courtName: string;
   alertArenaName?: string;
+  alertStartTime?: string;
 }): Promise<{sent: number; skipped: boolean}> {
   const db = getFirestore();
   const lockRef = db.doc(`users/${userId}/slotVacancyNotifyLocks/${bookingId}`);
@@ -176,7 +229,7 @@ async function notifySubscriber({
     body,
     type: SLOT_VACANCY_NOTIFICATION_TYPE,
     data: {
-      url: buildSlotsDeepLink(match),
+      url: buildSlotsDeepLink(match, alertStartTime),
       arenaId: match.arenaId,
       courtId: match.courtId,
       date: match.dateKey,
@@ -197,8 +250,18 @@ async function notifySubscriber({
 }
 
 /**
+ * Avisos lidos por cancelamento. Os avisos por horário dividem a consulta
+ * (arena/quadra/dia) com os de dia inteiro e são filtrados no código, então
+ * a folga é maior que o número de atletas esperado por quadra/dia.
+ */
+const ALERTS_QUERY_LIMIT = 200;
+
+/**
  * Quando uma reserva em `arenaBookings` é cancelada, notifica atletas com alerta
- * ativo em `users/{uid}/slotVacancyAlerts` para a mesma arena/quadra/dia.
+ * ativo em `users/{uid}/slotVacancyAlerts` para a mesma arena/quadra/dia. O
+ * aviso com `startTime` (por horário) só dispara se a reserva liberada cruza
+ * aquele horário; o sem `startTime` (dia lotado) vale para o dia todo. Um
+ * atleta com vários avisos casando recebe um push só (trava por reserva).
  */
 export const onArenaBookingCanceledNotifySlotVacancyAlerts = onDocumentUpdated(
   {
@@ -233,7 +296,7 @@ export const onArenaBookingCanceledNotifySlotVacancyAlerts = onDocumentUpdated(
       .where("courtId", "==", match.courtId)
       .where("date", "==", match.dateKey)
       .where("active", "==", true)
-      .limit(50)
+      .limit(ALERTS_QUERY_LIMIT)
       .get();
 
     if (alertsSnap.empty) {
@@ -254,8 +317,11 @@ export const onArenaBookingCanceledNotifySlotVacancyAlerts = onDocumentUpdated(
       }
 
       const alertData = alertDoc.data();
+      if (!alertWantsFreedSlot(alertData, match)) continue;
       const alertArenaName =
         typeof alertData["arenaName"] === "string" ? alertData["arenaName"] : undefined;
+      const alertStartTime =
+        typeof alertData["startTime"] === "string" ? alertData["startTime"] : undefined;
 
       try {
         const outcome = await notifySubscriber({
@@ -264,6 +330,7 @@ export const onArenaBookingCanceledNotifySlotVacancyAlerts = onDocumentUpdated(
           match,
           courtName,
           alertArenaName,
+          alertStartTime,
         });
         if (outcome.skipped) {
           skipped += 1;

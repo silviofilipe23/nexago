@@ -8,7 +8,9 @@ import 'package:nexago_app/core/time/nexago_event_timezone.dart';
 import 'package:nexago_app/features/class_agreements/application/class_agreements_providers.dart';
 import 'package:nexago_app/features/class_agreements/domain/class_agreements.dart';
 import 'package:nexago_app/features/class_agreements/infrastructure/class_agreements_repository.dart';
+import 'package:nexago_app/features/arenas/presentation/widgets/arena_detail/arena_detail_play_sections.dart';
 import 'package:nexago_app/features/class_agreements/presentation/widgets/class_agreements_entry_points.dart';
+import 'package:nexago_app/features/schedule_plans/application/schedule_plans_providers.dart';
 
 import 'class_agreements_test_support.dart';
 
@@ -396,6 +398,8 @@ void main() {
         overrides: [
           classAgreementsRepositoryProvider.overrideWithValue(repo),
           classAgreementsUidProvider.overrideWithValue('me'),
+          arenaActiveSchedulePlansProvider
+              .overrideWith((ref, id) => Stream.value(const [])),
         ],
         child: MaterialApp.router(theme: AppTheme.dark, routerConfig: router),
       ));
@@ -408,11 +412,11 @@ void main() {
       final repo = FakeClassAgreementsRepository()..signupOpen = false;
       await pumpEntry(
         tester,
-        const ArenaDetailClassPlansSection(arenaId: 'arena-sul'),
+        const ArenaDetailPlansSection(arenaId: 'arena-sul'),
         repo,
       );
       expect(_key('arena-detail-class-plans'), findsNothing);
-      expect(find.text('Planos de aula'), findsNothing);
+      expect(find.text('Planos'), findsNothing);
     });
 
     testWidgets('perfil da arena aberto: card leva à contratação',
@@ -420,10 +424,11 @@ void main() {
       final repo = FakeClassAgreementsRepository()..signupOpen = true;
       final router = await pumpEntry(
         tester,
-        const ArenaDetailClassPlansSection(arenaId: 'arena-sul'),
+        const ArenaDetailPlansSection(arenaId: 'arena-sul'),
         repo,
       );
-      expect(find.text('Planos de aula'), findsOneWidget);
+      expect(find.text('Planos'), findsOneWidget);
+      expect(find.text('Plano de aulas'), findsOneWidget);
       await tapKey(tester, 'arena-detail-class-plans');
       expect(router.state.uri.path, '/aulas/contratar/arena-sul');
     });

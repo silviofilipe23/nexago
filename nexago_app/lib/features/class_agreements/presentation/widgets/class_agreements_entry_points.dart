@@ -11,91 +11,8 @@ import '../../application/class_agreements_providers.dart';
 import '../class_agreements_pages.dart' show openClassAgreement;
 
 /// Caminho da contratação de plano de aulas de uma arena.
-String classPlanSignupLocation(String arenaId) =>
-    AppRoutes.classPlanSignup.replaceAll(':arenaId', Uri.encodeComponent(arenaId));
-
-/// Perfil da arena: "Planos de aula" só quando a arena abriu plano para
-/// contratar pelo app (`arenas/{id}.classSignupOpen`).
-class ArenaDetailClassPlansSection extends ConsumerWidget {
-  const ArenaDetailClassPlansSection({
-    super.key,
-    required this.arenaId,
-    this.topSpacing = 28,
-  });
-
-  final String arenaId;
-
-  /// Espaço acima do título; a aba do perfil usa o vão dela.
-  final double topSpacing;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final open = ref.watch(arenaClassSignupOpenProvider(arenaId)).valueOrNull == true;
-    if (!open) return const SizedBox.shrink();
-    final colors = context.themeColors;
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(height: topSpacing),
-        Text(
-          'Planos de aula',
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w800,
-            color: colors.onSurface,
-            letterSpacing: -0.3,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          'Escolha o plano, o professor e os dias e assine pelo app.',
-          style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceMuted),
-        ),
-        const SizedBox(height: 12),
-        ScheduleCard(
-          key: const Key('arena-detail-class-plans'),
-          padding: const EdgeInsets.all(14),
-          onTap: () => context.push(classPlanSignupLocation(arenaId)),
-          child: Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: AppColors.brand.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(Icons.school_outlined, color: colors.brandText, size: 22),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Contratar plano de aulas',
-                      style: AppTypography.soraRegular(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                        color: colors.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Turmas com vaga e contrato na hora',
-                      style: AppTypography.bodyS.copyWith(color: colors.onSurfaceMuted),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right_rounded, color: colors.onSurfaceMuted),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
+String classPlanSignupLocation(String arenaId) => AppRoutes.classPlanSignup
+    .replaceAll(':arenaId', Uri.encodeComponent(arenaId));
 
 /// Modo Professor › Arenas: contrato enviado pela arena esperando assinatura.
 class ProfessorPendingAgreementsCard extends ConsumerWidget {
@@ -103,7 +20,8 @@ class ProfessorPendingAgreementsCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final pending = ref.watch(pendingProfessorAgreementsProvider).valueOrNull ?? const [];
+    final pending =
+        ref.watch(pendingProfessorAgreementsProvider).valueOrNull ?? const [];
     if (pending.isEmpty) return const SizedBox.shrink();
     final colors = context.themeColors;
     return Padding(
@@ -140,7 +58,8 @@ class ProfessorPendingAgreementsCard extends ConsumerWidget {
                     const SizedBox(height: 4),
                     Text(
                       'Enviou seu contrato de professor. Leia e assine pelo app.',
-                      style: AppTypography.bodyS.copyWith(color: colors.onSurfaceMuted),
+                      style: AppTypography.bodyS
+                          .copyWith(color: colors.onSurfaceMuted),
                     ),
                     if (a.essentials.isNotEmpty) ...[
                       const SizedBox(height: 8),
@@ -148,7 +67,8 @@ class ProfessorPendingAgreementsCard extends ConsumerWidget {
                         a.essentials.map((r) => r.value).take(2).join(' · '),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: AppTypography.bodyS.copyWith(color: colors.onSurface),
+                        style: AppTypography.bodyS
+                            .copyWith(color: colors.onSurface),
                       ),
                     ],
                   ],

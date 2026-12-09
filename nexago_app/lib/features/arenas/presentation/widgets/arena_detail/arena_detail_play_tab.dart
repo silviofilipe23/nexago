@@ -3,23 +3,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 
 import '../../../../class_agreements/application/class_agreements_providers.dart';
-import '../../../../class_agreements/presentation/widgets/class_agreements_entry_points.dart';
 import '../../../../organizer_public_profile/domain/organizer_event.dart';
 import '../../../../professor_links/application/professor_links_providers.dart';
 import '../../../../professor_links/presentation/widgets/arena_professor_link_card.dart';
 import '../../../../professor_links/presentation/widgets/arena_public_professors_section.dart';
 import '../../../../schedule_plans/application/schedule_plans_providers.dart';
-import '../../../../schedule_plans/presentation/widgets/schedule_plans_entry_points.dart';
 import '../../../domain/arena_club_providers.dart';
 import '../../../domain/arena_events_providers.dart';
 import 'arena_detail_club_section.dart';
 import 'arena_detail_events_section.dart';
 import 'arena_detail_other_offers.dart';
+import 'arena_detail_play_sections.dart';
 import 'arena_detail_tabs.dart';
 
-/// Aba "Jogar": tudo além da reserva avulsa — Clubinho, aulas e professores,
-/// planos de horário e torneios na arena. Por último, o cartão "Você é
-/// professor?". Cada seção some sem conteúdo; tudo vazio vira um aviso.
+/// Aba "Jogar", no desenho do canvas: Clubinho, Aulas (professores), Planos
+/// (plano de aulas e horário fixo) e torneios na arena. Por último, o cartão
+/// "Você é professor?". Cada seção some sem conteúdo; tudo vazio vira um
+/// aviso.
 class ArenaDetailPlayTab extends ConsumerWidget {
   const ArenaDetailPlayTab({
     super.key,
@@ -61,6 +61,11 @@ class ArenaDetailPlayTab extends ConsumerWidget {
         ref.watch(arenaDetailOtherOffersProvider(arenaId)).isNotEmpty;
     final hasEvents = arenaDetailUpcomingEvents(ref, arenaId, now).isNotEmpty;
     final isEmpty = !hasOffers && !hasEvents && _settled(ref, arenaId);
+    final hasProfessors = ref
+            .watch(arenaPublicProfessorsProvider(arenaId))
+            .valueOrNull
+            ?.isNotEmpty ??
+        false;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -87,28 +92,28 @@ class ArenaDetailPlayTab extends ConsumerWidget {
             key: clubKey,
             child: ArenaDetailClubSection(arenaId: arenaId, topSpacing: _gap),
           ),
-          KeyedSubtree(
-            key: classesKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ArenaDetailClassPlansSection(
-                  arenaId: arenaId,
-                  topSpacing: _gap,
-                ),
-                ArenaPublicProfessorsSection(
-                  arenaId: arenaId,
-                  topSpacing: _gap,
-                ),
-              ],
+          // "Aulas" leva aos professores; sem professor na vitrine, ao
+          // plano de aulas, que fica no cartão "Planos".
+          if (hasProfessors)
+            KeyedSubtree(
+              key: classesKey,
+              child: ArenaPublicProfessorsSection(
+                arenaId: arenaId,
+                title: 'Aulas',
+                topSpacing: _gap,
+              ),
             ),
-          ),
           KeyedSubtree(
             key: plansKey,
-            child: ArenaDetailSchedulePlansSection(
-              arenaId: arenaId,
-              topSpacing: _gap,
-            ),
+            child: hasProfessors
+                ? ArenaDetailPlansSection(arenaId: arenaId, topSpacing: _gap)
+                : KeyedSubtree(
+                    key: classesKey,
+                    child: ArenaDetailPlansSection(
+                      arenaId: arenaId,
+                      topSpacing: _gap,
+                    ),
+                  ),
           ),
           ArenaDetailEventsSection(
             arenaId: arenaId,

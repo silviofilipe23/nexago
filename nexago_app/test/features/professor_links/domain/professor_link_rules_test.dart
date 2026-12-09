@@ -922,10 +922,13 @@ void main() {
         ArenaProfessorLink.fromMap('l', doc(20)).courtDiscountPercent,
         20,
       );
-      expect(ArenaProfessorLink.fromMap('l', doc(null)).courtDiscountPercent, 0);
-      expect(ArenaProfessorLink.fromMap('l', doc('20')).courtDiscountPercent, 0);
+      expect(
+          ArenaProfessorLink.fromMap('l', doc(null)).courtDiscountPercent, 0);
+      expect(
+          ArenaProfessorLink.fromMap('l', doc('20')).courtDiscountPercent, 0);
       expect(ArenaProfessorLink.fromMap('l', doc(-5)).courtDiscountPercent, 0);
-      expect(ArenaProfessorLink.fromMap('l', doc(150)).courtDiscountPercent, 90);
+      expect(
+          ArenaProfessorLink.fromMap('l', doc(150)).courtDiscountPercent, 90);
     });
 
     test('fromMap lê a faixa do desconto, saneada como no servidor', () {
@@ -1080,5 +1083,11 @@ void main() {
         isNull,
       );
     });
+  });
+
+  test('professorShortName keeps the first name and the last initial', () {
+    expect(professorShortName('Juliana Rocha'), 'Juliana R.');
+    expect(professorShortName('  Rafael de  Moura '), 'Rafael M.');
+    expect(professorShortName('Dudu'), 'Dudu');
   });
 }

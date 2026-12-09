@@ -805,3 +805,12 @@ List<PublicArenaProfessor> sortPublicArenaProfessors(
       return a.name.toLowerCase().compareTo(b.name.toLowerCase());
     });
 }
+
+/// "Juliana Rocha" → "Juliana R."; um nome só fica como está.
+String professorShortName(String name) {
+  final parts =
+      name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+  if (parts.length < 2) return name.trim();
+  final last = String.fromCharCode(parts.last.runes.first).toUpperCase();
+  return '${parts.first} $last.';
+}

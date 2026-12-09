@@ -240,10 +240,7 @@ List<Override> _clubOverrides(
     ];
 
 /// Linha da sessão cheia no detalhe da arena: data · horário · lotação.
-String _clubFullLine() {
-  final s = _clubSession(confirmed: 12);
-  return '${s.dateShortLabel} · ${s.timeRangeLabel} · Lista cheia';
-}
+String _clubFullLine() => 'Lista cheia';
 
 const _storyArgs = BookingStoryArgs(
   bookingId: 'b1',

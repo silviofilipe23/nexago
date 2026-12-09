@@ -42,58 +42,88 @@ class ArenaDetailOpenStatusLine extends StatelessWidget {
   }
 }
 
-/// "Horários de reserva" da semana, em Sobre e contato.
+/// Horários da semana em cartão, na aba Sobre. A linha de hoje vem em
+/// destaque quando [todayWeekday] é informado (`DateTime.weekday`).
 class ArenaDetailWeekHours extends StatelessWidget {
-  const ArenaDetailWeekHours({super.key, required this.rows});
+  const ArenaDetailWeekHours({
+    super.key,
+    required this.rows,
+    this.todayWeekday,
+  });
 
   final List<ArenaWeekHoursRow> rows;
+  final int? todayWeekday;
 
   @override
   Widget build(BuildContext context) {
     if (rows.isEmpty) return const SizedBox.shrink();
     final colors = context.themeColors;
     final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          'HORÁRIOS DE RESERVA',
-          style: AppTypography.mono(
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1,
-            color: colors.onSurfaceMuted,
-          ),
+    final today = todayWeekday;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surfaceCard,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: colors.outline.withValues(alpha: 0.35)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final row in rows)
+              _WeekHoursLine(
+                row: row,
+                isToday: today != null && row.includesWeekday(today),
+                theme: theme,
+              ),
+          ],
         ),
-        const SizedBox(height: 8),
-        for (final row in rows)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    row.daysLabel,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colors.onSurface,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                Text(
-                  row.hoursLabel,
-                  style: AppTypography.mono(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: row.hoursLabel == 'Fechado'
-                        ? colors.onSurfaceMuted
-                        : colors.onSurface,
-                  ),
-                ),
-              ],
+      ),
+    );
+  }
+}
+
+class _WeekHoursLine extends StatelessWidget {
+  const _WeekHoursLine({
+    required this.row,
+    required this.isToday,
+    required this.theme,
+  });
+
+  final ArenaWeekHoursRow row;
+  final bool isToday;
+  final ThemeData theme;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    final closed = row.hoursLabel == 'Fechado';
+    final color = isToday ? colors.onSurface : colors.onSurfaceMuted;
+    final weight = isToday ? FontWeight.w800 : FontWeight.w600;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              isToday ? '${row.daysLabel} · hoje' : row.daysLabel,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: color,
+                fontWeight: weight,
+              ),
             ),
           ),
-      ],
+          Text(
+            row.hoursLabel,
+            style: AppTypography.mono(
+              fontSize: 13,
+              fontWeight: isToday ? FontWeight.w800 : FontWeight.w700,
+              color: closed && !isToday ? colors.onSurfaceMuted : color,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

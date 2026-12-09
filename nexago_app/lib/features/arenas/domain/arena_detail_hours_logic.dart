@@ -99,10 +99,24 @@ ArenaOpenStatus arenaOpenStatus(ArenaDayHours today, DateTime now) {
 
 /// Uma linha dos horários da semana ("Seg–Sex 07:00–23:00").
 class ArenaWeekHoursRow {
-  const ArenaWeekHoursRow({required this.daysLabel, required this.hoursLabel});
+  const ArenaWeekHoursRow({
+    required this.daysLabel,
+    required this.hoursLabel,
+    this.firstWeekday = 0,
+    this.lastWeekday = 0,
+  });
 
   final String daysLabel;
   final String hoursLabel;
+
+  /// Dias da linha em `DateTime.weekday` (1 = seg … 7 = dom); 0 = não
+  /// informado.
+  final int firstWeekday;
+  final int lastWeekday;
+
+  /// A linha cobre o dia da semana [weekday] (para destacar "hoje").
+  bool includesWeekday(int weekday) =>
+      firstWeekday > 0 && weekday >= firstWeekday && weekday <= lastWeekday;
 }
 
 const _weekdayShort = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
@@ -133,6 +147,8 @@ List<ArenaWeekHoursRow> arenaWeekHours({
           ? _weekdayShort[runStart - 1]
           : '${_weekdayShort[runStart - 1]}–${_weekdayShort[last - 1]}',
       hoursLabel: byWeekday[runStart]!,
+      firstWeekday: runStart,
+      lastWeekday: last,
     ));
     runStart = wd;
   }

@@ -17,9 +17,16 @@ String classPlanSignupLocation(String arenaId) =>
 /// Perfil da arena: "Planos de aula" só quando a arena abriu plano para
 /// contratar pelo app (`arenas/{id}.classSignupOpen`).
 class ArenaDetailClassPlansSection extends ConsumerWidget {
-  const ArenaDetailClassPlansSection({super.key, required this.arenaId});
+  const ArenaDetailClassPlansSection({
+    super.key,
+    required this.arenaId,
+    this.topSpacing = 28,
+  });
 
   final String arenaId;
+
+  /// Espaço acima do título; a aba do perfil usa o vão dela.
+  final double topSpacing;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -30,7 +37,7 @@ class ArenaDetailClassPlansSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 28),
+        SizedBox(height: topSpacing),
         Text(
           'Planos de aula',
           style: theme.textTheme.titleMedium?.copyWith(

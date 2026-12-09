@@ -28,9 +28,13 @@ class ArenaDetailEventsSection extends ConsumerWidget {
     required this.arenaId,
     required this.now,
     required this.onOpen,
+    this.topSpacing = 28,
   });
 
   final String arenaId;
+
+  /// Espaço acima do título; a aba do perfil usa o vão dela.
+  final double topSpacing;
   final DateTime now;
   final ValueChanged<OrganizerEvent> onOpen;
 
@@ -45,7 +49,7 @@ class ArenaDetailEventsSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 28),
+        SizedBox(height: topSpacing),
         const ArenaDetailSectionTitle('Torneios e ligas aqui'),
         const SizedBox(height: 4),
         Text(

@@ -145,6 +145,25 @@ void main() {
       expect(week.last.daysLabel, 'Ter–Dom');
       expect(week.last.hoursLabel, 'Fechado');
     });
+
+    test('each row knows which weekdays it covers', () {
+      final week = arenaWeekHours(
+        slots: [_slot('q1', _d(0), '07:00', '08:00')],
+        courtIds: const {'q1'},
+        from: _mon,
+      );
+
+      expect(week.first.includesWeekday(DateTime.monday), isTrue);
+      expect(week.first.includesWeekday(DateTime.tuesday), isFalse);
+      expect(week.last.includesWeekday(DateTime.tuesday), isTrue);
+      expect(week.last.includesWeekday(DateTime.sunday), isTrue);
+    });
+
+    test('a row built without weekdays never matches', () {
+      const row = ArenaWeekHoursRow(daysLabel: 'Seg', hoursLabel: 'Fechado');
+
+      expect(row.includesWeekday(DateTime.monday), isFalse);
+    });
   });
 
   group('arenaDetailHoursProvider', () {

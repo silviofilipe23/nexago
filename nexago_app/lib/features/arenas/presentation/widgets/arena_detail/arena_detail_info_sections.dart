@@ -135,57 +135,84 @@ class ArenaDetailLocationSection extends StatelessWidget {
       children: [
         const ArenaDetailSectionTitle('Localização e contato'),
         const SizedBox(height: 12),
-        if (address != null)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        _InfoCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 1),
-                child: Icon(
-                  Icons.place_outlined,
-                  size: 20,
-                  color: colors.onSurfaceMuted,
+              if (address != null)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: Icon(
+                        Icons.place_outlined,
+                        size: 20,
+                        color: colors.onSurfaceMuted,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: SelectableText(
+                        address!,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colors.onSurface,
+                          fontWeight: FontWeight.w600,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: SelectableText(
-                  address!,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colors.onSurface,
-                    fontWeight: FontWeight.w600,
-                    height: 1.4,
-                  ),
+              if (onDirections != null || onWhatsApp != null) ...[
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    if (onDirections != null)
+                      Expanded(
+                        child: _ContactButton(
+                          icon: Icons.directions_outlined,
+                          label: 'Como chegar',
+                          onPressed: onDirections!,
+                        ),
+                      ),
+                    if (onDirections != null && onWhatsApp != null)
+                      const SizedBox(width: 10),
+                    if (onWhatsApp != null)
+                      Expanded(
+                        child: _ContactButton(
+                          icon: Icons.chat_outlined,
+                          label: 'WhatsApp',
+                          onPressed: onWhatsApp!,
+                        ),
+                      ),
+                  ],
                 ),
-              ),
+              ],
             ],
           ),
-        if (onDirections != null || onWhatsApp != null) ...[
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              if (onDirections != null)
-                Expanded(
-                  child: _ContactButton(
-                    icon: Icons.directions_outlined,
-                    label: 'Como chegar',
-                    onPressed: onDirections!,
-                  ),
-                ),
-              if (onDirections != null && onWhatsApp != null)
-                const SizedBox(width: 10),
-              if (onWhatsApp != null)
-                Expanded(
-                  child: _ContactButton(
-                    icon: Icons.chat_outlined,
-                    label: 'WhatsApp',
-                    onPressed: onWhatsApp!,
-                  ),
-                ),
-            ],
-          ),
-        ],
+        ),
       ],
+    );
+  }
+}
+
+/// Cartão das seções de informação (mesmo contorno de "Antes de reservar").
+class _InfoCard extends StatelessWidget {
+  const _InfoCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surfaceCard,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: colors.outline.withValues(alpha: 0.35)),
+      ),
+      child: Padding(padding: const EdgeInsets.all(14), child: child),
     );
   }
 }
@@ -207,10 +234,20 @@ class _ContactButton extends StatelessWidget {
     return OutlinedButton.icon(
       onPressed: onPressed,
       icon: Icon(icon, size: 18),
-      label: Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
+      // Dentro do cartão de Localização os dois botões ficam estreitos:
+      // o rótulo encolhe em vez de quebrar em duas linhas.
+      label: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          label,
+          maxLines: 1,
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+      ),
       style: OutlinedButton.styleFrom(
         foregroundColor: colors.onSurface,
         minimumSize: const Size.fromHeight(46),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
         side: BorderSide(color: colors.outline.withValues(alpha: 0.6)),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(999),

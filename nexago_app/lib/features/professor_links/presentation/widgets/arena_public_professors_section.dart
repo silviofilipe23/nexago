@@ -14,9 +14,16 @@ import 'professor_links_ui.dart';
 /// perfil da arena" (espelho público `publicProfessors`). Não renderiza nada
 /// quando a arena não exibe ninguém.
 class ArenaPublicProfessorsSection extends ConsumerWidget {
-  const ArenaPublicProfessorsSection({super.key, required this.arenaId});
+  const ArenaPublicProfessorsSection({
+    super.key,
+    required this.arenaId,
+    this.topSpacing = 28,
+  });
 
   final String arenaId;
+
+  /// Espaço acima do título; a aba do perfil usa o vão dela.
+  final double topSpacing;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -30,7 +37,7 @@ class ArenaPublicProfessorsSection extends ConsumerWidget {
       key: const Key('arena-public-professors'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 28),
+        SizedBox(height: topSpacing),
         Text(
           'Professores',
           style: theme.textTheme.titleMedium?.copyWith(

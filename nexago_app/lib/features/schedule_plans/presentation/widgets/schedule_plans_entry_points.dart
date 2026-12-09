@@ -15,9 +15,16 @@ import 'schedule_plan_ui.dart';
 /// Seção "Planos de horário" no detalhe da arena (atleta). Some quando a
 /// arena não tem plano publicado.
 class ArenaDetailSchedulePlansSection extends ConsumerWidget {
-  const ArenaDetailSchedulePlansSection({super.key, required this.arenaId});
+  const ArenaDetailSchedulePlansSection({
+    super.key,
+    required this.arenaId,
+    this.topSpacing = 28,
+  });
 
   final String arenaId;
+
+  /// Espaço acima do título; a aba do perfil usa o vão dela.
+  final double topSpacing;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -36,7 +43,7 @@ class ArenaDetailSchedulePlansSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 28),
+        SizedBox(height: topSpacing),
         Text(
           'Planos de horário',
           style: theme.textTheme.titleMedium?.copyWith(

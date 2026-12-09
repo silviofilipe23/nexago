@@ -18,8 +18,9 @@ import '../domain/arena_schedule_providers.dart';
 import '../domain/arena_staff_role.dart';
 import 'widgets/arena_async_state.dart';
 
-/// Criar/editar clubinho. Escrita via callable `upsertArenaClub`; a edição só
-/// vale para sessões futuras ainda não geradas.
+/// Criar/editar clubinho. Escrita via callable `upsertArenaClub`. Preço, vagas
+/// e prazo valem só para sessões ainda não geradas; o horário novo vale também
+/// para as sessões futuras já criadas.
 class ArenaClubFormPage extends ConsumerStatefulWidget {
   const ArenaClubFormPage({super.key, this.clubId});
 
@@ -191,8 +192,9 @@ class _ArenaClubFormPageState extends ConsumerState<ArenaClubFormPage> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'A edição vale apenas para as sessões futuras ainda '
-                      'não geradas. Sessões já criadas não mudam.',
+                      'Mudar o horário atualiza também as sessões futuras '
+                      'já criadas, e quem está na lista é avisado. Preço, '
+                      'vagas e prazo valem só para as próximas sessões.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: context.themeColors.onSurface,
                         fontWeight: FontWeight.w600,
@@ -548,7 +550,23 @@ class _ArenaClubFormPageState extends ConsumerState<ArenaClubFormPage> {
         return;
       }
       if (result.skippedDates.isNotEmpty) {
-        await _showSkippedDatesDialog(result.skippedDates);
+        await _showDatesDialog(
+          title: '${result.skippedDates.length} data(s) com conflito',
+          message: 'Estas datas tinham conflito de agenda em todas as quadras '
+              'e ficaram sem sessão: '
+              '${result.skippedDates.map(_formatDateKey).join(', ')}.',
+        );
+      }
+      if (!mounted) return;
+      if (result.timeConflictDates.isNotEmpty) {
+        await _showDatesDialog(
+          title: 'Horário não mudou em '
+              '${result.timeConflictDates.length} sessão(ões)',
+          message: 'O novo horário bate com outra reserva nas quadras '
+              'destas sessões, que ficaram no horário antigo: '
+              '${result.timeConflictDates.map(_formatDateKey).join(', ')}. '
+              'Libere a quadra e salve de novo, ou cancele e recrie a sessão.',
+        );
       }
       if (!mounted) return;
       showAppSnackBar(
@@ -576,17 +594,16 @@ class _ArenaClubFormPageState extends ConsumerState<ArenaClubFormPage> {
     }
   }
 
-  Future<void> _showSkippedDatesDialog(List<String> dates) {
-    final labels = dates.map(_formatDateKey).join(', ');
+  Future<void> _showDatesDialog({
+    required String title,
+    required String message,
+  }) {
     return showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: ctx.themeColors.surfaceSheet,
-        title: Text('${dates.length} data(s) com conflito'),
-        content: Text(
-          'Estas datas tinham conflito de agenda em todas as quadras e '
-          'ficaram sem sessão: $labels.',
-        ),
+        title: Text(title),
+        content: Text(message),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),

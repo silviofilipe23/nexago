@@ -112,6 +112,10 @@ export interface UpsertClubResult {
   skippedDates: string[];
   /** Presente quando a criação já abriu a sessão do dia específico. */
   sessionId?: string;
+  /** Sessões já criadas que passaram para o horário novo (só na edição). */
+  timeUpdatedDates?: string[];
+  /** Sessões que ficaram no horário antigo: o novo bate com outra reserva. */
+  timeConflictDates?: string[];
 }
 
 export async function upsertClub(functions: Functions, input: UpsertClubInput): Promise<UpsertClubResult> {

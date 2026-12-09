@@ -22,6 +22,8 @@ class ArenaClubUpsertResult {
     required this.createdDates,
     required this.skippedDates,
     this.sessionId,
+    this.timeUpdatedDates = const [],
+    this.timeConflictDates = const [],
   });
 
   final String clubId;
@@ -31,6 +33,12 @@ class ArenaClubUpsertResult {
   /// Presente quando a criação de um clubinho de dia específico já abriu a
   /// sessão daquele dia.
   final String? sessionId;
+
+  /// Sessões já criadas que passaram para o horário novo (só na edição).
+  final List<String> timeUpdatedDates;
+
+  /// Sessões que ficaram no horário antigo: o novo bate com outra reserva.
+  final List<String> timeConflictDates;
 }
 
 /// Resultado de `addArenaClubParticipant` (gestor adiciona à lista).
@@ -152,8 +160,9 @@ class ArenaClubService {
         .map((snap) => snap.docs.map(ClubParticipant.fromFirestore).toList());
   }
 
-  /// Cria ([clubId] nulo) ou edita um clubinho. Edição só vale para sessões
-  /// futuras ainda não geradas.
+  /// Cria ([clubId] nulo) ou edita um clubinho. Preço, vagas e prazo valem
+  /// só para sessões ainda não geradas; o horário novo vale também para as
+  /// sessões futuras já criadas.
   Future<ArenaClubUpsertResult> upsertClub({
     String? clubId,
     required String arenaId,
@@ -411,6 +420,8 @@ class ArenaClubService {
       sessionId: (map['sessionId'] as String?)?.trim().isNotEmpty == true
           ? (map['sessionId'] as String).trim()
           : null,
+      timeUpdatedDates: _stringList(map['timeUpdatedDates']),
+      timeConflictDates: _stringList(map['timeConflictDates']),
     );
   }
 

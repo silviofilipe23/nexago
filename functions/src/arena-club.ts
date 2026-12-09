@@ -4,7 +4,9 @@
  * `arenaClubs/{clubId}` guarda a config (série semanal ou template de sessões
  * avulsas). Cada data vira `arenaClubSessions/{club_{clubId}_{date}}` com a
  * config COPIADA (preço/vagas/prazo ancorados no momento da criação — editar a
- * série só afeta sessões futuras ainda não geradas, como no mensalista).
+ * série só afeta sessões futuras ainda não geradas, como no mensalista). A
+ * exceção é o horário: editar o horário leva as sessões futuras já criadas
+ * junto (`arena-club-reschedule.ts`).
  *
  * O bloqueio de agenda replica o mecanismo do mensalista: por sessão × quadra
  * são criados `arenaBookings` + `arenaSlots` + `arenaSlotLocks` — assim o app
@@ -51,6 +53,7 @@ import {resolveAthleteDisplay} from "./arena-club-join";
 import {CLIENT_FACING_REGIONS} from "./function-regions";
 import {claimCourtLocks} from "./arena-floating-booking";
 import {readBookingAllocation} from "./arena-booking-allocation";
+import {propagateClubTimeChange} from "./arena-club-reschedule";
 
 const ARENA_BOOKINGS = "arenaBookings";
 const ARENA_SLOTS = "arenaSlots";
@@ -1213,7 +1216,8 @@ export const upsertArenaClub = onCall({
     return {clubId: clubRef.id, createdDates, skippedDates};
   }
 
-  // Update — só afeta sessões futuras ainda não geradas (snapshot por sessão).
+  // Update — preço/vagas/prazo só afetam sessões ainda não geradas (snapshot por
+  // sessão); o horário é levado também às sessões futuras já criadas.
   const clubRef = db.collection(ARENA_CLUBS).doc(clubId);
   const clubSnap = await clubRef.get();
   if (!clubSnap.exists) {
@@ -1242,6 +1246,24 @@ export const upsertArenaClub = onCall({
     endDate,
     updatedAt: FieldValue.serverTimestamp(),
   }, {merge: true});
+
+  // O horário vale também para as sessões futuras já criadas (preço, vagas e
+  // prazo continuam ancorados na sessão).
+  const timeChange = await propagateClubTimeChange(
+    db,
+    clubId,
+    {startTime: existing.startTime, endTime: existing.endTime},
+    {startTime, endTime},
+    todayKey,
+    Date.now(),
+  );
+  if (timeChange.updatedDates.length > 0 || timeChange.conflictDates.length > 0) {
+    logger.info("upsertArenaClub: horário propagado às sessões", {
+      clubId,
+      updated: timeChange.updatedDates.length,
+      conflicts: timeChange.conflictDates.length,
+    });
+  }
 
   // Materializa já com a nova config (idempotente: datas existentes ficam como estão).
   let createdDates: string[] = [];
@@ -1279,7 +1301,13 @@ export const upsertArenaClub = onCall({
     }, {merge: true});
   }
 
-  return {clubId, createdDates, skippedDates};
+  return {
+    clubId,
+    createdDates,
+    skippedDates,
+    timeUpdatedDates: timeChange.updatedDates,
+    timeConflictDates: timeChange.conflictDates,
+  };
 });
 
 interface SetClubStatusInput {

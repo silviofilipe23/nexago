@@ -21,8 +21,20 @@ function parseNumber(raw: string): number {
   return Number(raw.replace(',', '.')) || 0;
 }
 
-/** Criar/editar clubinho. Edição só vale para sessões futuras ainda não geradas — cada
- *  sessão guarda snapshot de preço/vagas/prazo (mesma semântica do mensalista). */
+/** Aviso das sessões que ficaram no horário antigo (`null` sem nenhuma). Puro. */
+export function buildTimeConflictNotice(dates: readonly string[]): string | null {
+  if (dates.length === 0) return null;
+  const labels = dates.map((d) => d.split('-').reverse().slice(0, 2).join('/')).join(', ');
+  return (
+    `Clubinho salvo. ${dates.length === 1 ? 'A sessão de' : 'As sessões de'} ${labels} ` +
+    `${dates.length === 1 ? 'ficou' : 'ficaram'} no horário antigo: o novo horário bate com outra ` +
+    'reserva nas quadras. Libere a quadra e salve de novo, ou cancele e recrie essas sessões.'
+  );
+}
+
+/** Criar/editar clubinho. Preço/vagas/prazo só valem para sessões ainda não geradas — cada
+ *  sessão guarda snapshot deles (mesma semântica do mensalista). O horário novo vale também
+ *  para as sessões futuras já criadas. */
 @Component({
   selector: 'ar-panel-club-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,10 +54,13 @@ function parseNumber(raw: string): number {
           @if (errorMessage(); as err) {
             <div class="error-banner">{{ err }}</div>
           }
+          @if (timeConflictNotice(); as notice) {
+            <div class="edit-warning">{{ notice }}</div>
+          }
           @if (isEdit()) {
             <div class="edit-warning">
-              As alterações valem para as próximas sessões geradas. Sessões já criadas mantêm
-              preço, vagas e horário de quando a lista abriu — cancele e recrie se precisar mudar.
+              Mudar o horário atualiza também as sessões futuras já criadas, e quem está na lista
+              é avisado. Preço, vagas e prazo valem só para as próximas sessões geradas.
             </div>
           }
 
@@ -447,6 +462,8 @@ export class PanelClubFormComponent {
   protected readonly isEdit = computed(() => this.clubId() != null);
 
   protected readonly errorMessage = signal<string | null>(null);
+  /** Clubinho salvo, mas sessões ficaram no horário antigo por conflito. */
+  protected readonly timeConflictNotice = signal<string | null>(null);
   protected readonly saving = signal(false);
 
   protected readonly name = signal('');
@@ -554,6 +571,7 @@ export class PanelClubFormComponent {
 
     this.saving.set(true);
     this.errorMessage.set(null);
+    this.timeConflictNotice.set(null);
     try {
       const result = await upsertClub(arenaFunctions(), {
         clubId: this.clubId() ?? undefined,
@@ -570,6 +588,13 @@ export class PanelClubFormComponent {
         allowOnsitePayment: this.allowOnsite(),
         ...(this.needsSessionDate() ? { sessionDate: this.sessionDate() } : {}),
       });
+      const notice = buildTimeConflictNotice(result.timeConflictDates ?? []);
+      if (notice) {
+        // Fica na tela para o gestor ler quais datas não mudaram.
+        this.clubId.set(result.clubId);
+        this.timeConflictNotice.set(notice);
+        return;
+      }
       // Dia específico já abre a lista: leva direto para a sessão criada.
       void this.router.navigate(
         result.sessionId

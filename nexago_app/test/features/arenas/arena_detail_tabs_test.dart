@@ -4,13 +4,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
 import 'package:nexago_app/features/arenas/domain/arena_amenities.dart';
 import 'package:nexago_app/features/arenas/domain/arena_club_providers.dart';
+import 'package:nexago_app/features/arenas/domain/arena_club_session.dart';
 import 'package:nexago_app/features/arenas/domain/arena_detail_hours_logic.dart';
 import 'package:nexago_app/features/arenas/domain/arena_events_providers.dart';
 import 'package:nexago_app/features/arenas/domain/arena_popular_times_providers.dart';
 import 'package:nexago_app/features/arenas/presentation/widgets/arena_detail/arena_detail_about_tab.dart';
+import 'package:nexago_app/features/arenas/presentation/widgets/arena_detail/arena_detail_club_section.dart';
 import 'package:nexago_app/features/arenas/presentation/widgets/arena_detail/arena_detail_compact_header.dart';
 import 'package:nexago_app/features/arenas/presentation/widgets/arena_detail/arena_detail_info_sections.dart';
 import 'package:nexago_app/features/arenas/presentation/widgets/arena_detail/arena_detail_other_offers.dart';
+import 'package:nexago_app/features/arenas/presentation/widgets/arena_detail/arena_detail_play_sections.dart';
 import 'package:nexago_app/features/arenas/presentation/widgets/arena_detail/arena_detail_play_tab.dart';
 import 'package:nexago_app/features/arenas/presentation/widgets/arena_detail/arena_detail_reviews_tab.dart';
 import 'package:nexago_app/features/arenas/presentation/widgets/arena_detail/arena_detail_tabs.dart';
@@ -19,6 +22,7 @@ import 'package:nexago_app/features/athlete/domain/arena_review.dart';
 import 'package:nexago_app/features/class_agreements/application/class_agreements_providers.dart';
 import 'package:nexago_app/features/professor_links/application/professor_links_providers.dart';
 import 'package:nexago_app/features/schedule_plans/application/schedule_plans_providers.dart';
+import 'package:nexago_app/features/schedule_plans/domain/schedule_plan_models.dart';
 
 Future<void> _pump(
   WidgetTester tester,
@@ -269,6 +273,109 @@ void main() {
       await tester.pump();
 
       expect(find.textContaining('ainda não oferece'), findsNothing);
+    });
+  });
+
+  group('Jogar no desenho do canvas', () {
+    ArenaClubSession session({int confirmed = 8}) => ArenaClubSession(
+          id: 's1',
+          clubId: 'c1',
+          arenaId: 'a1',
+          arenaName: 'Arena',
+          clubName: 'Clubinho',
+          date: '2026-12-10',
+          startTime: '19:00',
+          endTime: '21:00',
+          courtIds: const ['q1'],
+          courtNames: const ['Quadra 1'],
+          capacity: 12,
+          priceReais: 35,
+          cancelWindowHours: 12,
+          allowOnsitePayment: true,
+          confirmedCount: confirmed,
+          pendingCount: 0,
+          status: 'scheduled',
+          source: 'manual',
+        );
+
+    testWidgets('Clubinho: dia, preço, vagas e "Entrar na lista"',
+        (tester) async {
+      await _pump(
+        tester,
+        const ArenaDetailClubSection(arenaId: 'a1'),
+        overrides: [
+          arenaUpcomingClubSessionsProvider('a1')
+              .overrideWith((ref) => Stream.value([session()])),
+        ],
+      );
+      await tester.pump();
+
+      expect(find.text('Clubinho'), findsOneWidget);
+      expect(find.text('Qui 10/12 · 19h às 21h'), findsOneWidget);
+      expect(find.textContaining('por atleta'), findsOneWidget);
+      expect(find.text('4 vagas'), findsOneWidget);
+      expect(find.text('Entrar na lista'), findsOneWidget);
+    });
+
+    testWidgets('Clubinho lotado: "Lista cheia" e "Ver lista"', (tester) async {
+      await _pump(
+        tester,
+        const ArenaDetailClubSection(arenaId: 'a1'),
+        overrides: [
+          arenaUpcomingClubSessionsProvider('a1')
+              .overrideWith((ref) => Stream.value([session(confirmed: 12)])),
+        ],
+      );
+      await tester.pump();
+
+      expect(find.text('Lista cheia'), findsOneWidget);
+      expect(find.text('Ver lista'), findsOneWidget);
+    });
+
+    testWidgets('Planos: plano de aulas e horário fixo num cartão só',
+        (tester) async {
+      await _pump(
+        tester,
+        const ArenaDetailPlansSection(arenaId: 'a1'),
+        overrides: [
+          arenaClassSignupOpenProvider('a1')
+              .overrideWith((ref) => Stream.value(true)),
+          arenaActiveSchedulePlansProvider('a1').overrideWith(
+            (ref) => Stream.value(const [
+              SchedulePlan(
+                id: 'p1',
+                arenaId: 'a1',
+                name: 'Fixo Noite',
+                monthlyPriceReais: 280,
+              ),
+            ]),
+          ),
+        ],
+      );
+      await tester.pump();
+
+      expect(find.text('Planos'), findsOneWidget);
+      expect(find.text('Plano de aulas'), findsOneWidget);
+      expect(find.text('Turmas com vaga, contrato na hora'), findsOneWidget);
+      expect(find.text('Horário fixo'), findsOneWidget);
+      expect(find.text('por mês'), findsOneWidget);
+    });
+
+    testWidgets('Planos some sem plano de aulas nem horário fixo',
+        (tester) async {
+      await _pump(
+        tester,
+        const ArenaDetailPlansSection(arenaId: 'a1'),
+        overrides: [
+          arenaClassSignupOpenProvider('a1')
+              .overrideWith((ref) => Stream.value(false)),
+          arenaActiveSchedulePlansProvider('a1')
+              .overrideWith((ref) => Stream.value(const [])),
+        ],
+      );
+      await tester.pump();
+
+      expect(find.text('Planos'), findsNothing);
     });
   });
 

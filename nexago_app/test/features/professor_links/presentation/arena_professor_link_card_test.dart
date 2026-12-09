@@ -189,13 +189,14 @@ void main() {
       expect(find.text('Professores'), findsOneWidget);
       expect(find.text('Beach Tennis · Kids'), findsOneWidget);
       expect(find.text('Vôlei de praia'), findsOneWidget);
+      // Lado a lado, com o nome curto: equipe da arena à esquerda.
       expect(
-        tester.getTopLeft(find.text('Juliana Rocha')).dy <
-            tester.getTopLeft(find.text('Marcos Lima')).dy,
+        tester.getTopLeft(find.text('Juliana R.')).dx <
+            tester.getTopLeft(find.text('Marcos L.')).dx,
         isTrue,
       );
 
-      await tester.tap(find.text('Juliana Rocha'));
+      await tester.tap(find.text('Juliana R.'));
       await settleProfessorSheet(tester);
       expect(find.text('perfil p1'), findsOneWidget);
     });
@@ -244,7 +245,8 @@ void main() {
 
       expect(find.text('PROFESSOR'), findsNothing);
       expect(find.text('Minhas arenas'), findsNothing);
-      expect(find.byKey(const Key('professor-links-settings-tile')), findsNothing);
+      expect(
+          find.byKey(const Key('professor-links-settings-tile')), findsNothing);
     });
 
     testWidgets('vínculo encerrado: o grupo continua (histórico)', (

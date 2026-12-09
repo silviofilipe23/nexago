@@ -8,22 +8,31 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme_colors.dart';
 import '../../application/professor_links_providers.dart';
 import '../../domain/arena_professor_link.dart';
+import '../../domain/professor_link_rules.dart';
 import 'professor_links_ui.dart';
 
-/// Seção "Professores" da página da arena: vínculos ativos com "Aparecer no
-/// perfil da arena" (espelho público `publicProfessors`). Não renderiza nada
-/// quando a arena não exibe ninguém.
+/// Seção de professores da página da arena: vínculos ativos com "Aparecer no
+/// perfil da arena" (espelho público `publicProfessors`), em cartões lado a
+/// lado (foto, nome curto e modalidades). Com mais de três, a fileira rola.
+/// Não renderiza nada quando a arena não exibe ninguém.
 class ArenaPublicProfessorsSection extends ConsumerWidget {
   const ArenaPublicProfessorsSection({
     super.key,
     required this.arenaId,
+    this.title = 'Professores',
     this.topSpacing = 28,
   });
 
   final String arenaId;
 
+  /// A aba Jogar do perfil chama a seção de "Aulas".
+  final String title;
+
   /// Espaço acima do título; a aba do perfil usa o vão dela.
   final double topSpacing;
+
+  static const int _perRow = 3;
+  static const double _gap = 8;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -32,99 +41,106 @@ class ArenaPublicProfessorsSection extends ConsumerWidget {
             const <PublicArenaProfessor>[];
     if (professors.isEmpty) return const SizedBox.shrink();
 
-    final theme = Theme.of(context);
     return Column(
       key: const Key('arena-public-professors'),
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(height: topSpacing),
         Text(
-          'Professores',
-          style: theme.textTheme.titleMedium?.copyWith(
+          title,
+          style: TextStyle(
+            fontSize: 15,
             fontWeight: FontWeight.w800,
             color: context.themeColors.onSurface,
-            letterSpacing: -0.3,
           ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          'Dão aula nesta arena.',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: context.themeColors.onSurfaceMuted,
-          ),
+        const SizedBox(height: 8),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final width =
+                (constraints.maxWidth - _gap * (_perRow - 1)) / _perRow;
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < professors.length; i++) ...[
+                      if (i > 0) const SizedBox(width: _gap),
+                      SizedBox(
+                        width: width,
+                        child: _ProfessorCard(professor: professors[i]),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
         ),
-        const SizedBox(height: 12),
-        for (var i = 0; i < professors.length; i++) ...[
-          if (i > 0) const SizedBox(height: 10),
-          _ProfessorRow(professor: professors[i]),
-        ],
       ],
     );
   }
 }
 
-class _ProfessorRow extends StatelessWidget {
-  const _ProfessorRow({required this.professor});
+class _ProfessorCard extends StatelessWidget {
+  const _ProfessorCard({required this.professor});
 
   final PublicArenaProfessor professor;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final colors = context.themeColors;
     final modalities = professor.modalities.isEmpty
         ? 'Professor'
         : professor.modalities.join(' · ');
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        // Perfil público do atleta: o professor é a mesma conta global.
-        onTap: () => context.pushNamed(
-          AppRouteNames.athleteProfile,
-          queryParameters: {'userId': professor.professorUserId},
+    return Semantics(
+      button: true,
+      label: '${professor.name}, $modalities',
+      excludeSemantics: true,
+      child: Material(
+        color: colors.surfaceCard,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: colors.outline.withValues(alpha: 0.4)),
         ),
-        borderRadius: BorderRadius.circular(16),
-        child: Ink(
-          decoration: BoxDecoration(
-            color: colors.surfaceCard,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: colors.onSurfaceMuted.withValues(alpha: 0.12),
-            ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          // Perfil público do atleta: o professor é a mesma conta global.
+          onTap: () => context.pushNamed(
+            AppRouteNames.athleteProfile,
+            queryParameters: {'userId': professor.professorUserId},
           ),
           child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+            child: Column(
               children: [
                 _ProfessorAvatar(professor: professor),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        professor.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: colors.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        modalities,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: colors.onSurfaceMuted,
-                        ),
-                      ),
-                    ],
+                const SizedBox(height: 6),
+                Text(
+                  professorShortName(professor.name),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: colors.onSurface,
                   ),
                 ),
-                const SizedBox(width: 8),
-                ProfessorLinkTypeTag(professor.type, small: true),
+                const SizedBox(height: 2),
+                Text(
+                  modalities,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: colors.onSurfaceMuted,
+                  ),
+                ),
               ],
             ),
           ),
@@ -159,8 +175,8 @@ class _ProfessorAvatar extends StatelessWidget {
         child: Text(
           initials,
           style: ProfessorLinksStyle.display(
-            14,
-            weight: FontWeight.w700,
+            15,
+            weight: FontWeight.w800,
             color: AppColors.brand,
           ),
         ),
@@ -169,7 +185,7 @@ class _ProfessorAvatar extends StatelessWidget {
     final url = professor.photoUrl;
     return ClipOval(
       child: SizedBox.square(
-        dimension: 42,
+        dimension: 44,
         child: url == null
             ? fallback
             : CachedNetworkImage(

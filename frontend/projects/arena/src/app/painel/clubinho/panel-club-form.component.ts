@@ -9,7 +9,7 @@ import { IconComponent } from '../ui/icon.component';
 import { PageHeaderComponent } from '../ui/page-header.component';
 import { PanelCardComponent } from '../ui/panel-card.component';
 import { PanelShellComponent } from '../ui/panel-shell.component';
-import { formatReais, WEEKDAY_LABELS } from './club.model';
+import { formatFullDate, formatReais, todayDateKey, WEEKDAY_LABELS } from './club.model';
 import { fetchClub, upsertClub } from './clubs-repository';
 
 interface CourtOption {
@@ -68,10 +68,10 @@ function parseNumber(raw: string): number {
             />
           </ar-panel-card>
 
-          <ar-panel-card title="Recorrência e horário">
+          <ar-panel-card title="Quando acontece">
             <div class="type-toggle">
               <button type="button" class="type-btn" [class.active]="isWeekly()" (click)="isWeekly.set(true)">Toda semana</button>
-              <button type="button" class="type-btn" [class.active]="!isWeekly()" (click)="isWeekly.set(false)">Só sessões avulsas</button>
+              <button type="button" class="type-btn" [class.active]="!isWeekly()" (click)="isWeekly.set(false)">Dia específico</button>
             </div>
 
             @if (isWeekly()) {
@@ -88,6 +88,15 @@ function parseNumber(raw: string): number {
                   </button>
                 }
               </div>
+            } @else if (!isEdit()) {
+              <div class="field-label">Data</div>
+              <input
+                type="date"
+                class="input-box"
+                [min]="today"
+                [value]="sessionDate()"
+                (input)="sessionDate.set($any($event.target).value)"
+              />
             }
 
             <div class="row-2">
@@ -100,7 +109,13 @@ function parseNumber(raw: string): number {
                 <input type="time" class="input-box" [value]="endTime()" (input)="endTime.set($any($event.target).value)" />
               </div>
             </div>
-            <p class="hint">O horário bloqueia as quadras selecionadas para reserva avulsa.</p>
+            <p class="hint">
+              {{ isWeekly()
+                ? 'O horário bloqueia as quadras selecionadas para reserva avulsa.'
+                : isEdit()
+                  ? 'Horário padrão das próximas datas. Para abrir outro dia, use “Abrir em outro dia” no clubinho.'
+                  : 'A lista abre na hora e o horário bloqueia as quadras nesse dia. Dá para abrir outros dias depois, em “Abrir em outro dia”.' }}
+            </p>
           </ar-panel-card>
 
           <ar-panel-card title="Quadras">
@@ -438,6 +453,10 @@ export class PanelClubFormComponent {
   protected readonly description = signal('');
   protected readonly isWeekly = signal(true);
   protected readonly weekday = signal(5);
+  protected readonly today = todayDateKey();
+  /** Data da sessão do clubinho de dia específico (só na criação). */
+  protected readonly sessionDate = signal(this.today);
+  private readonly needsSessionDate = computed(() => !this.isEdit() && !this.isWeekly());
   protected readonly startTime = signal('18:00');
   protected readonly endTime = signal('22:00');
   protected readonly courts = signal<CourtOption[]>([]);
@@ -453,14 +472,23 @@ export class PanelClubFormComponent {
       this.selectedCourtIds().size > 0 &&
       Math.floor(parseNumber(this.capacity())) > 0 &&
       parseNumber(this.price()) > 0 &&
+      (!this.needsSessionDate() || this.sessionDate() >= this.today) &&
       !this.saving(),
   );
 
   protected readonly scheduleSummary = computed(() =>
     this.isWeekly()
       ? `Toda ${WEEKDAY_LABELS[this.weekday()] ?? '?'} · ${this.startTime()}–${this.endTime()}`
-      : `Sessões avulsas · ${this.startTime()}–${this.endTime()}`,
+      : this.needsSessionDate()
+        ? `${this.sessionDateLabel()} · ${this.startTime()}–${this.endTime()}`
+        : `Dias específicos · ${this.startTime()}–${this.endTime()}`,
   );
+
+  private sessionDateLabel(): string {
+    const date = this.sessionDate();
+    if (!date) return 'Escolha a data';
+    return date === this.today ? `Hoje (${formatFullDate(date)})` : formatFullDate(date);
+  }
 
   protected readonly priceLabel = computed(() => formatReais(parseNumber(this.price())));
 
@@ -540,8 +568,14 @@ export class PanelClubFormComponent {
         priceReais: parseNumber(this.price()),
         cancelWindowHours: Math.max(0, Math.floor(parseNumber(this.cancelWindow()))),
         allowOnsitePayment: this.allowOnsite(),
+        ...(this.needsSessionDate() ? { sessionDate: this.sessionDate() } : {}),
       });
-      void this.router.navigate(['/painel/clubinho', result.clubId]);
+      // Dia específico já abre a lista: leva direto para a sessão criada.
+      void this.router.navigate(
+        result.sessionId
+          ? ['/painel/clubinho', result.clubId, 'sessao', result.sessionId]
+          : ['/painel/clubinho', result.clubId],
+      );
     } catch (err) {
       this.errorMessage.set(err instanceof Error ? err.message : 'Não foi possível salvar o clubinho.');
     } finally {

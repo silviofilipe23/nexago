@@ -109,8 +109,8 @@ class _ArenaClubDetailsPageState extends ConsumerState<ArenaClubDetailsPage> {
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Text(
                   club.isActive
-                      ? 'Nenhuma sessão futura. Crie uma sessão avulsa ou '
-                          'aguarde a geração automática.'
+                      ? 'Nenhuma sessão futura. Toque em “Abrir em outro dia” '
+                          'ou aguarde a geração automática.'
                       : 'Nenhuma sessão futura.',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: context.themeColors.onSurfaceMuted,
@@ -147,7 +147,7 @@ class _ArenaClubDetailsPageState extends ConsumerState<ArenaClubDetailsPage> {
             ),
             icon: const Icon(Icons.event_rounded),
             label: const Text(
-              'Criar sessão avulsa',
+              'Abrir em outro dia',
               style: TextStyle(fontWeight: FontWeight.w800),
             ),
           ),
@@ -217,11 +217,57 @@ class _ArenaClubDetailsPageState extends ConsumerState<ArenaClubDetailsPage> {
     );
     if (picked == null || !mounted) return;
 
+    // Horário próprio da sessão (padrão = o do clubinho): permite abrir "só
+    // hoje, de tal hora a tal hora" sem mexer no clubinho.
+    final start = await showTimePicker(
+      context: context,
+      initialTime: _parseTime(club.startTime) ??
+          const TimeOfDay(hour: 18, minute: 0),
+      helpText: 'INÍCIO DA SESSÃO',
+    );
+    if (start == null || !mounted) return;
+    final end = await showTimePicker(
+      context: context,
+      initialTime:
+          _parseTime(club.endTime) ?? const TimeOfDay(hour: 21, minute: 0),
+      helpText: 'FIM DA SESSÃO',
+    );
+    if (end == null || !mounted) return;
+
+    final startMin = start.hour * 60 + start.minute;
+    final endMin = end.hour * 60 + end.minute;
+    // Fim 00:00 = meia-noite (mesma regra do servidor).
+    if (!(endMin == 0 && startMin > 0) && endMin <= startMin) {
+      showAppSnackBar(
+        context,
+        'O horário de fim precisa ser depois do início.',
+        isError: true,
+      );
+      return;
+    }
+    final startAt = DateTime(
+      picked.year,
+      picked.month,
+      picked.day,
+      start.hour,
+      start.minute,
+    );
+    if (!startAt.isAfter(DateTime.now())) {
+      showAppSnackBar(
+        context,
+        'O horário de início já passou — escolha um horário futuro.',
+        isError: true,
+      );
+      return;
+    }
+
     setState(() => _busy = true);
     try {
       final result = await ref.read(arenaClubServiceProvider).createSession(
             clubId: club.id,
             date: _dateKey(picked),
+            startTime: _formatTime(start),
+            endTime: _formatTime(end),
           );
       if (!mounted) return;
       if (result.skippedCourtIds.isNotEmpty) {
@@ -313,6 +359,19 @@ class _ArenaClubDetailsPageState extends ConsumerState<ArenaClubDetailsPage> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  static TimeOfDay? _parseTime(String hhmm) {
+    final match = RegExp(r'^(\d{2}):(\d{2})').firstMatch(hhmm.trim());
+    if (match == null) return null;
+    return TimeOfDay(
+      hour: int.parse(match.group(1)!),
+      minute: int.parse(match.group(2)!),
+    );
+  }
+
+  static String _formatTime(TimeOfDay t) =>
+      '${t.hour.toString().padLeft(2, '0')}:'
+      '${t.minute.toString().padLeft(2, '0')}';
 
   static String _dateKey(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-'

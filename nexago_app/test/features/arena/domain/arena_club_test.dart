@@ -159,8 +159,8 @@ void main() {
       expect(weekly(5).recurrenceLabel, 'Toda sexta · 15:00–19:00');
     });
 
-    test('sem weekday: "Sessões avulsas · 15:00–19:00"', () {
-      expect(weekly(null).recurrenceLabel, 'Sessões avulsas · 15:00–19:00');
+    test('sem weekday: "Dias específicos · 15:00–19:00"', () {
+      expect(weekly(null).recurrenceLabel, 'Dias específicos · 15:00–19:00');
     });
 
     test('todos os dias da semana em PT (ISO 1=segunda … 7=domingo)', () {

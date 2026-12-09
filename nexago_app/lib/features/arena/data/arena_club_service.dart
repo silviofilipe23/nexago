@@ -21,11 +21,16 @@ class ArenaClubUpsertResult {
     required this.clubId,
     required this.createdDates,
     required this.skippedDates,
+    this.sessionId,
   });
 
   final String clubId;
   final List<String> createdDates;
   final List<String> skippedDates;
+
+  /// Presente quando a criação de um clubinho de dia específico já abriu a
+  /// sessão daquele dia.
+  final String? sessionId;
 }
 
 /// Resultado de `addArenaClubParticipant` (gestor adiciona à lista).
@@ -164,6 +169,7 @@ class ArenaClubService {
     bool allowOnsitePayment = true,
     String? startDate,
     String? endDate,
+    String? sessionDate,
   }) async {
     try {
       final result = await _functions.httpsCallable('upsertArenaClub').call({
@@ -183,6 +189,7 @@ class ArenaClubService {
         'allowOnsitePayment': allowOnsitePayment,
         if (startDate != null) 'startDate': startDate,
         if (endDate != null) 'endDate': endDate,
+        if (sessionDate != null) 'sessionDate': sessionDate,
       });
       return _parseUpsertResult(result.data);
     } on FirebaseFunctionsException catch (e) {
@@ -207,18 +214,25 @@ class ArenaClubService {
     }
   }
 
-  /// Sessão avulsa em [date] (`YYYY-MM-DD`). Retorna quadras puladas por
-  /// conflito de agenda.
+  /// Sessão avulsa em [date] (`YYYY-MM-DD`), opcionalmente com horário
+  /// próprio ([startTime]/[endTime] `HH:mm`, os dois juntos; ausente = horário
+  /// do clubinho). Retorna quadras puladas por conflito de agenda.
   Future<({String sessionId, List<String> skippedCourtIds})>
       createSession({
     required String clubId,
     required String date,
+    String? startTime,
+    String? endTime,
   }) async {
     try {
       final result =
           await _functions.httpsCallable('createArenaClubSession').call({
         'clubId': clubId,
         'date': date,
+        if (startTime != null && endTime != null) ...{
+          'startTime': startTime,
+          'endTime': endTime,
+        },
       });
       final data = result.data;
       if (data is! Map) {
@@ -358,6 +372,9 @@ class ArenaClubService {
       clubId: clubId,
       createdDates: _stringList(map['createdDates']),
       skippedDates: _stringList(map['skippedDates']),
+      sessionId: (map['sessionId'] as String?)?.trim().isNotEmpty == true
+          ? (map['sessionId'] as String).trim()
+          : null,
     );
   }
 

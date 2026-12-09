@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
+import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import 'package:nexago_app/core/theme/app_typography.dart';
@@ -49,12 +51,18 @@ class _ArenaClubFormPageState extends ConsumerState<ArenaClubFormPage> {
   int _weekday = DateTime.now().weekday;
   TimeOfDay _startTime = const TimeOfDay(hour: 18, minute: 0);
   TimeOfDay _endTime = const TimeOfDay(hour: 21, minute: 0);
+
+  /// Dia do clubinho de dia específico (só na criação; padrão = hoje).
+  DateTime _sessionDate = DateUtils.dateOnly(DateTime.now());
   final Set<String> _selectedCourtIds = <String>{};
   bool _allowOnsitePayment = true;
   bool _busy = false;
   bool _prefilled = false;
 
   bool get _isEdit => widget.clubId != null && widget.clubId!.isNotEmpty;
+
+  /// Criação de clubinho de dia específico: a sessão abre junto, nessa data.
+  bool get _needsSessionDate => !_isEdit && !_weekly;
 
   @override
   void dispose() {
@@ -221,23 +229,42 @@ class _ArenaClubFormPageState extends ConsumerState<ArenaClubFormPage> {
           ),
         ),
         const SizedBox(height: 20),
-        _sectionLabel(context, 'RECORRÊNCIA'),
+        _sectionLabel(context, 'QUANDO ACONTECE'),
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,
           children: [
             _SelectChip(
-              label: 'Semanal',
+              label: 'Toda semana',
               selected: _weekly,
               onTap: () => setState(() => _weekly = true),
             ),
             _SelectChip(
-              label: 'Só sessões avulsas',
+              label: 'Dia específico',
               selected: !_weekly,
               onTap: () => setState(() => _weekly = false),
             ),
           ],
         ),
+        if (_needsSessionDate) ...[
+          const SizedBox(height: 14),
+          _sectionLabel(context, 'DATA'),
+          const SizedBox(height: 8),
+          _PickerField(
+            label: _sessionDateLabel(),
+            icon: Icons.event_rounded,
+            onTap: _pickSessionDate,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'A lista abre na hora e o horário bloqueia as quadras nesse '
+            'dia. Dá para abrir outros dias depois, no próprio clubinho.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: context.themeColors.onSurfaceMuted,
+              height: 1.4,
+            ),
+          ),
+        ],
         if (_weekly) ...[
           const SizedBox(height: 14),
           _sectionLabel(context, 'DIA DA SEMANA'),
@@ -480,6 +507,14 @@ class _ArenaClubFormPageState extends ConsumerState<ArenaClubFormPage> {
       );
       return;
     }
+    if (_needsSessionDate && !_sessionStartAt().isAfter(DateTime.now())) {
+      showAppSnackBar(
+        context,
+        'O horário de início já passou — escolha um horário futuro.',
+        isError: true,
+      );
+      return;
+    }
 
     setState(() => _busy = true);
     try {
@@ -496,8 +531,22 @@ class _ArenaClubFormPageState extends ConsumerState<ArenaClubFormPage> {
             priceReais: price,
             cancelWindowHours: cancelWindow,
             allowOnsitePayment: _allowOnsitePayment,
+            sessionDate: _needsSessionDate ? _dateKey(_sessionDate) : null,
           );
       if (!mounted) return;
+      final sessionId = result.sessionId;
+      if (sessionId != null) {
+        // Dia específico já abre a lista: leva direto para a sessão.
+        showAppSnackBar(
+          context,
+          'Clubinho aberto para ${_sessionDateLabel().toLowerCase()}.',
+        );
+        context.pushReplacementNamed(
+          AppRouteNames.arenaClubSession,
+          pathParameters: {'sessionId': sessionId},
+        );
+        return;
+      }
       if (result.skippedDates.isNotEmpty) {
         await _showSkippedDatesDialog(result.skippedDates);
       }
@@ -562,6 +611,38 @@ class _ArenaClubFormPageState extends ConsumerState<ArenaClubFormPage> {
       }
     });
   }
+
+  Future<void> _pickSessionDate() async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _sessionDate.isBefore(today) ? today : _sessionDate,
+      firstDate: today,
+      lastDate: today.add(const Duration(days: 365)),
+    );
+    if (picked == null) return;
+    setState(() => _sessionDate = DateUtils.dateOnly(picked));
+  }
+
+  String _sessionDateLabel() {
+    final formatted = DateFormat('dd/MM').format(_sessionDate);
+    return DateUtils.isSameDay(_sessionDate, DateTime.now())
+        ? 'Hoje ($formatted)'
+        : formatted;
+  }
+
+  DateTime _sessionStartAt() => DateTime(
+        _sessionDate.year,
+        _sessionDate.month,
+        _sessionDate.day,
+        _startTime.hour,
+        _startTime.minute,
+      );
+
+  static String _dateKey(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-'
+      '${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
 
   static int _toMinutes(TimeOfDay t) => t.hour * 60 + t.minute;
 

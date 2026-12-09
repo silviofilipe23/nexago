@@ -1,4 +1,4 @@
-import { clubJoinPayload } from './arena-clubs-repository';
+import { clubJoinPayload, sortClubSessionsByStart } from './arena-clubs-repository';
 
 describe('clubJoinPayload', () => {
   it('manda useCashback só quando o toggle está ligado', () => {
@@ -22,5 +22,16 @@ describe('clubJoinPayload', () => {
       cpfCnpj: undefined,
       squadCode: 'JOAO10',
     });
+  });
+});
+
+describe('sortClubSessionsByStart', () => {
+  it('no mesmo dia ordena pelo horário de início', () => {
+    const sorted = sortClubSessionsByStart([
+      { id: 'c', date: '2026-07-25', startTime: '08:00' },
+      { id: 'a', date: '2026-07-24', startTime: '15:00' },
+      { id: 'b_r2', date: '2026-07-24', startTime: '08:00' },
+    ]);
+    expect(sorted.map((s) => s.id)).toEqual(['b_r2', 'a', 'c']);
   });
 });

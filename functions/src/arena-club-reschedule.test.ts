@@ -282,6 +282,23 @@ describe("arena-club-reschedule.propagateClubTimeChange", () => {
     assert.deepEqual(sent.map((s) => s.userId), ["ath1"]);
   });
 
+  it("duas sessões no mesmo dia: a que segue o clubinho muda, a de horário próprio fica", async () => {
+    const {fake, db} = makeDb();
+    await materializeClubSession(db, "c1", baseClub(), "2026-07-24", "series");
+    await materializeClubSession(
+      db, "c1", baseClub({startTime: "08:00", endTime: "10:00"}), "2026-07-24", "manual",
+      {seq: 2, timeOverride: true},
+    );
+
+    const result = await propagateClubTimeChange(
+      db, "c1", {startTime: "16:00", endTime: "20:00"}, "2026-07-20", NOW_MS, recordingDeps().deps,
+    );
+
+    assert.deepEqual(result.updatedDates, ["2026-07-24"]);
+    assert.equal(fake.store.get("arenaClubSessions/club_c1_2026-07-24")!["startTime"], "16:00");
+    assert.equal(fake.store.get("arenaClubSessions/club_c1_2026-07-24_r2")!["startTime"], "08:00");
+  });
+
   it("salvar de novo depois de liberar a quadra move a sessão que ficou para trás", async () => {
     const {fake, db} = makeDb();
     await materializeClubSession(db, "c1", baseClub(), "2026-07-24", "series");

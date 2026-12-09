@@ -168,7 +168,7 @@ export async function fetchUpcomingClubSessions(
       limit(max),
     ),
   );
-  return snap.docs.map(clubSessionFromDoc);
+  return sortClubSessionsByStart(snap.docs.map(clubSessionFromDoc));
 }
 
 export function watchClubSession(
@@ -259,7 +259,12 @@ export async function fetchDiscoverClubSessions(
       limit(max),
     ),
   );
-  return snap.docs.map(clubSessionFromDoc).filter((s) => s.status === 'scheduled');
+  return sortClubSessionsByStart(snap.docs.map(clubSessionFromDoc).filter((s) => s.status === 'scheduled'));
+}
+
+/** Ordem de exibição: data e, no mesmo dia (pode haver várias sessões), horário de início. */
+export function sortClubSessionsByStart<T extends { date: string; startTime: string }>(sessions: readonly T[]): T[] {
+  return [...sessions].sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
 }
 
 // ── Callables ────────────────────────────────────────────────────────────────

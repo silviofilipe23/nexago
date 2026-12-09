@@ -28,6 +28,26 @@ class SlotVacancyAlertService {
     });
   }
 
+  /// Avisos do atleta na arena e no dia (do dia inteiro e por horário).
+  Stream<List<SlotVacancyAlert>> watchDayAlerts({
+    required String userId,
+    required String arenaId,
+    required String dateKey,
+  }) {
+    final uid = userId.trim();
+    if (uid.isEmpty) return Stream.value(const []);
+    return _alertsRef(uid)
+        .where('arenaId', isEqualTo: arenaId.trim())
+        .where('date', isEqualTo: dateKey)
+        .snapshots()
+        .map(
+          (snap) => List.unmodifiable([
+            for (final doc in snap.docs)
+              SlotVacancyAlert.fromFirestore(doc.id, doc.data()),
+          ]),
+        );
+  }
+
   Future<void> subscribe({
     required String userId,
     required SlotVacancyAlertKey key,
@@ -41,6 +61,8 @@ class SlotVacancyAlertService {
       arenaId: key.arenaId,
       courtId: key.courtId,
       dateKey: key.dateKey,
+      startTime: key.startTime,
+      endTime: key.endTime,
       arenaName: arenaName,
       courtName: courtName,
       active: true,

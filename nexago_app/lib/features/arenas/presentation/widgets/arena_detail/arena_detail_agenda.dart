@@ -75,18 +75,35 @@ class _ArenaDetailAgendaState extends ConsumerState<ArenaDetailAgenda> {
   String? _sport;
   int? _duration;
   String? _start;
+
+  /// Horário lotado tocado: o do "Avise-me se abrir vaga às HH:MM".
+  String? _watch;
   bool _notifyLoading = false;
+  bool _timeNotifyLoading = false;
   String? _lastReportKey;
 
   void _update(VoidCallback change) => setState(change);
 
   void _selectDay(DateTime day) => _update(() {
         _day = slotDayOnly(day);
-        _start = null;
+        _clearPick();
       });
 
+  void _clearPick() {
+    _start = null;
+    _watch = null;
+  }
+
+  /// Livre: escolhe para reservar. Lotado: mostra o aviso daquele horário.
+  /// Um foco por vez; tocar de novo desfaz.
   void _toggleTime(AgendaTime time) => _update(() {
-        _start = _start == time.startTime ? null : time.startTime;
+        if (time.isFull) {
+          _watch = _watch == time.startTime ? null : time.startTime;
+          _start = null;
+        } else {
+          _start = _start == time.startTime ? null : time.startTime;
+          _watch = null;
+        }
       });
 
   // ---- reservar ----
@@ -245,6 +262,87 @@ class _ArenaDetailAgendaState extends ConsumerState<ArenaDetailAgenda> {
     }
   }
 
+  /// Aviso do horário lotado [time]: um por quadra da agenda (vaga em
+  /// qualquer uma serve). Desligar tira os avisos desse horário nessas
+  /// quadras.
+  Future<void> _toggleTimeNotify(
+    AgendaView view,
+    AgendaTime time,
+    List<SlotVacancyAlert> dayAlerts,
+  ) async {
+    final user = ref.read(authServiceProvider).currentUser;
+    if (user == null) {
+      showAppSnackBar(context, 'Entre na conta para ativar alertas.');
+      return;
+    }
+    final service = ref.read(slotVacancyAlertServiceProvider);
+    final courtIds = {for (final c in view.candidates) c.id};
+    final courtNames = {for (final c in view.candidates) c.id: c.name};
+    final active =
+        activeAlertStartTimes(dayAlerts, courtIds).contains(time.startTime);
+    setState(() => _timeNotifyLoading = true);
+    try {
+      if (active) {
+        for (final alert in dayAlerts) {
+          if (alert.startTime != time.startTime) continue;
+          if (!courtIds.contains(alert.courtId)) continue;
+          await service.unsubscribe(
+            userId: user.uid,
+            key: SlotVacancyAlertKey(
+              arenaId: alert.arenaId,
+              courtId: alert.courtId,
+              date: _day,
+              startTime: alert.startTime,
+            ),
+          );
+        }
+        if (mounted) showAppSnackBar(context, 'Aviso desativado.');
+        return;
+      }
+      await promptAvailableSlotsTopicIfOff(context, ref);
+      final keys = timeAlertKeys(
+        arenaId: widget.arena.id,
+        courtIds: courtIds,
+        day: _day,
+        startTime: time.startTime,
+        endTime: time.endTime,
+      );
+      for (final key in keys) {
+        await service.subscribe(
+          userId: user.uid,
+          key: key,
+          arenaName: widget.arena.name,
+          courtName: courtNames[key.courtId] ?? 'Quadra',
+        );
+      }
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          'Avisamos você se abrir vaga às ${time.startTime}.',
+        );
+      }
+    } on Exception {
+      if (mounted) {
+        showAppSnackBar(
+          context,
+          'Não foi possível salvar o aviso. Tente de novo.',
+          isError: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _timeNotifyLoading = false);
+    }
+  }
+
+  /// Horário lotado tocado, se ainda está lotado na grade aberta.
+  static AgendaTime? _fullTimeAt(AgendaView view, String? startTime) {
+    if (startTime == null) return null;
+    for (final t in view.times) {
+      if (t.startTime == startTime && t.isFull) return t;
+    }
+    return null;
+  }
+
   // ---- relatório para a página ----
 
   ArenaDetailBookingSelection? _selectionFor(
@@ -352,6 +450,23 @@ class _ArenaDetailAgendaState extends ConsumerState<ArenaDetailAgenda> {
       }
     }
 
+    final dayAlerts = view != null && dayState == AgendaDayState.open
+        ? ref
+                .watch(slotVacancyDayAlertsProvider((
+                  arenaId: arena.id,
+                  dateKey: calendarDateKey(_day),
+                )))
+                .valueOrNull ??
+            const <SlotVacancyAlert>[]
+        : const <SlotVacancyAlert>[];
+    final alertedStarts = view == null
+        ? const <String>{}
+        : activeAlertStartTimes(
+            dayAlerts,
+            {for (final c in view.candidates) c.id},
+          );
+    final watched = view == null ? null : _fullTimeAt(view, _watch);
+
     final selected = view?.freeTimeAt(_start);
     _report(
       _day,
@@ -369,11 +484,11 @@ class _ArenaDetailAgendaState extends ConsumerState<ArenaDetailAgenda> {
       onDaySelected: _selectDay,
       onSportSelected: (sport) => _update(() {
         _sport = sport;
-        _start = null;
+        _clearPick();
       }),
       onDurationSelected: (minutes) => _update(() {
         _duration = minutes;
-        _start = null;
+        _clearPick();
       }),
       onTimeTapped: _toggleTime,
       nextOpenDay: nextOpen,
@@ -382,6 +497,12 @@ class _ArenaDetailAgendaState extends ConsumerState<ArenaDetailAgenda> {
       onNotifyToggle: view == null || view.candidates.isEmpty
           ? null
           : () => _toggleNotify(view, notifyActive),
+      watchedStart: watched?.startTime,
+      alertedStarts: alertedStarts,
+      timeNotifyLoading: _timeNotifyLoading,
+      onTimeNotifyToggle: view == null || watched == null
+          ? null
+          : () => _toggleTimeNotify(view, watched, dayAlerts),
     );
 
     final extras = [

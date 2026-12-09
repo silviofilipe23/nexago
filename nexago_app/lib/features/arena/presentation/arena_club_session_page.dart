@@ -17,7 +17,9 @@ import '../../arenas/domain/arena_club_session.dart';
 import '../data/arena_club_service.dart';
 import '../domain/arena_access_providers.dart';
 import '../domain/arena_club_admin_providers.dart';
+import '../../../core/router/routes.dart';
 import '../domain/arena_staff_role.dart';
+import 'club_session_schedule_picker.dart';
 import 'widgets/arena_async_state.dart';
 
 /// Sessão do clubinho (gestor): participantes ao vivo com status,
@@ -35,6 +37,9 @@ class ArenaClubSessionPage extends ConsumerStatefulWidget {
 
 class _ArenaClubSessionPageState extends ConsumerState<ArenaClubSessionPage> {
   bool _cancelling = false;
+
+  /// Reativar / cadastrar outra / editar vagas em andamento.
+  bool _busy = false;
 
   /// Ids de participantes com remoção em andamento (desabilita o botão).
   final Set<String> _removing = <String>{};
@@ -111,8 +116,7 @@ class _ArenaClubSessionPageState extends ConsumerState<ArenaClubSessionPage> {
             color: context.themeColors.surfaceCard,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color:
-                  context.themeColors.onSurfaceMuted.withValues(alpha: 0.12),
+              color: context.themeColors.onSurfaceMuted.withValues(alpha: 0.12),
             ),
           ),
           child: Padding(
@@ -185,6 +189,28 @@ class _ArenaClubSessionPageState extends ConsumerState<ArenaClubSessionPage> {
                     ),
                   ],
                 ),
+                if (canWrite && session.isScheduled) ...[
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: _busy ? null : () => _editCapacity(session),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.brand,
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      icon: const Icon(Icons.edit_outlined, size: 16),
+                      label: const Text(
+                        'Editar vagas desta sessão',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
                 if (confirmedOnsite > 0) ...[
                   const SizedBox(height: 10),
                   Text(
@@ -200,6 +226,17 @@ class _ArenaClubSessionPageState extends ConsumerState<ArenaClubSessionPage> {
             ),
           ),
         ),
+        if (session.isCanceled || session.reopenedFromSessionId != null) ...[
+          const SizedBox(height: 16),
+          _ReopenCard(
+            session: session,
+            canWrite: canWrite,
+            busy: _busy,
+            onReopen: () => _reopen(session),
+            onCreateAnother: () => _createAnother(session),
+            onOpenSession: _openSession,
+          ),
+        ],
         const SizedBox(height: 24),
         Row(
           children: [
@@ -363,11 +400,10 @@ class _ArenaClubSessionPageState extends ConsumerState<ArenaClubSessionPage> {
 
     setState(() => _removing.add(participant.athleteId));
     try {
-      final result =
-          await ref.read(arenaClubServiceProvider).removeParticipant(
-                sessionId: widget.sessionId,
-                participantId: participant.athleteId,
-              );
+      final result = await ref.read(arenaClubServiceProvider).removeParticipant(
+            sessionId: widget.sessionId,
+            participantId: participant.athleteId,
+          );
       if (!mounted) return;
       showAppSnackBar(
         context,
@@ -392,6 +428,121 @@ class _ArenaClubSessionPageState extends ConsumerState<ArenaClubSessionPage> {
 
   /// [pixConfirmedCount] conta só os confirmados via PIX — vagas "paga na
   /// arena" não têm dinheiro online e não entram no estorno.
+  void _openSession(String sessionId) {
+    context.pushReplacementNamed(
+      AppRouteNames.arenaClubSession,
+      pathParameters: {'sessionId': sessionId},
+    );
+  }
+
+  Future<void> _editCapacity(ArenaClubSession session) async {
+    final capacity = await showClubSessionCapacityDialog(
+      context,
+      initial: session.capacity,
+      minimum: session.confirmedCount + session.pendingCount,
+      message: 'Vale só para esta data — o clubinho e as outras sessões '
+          'continuam com as vagas delas.',
+    );
+    if (capacity == null || capacity == session.capacity || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(arenaClubServiceProvider).updateSessionCapacity(
+            sessionId: session.id,
+            capacity: capacity,
+          );
+      if (!mounted) return;
+      showAppSnackBar(context, 'Vagas atualizadas: $capacity.');
+    } on ArenaClubAdminException catch (e) {
+      if (!mounted) return;
+      showAppSnackBar(context, e.message, isError: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Reativar não desfaz o cancelamento: abre outra sessão no mesmo
+  /// dia/horário com a config da cancelada e avisa quem estava na lista.
+  Future<void> _reopen(ArenaClubSession session) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: ctx.themeColors.surfaceSheet,
+        title: const Text('Reativar esta sessão?'),
+        content: Text(
+          '${session.dateShortLabel} · ${session.timeRangeLabel}, '
+          '${session.capacity} vagas.\n\n'
+          'A lista abre de novo e quem estava nela é avisado. Os estornos já '
+          'feitos não são desfeitos: cada atleta entra e paga de novo.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Voltar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Reativar'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final newId = await ref
+          .read(arenaClubServiceProvider)
+          .reopenSession(sessionId: session.id);
+      if (!mounted) return;
+      showAppSnackBar(context, 'Sessão reativada.');
+      _openSession(newId);
+    } on ArenaClubAdminException catch (e) {
+      if (!mounted) return;
+      showAppSnackBar(context, e.message, isError: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Nova sessão no mesmo dia da cancelada, com horário e vagas ajustáveis.
+  Future<void> _createAnother(ArenaClubSession session) async {
+    final date = session.dateOnly;
+    if (date == null) return;
+    final schedule = await pickClubSessionSchedule(
+      context,
+      fixedDate: date,
+      initialStart: clubParseTime(session.startTime) ??
+          const TimeOfDay(hour: 18, minute: 0),
+      initialEnd: clubParseTime(session.endTime) ??
+          const TimeOfDay(hour: 21, minute: 0),
+      initialCapacity: session.capacity,
+    );
+    if (schedule == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final result = await ref.read(arenaClubServiceProvider).createSession(
+            clubId: session.clubId,
+            date: schedule.dateKey,
+            startTime: schedule.startLabel,
+            endTime: schedule.endLabel,
+            capacity: schedule.capacity,
+          );
+      if (!mounted) return;
+      showAppSnackBar(
+        context,
+        result.skippedCourtIds.isEmpty
+            ? 'Nova sessão criada.'
+            : 'Nova sessão criada, mas ${result.skippedCourtIds.length} '
+                'quadra(s) ficaram de fora por conflito de agenda.',
+      );
+      _openSession(result.sessionId);
+    } on ArenaClubAdminException catch (e) {
+      if (!mounted) return;
+      showAppSnackBar(context, e.message, isError: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _confirmCancel(
     ArenaClubSession session,
     int pixConfirmedCount,
@@ -451,6 +602,84 @@ class _ArenaClubSessionPageState extends ConsumerState<ArenaClubSessionPage> {
 
   static String _capitalize(String s) =>
       s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
+}
+
+/// Sessão cancelada: Reativar / Cadastrar outra no mesmo horário, ou o link
+/// para a que a reativou. Sessão reativada: link para a cancelada.
+class _ReopenCard extends StatelessWidget {
+  const _ReopenCard({
+    required this.session,
+    required this.canWrite,
+    required this.busy,
+    required this.onReopen,
+    required this.onCreateAnother,
+    required this.onOpenSession,
+  });
+
+  final ArenaClubSession session;
+  final bool canWrite;
+  final bool busy;
+  final VoidCallback onReopen;
+  final VoidCallback onCreateAnother;
+  final ValueChanged<String> onOpenSession;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: context.themeColors.onSurfaceMuted,
+      height: 1.4,
+    );
+    final reopenedAs = session.reopenedAsSessionId;
+    final reopenedFrom = session.reopenedFromSessionId;
+
+    final children = <Widget>[];
+    if (!session.isCanceled && reopenedFrom != null) {
+      children.addAll([
+        Text('Sessão reativada a partir de uma cancelada.', style: muted),
+        const SizedBox(height: 8),
+        OutlinedButton(
+          onPressed: () => onOpenSession(reopenedFrom),
+          child: const Text('Ver a cancelada'),
+        ),
+      ]);
+    } else if (reopenedAs != null) {
+      children.addAll([
+        Text('Esta sessão já foi reativada.', style: muted),
+        const SizedBox(height: 8),
+        FilledButton(
+          onPressed: () => onOpenSession(reopenedAs),
+          child: const Text('Ver sessão reativada'),
+        ),
+      ]);
+    } else if (canWrite) {
+      children.addAll([
+        FilledButton.icon(
+          onPressed: busy ? null : onReopen,
+          icon: const Icon(Icons.restart_alt_rounded),
+          label: const Text('Reativar sessão'),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: busy ? null : onCreateAnother,
+          icon: const Icon(Icons.add_rounded),
+          label: const Text('Cadastrar outra no mesmo horário'),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Reativar abre a lista de novo com a mesma configuração e avisa quem '
+          'estava nela. Os estornos já feitos não são desfeitos: cada atleta '
+          'entra e paga de novo.',
+          style: muted,
+        ),
+      ]);
+    }
+    if (children.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    );
+  }
 }
 
 class _SessionHeader extends StatelessWidget {
@@ -582,9 +811,7 @@ class _ParticipantRow extends StatelessWidget {
     final statusColor = switch (participant.status) {
       'confirmed' => AppColors.win,
       'pending_payment' => AppColors.pending,
-      'canceled_refunded' ||
-      'canceled_by_arena_refunded' =>
-        AppColors.live,
+      'canceled_refunded' || 'canceled_by_arena_refunded' => AppColors.live,
       _ => context.themeColors.onSurfaceMuted,
     };
     final photo = participant.athletePhotoUrl;
@@ -642,8 +869,7 @@ class _ParticipantRow extends StatelessWidget {
             const SizedBox(width: 8),
             if (participant.isConfirmed && participant.isOnsite) ...[
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: AppColors.pending.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(999),
@@ -661,8 +887,7 @@ class _ParticipantRow extends StatelessWidget {
               const SizedBox(width: 6),
             ],
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
                 color: statusColor.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(999),
@@ -978,7 +1203,8 @@ class _AddParticipantSheetState extends ConsumerState<_AddParticipantSheet> {
                           onSubmitted: (_) => _addGuest(),
                           decoration: InputDecoration(
                             hintText: 'Nome do convidado',
-                            prefixIcon: const Icon(Icons.person_add_alt_rounded),
+                            prefixIcon:
+                                const Icon(Icons.person_add_alt_rounded),
                             filled: true,
                             fillColor: colors.surfaceRaised,
                             border: OutlineInputBorder(

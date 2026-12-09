@@ -52,6 +52,10 @@ export interface ArenaClubSession {
   pendingCount: number;
   status: ClubSessionStatus;
   source: 'series' | 'manual';
+  /** Cancelada que já foi reativada: id da sessão nova aberta no mesmo dia/horário. */
+  reopenedAsSessionId: string | null;
+  /** Sessão nova que reativou uma cancelada: id da cancelada. */
+  reopenedFromSessionId: string | null;
 }
 
 export interface ClubParticipant {
@@ -125,6 +129,8 @@ export function clubSessionFromDoc(doc: QueryDocumentSnapshot | DocumentSnapshot
     pendingCount: num(d['pendingCount']),
     status: (str(d['status'], 'scheduled') as ClubSessionStatus) || 'scheduled',
     source: d['source'] === 'manual' ? 'manual' : 'series',
+    reopenedAsSessionId: str(d['reopenedAsSessionId']) || null,
+    reopenedFromSessionId: str(d['reopenedFromSessionId']) || null,
   };
 }
 

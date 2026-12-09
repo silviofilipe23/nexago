@@ -6,6 +6,7 @@ import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../../../../core/ui/app_status_views.dart';
 import '../../../../arenas/domain/arena_search_filter_logic.dart';
 import '../../../../arenas/domain/arena_search_filters.dart';
+import '../../../../arenas/domain/arena_slot.dart';
 import 'arena_search_result_tile.dart';
 import 'arena_search_section_header.dart';
 import 'arena_search_signup_cta_card.dart';
@@ -62,7 +63,9 @@ class ArenaResultsCallbacks {
   final VoidCallback onSortTap;
   final VoidCallback onSignupTap;
   final ValueChanged<FilteredArenaSearchResult> onToggleFavorite;
-  final ValueChanged<FilteredArenaSearchResult> onReserve;
+
+  /// Toque num horário do card: reserva [ArenaSlot] daquela arena.
+  final void Function(FilteredArenaSearchResult item, ArenaSlot slot) onReserve;
   final void Function(String arenaId, String whatsAppUrl) onContactUnclaimed;
   final VoidCallback onShowAllArenas;
   final VoidCallback onOpenFilters;
@@ -200,8 +203,9 @@ class ArenaResultsList extends StatelessWidget {
       isBestPrice: state.isBestPrice,
       onOpenArena: () => callbacks.onOpenArena(item),
       onToggleFavorite: () => callbacks.onToggleFavorite(item),
-      onReserve:
-          item.result.hasAvailability ? () => callbacks.onReserve(item) : null,
+      onReserveSlot: item.result.hasAvailability
+          ? (slot) => callbacks.onReserve(item, slot)
+          : null,
       onContactUnclaimed: callbacks.onContactUnclaimed,
     );
   }
@@ -312,8 +316,8 @@ class _ArenaMapSheetState extends State<ArenaMapSheet> {
         onClose: widget.onClearFocus,
         onOpenArena: () => widget.callbacks.onOpenArena(focused),
         onToggleFavorite: () => widget.callbacks.onToggleFavorite(focused),
-        onReserve: focused.result.hasAvailability
-            ? () => widget.callbacks.onReserve(focused)
+        onReserveSlot: focused.result.hasAvailability
+            ? (slot) => widget.callbacks.onReserve(focused, slot)
             : null,
         onContactUnclaimed: widget.callbacks.onContactUnclaimed,
       );
@@ -591,7 +595,7 @@ class _FocusedCard extends StatelessWidget {
     required this.onClose,
     required this.onOpenArena,
     required this.onToggleFavorite,
-    required this.onReserve,
+    required this.onReserveSlot,
     required this.onContactUnclaimed,
   });
 
@@ -603,7 +607,7 @@ class _FocusedCard extends StatelessWidget {
   final VoidCallback? onClose;
   final VoidCallback onOpenArena;
   final VoidCallback onToggleFavorite;
-  final VoidCallback? onReserve;
+  final ValueChanged<ArenaSlot>? onReserveSlot;
   final void Function(String arenaId, String whatsAppUrl) onContactUnclaimed;
 
   @override
@@ -627,7 +631,7 @@ class _FocusedCard extends StatelessWidget {
               isBestPrice: state.isBestPrice,
               onOpenArena: onOpenArena,
               onToggleFavorite: onToggleFavorite,
-              onReserve: onReserve,
+              onReserveSlot: onReserveSlot,
               onContactUnclaimed: onContactUnclaimed,
             ),
           ],

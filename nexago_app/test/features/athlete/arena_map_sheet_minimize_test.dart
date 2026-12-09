@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:nexago_app/features/arenas/domain/arena_list_item.dart';
 import 'package:nexago_app/features/arenas/domain/arena_search_filter_logic.dart';
 import 'package:nexago_app/features/arenas/domain/arena_search_filters.dart';
@@ -45,7 +46,7 @@ final _callbacks = ArenaResultsCallbacks(
   onSortTap: () {},
   onSignupTap: () {},
   onToggleFavorite: (_) {},
-  onReserve: (_) {},
+  onReserve: (_, _) {},
   onContactUnclaimed: (_, __) {},
   onShowAllArenas: () {},
   onOpenFilters: () {},
@@ -110,6 +111,9 @@ Future<void> _expandeEEntra(WidgetTester tester) async {
 }
 
 void main() {
+  // O card escreve o dia dos horários ("RESERVAR QUI, 20 AGO").
+  setUpAll(() => initializeDateFormatting('pt_BR'));
+
   testWidgets('a pastilha não nasce na tela', (tester) async {
     await _pump(tester);
 

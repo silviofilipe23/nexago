@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../arenas/data/arena_contact_service.dart';
 import '../../../../arenas/domain/arena_search_filter_logic.dart';
 import '../../../../arenas/domain/arena_search_filters.dart';
+import '../../../../arenas/domain/arena_slot.dart';
 import 'arena_search_arena_card.dart';
 import 'arena_search_unclaimed_card.dart';
 
@@ -22,7 +23,7 @@ class ArenaSearchResultTile extends StatelessWidget {
     required this.isBestPrice,
     required this.onOpenArena,
     this.onToggleFavorite,
-    this.onReserve,
+    this.onReserveSlot,
     this.onContactUnclaimed,
   });
 
@@ -35,7 +36,7 @@ class ArenaSearchResultTile extends StatelessWidget {
 
   final VoidCallback onOpenArena;
   final VoidCallback? onToggleFavorite;
-  final VoidCallback? onReserve;
+  final ValueChanged<ArenaSlot>? onReserveSlot;
 
   /// Recebe `arenaId` e a URL do WhatsApp já montada.
   final void Function(String arenaId, String whatsAppUrl)? onContactUnclaimed;
@@ -67,7 +68,7 @@ class ArenaSearchResultTile extends StatelessWidget {
       isBestPrice: isBestPrice,
       onOpenArena: onOpenArena,
       onToggleFavorite: isFavoritePending ? null : onToggleFavorite,
-      onReserve: onReserve,
+      onReserveSlot: onReserveSlot,
     );
   }
 }

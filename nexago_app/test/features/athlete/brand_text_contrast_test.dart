@@ -603,7 +603,7 @@ final _screens = <_Screen>[
             selectedSportChip: ArenaSportChip.all,
             onOpenArena: () {},
             onToggleFavorite: () {},
-            onReserve: () {},
+            onReserveSlot: (_) {},
           ),
           ArenaSearchUnclaimedCard(
             arena: _arena,

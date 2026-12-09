@@ -182,6 +182,19 @@ class ArenaClubSession {
   }
 }
 
+/// Ordem de exibição: data e, no mesmo dia (o clubinho pode ter várias
+/// sessões), horário de início. A consulta só ordena por data.
+List<ArenaClubSession> sortClubSessionsByStart(
+  Iterable<ArenaClubSession> sessions,
+) {
+  final sorted = [...sessions];
+  sorted.sort((a, b) {
+    final byDate = a.date.compareTo(b.date);
+    return byDate != 0 ? byDate : a.startTime.compareTo(b.startTime);
+  });
+  return sorted;
+}
+
 /// Participante em `arenaClubSessions/{sessionId}/clubParticipants/{athleteUid}`.
 class ClubParticipant {
   const ClubParticipant({

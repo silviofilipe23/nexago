@@ -212,3 +212,8 @@ export function todayDateKey(): string {
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
 }
+
+/** Ordem de exibição: data e, no mesmo dia (pode haver várias sessões), horário de início. */
+export function sortClubSessionsByStart<T extends { date: string; startTime: string }>(sessions: readonly T[]): T[] {
+  return [...sessions].sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime));
+}

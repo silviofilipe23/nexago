@@ -120,8 +120,9 @@ function safeIdPart(s: string): string {
 }
 
 /**
- * Uma sessão ativa por clubinho por dia. `seq` > 1 = sessão aberta de novo no mesmo dia depois
- * que a anterior foi cancelada (a cancelada fica como histórico, com a lista e os estornos dela).
+ * Id da sessão. O clubinho pode ter várias sessões no mesmo dia: a primeira (`seq` 1) mantém o id
+ * antigo; as demais (`seq` > 1) — outro horário no dia, ou a reaberta depois de uma cancelada,
+ * que fica como histórico com a lista e os estornos dela — ganham sufixo.
  */
 export function clubSessionId(clubId: string, dateKey: string, seq = 1): string {
   const base = `club_${safeIdPart(clubId)}_${dateKey}`;
@@ -138,15 +139,39 @@ export function clubBlockBookingId(
   return `${clubSessionId(clubId, dateKey, seq)}_${safeIdPart(courtId)}`;
 }
 
+export interface NextClubSessionSeqOptions {
+  /**
+   * Dia da série do clubinho: o `seq` 1 fica para a sessão da série (o materializador cria
+   * sempre com `seq` 1), então a sessão aberta à mão começa no 2.
+   */
+  reserveSeriesSeq?: boolean;
+}
+
 /**
- * Próximo `seq` para abrir uma sessão no dia, dadas as sessões que já existem nele.
- * `null` = já há uma sessão não cancelada nesse dia (agendada ou concluída).
+ * Próximo `seq` para abrir uma sessão no dia, dadas as sessões que já existem nele. Abrir outra
+ * no mesmo dia é sempre permitido; o conflito de horário é das travas de quadra, não do dia.
  */
 export function nextClubSessionSeq(
   existing: ReadonlyArray<{status: string; seq: number}>,
-): number | null {
-  if (existing.some((s) => s.status !== "canceled")) return null;
-  return existing.reduce((max, s) => Math.max(max, s.seq), 0) + 1;
+  options: NextClubSessionSeqOptions = {},
+): number {
+  const next = existing.reduce((max, s) => Math.max(max, s.seq), 0) + 1;
+  return options.reserveSeriesSeq ? Math.max(next, 2) : next;
+}
+
+/** O dia cai na série semanal do clubinho (fora das datas puladas e da vigência). */
+export function isClubSeriesDate(club: ArenaClubData, dateKey: string): boolean {
+  if (club.weekday == null) return false;
+  return occurrenceDatesBetween(
+    {
+      weekday: club.weekday,
+      startDate: club.startDate,
+      endDate: club.endDate,
+      skippedDates: club.skippedDates,
+    },
+    addDaysToDateKey(dateKey, -1),
+    dateKey,
+  ).includes(dateKey);
 }
 
 /** Erro de vagas de uma sessão (`taken` = confirmados + aguardando PIX), ou null se válido. */
@@ -1477,56 +1502,69 @@ export const createArenaClubSession = onCall({
       {}),
     ...(capacityOverride != null ? {capacity: capacityOverride} : {}),
   };
-  if (clubSessionAlreadyStarted(date, sessionClub.startTime, new Date())) {
+  return openClubSessionCore(db, clubId, club, sessionClub, date, new Date());
+});
+
+/** Tentativas de `seq` quando duas aberturas no mesmo dia disputam o mesmo id. */
+const OPEN_SESSION_SEQ_ATTEMPTS = 3;
+
+/**
+ * Abre uma sessão avulsa do clubinho no dia (`sessionClub` = config do clubinho com horário e
+ * vagas próprios da sessão). Pode haver outras sessões no mesmo dia; horário que bate com outra
+ * sessão nas mesmas quadras cai no conflito de travas.
+ */
+export async function openClubSessionCore(
+  db: Firestore,
+  clubId: string,
+  club: ArenaClubData,
+  sessionClub: ArenaClubData,
+  date: string,
+  now: Date,
+): Promise<{sessionId: string; skippedCourtIds: string[]}> {
+  if (clubSessionAlreadyStarted(date, sessionClub.startTime, now)) {
     throw new HttpsError(
       "invalid-argument",
       "O horário de início já passou — escolha um horário futuro.",
     );
   }
-
-  // Sessão cancelada no dia não impede abrir outra: a nova ganha o próximo `seq`.
-  const seq = await resolveNextSessionSeq(db, clubId, date);
   // Horário próprio só quando difere do clubinho; igual, a sessão segue as edições dele.
   const timeOverride = sessionClub.startTime !== club.startTime ||
     sessionClub.endTime !== club.endTime;
-  const result = await materializeClubSession(
-    db, clubId, sessionClub, date, "manual", {seq, timeOverride},
-  );
-  if (result.outcome === "exists") {
-    throw new HttpsError(
-      "already-exists",
-      "Já existe uma sessão deste clubinho nessa data.",
-    );
-  }
-  if (result.outcome === "conflict") {
-    throw new HttpsError(
-      "failed-precondition",
-      "Todas as quadras do clubinho têm conflito nesse dia/horário.",
-    );
-  }
+  const reserveSeriesSeq = isClubSeriesDate(club, date);
 
-  return {sessionId: result.sessionId, skippedCourtIds: result.skippedCourtIds};
-});
+  for (let attempt = 0; attempt < OPEN_SESSION_SEQ_ATTEMPTS; attempt++) {
+    const seq = await resolveNextSessionSeq(db, clubId, date, {reserveSeriesSeq});
+    const result = await materializeClubSession(
+      db, clubId, sessionClub, date, "manual", {seq, timeOverride},
+    );
+    if (result.outcome === "exists") continue; // outra abertura levou este `seq`
+    if (result.outcome === "conflict") {
+      throw new HttpsError(
+        "failed-precondition",
+        "Todas as quadras do clubinho têm conflito nesse dia/horário.",
+      );
+    }
+    return {sessionId: result.sessionId, skippedCourtIds: result.skippedCourtIds};
+  }
+  throw new HttpsError("aborted", "Outra sessão foi aberta ao mesmo tempo. Tente de novo.");
+}
 
 /** Lê as sessões do clubinho no dia e devolve o próximo `seq` (erro se já há uma ativa). */
 export async function resolveNextSessionSeq(
   db: Firestore,
   clubId: string,
   dateKey: string,
+  options: NextClubSessionSeqOptions = {},
 ): Promise<number> {
   const snap = await db
     .collection(ARENA_CLUB_SESSIONS)
     .where("clubId", "==", clubId)
     .where("date", "==", dateKey)
     .get();
-  const seq = nextClubSessionSeq(snap.docs.map((d) => ({
+  return nextClubSessionSeq(snap.docs.map((d) => ({
     status: String(d.data()["status"] ?? ""),
     seq: Number(d.data()["seq"] ?? 1) || 1,
-  })));
-  if (seq == null) {
-    throw new HttpsError("already-exists", "Já existe uma sessão deste clubinho nessa data.");
-  }
-  return seq;
+  })), options);
 }
 
 interface CancelSessionInput {

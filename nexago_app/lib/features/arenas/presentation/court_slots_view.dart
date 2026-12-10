@@ -19,17 +19,21 @@ import '../domain/arena_detail_logic.dart';
 import '../domain/arena_list_item.dart';
 import '../domain/arena_peak_rule.dart';
 import '../domain/capacity_slots_logic.dart';
+import '../domain/court_slots_day_logic.dart';
 import '../domain/court_slots_logic.dart';
 import '../domain/slots_page_logic.dart';
 import '../domain/slots_providers.dart';
+import '../domain/slots_suggestion_models.dart';
 import '../domain/waitlist_providers.dart';
 import 'widgets/arena_detail/arena_detail_agenda_controls.dart';
 import 'widgets/slots/capacity_slots_widgets.dart';
+import 'widgets/slots/court_slots_day_block.dart';
 import 'widgets/slots/court_slots_widgets.dart';
 
 /// Escolha de horário numa arena em que o atleta escolhe a quadra: dia,
 /// duração (com o preço), horário e, embaixo do horário, as quadras — livres
-/// na frente, ocupadas com a lista de espera. Desenho do canvas Q2.
+/// na frente, ocupadas com a lista de espera. Desenho do canvas Q2. Com o dia
+/// lotado em todas as quadras, as sugestões e o aviso do dia vêm embaixo.
 class CourtSlotsView extends ConsumerStatefulWidget {
   const CourtSlotsView({
     super.key,
@@ -148,6 +152,43 @@ class _CourtSlotsViewState extends ConsumerState<CourtSlotsView> {
     );
   }
 
+  /// Sugestão do dia lotado: outro dia (ou quadra) abre aqui com o horário e
+  /// a quadra escolhidos; arena perto abre a tela de horários dela.
+  void _onSuggestion(SlotsSuggestion suggestion) {
+    switch (suggestion.kind) {
+      case SlotsSuggestionKind.alternateCourt:
+      case SlotsSuggestionKind.nextDay:
+        final date = suggestion.date;
+        final start = suggestion.startTime?.trim() ?? '';
+        final court = suggestion.courtId?.trim() ?? '';
+        setState(() {
+          if (date != null) _selectedDay = slotDayOnly(date);
+          _selectedStart = start.isEmpty
+              ? null
+              : (start.length >= 5 ? start.substring(0, 5) : start);
+          if (court.isNotEmpty) _preferredCourtId = court;
+          _revealCourts = _selectedStart != null;
+        });
+      case SlotsSuggestionKind.nearbyArena:
+        final arena = suggestion.arena;
+        final arenaId = suggestion.arenaId ?? '';
+        if (arena == null || arenaId.isEmpty) return;
+        final params = <String, String>{
+          'date': calendarDateKey(suggestion.date ?? _selectedDay),
+        };
+        final courtId = suggestion.courtId?.trim() ?? '';
+        if (courtId.isNotEmpty) params['courtId'] = courtId;
+        final start = suggestion.startTime?.trim() ?? '';
+        if (start.isNotEmpty) params['startTime'] = start;
+        context.pushNamed(
+          AppRouteNames.arenaSlots,
+          pathParameters: {'arenaId': arenaId},
+          extra: arena,
+          queryParameters: params,
+        );
+    }
+  }
+
   /// Quadra ocupada no horário: confirma e entra na fila daquele horário
   /// exato. Se alguém cancelar, o atleta é avisado e tem 15 min para reservar.
   Future<void> _joinWaitlist(CourtTime time, CourtTimeRow row) async {
@@ -258,6 +299,15 @@ class _CourtSlotsViewState extends ConsumerState<CourtSlotsView> {
       if (t.startTime == _selectedStart) time = t;
     }
     final selectedTime = time;
+    final dayAvailability = loading || error != null || courts.isEmpty
+        ? CourtDayAvailability.open
+        : courtDayAvailability(
+            daySlots: slotsAsync.valueOrNull ?? const [],
+            courts: courts,
+            day: _selectedDay,
+            now: now,
+          );
+    final dayClosed = dayAvailability != CourtDayAvailability.open;
     final chosenRow = selectedTime == null
         ? null
         : selectedCourtRow(selectedTime, _preferredCourtId);
@@ -349,9 +399,11 @@ class _CourtSlotsViewState extends ConsumerState<CourtSlotsView> {
                           'Esta arena ainda não tem quadras para reservar.',
                         )
                       else if (times.isEmpty)
-                        const _InfoLine(
-                          'Sem horários neste dia. Escolha outro dia.',
-                        )
+                        dayClosed
+                            ? _dayBlock(courts, dayAvailability)
+                            : const _InfoLine(
+                                'Sem horários neste dia. Escolha outro dia.',
+                              )
                       else ...[
                         CourtTimesGrid(
                           times: times,
@@ -359,21 +411,23 @@ class _CourtSlotsViewState extends ConsumerState<CourtSlotsView> {
                           onTimeTapped: _toggleTime,
                         ),
                         const SizedBox(height: _sectionGap),
-                        if (selectedTime == null)
-                          _InfoLine(
-                            times.every((t) => t.isFull)
-                                ? 'Dia lotado. Toque em um horário para entrar '
-                                    'na lista de espera de uma quadra.'
-                                : 'Escolha um horário para ver as quadras '
-                                    'livres.',
-                          )
-                        else
+                        if (selectedTime != null) ...[
                           _courtsSection(
                             selectedTime,
                             chosenRow,
                             waitlist,
                             durations,
                           ),
+                          if (dayClosed) const SizedBox(height: _sectionGap),
+                        ] else if (!dayClosed)
+                          _InfoLine(
+                            times.every((t) => t.isFull)
+                                ? 'Dia lotado. Toque em um horário para entrar '
+                                    'na lista de espera de uma quadra.'
+                                : 'Escolha um horário para ver as quadras '
+                                    'livres.',
+                          ),
+                        if (dayClosed) _dayBlock(courts, dayAvailability),
                       ],
                     ],
                   ),
@@ -393,6 +447,17 @@ class _CourtSlotsViewState extends ConsumerState<CourtSlotsView> {
           ),
         ),
       ),
+    );
+  }
+
+  /// Dia lotado ou sem grade: aviso, sugestões e "Avisar quando liberar".
+  Widget _dayBlock(List<ArenaCourt> courts, CourtDayAvailability availability) {
+    return CourtSlotsDayBlock(
+      arena: widget.arena,
+      courts: courts,
+      day: _selectedDay,
+      availability: availability,
+      onSuggestionAction: _onSuggestion,
     );
   }
 

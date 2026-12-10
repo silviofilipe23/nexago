@@ -8,6 +8,7 @@ import 'package:nexago_app/core/auth/auth_providers.dart';
 import 'package:nexago_app/core/auth/auth_service.dart';
 import 'package:nexago_app/core/router/routes.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
+import 'package:nexago_app/features/arenas/data/slot_vacancy_alert_service.dart';
 import 'package:nexago_app/features/arenas/data/waitlist_repository.dart';
 import 'package:nexago_app/features/arenas/domain/arena_booking_confirm_args.dart';
 import 'package:nexago_app/features/arenas/domain/arena_booking_waitlist_entry.dart';
@@ -16,11 +17,16 @@ import 'package:nexago_app/features/arenas/domain/arena_list_item.dart';
 import 'package:nexago_app/features/arenas/domain/arena_peak_rule.dart';
 import 'package:nexago_app/features/arenas/domain/arena_slot.dart';
 import 'package:nexago_app/features/arenas/domain/arenas_providers.dart';
+import 'package:nexago_app/features/arenas/domain/slot_vacancy_alert.dart';
+import 'package:nexago_app/features/arenas/domain/slot_vacancy_alerts_provider.dart';
 import 'package:nexago_app/features/arenas/domain/slots_providers.dart';
+import 'package:nexago_app/features/arenas/domain/slots_suggestion_models.dart';
+import 'package:nexago_app/features/arenas/domain/slots_suggestions_providers.dart';
 import 'package:nexago_app/features/arenas/domain/waitlist_providers.dart';
 import 'package:nexago_app/features/arenas/presentation/court_slots_view.dart';
 import 'package:nexago_app/features/arenas/presentation/slots_page.dart';
 import 'package:nexago_app/features/arenas/presentation/widgets/slots/court_slots_widgets.dart';
+import 'package:nexago_app/features/athlete/domain/athlete_profile_providers.dart';
 
 /// Fiação da tela de horários numa arena em que o atleta escolhe a quadra
 /// (canvas Q2): horário primeiro, quadras embaixo, fila na quadra ocupada.
@@ -101,6 +107,33 @@ class _FakeWaitlistRepository implements WaitlistRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _FakeAlertService implements SlotVacancyAlertService {
+  final subscribed = <String>[];
+  final unsubscribed = <String>[];
+
+  @override
+  Future<void> subscribe({
+    required String userId,
+    required SlotVacancyAlertKey key,
+    String? arenaName,
+    String? courtName,
+  }) async {
+    expect(key.startTime, isNull, reason: 'aviso do dia inteiro');
+    subscribed.add(key.courtId);
+  }
+
+  @override
+  Future<void> unsubscribe({
+    required String userId,
+    required SlotVacancyAlertKey key,
+  }) async {
+    unsubscribed.add(key.courtId);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 Future<List<Object?>> pumpSlots(
   WidgetTester tester, {
   List<ArenaPeakRule> peakRules = const [],
@@ -108,6 +141,11 @@ Future<List<Object?>> pumpSlots(
   WaitlistRepository? waitlistRepository,
   String? initialCourtId,
   String? initialStartTime,
+  Map<DateTime, List<ArenaSlot>>? slotsByDay,
+  List<SlotsSuggestion> suggestions = const [],
+  List<SlotVacancyAlert> dayAlerts = const [],
+  SlotVacancyAlertService? alertService,
+  List<Uri>? openedSlots,
 }) async {
   tester.view.physicalSize = const Size(900, 2400);
   tester.view.devicePixelRatio = 1;
@@ -121,12 +159,15 @@ Future<List<Object?>> pumpSlots(
       GoRoute(
         path: AppRoutes.arenaSlots,
         name: AppRouteNames.arenaSlots,
-        builder: (context, state) => SlotsPage(
-          arenaId: 'a1',
-          initialDate: day,
-          initialCourtId: initialCourtId,
-          initialStartTime: initialStartTime,
-        ),
+        builder: (context, state) {
+          openedSlots?.add(state.uri);
+          return SlotsPage(
+            arenaId: 'a1',
+            initialDate: day,
+            initialCourtId: initialCourtId,
+            initialStartTime: initialStartTime,
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.arenaBookingConfirm,
@@ -146,14 +187,27 @@ Future<List<Object?>> pumpSlots(
         arenaByIdProvider.overrideWith((ref, id) => Stream.value(arena)),
         courtsStreamProvider.overrideWith((ref, id) => Stream.value(courts)),
         arenaDaySlotsProvider.overrideWith(
-          (ref, params) => Stream.value(daySlots),
+          (ref, params) => Stream.value(
+            slotsByDay == null ? daySlots : slotsByDay[params.day] ?? const [],
+          ),
+        ),
+        courtSlotsSmartSuggestionsProvider.overrideWith(
+          (ref, params) async => suggestions,
+        ),
+        slotVacancyDayAlertsProvider.overrideWith(
+          (ref, query) => Stream.value(dayAlerts),
         ),
         arenaPeakRulesProvider.overrideWith(
           (ref, id) => Stream.value(peakRules),
         ),
         myWaitlistStreamProvider.overrideWith((ref) => Stream.value(waitlist)),
-        if (waitlistRepository != null) ...[
+        if (waitlistRepository != null)
           waitlistRepositoryProvider.overrideWithValue(waitlistRepository),
+        if (alertService != null) ...[
+          slotVacancyAlertServiceProvider.overrideWithValue(alertService),
+          athleteProfileProvider.overrideWith((ref) => Stream.value(null)),
+        ],
+        if (waitlistRepository != null || alertService != null) ...[
           authServiceProvider.overrideWithValue(
             AuthService(
               MockFirebaseAuth(signedIn: true, mockUser: MockUser(uid: 'u1')),
@@ -166,6 +220,8 @@ Future<List<Object?>> pumpSlots(
   );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
+  // Sugestões e avisos do dia chegam depois da grade.
+  await tester.pump();
   return confirmExtras;
 }
 
@@ -178,6 +234,67 @@ Finder durationCard(String label) => find.descendant(
       of: find.byKey(const Key('capacity-durations')),
       matching: find.text(label),
     );
+
+final saturday = DateTime(2030, 11, 9);
+
+/// Sexta com todas as quadras reservadas; sábado com a Quadra 3 livre.
+final fullDay = <DateTime, List<ArenaSlot>>{
+  day: [
+    slot('q1', '18:00', '19:00', 'booked'),
+    slot('q2', '18:00', '19:00', 'booked'),
+    slot('q3', '18:00', '19:00', 'blocked'),
+  ],
+  saturday: [
+    for (final s in [
+      slot('q1', '18:00', '19:00', 'booked'),
+      slot('q3', '18:00', '19:00', 'available'),
+    ])
+      ArenaSlot(
+        id: s.id,
+        arenaId: s.arenaId,
+        courtId: s.courtId,
+        date: saturday,
+        startTime: s.startTime,
+        endTime: s.endTime,
+        rawStatus: s.rawStatus,
+        priceReais: s.priceReais,
+      ),
+  ],
+};
+
+final nextDaySuggestion = SlotsSuggestion(
+  kind: SlotsSuggestionKind.nextDay,
+  title: 'Sáb, 9 nov · Quadra 3 · 18h',
+  subtitle: 'Próximo dia com quadra livre',
+  actionLabel: 'Ir',
+  actionStyle: SlotsSuggestionActionStyle.outlined,
+  icon: Icons.calendar_month_rounded,
+  iconBackground: Colors.green,
+  arenaId: 'a1',
+  courtId: 'q3',
+  date: saturday,
+  startTime: '18:00',
+  endTime: '19:00',
+);
+
+const nearbySuggestion = SlotsSuggestion(
+  kind: SlotsSuggestionKind.nearbyArena,
+  title: 'Arena Mar · 19h',
+  subtitle: 'A 2.0 km · 3 horários na sexta-feira',
+  actionLabel: 'Ver',
+  actionStyle: SlotsSuggestionActionStyle.outlined,
+  icon: Icons.place_rounded,
+  iconBackground: Colors.orange,
+  arenaId: 'a2',
+  courtId: 'm1',
+  startTime: '19:00',
+  arena: ArenaListItem(
+    id: 'a2',
+    name: 'Arena Mar',
+    locationLabel: 'Goiânia, GO',
+    pricePerHourReais: 80,
+  ),
+);
 
 FilledButton continueButton(WidgetTester tester) =>
     tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Continuar'));
@@ -424,6 +541,166 @@ void main() {
 
       expect(inRow('q3', 'Ocupada neste horário'), findsOneWidget);
       expect(inRow('q3', 'Lista de espera'), findsNothing);
+    });
+  });
+
+  group('dia lotado', () {
+    testWidgets('traz o aviso do dia, as sugestões e o "Avisar quando liberar"',
+        (tester) async {
+      await pumpSlots(
+        tester,
+        slotsByDay: fullDay,
+        suggestions: [nextDaySuggestion, nearbySuggestion],
+      );
+
+      expect(
+        find.descendant(of: timeChip('18:00'), matching: find.text('Lotado')),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('court-day-block')), findsOneWidget);
+      expect(find.text('Sexta-feira lotou.'), findsOneWidget);
+      expect(
+        find.textContaining('Ou veja 2 alternativas abaixo.'),
+        findsOneWidget,
+      );
+      expect(find.text('SUGESTÕES INTELIGENTES'), findsOneWidget);
+      expect(find.text('Sáb, 9 nov · Quadra 3 · 18h'), findsOneWidget);
+      expect(find.text('Arena Mar · 19h'), findsOneWidget);
+      expect(find.text('Avisar quando liberar'), findsOneWidget);
+      expect(find.text('Ativar'), findsOneWidget);
+      expect(find.textContaining('Dia lotado. Toque'), findsNothing);
+    });
+
+    testWidgets('dia aberto não mostra o bloco', (tester) async {
+      await pumpSlots(tester, suggestions: [nextDaySuggestion]);
+
+      expect(find.byKey(const Key('court-day-block')), findsNothing);
+      expect(find.text('Avisar quando liberar'), findsNothing);
+    });
+
+    testWidgets('dia sem grade mostra o bloco no lugar da grade',
+        (tester) async {
+      await pumpSlots(tester, slotsByDay: {day: const []});
+
+      expect(find.byType(CourtTimesGrid), findsNothing);
+      expect(find.text('Sem horários neste dia'), findsOneWidget);
+      expect(
+        find.text('A arena não abriu horários para este dia.'),
+        findsOneWidget,
+      );
+      expect(find.text('Sem horários neste dia. Escolha outro dia.'),
+          findsNothing);
+      expect(find.text('Avisar quando liberar'), findsOneWidget);
+    });
+
+    testWidgets('a fila do horário lotado segue acima do bloco',
+        (tester) async {
+      await pumpSlots(tester, slotsByDay: fullDay);
+
+      await tester.tap(timeChip('18:00'));
+      await tester.pump();
+
+      expect(find.text('Quadras às 18:00'), findsOneWidget);
+      expect(inRow('q1', 'Lista de espera'), findsOneWidget);
+      expect(find.byKey(const Key('court-day-block')), findsOneWidget);
+    });
+
+    testWidgets('"Ir" abre o próximo dia com o horário e a quadra escolhidos',
+        (tester) async {
+      final extras = await pumpSlots(
+        tester,
+        slotsByDay: fullDay,
+        suggestions: [nextDaySuggestion],
+      );
+
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Ir'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.byKey(const Key('court-day-block')), findsNothing);
+      expect(find.text('Quadras às 18:00'), findsOneWidget);
+      expect(find.textContaining('Sáb, 9 nov · 18:00–19:00'), findsOneWidget);
+      expect(find.textContaining('Quadra 3 · 1h · R'), findsOneWidget);
+
+      await tester.tap(find.text('Continuar'));
+      await tester.pumpAndSettle();
+      final args = extras.single as ArenaBookingConfirmArgs;
+      expect(args.courtId, 'q3');
+      expect(args.date, saturday);
+    });
+
+    testWidgets('arena perto abre os horários dela', (tester) async {
+      final opened = <Uri>[];
+      await pumpSlots(
+        tester,
+        slotsByDay: fullDay,
+        suggestions: const [nearbySuggestion],
+        openedSlots: opened,
+      );
+
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Ver'));
+      await tester.pumpAndSettle();
+
+      final nearby = opened.where((u) => u.path == '/arena/a2/slots');
+      expect(nearby, isNotEmpty);
+      expect(nearby.last.queryParameters, {
+        'date': '2030-11-08',
+        'courtId': 'm1',
+        'startTime': '19:00',
+      });
+    });
+
+    testWidgets('"Ativar" liga o aviso do dia em todas as quadras',
+        (tester) async {
+      final service = _FakeAlertService();
+      await pumpSlots(
+        tester,
+        slotsByDay: fullDay,
+        dayAlerts: const [
+          SlotVacancyAlert(
+            id: 'x',
+            arenaId: 'a1',
+            courtId: 'q2',
+            dateKey: '2030-11-08',
+          ),
+        ],
+        alertService: service,
+      );
+
+      await tester.tap(find.text('Ativar'));
+      await tester.pumpAndSettle();
+
+      expect(service.subscribed, ['q1', 'q3']);
+      expect(
+        find.text(
+            'Você será avisado se abrir vaga em alguma quadra neste dia.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('com o aviso em todas as quadras, "Ativo" desliga',
+        (tester) async {
+      final service = _FakeAlertService();
+      await pumpSlots(
+        tester,
+        slotsByDay: fullDay,
+        dayAlerts: [
+          for (final c in courts)
+            SlotVacancyAlert(
+              id: c.id,
+              arenaId: 'a1',
+              courtId: c.id,
+              dateKey: '2030-11-08',
+            ),
+        ],
+        alertService: service,
+      );
+
+      await tester.tap(find.text('Ativo'));
+      await tester.pumpAndSettle();
+
+      expect(service.unsubscribed, ['q1', 'q2', 'q3']);
+      expect(service.subscribed, isEmpty);
     });
   });
 }

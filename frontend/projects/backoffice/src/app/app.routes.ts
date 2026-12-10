@@ -321,6 +321,13 @@ export const routes: Routes = [
       import('./painel/conteudo/blog/blog-post-editor.component').then((m) => m.BlogPostEditorComponent),
   },
   {
+    path: 'painel/aniversarios',
+    title: 'Aniversários — NexaGO Backoffice',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./painel/aniversarios/panel-aniversarios.component').then((m) => m.PanelAniversariosComponent),
+  },
+  {
     path: 'painel/sorteios',
     title: 'Sorteios — NexaGO Backoffice',
     canActivate: [authGuard],

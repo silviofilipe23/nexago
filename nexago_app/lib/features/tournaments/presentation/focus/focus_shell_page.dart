@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/layout/nexa_bottom_nav_bar.dart';
+import '../../../../core/layout/nexa_shell_scaffold.dart';
 import '../../../../core/live_activity/next_match_live_activity_service.dart';
 import '../../../../core/layout/nexa_bottom_nav_models.dart';
 import '../../../../core/router/routes.dart';
@@ -262,7 +263,7 @@ class _FocusShellPageState extends ConsumerState<FocusShellPage> {
             current == FocusSection.arena ||
             current == FocusSection.palpites);
 
-    return Scaffold(
+    return NexaShellScaffold(
       backgroundColor: showPhotoBackdrop ? Colors.black : colors.canvas,
       extendBody: true,
       body: Stack(

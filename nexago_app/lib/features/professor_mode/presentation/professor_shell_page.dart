@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/layout/nexa_bottom_nav_bar.dart';
+import '../../../core/layout/nexa_shell_scaffold.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_theme_colors.dart';
 import '../../messages/application/messages_providers.dart';
@@ -32,7 +33,7 @@ class ProfessorShellPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final hide = shouldHideProfessorTabBar(GoRouterState.of(context).uri.path);
     final unread = ref.watch(unreadMessagesCountProvider);
-    return Scaffold(
+    return NexaShellScaffold(
       backgroundColor: context.themeColors.canvas,
       extendBody: true,
       body: navigationShell,

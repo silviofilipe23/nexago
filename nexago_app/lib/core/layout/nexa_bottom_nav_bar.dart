@@ -8,6 +8,8 @@ import '../theme/app_theme_colors.dart';
 import 'nexa_bottom_nav_models.dart';
 import 'nexa_liquid_glass_tab_bar.dart';
 import 'nexa_native_liquid_glass.dart';
+import 'nexa_navigation_rail.dart';
+import 'nexa_shell_scaffold.dart';
 import 'shell_tab_bar_collapse.dart';
 
 /// Bottom navigation Liquid Glass — nativo no iOS 26+, cápsula NexaGO nos demais.
@@ -57,6 +59,19 @@ class NexaBottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Em janela larga o `NexaShellScaffold` põe esta barra na lateral.
+    if (NexaNavRailScope.isRailSlotOf(context)) {
+      return NexaNavigationRail(
+        items: items,
+        currentIndex: currentIndex,
+        onTap: onTap,
+        centerAction: centerAction,
+        selectedColor: selectedItemColor,
+        unselectedColor: unselectedItemColor,
+        uppercaseLabels: uppercaseLabels,
+        destinationsBuilder: capsuleBuilder,
+      );
+    }
     // A barra fica sempre expandida, com rótulos, nas duas plataformas.
     // Minimizada (só ícones — sempre no Android, ao rolar no iOS) os atletas
     // não sabiam o que cada aba era: ícone sem texto não se explica. O
@@ -147,6 +162,9 @@ class NexaBottomNavBar extends StatelessWidget {
 
 /// Altura útil da barra (cápsula flutuante + safe area aproximada).
 ///
+/// Zero quando a casca está com a barra lateral (tablet): não há nada
+/// flutuando sobre o fim da lista.
+///
 /// A barra fica sempre expandida (ver [NexaBottomNavBar.build]), então a
 /// folga é a mesma nas duas plataformas. O [context] fica na assinatura pra
 /// não mexer nas telas que já o passam.
@@ -155,4 +173,6 @@ double nexaBottomNavBarHeight(
   double barHeight = 75,
   double bottomMargin = 10,
 }) =>
-    barHeight + bottomMargin + NexaBottomNavBar._glassOverflow;
+    NexaNavRailScope.hasRailOf(context)
+        ? 0
+        : barHeight + bottomMargin + NexaBottomNavBar._glassOverflow;

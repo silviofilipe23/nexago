@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/layout/nexa_bottom_nav_bar.dart';
+import '../../../core/layout/nexa_shell_scaffold.dart';
 import '../../../core/theme/app_theme_colors.dart';
 import '../application/athlete_training_providers.dart';
 
@@ -23,7 +24,7 @@ class TrainingShellPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final pendingReviews = ref.watch(pendingClassReviewsProvider)?.length ?? 0;
-    return Scaffold(
+    return NexaShellScaffold(
       backgroundColor: context.themeColors.canvas,
       extendBody: true,
       body: navigationShell,

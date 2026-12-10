@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/layout/nexa_bottom_nav_bar.dart';
+import '../../../core/layout/nexa_shell_scaffold.dart';
 import '../../../core/theme/app_theme_colors.dart';
 import '../../professor_mode/presentation/professor_shell_page.dart'
     show kProfessorTabBarHeight;
@@ -141,7 +142,7 @@ class _CenterModeShellPageState extends ConsumerState<CenterModeShellPage> {
     final current = tabs.contains(_tab) ? _tab! : tabs.first;
     _visited.add(current);
 
-    return Scaffold(
+    return NexaShellScaffold(
       backgroundColor: context.themeColors.canvas,
       extendBody: true,
       body: IndexedStack(

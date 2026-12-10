@@ -181,6 +181,7 @@ void main() {
   // fixo o fim da lista some atrás do vidro, que foi o que aconteceu.
   testWidgets('a lista da seção deixa folga para a nav flutuante',
       (tester) async {
+    _usePhoneWindow(tester);
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
@@ -283,6 +284,7 @@ void main() {
   // por cima, e sem folga o botão "Salvar palpites" termina atrás do vidro.
   testWidgets('a aba Palpites deixa folga para a nav flutuante',
       (tester) async {
+    _usePhoneWindow(tester);
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
@@ -300,4 +302,12 @@ void main() {
       ),
     );
   });
+}
+
+/// A nav só flutua sobre a lista no celular: na janela padrão dos testes
+/// (800×600) a casca já usa a barra lateral do tablet.
+void _usePhoneWindow(WidgetTester tester) {
+  tester.view.physicalSize = const Size(390, 844);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
 }

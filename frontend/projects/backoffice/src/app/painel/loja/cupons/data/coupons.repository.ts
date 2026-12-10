@@ -28,7 +28,10 @@ export class CouponsRepository {
       getDoc(doc(db, 'storeConfig', 'discounts')),
     ]);
     return {
-      coupons: couponSnap.docs.map((d) => couponFromDoc(d.id, d.data())),
+      // Cupons pessoais de aniversário ficam na tela Aniversários, não aqui.
+      coupons: couponSnap.docs
+        .filter((d) => d.data()['origin'] !== 'birthday')
+        .map((d) => couponFromDoc(d.id, d.data())),
       discounts: discountsFromDoc(discountSnap.exists() ? discountSnap.data() : undefined),
     };
   }

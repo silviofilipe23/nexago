@@ -1038,6 +1038,15 @@ export {getArenaBillingOverview, saveArenaBillingModel} from "./backoffice-arena
 export {saveArenaFee, saveArenaFeeDefault} from "./arena-fees";
 // Backoffice — base de atletas: números reais (ativos = cadastro completo + já entrou) e marca de inativa.
 export {getBackofficeAthleteBase, setAthleteInactive} from "./backoffice-athlete-base";
+// Brindes de aniversário (backoffice › Aniversários + agendada das 09:00).
+export {
+  getBirthdayGiftsOverview,
+  notifyMissingBirthDate,
+  releaseBirthdayGift,
+  saveBirthdayGiftConfig,
+  sendBirthdayGiftTest,
+  sendBirthdayGiftsDaily,
+} from "./birthday-gifts";
 // Backoffice — Centros de Treinamento (ativar/suspender, recebimento, assinatura).
 export {
   approveTrainingCenterReceiving,

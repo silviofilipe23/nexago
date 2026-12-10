@@ -770,6 +770,7 @@ export const sendBirthdayGiftTest = onCall(CALLABLE, async (request) => {
     body: texts.body,
     type: "birthday_gift_test",
     data: {},
+    skipWebPush: true,
   });
   return {sent: out.sent};
 });

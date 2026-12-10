@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/date_symbol_data_local.dart';
 import 'package:nexago_app/features/arenas/domain/arena_list_item.dart';
 import 'package:nexago_app/features/arenas/domain/arena_map_pins_logic.dart';
 import 'package:nexago_app/features/arenas/domain/arena_search_filter_logic.dart';
@@ -106,9 +105,6 @@ Future<void> _pump(
 }
 
 void main() {
-  // O card escreve o dia dos horários ("RESERVAR QUI, 20 AGO").
-  setUpAll(() => initializeDateFormatting('pt_BR'));
-
   testWidgets('arena sem coordenada aparece sob a seção própria', (
     tester,
   ) async {
@@ -218,7 +214,7 @@ void main() {
 
     expect(find.text('Arena Pré-cadastrada'), findsOneWidget);
     expect(find.text('Reservar'), findsNothing);
-    expect(find.byKey(const Key('arena-card-slots')), findsNothing);
+    expect(find.byKey(const Key('arena-card-reserve')), findsNothing);
   });
 
   group('shouldShowArenaList', () {

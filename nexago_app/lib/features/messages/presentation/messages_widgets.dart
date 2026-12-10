@@ -136,6 +136,7 @@ class ConversationTile extends StatelessWidget {
     required this.now,
     required this.onTap,
     this.walletDot = false,
+    this.selected = false,
   });
 
   final Conversation conversation;
@@ -144,6 +145,9 @@ class ConversationTile extends StatelessWidget {
   final VoidCallback onTap;
   final bool walletDot;
 
+  /// Aberta no painel ao lado (tablet com lista + detalhe).
+  final bool selected;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
@@ -151,11 +155,14 @@ class ConversationTile extends StatelessWidget {
     final unread = c.unreadFor(viewerUid);
     final title = c.titleFor(viewerUid);
     final arenaMark = c.isArena && !c.viewedByArenaStaff(viewerUid);
-    return InkWell(
+    return Semantics(
+      selected: selected,
+      child: InkWell(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
+          color: selected ? AppColors.brand.withValues(alpha: 0.10) : null,
           border: Border(
             bottom: BorderSide(color: ProfessorLinksStyle.line(colors)),
           ),
@@ -267,6 +274,7 @@ class ConversationTile extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

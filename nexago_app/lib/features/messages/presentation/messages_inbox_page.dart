@@ -6,6 +6,7 @@ import '../../athlete_training/application/athlete_training_providers.dart'
     show athleteTrainingCentersProvider;
 import '../../athlete_training/domain/training_center.dart'
     show TrainingCenterLink;
+import '../../../core/layout/nexa_list_detail_layout.dart';
 import '../../../core/layout/nexa_page_header.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
@@ -25,6 +26,7 @@ import '../../professor_mode/presentation/widgets/professor_students_widgets.dar
 import '../application/messages_providers.dart';
 import '../domain/messages.dart';
 import 'center_chat_contacts_sheet.dart';
+import 'conversation_page.dart';
 import 'messages_widgets.dart';
 
 /// D1 Caixa de entrada — do professor (aba Mensagens) e do aluno
@@ -43,17 +45,25 @@ class MessagesInboxPage extends ConsumerStatefulWidget {
 class _MessagesInboxPageState extends ConsumerState<MessagesInboxPage> {
   final _search = TextEditingController();
 
+  /// Conversa aberta no painel ao lado da lista (tablet com lista + detalhe).
+  String? _selectedId;
+
   @override
   void dispose() {
     _search.dispose();
     super.dispose();
   }
 
-  void _open(Conversation c, String uid) {
+  void _open(Conversation c, String uid, {required bool twoPane}) {
     // Da gestão da arena (e também atleta/professor noutra conta de papel):
     // o canal abre do lado da arena, sem as abas do professor.
     final linkId = c.linkId;
-    if (c.viewedByArenaStaff(uid) && linkId != null) {
+    final staffChannel = c.viewedByArenaStaff(uid) && linkId != null;
+    if (twoPane && !staffChannel) {
+      setState(() => _selectedId = c.id);
+      return;
+    }
+    if (staffChannel) {
       context.pushNamed(
         AppRouteNames.arenaProfessionalConversation,
         pathParameters: {'linkId': linkId},
@@ -74,6 +84,34 @@ class _MessagesInboxPageState extends ConsumerState<MessagesInboxPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Tablet com espaço: a conversa abre ao lado da lista, sem empilhar.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final twoPane =
+            NexaListDetailLayout.showsTwoPanes(constraints.maxWidth);
+        final inbox = _buildInbox(context, twoPane: twoPane);
+        if (!twoPane) return inbox;
+        final selectedId = _selectedId;
+        return NexaListDetailLayout(
+          list: inbox,
+          detail: selectedId == null
+              ? const NexaDetailPlaceholder(
+                  key: Key('messages-detail-empty'),
+                  icon: Icons.chat_bubble_outline_rounded,
+                  message: 'Escolha uma conversa para ler aqui.',
+                )
+              : ConversationPage(
+                  key: ValueKey('messages-detail-$selectedId'),
+                  conversationId: selectedId,
+                  professorMode: widget.professorMode,
+                  embedded: true,
+                ),
+        );
+      },
+    );
+  }
+
+  Widget _buildInbox(BuildContext context, {required bool twoPane}) {
     final colors = context.themeColors;
     final uid = ref.watch(messagesUidProvider);
     final async = ref.watch(inboxProvider);
@@ -230,7 +268,8 @@ class _MessagesInboxPageState extends ConsumerState<MessagesInboxPage> {
               walletDot: !c.isGroup &&
                   c.athleteUid != null &&
                   walletIds.contains(c.athleteUid),
-              onTap: () => _open(c, uid),
+              selected: twoPane && c.id == _selectedId,
+              onTap: () => _open(c, uid, twoPane: twoPane),
             ),
         if (walletIds.isNotEmpty &&
             (visible ?? const []).any(

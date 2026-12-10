@@ -8,7 +8,6 @@ import '../../../features/athlete/domain/favorites_providers.dart';
 import 'arena_court.dart';
 import 'arena_list_item.dart';
 import 'arena_search_filter_logic.dart';
-import 'arena_search_card_slots.dart';
 import 'arena_search_filters.dart';
 import 'arena_slot.dart';
 import 'arenas_providers.dart';
@@ -29,7 +28,6 @@ class ArenaSearchResult {
     required this.displayPricePerHourReais,
     this.showStartingFrom = false,
     this.availableCourtsCount = 0,
-    this.cardSlots = const [],
   });
 
   final ArenaListItem arena;
@@ -40,10 +38,6 @@ class ArenaSearchResult {
   final double displayPricePerHourReais;
   final bool showStartingFrom;
   final int availableCourtsCount;
-
-  /// Horários que o card oferece para reservar direto, a partir de
-  /// [selectedSlot] (ver `arenaSearchCardSlots`). Vazio sem disponibilidade.
-  final List<ArenaSlot> cardSlots;
 
   bool get hasAvailability => selectedSlot != null;
 }
@@ -147,8 +141,6 @@ Future<ArenaSearchResult> buildArenaSearchResult(
     );
   }
 
-  final availableSlots = [for (final e in allSlots) e.slot];
-
   if (filters.flexibleTime) {
     allSlots.sort(
       (a, b) => arenaSlotTimeToMinutes(a.slot.startTime)
@@ -166,10 +158,6 @@ Future<ArenaSearchResult> buildArenaSearchResult(
       displayPricePerHourReais: displayPrice,
       showStartingFrom: showStartingFrom,
       availableCourtsCount: availableCourtsCount,
-      cardSlots: arenaSearchCardSlots(
-        available: availableSlots,
-        picked: picked.slot,
-      ),
     );
   }
 
@@ -209,10 +197,6 @@ Future<ArenaSearchResult> buildArenaSearchResult(
     displayPricePerHourReais: displayPrice,
     showStartingFrom: showStartingFrom,
     availableCourtsCount: availableCourtsCount,
-    cardSlots: arenaSearchCardSlots(
-      available: availableSlots,
-      picked: picked?.slot,
-    ),
   );
 }
 

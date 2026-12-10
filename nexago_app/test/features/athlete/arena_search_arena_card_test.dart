@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/date_symbol_data_local.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
 import 'package:nexago_app/features/arenas/domain/arena_list_item.dart';
 import 'package:nexago_app/features/arenas/domain/arena_search_filter_logic.dart';
@@ -18,34 +17,30 @@ const _arena = ArenaListItem(
   state: 'GO',
 );
 
-ArenaSlot _slot(String court, String start, {DateTime? day}) {
+ArenaSlot _slot(String court, String start) {
   final now = DateTime.now();
   final h = int.parse(start.substring(0, 2)) + 1;
   return ArenaSlot(
     id: '$court-$start',
     arenaId: 'a1',
     courtId: court,
-    date: day ?? DateTime(now.year, now.month, now.day),
+    date: DateTime(now.year, now.month, now.day),
     startTime: start,
     endTime: '${h.toString().padLeft(2, '0')}:00',
     rawStatus: 'available',
   );
 }
 
-FilteredArenaSearchResult _item({
-  ArenaSlot? picked,
-  List<ArenaSlot> cardSlots = const [],
-}) {
+FilteredArenaSearchResult _item({ArenaSlot? picked}) {
   return FilteredArenaSearchResult(
     result: ArenaSearchResult(
       arena: _arena,
       selectedSlot: picked,
-      courtName: picked == null ? null : 'Quadra 1',
+      courtName: picked == null ? null : 'Quadra 1 – Vôlei',
       isExactMatch: picked != null,
-      minutesDistance: null,
+      minutesDistance: picked == null ? null : 60,
       displayPricePerHourReais: 60,
       availableCourtsCount: picked == null ? 0 : 12,
-      cardSlots: cardSlots,
     ),
     kmDistance: 0.3,
   );
@@ -80,82 +75,63 @@ Future<void> _pump(
 }
 
 void main() {
-  setUpAll(() => initializeDateFormatting('pt_BR'));
+  testWidgets('mostra o próximo horário e as duas ações', (tester) async {
+    await _pump(tester, _item(picked: _slot('q1', '19:00')),
+        onReserveSlot: (_) {});
 
-  testWidgets('mostra os horários do dia no lugar de um botão só', (
-    tester,
-  ) async {
-    final slots = [
-      _slot('q1', '19:00'),
-      _slot('q2', '20:00'),
-      _slot('q1', '21:00'),
-    ];
-    await _pump(tester, _item(picked: slots.first, cardSlots: slots));
-
-    expect(find.text('RESERVAR HOJE'), findsOneWidget);
-    for (final s in slots) {
-      expect(find.text(s.startTime), findsOneWidget);
-    }
-    expect(find.text('Reservar'), findsNothing);
+    expect(find.text('Próximo: 19:00'), findsOneWidget);
+    expect(find.text('Quadra 1 – Vôlei · em 60 min'), findsOneWidget);
+    expect(find.text('Ver arena'), findsOneWidget);
+    expect(find.text('Reservar 19:00'), findsOneWidget);
   });
 
-  testWidgets('tocar num horário reserva aquele horário', (tester) async {
-    final slots = [_slot('q1', '19:00'), _slot('q2', '20:00')];
+  testWidgets('"Reservar HH:MM" reserva o horário sem abrir a arena', (
+    tester,
+  ) async {
+    final slot = _slot('q2', '20:00');
     ArenaSlot? reserved;
     var opened = 0;
     await _pump(
       tester,
-      _item(picked: slots.first, cardSlots: slots),
+      _item(picked: slot),
       onOpenArena: () => opened++,
       onReserveSlot: (s) => reserved = s,
     );
 
-    await tester.tap(find.text('20:00'));
+    await tester.tap(find.byKey(const Key('arena-card-reserve')));
     await tester.pump();
 
     expect(reserved?.id, 'q2-20:00');
-    expect(opened, 0, reason: 'o horário não abre a arena');
+    expect(opened, 0, reason: 'reservar não abre a arena');
   });
 
-  testWidgets('a linha "Ver arena" abre os detalhes da arena', (tester) async {
+  testWidgets('"Ver arena" abre os detalhes da arena', (tester) async {
     var opened = 0;
     await _pump(
       tester,
       _item(picked: _slot('q1', '19:00')),
       onOpenArena: () => opened++,
+      onReserveSlot: (_) {},
     );
 
-    expect(find.text('Ver arena'), findsOneWidget);
-    expect(find.text('Fotos, estrutura e avaliações'), findsOneWidget);
     await tester.tap(find.byKey(const Key('arena-card-view-arena')));
     await tester.pump();
 
     expect(opened, 1);
   });
 
-  testWidgets('sem a lista do card, ainda oferece o horário escolhido', (
-    tester,
-  ) async {
+  testWidgets('sem horário livre, fica só "Ver arena"', (tester) async {
+    await _pump(tester, _item(), onReserveSlot: (_) {});
+
+    expect(find.text('Sem disponibilidade'), findsOneWidget);
+    expect(find.byKey(const Key('arena-card-reserve')), findsNothing);
+    expect(find.byKey(const Key('arena-card-view-arena')), findsOneWidget);
+  });
+
+  testWidgets('sem ação de reservar, não mostra o botão', (tester) async {
     await _pump(tester, _item(picked: _slot('q1', '19:00')));
 
-    expect(find.text('19:00'), findsOneWidget);
-  });
-
-  testWidgets('outro dia aparece no rótulo dos horários', (tester) async {
-    final now = DateTime.now();
-    final tomorrow = DateTime(now.year, now.month, now.day + 1);
-    await _pump(tester, _item(picked: _slot('q1', '19:00', day: tomorrow)));
-
-    expect(find.text('RESERVAR AMANHÃ'), findsOneWidget);
-  });
-
-  testWidgets('sem horário livre, avisa e mantém o caminho para a arena', (
-    tester,
-  ) async {
-    await _pump(tester, _item());
-
-    expect(find.text('Sem horário livre neste dia'), findsOneWidget);
-    expect(find.byKey(const Key('arena-card-slots')), findsNothing);
-    expect(find.text('Ver arena'), findsOneWidget);
+    expect(find.text('Próximo: 19:00'), findsOneWidget);
+    expect(find.byKey(const Key('arena-card-reserve')), findsNothing);
   });
 }

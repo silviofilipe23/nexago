@@ -1,5 +1,4 @@
 import 'package:nexago_app/core/ui/app_status_views.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,37 +15,24 @@ import 'package:nexago_app/core/ui/app_snackbar.dart';
 import 'package:nexago_app/core/ui/fade_slide_in.dart';
 import '../../../core/formatting/app_currency_format.dart';
 
-import '../../../core/auth/active_role_providers.dart';
 import '../../auth/presentation/role_selection_page.dart';
 import '../domain/tournament_create/tournament_create_draft.dart';
-import '../domain/tournament_create/tournament_create_logic.dart';
 import '../domain/tournament_create/tournament_create_providers.dart';
 import '../domain/league_create/league_create_draft.dart';
 import '../domain/league_create/league_create_providers.dart';
 import '../domain/league_stage_create/league_stage_create_draft.dart';
 import '../domain/league_stage_create/league_stage_create_providers.dart';
+import 'home/organizer_event_card_parts.dart';
+import 'home/organizer_event_tablet_card.dart';
+import 'home/organizer_home_events.dart';
+import 'home/organizer_home_tablet_layout.dart';
 import 'league_create/league_create_navigation.dart';
 import 'league_create/sheets/organizer_league_actions_sheet.dart';
 import 'league_stage_create/league_stage_create_navigation.dart';
 import 'tournament_create/tournament_create_navigation.dart';
 import 'sheets/organizer_settings_sheet.dart';
 import 'staff/my_staff_tournaments_section.dart';
-import '../../tournaments/domain/tournament_listing_status.dart';
 import 'package:nexago_app/core/layout/nexa_content_width.dart';
-
-enum _OrganizerEventFilter { all, leagues, tournaments }
-
-bool _isFirestoreDraft(Map<String, dynamic> data) => isFirestoreDraftData(data);
-
-String _eventListingStatus(Map<String, dynamic> data) {
-  for (final field in ['listingStatus', 'status']) {
-    final raw = (data[field] as String?)?.trim();
-    if (raw != null && raw.isNotEmpty) {
-      return normalizeListingStatusRaw(raw);
-    }
-  }
-  return 'draft';
-}
 
 class OrganizerHomePage extends ConsumerStatefulWidget {
   const OrganizerHomePage({super.key});
@@ -56,13 +42,18 @@ class OrganizerHomePage extends ConsumerStatefulWidget {
 }
 
 class _OrganizerHomePageState extends ConsumerState<OrganizerHomePage> {
-  _OrganizerEventFilter _filter = _OrganizerEventFilter.all;
+  OrganizerEventFilter _filter = OrganizerEventFilter.all;
   int _bottomNavIndex = 0;
   final _tabBarCollapse = ShellTabBarCollapseController();
+
+  /// Busca do layout de tablet. No celular não há campo, então ela só
+  /// filtra quando o layout de tablet está na tela.
+  final _searchController = TextEditingController();
 
   @override
   void dispose() {
     _tabBarCollapse.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -145,20 +136,102 @@ class _OrganizerHomePageState extends ConsumerState<OrganizerHomePage> {
     return merged;
   }
 
-  List<Map<String, dynamic>> _filteredEvents(List<Map<String, dynamic>> all) {
-    return switch (_filter) {
-      _OrganizerEventFilter.all => all,
-      _OrganizerEventFilter.leagues =>
-        all.where((e) => e['_kind'] == 'league').toList(),
-      _OrganizerEventFilter.tournaments =>
-        all
-            .where(
-              (e) =>
-                  e['_kind'] == 'tournament' &&
-                  (e['leagueId'] as String?) == null,
-            )
-            .toList(),
-    };
+  static String? _eventId(Map<String, dynamic> event) {
+    final id = (event['id'] as String?)?.trim();
+    return id == null || id.isEmpty ? null : id;
+  }
+
+  /// Botão principal do card: continua o rascunho ou abre o evento.
+  void _openEvent(Map<String, dynamic> event) {
+    final id = _eventId(event);
+    if (id == null) return;
+    final isLeagueDoc = event['_kind'] == 'league';
+    if (isOrganizerEventDraft(event)) {
+      if (isLeagueDoc) {
+        _continueLeagueFirestoreDraft(id);
+      } else {
+        _continueFirestoreDraft(id);
+      }
+      return;
+    }
+    if (isLeagueDoc) {
+      context.pushNamed(
+        AppRouteNames.leagueDetail,
+        pathParameters: {'leagueId': id},
+      );
+      return;
+    }
+    context.pushNamed(
+      AppRouteNames.organizerTournamentDetail,
+      pathParameters: {'tournamentId': id},
+    );
+  }
+
+  /// Botão "…" do card: ações da liga, ou o torneio.
+  void _openEventMenu(Map<String, dynamic> event) {
+    final id = _eventId(event);
+    if (id == null) return;
+    if (event['_kind'] == 'league') {
+      showOrganizerLeagueActionsSheet(context, leagueId: id, league: event);
+      return;
+    }
+    context.pushNamed(
+      AppRouteNames.organizerTournamentDetail,
+      pathParameters: {'tournamentId': id},
+    );
+  }
+
+  /// "Adicionar etapa" só existe em liga publicada.
+  VoidCallback? _addStageAction(Map<String, dynamic> event) {
+    final id = _eventId(event);
+    final isOpenLeague = event['_kind'] == 'league' &&
+        (event['listingStatus'] as String?) == 'open';
+    if (!isOpenLeague || id == null) return null;
+    return () => startLeagueStageWizard(context, ref, id);
+  }
+
+  VoidCallback? _discardDraftAction(Map<String, dynamic> event) {
+    final id = _eventId(event);
+    if (!isOrganizerEventDraft(event) || id == null) return null;
+    return () => _confirmDiscardFirestoreEvent(
+          kind: (event['_kind'] as String?) ?? 'tournament',
+          eventId: id,
+        );
+  }
+
+  List<Widget> _eventCards(
+    List<Map<String, dynamic>> events,
+    OrganizerHomeLayoutMode mode,
+  ) {
+    return [
+      for (final event in events)
+        if (mode != OrganizerHomeLayoutMode.compact)
+          OrganizerEventTabletCard(
+            dense: mode == OrganizerHomeLayoutMode.tabletPortrait,
+            data: event,
+            revenueLabel: _formatRevenue(_tournamentCollectedCents(event)),
+            onOpen: () => _openEvent(event),
+            onOpenMenu: () => _openEventMenu(event),
+            onAddStage: _addStageAction(event),
+            onDiscardDraft: _discardDraftAction(event),
+          )
+        else
+          _OrganizerEventCard(
+            data: event,
+            revenueLabel: _formatRevenue(_tournamentCollectedCents(event)),
+            onOpen: () => _openEvent(event),
+            onOpenDetail: () => _openEventMenu(event),
+            onAddStage: _addStageAction(event),
+            onDiscardDraft: _discardDraftAction(event),
+          ),
+    ];
+  }
+
+  String _emptyEventsMessage({required bool searching}) {
+    if (searching) return 'Nenhum evento encontrado para essa busca.';
+    return _filter == OrganizerEventFilter.leagues
+        ? 'Nenhuma liga ainda. Crie um circuito para começar.'
+        : 'Nenhum evento ainda. Toque em criar evento para começar.';
   }
 
   int _totalEnrolled(List<Map<String, dynamic>> tournaments) {
@@ -268,33 +341,70 @@ class _OrganizerHomePageState extends ConsumerState<OrganizerHomePage> {
     }
   }
 
+  /// Rascunhos guardados no aparelho (torneio, liga, etapa), em cima da lista.
+  List<Widget> _localDraftBanners() {
+    final banners = <Widget>[];
+    if (ref.watch(hasMeaningfulLocalWizardSessionProvider)) {
+      final draft = ref.watch(tournamentCreateDraftProvider);
+      final step = ref.watch(tournamentCreateCurrentStepProvider);
+      banners.add(
+        _LocalDraftBanner(
+          label: 'Torneio em andamento',
+          name: draft.name.trim(),
+          stepLabel: 'passo ${step.number}/${TournamentCreateStepX.total}',
+          onContinue: () => context.pushNamed(routeNameForCreateStep(step)),
+          onDiscard: () =>
+              _discardTournamentDraft(remoteDraftId: draft.tournamentId),
+        ),
+      );
+    }
+    if (ref.watch(hasMeaningfulLocalLeagueWizardSessionProvider)) {
+      final draft = ref.watch(leagueCreateDraftProvider);
+      final step = ref.watch(leagueCreateCurrentStepProvider);
+      banners.add(
+        _LocalDraftBanner(
+          label: 'Liga em andamento',
+          name: draft.name.trim(),
+          stepLabel: 'passo ${step.number}/${LeagueCreateStepX.total}',
+          onContinue: () =>
+              context.pushNamed(routeNameForLeagueCreateStep(step)),
+          onDiscard: () => _discardLeagueDraft(remoteDraftId: draft.leagueId),
+        ),
+      );
+    }
+    final hasStageDraft =
+        ref.watch(hasMeaningfulLocalStageWizardSessionProvider);
+    final stageDraft = ref.watch(leagueStageCreateDraftProvider);
+    if (hasStageDraft && stageDraft.leagueId.isNotEmpty) {
+      final step = ref.watch(leagueStageCreateCurrentStepProvider);
+      banners.add(
+        _LocalDraftBanner(
+          label: 'Etapa em andamento',
+          name: stageDraft.stage.name.trim().isNotEmpty
+              ? '${stageDraft.leagueName} · ${stageDraft.stage.name}'
+              : stageDraft.leagueName,
+          stepLabel: 'passo ${step.number}/${LeagueStageCreateStepX.total}',
+          onContinue: () => context.pushNamed(
+            routeNameForLeagueStageCreateStep(step),
+            pathParameters: {'leagueId': stageDraft.leagueId},
+          ),
+          onDiscard: _discardStageDraft,
+        ),
+      );
+    }
+    return banners;
+  }
+
+  void _openPublicProfile() =>
+      context.pushNamed(AppRouteNames.organizerPublicProfileEdit);
+
+  void _openSettings() => showOrganizerSettingsSheet(context, ref);
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    // Folga inferior da lista = barra flutuante + inset da home indicator, para
-    // o último card não ficar cortado atrás da bottom nav (que sobrepõe o
-    // conteúdo via extendBody).
-    final bottomNavClearance = nexaBottomNavBarHeight(context) +
-        MediaQuery.viewPaddingOf(context).bottom +
-        8;
-    final canSwitch = ref.watch(hasMultipleMobileRolesProvider);
     final tournamentsAsync = ref.watch(managedOrganizerTournamentsProvider);
     final leaguesAsync = ref.watch(managedOrganizerLeaguesProvider);
-    final hasLocalTournamentDraft = ref.watch(
-      hasMeaningfulLocalWizardSessionProvider,
-    );
-    final hasLocalLeagueDraft = ref.watch(
-      hasMeaningfulLocalLeagueWizardSessionProvider,
-    );
-    final localTournamentDraft = ref.watch(tournamentCreateDraftProvider);
-    final localTournamentStep = ref.watch(tournamentCreateCurrentStepProvider);
-    final localLeagueDraft = ref.watch(leagueCreateDraftProvider);
-    final localLeagueStep = ref.watch(leagueCreateCurrentStepProvider);
-    final hasLocalStageDraft = ref.watch(
-      hasMeaningfulLocalStageWizardSessionProvider,
-    );
-    final localStageDraft = ref.watch(leagueStageCreateDraftProvider);
-    final localStageStep = ref.watch(leagueStageCreateCurrentStepProvider);
+    final banners = _localDraftBanners();
 
     return NexaShellScaffold(
       backgroundColor: context.themeColors.canvas,
@@ -312,279 +422,21 @@ class _OrganizerHomePageState extends ConsumerState<OrganizerHomePage> {
                 error: (e, _) => AppInlineErrorView(error: e),
                 data: (leagues) {
                   final allEvents = _mergeEvents(tournaments, leagues);
-                  final filtered = _filteredEvents(allEvents);
-                  final activeCount = _activeCount(allEvents);
-                  final totalEnrolled = _totalEnrolled(tournaments);
-                  final totalRevenue = _totalCollectedCents(tournaments);
-
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: NexaReadableInset(builder: (context, inset) => ListView(
-                          padding: EdgeInsets.fromLTRB(20 + inset, 12, 20 + inset, bottomNavClearance),
-                          children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'MODO ORGANIZADOR',
-                                        style: AppTypography.mono(
-                                          color: AppColors.brand,
-                                          fontWeight: FontWeight.w700,
-                                          letterSpacing: 0.8,
-                                          fontSize: 11,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        'Seus eventos',
-                                        style: theme.textTheme.headlineMedium
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w800,
-                                              letterSpacing: -0.5,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Material(
-                                  color: context.themeColors.surfaceRaised,
-                                  borderRadius: BorderRadius.circular(12),
-                                  clipBehavior: Clip.antiAlias,
-                                  child: InkWell(
-                                    onTap: () => showOrganizerSettingsSheet(
-                                      context,
-                                      ref,
-                                    ),
-                                    child: const SizedBox(
-                                      width: 44,
-                                      height: 44,
-                                      child: Icon(
-                                        Icons.settings_outlined,
-                                        size: 22,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            // if (canSwitch) ...[
-                            //   const SizedBox(height: 20),
-                            //   _RoleSwitchBanner(
-                            //     onTap: () =>
-                            //         navigateToRoleSelection(context, ref),
-                            //   ),
-                            // ],
-                            const SizedBox(height: 20),
-                            _PublicProfileShortcut(
-                              onTap: () => context.pushNamed(
-                                AppRouteNames.organizerPublicProfileEdit,
-                              ),
-                            ),
-                            const SizedBox(height: 24),
-                            if (hasLocalTournamentDraft) ...[
-                              _LocalDraftBanner(
-                                label: 'Torneio em andamento',
-                                name: localTournamentDraft.name.trim(),
-                                stepLabel:
-                                    'passo ${localTournamentStep.number}/${TournamentCreateStepX.total}',
-                                onContinue: () => context.pushNamed(
-                                  routeNameForCreateStep(localTournamentStep),
-                                ),
-                                onDiscard: () => _discardTournamentDraft(
-                                  remoteDraftId:
-                                      localTournamentDraft.tournamentId,
-                                ),
-                              ),
-                              const SizedBox(height: 20),
-                            ],
-                            if (hasLocalLeagueDraft) ...[
-                              _LocalDraftBanner(
-                                label: 'Liga em andamento',
-                                name: localLeagueDraft.name.trim(),
-                                stepLabel:
-                                    'passo ${localLeagueStep.number}/${LeagueCreateStepX.total}',
-                                onContinue: () => context.pushNamed(
-                                  routeNameForLeagueCreateStep(localLeagueStep),
-                                ),
-                                onDiscard: () => _discardLeagueDraft(
-                                  remoteDraftId: localLeagueDraft.leagueId,
-                                ),
-                              ),
-                              const SizedBox(height: 20),
-                            ],
-                            if (hasLocalStageDraft &&
-                                localStageDraft.leagueId.isNotEmpty) ...[
-                              _LocalDraftBanner(
-                                label: 'Etapa em andamento',
-                                name:
-                                    localStageDraft.stage.name.trim().isNotEmpty
-                                    ? '${localStageDraft.leagueName} · ${localStageDraft.stage.name}'
-                                    : localStageDraft.leagueName,
-                                stepLabel:
-                                    'passo ${localStageStep.number}/${LeagueStageCreateStepX.total}',
-                                onContinue: () => context.pushNamed(
-                                  routeNameForLeagueStageCreateStep(
-                                    localStageStep,
-                                  ),
-                                  pathParameters: {
-                                    'leagueId': localStageDraft.leagueId,
-                                  },
-                                ),
-                                onDiscard: _discardStageDraft,
-                              ),
-                              const SizedBox(height: 20),
-                            ],
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _KpiCard(
-                                    icon: Icons.emoji_events_outlined,
-                                    value: '$activeCount',
-                                    label: 'Eventos ativos',
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: _KpiCard(
-                                    icon: Icons.person_add_alt_1_outlined,
-                                    value: '$totalEnrolled',
-                                    label: 'Inscritos no total',
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: _KpiCard(
-                                    icon: Icons.account_balance_wallet_outlined,
-                                    value: _formatRevenue(totalRevenue),
-                                    label: 'Arrecadado',
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 24),
-                            _FilterTabs(
-                              selected: _filter,
-                              onChanged: (value) =>
-                                  setState(() => _filter = value),
-                            ),
-                            const SizedBox(height: 20),
-                            if (filtered.isEmpty)
-                              Container(
-                                padding: const EdgeInsets.all(24),
-                                decoration: BoxDecoration(
-                                  color: context.themeColors.surfaceCard,
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: context.themeColors.onSurfaceMuted
-                                        .withValues(alpha: 0.12),
-                                  ),
-                                ),
-                                child: Text(
-                                  _filter == _OrganizerEventFilter.leagues
-                                      ? 'Nenhuma liga ainda. Crie um circuito para começar.'
-                                      : 'Nenhum evento ainda. Toque em criar evento para começar.',
-                                  textAlign: TextAlign.center,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: context.themeColors.onSurfaceMuted,
-                                    height: 1.45,
-                                  ),
-                                ),
-                              )
-                            else
-                              _OrganizerEventGrid(
-                                cards: [
-                                for (final event in filtered)
-                                _OrganizerEventCard(
-                                  data: event,
-                                  revenueLabel: _formatRevenue(
-                                    _tournamentCollectedCents(event),
-                                  ),
-                                  onAddStage:
-                                      event['_kind'] == 'league' &&
-                                          (event['listingStatus'] as String?) ==
-                                              'open'
-                                      ? () {
-                                          final id = (event['id'] as String?)
-                                              ?.trim();
-                                          if (id == null || id.isEmpty) return;
-                                          startLeagueStageWizard(
-                                            context,
-                                            ref,
-                                            id,
-                                          );
-                                        }
-                                      : null,
-                                  onOpen: () {
-                                    final id = (event['id'] as String?)?.trim();
-                                    if (id == null || id.isEmpty) return;
-                                    final isLeagueDoc =
-                                        event['_kind'] == 'league';
-                                    if (_isFirestoreDraft(event)) {
-                                      if (isLeagueDoc) {
-                                        _continueLeagueFirestoreDraft(id);
-                                      } else {
-                                        _continueFirestoreDraft(id);
-                                      }
-                                      return;
-                                    }
-                                    if (isLeagueDoc) {
-                                      context.pushNamed(
-                                        AppRouteNames.leagueDetail,
-                                        pathParameters: {'leagueId': id},
-                                      );
-                                      return;
-                                    }
-                                    context.pushNamed(
-                                      AppRouteNames.organizerTournamentDetail,
-                                      pathParameters: {'tournamentId': id},
-                                    );
-                                  },
-                                  onDiscardDraft: _isFirestoreDraft(event)
-                                      ? () {
-                                          final id = (event['id'] as String?)
-                                              ?.trim();
-                                          if (id == null || id.isEmpty) return;
-                                          _confirmDiscardFirestoreEvent(
-                                            kind:
-                                                (event['_kind'] as String?) ??
-                                                'tournament',
-                                            eventId: id,
-                                          );
-                                        }
-                                      : null,
-                                  onOpenDetail: () {
-                                    final id = (event['id'] as String?)?.trim();
-                                    if (id == null || id.isEmpty) return;
-                                    if (event['_kind'] == 'league') {
-                                      showOrganizerLeagueActionsSheet(
-                                        context,
-                                        leagueId: id,
-                                        league: event,
-                                      );
-                                      return;
-                                    }
-                                    context.pushNamed(
-                                      AppRouteNames.organizerTournamentDetail,
-                                      pathParameters: {'tournamentId': id},
-                                    );
-                                  },
-                                ),
-                                ],
-                              ),
-                            const MyStaffTournamentsSection(
-                              horizontalPadding: 0,
-                            ),
-                          ],
-                        )),
-                      ),
-                    ],
+                  // Tablet (com a barra lateral): painel com busca, cards em
+                  // duas colunas e, deitado, "Torneios que eu opero" ao lado.
+                  // No celular segue a coluna única.
+                  return LayoutBuilder(
+                    builder: (context, constraints) {
+                      final mode = OrganizerHomeLayoutMode.resolve(
+                        width: constraints.maxWidth,
+                        hasRail: NexaNavRailScope.hasRailOf(context),
+                      );
+                      if (mode == OrganizerHomeLayoutMode.compact) {
+                        return _buildCompact(allEvents, tournaments, banners);
+                      }
+                      return _buildTablet(
+                          mode, allEvents, tournaments, banners);
+                    },
                   );
                 },
               ),
@@ -628,6 +480,170 @@ class _OrganizerHomePageState extends ConsumerState<OrganizerHomePage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildTablet(
+    OrganizerHomeLayoutMode mode,
+    List<Map<String, dynamic>> allEvents,
+    List<Map<String, dynamic>> tournaments,
+    List<Widget> banners,
+  ) {
+    final query = _searchController.text;
+    final filtered = filterOrganizerEvents(allEvents, _filter, query: query);
+    return OrganizerHomeTabletLayout(
+      sideColumn: mode == OrganizerHomeLayoutMode.tabletLandscape,
+      banners: banners,
+      activeCount: _activeCount(allEvents),
+      closedCount: countClosedOrganizerEvents(allEvents),
+      totalEnrolled: _totalEnrolled(tournaments),
+      revenueLabel: _formatRevenue(_totalCollectedCents(tournaments)),
+      filter: _filter,
+      onFilterChanged: (value) => setState(() => _filter = value),
+      searchController: _searchController,
+      onSearchChanged: (_) => setState(() {}),
+      cards: _eventCards(filtered, mode),
+      emptyMessage: _emptyEventsMessage(searching: query.trim().isNotEmpty),
+      onOpenPublicProfile: _openPublicProfile,
+      onOpenSettings: _openSettings,
+    );
+  }
+
+  Widget _buildCompact(
+    List<Map<String, dynamic>> allEvents,
+    List<Map<String, dynamic>> tournaments,
+    List<Widget> banners,
+  ) {
+    final theme = Theme.of(context);
+    // Folga inferior da lista = barra flutuante + inset da home indicator, para
+    // o último card não ficar cortado atrás da bottom nav (que sobrepõe o
+    // conteúdo via extendBody).
+    final bottomNavClearance = nexaBottomNavBarHeight(context) +
+        MediaQuery.viewPaddingOf(context).bottom +
+        8;
+    final filtered = filterOrganizerEvents(allEvents, _filter);
+
+    return NexaReadableInset(
+      builder: (context, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(
+          20 + inset,
+          12,
+          20 + inset,
+          bottomNavClearance,
+        ),
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'MODO ORGANIZADOR',
+                      style: AppTypography.mono(
+                        color: AppColors.brand,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.8,
+                        fontSize: 11,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Seus eventos',
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Material(
+                color: context.themeColors.surfaceRaised,
+                borderRadius: BorderRadius.circular(12),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: _openSettings,
+                  child: const SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Icon(Icons.settings_outlined, size: 22),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          // if (canSwitch) ...[
+          //   const SizedBox(height: 20),
+          //   _RoleSwitchBanner(
+          //     onTap: () => navigateToRoleSelection(context, ref),
+          //   ),
+          // ],
+          const SizedBox(height: 20),
+          _PublicProfileShortcut(onTap: _openPublicProfile),
+          const SizedBox(height: 24),
+          for (final banner in banners) ...[banner, const SizedBox(height: 20)],
+          Row(
+            children: [
+              Expanded(
+                child: _KpiCard(
+                  icon: Icons.emoji_events_outlined,
+                  value: '${_activeCount(allEvents)}',
+                  label: 'Eventos ativos',
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _KpiCard(
+                  icon: Icons.person_add_alt_1_outlined,
+                  value: '${_totalEnrolled(tournaments)}',
+                  label: 'Inscritos no total',
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _KpiCard(
+                  icon: Icons.account_balance_wallet_outlined,
+                  value: _formatRevenue(_totalCollectedCents(tournaments)),
+                  label: 'Arrecadado',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          _FilterTabs(
+            selected: _filter,
+            onChanged: (value) => setState(() => _filter = value),
+          ),
+          const SizedBox(height: 20),
+          if (filtered.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: context.themeColors.surfaceCard,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: context.themeColors.onSurfaceMuted
+                      .withValues(alpha: 0.12),
+                ),
+              ),
+              child: Text(
+                _emptyEventsMessage(searching: false),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: context.themeColors.onSurfaceMuted,
+                  height: 1.45,
+                ),
+              ),
+            )
+          else
+            _OrganizerEventGrid(
+              cards: _eventCards(filtered, OrganizerHomeLayoutMode.compact),
+            ),
+          const MyStaffTournamentsSection(horizontalPadding: 0),
+        ],
       ),
     );
   }
@@ -678,15 +694,15 @@ class _RoleSwitchBanner extends StatelessWidget {
                     Text(
                       'Trocar papel',
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
+                            fontWeight: FontWeight.w800,
+                          ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       'Entrar como atleta ou gestor de arena',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: context.themeColors.onSurfaceMuted,
-                      ),
+                            color: context.themeColors.onSurfaceMuted,
+                          ),
                     ),
                   ],
                 ),
@@ -872,18 +888,18 @@ class _KpiCard extends StatelessWidget {
           Text(
             value,
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.3,
-            ),
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
+                ),
           ),
           const SizedBox(height: 2),
           Text(
             label,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: context.themeColors.onSurfaceMuted,
-              fontWeight: FontWeight.w600,
-              height: 1.2,
-            ),
+                  color: context.themeColors.onSurfaceMuted,
+                  fontWeight: FontWeight.w600,
+                  height: 1.2,
+                ),
           ),
         ],
       ),
@@ -894,8 +910,8 @@ class _KpiCard extends StatelessWidget {
 class _FilterTabs extends StatelessWidget {
   const _FilterTabs({required this.selected, required this.onChanged});
 
-  final _OrganizerEventFilter selected;
-  final ValueChanged<_OrganizerEventFilter> onChanged;
+  final OrganizerEventFilter selected;
+  final ValueChanged<OrganizerEventFilter> onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -909,18 +925,18 @@ class _FilterTabs extends StatelessWidget {
         children: [
           _FilterTab(
             label: 'Tudo',
-            selected: selected == _OrganizerEventFilter.all,
-            onTap: () => onChanged(_OrganizerEventFilter.all),
+            selected: selected == OrganizerEventFilter.all,
+            onTap: () => onChanged(OrganizerEventFilter.all),
           ),
           _FilterTab(
             label: 'Ligas',
-            selected: selected == _OrganizerEventFilter.leagues,
-            onTap: () => onChanged(_OrganizerEventFilter.leagues),
+            selected: selected == OrganizerEventFilter.leagues,
+            onTap: () => onChanged(OrganizerEventFilter.leagues),
           ),
           _FilterTab(
             label: 'Torneios',
-            selected: selected == _OrganizerEventFilter.tournaments,
-            onTap: () => onChanged(_OrganizerEventFilter.tournaments),
+            selected: selected == OrganizerEventFilter.tournaments,
+            onTap: () => onChanged(OrganizerEventFilter.tournaments),
           ),
         ],
       ),
@@ -954,11 +970,11 @@ class _FilterTab extends StatelessWidget {
               label,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: selected
-                    ? AppColors.black
-                    : context.themeColors.onSurfaceMuted,
-              ),
+                    fontWeight: FontWeight.w800,
+                    color: selected
+                        ? AppColors.black
+                        : context.themeColors.onSurfaceMuted,
+                  ),
             ),
           ),
         ),
@@ -1040,29 +1056,25 @@ class _OrganizerEventCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final name = (data['name'] as String?) ?? 'Evento';
-    final locationName =
-        (data['locationName'] as String?) ??
+    final locationName = (data['locationName'] as String?) ??
         (data['location'] as String?) ??
         '';
-    final status = _eventListingStatus(data);
-    final isDraft = _isFirestoreDraft(data);
+    final status = organizerEventListingStatus(data);
+    final isDraft = isOrganizerEventDraft(data);
     final enrolled = (data['enrolledCount'] as num?)?.toInt() ?? 0;
     final capacity = _capacity(data);
     final isLeagueDoc = data['_kind'] == 'league';
     final isLeague = isLeagueDoc || data['leagueId'] != null;
-    final dateLabel =
-        (data['dateLabel'] as String?) ??
+    final dateLabel = (data['dateLabel'] as String?) ??
         (data['seasonLabel'] as String?) ??
         '';
     final plannedStages = isLeagueDoc
         ? ((data['plannedStagesCount'] as num?)?.toInt() ??
-              ((data['stages'] is List)
-                  ? (data['stages'] as List).length
-                  : null))
+            ((data['stages'] is List) ? (data['stages'] as List).length : null))
         : (data['leagueStageOrder'] as num?)?.toInt();
-    final imageUrl = _imageUrl(data);
+    final imageUrl = organizerEventImageUrl(data);
     final isLive =
-        status == 'open' && _isEventSoon(data['startAt'], data['endAt']);
+        status == 'open' && organizerEventIsSoon(data, now: DateTime.now());
     final fillRatio = capacity > 0 ? enrolled / capacity : 0.0;
 
     return Container(
@@ -1082,7 +1094,7 @@ class _OrganizerEventCard extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                _EventCoverImage(imageUrl: imageUrl, isLeague: isLeague),
+                OrganizerEventCover(imageUrl: imageUrl, isLeague: isLeague),
                 Positioned(
                   left: 0,
                   right: 0,
@@ -1104,12 +1116,17 @@ class _OrganizerEventCard extends StatelessWidget {
                 Positioned(
                   top: 12,
                   left: 12,
-                  child: _HeroBadge(label: isLeague ? 'LIGA' : 'TORNEIO'),
+                  child: OrganizerEventHeroBadge(
+                    label: isLeague ? 'LIGA' : 'TORNEIO',
+                  ),
                 ),
                 Positioned(
                   top: 12,
                   right: 12,
-                  child: _statusBadge(isLive: isLive, status: status),
+                  child: OrganizerEventStatusBadge(
+                    isLive: isLive,
+                    status: status,
+                  ),
                 ),
               ],
             ),
@@ -1128,9 +1145,8 @@ class _OrganizerEventCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  _subtitle(
+                  organizerEventSubtitle(
                     isLeague: isLeague,
-                    isLeagueDoc: isLeagueDoc,
                     locationName: isLeagueDoc
                         ? ((data['city'] as String?) ?? '')
                         : locationName,
@@ -1272,14 +1288,6 @@ class _OrganizerEventCard extends StatelessWidget {
     );
   }
 
-  String? _imageUrl(Map<String, dynamic> data) {
-    final cover = (data['coverUrl'] as String?)?.trim();
-    if (cover != null && cover.isNotEmpty) return cover;
-    final image = (data['imageUrl'] as String?)?.trim();
-    if (image != null && image.isNotEmpty) return image;
-    return null;
-  }
-
   int _capacity(Map<String, dynamic> data) {
     final capacity = (data['capacity'] as num?)?.toInt();
     if (capacity != null && capacity > 0) return capacity;
@@ -1288,192 +1296,13 @@ class _OrganizerEventCard extends StatelessWidget {
     if (categories is List && categories.isNotEmpty) {
       return categories.fold<int>(0, (sum, item) {
         if (item is! Map) return sum;
-        final spots =
-            (item['maxTeams'] as num?)?.toInt() ??
+        final spots = (item['maxTeams'] as num?)?.toInt() ??
             (item['spotsTotal'] as num?)?.toInt() ??
             0;
         return sum + spots;
       });
     }
     return 0;
-  }
-
-  String _subtitle({
-    required bool isLeague,
-    required bool isLeagueDoc,
-    required String locationName,
-    required String dateLabel,
-    int? stageOrder,
-  }) {
-    final typeLabel = isLeagueDoc || isLeague ? 'Liga' : 'Torneio';
-    final stageLabel = stageOrder != null && stageOrder > 0
-        ? '$stageOrder etapa${stageOrder == 1 ? '' : 's'}'
-        : '1 etapa';
-    final parts = <String>[
-      typeLabel,
-      stageLabel,
-      if (locationName.isNotEmpty) locationName,
-      if (dateLabel.isNotEmpty) dateLabel,
-    ];
-    return parts.join(' · ');
-  }
-
-  Widget _statusBadge({required bool isLive, required String status}) {
-    if (isLive) return const _LiveBadge(label: 'Inscrições abertas');
-    if (status == 'draft' || status == 'rascunho')
-      return const _HeroBadge(label: 'Rascunho', muted: true);
-    if (status == 'open') return const _LiveBadge(label: 'Publicado');
-    if (status == 'closed') {
-      return const _HeroBadge(label: 'Encerrada', muted: true);
-    }
-    if (status == 'cancelled') {
-      return const _HeroBadge(label: 'Cancelada', muted: true);
-    }
-    return const SizedBox.shrink();
-  }
-
-  bool _isEventSoon(dynamic startAt, dynamic endAt) {
-    final start = _toDate(startAt);
-    if (start == null) return false;
-    final now = DateTime.now();
-    final end = _toDate(endAt) ?? start;
-    return !end.isBefore(now) && start.difference(now).inDays <= 14;
-  }
-
-  DateTime? _toDate(dynamic value) {
-    if (value is Timestamp) return value.toDate();
-    if (value is DateTime) return value;
-    return null;
-  }
-}
-
-class _EventCoverImage extends StatelessWidget {
-  const _EventCoverImage({required this.imageUrl, required this.isLeague});
-
-  final String? imageUrl;
-  final bool isLeague;
-
-  @override
-  Widget build(BuildContext context) {
-    if (imageUrl != null) {
-      return CachedNetworkImage(
-        imageUrl: imageUrl!,
-        fit: BoxFit.cover,
-        fadeInDuration: const Duration(milliseconds: 220),
-        placeholder: (_, __) => _EventCoverPlaceholder(isLeague: isLeague),
-        errorWidget: (_, __, ___) => _EventCoverPlaceholder(isLeague: isLeague),
-      );
-    }
-    return _EventCoverPlaceholder(isLeague: isLeague);
-  }
-}
-
-class _EventCoverPlaceholder extends StatelessWidget {
-  const _EventCoverPlaceholder({required this.isLeague});
-
-  final bool isLeague;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: isLeague
-              ? [
-                  const Color(0xFF9333EA).withValues(alpha: 0.35),
-                  context.themeColors.surfaceCard,
-                ]
-              : [
-                  AppColors.brand.withValues(alpha: 0.28),
-                  context.themeColors.surfaceRaised,
-                ],
-        ),
-      ),
-      child: Center(
-        child: Icon(
-          Icons.sports_volleyball_rounded,
-          size: 44,
-          color: context.themeColors.onSurfaceMuted.withValues(alpha: 0.35),
-        ),
-      ),
-    );
-  }
-}
-
-class _HeroBadge extends StatelessWidget {
-  const _HeroBadge({required this.label, this.muted = false});
-
-  final String label;
-  final bool muted;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: muted
-            ? AppColors.black.withValues(alpha: 0.55)
-            : AppColors.black.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: muted
-              ? context.themeColors.onSurfaceMuted.withValues(alpha: 0.35)
-              : context.themeColors.onSurface.withValues(alpha: 0.12),
-        ),
-      ),
-      child: Text(
-        label,
-        style: AppTypography.mono(
-          fontSize: 10,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.6,
-          color: muted
-              ? context.themeColors.onSurfaceMuted
-              : context.themeColors.onSurface,
-        ),
-      ),
-    );
-  }
-}
-
-class _LiveBadge extends StatelessWidget {
-  const _LiveBadge({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: AppColors.black.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: AppColors.live.withValues(alpha: 0.45)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: const BoxDecoration(
-              color: AppColors.live,
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: AppColors.live,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 
@@ -1492,16 +1321,16 @@ class _Metric extends StatelessWidget {
         Text(
           label,
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w800,
-            color: valueColor,
-          ),
+                fontWeight: FontWeight.w800,
+                color: valueColor,
+              ),
         ),
         Text(
           caption,
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: context.themeColors.onSurfaceMuted,
-            fontWeight: FontWeight.w600,
-          ),
+                color: context.themeColors.onSurfaceMuted,
+                fontWeight: FontWeight.w600,
+              ),
         ),
       ],
     );

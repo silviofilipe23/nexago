@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/errors/friendly_error_message.dart';
 import '../../../core/formatting/app_currency_format.dart';
 import '../../../core/layout/nexa_app_bar.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/profiles/app_user_profile.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
@@ -530,81 +531,84 @@ class _SchedulePlanSignupPageState
         onRetry: () => ref.invalidate(schedulePlanAvailabilityProvider(_key)),
         errorMessage: 'Não foi possível carregar os horários. Tente novamente.',
         skeleton: const _SignupSkeleton(),
-        data: (a) => ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-          children: [
-            if (pending != null) _pendingBanner(pending),
-            if (_mode == _Mode.offer)
-              ..._offerSection(a, offer)
-            else if (_flexibleSignup(a))
-              ..._flexSection(a)
-            else
-              ..._slotSection(a),
-            if (a.arenaDefinesCourt && !_flexibleSignup(a)) ...[
-              const SizedBox(height: 12),
-              _definesCourtNote(),
-            ],
-            if (_mode != _Mode.change) ...[
-              const SizedBox(height: 18),
-              const ScheduleKicker('Ciclo'),
-              const SizedBox(height: 8),
-              _cycleChips(a.plan),
-              ..._cycleNote(a.plan),
-              if (a.plan.dueDayOptions.isNotEmpty) ...[
+        data: (a) => NexaReadableInset(
+          builder: (_, inset) => ListView(
+            padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+            children: [
+              if (pending != null) _pendingBanner(pending),
+              if (_mode == _Mode.offer)
+                ..._offerSection(a, offer)
+              else if (_flexibleSignup(a))
+                ..._flexSection(a)
+              else
+                ..._slotSection(a),
+              if (a.arenaDefinesCourt && !_flexibleSignup(a)) ...[
+                const SizedBox(height: 12),
+                _definesCourtNote(),
+              ],
+              if (_mode != _Mode.change) ...[
                 const SizedBox(height: 18),
-                const ScheduleKicker('Vencimento'),
+                const ScheduleKicker('Ciclo'),
                 const SizedBox(height: 8),
-                _dueDayChips(a.plan),
+                _cycleChips(a.plan),
+                ..._cycleNote(a.plan),
+                if (a.plan.dueDayOptions.isNotEmpty) ...[
+                  const SizedBox(height: 18),
+                  const ScheduleKicker('Vencimento'),
+                  const SizedBox(height: 8),
+                  _dueDayChips(a.plan),
+                  const SizedBox(height: 8),
+                  Text(
+                    'As mensalidades vencem todo dia ${_dueDayOf(a.plan)}. '
+                    'A 1ª, proporcional, vence no 1º jogo.',
+                    key: const Key('schedule-due-day-note'),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: context.themeColors.onSurfaceMuted,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                const ScheduleKicker('Pagamento'),
+                const SizedBox(height: 8),
+                _methodChips(a.plan, onlineBilling: a.onlineBilling),
                 const SizedBox(height: 8),
                 Text(
-                  'As mensalidades vencem todo dia ${_dueDayOf(a.plan)}. '
-                  'A 1ª, proporcional, vence no 1º jogo.',
-                  key: const Key('schedule-due-day-note'),
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: context.themeColors.onSurfaceMuted,
+                  scheduleMethodNote(
+                    _methodOf(a.plan),
+                    onlineBilling: a.onlineBilling,
+                    autopay: _autopayOffered(a) && _autopayOptIn,
                   ),
+                  key: const Key('schedule-method-note'),
+                  style:
+                      TextStyle(fontSize: 11.5, color: colors.onSurfaceMuted),
                 ),
-              ],
-              const SizedBox(height: 18),
-              const ScheduleKicker('Pagamento'),
-              const SizedBox(height: 8),
-              _methodChips(a.plan, onlineBilling: a.onlineBilling),
-              const SizedBox(height: 8),
-              Text(
-                scheduleMethodNote(
-                  _methodOf(a.plan),
-                  onlineBilling: a.onlineBilling,
-                  autopay: _autopayOffered(a) && _autopayOptIn,
-                ),
-                key: const Key('schedule-method-note'),
-                style: TextStyle(fontSize: 11.5, color: colors.onSurfaceMuted),
-              ),
-              if (_autopayOffered(a)) ...[
-                const SizedBox(height: 4),
-                CheckboxListTile(
-                  key: const Key('schedule-autopay-optin'),
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  dense: true,
-                  value: _autopayOptIn,
-                  onChanged: _saving
-                      ? null
-                      : (v) => setState(() => _autopayOptIn = v ?? false),
-                  title: Text(
-                    scheduleCyclePrepaidMonths(_cycleOption(a.plan).cycle) > 1
-                        ? 'Debitar a renovação anual neste cartão'
-                        : 'Debitar todo mês neste cartão',
-                    style: TextStyle(fontSize: 13, color: colors.onSurface),
+                if (_autopayOffered(a)) ...[
+                  const SizedBox(height: 4),
+                  CheckboxListTile(
+                    key: const Key('schedule-autopay-optin'),
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    dense: true,
+                    value: _autopayOptIn,
+                    onChanged: _saving
+                        ? null
+                        : (v) => setState(() => _autopayOptIn = v ?? false),
+                    title: Text(
+                      scheduleCyclePrepaidMonths(_cycleOption(a.plan).cycle) > 1
+                          ? 'Debitar a renovação anual neste cartão'
+                          : 'Debitar todo mês neste cartão',
+                      style: TextStyle(fontSize: 13, color: colors.onSurface),
+                    ),
                   ),
-                ),
-              ],
-              if (a.plan.rules.splitEnabled) ...[
-                const SizedBox(height: 16),
-                _splitCard(a.plan),
+                ],
+                if (a.plan.rules.splitEnabled) ...[
+                  const SizedBox(height: 16),
+                  _splitCard(a.plan),
+                ],
               ],
             ],
-          ],
+          ),
         ),
       ),
     );

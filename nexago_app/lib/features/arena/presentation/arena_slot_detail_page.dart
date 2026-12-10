@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -75,41 +76,45 @@ class ArenaSlotDetailPage extends ConsumerWidget {
               onBack: () => context.pop(),
             ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-                children: [
-                  _SlotHeroCard(slot: slot),
-                  if (liveAsync.hasError) ...[
-                    const SizedBox(height: 12),
-                    const ArenaErrorState(
-                      message: 'Não foi possível sincronizar este horário agora.',
-                    ),
-                  ],
-                  const SizedBox(height: 28),
-                  FadeSlideIn(
-                    child: _QuickActionsGrid(
-                      slot: slot,
-                      courtName: args.courtName,
-                    ),
-                  ),
-                  if (history != null && history.hasEnoughData) ...[
+              child: NexaReadableInset(
+                builder: (_, inset) => ListView(
+                  padding: EdgeInsets.fromLTRB(20 + inset, 16, 20 + inset, 32),
+                  children: [
+                    _SlotHeroCard(slot: slot),
+                    if (liveAsync.hasError) ...[
+                      const SizedBox(height: 12),
+                      const ArenaErrorState(
+                        message:
+                            'Não foi possível sincronizar este horário agora.',
+                      ),
+                    ],
                     const SizedBox(height: 28),
                     FadeSlideIn(
-                      child: _WeekdayHistoryCard(
-                        history: history,
-                        weekdayLabel: DateFormat('EEEE', 'pt_BR').format(slot.date),
+                      child: _QuickActionsGrid(
+                        slot: slot,
+                        courtName: args.courtName,
                       ),
                     ),
+                    if (history != null && history.hasEnoughData) ...[
+                      const SizedBox(height: 28),
+                      FadeSlideIn(
+                        child: _WeekdayHistoryCard(
+                          history: history,
+                          weekdayLabel:
+                              DateFormat('EEEE', 'pt_BR').format(slot.date),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 28),
+                    FadeSlideIn(
+                      child: slot.isBooked
+                          ? _BookedDetails(slot: slot)
+                          : slot.isBlocked
+                              ? _BlockedDetails(slot: slot)
+                              : const SizedBox.shrink(),
+                    ),
                   ],
-                  const SizedBox(height: 28),
-                  FadeSlideIn(
-                    child: slot.isBooked
-                        ? _BookedDetails(slot: slot)
-                        : slot.isBlocked
-                            ? _BlockedDetails(slot: slot)
-                            : const SizedBox.shrink(),
-                  ),
-                ],
+                ),
               ),
             ),
           ],
@@ -425,6 +430,15 @@ class _TimePart extends StatelessWidget {
   }
 }
 
+/// Largura a partir da qual as 4 ações cabem numa linha só (tablet): cada
+/// card fica com 130 a 160 de largura, perto do que tem num celular de 320.
+const double _actionsInOneRowMinWidth = 560;
+
+/// Proporção dos cards em 4 colunas: mais altos que no celular (1.55) porque
+/// o card é mais estreito e o subtítulo quebra linha; mantém a altura de
+/// ~110 que o card tem num celular de 390.
+const double _actionsInOneRowAspectRatio = 1.2;
+
 class _QuickActionsGrid extends ConsumerWidget {
   const _QuickActionsGrid({
     required this.slot,
@@ -452,75 +466,80 @@ class _QuickActionsGrid extends ConsumerWidget {
           ),
         ),
         SizedBox(height: 12),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: 1.55,
-          children: [
-            if (canWrite) ...[
-              _ActionCard(
-                icon: Icons.person_add_outlined,
-                title: 'Criar reserva',
-                subtitle: 'walk-in ou nome',
-                enabled: slot.isAvailable,
-                onTap: () async {
-                  final ok = await ArenaManualBookingPage.open(
-                    context,
-                    slot: slot,
-                    courtName: courtName,
-                  );
-                  if (ok && context.mounted) {
-                    showAppSnackBar(context, 'Reserva criada.');
-                    context.pop();
-                  }
-                },
-              ),
-              _ActionCard(
-                icon: Icons.block_outlined,
-                title: 'Bloquear',
-                subtitle: 'manutenção, evento',
-                enabled: slot.isAvailable,
-                onTap: () async {
-                  final ok = await ArenaScheduleBlockSheet.show(
-                    context,
-                    slot: slot,
-                    courtName: courtName,
-                  );
-                  if (ok && context.mounted) {
-                    showAppSnackBar(context, 'Horário bloqueado.');
-                    context.pop();
-                  }
-                },
-              ),
-              _ActionCard(
-                icon: Icons.local_offer_outlined,
-                title: 'Ajustar preço',
-                subtitle: 'promo flash',
-                onTap: () =>
-                    showAppSnackBar(context, 'Ajustar preço em breve.'),
-              ),
-              _ActionCard(
-                icon: Icons.repeat_rounded,
-                title: 'Horário fixo',
-                subtitle:
-                    'todo ${DateFormat('EEEE', 'pt_BR').format(slot.date)}',
-                enabled: slot.isAvailable,
-                onTap: () => context.pushNamed(
-                  AppRouteNames.arenaRecurringNew,
-                  extra: ArenaRecurringFormArgs(
-                    courtId: slot.courtId,
-                    weekday: slot.date.weekday,
-                    startTime: slot.startTime,
-                    endTime: slot.endTime,
-                    priceReais: slot.priceReais,
+        LayoutBuilder(
+          builder: (_, constraints) => GridView.count(
+            crossAxisCount:
+                constraints.maxWidth >= _actionsInOneRowMinWidth ? 4 : 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: constraints.maxWidth >= _actionsInOneRowMinWidth
+                ? _actionsInOneRowAspectRatio
+                : 1.55,
+            children: [
+              if (canWrite) ...[
+                _ActionCard(
+                  icon: Icons.person_add_outlined,
+                  title: 'Criar reserva',
+                  subtitle: 'walk-in ou nome',
+                  enabled: slot.isAvailable,
+                  onTap: () async {
+                    final ok = await ArenaManualBookingPage.open(
+                      context,
+                      slot: slot,
+                      courtName: courtName,
+                    );
+                    if (ok && context.mounted) {
+                      showAppSnackBar(context, 'Reserva criada.');
+                      context.pop();
+                    }
+                  },
+                ),
+                _ActionCard(
+                  icon: Icons.block_outlined,
+                  title: 'Bloquear',
+                  subtitle: 'manutenção, evento',
+                  enabled: slot.isAvailable,
+                  onTap: () async {
+                    final ok = await ArenaScheduleBlockSheet.show(
+                      context,
+                      slot: slot,
+                      courtName: courtName,
+                    );
+                    if (ok && context.mounted) {
+                      showAppSnackBar(context, 'Horário bloqueado.');
+                      context.pop();
+                    }
+                  },
+                ),
+                _ActionCard(
+                  icon: Icons.local_offer_outlined,
+                  title: 'Ajustar preço',
+                  subtitle: 'promo flash',
+                  onTap: () =>
+                      showAppSnackBar(context, 'Ajustar preço em breve.'),
+                ),
+                _ActionCard(
+                  icon: Icons.repeat_rounded,
+                  title: 'Horário fixo',
+                  subtitle:
+                      'todo ${DateFormat('EEEE', 'pt_BR').format(slot.date)}',
+                  enabled: slot.isAvailable,
+                  onTap: () => context.pushNamed(
+                    AppRouteNames.arenaRecurringNew,
+                    extra: ArenaRecurringFormArgs(
+                      courtId: slot.courtId,
+                      weekday: slot.date.weekday,
+                      startTime: slot.startTime,
+                      endTime: slot.endTime,
+                      priceReais: slot.priceReais,
+                    ),
                   ),
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       ],
     );

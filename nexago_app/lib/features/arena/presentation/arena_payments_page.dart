@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/formatting/app_currency_format.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../../core/ui/app_snackbar.dart';
@@ -280,87 +281,95 @@ class _ArenaPaymentsPageState extends ConsumerState<ArenaPaymentsPage> {
                         parent: BouncingScrollPhysics(),
                       ),
                       slivers: [
-                        SliverToBoxAdapter(
-                          child: ArenaFinancialHeader(
-                            onBack: () => context.pop(),
-                            onReport: () => showAppSnackBar(
-                              context,
-                              'Extrato completo em breve.',
-                            ),
-                          ),
-                        ),
-                        SliverPadding(
-                          padding: EdgeInsets.fromLTRB(
-                            ArenaDashboardTokens.horizontalPadding,
-                            0,
-                            ArenaDashboardTokens.horizontalPadding,
-                            _scrollBottomPadding(context),
-                          ),
-                          sliver: SliverToBoxAdapter(
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                minHeight:
-                                    minContentHeight.clamp(0, double.infinity),
+                        SliverNexaContentWidth(
+                          sliver: SliverMainAxisGroup(
+                            slivers: [
+                              SliverToBoxAdapter(
+                                child: ArenaFinancialHeader(
+                                  onBack: () => context.pop(),
+                                  onReport: () => showAppSnackBar(
+                                    context,
+                                    'Extrato completo em breve.',
+                                  ),
+                                ),
                               ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  walletAsync.when(
-                                    loading: () => const SizedBox(
-                                      height: 140,
-                                      child: Center(
-                                        child: CircularProgressIndicator(
-                                          color: AppColors.brand,
-                                        ),
-                                      ),
+                              SliverPadding(
+                                padding: EdgeInsets.fromLTRB(
+                                  ArenaDashboardTokens.horizontalPadding,
+                                  0,
+                                  ArenaDashboardTokens.horizontalPadding,
+                                  _scrollBottomPadding(context),
+                                ),
+                                sliver: SliverToBoxAdapter(
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      minHeight: minContentHeight.clamp(
+                                          0, double.infinity),
                                     ),
-                                    error: (e, _) =>
-                                        AppInlineErrorView(error: e),
-                                    data: (wallet) => ArenaFinancialBalanceCard(
-                                      wallet: wallet,
-                                      period: _period,
-                                      stats: stats,
-                                      onPeriodChanged: (p) =>
-                                          setState(() => _period = p),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        walletAsync.when(
+                                          loading: () => const SizedBox(
+                                            height: 140,
+                                            child: Center(
+                                              child: CircularProgressIndicator(
+                                                color: AppColors.brand,
+                                              ),
+                                            ),
+                                          ),
+                                          error: (e, _) =>
+                                              AppInlineErrorView(error: e),
+                                          data: (wallet) =>
+                                              ArenaFinancialBalanceCard(
+                                            wallet: wallet,
+                                            period: _period,
+                                            stats: stats,
+                                            onPeriodChanged: (p) =>
+                                                setState(() => _period = p),
+                                          ),
+                                        ),
+                                        if (isOwner) ...[
+                                          const SizedBox(height: 24),
+                                          ArenaFinancialWithdrawSection(
+                                            amountController: _amountController,
+                                            pixKey: _pixKey,
+                                            amountError: amountError,
+                                            canSubmit: canSubmit,
+                                            submitting: _submitting,
+                                            onWithdrawAll: () =>
+                                                _withdrawAll(availableReais),
+                                            onEditPix: _editPixKey,
+                                            onSubmit: () => _requestWithdrawal(
+                                              arenaId,
+                                              availableReais,
+                                            ),
+                                          ),
+                                        ],
+                                        const SizedBox(height: 28),
+                                        if (ledgerAsync.hasError ||
+                                            withdrawalsAsync.hasError)
+                                          Text(
+                                            'Erro ao carregar histórico.',
+                                            style: TextStyle(
+                                              color: context
+                                                  .themeColors.onSurfaceMuted,
+                                            ),
+                                          )
+                                        else
+                                          ArenaFinancialHistorySection(
+                                            movements: filteredMovements,
+                                            filter: _historyFilter,
+                                            onFilterChanged: (f) => setState(
+                                                () => _historyFilter = f),
+                                          ),
+                                      ],
                                     ),
                                   ),
-                                  if (isOwner) ...[
-                                    const SizedBox(height: 24),
-                                    ArenaFinancialWithdrawSection(
-                                      amountController: _amountController,
-                                      pixKey: _pixKey,
-                                      amountError: amountError,
-                                      canSubmit: canSubmit,
-                                      submitting: _submitting,
-                                      onWithdrawAll: () =>
-                                          _withdrawAll(availableReais),
-                                      onEditPix: _editPixKey,
-                                      onSubmit: () => _requestWithdrawal(
-                                        arenaId,
-                                        availableReais,
-                                      ),
-                                    ),
-                                  ],
-                                  const SizedBox(height: 28),
-                                  if (ledgerAsync.hasError ||
-                                      withdrawalsAsync.hasError)
-                                    Text(
-                                      'Erro ao carregar histórico.',
-                                      style: TextStyle(
-                                        color:
-                                            context.themeColors.onSurfaceMuted,
-                                      ),
-                                    )
-                                  else
-                                    ArenaFinancialHistorySection(
-                                      movements: filteredMovements,
-                                      filter: _historyFilter,
-                                      onFilterChanged: (f) =>
-                                          setState(() => _historyFilter = f),
-                                    ),
-                                ],
+                                ),
                               ),
-                            ),
+                            ],
                           ),
                         ),
                       ],

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -180,141 +181,144 @@ class _CenterCoachTrialReviewPageState
       final canSend = _attended != null &&
           (_attended == false || _level.isNotEmpty) &&
           !_busy;
-      body = ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          ProfessorLinksCard(
-            child: Row(
-              children: [
-                ArenaClassAvatar(
-                  initials: arenaClassInitials(trial.name),
-                  photoUrl: trial.photoUrl,
-                  size: 44,
-                  color: const Color(0xFF9AA0A6),
+      body = NexaReadableInset(
+        builder: (context, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+          children: [
+            ProfessorLinksCard(
+              child: Row(
+                children: [
+                  ArenaClassAvatar(
+                    initials: arenaClassInitials(trial.name),
+                    photoUrl: trial.photoUrl,
+                    size: 44,
+                    color: const Color(0xFF9AA0A6),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          trial.name,
+                          style: ProfessorLinksStyle.display(
+                            16,
+                            weight: FontWeight.w700,
+                            color: colors.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          profile.isEmpty ? 'Aula experimental' : profile,
+                          style: AppTypography.bodyS.copyWith(
+                            fontSize: 11.5,
+                            color: ProfessorLinksStyle.dim(colors),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_attended != null)
+                    ArenaClassTag(
+                      label: _attended! ? 'Veio' : 'Não veio',
+                      color: _attended! ? AppColors.win : AppColors.live,
+                    ),
+                ],
+              ),
+            ),
+            if (trial.evaluated) ...[
+              const SizedBox(height: 12),
+              const ProfessorLinksNote(
+                'Avaliação já enviada. Se enviar de novo, a recepção recebe a '
+                'versão nova.',
+                key: Key('center-trial-review-evaluated'),
+                tone: ProfessorLinksNoteTone.blue,
+              ),
+            ],
+            const SizedBox(height: 16),
+            const CenterKicker('Presença'),
+            const SizedBox(height: 8),
+            CenterSegmented<String>(
+              options: const [('yes', 'Veio'), ('no', 'Não veio')],
+              value: _attended == null ? '' : (_attended! ? 'yes' : 'no'),
+              onChanged: (v) => setState(() => _attended = v == 'yes'),
+            ),
+            if (_attended == null) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Toque em "Veio" ou "Não veio".',
+                style: AppTypography.bodyS.copyWith(
+                  fontSize: 11,
+                  color: ProfessorLinksStyle.dim(colors),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        trial.name,
-                        style: ProfessorLinksStyle.display(
-                          16,
-                          weight: FontWeight.w700,
-                          color: colors.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        profile.isEmpty ? 'Aula experimental' : profile,
-                        style: AppTypography.bodyS.copyWith(
-                          fontSize: 11.5,
-                          color: ProfessorLinksStyle.dim(colors),
-                        ),
-                      ),
-                    ],
+              ),
+            ],
+            if (_attended == true) ...[
+              const SizedBox(height: 16),
+              const CenterKicker('Nível que você observou'),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final e in kCenterLeadLevelLabels.entries)
+                    AvailabilityChoiceChip(
+                      key: Key('center-trial-review-level-${e.key}'),
+                      label: e.value,
+                      selected: _level == e.key,
+                      onTap: () => setState(() => _level = e.key),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const CenterKicker('Turma indicada'),
+              const SizedBox(height: 8),
+              if (suggested.isEmpty)
+                const ProfessorMutedText('Nenhuma turma ativa no centro.'),
+              for (final c in suggested) ...[
+                CenterRadioTile(
+                  key: Key('center-trial-review-class-${c.id}'),
+                  title: c.name,
+                  subtitle: [
+                    coachClassScheduleLabel(c),
+                    centerClassSpotsLabel(c) ?? '',
+                  ].where((s) => s.isNotEmpty).join(' · '),
+                  selected: _classId == c.id,
+                  onTap: () => setState(
+                    () => _classId = _classId == c.id ? '' : c.id,
                   ),
                 ),
-                if (_attended != null)
-                  ArenaClassTag(
-                    label: _attended! ? 'Veio' : 'Não veio',
-                    color: _attended! ? AppColors.win : AppColors.live,
-                  ),
+                const SizedBox(height: 8),
               ],
-            ),
-          ),
-          if (trial.evaluated) ...[
-            const SizedBox(height: 12),
-            const ProfessorLinksNote(
-              'Avaliação já enviada. Se enviar de novo, a recepção recebe a '
-              'versão nova.',
-              key: Key('center-trial-review-evaluated'),
-              tone: ProfessorLinksNoteTone.blue,
-            ),
-          ],
-          const SizedBox(height: 16),
-          const CenterKicker('Presença'),
-          const SizedBox(height: 8),
-          CenterSegmented<String>(
-            options: const [('yes', 'Veio'), ('no', 'Não veio')],
-            value: _attended == null ? '' : (_attended! ? 'yes' : 'no'),
-            onChanged: (v) => setState(() => _attended = v == 'yes'),
-          ),
-          if (_attended == null) ...[
-            const SizedBox(height: 6),
+            ],
+            const SizedBox(height: 16),
+            const CenterKicker('Observação para a recepção'),
+            const SizedBox(height: 8),
+            _NoteField(controller: _note),
+            const SizedBox(height: 10),
             Text(
-              'Toque em "Veio" ou "Não veio".',
+              '${trial.name.split(' ').first} não vê esta avaliação. Ela vai '
+              'para a recepção montar a proposta.',
               style: AppTypography.bodyS.copyWith(
-                fontSize: 11,
+                fontSize: 11.5,
+                height: 1.45,
                 color: ProfessorLinksStyle.dim(colors),
               ),
             ),
-          ],
-          if (_attended == true) ...[
             const SizedBox(height: 16),
-            const CenterKicker('Nível que você observou'),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final e in kCenterLeadLevelLabels.entries)
-                  AvailabilityChoiceChip(
-                    key: Key('center-trial-review-level-${e.key}'),
-                    label: e.value,
-                    selected: _level == e.key,
-                    onTap: () => setState(() => _level = e.key),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            const CenterKicker('Turma indicada'),
-            const SizedBox(height: 8),
-            if (suggested.isEmpty)
-              const ProfessorMutedText('Nenhuma turma ativa no centro.'),
-            for (final c in suggested) ...[
-              CenterRadioTile(
-                key: Key('center-trial-review-class-${c.id}'),
-                title: c.name,
-                subtitle: [
-                  coachClassScheduleLabel(c),
-                  centerClassSpotsLabel(c) ?? '',
-                ].where((s) => s.isNotEmpty).join(' · '),
-                selected: _classId == c.id,
-                onTap: () => setState(
-                  () => _classId = _classId == c.id ? '' : c.id,
-                ),
-              ),
-              const SizedBox(height: 8),
+            if (_error != null) ...[
+              ProfessorLinksNote(_error!, tone: ProfessorLinksNoteTone.red),
+              const SizedBox(height: 10),
             ],
-          ],
-          const SizedBox(height: 16),
-          const CenterKicker('Observação para a recepção'),
-          const SizedBox(height: 8),
-          _NoteField(controller: _note),
-          const SizedBox(height: 10),
-          Text(
-            '${trial.name.split(' ').first} não vê esta avaliação. Ela vai '
-            'para a recepção montar a proposta.',
-            style: AppTypography.bodyS.copyWith(
-              fontSize: 11.5,
-              height: 1.45,
-              color: ProfessorLinksStyle.dim(colors),
+            ProfessorLinksPrimaryButton(
+              key: const Key('center-trial-review-send'),
+              label:
+                  trial.evaluated ? 'Reenviar avaliação' : 'Enviar avaliação',
+              loading: _busy,
+              onPressed: canSend ? () => _send(trial) : null,
             ),
-          ),
-          const SizedBox(height: 16),
-          if (_error != null) ...[
-            ProfessorLinksNote(_error!, tone: ProfessorLinksNoteTone.red),
-            const SizedBox(height: 10),
           ],
-          ProfessorLinksPrimaryButton(
-            key: const Key('center-trial-review-send'),
-            label: trial.evaluated ? 'Reenviar avaliação' : 'Enviar avaliação',
-            loading: _busy,
-            onPressed: canSend ? () => _send(trial) : null,
-          ),
-        ],
+        ),
       );
     }
 

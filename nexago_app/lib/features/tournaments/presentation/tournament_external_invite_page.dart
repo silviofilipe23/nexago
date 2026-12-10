@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nexago_app/core/theme/app_colors.dart';
@@ -100,50 +101,57 @@ class _TournamentExternalInvitePageState
         ),
         title: const Text('Convite de dupla'),
       ),
-      body: inviteAsync.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(color: AppColors.brand),
-        ),
-        error: (_, __) => AppEmptyView(
-          icon: Icons.link_off_rounded,
-          title: 'Não foi possível abrir o convite',
-          subtitle: 'Verifique sua conexão e tente de novo.',
-          actionLabel: 'Voltar',
-          onAction: _exit,
-        ),
-        data: (invite) {
-          if (invite == null) {
-            return AppEmptyView(
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: inviteAsync.when(
+            loading: () => const Center(
+              child: CircularProgressIndicator(color: AppColors.brand),
+            ),
+            error: (_, __) => AppEmptyView(
               icon: Icons.link_off_rounded,
-              title: 'Convite não encontrado',
-              subtitle: 'O link pode ter sido digitado errado ou removido.',
+              title: 'Não foi possível abrir o convite',
+              subtitle: 'Verifique sua conexão e tente de novo.',
               actionLabel: 'Voltar',
               onAction: _exit,
-            );
-          }
-          if (invite.isCancelled) {
-            return FeedbackPage.info(
-              title: 'Convite cancelado',
-              description: 'Quem te chamou desfez este convite.',
-              primaryAction: FeedbackAction(label: 'Voltar', onPressed: _exit),
-            );
-          }
-          if (invite.isExpired) {
-            return FeedbackPage.alert(
-              title: 'Convite expirado',
-              description: 'Peça um link novo para quem te chamou.',
-              primaryAction: FeedbackAction(label: 'Voltar', onPressed: _exit),
-            );
-          }
-          return _InviteBody(
-            invite: invite,
-            claiming: _claiming,
-            onClaim: _claim,
-            tournament: ref
-                .watch(tournamentDetailProvider(invite.tournamentId))
-                .valueOrNull,
-          );
-        },
+            ),
+            data: (invite) {
+              if (invite == null) {
+                return AppEmptyView(
+                  icon: Icons.link_off_rounded,
+                  title: 'Convite não encontrado',
+                  subtitle: 'O link pode ter sido digitado errado ou removido.',
+                  actionLabel: 'Voltar',
+                  onAction: _exit,
+                );
+              }
+              if (invite.isCancelled) {
+                return FeedbackPage.info(
+                  title: 'Convite cancelado',
+                  description: 'Quem te chamou desfez este convite.',
+                  primaryAction:
+                      FeedbackAction(label: 'Voltar', onPressed: _exit),
+                );
+              }
+              if (invite.isExpired) {
+                return FeedbackPage.alert(
+                  title: 'Convite expirado',
+                  description: 'Peça um link novo para quem te chamou.',
+                  primaryAction:
+                      FeedbackAction(label: 'Voltar', onPressed: _exit),
+                );
+              }
+              return _InviteBody(
+                invite: invite,
+                claiming: _claiming,
+                onClaim: _claim,
+                tournament: ref
+                    .watch(tournamentDetailProvider(invite.tournamentId))
+                    .valueOrNull,
+              );
+            },
+          ),
+        ),
       ),
     );
   }

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/formatting/app_currency_format.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -89,109 +90,115 @@ class _AthleteTrainingFindProfessorPageState
           ? 'PROFESSORES NAS ARENAS'
           : 'PERTO DE VOCÊ · ${city.toUpperCase()}',
       onBack: () => popOrGo(context, AppRoutes.athleteTrainingProfessors),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          TextField(
-            key: const Key('find-professor-search'),
-            controller: _text,
-            onChanged: _onText,
-            textInputAction: TextInputAction.search,
-            style: AppTypography.bodyS.copyWith(
-              fontSize: 13.5,
-              color: colors.onSurface,
-            ),
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: 'Nome, arena ou cidade…',
-              hintStyle: AppTypography.bodyS.copyWith(
-                fontSize: 13.5,
-                color: ProfessorLinksStyle.dim(colors),
-              ),
-              prefixIcon: Icon(
-                Icons.search_rounded,
-                size: 18,
-                color: ProfessorLinksStyle.dim(colors),
-              ),
-              filled: true,
-              fillColor: colors.surfaceRaised,
-              contentPadding: const EdgeInsets.symmetric(vertical: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(13),
-                borderSide: BorderSide(color: ProfessorLinksStyle.line(colors)),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(13),
-                borderSide: BorderSide(color: ProfessorLinksStyle.line(colors)),
-              ),
-            ),
-          ),
-          if (_modalities.length > 1) ...[
-            const SizedBox(height: 12),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
+      body: NexaReadableInset(
+          builder: (_, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
                 children: [
-                  AvailabilityChoiceChip(
-                    key: const Key('find-professor-sport-all'),
-                    label: 'Todas',
-                    selected: _sport.isEmpty,
-                    onTap: () => setState(() => _sport = ''),
+                  TextField(
+                    key: const Key('find-professor-search'),
+                    controller: _text,
+                    onChanged: _onText,
+                    textInputAction: TextInputAction.search,
+                    style: AppTypography.bodyS.copyWith(
+                      fontSize: 13.5,
+                      color: colors.onSurface,
+                    ),
+                    decoration: InputDecoration(
+                      isDense: true,
+                      hintText: 'Nome, arena ou cidade…',
+                      hintStyle: AppTypography.bodyS.copyWith(
+                        fontSize: 13.5,
+                        color: ProfessorLinksStyle.dim(colors),
+                      ),
+                      prefixIcon: Icon(
+                        Icons.search_rounded,
+                        size: 18,
+                        color: ProfessorLinksStyle.dim(colors),
+                      ),
+                      filled: true,
+                      fillColor: colors.surfaceRaised,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(13),
+                        borderSide:
+                            BorderSide(color: ProfessorLinksStyle.line(colors)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(13),
+                        borderSide:
+                            BorderSide(color: ProfessorLinksStyle.line(colors)),
+                      ),
+                    ),
                   ),
-                  for (final m in _modalities) ...[
-                    const SizedBox(width: 6),
-                    AvailabilityChoiceChip(
-                      key: Key('find-professor-sport-$m'),
-                      label: m,
-                      selected: _sport == m,
-                      onTap: () => setState(() => _sport = m),
+                  if (_modalities.length > 1) ...[
+                    const SizedBox(height: 12),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          AvailabilityChoiceChip(
+                            key: const Key('find-professor-sport-all'),
+                            label: 'Todas',
+                            selected: _sport.isEmpty,
+                            onTap: () => setState(() => _sport = ''),
+                          ),
+                          for (final m in _modalities) ...[
+                            const SizedBox(width: 6),
+                            AvailabilityChoiceChip(
+                              key: Key('find-professor-sport-$m'),
+                              label: m,
+                              selected: _sport == m,
+                              onTap: () => setState(() => _sport = m),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   ],
+                  const SizedBox(height: 12),
+                  ProfessorLinksNote(
+                    hasGps
+                        ? 'Do mais perto ao mais longe, pelas arenas onde cada '
+                            'professor dá aula.'
+                        : 'Libere a localização na aba Reservar para ver os mais '
+                            'perto de você primeiro.',
+                    key: const Key('find-professor-note'),
+                    tone: ProfessorLinksNoteTone.blue,
+                  ),
+                  const SizedBox(height: 12),
+                  if (result == null && async.hasError)
+                    ProfessorRetryCard(
+                      message: 'Não foi possível buscar professores.',
+                      onRetry: () =>
+                          ref.invalidate(professorSearchProvider(query)),
+                    )
+                  else if (result == null)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 40),
+                      child: Center(
+                        child:
+                            CircularProgressIndicator(color: AppColors.brand),
+                      ),
+                    )
+                  else if (result.items.isEmpty)
+                    const ProfessorLinksCard(
+                      key: Key('find-professor-empty'),
+                      child: ProfessorMutedText(
+                        'Nenhum professor encontrado. Tente outro nome ou outra '
+                        'modalidade.',
+                      ),
+                    )
+                  else
+                    for (final p in result.items) ...[
+                      PublicProfessorCard(
+                        professor: p,
+                        onTap: () =>
+                            openProfessorProfile(context, p.professorUid),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
                 ],
-              ),
-            ),
-          ],
-          const SizedBox(height: 12),
-          ProfessorLinksNote(
-            hasGps
-                ? 'Do mais perto ao mais longe, pelas arenas onde cada '
-                    'professor dá aula.'
-                : 'Libere a localização na aba Reservar para ver os mais '
-                    'perto de você primeiro.',
-            key: const Key('find-professor-note'),
-            tone: ProfessorLinksNoteTone.blue,
-          ),
-          const SizedBox(height: 12),
-          if (result == null && async.hasError)
-            ProfessorRetryCard(
-              message: 'Não foi possível buscar professores.',
-              onRetry: () => ref.invalidate(professorSearchProvider(query)),
-            )
-          else if (result == null)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
-              child: Center(
-                child: CircularProgressIndicator(color: AppColors.brand),
-              ),
-            )
-          else if (result.items.isEmpty)
-            const ProfessorLinksCard(
-              key: Key('find-professor-empty'),
-              child: ProfessorMutedText(
-                'Nenhum professor encontrado. Tente outro nome ou outra '
-                'modalidade.',
-              ),
-            )
-          else
-            for (final p in result.items) ...[
-              PublicProfessorCard(
-                professor: p,
-                onTap: () => openProfessorProfile(context, p.professorUid),
-              ),
-              const SizedBox(height: 10),
-            ],
-        ],
-      ),
+              )),
     );
   }
 }

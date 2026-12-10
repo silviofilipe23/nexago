@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -131,73 +132,76 @@ class _ArenaRecurringCreatedSuccessPageState
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Expanded(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _AnimatedBlock(
-                              t: _heroT.value,
-                              yOffset: 18,
-                              child: Transform.scale(
-                                scale: _heroScale.value,
-                                child: _RecurringHero(accent: colors.brand),
+                      child: NexaReadableInset(
+                        builder: (_, inset) => SingleChildScrollView(
+                          padding: EdgeInsets.fromLTRB(
+                              24 + inset, 20, 24 + inset, 16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _AnimatedBlock(
+                                t: _heroT.value,
+                                yOffset: 18,
+                                child: Transform.scale(
+                                  scale: _heroScale.value,
+                                  child: _RecurringHero(accent: colors.brand),
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 28),
-                            _AnimatedBlock(
-                              t: _counterT.value,
-                              yOffset: 14,
-                              child: _ReservationCounter(
-                                count: args.createdCount,
-                                progress: _counterT.value,
+                              const SizedBox(height: 28),
+                              _AnimatedBlock(
+                                t: _counterT.value,
+                                yOffset: 14,
+                                child: _ReservationCounter(
+                                  count: args.createdCount,
+                                  progress: _counterT.value,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 20),
-                            _AnimatedBlock(
-                              t: _contentT.value,
-                              yOffset: 12,
-                              child: Column(
-                                children: [
-                                  Text(
-                                    'Horário fixo criado',
-                                    textAlign: TextAlign.center,
-                                    style: AppTypography.soraRegular(
-                                      fontSize: 26,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: -0.6,
-                                      height: 1.15,
-                                      color: colors.onSurface,
+                              const SizedBox(height: 20),
+                              _AnimatedBlock(
+                                t: _contentT.value,
+                                yOffset: 12,
+                                child: Column(
+                                  children: [
+                                    Text(
+                                      'Horário fixo criado',
+                                      textAlign: TextAlign.center,
+                                      style: AppTypography.soraRegular(
+                                        fontSize: 26,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: -0.6,
+                                        height: 1.15,
+                                        color: colors.onSurface,
+                                      ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 10),
-                                  Text(
-                                    _subtitle(args),
-                                    textAlign: TextAlign.center,
-                                    style: AppTypography.soraRegular(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w500,
-                                      color: colors.onSurfaceMuted,
-                                      height: 1.45,
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      _subtitle(args),
+                                      textAlign: TextAlign.center,
+                                      style: AppTypography.soraRegular(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w500,
+                                        color: colors.onSurfaceMuted,
+                                        height: 1.45,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 24),
-                            _AnimatedBlock(
-                              t: _cardT.value,
-                              yOffset: 10,
-                              child: _SummaryCard(
-                                colors: colors,
-                                customerName: args.customerName,
-                                courtName: args.courtName,
-                                scheduleLabel:
-                                    'Toda $weekdayLabel · ${args.startTime}–${args.endTime}',
-                                skippedCount: args.skippedCount,
+                              const SizedBox(height: 24),
+                              _AnimatedBlock(
+                                t: _cardT.value,
+                                yOffset: 10,
+                                child: _SummaryCard(
+                                  colors: colors,
+                                  customerName: args.customerName,
+                                  courtName: args.courtName,
+                                  scheduleLabel:
+                                      'Toda $weekdayLabel · ${args.startTime}–${args.endTime}',
+                                  skippedCount: args.skippedCount,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),

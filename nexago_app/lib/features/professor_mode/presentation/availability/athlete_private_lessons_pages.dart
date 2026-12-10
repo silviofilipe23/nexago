@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -180,53 +181,55 @@ class _AthletePrivateLessonsPageState
       title: 'Minhas particulares',
       subtitle: 'AULAS COM SEUS PROFESSORES',
       onBack: () => popOrGo(context, AppRoutes.home),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          if (professors != null && professors.isNotEmpty) ...[
-            const ProfessorLinksKicker('Agendar particular'),
-            const SizedBox(height: 8),
-            for (final p in professors) ...[
-              _ProfessorBookRow(professor: p),
+      body: NexaReadableInset(
+        builder: (context, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+          children: [
+            if (professors != null && professors.isNotEmpty) ...[
+              const ProfessorLinksKicker('Agendar particular'),
               const SizedBox(height: 8),
-            ],
-            const SizedBox(height: 14),
-          ],
-          if (split == null && async.hasError)
-            ProfessorRetryCard(
-              message: 'Não foi possível carregar suas particulares.',
-              onRetry: () => ref.invalidate(athletePrivateLessonsProvider),
-            )
-          else if (split == null)
-            const ProfessorWalletLoading()
-          else if (split.upcoming.isEmpty && split.past.isEmpty)
-            const ProfessorLinksCard(
-              key: Key('athlete-private-empty'),
-              child: ProfessorMutedText(
-                'Nenhuma particular ainda. Escolha um horário livre do seu '
-                'professor e agende pelo app.',
-              ),
-            )
-          else ...[
-            if (split.upcoming.isNotEmpty) ...[
-              const ProfessorLinksKicker('Próximas'),
-              const SizedBox(height: 8),
-              for (final l in split.upcoming) ...[
-                lessonCard(l, upcoming: true),
-                const SizedBox(height: 10),
+              for (final p in professors) ...[
+                _ProfessorBookRow(professor: p),
+                const SizedBox(height: 8),
               ],
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
             ],
-            if (split.past.isNotEmpty) ...[
-              const ProfessorLinksKicker('Anteriores'),
-              const SizedBox(height: 8),
-              for (final l in split.past) ...[
-                lessonCard(l, upcoming: false),
-                const SizedBox(height: 10),
+            if (split == null && async.hasError)
+              ProfessorRetryCard(
+                message: 'Não foi possível carregar suas particulares.',
+                onRetry: () => ref.invalidate(athletePrivateLessonsProvider),
+              )
+            else if (split == null)
+              const ProfessorWalletLoading()
+            else if (split.upcoming.isEmpty && split.past.isEmpty)
+              const ProfessorLinksCard(
+                key: Key('athlete-private-empty'),
+                child: ProfessorMutedText(
+                  'Nenhuma particular ainda. Escolha um horário livre do seu '
+                  'professor e agende pelo app.',
+                ),
+              )
+            else ...[
+              if (split.upcoming.isNotEmpty) ...[
+                const ProfessorLinksKicker('Próximas'),
+                const SizedBox(height: 8),
+                for (final l in split.upcoming) ...[
+                  lessonCard(l, upcoming: true),
+                  const SizedBox(height: 10),
+                ],
+                const SizedBox(height: 12),
+              ],
+              if (split.past.isNotEmpty) ...[
+                const ProfessorLinksKicker('Anteriores'),
+                const SizedBox(height: 8),
+                for (final l in split.past) ...[
+                  lessonCard(l, upcoming: false),
+                  const SizedBox(height: 10),
+                ],
               ],
             ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -451,109 +454,117 @@ class _AthletePrivateLessonBookPageState
 
     Widget body;
     if (info == null && async.hasError) {
-      body = ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          ProfessorRetryCard(
-            message: async.error is ProfessorStudentsException
-                ? (async.error! as ProfessorStudentsException).message
-                : 'Não foi possível carregar os horários.',
-            onRetry: () =>
-                ref.invalidate(professorOpenSlotsProvider(widget.professorUid)),
-          ),
-        ],
+      body = NexaReadableInset(
+        builder: (context, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+          children: [
+            ProfessorRetryCard(
+              message: async.error is ProfessorStudentsException
+                  ? (async.error! as ProfessorStudentsException).message
+                  : 'Não foi possível carregar os horários.',
+              onRetry: () => ref
+                  .invalidate(professorOpenSlotsProvider(widget.professorUid)),
+            ),
+          ],
+        ),
       );
     } else if (info == null || days == null) {
       body = const ProfessorWalletLoading();
     } else if (day == null) {
-      body = ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: const [
-          ProfessorLinksCard(
-            key: Key('private-book-empty'),
-            child: ProfessorMutedText(
-              'Sem horários livres nos próximos 14 dias',
+      body = NexaReadableInset(
+        builder: (context, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+          children: const [
+            ProfessorLinksCard(
+              key: Key('private-book-empty'),
+              child: ProfessorMutedText(
+                'Sem horários livres nos próximos 14 dias',
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
     } else {
       final selectedDay = day;
       body = Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              children: [
-                OpenSlotDayTimePicker(
-                  days: days,
-                  selectedDay: selectedDay,
-                  selectedSlot: _slot,
-                  todayKey: todayKey,
-                  durationMin: info.durationMin,
-                  keyPrefix: 'private-book',
-                  onDay: (d) => setState(() {
-                    _dayKey = d.dateKey;
-                    _slot = null;
-                  }),
-                  onSlot: (s) => setState(() => _slot = s),
-                ),
-                const SizedBox(height: 18),
-                if (info.acceptPairs) ...[
-                  ProfessorLinksCard(
-                    padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-                    child: ProfessorWalletToggleRow(
-                      key: const Key('private-book-pair'),
-                      title: 'Em dupla',
-                      subtitle: 'Você leva quem treina com você',
-                      value: _pair,
-                      onChanged: (v) => setState(() => _pair = v),
-                    ),
+            child: NexaReadableInset(
+              builder: (context, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+                children: [
+                  OpenSlotDayTimePicker(
+                    days: days,
+                    selectedDay: selectedDay,
+                    selectedSlot: _slot,
+                    todayKey: todayKey,
+                    durationMin: info.durationMin,
+                    keyPrefix: 'private-book',
+                    onDay: (d) => setState(() {
+                      _dayKey = d.dateKey;
+                      _slot = null;
+                    }),
+                    onSlot: (s) => setState(() => _slot = s),
                   ),
-                  const SizedBox(height: 14),
-                ],
-                ProfessorWalletField(
-                  key: const Key('private-book-note'),
-                  label: 'Observação (opcional)',
-                  hint: 'O que quer treinar?',
-                  controller: _note,
-                  maxLength: kPrivateLessonNoteMax,
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.info_outline_rounded,
-                      size: 15,
-                      color: ProfessorLinksStyle.dim(colors),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: ProfessorMutedText(
-                        privateLessonCancelPolicy(info.freeCancelHours),
-                        key: const Key('private-book-policy'),
+                  const SizedBox(height: 18),
+                  if (info.acceptPairs) ...[
+                    ProfessorLinksCard(
+                      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+                      child: ProfessorWalletToggleRow(
+                        key: const Key('private-book-pair'),
+                        title: 'Em dupla',
+                        subtitle: 'Você leva quem treina com você',
+                        value: _pair,
+                        onChanged: (v) => setState(() => _pair = v),
                       ),
                     ),
+                    const SizedBox(height: 14),
                   ],
-                ),
-                if (!info.autoConfirm) ...[
-                  const SizedBox(height: 6),
-                  const ProfessorMutedText(
-                    'O professor confirma o horário pelo app.',
+                  ProfessorWalletField(
+                    key: const Key('private-book-note'),
+                    label: 'Observação (opcional)',
+                    hint: 'O que quer treinar?',
+                    controller: _note,
+                    maxLength: kPrivateLessonNoteMax,
                   ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.info_outline_rounded,
+                        size: 15,
+                        color: ProfessorLinksStyle.dim(colors),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: ProfessorMutedText(
+                          privateLessonCancelPolicy(info.freeCancelHours),
+                          key: const Key('private-book-policy'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (!info.autoConfirm) ...[
+                    const SizedBox(height: 6),
+                    const ProfessorMutedText(
+                      'O professor confirma o horário pelo app.',
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-              child: ProfessorLinksPrimaryButton(
-                key: const Key('private-book-submit'),
-                label: info.autoConfirm ? 'Agendar' : 'Pedir horário',
-                loading: _sending,
-                onPressed: _slot == null ? null : () => _submit(info),
+          NexaContentWidth(
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: ProfessorLinksPrimaryButton(
+                  key: const Key('private-book-submit'),
+                  label: info.autoConfirm ? 'Agendar' : 'Pedir horário',
+                  loading: _sending,
+                  onPressed: _slot == null ? null : () => _submit(info),
+                ),
               ),
             ),
           ),

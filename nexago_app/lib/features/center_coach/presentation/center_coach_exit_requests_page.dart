@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/formatting/app_currency_format.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/links/open_external_url.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
@@ -85,51 +86,53 @@ class CenterCoachExitRequestsPage extends ConsumerWidget {
       subtitle: member?.centerName.toUpperCase(),
       showBack: !CenterModeTabScope.of(context),
       onBack: () => popOrGo(context, AppRoutes.centerCoachAgenda),
-      body: ListView(
-        padding: centerListPadding(context),
-        children: [
-          if (!allowed)
-            const ProfessorLinksCard(
-              key: Key('center-exit-no-access'),
-              child: ProfessorMutedText(
-                'Os pedidos ficam com quem acompanha as matrículas do centro.',
-              ),
-            )
-          else if (async.isLoading && async.valueOrNull == null)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
-              child: Center(
-                child: CircularProgressIndicator(color: AppColors.brand),
-              ),
-            )
-          else if (async.hasError && async.valueOrNull == null)
-            ProfessorRetryCard(
-              message: 'Não foi possível carregar os pedidos.',
-              onRetry: () =>
-                  ref.invalidate(centerExitRequestsProvider(centerId)),
-            )
-          else if (groups.review.isEmpty &&
-              groups.open.isEmpty &&
-              groups.closed.isEmpty)
-            const ProfessorLinksCard(
-              key: Key('center-exit-empty'),
-              child: ProfessorMutedText(
-                'Nenhum pedido de trancamento, pausa por lesão ou '
-                'cancelamento. Os alunos pedem pelo app.',
-              ),
-            )
-          else ...[
-            if (!member.isManager)
-              const ProfessorLinksNote(
-                'Só owner ou admin aprovam ou recusam os pedidos.',
-                tone: ProfessorLinksNoteTone.blue,
-              ),
-            if (groups.review.isNotEmpty) section('A revisar', groups.review),
-            if (groups.open.isNotEmpty) section('Em andamento', groups.open),
-            if (groups.closed.isNotEmpty)
-              section('Encerrados', groups.closed.take(30).toList()),
+      body: NexaReadableInset(
+        builder: (context, inset) => ListView(
+          padding: centerListPadding(context, inset: inset),
+          children: [
+            if (!allowed)
+              const ProfessorLinksCard(
+                key: Key('center-exit-no-access'),
+                child: ProfessorMutedText(
+                  'Os pedidos ficam com quem acompanha as matrículas do centro.',
+                ),
+              )
+            else if (async.isLoading && async.valueOrNull == null)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.brand),
+                ),
+              )
+            else if (async.hasError && async.valueOrNull == null)
+              ProfessorRetryCard(
+                message: 'Não foi possível carregar os pedidos.',
+                onRetry: () =>
+                    ref.invalidate(centerExitRequestsProvider(centerId)),
+              )
+            else if (groups.review.isEmpty &&
+                groups.open.isEmpty &&
+                groups.closed.isEmpty)
+              const ProfessorLinksCard(
+                key: Key('center-exit-empty'),
+                child: ProfessorMutedText(
+                  'Nenhum pedido de trancamento, pausa por lesão ou '
+                  'cancelamento. Os alunos pedem pelo app.',
+                ),
+              )
+            else ...[
+              if (!member.isManager)
+                const ProfessorLinksNote(
+                  'Só owner ou admin aprovam ou recusam os pedidos.',
+                  tone: ProfessorLinksNoteTone.blue,
+                ),
+              if (groups.review.isNotEmpty) section('A revisar', groups.review),
+              if (groups.open.isNotEmpty) section('Em andamento', groups.open),
+              if (groups.closed.isNotEmpty)
+                section('Encerrados', groups.closed.take(30).toList()),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -318,70 +321,73 @@ class _CenterCoachExitRequestPageState
           widget.centerId,
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          if (member == null || !member.has('view_enrollments'))
-            const ProfessorLinksCard(
-              child: ProfessorMutedText('Sem acesso aos pedidos deste centro.'),
-            )
-          else if (async.isLoading && async.valueOrNull == null)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
-              child: Center(
-                child: CircularProgressIndicator(color: AppColors.brand),
-              ),
-            )
-          else if (r == null)
-            const ProfessorLinksCard(
-              key: Key('center-exit-missing'),
-              child: ProfessorMutedText('Pedido não encontrado.'),
-            )
-          else ...[
-            _StatusHeader(request: r),
-            if (r.certificate != null) ...[
-              const SizedBox(height: 12),
-              if (manager)
-                _CertificatePreview(certificate: r.certificate!)
-              else
-                const ProfessorLinksNote(
-                  'Só owner ou admin do centro vê o atestado.',
+      body: NexaReadableInset(
+        builder: (context, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+          children: [
+            if (member == null || !member.has('view_enrollments'))
+              const ProfessorLinksCard(
+                child:
+                    ProfessorMutedText('Sem acesso aos pedidos deste centro.'),
+              )
+            else if (async.isLoading && async.valueOrNull == null)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.brand),
                 ),
-            ],
-            if (centerExitClearanceLabel(r) case final label?) ...[
+              )
+            else if (r == null)
+              const ProfessorLinksCard(
+                key: Key('center-exit-missing'),
+                child: ProfessorMutedText('Pedido não encontrado.'),
+              )
+            else ...[
+              _StatusHeader(request: r),
+              if (r.certificate != null) ...[
+                const SizedBox(height: 12),
+                if (manager)
+                  _CertificatePreview(certificate: r.certificate!)
+                else
+                  const ProfessorLinksNote(
+                    'Só owner ou admin do centro vê o atestado.',
+                  ),
+              ],
+              if (centerExitClearanceLabel(r) case final label?) ...[
+                const SizedBox(height: 12),
+                _ClearanceBlock(
+                  request: r,
+                  label: label,
+                  manager: manager,
+                ),
+              ],
               const SizedBox(height: 12),
-              _ClearanceBlock(
-                request: r,
-                label: label,
-                manager: manager,
-              ),
+              CenterInfoRows(rows: _rows(r)),
+              if (r.comment.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                ProfessorLinksNote('Comentário do aluno: ${r.comment}'),
+              ],
+              if (r.decisionNote.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                ProfessorLinksNote(
+                  'Recado ao aluno'
+                  '${r.decidedByName.isEmpty ? '' : ' (${r.decidedByName})'}: '
+                  '${r.decisionNote}',
+                  tone: ProfessorLinksNoteTone.yellow,
+                ),
+              ],
+              if (r.overLimit && r.awaitsReview) ...[
+                const SizedBox(height: 12),
+                const ProfessorLinksNote(
+                  'Afastamento acima do limite do centro: decida caso a caso.',
+                  tone: ProfessorLinksNoteTone.yellow,
+                ),
+              ],
+              const SizedBox(height: 16),
+              ..._actions(r, manager),
             ],
-            const SizedBox(height: 12),
-            CenterInfoRows(rows: _rows(r)),
-            if (r.comment.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              ProfessorLinksNote('Comentário do aluno: ${r.comment}'),
-            ],
-            if (r.decisionNote.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              ProfessorLinksNote(
-                'Recado ao aluno'
-                '${r.decidedByName.isEmpty ? '' : ' (${r.decidedByName})'}: '
-                '${r.decisionNote}',
-                tone: ProfessorLinksNoteTone.yellow,
-              ),
-            ],
-            if (r.overLimit && r.awaitsReview) ...[
-              const SizedBox(height: 12),
-              const ProfessorLinksNote(
-                'Afastamento acima do limite do centro: decida caso a caso.',
-                tone: ProfessorLinksNoteTone.yellow,
-              ),
-            ],
-            const SizedBox(height: 16),
-            ..._actions(r, manager),
           ],
-        ],
+        ),
       ),
     );
   }

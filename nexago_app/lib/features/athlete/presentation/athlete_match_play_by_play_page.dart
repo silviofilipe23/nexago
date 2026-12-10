@@ -7,6 +7,7 @@ import '../domain/match_history/athlete_match_detail_providers.dart';
 import '../domain/match_history/match_detail_play_by_play_timeline_logic.dart';
 import 'widgets/match_detail/match_detail_play_by_play_timeline_widgets.dart';
 import 'widgets/match_detail/match_detail_share_section.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 class AthleteMatchPlayByPlayPage extends ConsumerStatefulWidget {
   const AthleteMatchPlayByPlayPage({super.key, required this.matchId});
@@ -78,7 +79,8 @@ class _AthleteMatchPlayByPlayPageState
                   opponentTeamLabel: detail.opponentTeam.label,
                 ),
                 Expanded(
-                  child: SingleChildScrollView(
+                  child: NexaReadableInset(builder: (_, inset) => SingleChildScrollView(
+ padding: EdgeInsets.symmetric(horizontal: inset),
                     child: timeline == null
                         ? const Padding(
                             padding: EdgeInsets.all(24),
@@ -92,7 +94,7 @@ class _AthleteMatchPlayByPlayPageState
                             ),
                           )
                         : PlayByPlayStreakTimeline(timeline: timeline),
-                  ),
+                  )),
                 ),
               ],
             );

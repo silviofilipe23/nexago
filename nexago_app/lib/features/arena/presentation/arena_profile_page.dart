@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -83,144 +84,147 @@ class _ArenaProfileBody extends ConsumerWidget {
         : 'Nenhuma descrição cadastrada.';
     final addressLines = _formatAddressLines(arena);
 
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            height: headerH + logoOverlap,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  height: headerH,
-                  child: _CoverHeader(
-                    coverUrl: arena.coverUrl,
-                    onEditCover: canEditProfile
-                        ? () =>
-                            context.pushNamed(AppRouteNames.arenaProfileEdit)
-                        : null,
+    return NexaReadableInset(
+      builder: (_, inset) => SingleChildScrollView(
+        padding: EdgeInsets.symmetric(horizontal: inset),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: headerH + logoOverlap,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: headerH,
+                    child: _CoverHeader(
+                      coverUrl: arena.coverUrl,
+                      onEditCover: canEditProfile
+                          ? () =>
+                              context.pushNamed(AppRouteNames.arenaProfileEdit)
+                          : null,
+                    ),
                   ),
-                ),
-                Positioned(
-                  left: ArenaDashboardTokens.horizontalPadding,
-                  top: headerH - logoOverlap,
-                  child: _LogoBadge(
-                    logoUrl: arena.logoUrl,
-                    name: arena.name,
-                    size: logoSize,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              ArenaDashboardTokens.horizontalPadding,
-              12,
-              ArenaDashboardTokens.horizontalPadding,
-              32,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  arena.name,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: context.themeColors.onSurface,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                SizedBox(height: 8),
-                const _PublicProfileStatus(),
-                SizedBox(height: 20),
-                _ProfileCard(
-                  child: _FollowersSection(arenaId: arena.id),
-                ),
-                SizedBox(height: 14),
-                _ProfileCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const _ProfileSectionLabel(
-                        icon: Icons.chat_bubble_outline_rounded,
-                        label: 'DESCRIÇÃO',
-                      ),
-                      SizedBox(height: 12),
-                      Text(
-                        description,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: context.themeColors.onSurface,
-                          fontWeight: FontWeight.w500,
-                          height: 1.45,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(height: 14),
-                _ProfileCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const _ProfileSectionLabel(
-                        icon: Icons.place_outlined,
-                        label: 'ENDEREÇO',
-                      ),
-                      SizedBox(height: 12),
-                      for (var i = 0; i < addressLines.length; i++) ...[
-                        if (i > 0) SizedBox(height: 4),
-                        Text(
-                          addressLines[i],
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: context.themeColors.onSurface,
-                            fontWeight: FontWeight.w500,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                if (canEditProfile) ...[
-                  SizedBox(height: 28),
-                  SizedBox(
-                    height: 52,
-                    child: FilledButton.icon(
-                      onPressed: () =>
-                          context.pushNamed(AppRouteNames.arenaProfileEdit),
-                      icon: Icon(
-                        Icons.edit_outlined,
-                        color: AppColors.black,
-                        size: 20,
-                      ),
-                      label: Text(
-                        'Editar perfil',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.black,
-                        ),
-                      ),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.brand,
-                        foregroundColor: AppColors.black,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
+                  Positioned(
+                    left: ArenaDashboardTokens.horizontalPadding,
+                    top: headerH - logoOverlap,
+                    child: _LogoBadge(
+                      logoUrl: arena.logoUrl,
+                      name: arena.name,
+                      size: logoSize,
                     ),
                   ),
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                ArenaDashboardTokens.horizontalPadding,
+                12,
+                ArenaDashboardTokens.horizontalPadding,
+                32,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    arena.name,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: context.themeColors.onSurface,
+                      letterSpacing: -0.5,
+                    ),
+                  ),
+                  SizedBox(height: 8),
+                  const _PublicProfileStatus(),
+                  SizedBox(height: 20),
+                  _ProfileCard(
+                    child: _FollowersSection(arenaId: arena.id),
+                  ),
+                  SizedBox(height: 14),
+                  _ProfileCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const _ProfileSectionLabel(
+                          icon: Icons.chat_bubble_outline_rounded,
+                          label: 'DESCRIÇÃO',
+                        ),
+                        SizedBox(height: 12),
+                        Text(
+                          description,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: context.themeColors.onSurface,
+                            fontWeight: FontWeight.w500,
+                            height: 1.45,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: 14),
+                  _ProfileCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const _ProfileSectionLabel(
+                          icon: Icons.place_outlined,
+                          label: 'ENDEREÇO',
+                        ),
+                        SizedBox(height: 12),
+                        for (var i = 0; i < addressLines.length; i++) ...[
+                          if (i > 0) SizedBox(height: 4),
+                          Text(
+                            addressLines[i],
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: context.themeColors.onSurface,
+                              fontWeight: FontWeight.w500,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (canEditProfile) ...[
+                    SizedBox(height: 28),
+                    SizedBox(
+                      height: 52,
+                      child: FilledButton.icon(
+                        onPressed: () =>
+                            context.pushNamed(AppRouteNames.arenaProfileEdit),
+                        icon: Icon(
+                          Icons.edit_outlined,
+                          color: AppColors.black,
+                          size: 20,
+                        ),
+                        label: Text(
+                          'Editar perfil',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.black,
+                          ),
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.brand,
+                          foregroundColor: AppColors.black,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

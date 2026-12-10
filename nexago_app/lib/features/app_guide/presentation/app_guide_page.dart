@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -46,81 +47,86 @@ class _AppGuidePageState extends ConsumerState<AppGuidePage> {
 
     return Scaffold(
       backgroundColor: colors.canvas,
-      body: SafeArea(
-        bottom: false,
-        child: ListView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.screenH,
-            AppSpacing.sm,
-            AppSpacing.screenH,
-            MediaQuery.paddingOf(context).bottom + 40,
-          ),
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: NexaIconSquareButton(
-                icon: Icons.arrow_back_rounded,
-                size: 42,
-                tooltip: 'Voltar',
-                onTap: () => context.pop(),
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: SafeArea(
+            bottom: false,
+            child: ListView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.screenH,
+                AppSpacing.sm,
+                AppSpacing.screenH,
+                MediaQuery.paddingOf(context).bottom + 40,
               ),
-            ),
-            const SizedBox(height: 22),
-            const AppNewsKicker('Central de ajuda'),
-            const SizedBox(height: 8),
-            Semantics(
-              header: true,
-              child: Text(
-                'Como usar o NexaGO',
-                style: AppTypography.soraRegular(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.9,
-                  height: 1.05,
-                  color: colors.onSurface,
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: NexaIconSquareButton(
+                    icon: Icons.arrow_back_rounded,
+                    size: 42,
+                    tooltip: 'Voltar',
+                    onTap: () => context.pop(),
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Guias rápidos de cada função do app.',
-              style: AppTypography.soraRegular(
-                fontSize: 14,
-                fontWeight: FontWeight.w400,
-                color: colors.onSurfaceMuted,
-              ),
-            ),
-            const SizedBox(height: 20),
-            if (categories.isNotEmpty) ...[
-              _SearchField(
-                controller: _search,
-                onChanged: (v) => setState(() => _query = v),
-              ),
-              const SizedBox(height: 8),
-            ],
-            if (guide.isLoading && categories.isEmpty)
-              const Padding(
-                padding: EdgeInsets.only(top: 80),
-                child: Center(
-                  child: CircularProgressIndicator(color: AppColors.brand),
+                const SizedBox(height: 22),
+                const AppNewsKicker('Central de ajuda'),
+                const SizedBox(height: 8),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Como usar o NexaGO',
+                    style: AppTypography.soraRegular(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.9,
+                      height: 1.05,
+                      color: colors.onSurface,
+                    ),
+                  ),
                 ),
-              )
-            else if (categories.isEmpty)
-              _Message('Os guias de cada função chegam em breve.')
-            else if (searching)
-              ..._results(searchAppGuide(categories, _query))
-            else
-              for (final category in categories) ...[
-                const SizedBox(height: 24),
-                AppNewsKicker(category.title),
-                const SizedBox(height: 12),
-                for (final topic in category.topics) ...[
-                  AppNewsFeatureRow(feature: topic, onTap: () => _open(topic)),
-                  if (topic != category.topics.last) const SizedBox(height: 10),
+                const SizedBox(height: 8),
+                Text(
+                  'Guias rápidos de cada função do app.',
+                  style: AppTypography.soraRegular(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w400,
+                    color: colors.onSurfaceMuted,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                if (categories.isNotEmpty) ...[
+                  _SearchField(
+                    controller: _search,
+                    onChanged: (v) => setState(() => _query = v),
+                  ),
+                  const SizedBox(height: 8),
                 ],
+                if (guide.isLoading && categories.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 80),
+                    child: Center(
+                      child: CircularProgressIndicator(color: AppColors.brand),
+                    ),
+                  )
+                else if (categories.isEmpty)
+                  _Message('Os guias de cada função chegam em breve.')
+                else if (searching)
+                  ..._results(searchAppGuide(categories, _query))
+                else
+                  for (final category in categories) ...[
+                    const SizedBox(height: 24),
+                    AppNewsKicker(category.title),
+                    const SizedBox(height: 12),
+                    for (final topic in category.topics) ...[
+                      AppNewsFeatureRow(feature: topic, onTap: () => _open(topic)),
+                      if (topic != category.topics.last) const SizedBox(height: 10),
+                    ],
+                  ],
               ],
-          ],
+            ),
+          ),
         ),
       ),
     );

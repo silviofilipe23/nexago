@@ -12,6 +12,7 @@ import '../../domain/tournament_ops/tournament_ops_providers.dart';
 import '../tournament_create/widgets/organizer_form_widgets.dart';
 import 'organizer_generate_bracket_helpers.dart';
 import 'widgets/organizer_group_draw_widgets.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 class OrganizerCategoryGenerateGroupsPage extends ConsumerStatefulWidget {
   const OrganizerCategoryGenerateGroupsPage({
@@ -256,8 +257,8 @@ class _OrganizerCategoryGenerateGroupsPageState
                 ),
               ),
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: NexaReadableInset(builder: (context, inset) => ListView(
+                  padding: EdgeInsets.fromLTRB(16 + inset, 0, 16 + inset, 16),
                   children: [
                     if (!ready)
                       const Padding(
@@ -335,7 +336,7 @@ class _OrganizerCategoryGenerateGroupsPageState
                       const SizedBox(height: 140),
                     ],
                   ],
-                ),
+                )),
               ),
             ],
           );

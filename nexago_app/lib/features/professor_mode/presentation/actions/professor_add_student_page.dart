@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/routes.dart';
 import '../../../arena/presentation/aulas/widgets/arena_class_form_atoms.dart';
 import '../../../professor_links/presentation/widgets/professor_links_ui.dart';
@@ -96,30 +97,32 @@ class _ProfessorAddStudentPageState
     if (arenaId == null) {
       return ProfessorLinksScaffold(
         title: 'Adicionar aluno',
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-          children: [
-            const ProfessorLinksKicker('Para qual arena'),
-            const SizedBox(height: 10),
-            if (arenas.isEmpty)
-              const ProfessorMutedText(
-                'Nenhuma arena liberou matricular ou agendar para você. '
-                'Peça à gestão em Profissionais.',
-              ),
-            for (final a in arenas) ...[
-              ArenaClassChoiceCard(
-                key: Key('professor-add-arena-${a.arenaId}'),
-                title: a.arenaName,
-                subtitle: 'Entra na base da arena · planos da tabela',
-                selected: false,
-                trailing: a.type == null
-                    ? null
-                    : ProfessorLinkTypeTag(a.type!, small: true),
-                onTap: () => setState(() => _arenaId = a.arenaId),
-              ),
-              const SizedBox(height: 8),
+        body: NexaReadableInset(
+          builder: (context, inset) => ListView(
+            padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+            children: [
+              const ProfessorLinksKicker('Para qual arena'),
+              const SizedBox(height: 10),
+              if (arenas.isEmpty)
+                const ProfessorMutedText(
+                  'Nenhuma arena liberou matricular ou agendar para você. '
+                  'Peça à gestão em Profissionais.',
+                ),
+              for (final a in arenas) ...[
+                ArenaClassChoiceCard(
+                  key: Key('professor-add-arena-${a.arenaId}'),
+                  title: a.arenaName,
+                  subtitle: 'Entra na base da arena · planos da tabela',
+                  selected: false,
+                  trailing: a.type == null
+                      ? null
+                      : ProfessorLinkTypeTag(a.type!, small: true),
+                  onTap: () => setState(() => _arenaId = a.arenaId),
+                ),
+                const SizedBox(height: 8),
+              ],
             ],
-          ],
+          ),
         ),
       );
     }

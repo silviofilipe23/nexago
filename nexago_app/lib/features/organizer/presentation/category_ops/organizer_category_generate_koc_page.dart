@@ -14,6 +14,7 @@ import '../../domain/tournament_create/king_of_court_plan.dart';
 import '../../domain/tournament_ops/tournament_ops_providers.dart';
 import 'organizer_generate_bracket_helpers.dart';
 import 'widgets/organizer_bracket_seed_preview.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 /// Publicação da chave King of the Court.
 ///
@@ -200,8 +201,8 @@ class _OrganizerCategoryGenerateKocPageState
                   roundDurationSec: _config.roundDurationSec,
                 )
               : kingOfCourtScheduleFromPhases(phases, courts: 1);
-          return ListView(
-            padding: const EdgeInsets.all(20),
+          return NexaReadableInset(builder: (context, inset) => ListView(
+            padding: EdgeInsets.fromLTRB(20 + inset, 20, 20 + inset, 20),
             children: [
               _KocPlanCard(
                 schedule: schedule,
@@ -213,7 +214,7 @@ class _OrganizerCategoryGenerateKocPageState
               const SizedBox(height: 20),
               OrganizerBracketSeedPreview(teams: ordered),
             ],
-          );
+          ));
         },
       ),
       bottomNavigationBar: SafeArea(

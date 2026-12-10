@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/friendly_error_message.dart';
@@ -51,20 +52,25 @@ class _BenefitsSearchPageState extends ConsumerState<BenefitsSearchPage> {
     final colors = context.themeColors;
     return Scaffold(
       backgroundColor: colors.canvas,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            BenefitsTitleHeader(
-              title: 'Clube de Vantagens',
-              subtitle: 'Buscar parceiros',
-              onBack: () => benefitsBack(
-                context,
-                benefitsClubLocation(BenefitSource.search),
-              ),
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                BenefitsTitleHeader(
+                  title: 'Clube de Vantagens',
+                  subtitle: 'Buscar parceiros',
+                  onBack: () => benefitsBack(
+                    context,
+                    benefitsClubLocation(BenefitSource.search),
+                  ),
+                ),
+                Expanded(child: _body()),
+              ],
             ),
-            Expanded(child: _body()),
-          ],
+          ),
         ),
       ),
     );

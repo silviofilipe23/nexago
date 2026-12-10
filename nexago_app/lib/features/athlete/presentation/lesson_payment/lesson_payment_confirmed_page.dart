@@ -10,6 +10,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../domain/lesson_payment/lesson_payment.dart';
 import '../../domain/lesson_payment/lesson_payment_providers.dart';
 import 'lesson_payment_widgets.dart';
+import '../../../../core/layout/nexa_content_width.dart';
 
 /// B17 · "Pagamento confirmado" da cobrança do professor independente. Abre
 /// quando a Agenda vê a baixa na volta do Asaas e pelo push
@@ -123,86 +124,92 @@ class _ConfirmedContent extends ConsumerWidget {
     return Column(
       children: [
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 48, 20, 24),
-            child: Column(
-              children: [
-                Container(
-                  width: 72,
-                  height: 72,
-                  decoration: BoxDecoration(
-                    color: AppColors.win.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: AppColors.win.withValues(alpha: 0.30),
-                    ),
-                  ),
-                  child: Icon(Icons.check_rounded, size: 36, color: colors.win),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  'Pagamento confirmado',
-                  textAlign: TextAlign.center,
-                  style: AppTypography.soraRegular(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.48,
-                    color: colors.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text.rich(
-                  TextSpan(
-                    style: bodyStyle,
-                    children: [
-                      TextSpan(
-                        text: lessonPaymentAmount(payment.amountReais),
-                        style: strong,
-                      ),
-                      const TextSpan(text: ' pagos para '),
-                      TextSpan(text: payment.professorName, style: strong),
-                      const TextSpan(text: '.\nSuas aulas estão garantidas.'),
-                    ],
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 26),
-                LessonPaymentCard(
-                  raised: true,
-                  child: Column(
-                    children: [
-                      _PlanHeader(payment: payment),
-                      if (nextLesson != null) ...[
-                        Divider(
-                          height: 1,
-                          thickness: 1,
-                          color: LessonPaymentStyle.line(colors),
+          child: NexaReadableInset(
+              builder: (_, inset) => SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 48, 20, 24)
+                        .add(EdgeInsets.symmetric(horizontal: inset)),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 72,
+                          height: 72,
+                          decoration: BoxDecoration(
+                            color: AppColors.win.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: AppColors.win.withValues(alpha: 0.30),
+                            ),
+                          ),
+                          child: Icon(Icons.check_rounded,
+                              size: 36, color: colors.win),
                         ),
-                        _NextLessonRow(
-                          label: lessonPaymentLessonLabel(nextLesson),
-                          onAgenda: () => context.go(athleteAgendaTabLocation),
+                        const SizedBox(height: 20),
+                        Text(
+                          'Pagamento confirmado',
+                          textAlign: TextAlign.center,
+                          style: AppTypography.soraRegular(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.48,
+                            color: colors.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text.rich(
+                          TextSpan(
+                            style: bodyStyle,
+                            children: [
+                              TextSpan(
+                                text: lessonPaymentAmount(payment.amountReais),
+                                style: strong,
+                              ),
+                              const TextSpan(text: ' pagos para '),
+                              TextSpan(
+                                  text: payment.professorName, style: strong),
+                              const TextSpan(
+                                  text: '.\nSuas aulas estão garantidas.'),
+                            ],
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 26),
+                        LessonPaymentCard(
+                          raised: true,
+                          child: Column(
+                            children: [
+                              _PlanHeader(payment: payment),
+                              if (nextLesson != null) ...[
+                                Divider(
+                                  height: 1,
+                                  thickness: 1,
+                                  color: LessonPaymentStyle.line(colors),
+                                ),
+                                _NextLessonRow(
+                                  label: lessonPaymentLessonLabel(nextLesson),
+                                  onAgenda: () =>
+                                      context.go(athleteAgendaTabLocation),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        LessonPaymentCard(
+                          child: Column(
+                            children: [
+                              for (var i = 0; i < rows.length; i++)
+                                LessonPaymentDetailRow(
+                                  label: rows[i].label,
+                                  hint: rows[i].hint,
+                                  value: rows[i].value,
+                                  divider: i < rows.length - 1,
+                                ),
+                            ],
+                          ),
                         ),
                       ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                LessonPaymentCard(
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < rows.length; i++)
-                        LessonPaymentDetailRow(
-                          label: rows[i].label,
-                          hint: rows[i].hint,
-                          value: rows[i].value,
-                          divider: i < rows.length - 1,
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+                    ),
+                  )),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),

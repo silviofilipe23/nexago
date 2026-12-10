@@ -28,6 +28,7 @@ import 'widgets/store_customize_preview.dart';
 import 'widgets/store_header.dart';
 import 'widgets/store_product_options.dart';
 import 'widgets/store_style.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Loja · Personalizar (app 02b nome / 02c imagem / costas,
 /// `/loja/produto/:productId/personalizar?sku=`).
@@ -1270,7 +1271,7 @@ class _StoreCustomizePageState extends ConsumerState<StoreCustomizePage> {
             AppSpacing.md,
           ),
           header: _header(subtitle: storeCustomizeSubtitle(product, selected)),
-          child: LayoutBuilder(
+          child: NexaContentWidth(child: LayoutBuilder(
             builder: (context, constraints) {
               final previewHeight = (constraints.maxHeight * 0.42).clamp(
                 _minPreviewHeight,
@@ -1408,7 +1409,7 @@ class _StoreCustomizePageState extends ConsumerState<StoreCustomizePage> {
                 ],
               );
             },
-          ),
+          )),
         ),
       ),
     );

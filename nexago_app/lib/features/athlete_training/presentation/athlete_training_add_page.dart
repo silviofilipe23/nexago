@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/formatting/app_currency_format.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -39,8 +40,8 @@ class AthleteTrainingAddPage extends ConsumerWidget {
           refreshAthleteTrainingCenters(ref);
           await ref.read(athleteTrainingCentersDataProvider.future);
         },
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+        child: NexaReadableInset(builder: (_, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
           children: [
             for (final i in invites) ...[
               CenterInviteCard(
@@ -107,7 +108,7 @@ class AthleteTrainingAddPage extends ConsumerWidget {
               ),
             ),
           ],
-        ),
+        )),
       ),
     );
   }

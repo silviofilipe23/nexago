@@ -12,6 +12,7 @@ import '../../domain/category_ops/category_ops_logic.dart';
 import '../../domain/tournament_ops/tournament_ops_providers.dart';
 import 'organizer_generate_bracket_helpers.dart';
 import 'widgets/organizer_bracket_seed_preview.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 class OrganizerCategoryGenerateSePage extends ConsumerStatefulWidget {
   const OrganizerCategoryGenerateSePage({
@@ -145,12 +146,12 @@ class _OrganizerCategoryGenerateSePageState
           final ordered = seeds.isNotEmpty
               ? applySeedOrder(eligible, filterSeedTeamIdsToEligible(seeds, eligible))
               : eligible;
-          return ListView(
-            padding: const EdgeInsets.all(20),
+          return NexaReadableInset(builder: (context, inset) => ListView(
+            padding: EdgeInsets.fromLTRB(20 + inset, 20, 20 + inset, 20),
             children: [
               OrganizerBracketSeedPreview(teams: ordered),
             ],
-          );
+          ));
         },
       ),
       bottomNavigationBar: SafeArea(

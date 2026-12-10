@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -110,8 +111,8 @@ class _CenterCoachCheckinPageState
       title: 'Check-in',
       subtitle: member?.centerName.toUpperCase(),
       onBack: () => popOrGo(context, AppRoutes.centerCoachAgenda),
-      body: ListView(
-        padding: centerListPadding(context),
+      body: NexaReadableInset(builder: (context, inset) => ListView(
+        padding: centerListPadding(context, inset: inset),
         children: [
           ProfessorLinksPrimaryButton(
             key: const Key('center-checkin-scan'),
@@ -285,7 +286,7 @@ class _CenterCoachCheckinPageState
             ),
           ],
         ],
-      ),
+      )),
     );
   }
 }

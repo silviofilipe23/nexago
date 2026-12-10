@@ -27,6 +27,12 @@ abstract final class StoreStyle {
   static const double headerButton = 44;
   static const double gridGap = 12;
 
+  /// Largura máxima de um card da grade de produtos. O Flutter põe
+  /// `ceil(largura útil / (200 + gridGap))` colunas: qualquer celular (até
+  /// 400 úteis) segue com 2; no tablet entram mais colunas do mesmo tamanho,
+  /// porque a foto do card tem altura fixa ([photoHeight]).
+  static const double gridMaxTileWidth = 200;
+
   static Color surface(AppThemeColors c) => c.onSurface.withValues(alpha: 0.043);
   static Color secondary(AppThemeColors c) => c.onSurface.withValues(alpha: 0.62);
   static Color tertiary(AppThemeColors c) => c.onSurface.withValues(alpha: 0.40);

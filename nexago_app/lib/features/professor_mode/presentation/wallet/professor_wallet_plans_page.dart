@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/formatting/app_currency_format.dart';
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -52,64 +53,66 @@ class ProfessorWalletPlansPage extends ConsumerWidget {
         semanticLabel: 'Novo plano',
         onTap: () => showProfessorPlanEditor(context),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          const ProfessorLinksNote(
-            'Você define os preços para os alunos da sua carteira. Nas '
-            'arenas em que você é da equipe valem os preços da tabela da '
-            'arena.',
-            tone: ProfessorLinksNoteTone.blue,
-          ),
-          const SizedBox(height: 14),
-          if (plans == null && async.hasError)
-            ProfessorRetryCard(
-              message: 'Não foi possível carregar seus planos.',
-              onRetry: () => ref.invalidate(professorWalletPlansProvider),
-            )
-          else if (plans == null)
-            const ProfessorWalletLoading()
-          else if (plans.isEmpty)
-            const ProfessorLinksCard(
-              key: Key('professor-plans-empty'),
-              child: ProfessorMutedText(
-                'Nenhum plano ainda. Toque em "+" para criar a aula avulsa, '
-                'um pacote ou a mensalidade.',
-              ),
-            )
-          else
-            for (final p in plans) ...[
-              _PlanCard(
-                plan: p,
-                students: professorPlanStudentCount(p, students),
-                onTap: () => showProfessorPlanEditor(context, plan: p),
-                onToggle: (v) => _toggle(context, ref, p, v),
-              ),
-              const SizedBox(height: 10),
-            ],
-          const SizedBox(height: 8),
-          const ProfessorLinksKicker('Cobrança'),
-          const SizedBox(height: 8),
-          const ProfessorRowsBlock(
-            children: [
-              ProfessorInfoRow(
-                label: 'Recebimento',
-                value: 'PIX ou cartão',
-                sub: 'Cai direto na sua conta Asaas',
-              ),
-              ProfessorInfoRow(
-                label: 'Taxa nexaGO',
-                value: '$kProfessorChargeFeePercent%',
-                sub: 'mais a tarifa do Asaas',
-              ),
-              ProfessorInfoRow(
-                label: 'Multa por atraso',
-                value: '2% + 1% a.m.',
-                last: true,
-              ),
-            ],
-          ),
-        ],
+      body: NexaReadableInset(
+        builder: (context, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+          children: [
+            const ProfessorLinksNote(
+              'Você define os preços para os alunos da sua carteira. Nas '
+              'arenas em que você é da equipe valem os preços da tabela da '
+              'arena.',
+              tone: ProfessorLinksNoteTone.blue,
+            ),
+            const SizedBox(height: 14),
+            if (plans == null && async.hasError)
+              ProfessorRetryCard(
+                message: 'Não foi possível carregar seus planos.',
+                onRetry: () => ref.invalidate(professorWalletPlansProvider),
+              )
+            else if (plans == null)
+              const ProfessorWalletLoading()
+            else if (plans.isEmpty)
+              const ProfessorLinksCard(
+                key: Key('professor-plans-empty'),
+                child: ProfessorMutedText(
+                  'Nenhum plano ainda. Toque em "+" para criar a aula avulsa, '
+                  'um pacote ou a mensalidade.',
+                ),
+              )
+            else
+              for (final p in plans) ...[
+                _PlanCard(
+                  plan: p,
+                  students: professorPlanStudentCount(p, students),
+                  onTap: () => showProfessorPlanEditor(context, plan: p),
+                  onToggle: (v) => _toggle(context, ref, p, v),
+                ),
+                const SizedBox(height: 10),
+              ],
+            const SizedBox(height: 8),
+            const ProfessorLinksKicker('Cobrança'),
+            const SizedBox(height: 8),
+            const ProfessorRowsBlock(
+              children: [
+                ProfessorInfoRow(
+                  label: 'Recebimento',
+                  value: 'PIX ou cartão',
+                  sub: 'Cai direto na sua conta Asaas',
+                ),
+                ProfessorInfoRow(
+                  label: 'Taxa nexaGO',
+                  value: '$kProfessorChargeFeePercent%',
+                  sub: 'mais a tarifa do Asaas',
+                ),
+                ProfessorInfoRow(
+                  label: 'Multa por atraso',
+                  value: '2% + 1% a.m.',
+                  last: true,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

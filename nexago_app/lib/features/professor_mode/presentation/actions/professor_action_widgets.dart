@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -48,35 +49,40 @@ class ProfessorActionPage extends ConsumerWidget {
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              children: [
-                if (ctx == null && async.hasError)
-                  ProfessorRetryCard(
-                    message: async.error is ProfessorStudentsException
-                        ? (async.error as ProfessorStudentsException).message
-                        : 'Não foi possível carregar as turmas.',
-                    onRetry: () => ref
-                        .invalidate(professorActionsContextProvider(arenaId)),
-                  )
-                else if (ctx == null)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 40),
-                    child: Center(
-                      child: CircularProgressIndicator(color: AppColors.brand),
-                    ),
-                  )
-                else
-                  ..._spaced(builder(context, ctx)),
-              ],
+            child: NexaReadableInset(
+              builder: (context, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+                children: [
+                  if (ctx == null && async.hasError)
+                    ProfessorRetryCard(
+                      message: async.error is ProfessorStudentsException
+                          ? (async.error as ProfessorStudentsException).message
+                          : 'Não foi possível carregar as turmas.',
+                      onRetry: () => ref
+                          .invalidate(professorActionsContextProvider(arenaId)),
+                    )
+                  else if (ctx == null)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 40),
+                      child: Center(
+                        child:
+                            CircularProgressIndicator(color: AppColors.brand),
+                      ),
+                    )
+                  else
+                    ..._spaced(builder(context, ctx)),
+                ],
+              ),
             ),
           ),
           if (ctx != null && footer != null)
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                child: footer!(context, ctx),
+            NexaContentWidth(
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                  child: footer!(context, ctx),
+                ),
               ),
             ),
         ],

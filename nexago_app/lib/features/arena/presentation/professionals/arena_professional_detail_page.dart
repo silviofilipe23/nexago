@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -295,127 +296,129 @@ class _DetailViewState extends ConsumerState<_DetailView> {
       title: link.professorName,
       subtitle: arenaProfessorDetailSubtitle(link, now).toUpperCase(),
       onBack: () => popOrGo(context, AppRoutes.arenaProfessionals),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-        children: [
-          _ProfileCard(link: link, status: status),
-          if (canManage) ...[
-            const SizedBox(height: 14),
-            ProfessorLinksGhostButton(
-              key: const Key('arena-professor-converse'),
-              label: 'Conversar',
-              height: 46,
-              loading: _opening,
-              onPressed: status == ArenaProfessorLinkStatus.active
-                  ? () => _converse(link)
-                  : null,
-            ),
-            if (status != ArenaProfessorLinkStatus.active) ...[
-              const SizedBox(height: 8),
-              Text(
-                'O canal com o professor abre com o vínculo ativo.',
-                key: const Key('arena-professor-converse-hint'),
-                style: AppTypography.bodyS.copyWith(
-                  fontSize: 11.5,
-                  color: ProfessorLinksStyle.dim(colors),
+      body: NexaReadableInset(
+        builder: (_, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 4, 20 + inset, 32),
+          children: [
+            _ProfileCard(link: link, status: status),
+            if (canManage) ...[
+              const SizedBox(height: 14),
+              ProfessorLinksGhostButton(
+                key: const Key('arena-professor-converse'),
+                label: 'Conversar',
+                height: 46,
+                loading: _opening,
+                onPressed: status == ArenaProfessorLinkStatus.active
+                    ? () => _converse(link)
+                    : null,
+              ),
+              if (status != ArenaProfessorLinkStatus.active) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'O canal com o professor abre com o vínculo ativo.',
+                  key: const Key('arena-professor-converse-hint'),
+                  style: AppTypography.bodyS.copyWith(
+                    fontSize: 11.5,
+                    color: ProfessorLinksStyle.dim(colors),
+                  ),
                 ),
+              ],
+            ],
+            if (actions.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              _Actions(
+                actions: actions,
+                busy: _busy,
+                onAnalyze: () => analyzeArenaProfessorRequestFlow(
+                  context,
+                  ref,
+                  link,
+                  onBusy: _setBusy,
+                ),
+                onSuspend: () => _suspend(link),
+                onReactivate: () => _reactivate(link),
+                onEnd: () => _end(link),
+                onCancelInvite: () => _cancelInvite(link),
+                onResend: () => _resend(link),
               ),
             ],
-          ],
-          if (actions.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            _Actions(
-              actions: actions,
-              busy: _busy,
-              onAnalyze: () => analyzeArenaProfessorRequestFlow(
-                context,
-                ref,
-                link,
-                onBusy: _setBusy,
-              ),
-              onSuspend: () => _suspend(link),
-              onReactivate: () => _reactivate(link),
-              onEnd: () => _end(link),
-              onCancelInvite: () => _cancelInvite(link),
-              onResend: () => _resend(link),
-            ),
-          ],
-          const SizedBox(height: 24),
-          const ArenaProfessorSectionHead(
-            title: 'Permissões neste vínculo',
-            hint: 'Alterações ficam no histórico',
-          ),
-          const SizedBox(height: 8),
-          ArenaProfessorPermissionToggles(
-            type: link.type,
-            permissions: permissions,
-            busyKey: saving != null && saving.inFlight ? saving.key : null,
-            onChanged: editable
-                ? (key, value) => _togglePermission(link, key, value)
-                : null,
-          ),
-          if (_permError != null) ...[
-            const SizedBox(height: 8),
-            ArenaProfessorErrorBanner(_permError!),
-          ],
-          if (permissionsNote != null) ...[
-            const SizedBox(height: 10),
-            ProfessorLinksNote(
-              permissionsNote,
-              tone: ProfessorLinksNoteTone.yellow,
-            ),
-          ],
-          const SizedBox(height: 10),
-          const ProfessorLinksNote(
-            'Sem acesso a financeiro, preços ou administração da arena — '
-            'independentemente do tipo de vínculo.',
-          ),
-          if (showDiscount) ...[
             const SizedBox(height: 24),
             const ArenaProfessorSectionHead(
-              title: 'Desconto no aluguel de quadra',
-              hint: 'Reserva como professor',
+              title: 'Permissões neste vínculo',
+              hint: 'Alterações ficam no histórico',
             ),
             const SizedBox(height: 8),
-            _CourtDiscountCard(
-              percent: link.courtDiscountPercent,
-              startTime: link.courtDiscountStartTime,
-              endTime: link.courtDiscountEndTime,
-              busy: _busy,
-              onEdit: canManage && discountEditable
-                  ? () => _editCourtDiscount(link)
+            ArenaProfessorPermissionToggles(
+              type: link.type,
+              permissions: permissions,
+              busyKey: saving != null && saving.inFlight ? saving.key : null,
+              onChanged: editable
+                  ? (key, value) => _togglePermission(link, key, value)
                   : null,
             ),
+            if (_permError != null) ...[
+              const SizedBox(height: 8),
+              ArenaProfessorErrorBanner(_permError!),
+            ],
+            if (permissionsNote != null) ...[
+              const SizedBox(height: 10),
+              ProfessorLinksNote(
+                permissionsNote,
+                tone: ProfessorLinksNoteTone.yellow,
+              ),
+            ],
             const SizedBox(height: 10),
             const ProfessorLinksNote(
-              'Vale quando o professor reserva quadra “como professor”, sobre '
-              'o preço cheio de cada horário. Não soma com promoção ou cupom: '
-              'vale o menor preço. Só os horários inteiros dentro da faixa '
-              'têm desconto.',
+              'Sem acesso a financeiro, preços ou administração da arena — '
+              'independentemente do tipo de vínculo.',
             ),
-          ],
-          const SizedBox(height: 24),
-          const ArenaProfessorSectionHead(
-              title: 'Histórico', hint: 'Eventos imutáveis'),
-          const SizedBox(height: 12),
-          if (events.isEmpty)
-            Text(
-              'Sem eventos registrados ainda.',
-              style: AppTypography.bodyS.copyWith(
-                color: ProfessorLinksStyle.dim(colors),
+            if (showDiscount) ...[
+              const SizedBox(height: 24),
+              const ArenaProfessorSectionHead(
+                title: 'Desconto no aluguel de quadra',
+                hint: 'Reserva como professor',
               ),
-            )
-          else
-            ProfessorLinkTimeline(
-              entries: [
-                for (final event in events)
-                  ProfessorLinkTimelineEntry(
-                    title: arenaProfessorEventTitle(event, link),
-                    meta: arenaProfessorEventMeta(event, now),
-                  ),
-              ],
-            ),
-        ],
+              const SizedBox(height: 8),
+              _CourtDiscountCard(
+                percent: link.courtDiscountPercent,
+                startTime: link.courtDiscountStartTime,
+                endTime: link.courtDiscountEndTime,
+                busy: _busy,
+                onEdit: canManage && discountEditable
+                    ? () => _editCourtDiscount(link)
+                    : null,
+              ),
+              const SizedBox(height: 10),
+              const ProfessorLinksNote(
+                'Vale quando o professor reserva quadra “como professor”, sobre '
+                'o preço cheio de cada horário. Não soma com promoção ou cupom: '
+                'vale o menor preço. Só os horários inteiros dentro da faixa '
+                'têm desconto.',
+              ),
+            ],
+            const SizedBox(height: 24),
+            const ArenaProfessorSectionHead(
+                title: 'Histórico', hint: 'Eventos imutáveis'),
+            const SizedBox(height: 12),
+            if (events.isEmpty)
+              Text(
+                'Sem eventos registrados ainda.',
+                style: AppTypography.bodyS.copyWith(
+                  color: ProfessorLinksStyle.dim(colors),
+                ),
+              )
+            else
+              ProfessorLinkTimeline(
+                entries: [
+                  for (final event in events)
+                    ProfessorLinkTimelineEntry(
+                      title: arenaProfessorEventTitle(event, link),
+                      meta: arenaProfessorEventMeta(event, now),
+                    ),
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }

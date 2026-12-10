@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/errors/friendly_error_message.dart';
 import '../../../core/formatting/app_currency_format.dart';
 import '../../../core/layout/nexa_app_bar.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -221,9 +222,9 @@ class _ClassCancelPageState extends ConsumerState<ClassCancelPage> {
             ),
           ),
         );
-    return ListView(
+    return NexaReadableInset(builder: (context, inset) => ListView(
       key: const Key('class-cancel-reason'),
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
       children: [
         const ScheduleKicker('Antes de cancelar'),
         const SizedBox(height: 10),
@@ -256,7 +257,7 @@ class _ClassCancelPageState extends ConsumerState<ClassCancelPage> {
             ),
           ),
       ],
-    );
+    ));
   }
 
   Widget _summaryStep() {
@@ -311,9 +312,9 @@ class _ClassCancelPageState extends ConsumerState<ClassCancelPage> {
             ],
           ),
         );
-    return ListView(
+    return NexaReadableInset(builder: (context, inset) => ListView(
       key: const Key('class-cancel-summary'),
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
       children: [
         ScheduleCard(
           child: Column(
@@ -374,7 +375,7 @@ class _ClassCancelPageState extends ConsumerState<ClassCancelPage> {
               : 'Depois de ${_br(q.endsOn)} a vaga fica livre para outro aluno.',
         ),
       ],
-    );
+    ));
   }
 
   Widget _doneStep() {
@@ -400,9 +401,9 @@ class _ClassCancelPageState extends ConsumerState<ClassCancelPage> {
             ],
           ),
         );
-    return ListView(
+    return NexaReadableInset(builder: (context, inset) => ListView(
       key: const Key('class-cancel-done'),
-      padding: const EdgeInsets.fromLTRB(20, 32, 20, 32),
+      padding: EdgeInsets.fromLTRB(20 + inset, 32, 20 + inset, 32),
       children: [
         Center(
           child: Container(
@@ -451,6 +452,6 @@ class _ClassCancelPageState extends ConsumerState<ClassCancelPage> {
           child: const Text('Voltar aos meus planos'),
         ),
       ],
-    );
+    ));
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -50,140 +51,151 @@ class TournamentGroupViewPage extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: colors.canvas,
-      body: NexaAsyncView<TournamentDetail?>(
-        value: tournamentAsync,
-        onRetry: () => ref.invalidate(tournamentDetailProvider(tournamentId)),
-        skeleton: const Center(
-          child: CircularProgressIndicator(color: AppColors.brand),
-        ),
-        emptyWhen: (t) => t == null,
-        data: (value) {
-          final tournament = value!;
-          final offer = tournament.categoryOffers
-              .where((o) => o.id == categoryId)
-              .firstOrNull;
-          final cards = ref
-                  .watch(tournamentMatchCardsProvider(tournamentId))
-                  .valueOrNull ??
-              const [];
-          final matches = [for (final c in cards) c.match];
-          final cardsById = {for (final c in cards) c.match.id: c};
-          final teamIdsByCategory = ref
-                  .watch(tournamentUserTeamIdsByCategoryProvider(tournamentId))
-                  .valueOrNull ??
-              const <String, String>{};
-          final athleteTeamIds = athleteTeamIdsForHighlight(teamIdsByCategory);
-          final resolvedTeamNames = ref
-                  .watch(
-                    tournamentCategoryPoolTeamDisplayNamesProvider((
-                      tournamentId: tournamentId,
-                      categoryId: categoryId,
-                    )),
-                  )
-                  .valueOrNull ??
-              const {};
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: NexaAsyncView<TournamentDetail?>(
+            value: tournamentAsync,
+            onRetry: () =>
+                ref.invalidate(tournamentDetailProvider(tournamentId)),
+            skeleton: const Center(
+              child: CircularProgressIndicator(color: AppColors.brand),
+            ),
+            emptyWhen: (t) => t == null,
+            data: (value) {
+              final tournament = value!;
+              final offer = tournament.categoryOffers
+                  .where((o) => o.id == categoryId)
+                  .firstOrNull;
+              final cards = ref
+                      .watch(tournamentMatchCardsProvider(tournamentId))
+                      .valueOrNull ??
+                  const [];
+              final matches = [for (final c in cards) c.match];
+              final cardsById = {for (final c in cards) c.match.id: c};
+              final teamIdsByCategory = ref
+                      .watch(
+                          tournamentUserTeamIdsByCategoryProvider(tournamentId))
+                      .valueOrNull ??
+                  const <String, String>{};
+              final athleteTeamIds =
+                  athleteTeamIdsForHighlight(teamIdsByCategory);
+              final resolvedTeamNames = ref
+                      .watch(
+                        tournamentCategoryPoolTeamDisplayNamesProvider((
+                          tournamentId: tournamentId,
+                          categoryId: categoryId,
+                        )),
+                      )
+                      .valueOrNull ??
+                  const {};
 
-          final pool = poolMatchesForCategory(matches, categoryId)
-              .where((m) => m.poolId.trim() == poolId)
-              .toList();
-          final qualifiersPerGroup = offer?.qualifiersPerGroup ?? 2;
-          final group = buildPoolStandingsGroups(
-            poolMatches: pool,
-            cardsById: cardsById,
-            qualifiersPerGroup: qualifiersPerGroup,
-            athleteTeamIds: athleteTeamIds,
-            resolvedTeamNamesById: resolvedTeamNames,
-          ).where((g) => g.poolId == poolId).firstOrNull;
+              final pool = poolMatchesForCategory(matches, categoryId)
+                  .where((m) => m.poolId.trim() == poolId)
+                  .toList();
+              final qualifiersPerGroup = offer?.qualifiersPerGroup ?? 2;
+              final group = buildPoolStandingsGroups(
+                poolMatches: pool,
+                cardsById: cardsById,
+                qualifiersPerGroup: qualifiersPerGroup,
+                athleteTeamIds: athleteTeamIds,
+                resolvedTeamNamesById: resolvedTeamNames,
+              ).where((g) => g.poolId == poolId).firstOrNull;
 
-          final poolCards = [
-            for (final m in pool)
-              if (cardsById[m.id] != null) cardsById[m.id]!,
-          ]..sort((a, b) => compareMatchSequence(a.match, b.match));
+              final poolCards = [
+                for (final m in pool)
+                  if (cardsById[m.id] != null) cardsById[m.id]!,
+              ]..sort((a, b) => compareMatchSequence(a.match, b.match));
 
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(height: topInset + AppSpacing.xs),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-                child: Row(
-                  children: [
-                    NexaIconSquareButton(
-                      icon: Icons.arrow_back_rounded,
-                      onTap: () => context.pop(),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Text(
-                      offer?.name.toUpperCase() ?? 'CATEGORIA',
-                      style: AppTypography.labelS
-                          .copyWith(color: colors.onSurfaceMuted),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.screenH,
-                  AppSpacing.sm,
-                  AppSpacing.screenH,
-                  AppSpacing.xs,
-                ),
-                child: Text(
-                  group?.poolLabel ?? 'Grupo',
-                  style: AppTypography.titleL.copyWith(color: colors.onSurface),
-                ),
-              ),
-              Expanded(
-                child: group == null
-                    ? Padding(
-                        padding: const EdgeInsets.all(AppSpacing.xxl),
-                        child: Text(
-                          'Este grupo ainda não tem jogos publicados.',
-                          style: AppTypography.bodyM
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(height: topInset + AppSpacing.xs),
+                  Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                    child: Row(
+                      children: [
+                        NexaIconSquareButton(
+                          icon: Icons.arrow_back_rounded,
+                          onTap: () => context.pop(),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Text(
+                          offer?.name.toUpperCase() ?? 'CATEGORIA',
+                          style: AppTypography.labelS
                               .copyWith(color: colors.onSurfaceMuted),
                         ),
-                      )
-                    : ListView(
-                        padding: const EdgeInsets.only(bottom: AppSpacing.xxl),
-                        children: [
-                          TournamentPoolStandingsCard(
-                            group: group,
-                            qualifiersPerGroup: qualifiersPerGroup,
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                              AppSpacing.screenH,
-                              AppSpacing.lg,
-                              AppSpacing.screenH,
-                              AppSpacing.sm,
-                            ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.screenH,
+                      AppSpacing.sm,
+                      AppSpacing.screenH,
+                      AppSpacing.xs,
+                    ),
+                    child: Text(
+                      group?.poolLabel ?? 'Grupo',
+                      style: AppTypography.titleL
+                          .copyWith(color: colors.onSurface),
+                    ),
+                  ),
+                  Expanded(
+                    child: group == null
+                        ? Padding(
+                            padding: const EdgeInsets.all(AppSpacing.xxl),
                             child: Text(
-                              'PARTIDAS DO GRUPO',
-                              style: AppTypography.eyebrow
+                              'Este grupo ainda não tem jogos publicados.',
+                              style: AppTypography.bodyM
                                   .copyWith(color: colors.onSurfaceMuted),
                             ),
+                          )
+                        : ListView(
+                            padding:
+                                const EdgeInsets.only(bottom: AppSpacing.xxl),
+                            children: [
+                              TournamentPoolStandingsCard(
+                                group: group,
+                                qualifiersPerGroup: qualifiersPerGroup,
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  AppSpacing.screenH,
+                                  AppSpacing.lg,
+                                  AppSpacing.screenH,
+                                  AppSpacing.sm,
+                                ),
+                                child: Text(
+                                  'PARTIDAS DO GRUPO',
+                                  style: AppTypography.eyebrow
+                                      .copyWith(color: colors.onSurfaceMuted),
+                                ),
+                              ),
+                              for (final card in poolCards)
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    AppSpacing.screenH,
+                                    0,
+                                    AppSpacing.screenH,
+                                    AppSpacing.xxl,
+                                  ),
+                                  child: TournamentMatchCard(
+                                    viewModel: card,
+                                    athleteTeamIds: athleteTeamIds,
+                                    onTap: () => _openMatchDetail(
+                                        context, card.match.id),
+                                  ),
+                                ),
+                            ],
                           ),
-                          for (final card in poolCards)
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                AppSpacing.screenH,
-                                0,
-                                AppSpacing.screenH,
-                                AppSpacing.xxl,
-                              ),
-                              child: TournamentMatchCard(
-                                viewModel: card,
-                                athleteTeamIds: athleteTeamIds,
-                                onTap: () =>
-                                    _openMatchDetail(context, card.match.id),
-                              ),
-                            ),
-                        ],
-                      ),
-              ),
-            ],
-          );
-        },
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
       ),
     );
   }

@@ -22,6 +22,7 @@ import 'widgets/arena_review/arena_review_form_sections.dart';
 import 'widgets/arena_review/arena_review_success_view.dart';
 import 'widgets/arena_review/arena_review_widgets.dart';
 import '../../arenas/presentation/arena_booking_navigation.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// "Avaliar a arena" (`/booking/:bookingId/review`) — canvas "Avaliação da arena depois
 /// do horário · app do atleta" 02–03, com as opções que mudam com a nota e o fim com
@@ -339,10 +340,12 @@ class _ArenaReviewFormState extends ConsumerState<ArenaReviewForm> {
     return Column(
       children: [
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-            child: _formBody(context, rating),
-          ),
+          child: NexaReadableInset(
+              builder: (_, inset) => SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 24)
+                        .add(EdgeInsets.symmetric(horizontal: inset)),
+                    child: _formBody(context, rating),
+                  )),
         ),
         _SubmitBar(
           rating: rating,

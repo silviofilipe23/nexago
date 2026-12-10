@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../core/auth/auth_providers.dart';
 import '../../../core/deep_link/app_domains.dart';
 import '../../../core/errors/friendly_error_message.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/location/user_location_providers.dart';
 import '../../../core/router/routes.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -651,8 +652,10 @@ class _ArenaDetailBodyState extends ConsumerState<_ArenaDetailBody>
                       topInset: _topInset,
                     ),
                   ),
-                  SliverToBoxAdapter(
-                    child: KeyedSubtree(key: _introKey, child: intro),
+                  SliverNexaContentWidth(
+                    sliver: SliverToBoxAdapter(
+                      child: KeyedSubtree(key: _introKey, child: intro),
+                    ),
                   ),
                   SliverPersistentHeader(
                     pinned: true,
@@ -661,22 +664,24 @@ class _ArenaDetailBodyState extends ConsumerState<_ArenaDetailBody>
                       onTap: _selectTab,
                     ),
                   ),
-                  SliverToBoxAdapter(
-                    // Toda aba ocupa ao menos a tela abaixo das abas: trocar
-                    // de aba com elas grudadas não faz o topo pular.
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: (constraints.maxHeight - _pinnedHeight)
-                            .clamp(0.0, double.infinity),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          tabBody(ArenaDetailTab.book, bookTab),
-                          tabBody(ArenaDetailTab.play, playTab),
-                          tabBody(ArenaDetailTab.about, aboutTab),
-                          tabBody(ArenaDetailTab.reviews, reviewsTab),
-                        ],
+                  SliverNexaContentWidth(
+                    sliver: SliverToBoxAdapter(
+                      // Toda aba ocupa ao menos a tela abaixo das abas: trocar
+                      // de aba com elas grudadas não faz o topo pular.
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: (constraints.maxHeight - _pinnedHeight)
+                              .clamp(0.0, double.infinity),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            tabBody(ArenaDetailTab.book, bookTab),
+                            tabBody(ArenaDetailTab.play, playTab),
+                            tabBody(ArenaDetailTab.about, aboutTab),
+                            tabBody(ArenaDetailTab.reviews, reviewsTab),
+                          ],
+                        ),
                       ),
                     ),
                   ),

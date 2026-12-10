@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -646,20 +647,25 @@ class _TournamentRegistrationPixPageState
           onBack: _onBack,
           title: registrationChargePageTitle(_liveMethod),
         ),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.screenH,
-            AppSpacing.lg,
-            AppSpacing.screenH,
-            AppSpacing.xxl,
-          ),
-          children: [
-            TournamentAccessBanner(
-              onboardingCompleted: access.onboardingCompleted,
-              blockMessage: access.blockMessage,
-              missingStepTitles: access.missingStepTitles,
+        body: NexaReadableInset(
+          builder: (_, inset) => Padding(
+            padding: EdgeInsets.symmetric(horizontal: inset),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.screenH,
+                AppSpacing.lg,
+                AppSpacing.screenH,
+                AppSpacing.xxl,
+              ),
+              children: [
+                TournamentAccessBanner(
+                  onboardingCompleted: access.onboardingCompleted,
+                  blockMessage: access.blockMessage,
+                  missingStepTitles: access.missingStepTitles,
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       );
     }
@@ -702,281 +708,286 @@ class _TournamentRegistrationPixPageState
         onBack: _onBack,
         title: registrationChargePageTitle(_liveMethod),
       ),
-      body: _paymentFailed
-          ? _buildFailedBody(context)
-          : Column(
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.screenH,
-                      AppSpacing.lg,
-                      AppSpacing.screenH,
-                      AppSpacing.xxl,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (hasHoldCountdown) ...[
-                          RegistrationWizardNotice(
-                            expiresAt: holdExpiresAt,
-                            totalWindow: registrationHoldCountdownTotalWindow(
-                              holdMinutes: widget.args.holdMinutes,
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                        ],
-                        if (!showCharge) ...[
-                          if (ownPerkOffer == SquadOwnPerkOffer.freeShare) ...[
-                            _SquadFreeShareCard(
-                              remaining: _ownPerk?.remaining,
-                              loading: _confirmingFree,
-                              enabled: !_loadingCharge && !_confirmingFree,
-                              onConfirm: _confirmSquadFree,
-                            ),
-                            const SizedBox(height: 20),
-                          ] else if (ownPerkOffer ==
-                                  SquadOwnPerkOffer.freeOnlyOwnShare ||
-                              ownPerkOffer == SquadOwnPerkOffer.freeUsedUp) ...[
-                            _SquadPerkNote(
-                              text: ownPerkOffer ==
-                                      SquadOwnPerkOffer.freeUsedUp
-                                  ? 'Suas inscrições grátis deste mês já foram '
-                                      'usadas.'
-                                  : 'Sua inscrição grátis do NexaSquad cobre só '
-                                      'a sua parcela. Para usá-la, volte e '
-                                      'escolha pagar só a sua parte.',
-                            ),
-                            const SizedBox(height: 16),
-                          ],
-                          RegistrationPaymentMethodPicker(
-                            value: _method,
-                            methods: _acceptedMethods,
-                            amountReais: methodQuote.pixCents / 100,
-                            cardFeeReais: methodQuote.cardFeeCents / 100,
-                            enabled: !_loadingCharge,
-                            onChanged: (m) => setState(() {
-                              _method = m;
-                              _chargeError = null;
-                            }),
-                          ),
-                          SizedBox(height: 12),
-                          Text(
-                            '${widget.args.tournamentName} · ${widget.args.categoryName}',
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(
-                                  color: context.themeColors.onSurfaceMuted,
-                                  fontWeight: FontWeight.w500,
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: _paymentFailed
+              ? _buildFailedBody(context)
+              : Column(
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.screenH,
+                          AppSpacing.lg,
+                          AppSpacing.screenH,
+                          AppSpacing.xxl,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (hasHoldCountdown) ...[
+                              RegistrationWizardNotice(
+                                expiresAt: holdExpiresAt,
+                                totalWindow: registrationHoldCountdownTotalWindow(
+                                  holdMinutes: widget.args.holdMinutes,
                                 ),
-                          ),
-                          SizedBox(height: 20),
-                          if (cashbackCtx != null &&
-                              cashbackQuote.mode !=
-                                  CashbackToggleMode.hidden) ...[
-                            CheckoutCashbackToggle(
-                              priceCents: cashbackQuote.priceCents,
-                              availableCents: cashbackCtx.availableCents,
-                              config: cashbackCtx.config,
-                              value: _useCashback,
-                              enabled: !_loadingCharge,
-                              onChanged: (v) =>
-                                  setState(() => _useCashback = v),
-                            ),
-                            const SizedBox(height: 20),
-                          ],
-                          BookingPixCpfField(
-                            controller: _cpfController,
-                            errorText: _cpfHint,
-                            onSubmitted: _hasValidCpf ? _loadCharge : null,
-                            helperText: _method ==
-                                    RegistrationPaymentMethod.card
-                                ? 'Exigido pelo emissor da cobrança no cartão.'
-                                : 'Necessário pela legislação brasileira para '
-                                    'emissão do PIX.',
-                          ),
-                          SizedBox(height: 12),
-                          BookingPixSaveCpfTile(
-                            value: _saveCpf,
-                            onChanged: (v) => setState(() => _saveCpf = v),
-                          ),
-                          const SizedBox(height: 12),
-                          SquadCodeField(
-                            controller: _squadCodeController,
-                            registrationId: widget.args.registrationId,
-                            athleteUids: snap?.participantUids ?? const [],
-                            enabled: !_loadingCharge && !_confirmingFree,
-                            onChanged: (check) =>
-                                setState(() => _squad = check),
-                            onOwnPerk: (perk) =>
-                                setState(() => _ownPerk = perk),
-                          ),
-                          if (_squadDiscountCents > 0 ||
-                              perkDiscountCents > 0 ||
-                              serviceFeeCents > 0 ||
-                              cardFeeCents > 0) ...[
-                            const SizedBox(height: 16),
-                            SquadCheckoutSummary(
-                              priceCents: reaisToCents(_shareReais),
-                              serviceFeeCents: serviceFeeCents,
-                              discountCents: _squadDiscountCents,
-                              discountLabel: _squadPreview.origin == 'code'
-                                  ? 'Código ${_squadPreview.code}'
-                                  : 'Indicação',
-                              ownPerkCents: perkDiscountCents,
-                              ownPerkLabel:
-                                  'Benefício de embaixador '
-                                  '(${squadPercent(_ownPerk?.pct ?? 0)})',
-                              cashbackCents: cashbackQuote.appliedPreviewCents,
-                              cardFeeCents: cardFeeCents,
-                              cardFeeLabel: 'Taxas do cartão',
-                              totalCents: methodQuote.totalCents(_method),
-                            ),
-                          ],
-                          if (_chargeError != null) ...[
-                            SizedBox(height: 16),
-                            _PixErrorCard(
-                              message: _chargeError!,
-                              onRetry: _loadCharge,
-                            ),
-                          ],
-                        ] else ...[
-                          if (displayExpiresAt != null) ...[
-                            BookingPixExpiryCard(
-                              expiresAt: displayExpiresAt,
-                              // A cobrança vale `chargedReais` (preço + taxa
-                              // de serviço − desconto − saldo).
-                              amountReais: _pix?.chargedReais ??
-                                  _card?.chargedReais ??
-                                  _shareReais,
-                            ),
-                            const SizedBox(height: 20),
-                          ],
-                          if (liveServiceFeeReais > 0) ...[
-                            Text(
-                              'Inclui ${formatBRL(liveServiceFeeReais)} de '
-                              'taxa de serviço',
-                              key: const Key('service-fee-note'),
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(
-                                    color: context.themeColors.onSurfaceMuted,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                            ),
-                            const SizedBox(height: 12),
-                          ],
-                          if (liveCardFeeReais > 0) ...[
-                            Text(
-                              'Inclui ${formatBRL(liveCardFeeReais)} de '
-                              'taxas do cartão',
-                              key: const Key('card-fee-note'),
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(
-                                    color: context.themeColors.onSurfaceMuted,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                            ),
-                            const SizedBox(height: 12),
-                          ],
-                          if (liveSquadDiscountReais > 0) ...[
-                            Text(
-                              '${formatBRL(liveSquadDiscountReais)} de '
-                              'desconto pela indicação de embaixador',
-                              key: const Key('squad-discount-note'),
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(
-                                    color: context.themeColors.win,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                            ),
-                            const SizedBox(height: 12),
-                          ],
-                          if (liveSquadPerkReais > 0) ...[
-                            Text(
-                              '${formatBRL(liveSquadPerkReais)} de desconto '
-                              'do seu benefício de embaixador',
-                              key: const Key('squad-perk-note'),
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(
-                                    color: context.themeColors.win,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                            ),
-                            const SizedBox(height: 12),
-                          ],
-                          if (liveCashbackAppliedReais > 0) ...[
-                            CheckoutCashbackAppliedNote(
-                              appliedCents: reaisToCents(
-                                liveCashbackAppliedReais,
                               ),
-                            ),
-                            const SizedBox(height: 16),
-                          ],
-                          if (liveMethod == RegistrationPaymentMethod.card) ...[
-                            RegistrationCardCheckoutPanel(
-                              amountReais: _card!.chargedReais,
-                              onOpen: _openCardCheckout,
-                            ),
-                            SizedBox(height: 16),
-                            const BookingPixWaitingCard(),
-                            SizedBox(height: 12),
-                            TextButton(
-                              onPressed:
-                                  _cancelling ? null : _cancelCardAndChooseAgain,
-                              child: Text(
-                                'Cancelar e trocar o meio de pagamento',
+                              const SizedBox(height: 20),
+                            ],
+                            if (!showCharge) ...[
+                              if (ownPerkOffer == SquadOwnPerkOffer.freeShare) ...[
+                                _SquadFreeShareCard(
+                                  remaining: _ownPerk?.remaining,
+                                  loading: _confirmingFree,
+                                  enabled: !_loadingCharge && !_confirmingFree,
+                                  onConfirm: _confirmSquadFree,
+                                ),
+                                const SizedBox(height: 20),
+                              ] else if (ownPerkOffer ==
+                                      SquadOwnPerkOffer.freeOnlyOwnShare ||
+                                  ownPerkOffer == SquadOwnPerkOffer.freeUsedUp) ...[
+                                _SquadPerkNote(
+                                  text: ownPerkOffer ==
+                                          SquadOwnPerkOffer.freeUsedUp
+                                      ? 'Suas inscrições grátis deste mês já foram '
+                                          'usadas.'
+                                      : 'Sua inscrição grátis do NexaSquad cobre só '
+                                          'a sua parcela. Para usá-la, volte e '
+                                          'escolha pagar só a sua parte.',
+                                ),
+                                const SizedBox(height: 16),
+                              ],
+                              RegistrationPaymentMethodPicker(
+                                value: _method,
+                                methods: _acceptedMethods,
+                                amountReais: methodQuote.pixCents / 100,
+                                cardFeeReais: methodQuote.cardFeeCents / 100,
+                                enabled: !_loadingCharge,
+                                onChanged: (m) => setState(() {
+                                  _method = m;
+                                  _chargeError = null;
+                                }),
                               ),
-                            ),
-                          ] else ...[
-                            BookingPixQrCard(
-                              base64: _pix!.qrCodeBase64,
-                              payload: _pix!.qrCode,
-                            ),
-                            SizedBox(height: 16),
-                            BookingPixCopyButton(
-                              onPressed: () async {
-                                await Clipboard.setData(
-                                  ClipboardData(text: _pix!.qrCode),
-                                );
-                                if (!context.mounted) return;
-                                showAppSnackBar(context, 'Código PIX copiado.');
-                              },
-                            ),
-                            SizedBox(height: 16),
-                            const BookingPixWaitingCard(),
-                            SizedBox(height: 12),
-                            TextButton(
-                              onPressed: _cancelling
-                                  ? null
-                                  : () async {
-                                      await _handlePaymentNotCompleted();
-                                      if (!context.mounted) return;
-                                      context.pop();
-                                    },
-                              child: Text('Voltar sem pagar'),
-                            ),
+                              SizedBox(height: 12),
+                              Text(
+                                '${widget.args.tournamentName} · ${widget.args.categoryName}',
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(
+                                      color: context.themeColors.onSurfaceMuted,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                              ),
+                              SizedBox(height: 20),
+                              if (cashbackCtx != null &&
+                                  cashbackQuote.mode !=
+                                      CashbackToggleMode.hidden) ...[
+                                CheckoutCashbackToggle(
+                                  priceCents: cashbackQuote.priceCents,
+                                  availableCents: cashbackCtx.availableCents,
+                                  config: cashbackCtx.config,
+                                  value: _useCashback,
+                                  enabled: !_loadingCharge,
+                                  onChanged: (v) =>
+                                      setState(() => _useCashback = v),
+                                ),
+                                const SizedBox(height: 20),
+                              ],
+                              BookingPixCpfField(
+                                controller: _cpfController,
+                                errorText: _cpfHint,
+                                onSubmitted: _hasValidCpf ? _loadCharge : null,
+                                helperText: _method ==
+                                        RegistrationPaymentMethod.card
+                                    ? 'Exigido pelo emissor da cobrança no cartão.'
+                                    : 'Necessário pela legislação brasileira para '
+                                        'emissão do PIX.',
+                              ),
+                              SizedBox(height: 12),
+                              BookingPixSaveCpfTile(
+                                value: _saveCpf,
+                                onChanged: (v) => setState(() => _saveCpf = v),
+                              ),
+                              const SizedBox(height: 12),
+                              SquadCodeField(
+                                controller: _squadCodeController,
+                                registrationId: widget.args.registrationId,
+                                athleteUids: snap?.participantUids ?? const [],
+                                enabled: !_loadingCharge && !_confirmingFree,
+                                onChanged: (check) =>
+                                    setState(() => _squad = check),
+                                onOwnPerk: (perk) =>
+                                    setState(() => _ownPerk = perk),
+                              ),
+                              if (_squadDiscountCents > 0 ||
+                                  perkDiscountCents > 0 ||
+                                  serviceFeeCents > 0 ||
+                                  cardFeeCents > 0) ...[
+                                const SizedBox(height: 16),
+                                SquadCheckoutSummary(
+                                  priceCents: reaisToCents(_shareReais),
+                                  serviceFeeCents: serviceFeeCents,
+                                  discountCents: _squadDiscountCents,
+                                  discountLabel: _squadPreview.origin == 'code'
+                                      ? 'Código ${_squadPreview.code}'
+                                      : 'Indicação',
+                                  ownPerkCents: perkDiscountCents,
+                                  ownPerkLabel:
+                                      'Benefício de embaixador '
+                                      '(${squadPercent(_ownPerk?.pct ?? 0)})',
+                                  cashbackCents: cashbackQuote.appliedPreviewCents,
+                                  cardFeeCents: cardFeeCents,
+                                  cardFeeLabel: 'Taxas do cartão',
+                                  totalCents: methodQuote.totalCents(_method),
+                                ),
+                              ],
+                              if (_chargeError != null) ...[
+                                SizedBox(height: 16),
+                                _PixErrorCard(
+                                  message: _chargeError!,
+                                  onRetry: _loadCharge,
+                                ),
+                              ],
+                            ] else ...[
+                              if (displayExpiresAt != null) ...[
+                                BookingPixExpiryCard(
+                                  expiresAt: displayExpiresAt,
+                                  // A cobrança vale `chargedReais` (preço + taxa
+                                  // de serviço − desconto − saldo).
+                                  amountReais: _pix?.chargedReais ??
+                                      _card?.chargedReais ??
+                                      _shareReais,
+                                ),
+                                const SizedBox(height: 20),
+                              ],
+                              if (liveServiceFeeReais > 0) ...[
+                                Text(
+                                  'Inclui ${formatBRL(liveServiceFeeReais)} de '
+                                  'taxa de serviço',
+                                  key: const Key('service-fee-note'),
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(
+                                        color: context.themeColors.onSurfaceMuted,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                ),
+                                const SizedBox(height: 12),
+                              ],
+                              if (liveCardFeeReais > 0) ...[
+                                Text(
+                                  'Inclui ${formatBRL(liveCardFeeReais)} de '
+                                  'taxas do cartão',
+                                  key: const Key('card-fee-note'),
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(
+                                        color: context.themeColors.onSurfaceMuted,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                ),
+                                const SizedBox(height: 12),
+                              ],
+                              if (liveSquadDiscountReais > 0) ...[
+                                Text(
+                                  '${formatBRL(liveSquadDiscountReais)} de '
+                                  'desconto pela indicação de embaixador',
+                                  key: const Key('squad-discount-note'),
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(
+                                        color: context.themeColors.win,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                ),
+                                const SizedBox(height: 12),
+                              ],
+                              if (liveSquadPerkReais > 0) ...[
+                                Text(
+                                  '${formatBRL(liveSquadPerkReais)} de desconto '
+                                  'do seu benefício de embaixador',
+                                  key: const Key('squad-perk-note'),
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(
+                                        color: context.themeColors.win,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                ),
+                                const SizedBox(height: 12),
+                              ],
+                              if (liveCashbackAppliedReais > 0) ...[
+                                CheckoutCashbackAppliedNote(
+                                  appliedCents: reaisToCents(
+                                    liveCashbackAppliedReais,
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                              ],
+                              if (liveMethod == RegistrationPaymentMethod.card) ...[
+                                RegistrationCardCheckoutPanel(
+                                  amountReais: _card!.chargedReais,
+                                  onOpen: _openCardCheckout,
+                                ),
+                                SizedBox(height: 16),
+                                const BookingPixWaitingCard(),
+                                SizedBox(height: 12),
+                                TextButton(
+                                  onPressed:
+                                      _cancelling ? null : _cancelCardAndChooseAgain,
+                                  child: Text(
+                                    'Cancelar e trocar o meio de pagamento',
+                                  ),
+                                ),
+                              ] else ...[
+                                BookingPixQrCard(
+                                  base64: _pix!.qrCodeBase64,
+                                  payload: _pix!.qrCode,
+                                ),
+                                SizedBox(height: 16),
+                                BookingPixCopyButton(
+                                  onPressed: () async {
+                                    await Clipboard.setData(
+                                      ClipboardData(text: _pix!.qrCode),
+                                    );
+                                    if (!context.mounted) return;
+                                    showAppSnackBar(context, 'Código PIX copiado.');
+                                  },
+                                ),
+                                SizedBox(height: 16),
+                                const BookingPixWaitingCard(),
+                                SizedBox(height: 12),
+                                TextButton(
+                                  onPressed: _cancelling
+                                      ? null
+                                      : () async {
+                                          await _handlePaymentNotCompleted();
+                                          if (!context.mounted) return;
+                                          context.pop();
+                                        },
+                                  child: Text('Voltar sem pagar'),
+                                ),
+                              ],
+                            ],
                           ],
-                        ],
-                      ],
+                        ),
+                      ),
                     ),
-                  ),
+                    if (!showCharge)
+                      BookingPixGenerateBar(
+                        enabled: _hasValidCpf && !_confirmingFree,
+                        loading: _loadingCharge,
+                        onPressed: _loadCharge,
+                        label: registrationChargeButtonLabel(
+                          _method,
+                          chargeReais: methodQuote.totalCents(_method) / 100,
+                        ),
+                      ),
+                  ],
                 ),
-                if (!showCharge)
-                  BookingPixGenerateBar(
-                    enabled: _hasValidCpf && !_confirmingFree,
-                    loading: _loadingCharge,
-                    onPressed: _loadCharge,
-                    label: registrationChargeButtonLabel(
-                      _method,
-                      chargeReais: methodQuote.totalCents(_method) / 100,
-                    ),
-                  ),
-              ],
-            ),
+        ),
+      ),
     );
   }
 

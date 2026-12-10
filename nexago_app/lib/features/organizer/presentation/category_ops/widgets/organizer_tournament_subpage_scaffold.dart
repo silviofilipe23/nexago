@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:nexago_app/core/layout/nexa_page_header.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import 'package:nexago_app/core/theme/app_typography.dart';
@@ -33,7 +34,14 @@ class OrganizerTournamentSubpageScaffold extends StatelessWidget {
             onBack: onBack ?? () => context.pop(),
             trailing: trailing,
           ),
-          child: CustomScrollView(slivers: slivers),
+          // No tablet o conteúdo fica numa coluna de leitura; a rolagem
+          // continua na largura toda.
+          child: CustomScrollView(
+            slivers: [
+              for (final sliver in slivers)
+                SliverNexaContentWidth(sliver: sliver),
+            ],
+          ),
         ),
       ),
     );

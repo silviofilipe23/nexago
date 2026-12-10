@@ -27,6 +27,7 @@ import 'widgets/store_checkout_parts.dart';
 import 'widgets/store_order_parts.dart';
 import 'widgets/store_style.dart';
 import 'package:nexago_app/core/ui/nexa_skeleton.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Loja · Meus pedidos (app 08, `/loja/pedidos`).
 ///
@@ -249,13 +250,13 @@ class _StoreOrdersPageState extends ConsumerState<StoreOrdersPage> {
           ),
         );
 
-    return ListView(
+    return NexaReadableInset(builder: (_, inset) => ListView(
       padding: EdgeInsets.fromLTRB(
         0,
         6,
         0,
         AppSpacing.xxxl + MediaQuery.paddingOf(context).bottom,
-      ),
+      ).add(EdgeInsets.symmetric(horizontal: inset)),
       children: [
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -348,7 +349,7 @@ class _StoreOrdersPageState extends ConsumerState<StoreOrdersPage> {
           ),
         ),
       ],
-    );
+    ));
   }
 }
 

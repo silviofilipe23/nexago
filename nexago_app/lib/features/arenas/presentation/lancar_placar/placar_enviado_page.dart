@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/layout/nexa_app_bar.dart';
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme_colors.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -123,104 +124,106 @@ class PlacarEnviadoPage extends StatelessWidget {
           ),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-        children: [
-          Center(
-            child: Container(
-              width: 76,
-              height: 76,
-              decoration: BoxDecoration(
-                color: colors.win,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: colors.win.withValues(alpha: 0.18),
-                    spreadRadius: 14,
+      body: NexaReadableInset(
+          builder: (_, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(24 + inset, 24, 24 + inset, 24),
+                children: [
+                  Center(
+                    child: Container(
+                      width: 76,
+                      height: 76,
+                      decoration: BoxDecoration(
+                        color: colors.win,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: colors.win.withValues(alpha: 0.18),
+                            spreadRadius: 14,
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.check_rounded,
+                        size: 40,
+                        color: Color(0xFF0A0A0A),
+                      ),
+                    ),
                   ),
-                ],
-              ),
-              child: const Icon(
-                Icons.check_rounded,
-                size: 40,
-                color: Color(0xFF0A0A0A),
-              ),
-            ),
-          ),
-          const SizedBox(height: 28),
-          Text(
-            headline,
-            key: const Key('placar-enviado-headline'),
-            textAlign: TextAlign.center,
-            style: AppTypography.soraRegular(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              color: colors.onSurface,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            lines,
-            textAlign: TextAlign.center,
-            style: AppTypography.mono(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: colors.onSurface.withValues(alpha: 0.8),
-            ),
-          ),
-          const SizedBox(height: 18),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: colors.surfaceCard,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: colors.onSurface.withValues(alpha: 0.08),
-              ),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.schedule_rounded, size: 18, color: colors.pending),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text.rich(
-                    key: const Key('placar-enviado-notice'),
-                    TextSpan(
+                  const SizedBox(height: 28),
+                  Text(
+                    headline,
+                    key: const Key('placar-enviado-headline'),
+                    textAlign: TextAlign.center,
+                    style: AppTypography.soraRegular(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    lines,
+                    textAlign: TextAlign.center,
+                    style: AppTypography.mono(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: colors.onSurface.withValues(alpha: 0.8),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceCard,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: colors.onSurface.withValues(alpha: 0.08),
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (notice.names.isNotEmpty)
-                          TextSpan(
-                            text: notice.names,
+                        Icon(Icons.schedule_rounded,
+                            size: 18, color: colors.pending),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text.rich(
+                            key: const Key('placar-enviado-notice'),
+                            TextSpan(
+                              children: [
+                                if (notice.names.isNotEmpty)
+                                  TextSpan(
+                                    text: notice.names,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: colors.onSurface,
+                                    ),
+                                  ),
+                                TextSpan(text: notice.rest),
+                              ],
+                            ),
                             style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: colors.onSurface,
+                              fontSize: 13,
+                              height: 1.45,
+                              color: colors.onSurface.withValues(alpha: 0.75),
                             ),
                           ),
-                        TextSpan(text: notice.rest),
+                        ),
                       ],
                     ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Conta nas estatísticas de todo mundo depois de confirmado. Não '
+                    'entra no ranking.',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 13,
-                      height: 1.45,
-                      color: colors.onSurface.withValues(alpha: 0.75),
+                      fontSize: 12,
+                      color: colors.onSurface.withValues(alpha: 0.6),
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            'Conta nas estatísticas de todo mundo depois de confirmado. Não '
-            'entra no ranking.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12,
-              color: colors.onSurface.withValues(alpha: 0.6),
-            ),
-          ),
-        ],
-      ),
+                ],
+              )),
     );
   }
 }

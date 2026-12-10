@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -238,120 +239,125 @@ class _FriendlyMatchInviteBuilderPageState
           ),
         ),
       ),
-      body: Column(
-        children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              children: [
-                const InviteBuilderSectionTitle(label: 'Objetivo'),
-                const SizedBox(height: 10),
-                InviteBuilderObjectivePicker(
-                  selected: _objective,
-                  onSelected: (value) => setState(() => _objective = value),
-                ),
-                const SizedBox(height: 24),
-                const InviteBuilderSectionTitle(label: 'Esporte'),
-                const SizedBox(height: 10),
-                if (sports.isEmpty)
-                  Text(
-                    'Complete seu perfil esportivo para convidar alguém.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceMuted,
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  children: [
+                    const InviteBuilderSectionTitle(label: 'Objetivo'),
+                    const SizedBox(height: 10),
+                    InviteBuilderObjectivePicker(
+                      selected: _objective,
+                      onSelected: (value) => setState(() => _objective = value),
                     ),
-                  )
-                else
-                  InviteBuilderSportChips(
-                    sports: sports,
-                    selectedSport: _sport,
-                    onSelected: (sport) => setState(() => _sport = sport),
-                  ),
-                const SizedBox(height: 24),
-                const InviteBuilderSectionTitle(
-                  label: 'Quando',
-                  icon: Icons.event_rounded,
-                ),
-                const SizedBox(height: 10),
-                InviteBuilderDateRow(
-                  days: dayOptions,
-                  selectedDay: _selectedDay,
-                  onDaySelected: (day) => setState(() {
-                    _selectedDay = day;
-                    _syncScheduledAt();
-                  }),
-                ),
-                const SizedBox(height: 10),
-                InviteBuilderTimeRow(
-                  times: timeOptions,
-                  selectedTime: _selectedTime,
-                  onTimeSelected: (time) => setState(() {
-                    _selectedTime = time;
-                    _syncScheduledAt();
-                  }),
-                ),
-                if (_alternativeTimes.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  for (var i = 0; i < _alternativeTimes.length; i++)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _AlternativeTimeChip(
-                        label: altFormat
-                            .format(_alternativeTimes[i].toLocal())
-                            .replaceAll('.', ''),
-                        onRemove: () =>
-                            setState(() => _alternativeTimes.removeAt(i)),
+                    const SizedBox(height: 24),
+                    const InviteBuilderSectionTitle(label: 'Esporte'),
+                    const SizedBox(height: 10),
+                    if (sports.isEmpty)
+                      Text(
+                        'Complete seu perfil esportivo para convidar alguém.',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceMuted,
+                        ),
+                      )
+                    else
+                      InviteBuilderSportChips(
+                        sports: sports,
+                        selectedSport: _sport,
+                        onSelected: (sport) => setState(() => _sport = sport),
                       ),
+                    const SizedBox(height: 24),
+                    const InviteBuilderSectionTitle(
+                      label: 'Quando',
+                      icon: Icons.event_rounded,
                     ),
-                ],
-                if (_alternativeTimes.length < 2 && _scheduledAt != null)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: () async {
-                        final picked = await _pickAlternativeDateTime();
-                        if (picked != null) {
-                          setState(() => _alternativeTimes.add(picked));
+                    const SizedBox(height: 10),
+                    InviteBuilderDateRow(
+                      days: dayOptions,
+                      selectedDay: _selectedDay,
+                      onDaySelected: (day) => setState(() {
+                        _selectedDay = day;
+                        _syncScheduledAt();
+                      }),
+                    ),
+                    const SizedBox(height: 10),
+                    InviteBuilderTimeRow(
+                      times: timeOptions,
+                      selectedTime: _selectedTime,
+                      onTimeSelected: (time) => setState(() {
+                        _selectedTime = time;
+                        _syncScheduledAt();
+                      }),
+                    ),
+                    if (_alternativeTimes.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      for (var i = 0; i < _alternativeTimes.length; i++)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: _AlternativeTimeChip(
+                            label: altFormat
+                                .format(_alternativeTimes[i].toLocal())
+                                .replaceAll('.', ''),
+                            onRemove: () =>
+                                setState(() => _alternativeTimes.removeAt(i)),
+                          ),
+                        ),
+                    ],
+                    if (_alternativeTimes.length < 2 && _scheduledAt != null)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: () async {
+                            final picked = await _pickAlternativeDateTime();
+                            if (picked != null) {
+                              setState(() => _alternativeTimes.add(picked));
+                            }
+                          },
+                          icon: const Icon(Icons.add_rounded, size: 18),
+                          label: const Text('Adicionar horário alternativo'),
+                          style: TextButton.styleFrom(
+                            foregroundColor: AppColors.brand,
+                            textStyle: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 24),
+                    const InviteBuilderSectionTitle(
+                      label: 'Onde',
+                      icon: Icons.place_outlined,
+                    ),
+                    const SizedBox(height: 10),
+                    InviteBuilderWhereSection(
+                      mode: _locationMode,
+                      onModeChanged: (mode) => setState(() {
+                        _locationMode = mode;
+                        if (mode == InviteBuilderLocationMode.catalog) {
+                          _freeTextController.clear();
+                        } else {
+                          _arena = null;
                         }
-                      },
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                      label: const Text('Adicionar horário alternativo'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.brand,
-                        textStyle: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
+                      }),
+                      onPickArena: _pickArena,
+                      arena: _arena,
+                      freeTextController: _freeTextController,
                     ),
-                  ),
-                const SizedBox(height: 24),
-                const InviteBuilderSectionTitle(
-                  label: 'Onde',
-                  icon: Icons.place_outlined,
+                  ],
                 ),
-                const SizedBox(height: 10),
-                InviteBuilderWhereSection(
-                  mode: _locationMode,
-                  onModeChanged: (mode) => setState(() {
-                    _locationMode = mode;
-                    if (mode == InviteBuilderLocationMode.catalog) {
-                      _freeTextController.clear();
-                    } else {
-                      _arena = null;
-                    }
-                  }),
-                  onPickArena: _pickArena,
-                  arena: _arena,
-                  freeTextController: _freeTextController,
+              ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: InviteBuilderSendButton(busy: _sending, onPressed: _send),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: InviteBuilderSendButton(busy: _sending, onPressed: _send),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

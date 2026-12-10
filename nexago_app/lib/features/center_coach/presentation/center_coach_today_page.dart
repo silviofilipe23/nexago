@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/formatting/app_currency_format.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -109,8 +110,8 @@ class CenterCoachTodayPage extends ConsumerWidget {
       body: RefreshIndicator(
         color: AppColors.brand,
         onRefresh: () async => ref.invalidate(coachSessionsProvider(range)),
-        child: ListView(
-          padding: centerListPadding(context),
+        child: NexaReadableInset(builder: (context, inset) => ListView(
+          padding: centerListPadding(context, inset: inset),
           children: [
             if (member == null || !member.isActive)
               const ProfessorLinksCard(
@@ -317,7 +318,7 @@ class CenterCoachTodayPage extends ConsumerWidget {
               ],
             ],
           ],
-        ),
+        )),
       ),
     );
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -178,58 +179,60 @@ class _ProfessorLessonPlansPageState
     final rows = async.valueOrNull;
     final today = ref.watch(professorAgendaNowProvider).todayKey;
     final toReview = ref.watch(professorLessonPlansToReviewProvider);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
-      children: [
-        if (toReview.isNotEmpty) ...[
-          const ProfessorLinksKicker('Para registrar'),
-          const SizedBox(height: 8),
-          for (final p in toReview) ...[
-            _ReviewTile(plan: p, todayKey: today),
+    return NexaReadableInset(
+      builder: (context, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(20 + inset, 4, 20 + inset, 40),
+        children: [
+          if (toReview.isNotEmpty) ...[
+            const ProfessorLinksKicker('Para registrar'),
+            const SizedBox(height: 8),
+            for (final p in toReview) ...[
+              _ReviewTile(plan: p, todayKey: today),
+              const SizedBox(height: 8),
+            ],
+            const SizedBox(height: 10),
+            const ProfessorLinksKicker('Próximos 7 dias'),
             const SizedBox(height: 8),
           ],
-          const SizedBox(height: 10),
-          const ProfessorLinksKicker('Próximos 7 dias'),
-          const SizedBox(height: 8),
-        ],
-        if (rows == null && async.hasError)
-          ProfessorRetryCard(
-            message: 'Não foi possível carregar suas aulas.',
-            onRetry: () => ref.invalidate(professorAgendaSessionsProvider),
-          )
-        else if (rows == null)
-          const ProfessorWalletLoading()
-        else if (rows.isEmpty)
-          const ProfessorLinksCard(
-            key: Key('lesson-plans-empty'),
-            child: ProfessorMutedText(
-              'Nenhuma aula nos próximos 7 dias. As aulas da agenda aparecem '
-              'aqui para você planejar.',
-            ),
-          )
-        else
-          for (final r in rows) ...[
-            _RowTile(
-              row: r,
-              todayKey: today,
-              onOpen: () => openLessonPlanEditor(
-                context,
-                kind: r.lesson.kind,
-                refId: r.lesson.refId,
+          if (rows == null && async.hasError)
+            ProfessorRetryCard(
+              message: 'Não foi possível carregar suas aulas.',
+              onRetry: () => ref.invalidate(professorAgendaSessionsProvider),
+            )
+          else if (rows == null)
+            const ProfessorWalletLoading()
+          else if (rows.isEmpty)
+            const ProfessorLinksCard(
+              key: Key('lesson-plans-empty'),
+              child: ProfessorMutedText(
+                'Nenhuma aula nos próximos 7 dias. As aulas da agenda aparecem '
+                'aqui para você planejar.',
               ),
-              onTemplate: () => _useTemplate(r.lesson),
-              onRepeat: r.previous == null
-                  ? null
-                  : () => openLessonPlanEditor(
-                        context,
-                        kind: r.lesson.kind,
-                        refId: r.lesson.refId,
-                        prefill: r.previous!.content,
-                      ),
-            ),
-            const SizedBox(height: 10),
-          ],
-      ],
+            )
+          else
+            for (final r in rows) ...[
+              _RowTile(
+                row: r,
+                todayKey: today,
+                onOpen: () => openLessonPlanEditor(
+                  context,
+                  kind: r.lesson.kind,
+                  refId: r.lesson.refId,
+                ),
+                onTemplate: () => _useTemplate(r.lesson),
+                onRepeat: r.previous == null
+                    ? null
+                    : () => openLessonPlanEditor(
+                          context,
+                          kind: r.lesson.kind,
+                          refId: r.lesson.refId,
+                          prefill: r.previous!.content,
+                        ),
+              ),
+              const SizedBox(height: 10),
+            ],
+        ],
+      ),
     );
   }
 
@@ -237,79 +240,82 @@ class _ProfessorLessonPlansPageState
     final async = ref.watch(professorLessonTemplatesProvider);
     final list = async.valueOrNull;
     final colors = context.themeColors;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
-      children: [
-        if (list == null && async.hasError)
-          ProfessorRetryCard(
-            message: 'Não foi possível carregar seus modelos.',
-            onRetry: () => ref.invalidate(professorLessonTemplatesProvider),
-          )
-        else if (list == null)
-          const ProfessorWalletLoading()
-        else if (list.isEmpty)
-          const ProfessorLinksCard(
-            key: Key('lesson-templates-empty'),
-            child: ProfessorMutedText(
-              'Nenhum modelo ainda. No editor do plano, toque em "Salvar '
-              'modelo" para reaproveitar os blocos em outras aulas.',
-            ),
-          )
-        else
-          for (final t in list) ...[
-            ProfessorLinksCard(
-              key: Key('lesson-template-${t.id}'),
-              padding: const EdgeInsets.all(13),
-              onTap: () => _templateActions(t, rows),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          t.name,
-                          style: ProfessorLinksStyle.display(
-                            14,
-                            weight: FontWeight.w700,
-                            color: colors.onSurface,
+    return NexaReadableInset(
+      builder: (context, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(20 + inset, 4, 20 + inset, 40),
+        children: [
+          if (list == null && async.hasError)
+            ProfessorRetryCard(
+              message: 'Não foi possível carregar seus modelos.',
+              onRetry: () => ref.invalidate(professorLessonTemplatesProvider),
+            )
+          else if (list == null)
+            const ProfessorWalletLoading()
+          else if (list.isEmpty)
+            const ProfessorLinksCard(
+              key: Key('lesson-templates-empty'),
+              child: ProfessorMutedText(
+                'Nenhum modelo ainda. No editor do plano, toque em "Salvar '
+                'modelo" para reaproveitar os blocos em outras aulas.',
+              ),
+            )
+          else
+            for (final t in list) ...[
+              ProfessorLinksCard(
+                key: Key('lesson-template-${t.id}'),
+                padding: const EdgeInsets.all(13),
+                onTap: () => _templateActions(t, rows),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            t.name,
+                            style: ProfessorLinksStyle.display(
+                              14,
+                              weight: FontWeight.w700,
+                              color: colors.onSurface,
+                            ),
                           ),
                         ),
-                      ),
-                      Text(
-                        '${t.durationMin}′',
-                        style: ProfessorLinksStyle.mono(
-                          10,
-                          color: ProfessorLinksStyle.dim(colors),
+                        Text(
+                          '${t.durationMin}′',
+                          style: ProfessorLinksStyle.mono(
+                            10,
+                            color: ProfessorLinksStyle.dim(colors),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${t.level} · usado ${t.uses}×',
-                    style: AppTypography.bodyS.copyWith(
-                      fontSize: 11.5,
-                      color: ProfessorLinksStyle.dim(colors),
-                    ),
-                  ),
-                  if (t.categories.isNotEmpty) ...[
-                    const SizedBox(height: 9),
-                    Wrap(
-                      spacing: 5,
-                      runSpacing: 5,
-                      children: [
-                        for (final c in t.categories) LessonPlanCategoryTag(c),
                       ],
                     ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${t.level} · usado ${t.uses}×',
+                      style: AppTypography.bodyS.copyWith(
+                        fontSize: 11.5,
+                        color: ProfessorLinksStyle.dim(colors),
+                      ),
+                    ),
+                    if (t.categories.isNotEmpty) ...[
+                      const SizedBox(height: 9),
+                      Wrap(
+                        spacing: 5,
+                        runSpacing: 5,
+                        children: [
+                          for (final c in t.categories)
+                            LessonPlanCategoryTag(c),
+                        ],
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-          ],
-      ],
+              const SizedBox(height: 10),
+            ],
+        ],
+      ),
     );
   }
 }

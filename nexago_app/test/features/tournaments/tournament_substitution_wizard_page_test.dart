@@ -323,6 +323,12 @@ void main() {
     testWidgets(
         'vaga + chip de motivo + nota livre do passo 1 chegam no payload do '
         'convite enviado no passo 2', (tester) async {
+      // Tela de celular: na janela padrão do teste (800 de largura) o
+      // formulário já vira a coluna de leitura do tablet, fica mais alto e o
+      // campo da nota cai fora da área montada da lista.
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       users = _FakeUsersRepository({
         meuUid: perfil(meuUid, 'Eu Mesmo'),
         'ana': perfil('ana', 'Ana Souza'),

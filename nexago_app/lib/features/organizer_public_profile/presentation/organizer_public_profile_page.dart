@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -24,6 +26,8 @@ import 'widgets/organizer_clock.dart';
 import 'widgets/organizer_profile_header_parts.dart';
 import 'widgets/organizer_profile_hero.dart';
 import 'widgets/organizer_profile_tabs.dart';
+import '../../../core/layout/nexa_breakpoints.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Perfil público do organizador (`/competir/organizadores/:organizerId`).
 ///
@@ -319,40 +323,43 @@ class _OrganizerPublicProfilePageState
                 cover: organizerNetworkImage(profile.coverUrl),
               ),
             ),
-            SliverToBoxAdapter(
-              child: OrganizerProfileStatsRow(
-                stats: organizerHeaderStats(profile, reputation),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: OrganizerProfileActions(
-                showFollow: !isSelf,
-                isFollowing: isFollowing,
-                followBusy: _followBusy || !followedAsync.hasValue,
-                onFollow: () => _toggleFollow(isFollowing),
-                onShare: () => _share(profile),
-                onMessage: whatsapp == null
-                    ? null
-                    : () => _openWhatsapp(whatsapp),
-              ),
-            ),
-            if (profile.stats.sports.isNotEmpty)
+            // Capa na largura toda; o resto numa coluna de leitura no tablet.
+            ...[
               SliverToBoxAdapter(
-                child: OrganizerSportChips(sports: profile.stats.sports),
+                child: OrganizerProfileStatsRow(
+                  stats: organizerHeaderStats(profile, reputation),
+                ),
               ),
-            SliverToBoxAdapter(
-              child: OrganizerProfileTabBar(
-                selected: _tab,
-                eventsCount: upcoming.length + realized.length,
-                onChanged: (tab) => setState(() => _tab = tab),
+              SliverToBoxAdapter(
+                child: OrganizerProfileActions(
+                  showFollow: !isSelf,
+                  isFollowing: isFollowing,
+                  followBusy: _followBusy || !followedAsync.hasValue,
+                  onFollow: () => _toggleFollow(isFollowing),
+                  onShare: () => _share(profile),
+                  onMessage: whatsapp == null
+                      ? null
+                      : () => _openWhatsapp(whatsapp),
+                ),
               ),
-            ),
-            SliverToBoxAdapter(child: tabContent),
-            SliverToBoxAdapter(
-              child: SizedBox(
-                height: MediaQuery.paddingOf(context).bottom + 40,
+              if (profile.stats.sports.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: OrganizerSportChips(sports: profile.stats.sports),
+                ),
+              SliverToBoxAdapter(
+                child: OrganizerProfileTabBar(
+                  selected: _tab,
+                  eventsCount: upcoming.length + realized.length,
+                  onChanged: (tab) => setState(() => _tab = tab),
+                ),
               ),
-            ),
+              SliverToBoxAdapter(child: tabContent),
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: MediaQuery.paddingOf(context).bottom + 40,
+                ),
+              ),
+            ].map((sliver) => SliverNexaContentWidth(sliver: sliver)),
           ],
         );
       },
@@ -434,7 +441,11 @@ class _LoadingSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
+    // Mesma altura da capa: no tablet para na de celular.
+    final width = math.min(
+      MediaQuery.sizeOf(context).width,
+      NexaBreakpoints.readableContentWidth,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/links/open_external_url.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -164,113 +165,118 @@ class _ClassTrialBookingPageState extends ConsumerState<ClassTrialBookingPage> {
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              key: const Key('class-trial-booking'),
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              children: [
-                if (data == null && async.hasError)
-                  _LoadError(
-                    message: async.error is ClassDirectoryException
-                        ? '${async.error}'
-                        : 'Não foi possível carregar os horários.',
-                    onRetry: () =>
-                        ref.invalidate(classTrialOptionsProvider(_key)),
-                    onContact: d.contactPhone == null
-                        ? null
-                        : () => _openWhatsApp(
-                              classDirectoryContactMessage(d, null),
-                            ),
-                  )
-                else if (data == null)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 40),
-                    child: Center(
-                      child: CircularProgressIndicator(color: AppColors.brand),
-                    ),
-                  )
-                else if (booked != null)
-                  _Booked(
-                    option: booked,
-                    pending: data.awaitingConfirmation,
-                    saving: _saving,
-                    error: _error,
-                    onCancel: d.isCenter && data.bookingId != null
-                        ? () => _cancel(data.bookingId!)
-                        : null,
-                  )
-                else ...[
-                  Text(
-                    !data.bookInApp
-                        ? 'Escolha o dia e o horário. Você confirma com o '
-                            'centro pelo WhatsApp.'
-                        : d.isCenter
-                            ? 'Escolha o dia e o horário. A vaga fica '
-                                'reservada e o centro confirma o agendamento.'
-                            : 'Escolha o dia e o horário. A vaga fica '
-                                'reservada para você na turma.',
-                    style: AppTypography.bodyS.copyWith(
-                      fontSize: 12.5,
-                      height: 1.45,
-                      color: ProfessorLinksStyle.dim(context.themeColors),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  if (days.isEmpty)
-                    const ProfessorLinksCard(
-                      key: Key('class-trial-empty'),
-                      child: ProfessorMutedText(
-                        'Nenhuma aula com vaga nas próximas semanas. '
-                        'Fale com o local para combinar outro horário.',
+            child: NexaReadableInset(
+              builder: (context, inset) => ListView(
+                key: const Key('class-trial-booking'),
+                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+                children: [
+                  if (data == null && async.hasError)
+                    _LoadError(
+                      message: async.error is ClassDirectoryException
+                          ? '${async.error}'
+                          : 'Não foi possível carregar os horários.',
+                      onRetry: () =>
+                          ref.invalidate(classTrialOptionsProvider(_key)),
+                      onContact: d.contactPhone == null
+                          ? null
+                          : () => _openWhatsApp(
+                                classDirectoryContactMessage(d, null),
+                              ),
+                    )
+                  else if (data == null)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 40),
+                      child: Center(
+                        child:
+                            CircularProgressIndicator(color: AppColors.brand),
                       ),
                     )
+                  else if (booked != null)
+                    _Booked(
+                      option: booked,
+                      pending: data.awaitingConfirmation,
+                      saving: _saving,
+                      error: _error,
+                      onCancel: d.isCenter && data.bookingId != null
+                          ? () => _cancel(data.bookingId!)
+                          : null,
+                    )
                   else ...[
-                    _DayStrip(
-                      days: days,
-                      value: day!,
-                      onChanged: (v) => setState(() {
-                        _day = v;
-                        _selected = null;
-                      }),
+                    Text(
+                      !data.bookInApp
+                          ? 'Escolha o dia e o horário. Você confirma com o '
+                              'centro pelo WhatsApp.'
+                          : d.isCenter
+                              ? 'Escolha o dia e o horário. A vaga fica '
+                                  'reservada e o centro confirma o agendamento.'
+                              : 'Escolha o dia e o horário. A vaga fica '
+                                  'reservada para você na turma.',
+                      style: AppTypography.bodyS.copyWith(
+                        fontSize: 12.5,
+                        height: 1.45,
+                        color: ProfessorLinksStyle.dim(context.themeColors),
+                      ),
                     ),
-                    const SizedBox(height: 16),
-                    for (final o in dayOptions) ...[
-                      _OptionRow(
-                        option: o,
-                        selected: o.sessionId == picked?.sessionId,
-                        onTap: () => setState(() {
-                          _day = o.date;
-                          _selected = o.sessionId;
+                    const SizedBox(height: 14),
+                    if (days.isEmpty)
+                      const ProfessorLinksCard(
+                        key: Key('class-trial-empty'),
+                        child: ProfessorMutedText(
+                          'Nenhuma aula com vaga nas próximas semanas. '
+                          'Fale com o local para combinar outro horário.',
+                        ),
+                      )
+                    else ...[
+                      _DayStrip(
+                        days: days,
+                        value: day!,
+                        onChanged: (v) => setState(() {
+                          _day = v;
+                          _selected = null;
                         }),
                       ),
+                      const SizedBox(height: 16),
+                      for (final o in dayOptions) ...[
+                        _OptionRow(
+                          option: o,
+                          selected: o.sessionId == picked?.sessionId,
+                          onTap: () => setState(() {
+                            _day = o.date;
+                            _selected = o.sessionId;
+                          }),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                    ],
+                    if (d.trial?.note.isNotEmpty == true) ...[
                       const SizedBox(height: 8),
+                      ProfessorLinksNote(d.trial!.note),
+                    ],
+                    if (_error != null) ...[
+                      const SizedBox(height: 8),
+                      ProfessorLinksNote(_error!,
+                          tone: ProfessorLinksNoteTone.red),
                     ],
                   ],
-                  if (d.trial?.note.isNotEmpty == true) ...[
-                    const SizedBox(height: 8),
-                    ProfessorLinksNote(d.trial!.note),
-                  ],
-                  if (_error != null) ...[
-                    const SizedBox(height: 8),
-                    ProfessorLinksNote(_error!,
-                        tone: ProfessorLinksNoteTone.red),
-                  ],
                 ],
-              ],
+              ),
             ),
           ),
           if (data != null && booked == null && picked != null)
-            SafeArea(
-              top: false,
-              minimum: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-              child: ProfessorLinksPrimaryButton(
-                key: const Key('class-trial-submit'),
-                label: data.bookInApp
-                    ? 'Agendar ${trialOptionWhen(picked)}'
-                    : 'Confirmar pelo WhatsApp',
-                loading: _saving,
-                onPressed: !data.bookInApp && d.contactPhone == null
-                    ? null
-                    : () => _submit(data, picked!),
+            NexaContentWidth(
+              child: SafeArea(
+                top: false,
+                minimum: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                child: ProfessorLinksPrimaryButton(
+                  key: const Key('class-trial-submit'),
+                  label: data.bookInApp
+                      ? 'Agendar ${trialOptionWhen(picked)}'
+                      : 'Confirmar pelo WhatsApp',
+                  loading: _saving,
+                  onPressed: !data.bookInApp && d.contactPhone == null
+                      ? null
+                      : () => _submit(data, picked!),
+                ),
               ),
             ),
         ],

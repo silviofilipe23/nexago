@@ -9,6 +9,7 @@ import '../../domain/category_ops/category_ops_models.dart';
 import '../../domain/tournament_ops/tournament_ops_providers.dart';
 import '../tournament_create/widgets/organizer_form_widgets.dart';
 import 'organizer_tournament_navigation.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 class OrganizerCategoryFormatPage extends ConsumerStatefulWidget {
   const OrganizerCategoryFormatPage({
@@ -99,8 +100,8 @@ class _OrganizerCategoryFormatPageState
           overflow: TextOverflow.ellipsis,
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
+      body: NexaReadableInset(builder: (context, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(20 + inset, 20, 20 + inset, 20),
         children: [
           const OrganizerSectionLabel('SISTEMA DE DISPUTA'),
           const SizedBox(height: 8),
@@ -111,7 +112,7 @@ class _OrganizerCategoryFormatPageState
             onTap: () {},
           ),
         ],
-      ),
+      )),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),

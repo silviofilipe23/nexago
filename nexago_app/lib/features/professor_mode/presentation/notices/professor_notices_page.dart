@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -62,8 +63,8 @@ class ProfessorNoticesPage extends ConsumerWidget {
         semanticLabel: 'Novo comunicado',
         onTap: () => context.pushNamed(AppRouteNames.professorNoticeNew),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+      body: NexaReadableInset(builder: (context, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
         children: [
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -133,7 +134,7 @@ class ProfessorNoticesPage extends ConsumerWidget {
             ..._ownList(ref, async, visible, tab),
           ],
         ],
-      ),
+      )),
     );
   }
 

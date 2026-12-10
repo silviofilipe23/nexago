@@ -12,6 +12,7 @@ import '../../../tournaments/domain/tournament_match_display.dart';
 import 'organizer_match_navigation.dart';
 import 'widgets/organizer_court_schedule_grid_widgets.dart';
 import 'widgets/organizer_schedule_pick_widgets.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 /// H1.2 — Selecionar partida a agendar.
 class OrganizerSchedulePickPage extends ConsumerStatefulWidget {
@@ -176,8 +177,8 @@ class _OrganizerSchedulePickPageState
                       ),
                     ),
                   )
-                : ListView.builder(
-                    padding: const EdgeInsets.only(bottom: 16),
+                : NexaReadableInset(builder: (context, inset) => ListView.builder(
+                    padding: EdgeInsets.only(left: inset, right: inset, bottom: 16),
                     itemCount: visibleMatches.length,
                     itemBuilder: (context, index) {
                       final match = visibleMatches[index];
@@ -214,7 +215,7 @@ class _OrganizerSchedulePickPageState
                         onTap: () => _selectMatch(match),
                       );
                     },
-                  ),
+                  )),
           ),
           SchedulePickActionBar(
             scheduling: false,

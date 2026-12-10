@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/formatting/app_currency_format.dart';
 import '../../../core/layout/nexa_app_bar.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme_colors.dart';
 import '../../../core/theme/app_typography.dart';
@@ -152,8 +153,8 @@ class _BookingReschedulePageState extends ConsumerState<BookingReschedulePage> {
     return Scaffold(
       backgroundColor: colors.canvas,
       appBar: NexaAppBar(title: const Text('Remarcar reserva')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      body: NexaReadableInset(builder: (_, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
         children: [
           _CurrentCard(label: currentLabel),
           const SizedBox(height: 18),
@@ -218,8 +219,9 @@ class _BookingReschedulePageState extends ConsumerState<BookingReschedulePage> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               padding: EdgeInsets.zero,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
+              // 3 colunas no celular; no tablet cabem mais horários por linha.
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 130,
                 mainAxisExtent: 64,
                 crossAxisSpacing: 8,
                 mainAxisSpacing: 8,
@@ -247,7 +249,7 @@ class _BookingReschedulePageState extends ConsumerState<BookingReschedulePage> {
             style: TextStyle(fontSize: 12, height: 1.45, color: colors.onSurfaceMuted),
           ),
         ],
-      ),
+      )),
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.fromLTRB(20, 8, 20, 12),
         child: FilledButton(

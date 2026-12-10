@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -74,48 +75,53 @@ class _BenefitsClubPageState extends ConsumerState<BenefitsClubPage> {
     final sponsor = visible == null ? null : masterSponsor(visible);
     return Scaffold(
       backgroundColor: colors.canvas,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            BenefitsTitleHeader(
-              title: 'Clube de Vantagens',
-              subtitle: sponsor == null
-                  ? 'Descontos dos parceiros NexaGO'
-                  : 'Oferecido por ${sponsor.name}',
-              subtitleLeading: sponsor == null
-                  ? null
-                  : PartnerLogo(
-                      partner: sponsor,
-                      size: 18,
-                      borderRadius: AppRadii.smAll,
-                    ),
-              onBack: () => benefitsBack(context, AppRoutes.home),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (visible != null && discoveryEnabled(visible.length)) ...[
-                    NexaIconSquareButton(
-                      key: const Key('benefits-open-search'),
-                      icon: Icons.search_rounded,
-                      size: benefitsTapTarget,
-                      tooltip: 'Buscar parceiros',
-                      onTap: () => openBenefitsSearch(context),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                  ],
-                  NexaIconSquareButton(
-                    key: const Key('benefits-open-mine'),
-                    icon: Icons.confirmation_number_outlined,
-                    size: benefitsTapTarget,
-                    tooltip: 'Meus benefícios',
-                    onTap: () => openMyBenefits(context),
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                BenefitsTitleHeader(
+                  title: 'Clube de Vantagens',
+                  subtitle: sponsor == null
+                      ? 'Descontos dos parceiros NexaGO'
+                      : 'Oferecido por ${sponsor.name}',
+                  subtitleLeading: sponsor == null
+                      ? null
+                      : PartnerLogo(
+                          partner: sponsor,
+                          size: 18,
+                          borderRadius: AppRadii.smAll,
+                        ),
+                  onBack: () => benefitsBack(context, AppRoutes.home),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (visible != null && discoveryEnabled(visible.length)) ...[
+                        NexaIconSquareButton(
+                          key: const Key('benefits-open-search'),
+                          icon: Icons.search_rounded,
+                          size: benefitsTapTarget,
+                          tooltip: 'Buscar parceiros',
+                          onTap: () => openBenefitsSearch(context),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                      ],
+                      NexaIconSquareButton(
+                        key: const Key('benefits-open-mine'),
+                        icon: Icons.confirmation_number_outlined,
+                        size: benefitsTapTarget,
+                        tooltip: 'Meus benefícios',
+                        onTap: () => openMyBenefits(context),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                Expanded(child: _body()),
+              ],
             ),
-            Expanded(child: _body()),
-          ],
+          ),
         ),
       ),
     );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/friendly_error_message.dart';
@@ -69,52 +70,57 @@ class _BlogFeedPageState extends ConsumerState<BlogFeedPage> {
 
     return Scaffold(
       backgroundColor: colors.canvas,
-      body: SafeArea(
-        bottom: false,
-        child: ListView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: EdgeInsets.only(
-            top: AppSpacing.sm,
-            bottom: MediaQuery.paddingOf(context).bottom + 40,
-          ),
-          children: [
-            _Header(searching: _searching, onSearch: _toggleSearch),
-            if (_searching) ...[
-              const SizedBox(height: 4),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.screenH,
-                ),
-                child: _SearchField(
-                  controller: _search,
-                  focusNode: _searchFocus,
-                  onChanged: (v) => setState(() => _query = v),
-                ),
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: SafeArea(
+            bottom: false,
+            child: ListView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: EdgeInsets.only(
+                top: AppSpacing.sm,
+                bottom: MediaQuery.paddingOf(context).bottom + 40,
               ),
-            ],
-            if (posts == null && feed.hasError)
-              BlogMessage(
-                icon: Icons.cloud_off_rounded,
-                text: friendlyErrorMessage(
-                  feed.error!,
-                  action: 'Não foi possível carregar o blog',
-                  logReason: 'blog_feed',
-                ),
-                actionLabel: 'Tentar de novo',
-                onAction: () => ref.invalidate(blogFeedProvider),
-              )
-            else if (posts == null)
-              const _FeedSkeleton()
-            else if (posts.isEmpty)
-              const BlogMessage(
-                icon: Icons.article_outlined,
-                text: 'Ainda não tem post no blog. Volte em breve.',
-              )
-            else if (_searching && _query.trim().isNotEmpty)
-              ..._results(searchBlogPosts(posts, _query))
-            else
-              ..._feed(posts, library),
-          ],
+              children: [
+                _Header(searching: _searching, onSearch: _toggleSearch),
+                if (_searching) ...[
+                  const SizedBox(height: 4),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.screenH,
+                    ),
+                    child: _SearchField(
+                      controller: _search,
+                      focusNode: _searchFocus,
+                      onChanged: (v) => setState(() => _query = v),
+                    ),
+                  ),
+                ],
+                if (posts == null && feed.hasError)
+                  BlogMessage(
+                    icon: Icons.cloud_off_rounded,
+                    text: friendlyErrorMessage(
+                      feed.error!,
+                      action: 'Não foi possível carregar o blog',
+                      logReason: 'blog_feed',
+                    ),
+                    actionLabel: 'Tentar de novo',
+                    onAction: () => ref.invalidate(blogFeedProvider),
+                  )
+                else if (posts == null)
+                  const _FeedSkeleton()
+                else if (posts.isEmpty)
+                  const BlogMessage(
+                    icon: Icons.article_outlined,
+                    text: 'Ainda não tem post no blog. Volte em breve.',
+                  )
+                else if (_searching && _query.trim().isNotEmpty)
+                  ..._results(searchBlogPosts(posts, _query))
+                else
+                  ..._feed(posts, library),
+              ],
+            ),
+          ),
         ),
       ),
     );

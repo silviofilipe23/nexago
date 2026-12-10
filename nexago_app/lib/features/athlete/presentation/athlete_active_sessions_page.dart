@@ -9,6 +9,7 @@ import '../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../../core/ui/app_snackbar.dart';
 import '../domain/athlete_active_sessions_providers.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 class AthleteActiveSessionsPage extends ConsumerWidget {
   const AthleteActiveSessionsPage({super.key});
@@ -76,92 +77,99 @@ class AthleteActiveSessionsPage extends ConsumerWidget {
             );
           }
 
-          return ListView.separated(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-            itemCount: state.tokens.length,
-            separatorBuilder: (_, __) => SizedBox(height: 10),
-            itemBuilder: (context, index) {
-              final token = state.tokens[index];
-              final updated = token.updatedAt != null
-                  ? DateFormat('dd/MM/yyyy HH:mm').format(token.updatedAt!)
-                  : null;
+          return NexaReadableInset(
+              builder: (_, inset) => ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 32)
+                        .add(EdgeInsets.symmetric(horizontal: inset)),
+                    itemCount: state.tokens.length,
+                    separatorBuilder: (_, __) => SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      final token = state.tokens[index];
+                      final updated = token.updatedAt != null
+                          ? DateFormat('dd/MM/yyyy HH:mm')
+                              .format(token.updatedAt!)
+                          : null;
 
-              return Material(
-                color: context.themeColors.surfaceRaised,
-                borderRadius: BorderRadius.circular(14),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 14,
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: context.themeColors.surfaceSheet,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(
-                          _iconForPlatform(token.platform),
-                          color: context.themeColors.onSurface,
-                          size: 22,
-                        ),
-                      ),
-                      SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              token.isCurrent
-                                  ? '${token.platformLabel} (este dispositivo)'
-                                  : token.platformLabel,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                color: context.themeColors.onSurface,
-                              ),
-                            ),
-                            if (updated != null) ...[
-                              SizedBox(height: 3),
-                              Text(
-                                'Ativo em $updated',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: context.themeColors.onSurfaceMuted,
+                      return Material(
+                        color: context.themeColors.surfaceRaised,
+                        borderRadius: BorderRadius.circular(14),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 14,
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: context.themeColors.surfaceSheet,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Icon(
+                                  _iconForPlatform(token.platform),
+                                  color: context.themeColors.onSurface,
+                                  size: 22,
                                 ),
                               ),
+                              SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      token.isCurrent
+                                          ? '${token.platformLabel} (este dispositivo)'
+                                          : token.platformLabel,
+                                      style:
+                                          theme.textTheme.bodyMedium?.copyWith(
+                                        fontWeight: FontWeight.w800,
+                                        color: context.themeColors.onSurface,
+                                      ),
+                                    ),
+                                    if (updated != null) ...[
+                                      SizedBox(height: 3),
+                                      Text(
+                                        'Ativo em $updated',
+                                        style:
+                                            theme.textTheme.bodySmall?.copyWith(
+                                          color: context
+                                              .themeColors.onSurfaceMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              if (!token.isCurrent)
+                                TextButton(
+                                  onPressed: () async {
+                                    await ref
+                                        .read(athleteActiveSessionsProvider
+                                            .notifier)
+                                        .revokeToken(token.id);
+                                    if (context.mounted) {
+                                      showAppSnackBar(
+                                        context,
+                                        'Dispositivo removido das notificações push.',
+                                      );
+                                    }
+                                  },
+                                  child: Text(
+                                    'Revogar',
+                                    style: theme.textTheme.labelLarge?.copyWith(
+                                      color: context.themeColors.live,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
                             ],
-                          ],
-                        ),
-                      ),
-                      if (!token.isCurrent)
-                        TextButton(
-                          onPressed: () async {
-                            await ref
-                                .read(athleteActiveSessionsProvider.notifier)
-                                .revokeToken(token.id);
-                            if (context.mounted) {
-                              showAppSnackBar(
-                                context,
-                                'Dispositivo removido das notificações push.',
-                              );
-                            }
-                          },
-                          child: Text(
-                            'Revogar',
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              color: context.themeColors.live,
-                              fontWeight: FontWeight.w800,
-                            ),
                           ),
                         ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          );
+                      );
+                    },
+                  ));
         },
       ),
     );

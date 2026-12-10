@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/errors/friendly_error_message.dart';
 import '../../../core/formatting/app_currency_format.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme_colors.dart';
 import '../../../core/ui/app_snackbar.dart';
@@ -96,89 +97,94 @@ class _ShareBody extends StatelessWidget {
     final code = share.pixCopyPaste ?? '';
     final deadline = share.expiresAt;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-      children: [
-        if (booking != null) ...[
-          _BookingSummary(booking: booking!),
-          const SizedBox(height: 20),
-        ],
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Sua parte: ${formatBRL(share.amountReais)}',
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: colors.onSurface,
-                ),
-              ),
-            ),
-            _StatusPill(status: share.status),
-          ],
-        ),
-        const SizedBox(height: 16),
-        ...switch (share.status) {
-          BookingShareStatus.paid => const [
-              _Note(
-                icon: Icons.check_circle_rounded,
-                tone: AppColors.win,
-                text: 'Pagamento confirmado. Bom jogo!',
-              ),
-            ],
-          BookingShareStatus.coveredByOrganizer => const [
-              _Note(
-                icon: Icons.info_outline_rounded,
-                tone: AppColors.live,
-                text: 'O prazo para pagar pelo app acabou e o valor passou '
-                    'para a conta de quem reservou, paga na arena. '
-                    'Acerte a sua parte direto com essa pessoa.',
-              ),
-            ],
-          BookingShareStatus.expired => const [
-              _Note(
-                icon: Icons.timer_off_outlined,
-                tone: AppColors.live,
-                text: 'Esta cobrança expirou e não aceita mais pagamento.',
-              ),
-            ],
-          BookingShareStatus.pending when code.isEmpty => const [
-              _Note(
-                icon: Icons.hourglass_top_rounded,
-                tone: AppColors.pending,
-                text: 'O Pix ainda está sendo gerado. Volte em instantes.',
-              ),
-            ],
-          BookingShareStatus.pending => [
-              if (deadline != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(
-                    'Pague até ${_deadlineFmt.format(deadline)}. Depois disso, '
-                    'o valor vira conta de quem reservou.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceMuted,
+    return NexaReadableInset(
+        builder: (_, inset) => ListView(
+              padding: EdgeInsets.fromLTRB(20 + inset, 16, 20 + inset, 32),
+              children: [
+                if (booking != null) ...[
+                  _BookingSummary(booking: booking!),
+                  const SizedBox(height: 20),
+                ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Sua parte: ${formatBRL(share.amountReais)}',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: colors.onSurface,
+                        ),
+                      ),
                     ),
-                  ),
+                    _StatusPill(status: share.status),
+                  ],
                 ),
-              BookingPixQrCard(
-                base64: share.qrCodeBase64 ?? '',
-                payload: code,
-              ),
-              const SizedBox(height: 12),
-              BookingPixCopyButton(onPressed: () => _copy(context, code)),
-              const SizedBox(height: 12),
-              Text(
-                'Assim que o banco confirmar, esta tela muda para "Pago".',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: colors.onSurfaceMuted,
-                ),
-              ),
-            ],
-        },
-      ],
-    );
+                const SizedBox(height: 16),
+                ...switch (share.status) {
+                  BookingShareStatus.paid => const [
+                      _Note(
+                        icon: Icons.check_circle_rounded,
+                        tone: AppColors.win,
+                        text: 'Pagamento confirmado. Bom jogo!',
+                      ),
+                    ],
+                  BookingShareStatus.coveredByOrganizer => const [
+                      _Note(
+                        icon: Icons.info_outline_rounded,
+                        tone: AppColors.live,
+                        text:
+                            'O prazo para pagar pelo app acabou e o valor passou '
+                            'para a conta de quem reservou, paga na arena. '
+                            'Acerte a sua parte direto com essa pessoa.',
+                      ),
+                    ],
+                  BookingShareStatus.expired => const [
+                      _Note(
+                        icon: Icons.timer_off_outlined,
+                        tone: AppColors.live,
+                        text:
+                            'Esta cobrança expirou e não aceita mais pagamento.',
+                      ),
+                    ],
+                  BookingShareStatus.pending when code.isEmpty => const [
+                      _Note(
+                        icon: Icons.hourglass_top_rounded,
+                        tone: AppColors.pending,
+                        text:
+                            'O Pix ainda está sendo gerado. Volte em instantes.',
+                      ),
+                    ],
+                  BookingShareStatus.pending => [
+                      if (deadline != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Text(
+                            'Pague até ${_deadlineFmt.format(deadline)}. Depois disso, '
+                            'o valor vira conta de quem reservou.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onSurfaceMuted,
+                            ),
+                          ),
+                        ),
+                      BookingPixQrCard(
+                        base64: share.qrCodeBase64 ?? '',
+                        payload: code,
+                      ),
+                      const SizedBox(height: 12),
+                      BookingPixCopyButton(
+                          onPressed: () => _copy(context, code)),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Assim que o banco confirmar, esta tela muda para "Pago".',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceMuted,
+                        ),
+                      ),
+                    ],
+                },
+              ],
+            ));
   }
 }
 

@@ -18,6 +18,7 @@ import '../../domain/sand_rank/sand_rank_reward_catalog.dart';
 import '../../domain/sand_rank/sand_rank_share_text.dart';
 import 'widgets/sand_rank_emblem.dart';
 import 'widgets/sand_rank_share_capture.dart';
+import '../../../../core/layout/nexa_content_width.dart';
 
 /// Trilha de elos — todos os 16 degraus com recompensas bloqueadas e
 /// desbloqueadas. É o motivador visual central do sistema de elos.
@@ -157,8 +158,8 @@ class _SandRankTrackPageState extends ConsumerState<SandRankTrackPage> {
           const SizedBox(width: 8),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+      body: NexaReadableInset(builder: (_, inset) => ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40).add(EdgeInsets.symmetric(horizontal: inset)),
         children: [
           _TierProgressBar(current: progress.current),
           const SizedBox(height: 16),
@@ -208,7 +209,7 @@ class _SandRankTrackPageState extends ConsumerState<SandRankTrackPage> {
               ),
           ],
         ],
-      ),
+      )),
     );
   }
 }

@@ -17,6 +17,7 @@ import '../domain/store_rules.dart';
 import 'store_copy.dart';
 import 'widgets/store_header.dart';
 import 'widgets/store_style.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// O que a busca devolve pra vitrine: um termo (vazio = limpar a busca) ou
 /// uma categoria escolhida nas sugestões.
@@ -156,63 +157,66 @@ class _StoreSearchPageState extends ConsumerState<StoreSearchPage> {
             ),
           ],
         ),
-        child: ListView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.screenH,
-            AppSpacing.sm,
-            AppSpacing.screenH,
-            AppSpacing.xxl + MediaQuery.paddingOf(context).bottom,
-          ),
-          children: [
-            if (!typing && recent.isNotEmpty) ...[
-              const _Label(StoreCopy.recentSearches),
-              for (final term in recent)
-                _Row(
-                  leading: Icon(
-                    Icons.history_rounded,
-                    size: 20,
-                    color: StoreStyle.tertiary(colors),
-                  ),
-                  title: term,
-                  onTap: () => _submit(term),
-                ),
-            ],
-            if (typing && suggestions.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.lg),
-                child: Text(
-                  StoreCopy.noSuggestions,
-                  style: AppTypography.bodyS.copyWith(
-                    color: StoreStyle.secondary(colors),
-                  ),
-                ),
-              ),
-            if (typing && suggestions.products.isNotEmpty) ...[
-              const _Label(StoreCopy.suggestionsProducts),
-              for (var i = 0; i < suggestions.products.length; i++)
-                _ProductRow(
-                  product: suggestions.products[i],
-                  pixDiscountPct: pixPct,
-                  onTap: () => _openProduct(suggestions.products[i], i + 1),
-                ),
-            ],
-            if (typing && suggestions.categories.isNotEmpty) ...[
-              const _Label(StoreCopy.suggestionsCategories),
-              for (final category in suggestions.categories)
-                _Row(
-                  leading: Icon(
-                    Icons.grid_view_rounded,
-                    size: 20,
-                    color: StoreStyle.tertiary(colors),
-                  ),
-                  title: StoreCopy.categorySuggestion(category.label),
-                  onTap: () =>
-                      context.pop(StoreSearchResult.category(category.id)),
-                ),
-            ],
-          ],
-        ),
+        child: NexaReadableInset(
+            builder: (_, inset) => ListView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpacing.screenH,
+                    AppSpacing.sm,
+                    AppSpacing.screenH,
+                    AppSpacing.xxl + MediaQuery.paddingOf(context).bottom,
+                  ).add(EdgeInsets.symmetric(horizontal: inset)),
+                  children: [
+                    if (!typing && recent.isNotEmpty) ...[
+                      const _Label(StoreCopy.recentSearches),
+                      for (final term in recent)
+                        _Row(
+                          leading: Icon(
+                            Icons.history_rounded,
+                            size: 20,
+                            color: StoreStyle.tertiary(colors),
+                          ),
+                          title: term,
+                          onTap: () => _submit(term),
+                        ),
+                    ],
+                    if (typing && suggestions.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.lg),
+                        child: Text(
+                          StoreCopy.noSuggestions,
+                          style: AppTypography.bodyS.copyWith(
+                            color: StoreStyle.secondary(colors),
+                          ),
+                        ),
+                      ),
+                    if (typing && suggestions.products.isNotEmpty) ...[
+                      const _Label(StoreCopy.suggestionsProducts),
+                      for (var i = 0; i < suggestions.products.length; i++)
+                        _ProductRow(
+                          product: suggestions.products[i],
+                          pixDiscountPct: pixPct,
+                          onTap: () =>
+                              _openProduct(suggestions.products[i], i + 1),
+                        ),
+                    ],
+                    if (typing && suggestions.categories.isNotEmpty) ...[
+                      const _Label(StoreCopy.suggestionsCategories),
+                      for (final category in suggestions.categories)
+                        _Row(
+                          leading: Icon(
+                            Icons.grid_view_rounded,
+                            size: 20,
+                            color: StoreStyle.tertiary(colors),
+                          ),
+                          title: StoreCopy.categorySuggestion(category.label),
+                          onTap: () => context
+                              .pop(StoreSearchResult.category(category.id)),
+                        ),
+                    ],
+                  ],
+                )),
       ),
     );
   }

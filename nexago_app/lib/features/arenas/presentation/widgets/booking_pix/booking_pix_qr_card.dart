@@ -65,6 +65,18 @@ class _BookingPixQrCardState extends State<BookingPixQrCard> {
 
   @override
   Widget build(BuildContext context) {
+    // Quadrado: sem teto, no tablet o QR ocuparia a largura toda.
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _maxSide),
+        child: _card(context),
+      ),
+    );
+  }
+
+  static const double _maxSide = 420;
+
+  Widget _card(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(

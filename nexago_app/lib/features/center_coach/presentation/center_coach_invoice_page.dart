@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/formatting/app_currency_format.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -143,167 +144,170 @@ class _CenterCoachInvoicePageState
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              children: [
-                if (member == null || !member.has('view_finance'))
-                  const ProfessorLinksCard(
-                    key: Key('center-invoice-denied'),
-                    child: ProfessorMutedText(
-                      'O financeiro do centro fica com quem tem essa '
-                      'permissão.',
-                    ),
-                  )
-                else if (async.isLoading && async.valueOrNull == null)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 40),
-                    child: Center(
-                      child: CircularProgressIndicator(color: AppColors.brand),
-                    ),
-                  )
-                else if (inv == null)
-                  const ProfessorLinksCard(
-                    key: Key('center-invoice-missing'),
-                    child: ProfessorMutedText('Cobrança não encontrada.'),
-                  )
-                else ...[
-                  _AmountCard(invoice: inv, today: today),
-                  const SizedBox(height: 12),
-                  ProfessorRowsBlock(
-                    children: [
-                      if (name.isNotEmpty)
-                        ProfessorInfoRow(label: 'Aluno', value: name),
-                      ProfessorInfoRow(
-                        label: 'Vencimento',
-                        value: centerDayMonth(inv.dueDate),
+            child: NexaReadableInset(
+              builder: (context, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+                children: [
+                  if (member == null || !member.has('view_finance'))
+                    const ProfessorLinksCard(
+                      key: Key('center-invoice-denied'),
+                      child: ProfessorMutedText(
+                        'O financeiro do centro fica com quem tem essa '
+                        'permissão.',
                       ),
-                      if (inv.status != 'pending')
-                        ProfessorInfoRow(
-                          key: const Key('center-invoice-situation'),
-                          label: 'Situação',
-                          value: centerInvoiceStatusLine(
-                            inv,
-                            todayKey: today,
-                            now: ref.watch(professorLinksClockProvider)(),
-                            localDayKey: nexagoEventDayKey,
-                          ),
-                        ),
-                      ProfessorInfoRow(
-                        label: 'Forma de cobrança',
-                        value: inv.providerRef.isNotEmpty
-                            ? 'Online (Pix/cartão)'
-                            : 'Direto no centro',
-                        last: enrollment == null,
+                    )
+                  else if (async.isLoading && async.valueOrNull == null)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 40),
+                      child: Center(
+                        child:
+                            CircularProgressIndicator(color: AppColors.brand),
                       ),
-                      if (enrollment != null)
-                        ProfessorInfoRow(
-                          label: 'Matrícula',
-                          value:
-                              '${enrollment.className.isEmpty ? 'Turma' : enrollment.className} · '
-                              '${kCenterEnrollmentStatusLabels[enrollment.status] ?? enrollment.status}',
-                          last: true,
-                        ),
-                    ],
-                  ),
-                  if (inv.studentId.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    ProfessorLinksGhostButton(
-                      key: const Key('center-invoice-student'),
-                      label: 'Ver aluno',
-                      height: 40,
-                      onPressed: () => context.pushNamed(
-                        AppRouteNames.centerCoachStudent,
-                        pathParameters: {
-                          'centerId': centerId,
-                          'studentId': inv!.studentId,
-                        },
-                      ),
-                    ),
-                  ],
-                  if (canConfirm) ...[
-                    const SizedBox(height: 18),
-                    _Kicker('Como foi pago'),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
+                    )
+                  else if (inv == null)
+                    const ProfessorLinksCard(
+                      key: Key('center-invoice-missing'),
+                      child: ProfessorMutedText('Cobrança não encontrada.'),
+                    )
+                  else ...[
+                    _AmountCard(invoice: inv, today: today),
+                    const SizedBox(height: 12),
+                    ProfessorRowsBlock(
                       children: [
-                        for (final (v, label, _) in kCenterManualMethods)
-                          AvailabilityChoiceChip(
-                            key: Key('center-invoice-method-$v'),
-                            label: label,
-                            selected: _method == v,
-                            onTap: () => setState(() => _method = v),
+                        if (name.isNotEmpty)
+                          ProfessorInfoRow(label: 'Aluno', value: name),
+                        ProfessorInfoRow(
+                          label: 'Vencimento',
+                          value: centerDayMonth(inv.dueDate),
+                        ),
+                        if (inv.status != 'pending')
+                          ProfessorInfoRow(
+                            key: const Key('center-invoice-situation'),
+                            label: 'Situação',
+                            value: centerInvoiceStatusLine(
+                              inv,
+                              todayKey: today,
+                              now: ref.watch(professorLinksClockProvider)(),
+                              localDayKey: nexagoEventDayKey,
+                            ),
+                          ),
+                        ProfessorInfoRow(
+                          label: 'Forma de cobrança',
+                          value: inv.providerRef.isNotEmpty
+                              ? 'Online (Pix/cartão)'
+                              : 'Direto no centro',
+                          last: enrollment == null,
+                        ),
+                        if (enrollment != null)
+                          ProfessorInfoRow(
+                            label: 'Matrícula',
+                            value:
+                                '${enrollment.className.isEmpty ? 'Turma' : enrollment.className} · '
+                                '${kCenterEnrollmentStatusLabels[enrollment.status] ?? enrollment.status}',
+                            last: true,
                           ),
                       ],
                     ),
-                    const SizedBox(height: 16),
-                    _Kicker('Comprovante · obrigatório'),
-                    const SizedBox(height: 8),
-                    _Field(
-                      key: const Key('center-invoice-proof'),
-                      controller: _proof,
-                      hint: 'Ex.: E2E 1234… ou recibo 0042',
-                    ),
-                    const SizedBox(height: 16),
-                    _Kicker('Motivo'),
-                    const SizedBox(height: 8),
-                    _Field(
-                      key: const Key('center-invoice-reason'),
-                      controller: _reason,
-                      hint: 'Ex.: pagou por Pix na chave do centro',
-                      lines: 3,
-                    ),
-                    const SizedBox(height: 14),
-                    ProfessorLinksNote(
-                      'Fica registrado seu nome, o horário, o comprovante e o '
-                      'motivo.'
-                      '${inv.providerRef.isNotEmpty ? ' A cobrança online em aberto é cancelada para não cobrar duas vezes.' : ''}',
-                      tone: ProfessorLinksNoteTone.blue,
-                    ),
-                    if (_error != null) ...[
-                      const SizedBox(height: 10),
-                      ProfessorLinksNote(
-                        _error!,
-                        key: const Key('center-invoice-error'),
-                        tone: ProfessorLinksNoteTone.red,
+                    if (inv.studentId.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      ProfessorLinksGhostButton(
+                        key: const Key('center-invoice-student'),
+                        label: 'Ver aluno',
+                        height: 40,
+                        onPressed: () => context.pushNamed(
+                          AppRouteNames.centerCoachStudent,
+                          pathParameters: {
+                            'centerId': centerId,
+                            'studentId': inv!.studentId,
+                          },
+                        ),
                       ),
                     ],
-                  ] else if (inv.status == 'pending' &&
-                      !(member.isManager)) ...[
-                    const SizedBox(height: 12),
-                    const ProfessorLinksNote(
-                      'Só o owner ou um admin do centro confirma pagamento à '
-                      'mão.',
-                      tone: ProfessorLinksNoteTone.blue,
-                    ),
-                  ],
-                  if (inv.events.isNotEmpty) ...[
-                    const SizedBox(height: 18),
-                    _Kicker('Linha do tempo'),
-                    const SizedBox(height: 8),
-                    ProfessorLinksCard(
-                      key: const Key('center-invoice-timeline'),
-                      padding: const EdgeInsets.all(14),
-                      child: ProfessorLinkTimeline(
-                        entries: [
-                          for (final e in inv.events.reversed)
-                            ProfessorLinkTimelineEntry(
-                              title: [
-                                e.title.isEmpty ? 'Evento' : e.title,
-                                if (e.detail.isNotEmpty) e.detail,
-                              ].join(' · '),
-                              meta: [
-                                if (e.at != null) _when(e.at!),
-                                if (e.byName.isNotEmpty) e.byName,
-                              ].join(' · ').toUpperCase(),
+                    if (canConfirm) ...[
+                      const SizedBox(height: 18),
+                      _Kicker('Como foi pago'),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final (v, label, _) in kCenterManualMethods)
+                            AvailabilityChoiceChip(
+                              key: Key('center-invoice-method-$v'),
+                              label: label,
+                              selected: _method == v,
+                              onTap: () => setState(() => _method = v),
                             ),
                         ],
                       ),
-                    ),
+                      const SizedBox(height: 16),
+                      _Kicker('Comprovante · obrigatório'),
+                      const SizedBox(height: 8),
+                      _Field(
+                        key: const Key('center-invoice-proof'),
+                        controller: _proof,
+                        hint: 'Ex.: E2E 1234… ou recibo 0042',
+                      ),
+                      const SizedBox(height: 16),
+                      _Kicker('Motivo'),
+                      const SizedBox(height: 8),
+                      _Field(
+                        key: const Key('center-invoice-reason'),
+                        controller: _reason,
+                        hint: 'Ex.: pagou por Pix na chave do centro',
+                        lines: 3,
+                      ),
+                      const SizedBox(height: 14),
+                      ProfessorLinksNote(
+                        'Fica registrado seu nome, o horário, o comprovante e o '
+                        'motivo.'
+                        '${inv.providerRef.isNotEmpty ? ' A cobrança online em aberto é cancelada para não cobrar duas vezes.' : ''}',
+                        tone: ProfessorLinksNoteTone.blue,
+                      ),
+                      if (_error != null) ...[
+                        const SizedBox(height: 10),
+                        ProfessorLinksNote(
+                          _error!,
+                          key: const Key('center-invoice-error'),
+                          tone: ProfessorLinksNoteTone.red,
+                        ),
+                      ],
+                    ] else if (inv.status == 'pending' &&
+                        !(member.isManager)) ...[
+                      const SizedBox(height: 12),
+                      const ProfessorLinksNote(
+                        'Só o owner ou um admin do centro confirma pagamento à '
+                        'mão.',
+                        tone: ProfessorLinksNoteTone.blue,
+                      ),
+                    ],
+                    if (inv.events.isNotEmpty) ...[
+                      const SizedBox(height: 18),
+                      _Kicker('Linha do tempo'),
+                      const SizedBox(height: 8),
+                      ProfessorLinksCard(
+                        key: const Key('center-invoice-timeline'),
+                        padding: const EdgeInsets.all(14),
+                        child: ProfessorLinkTimeline(
+                          entries: [
+                            for (final e in inv.events.reversed)
+                              ProfessorLinkTimelineEntry(
+                                title: [
+                                  e.title.isEmpty ? 'Evento' : e.title,
+                                  if (e.detail.isNotEmpty) e.detail,
+                                ].join(' · '),
+                                meta: [
+                                  if (e.at != null) _when(e.at!),
+                                  if (e.byName.isNotEmpty) e.byName,
+                                ].join(' · ').toUpperCase(),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
                 ],
-              ],
+              ),
             ),
           ),
           if (canConfirm)

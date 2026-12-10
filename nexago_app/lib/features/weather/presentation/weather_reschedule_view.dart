@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/formatting/app_date_format.dart';
 import '../../../core/layout/nexa_app_bar.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme_colors.dart';
 import '../../../core/theme/app_typography.dart';
@@ -23,6 +24,10 @@ import 'widgets/weather_choice_widgets.dart';
 /// até `rescheduleUntil` e os horários livres com a mesma duração da reserva.
 /// A grade reaproveita `slotsStreamProvider` (preços e disponibilidade do fluxo
 /// de reserva).
+/// Largura máxima de cada horário da grade. No celular (320 a 430 de largura)
+/// continuam 3 colunas; na coluna de leitura do tablet cabem 5.
+const double _slotCellMaxWidth = 130;
+
 class WeatherRescheduleView extends ConsumerStatefulWidget {
   const WeatherRescheduleView({
     super.key,
@@ -122,138 +127,140 @@ class _WeatherRescheduleViewState extends ConsumerState<WeatherRescheduleView> {
         title: const Text('Novo horário'),
         leading: BackButton(onPressed: _submitting ? null : widget.onBack),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: colors.onSurface.withValues(alpha: 0.03),
-              borderRadius: BorderRadius.circular(12),
-              border:
-                  Border.all(color: colors.onSurface.withValues(alpha: 0.08)),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.swap_horiz_rounded,
-                    size: 16, color: colors.brandText),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        const TextSpan(text: 'Remarcando '),
-                        TextSpan(
-                          text: originalLabel,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: colors.onSurface,
+      body: NexaReadableInset(
+        builder: (_, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: colors.onSurface.withValues(alpha: 0.03),
+                borderRadius: BorderRadius.circular(12),
+                border:
+                    Border.all(color: colors.onSurface.withValues(alpha: 0.08)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.swap_horiz_rounded,
+                      size: 16, color: colors.brandText),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          const TextSpan(text: 'Remarcando '),
+                          TextSpan(
+                            text: originalLabel,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: colors.onSurface,
+                            ),
                           ),
-                        ),
-                        TextSpan(text: ' · ${widget.originalCourtName}'),
-                      ],
-                    ),
-                    style:
-                        TextStyle(fontSize: 12.5, color: colors.onSurfaceMuted),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-          if (days.isEmpty)
-            Text(
-              'O prazo para remarcar acabou. Volte e guarde o valor como crédito.',
-              style: TextStyle(color: colors.onSurfaceMuted, height: 1.45),
-            )
-          else ...[
-            WeatherKicker(
-              '${_capitalize(_monthFmt.format(day!))}'
-              '${until == null ? '' : ' · até ${WeatherCopy.dayShortMonth(until)}'}',
-            ),
-            const SizedBox(height: 10),
-            // Cinco dias à vista, como no design; o resto rola de lado.
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final cell = (constraints.maxWidth - 4 * 8) / 5;
-                return SizedBox(
-                  height: 64,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: days.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (context, i) => _DayCell(
-                      day: days[i],
-                      width: cell,
-                      selected: sameDay(days[i], day),
-                      onTap: _submitting
-                          ? null
-                          : () => setState(() {
-                                _day = days[i];
-                                _pickedStart = null;
-                              }),
+                          TextSpan(text: ' · ${widget.originalCourtName}'),
+                        ],
+                      ),
+                      style: TextStyle(
+                          fontSize: 12.5, color: colors.onSurfaceMuted),
                     ),
                   ),
-                );
-              },
+                ],
+              ),
             ),
-            const SizedBox(height: 18),
-            WeatherKicker(
-              '$courtName · ${_capitalize(WeatherCopy.weekdayShort(day))} '
-              '${day.day.toString().padLeft(2, '0')}',
-            ),
-            const SizedBox(height: 10),
-            if (slotsAsync == null ||
-                slotsAsync.isLoading && !slotsAsync.hasValue)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (slotsAsync.hasError && !slotsAsync.hasValue)
+            const SizedBox(height: 16),
+            if (days.isEmpty)
               Text(
-                'Não foi possível carregar os horários.',
-                style: TextStyle(color: colors.onSurfaceMuted),
+                'O prazo para remarcar acabou. Volte e guarde o valor como crédito.',
+                style: TextStyle(color: colors.onSurfaceMuted, height: 1.45),
               )
-            else if (options.isEmpty)
-              Text(
-                'Nenhum horário com essa duração neste dia.',
-                style: TextStyle(color: colors.onSurfaceMuted),
-              )
-            else
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                padding: EdgeInsets.zero,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 3,
-                  mainAxisExtent: 64,
-                  crossAxisSpacing: 8,
-                  mainAxisSpacing: 8,
-                ),
-                itemCount: options.length,
-                itemBuilder: (context, i) {
-                  final o = options[i];
-                  return _SlotCell(
-                    option: o,
-                    selected: picked?.startTime == o.startTime,
-                    onTap: !o.available || _submitting
-                        ? null
-                        : () => setState(() => _pickedStart = o.startTime),
+            else ...[
+              WeatherKicker(
+                '${_capitalize(_monthFmt.format(day!))}'
+                '${until == null ? '' : ' · até ${WeatherCopy.dayShortMonth(until)}'}',
+              ),
+              const SizedBox(height: 10),
+              // Cinco dias à vista, como no design; o resto rola de lado.
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final cell = (constraints.maxWidth - 4 * 8) / 5;
+                  return SizedBox(
+                    height: 64,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: days.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (context, i) => _DayCell(
+                        day: days[i],
+                        width: cell,
+                        selected: sameDay(days[i], day),
+                        onTap: _submitting
+                            ? null
+                            : () => setState(() {
+                                  _day = days[i];
+                                  _pickedStart = null;
+                                }),
+                      ),
+                    ),
                   );
                 },
               ),
-            const SizedBox(height: 14),
-            Text(
-              picked != null &&
-                      picked.delta.kind == WeatherRescheduleDeltaKind.leftover
-                  ? 'A diferença de ${WeatherCopy.money(picked.delta.amountReais)} '
-                      'vira crédito na ${widget.arenaName}.'
-                  : 'Horários mais caros cobram só a diferença, paga na arena.',
-              style: TextStyle(
-                  fontSize: 12, height: 1.45, color: colors.onSurfaceMuted),
-            ),
+              const SizedBox(height: 18),
+              WeatherKicker(
+                '$courtName · ${_capitalize(WeatherCopy.weekdayShort(day))} '
+                '${day.day.toString().padLeft(2, '0')}',
+              ),
+              const SizedBox(height: 10),
+              if (slotsAsync == null ||
+                  slotsAsync.isLoading && !slotsAsync.hasValue)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (slotsAsync.hasError && !slotsAsync.hasValue)
+                Text(
+                  'Não foi possível carregar os horários.',
+                  style: TextStyle(color: colors.onSurfaceMuted),
+                )
+              else if (options.isEmpty)
+                Text(
+                  'Nenhum horário com essa duração neste dia.',
+                  style: TextStyle(color: colors.onSurfaceMuted),
+                )
+              else
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: EdgeInsets.zero,
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: _slotCellMaxWidth,
+                    mainAxisExtent: 64,
+                    crossAxisSpacing: 8,
+                    mainAxisSpacing: 8,
+                  ),
+                  itemCount: options.length,
+                  itemBuilder: (context, i) {
+                    final o = options[i];
+                    return _SlotCell(
+                      option: o,
+                      selected: picked?.startTime == o.startTime,
+                      onTap: !o.available || _submitting
+                          ? null
+                          : () => setState(() => _pickedStart = o.startTime),
+                    );
+                  },
+                ),
+              const SizedBox(height: 14),
+              Text(
+                picked != null &&
+                        picked.delta.kind == WeatherRescheduleDeltaKind.leftover
+                    ? 'A diferença de ${WeatherCopy.money(picked.delta.amountReais)} '
+                        'vira crédito na ${widget.arenaName}.'
+                    : 'Horários mais caros cobram só a diferença, paga na arena.',
+                style: TextStyle(
+                    fontSize: 12, height: 1.45, color: colors.onSurfaceMuted),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
       bottomNavigationBar: WeatherBottomBar(
         ctaKey: WeatherRescheduleView.confirmKey,

@@ -121,8 +121,12 @@ void main() {
       expect(find.byKey(const Key('athlete-charge-fixo')), findsOneWidget);
       expect(find.byKey(const Key('athlete-charge-aula')), findsNothing);
 
-      await tester
-          .tap(find.byKey(const Key('athlete-billing-filter-torneios')));
+      // A faixa de filtros rola na horizontal: na coluna de leitura do
+      // tablet (janela padrão de 800 do teste) "Torneios" fica fora da vista.
+      final torneios = find.byKey(const Key('athlete-billing-filter-torneios'));
+      await tester.ensureVisible(torneios);
+      await tester.pumpAndSettle();
+      await tester.tap(torneios);
       await tester.pumpAndSettle();
       expect(find.text('Nada em aberto em Torneios.'), findsOneWidget);
     });

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nexago_app/core/theme/app_typography.dart';
 
+import '../../../../../core/layout/nexa_content_width.dart';
 import '../../../../../core/layout/nexa_page_header.dart';
 import '../../../../../core/router/routes.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -28,6 +29,7 @@ class TournamentDetailSubpageScaffold extends StatelessWidget {
     this.onBack,
     this.actions = const [],
     this.background,
+    this.readableWidth = true,
   }) : assert(
           (slivers != null) ^ (body != null),
           'Informe slivers ou body, não os dois.',
@@ -51,6 +53,11 @@ class TournamentDetailSubpageScaffold extends StatelessWidget {
   /// scaffold fica preto pra a foto não “vazar” nas bordas.
   final Widget? background;
 
+  /// No tablet centraliza os [slivers] numa coluna de leitura (até 720).
+  /// `false` para conteúdo que precisa da largura toda (ex.: a chave, que
+  /// rola na horizontal). Não afeta [body] nem o celular.
+  final bool readableWidth;
+
   @override
   Widget build(BuildContext context) {
     final content = SafeArea(
@@ -64,7 +71,15 @@ class TournamentDetailSubpageScaffold extends StatelessWidget {
           onBack: onBack ?? () => _defaultBack(context),
           actions: actions,
         ),
-        child: body ?? CustomScrollView(slivers: slivers!),
+        child: body ??
+            CustomScrollView(
+              slivers: readableWidth
+                  ? [
+                      for (final sliver in slivers!)
+                        SliverNexaContentWidth(sliver: sliver),
+                    ]
+                  : slivers!,
+            ),
       ),
     );
 

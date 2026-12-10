@@ -6,6 +6,7 @@ import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import 'package:nexago_app/core/theme/app_typography.dart';
 
 import '../../../../core/formatting/app_currency_format.dart';
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/ui/app_snackbar.dart';
 import '../../domain/arena_access_providers.dart';
@@ -87,110 +88,109 @@ class _Body extends ConsumerWidget {
     final list = view.of(tab);
     final month = arenaClassMonthName(todayKey);
 
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        10,
-        16,
-        MediaQuery.paddingOf(context).bottom + 32,
-      ),
-      children: [
-        _Hero(view: view, month: month),
-        const SizedBox(height: 12),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final (t, label) in [
-                (ArenaClassChargesTab.overdue, 'Em atraso'),
-                (ArenaClassChargesTab.upcoming, 'Vencendo'),
-                (ArenaClassChargesTab.paid, 'Pagos'),
-              ]) ...[
-                ArenaClassChip(
-                  label: '$label · ${view.of(t).length}',
-                  selected: t == tab,
-                  onTap: () =>
-                      ref.read(arenaClassChargesTabProvider.notifier).state = t,
-                ),
-                const SizedBox(width: 6),
+    return NexaReadableInset(
+      builder: (_, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(16 + inset, 10, 16 + inset,
+            MediaQuery.paddingOf(context).bottom + 32),
+        children: [
+          _Hero(view: view, month: month),
+          const SizedBox(height: 12),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final (t, label) in [
+                  (ArenaClassChargesTab.overdue, 'Em atraso'),
+                  (ArenaClassChargesTab.upcoming, 'Vencendo'),
+                  (ArenaClassChargesTab.paid, 'Pagos'),
+                ]) ...[
+                  ArenaClassChip(
+                    label: '$label · ${view.of(t).length}',
+                    selected: t == tab,
+                    onTap: () => ref
+                        .read(arenaClassChargesTabProvider.notifier)
+                        .state = t,
+                  ),
+                  const SizedBox(width: 6),
+                ],
               ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        if (list.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 24),
-            child: ArenaEmptyState(
-              title: switch (tab) {
-                ArenaClassChargesTab.overdue => 'Nada em atraso',
-                ArenaClassChargesTab.upcoming => 'Nada a vencer',
-                ArenaClassChargesTab.paid => 'Nenhum pagamento em $month',
-              },
-              message: switch (tab) {
-                ArenaClassChargesTab.overdue =>
-                  'Todas as mensalidades vencidas foram pagas.',
-                ArenaClassChargesTab.upcoming =>
-                  'As mensais do próximo mês aparecem 10 dias antes do '
-                      'vencimento.',
-                ArenaClassChargesTab.paid =>
-                  'O que você registrar como pago neste mês aparece aqui.',
-              },
-              icon: tab == ArenaClassChargesTab.paid
-                  ? Icons.payments_outlined
-                  : Icons.check_circle_outline_rounded,
             ),
           ),
-        for (final c in list)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: _ChargeCard(
-              charge: c,
-              todayKey: todayKey,
-              onOpen: canOpenStudent
-                  ? () => context.pushNamed(
-                        AppRouteNames.arenaClassStudent,
-                        pathParameters: {'studentId': c.studentId},
-                      )
-                  : null,
-              onRemind: c.isOpen
-                  ? () => contactArenaClassStudent(
-                        context,
-                        ref,
-                        arenaId: arenaId,
-                        athleteId: c.athleteId,
-                        phone: c.phone,
-                        message: arenaClassChargeReminderMessage(
-                          c,
-                          todayKey: todayKey,
-                          arenaName: arenaName,
-                        ),
-                      )
-                  : null,
-              onRegister:
-                  c.isOpen && canWrite ? () => _register(context, c) : null,
-              onCopyLink: switch (arenaClassChargeInvoiceUrl(c)) {
-                final url? => () => copyArenaClassInvoiceLink(context, url),
-                null => null,
-              },
+          const SizedBox(height: 12),
+          if (list.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 24),
+              child: ArenaEmptyState(
+                title: switch (tab) {
+                  ArenaClassChargesTab.overdue => 'Nada em atraso',
+                  ArenaClassChargesTab.upcoming => 'Nada a vencer',
+                  ArenaClassChargesTab.paid => 'Nenhum pagamento em $month',
+                },
+                message: switch (tab) {
+                  ArenaClassChargesTab.overdue =>
+                    'Todas as mensalidades vencidas foram pagas.',
+                  ArenaClassChargesTab.upcoming =>
+                    'As mensais do próximo mês aparecem 10 dias antes do '
+                        'vencimento.',
+                  ArenaClassChargesTab.paid =>
+                    'O que você registrar como pago neste mês aparece aqui.',
+                },
+                icon: tab == ArenaClassChargesTab.paid
+                    ? Icons.payments_outlined
+                    : Icons.check_circle_outline_rounded,
+              ),
+            ),
+          for (final c in list)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _ChargeCard(
+                charge: c,
+                todayKey: todayKey,
+                onOpen: canOpenStudent
+                    ? () => context.pushNamed(
+                          AppRouteNames.arenaClassStudent,
+                          pathParameters: {'studentId': c.studentId},
+                        )
+                    : null,
+                onRemind: c.isOpen
+                    ? () => contactArenaClassStudent(
+                          context,
+                          ref,
+                          arenaId: arenaId,
+                          athleteId: c.athleteId,
+                          phone: c.phone,
+                          message: arenaClassChargeReminderMessage(
+                            c,
+                            todayKey: todayKey,
+                            arenaName: arenaName,
+                          ),
+                        )
+                    : null,
+                onRegister:
+                    c.isOpen && canWrite ? () => _register(context, c) : null,
+                onCopyLink: switch (arenaClassChargeInvoiceUrl(c)) {
+                  final url? => () => copyArenaClassInvoiceLink(context, url),
+                  null => null,
+                },
+              ),
+            ),
+          const SizedBox(height: 8),
+          Text(
+            onlineOn || list.any((c) => c.isOnline)
+                ? 'Online: o aluno paga pelo link (PIX ou cartão) e a baixa é '
+                    'automática. Manual: a arena recebe direto e registra aqui.'
+                : 'Cobrança manual: a arena recebe direto (PIX, dinheiro, '
+                    'maquininha ou transferência) e registra aqui. Nada passa '
+                    'pela plataforma.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11.5,
+              height: 1.45,
+              color: colors.onSurfaceMuted,
             ),
           ),
-        const SizedBox(height: 8),
-        Text(
-          onlineOn || list.any((c) => c.isOnline)
-              ? 'Online: o aluno paga pelo link (PIX ou cartão) e a baixa é '
-                  'automática. Manual: a arena recebe direto e registra aqui.'
-              : 'Cobrança manual: a arena recebe direto (PIX, dinheiro, '
-                  'maquininha ou transferência) e registra aqui. Nada passa '
-                  'pela plataforma.',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 11.5,
-            height: 1.45,
-            color: colors.onSurfaceMuted,
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

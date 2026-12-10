@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -86,8 +87,8 @@ class _CenterCoachTeamPageState extends ConsumerState<CenterCoachTeamPage> {
               onTap: () => showCenterInviteSheet(context, centerId: centerId),
             )
           : null,
-      body: ListView(
-        padding: centerListPadding(context),
+      body: NexaReadableInset(builder: (context, inset) => ListView(
+        padding: centerListPadding(context, inset: inset),
         children: [
           if (!manager)
             const ProfessorLinksCard(
@@ -192,7 +193,7 @@ class _CenterCoachTeamPageState extends ConsumerState<CenterCoachTeamPage> {
             ),
           ],
         ],
-      ),
+      )),
     );
   }
 

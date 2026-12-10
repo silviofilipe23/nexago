@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:nexago_app/core/router/routes.dart';
 import 'package:nexago_app/core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -98,113 +99,122 @@ class _ProductsBody extends ConsumerWidget {
         }
         return CustomScrollView(
           slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  ArenaDashboardTokens.horizontalPadding,
-                  8,
-                  ArenaDashboardTokens.horizontalPadding,
-                  0,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _ProductsHeader(
-                      arenaName: arenaName,
-                      onBack: () {
-                        if (context.canPop()) {
-                          context.pop();
-                        } else {
-                          context.goNamed(AppRouteNames.arenaSettings);
-                        }
-                      },
-                      onStock: !canWrite
-                          ? null
-                          : () => guarded(
-                                () => context.pushNamed(
-                                  AppRouteNames.arenaProductStock,
-                                ),
-                              ),
-                      onAdd: !canWrite
-                          ? null
-                          : () => guarded(
-                                () => context.pushNamed(
-                                  AppRouteNames.arenaProductNew,
-                                ),
-                              ),
-                    ),
-                    const SizedBox(height: 20),
-                    if (!entitled) ...[
-                      const ArenaPlanReadOnlyBanner(
-                        message: 'Somente leitura. Assine o Pro para criar, '
-                            'editar ou repor produtos.',
+            SliverNexaContentWidth(
+              sliver: SliverMainAxisGroup(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        ArenaDashboardTokens.horizontalPadding,
+                        8,
+                        ArenaDashboardTokens.horizontalPadding,
+                        0,
                       ),
-                      const SizedBox(height: 16),
-                    ],
-                    ArenaProductSummaryRow(summary: summary),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ArenaProductCategoryChips(
-                            selected: selectedCategory,
-                            onSelected: (category) {
-                              ref
-                                  .read(
-                                    arenaProductsCategoryFilterProvider
-                                        .notifier,
-                                  )
-                                  .state = category;
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _ProductsHeader(
+                            arenaName: arenaName,
+                            onBack: () {
+                              if (context.canPop()) {
+                                context.pop();
+                              } else {
+                                context.goNamed(AppRouteNames.arenaSettings);
+                              }
                             },
+                            onStock: !canWrite
+                                ? null
+                                : () => guarded(
+                                      () => context.pushNamed(
+                                        AppRouteNames.arenaProductStock,
+                                      ),
+                                    ),
+                            onAdd: !canWrite
+                                ? null
+                                : () => guarded(
+                                      () => context.pushNamed(
+                                        AppRouteNames.arenaProductNew,
+                                      ),
+                                    ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 20),
+                          if (!entitled) ...[
+                            const ArenaPlanReadOnlyBanner(
+                              message:
+                                  'Somente leitura. Assine o Pro para criar, '
+                                  'editar ou repor produtos.',
+                            ),
+                            const SizedBox(height: 16),
+                          ],
+                          ArenaProductSummaryRow(summary: summary),
+                          const SizedBox(height: 16),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: ArenaProductCategoryChips(
+                                  selected: selectedCategory,
+                                  onSelected: (category) {
+                                    ref
+                                        .read(
+                                          arenaProductsCategoryFilterProvider
+                                              .notifier,
+                                        )
+                                        .state = category;
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 12),
-                  ],
-                ),
+                  ),
+                  if (filtered.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: ArenaEmptyState(
+                        title: 'Nenhum produto',
+                        message: selectedCategory == null
+                            ? 'Cadastre o primeiro item da cantina.'
+                            : 'Nenhum produto nesta categoria.',
+                        icon: Icons.local_bar_outlined,
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(
+                        ArenaDashboardTokens.horizontalPadding,
+                        0,
+                        ArenaDashboardTokens.horizontalPadding,
+                        32,
+                      ),
+                      sliver: SliverList.separated(
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 10),
+                        itemBuilder: (context, index) {
+                          final product = filtered[index];
+                          return ArenaProductCard(
+                            product: product,
+                            // Editar é a única "visão" de um produto (sem tela de
+                            // leitura separada) — quem só lê estoque não abre.
+                            onTap: !canWrite
+                                ? null
+                                : () => guarded(
+                                      () => context.pushNamed(
+                                        AppRouteNames.arenaProductEdit,
+                                        pathParameters: {
+                                          'productId': product.id
+                                        },
+                                      ),
+                                    ),
+                          );
+                        },
+                      ),
+                    ),
+                ],
               ),
             ),
-            if (filtered.isEmpty)
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: ArenaEmptyState(
-                  title: 'Nenhum produto',
-                  message: selectedCategory == null
-                      ? 'Cadastre o primeiro item da cantina.'
-                      : 'Nenhum produto nesta categoria.',
-                  icon: Icons.local_bar_outlined,
-                ),
-              )
-            else
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(
-                  ArenaDashboardTokens.horizontalPadding,
-                  0,
-                  ArenaDashboardTokens.horizontalPadding,
-                  32,
-                ),
-                sliver: SliverList.separated(
-                  itemCount: filtered.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    final product = filtered[index];
-                    return ArenaProductCard(
-                      product: product,
-                      // Editar é a única "visão" de um produto (sem tela de
-                      // leitura separada) — quem só lê estoque não abre.
-                      onTap: !canWrite
-                          ? null
-                          : () => guarded(
-                                () => context.pushNamed(
-                                  AppRouteNames.arenaProductEdit,
-                                  pathParameters: {'productId': product.id},
-                                ),
-                              ),
-                    );
-                  },
-                ),
-              ),
           ],
         );
       },

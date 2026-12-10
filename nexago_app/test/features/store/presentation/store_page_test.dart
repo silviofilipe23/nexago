@@ -183,9 +183,10 @@ Future<_RecordingAnalytics> _open(
   _FakeStoreRepository repo, {
   String initialQuery = '',
   ScrollController? tabScrollController,
+  double width = 390,
 }) async {
   // Tela alta: a grade monta preguiçosamente e os cards ficariam fora.
-  tester.view.physicalSize = const Size(390, 2400);
+  tester.view.physicalSize = Size(width, 2400);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
 
@@ -202,8 +203,8 @@ Future<_RecordingAnalytics> _open(
       child: MaterialApp(
         theme: AppTheme.dark,
         home: MediaQuery(
-          data: const MediaQueryData(
-            size: Size(390, 2400),
+          data: MediaQueryData(
+            size: Size(width, 2400),
             disableAnimations: true,
           ),
           child: StorePage(
@@ -323,6 +324,33 @@ void main() {
       lessThan(tester.getTopLeft(find.text('Camiseta Dry UV50 Areia')).dx),
     );
     expect(analytics.logged(#logStoreShowcaseView), isTrue);
+  });
+
+  // Tablet: a grade ganha colunas do mesmo tamanho em vez de esticar 2 cards
+  // de borda a borda; no celular continua com 2.
+  testWidgets('grade: 2 colunas no celular, mais colunas no tablet', (
+    tester,
+  ) async {
+    Offset topLeftOf(String id) =>
+        tester.getTopLeft(find.byKey(ValueKey('store-product-$id')));
+
+    await _open(tester, _repo());
+    await tester.pumpAndSettle();
+    // Ordem de mais vendidos: bola, camiseta, viseira.
+    expect(topLeftOf('camiseta').dy, topLeftOf('bola').dy);
+    expect(topLeftOf('viseira').dy, greaterThan(topLeftOf('bola').dy));
+    final phoneCard =
+        tester.getSize(find.byKey(const ValueKey('store-product-bola')));
+
+    await _open(tester, _repo(), width: 1180);
+    await tester.pumpAndSettle();
+    expect(topLeftOf('camiseta').dy, topLeftOf('bola').dy);
+    expect(topLeftOf('viseira').dy, topLeftOf('bola').dy);
+    final tabletCard =
+        tester.getSize(find.byKey(const ValueKey('store-product-bola')));
+    // O card não cresce com a tela: mesma faixa de largura do celular.
+    expect(tabletCard.width, lessThanOrEqualTo(200));
+    expect(tabletCard.width, closeTo(phoneCard.width, 20));
   });
 
   testWidgets('trocar de categoria recorta a grade e loga', (tester) async {

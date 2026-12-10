@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -30,11 +31,16 @@ class AppNewsPage extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: colors.canvas,
-      body: SafeArea(
-        bottom: false,
-        child: view == null
-            ? _Empty(loading: loading)
-            : _NewsList(view: view, used: used),
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: SafeArea(
+            bottom: false,
+            child: view == null
+                ? _Empty(loading: loading)
+                : _NewsList(view: view, used: used),
+          ),
+        ),
       ),
     );
   }

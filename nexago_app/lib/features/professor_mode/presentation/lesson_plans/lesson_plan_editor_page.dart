@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -355,18 +356,20 @@ class _ProfessorLessonPlanEditorPageState
         onBack: _leave,
         trailing: _ready ? menu : null,
         body: !_ready
-            ? ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-                children: [
-                  if (planAsync.hasError)
-                    ProfessorRetryCard(
-                      message: 'Não foi possível carregar o plano.',
-                      onRetry: () =>
-                          ref.invalidate(professorLessonPlansProvider),
-                    )
-                  else
-                    const ProfessorWalletLoading(),
-                ],
+            ? NexaReadableInset(
+                builder: (context, inset) => ListView(
+                  padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+                  children: [
+                    if (planAsync.hasError)
+                      ProfessorRetryCard(
+                        message: 'Não foi possível carregar o plano.',
+                        onRetry: () =>
+                            ref.invalidate(professorLessonPlansProvider),
+                      )
+                    else
+                      const ProfessorWalletLoading(),
+                  ],
+                ),
               )
             : _body(context, title, date, duration),
       ),

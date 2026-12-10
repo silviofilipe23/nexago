@@ -20,6 +20,7 @@ import 'sheets/organizer_tournament_actions_sheet.dart';
 import 'organizer_tournament_navigation.dart';
 import 'widgets/organizer_tournament_explore_section.dart';
 import 'widgets/organizer_tournament_header.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 class OrganizerTournamentDetailPage extends ConsumerStatefulWidget {
   const OrganizerTournamentDetailPage({super.key, required this.tournamentId});
@@ -150,6 +151,7 @@ class _OrganizerTournamentDetailPageState
           );
           final showUniformsTab = organizerTournamentHasUniformKit(tournament);
           _maybeAutoOpenOperationsOnEventDay(tournament);
+          // No tablet o conteúdo fica numa coluna de leitura.
           return CustomScrollView(
             slivers: [
               SliverToBoxAdapter(
@@ -230,7 +232,9 @@ class _OrganizerTournamentDetailPageState
                 ),
               ),
               const SliverToBoxAdapter(child: SizedBox(height: 100)),
-            ],
+            ]
+                .map((sliver) => SliverNexaContentWidth(sliver: sliver))
+                .toList(),
           );
         },
       ),

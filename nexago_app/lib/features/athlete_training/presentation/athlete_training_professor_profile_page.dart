@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/formatting/app_currency_format.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -108,26 +109,28 @@ class _AthleteTrainingProfessorProfilePageState
       return ProfessorLinksScaffold(
         title: 'Professor',
         onBack: () => popOrGo(context, AppRoutes.athleteTrainingProfessors),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-          children: [
-            if (async.hasError)
-              ProfessorRetryCard(
-                message: async.error is ClassPresenceException
-                    ? (async.error! as ClassPresenceException).message
-                    : 'Não foi possível abrir o perfil.',
-                onRetry: () => ref
-                    .invalidate(publicProfessorProvider(widget.professorUid)),
-              )
-            else
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 40),
-                child: Center(
-                  child: CircularProgressIndicator(color: AppColors.brand),
-                ),
-              ),
-          ],
-        ),
+        body: NexaReadableInset(
+            builder: (_, inset) => ListView(
+                  padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+                  children: [
+                    if (async.hasError)
+                      ProfessorRetryCard(
+                        message: async.error is ClassPresenceException
+                            ? (async.error! as ClassPresenceException).message
+                            : 'Não foi possível abrir o perfil.',
+                        onRetry: () => ref.invalidate(
+                            publicProfessorProvider(widget.professorUid)),
+                      )
+                    else
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 40),
+                        child: Center(
+                          child:
+                              CircularProgressIndicator(color: AppColors.brand),
+                        ),
+                      ),
+                  ],
+                )),
       );
     }
 
@@ -143,210 +146,219 @@ class _AthleteTrainingProfessorProfilePageState
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-              children: [
-                Center(
-                  child: ArenaClassAvatar(
-                    initials: arenaClassInitials(p.name),
-                    photoUrl: p.photoUrl,
-                    size: 84,
-                    zoomName: p.name,
-                    zoomRole: 'Professor',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  p.name,
-                  textAlign: TextAlign.center,
-                  style:
-                      ProfessorLinksStyle.display(23, color: colors.onSurface),
-                ),
-                if (subtitle.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    textAlign: TextAlign.center,
-                    style: AppTypography.bodyS.copyWith(
-                      fontSize: 13,
-                      color: ProfessorLinksStyle.mute(colors),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 6),
-                Text.rich(
-                  key: const Key('professor-profile-rating'),
-                  textAlign: TextAlign.center,
-                  p.rating == null
-                      ? TextSpan(
-                          text: 'Sem avaliações ainda',
-                          style: AppTypography.bodyS.copyWith(
-                            fontSize: 12,
-                            color: ProfessorLinksStyle.dim(colors),
+            child: NexaReadableInset(
+                builder: (_, inset) => ListView(
+                      padding:
+                          EdgeInsets.fromLTRB(20 + inset, 0, 20 + inset, 24),
+                      children: [
+                        Center(
+                          child: ArenaClassAvatar(
+                            initials: arenaClassInitials(p.name),
+                            photoUrl: p.photoUrl,
+                            size: 84,
+                            zoomName: p.name,
+                            zoomRole: 'Professor',
                           ),
-                        )
-                      : TextSpan(
-                          children: [
-                            WidgetSpan(
-                              alignment: PlaceholderAlignment.middle,
-                              child: Padding(
-                                padding: const EdgeInsets.only(right: 4),
-                                child: Icon(Icons.star_rounded,
-                                    size: 15, color: colors.brandText),
-                              ),
-                            ),
-                            TextSpan(
-                              text: professorRatingLabel(p.rating!),
-                              style: ProfessorLinksStyle.mono(
-                                12.5,
-                                color: colors.onSurface,
-                              ),
-                            ),
-                            TextSpan(
-                              text: ' · ${p.ratingCount} '
-                                  '${p.ratingCount == 1 ? 'avaliação' : 'avaliações'} '
-                                  'de aula',
-                              style: AppTypography.bodyS.copyWith(
-                                fontSize: 12,
-                                color: ProfessorLinksStyle.dim(colors),
-                              ),
-                            ),
-                          ],
                         ),
-                ),
-                if (p.isMyProfessor) ...[
-                  const SizedBox(height: 16),
-                  const ProfessorLinksNote(
-                    'É seu professor: mande mensagem ou agende pelo app.',
-                    key: Key('professor-profile-mine'),
-                    tone: ProfessorLinksNoteTone.blue,
-                  ),
-                ],
-                if (p.arenas.isNotEmpty) ...[
-                  const TrainingSectionTitle('Onde dá aula'),
-                  for (final a in p.arenas) ...[
-                    ProfessorLinksCard(
-                      key: Key('professor-profile-arena-${a.arenaId}'),
-                      padding: const EdgeInsets.all(12),
-                      onTap: () => context.pushNamed(
-                        AppRouteNames.arenaDetail,
-                        pathParameters: {'arenaId': a.arenaId},
-                      ),
-                      child: Row(
-                        children: [
-                          ProfessorArenaMark(
-                            name: a.arenaName,
-                            logoUrl: a.logoUrl,
-                            size: 38,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  a.arenaName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: ProfessorLinksStyle.display(
-                                    13.5,
-                                    weight: FontWeight.w700,
-                                    color: colors.onSurface,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  [
-                                    a.independent
-                                        ? 'Particulares · cobradas pelo professor'
-                                        : 'Turmas · cobradas pela arena',
-                                    if (a.distanceKm != null)
-                                      professorDistanceLabel(a.distanceKm!)
-                                    else if (a.city.isNotEmpty)
-                                      a.city,
-                                  ].join(' · '),
-                                  maxLines: 2,
-                                  style: AppTypography.bodyS.copyWith(
-                                    fontSize: 11.5,
-                                    color: ProfessorLinksStyle.dim(colors),
-                                  ),
-                                ),
-                              ],
+                        const SizedBox(height: 12),
+                        Text(
+                          p.name,
+                          textAlign: TextAlign.center,
+                          style: ProfessorLinksStyle.display(23,
+                              color: colors.onSurface),
+                        ),
+                        if (subtitle.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            subtitle,
+                            textAlign: TextAlign.center,
+                            style: AppTypography.bodyS.copyWith(
+                              fontSize: 13,
+                              color: ProfessorLinksStyle.mute(colors),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          ProfessorLinkTypeTag(
-                            a.independent
-                                ? ArenaProfessorLinkType.independent
-                                : ArenaProfessorLinkType.arenaStaff,
-                            small: true,
                           ),
                         ],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                ],
-                if (p.plans.isNotEmpty) ...[
-                  const TrainingSectionTitle('Particular'),
-                  ProfessorLinksCard(
-                    key: const Key('professor-profile-plans'),
-                    padding: const EdgeInsets.symmetric(horizontal: 13),
-                    child: Column(
-                      children: [
-                        for (final (i, plan) in p.plans.indexed)
-                          Container(
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            decoration: BoxDecoration(
-                              border: i == 0
-                                  ? null
-                                  : Border(
-                                      top: BorderSide(
-                                        color: ProfessorLinksStyle.line(colors),
+                        const SizedBox(height: 6),
+                        Text.rich(
+                          key: const Key('professor-profile-rating'),
+                          textAlign: TextAlign.center,
+                          p.rating == null
+                              ? TextSpan(
+                                  text: 'Sem avaliações ainda',
+                                  style: AppTypography.bodyS.copyWith(
+                                    fontSize: 12,
+                                    color: ProfessorLinksStyle.dim(colors),
+                                  ),
+                                )
+                              : TextSpan(
+                                  children: [
+                                    WidgetSpan(
+                                      alignment: PlaceholderAlignment.middle,
+                                      child: Padding(
+                                        padding:
+                                            const EdgeInsets.only(right: 4),
+                                        child: Icon(Icons.star_rounded,
+                                            size: 15, color: colors.brandText),
                                       ),
                                     ),
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    [
-                                      plan.name,
-                                      if (plan.classes != null)
-                                        '${plan.classes} aulas',
-                                    ].join(' · '),
-                                    style: AppTypography.bodyS.copyWith(
-                                      fontSize: 12.5,
-                                      color: ProfessorLinksStyle.mute(colors),
+                                    TextSpan(
+                                      text: professorRatingLabel(p.rating!),
+                                      style: ProfessorLinksStyle.mono(
+                                        12.5,
+                                        color: colors.onSurface,
+                                      ),
+                                    ),
+                                    TextSpan(
+                                      text: ' · ${p.ratingCount} '
+                                          '${p.ratingCount == 1 ? 'avaliação' : 'avaliações'} '
+                                          'de aula',
+                                      style: AppTypography.bodyS.copyWith(
+                                        fontSize: 12,
+                                        color: ProfessorLinksStyle.dim(colors),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                        ),
+                        if (p.isMyProfessor) ...[
+                          const SizedBox(height: 16),
+                          const ProfessorLinksNote(
+                            'É seu professor: mande mensagem ou agende pelo app.',
+                            key: Key('professor-profile-mine'),
+                            tone: ProfessorLinksNoteTone.blue,
+                          ),
+                        ],
+                        if (p.arenas.isNotEmpty) ...[
+                          const TrainingSectionTitle('Onde dá aula'),
+                          for (final a in p.arenas) ...[
+                            ProfessorLinksCard(
+                              key: Key('professor-profile-arena-${a.arenaId}'),
+                              padding: const EdgeInsets.all(12),
+                              onTap: () => context.pushNamed(
+                                AppRouteNames.arenaDetail,
+                                pathParameters: {'arenaId': a.arenaId},
+                              ),
+                              child: Row(
+                                children: [
+                                  ProfessorArenaMark(
+                                    name: a.arenaName,
+                                    logoUrl: a.logoUrl,
+                                    size: 38,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          a.arenaName,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: ProfessorLinksStyle.display(
+                                            13.5,
+                                            weight: FontWeight.w700,
+                                            color: colors.onSurface,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          [
+                                            a.independent
+                                                ? 'Particulares · cobradas pelo professor'
+                                                : 'Turmas · cobradas pela arena',
+                                            if (a.distanceKm != null)
+                                              professorDistanceLabel(
+                                                  a.distanceKm!)
+                                            else if (a.city.isNotEmpty)
+                                              a.city,
+                                          ].join(' · '),
+                                          maxLines: 2,
+                                          style: AppTypography.bodyS.copyWith(
+                                            fontSize: 11.5,
+                                            color:
+                                                ProfessorLinksStyle.dim(colors),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                ),
-                                Text(
-                                  '${formatBRL(plan.priceReais)}'
-                                  '${plan.kind == 'monthly' ? '/mês' : ''}',
-                                  style: ProfessorLinksStyle.display(
-                                    12.5,
-                                    weight: FontWeight.w600,
-                                    color: colors.onSurface,
+                                  const SizedBox(width: 8),
+                                  ProfessorLinkTypeTag(
+                                    a.independent
+                                        ? ArenaProfessorLinkType.independent
+                                        : ArenaProfessorLinkType.arenaStaff,
+                                    small: true,
                                   ),
-                                ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                          ],
+                        ],
+                        if (p.plans.isNotEmpty) ...[
+                          const TrainingSectionTitle('Particular'),
+                          ProfessorLinksCard(
+                            key: const Key('professor-profile-plans'),
+                            padding: const EdgeInsets.symmetric(horizontal: 13),
+                            child: Column(
+                              children: [
+                                for (final (i, plan) in p.plans.indexed)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 10),
+                                    decoration: BoxDecoration(
+                                      border: i == 0
+                                          ? null
+                                          : Border(
+                                              top: BorderSide(
+                                                color: ProfessorLinksStyle.line(
+                                                    colors),
+                                              ),
+                                            ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            [
+                                              plan.name,
+                                              if (plan.classes != null)
+                                                '${plan.classes} aulas',
+                                            ].join(' · '),
+                                            style: AppTypography.bodyS.copyWith(
+                                              fontSize: 12.5,
+                                              color: ProfessorLinksStyle.mute(
+                                                  colors),
+                                            ),
+                                          ),
+                                        ),
+                                        Text(
+                                          '${formatBRL(plan.priceReais)}'
+                                          '${plan.kind == 'monthly' ? '/mês' : ''}',
+                                          style: ProfessorLinksStyle.display(
+                                            12.5,
+                                            weight: FontWeight.w600,
+                                            color: colors.onSurface,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                               ],
                             ),
                           ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Cobrados direto pelo professor, por Pix ou cartão.',
+                            style: AppTypography.bodyS.copyWith(
+                              fontSize: 11.5,
+                              color: ProfessorLinksStyle.dim(colors),
+                            ),
+                          ),
+                        ],
                       ],
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Cobrados direto pelo professor, por Pix ou cartão.',
-                    style: AppTypography.bodyS.copyWith(
-                      fontSize: 11.5,
-                      color: ProfessorLinksStyle.dim(colors),
-                    ),
-                  ),
-                ],
-              ],
-            ),
+                    )),
           ),
           SafeArea(
             top: false,

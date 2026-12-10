@@ -8,6 +8,7 @@ import 'package:nexago_app/core/ui/feedback/show_feedback_page.dart';
 
 import '../../domain/tournament_ops/tournament_ops_providers.dart';
 import '../tournament_create/widgets/organizer_form_widgets.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 const _kAnnouncementMaxLength = 500;
 
@@ -88,8 +89,8 @@ class _OrganizerTournamentAnnouncePageState
         title: const Text('Publicar aviso'),
         backgroundColor: context.themeColors.canvas,
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
+      body: NexaReadableInset(builder: (context, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(20 + inset, 20, 20 + inset, 20),
         children: [
           const OrganizerSectionLabel('AVISO PÚBLICO DO TORNEIO'),
           Text(
@@ -134,7 +135,7 @@ class _OrganizerTournamentAnnouncePageState
             ),
           ),
         ],
-      ),
+      )),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),

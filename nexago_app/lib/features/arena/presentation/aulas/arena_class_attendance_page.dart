@@ -5,6 +5,7 @@ import 'package:nexago_app/core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import 'package:nexago_app/core/theme/app_typography.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/ui/app_snackbar.dart';
 import '../../data/arena_class_repository.dart';
@@ -149,63 +150,66 @@ class _ArenaClassAttendancePageState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-            children: [
-              if (!session.isCanceled) ...[
-                ArenaClassAttendanceSummaryCard(
-                  summary: summary,
-                  onAllPresent: editable && summary.unmarked > 0
-                      ? () => setState(() {
-                            for (final e in current
-                                .withUnmarkedPresent()
-                                .marks
-                                .entries) {
-                              if (current.marks[e.key] != e.value) {
-                                _edits[e.key] = e.value;
+          child: NexaReadableInset(
+            builder: (_, inset) => ListView(
+              padding: EdgeInsets.fromLTRB(16 + inset, 14, 16 + inset, 24),
+              children: [
+                if (!session.isCanceled) ...[
+                  ArenaClassAttendanceSummaryCard(
+                    summary: summary,
+                    onAllPresent: editable && summary.unmarked > 0
+                        ? () => setState(() {
+                              for (final e in current
+                                  .withUnmarkedPresent()
+                                  .marks
+                                  .entries) {
+                                if (current.marks[e.key] != e.value) {
+                                  _edits[e.key] = e.value;
+                                }
                               }
-                            }
-                          })
-                      : null,
-                  allPresentLabel: current.hasAnyMark
-                      ? 'Demais presentes'
-                      : 'Todos presentes',
-                  onAddExtra:
-                      canAddExtra ? () => _openExtra(session, students) : null,
-                ),
-                if (notice != null) const SizedBox(height: 12),
-              ],
-              if (notice != null) notice,
-              const SizedBox(height: 8),
-              if (roster.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.only(top: 24),
-                  child: ArenaEmptyState(
-                    title: 'Ninguém nesta aula',
-                    message: 'Nenhum aluno faz esta turma neste dia. '
-                        'Matricule pela Nova matrícula ou encaixe uma '
-                        'reposição.',
-                    icon: Icons.person_add_alt_outlined,
+                            })
+                        : null,
+                    allPresentLabel: current.hasAnyMark
+                        ? 'Demais presentes'
+                        : 'Todos presentes',
+                    onAddExtra: canAddExtra
+                        ? () => _openExtra(session, students)
+                        : null,
                   ),
-                ),
-              for (final entry in roster)
-                _StudentRow(
-                  entry: entry,
-                  mark: current.marks[entry.id],
-                  onMark: editable
-                      ? (mark) => setState(() => _edits[entry.id] = mark)
-                      : null,
-                  onOpen: entry.isExtra
-                      ? null
-                      : () => context.pushNamed(
-                            AppRouteNames.arenaClassStudent,
-                            pathParameters: {'studentId': entry.id},
-                          ),
-                  onRemove: entry.isExtra && canRemoveExtra
-                      ? () => _removeExtra(session, entry)
-                      : null,
-                ),
-            ],
+                  if (notice != null) const SizedBox(height: 12),
+                ],
+                if (notice != null) notice,
+                const SizedBox(height: 8),
+                if (roster.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 24),
+                    child: ArenaEmptyState(
+                      title: 'Ninguém nesta aula',
+                      message: 'Nenhum aluno faz esta turma neste dia. '
+                          'Matricule pela Nova matrícula ou encaixe uma '
+                          'reposição.',
+                      icon: Icons.person_add_alt_outlined,
+                    ),
+                  ),
+                for (final entry in roster)
+                  _StudentRow(
+                    entry: entry,
+                    mark: current.marks[entry.id],
+                    onMark: editable
+                        ? (mark) => setState(() => _edits[entry.id] = mark)
+                        : null,
+                    onOpen: entry.isExtra
+                        ? null
+                        : () => context.pushNamed(
+                              AppRouteNames.arenaClassStudent,
+                              pathParameters: {'studentId': entry.id},
+                            ),
+                    onRemove: entry.isExtra && canRemoveExtra
+                        ? () => _removeExtra(session, entry)
+                        : null,
+                  ),
+              ],
+            ),
           ),
         ),
         if (canWrite && open)

@@ -13,6 +13,7 @@ import 'widgets/uniforms/organizer_uniforms_athlete_tile.dart';
 import 'widgets/uniforms/organizer_uniforms_category_chips.dart';
 import 'widgets/uniforms/organizer_uniforms_kpi_row.dart';
 import 'widgets/uniforms/organizer_uniforms_size_panel.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 class OrganizerTournamentUniformsPage extends ConsumerStatefulWidget {
   const OrganizerTournamentUniformsPage({
@@ -222,7 +223,8 @@ class _OrganizerTournamentUniformsPageState
 
     return Scaffold(
       backgroundColor: context.themeColors.canvas,
-      body: SafeArea(child: content),
+      // No tablet a planilha de uniformes fica numa coluna de leitura.
+      body: SafeArea(child: NexaContentWidth(child: content)),
     );
   }
 }

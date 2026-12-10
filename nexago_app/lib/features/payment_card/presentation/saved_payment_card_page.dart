@@ -11,6 +11,7 @@ import '../../../core/ui/app_snackbar.dart';
 import '../../professor_links/presentation/widgets/professor_links_ui.dart';
 import '../application/payment_card_providers.dart';
 import '../domain/saved_payment_card.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Cartão salvo do atleta: ver, trocar e remover. Remover desliga o
 /// débito automático de todos os planos.
@@ -82,35 +83,38 @@ class _SavedPaymentCardPageState extends ConsumerState<SavedPaymentCardPage> {
       title: 'Cartão salvo',
       subtitle: 'DÉBITO AUTOMÁTICO DOS PLANOS',
       onBack: () => popOrGo(context, AppRoutes.athleteBilling),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          card.when(
-            loading: () => const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-            error: (e, _) => Column(
-              children: [
-                Text(
-                  friendlyErrorMessage(
-                    e,
-                    action: 'Não foi possível carregar o cartão',
-                    logReason: 'payment_card_load',
+      body: NexaReadableInset(
+          builder: (_, inset) => ListView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 40)
+                    .add(EdgeInsets.symmetric(horizontal: inset)),
+                children: [
+                  card.when(
+                    loading: () => const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
+                    error: (e, _) => Column(
+                      children: [
+                        Text(
+                          friendlyErrorMessage(
+                            e,
+                            action: 'Não foi possível carregar o cartão',
+                            logReason: 'payment_card_load',
+                          ),
+                          style: TextStyle(color: AppColors.live),
+                        ),
+                        TextButton(
+                          onPressed: () =>
+                              ref.invalidate(myPaymentCardProvider),
+                          child: const Text('Tentar de novo'),
+                        ),
+                      ],
+                    ),
+                    data: (saved) =>
+                        saved == null ? _empty(colors) : _saved(saved, colors),
                   ),
-                  style: TextStyle(color: AppColors.live),
-                ),
-                TextButton(
-                  onPressed: () => ref.invalidate(myPaymentCardProvider),
-                  child: const Text('Tentar de novo'),
-                ),
-              ],
-            ),
-            data: (saved) =>
-                saved == null ? _empty(colors) : _saved(saved, colors),
-          ),
-        ],
-      ),
+                ],
+              )),
     );
   }
 

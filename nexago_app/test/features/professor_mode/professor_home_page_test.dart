@@ -83,6 +83,7 @@ Future<GoRouter> _pump(
   List<ArenaProfessorNotice> notices = const [],
   int evaluationsPending = 0,
   List<ArenaProfessorLink> links = const [],
+  Size size = const Size(390, 2200),
 }) {
   return pumpProfessorAgendaApp(
     tester,
@@ -91,7 +92,7 @@ Future<GoRouter> _pump(
     now: now,
     links: links,
     lessonPlans: plans,
-    size: const Size(390, 2200),
+    size: size,
     extraRoutes: _routes,
     extraOverrides: [
       professorPrivateLessonsProvider
@@ -152,8 +153,41 @@ List<ClassAgendaEntry> _day() => [
       ),
     ];
 
+/// Padding da lista principal da aba Hoje.
+EdgeInsets _listPadding(WidgetTester tester) => tester
+    .widget<ListView>(find.byType(ListView).first)
+    .padding!
+    .resolve(TextDirection.ltr);
+
 void main() {
   setUpAll(loadProfessorLinksFonts);
+
+  group('largura de leitura (tablet)', () {
+    testWidgets('no celular a lista mantém o padding de 20', (tester) async {
+      await _pump(tester, now: _sp(19, 30), sessions: _day());
+
+      final padding = _listPadding(tester);
+      expect(padding.left, 20);
+      expect(padding.right, 20);
+    });
+
+    testWidgets('no tablet a lista centraliza numa coluna de 720',
+        (tester) async {
+      await _pump(
+        tester,
+        now: _sp(19, 30),
+        sessions: _day(),
+        size: const Size(1180, 2200),
+      );
+
+      // (1180 − 720) / 2 = 230 de folga de cada lado, somada aos 20.
+      final padding = _listPadding(tester);
+      expect(padding.left, 250);
+      expect(padding.right, 250);
+      final title = tester.getTopLeft(find.text('LINHA DO DIA'));
+      expect(title.dx, 250);
+    });
+  });
 
   group('saudação e cabeçalho', () {
     testWidgets('bom dia de manhã, com data e hora de SP', (tester) async {
@@ -434,7 +468,8 @@ void main() {
       expect(find.text('Chamada pendente · Sábado'), findsOneWidget);
       expect(find.text('João P. pediu uma particular'), findsOneWidget);
       expect(find.text('Paulo V. pediu para remarcar'), findsOneWidget);
-      expect(find.text('De Qui 22 · 06:00 para Qui 22 · 07:00'), findsOneWidget);
+      expect(
+          find.text('De Qui 22 · 06:00 para Qui 22 · 07:00'), findsOneWidget);
       expect(find.text('3 mensagens não lidas'), findsOneWidget);
       // 19:00 e 20:00 ainda vêm e não têm plano (a das 07:00 já passou).
       expect(find.text('2 aulas hoje sem plano'), findsOneWidget);

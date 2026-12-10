@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:nexago_app/core/router/routes.dart';
 import 'package:nexago_app/core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -19,6 +20,10 @@ import '../../domain/products/arena_product_logic.dart';
 import '../../domain/products/arena_product_providers.dart';
 import '../widgets/arena_async_state.dart';
 import 'widgets/arena_comanda_product_tile.dart';
+
+/// Largura máxima de cada produto da grade. No celular (até 430 de largura)
+/// continuam 2 colunas; no tablet entram mais colunas em vez de esticar o card.
+const double _productTileMaxWidth = 200;
 
 class ArenaComandaQuickAddPage extends ConsumerStatefulWidget {
   const ArenaComandaQuickAddPage({
@@ -301,8 +306,8 @@ class _ArenaComandaQuickAddPageState
                       return GridView.builder(
                         padding: const EdgeInsets.fromLTRB(20, 0, 20, 160),
                         gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
+                            const SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: _productTileMaxWidth,
                           mainAxisSpacing: 12,
                           crossAxisSpacing: 12,
                           childAspectRatio: 0.72,
@@ -487,79 +492,82 @@ class _DraftPanel extends StatelessWidget {
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
-      decoration: BoxDecoration(
-        color: context.themeColors.surfaceRaised,
-        border: Border(
-          top: BorderSide(
-            color: context.themeColors.onSurfaceMuted.withValues(alpha: 0.12),
+    return NexaReadableInset(
+      builder: (_, inset) => Container(
+        padding: EdgeInsets.fromLTRB(20 + inset, 14, 20 + inset, 16),
+        decoration: BoxDecoration(
+          color: context.themeColors.surfaceRaised,
+          border: Border(
+            top: BorderSide(
+              color: context.themeColors.onSurfaceMuted.withValues(alpha: 0.12),
+            ),
           ),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Text(
-                'A lançar',
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: context.themeColors.onSurface,
-                    ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppColors.brand.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(999),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Text(
+                  'A lançar',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: context.themeColors.onSurface,
+                      ),
                 ),
-                child: Text(
-                  '$totalItems itens',
-                  style: AppTypography.mono(
-                    color: AppColors.brand,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
+                const SizedBox(width: 8),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: AppColors.brand.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(999),
                   ),
+                  child: Text(
+                    '$totalItems itens',
+                    style: AppTypography.mono(
+                      color: AppColors.brand,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (chips.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 32,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: chips,
                 ),
               ),
             ],
-          ),
-          if (chips.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            SizedBox(
-              height: 32,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: chips,
+            const SizedBox(height: 14),
+            FilledButton(
+              onPressed: submitting ? null : onSubmit,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.brand,
+                foregroundColor: AppColors.black,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
+              child: submitting
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(
+                      'Lançar na comanda · ${formatComandaReais(totalCents)}',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
             ),
           ],
-          const SizedBox(height: 14),
-          FilledButton(
-            onPressed: submitting ? null : onSubmit,
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.brand,
-              foregroundColor: AppColors.black,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            child: submitting
-                ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(
-                    'Lançar na comanda · ${formatComandaReais(totalCents)}',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-          ),
-        ],
+        ),
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
@@ -82,53 +83,58 @@ class SquadScaffold extends StatelessWidget {
     final colors = context.themeColors;
     return Scaffold(
       backgroundColor: colors.canvas,
-      body: NexaPageHeader(
-        topGap: 10,
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-        header: Row(
-          children: [
-            SquadRoundButton(
-              icon: Icons.arrow_back_rounded,
-              semanticLabel: 'Voltar',
-              onTap: () => squadBack(context),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: SquadStyle.display(24, color: colors.onSurface),
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.bodyS.copyWith(
-                        fontSize: 12.5,
-                        color: SquadStyle.dim(colors),
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: NexaPageHeader(
+            topGap: 10,
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            header: Row(
+              children: [
+                SquadRoundButton(
+                  icon: Icons.arrow_back_rounded,
+                  semanticLabel: 'Voltar',
+                  onTap: () => squadBack(context),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: SquadStyle.display(24, color: colors.onSurface),
                       ),
-                    ),
-                  ],
-                ],
-              ),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.bodyS.copyWith(
+                            fontSize: 12.5,
+                            color: SquadStyle.dim(colors),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (trailing != null) ...[const SizedBox(width: 12), trailing!],
+              ],
             ),
-            if (trailing != null) ...[const SizedBox(width: 12), trailing!],
-          ],
+            child: bottomBar == null
+                ? body
+                : Stack(
+                    children: [
+                      Positioned.fill(child: body),
+                      Positioned(left: 0, right: 0, bottom: 0, child: bottomBar!),
+                    ],
+                  ),
+          ),
         ),
-        child: bottomBar == null
-            ? body
-            : Stack(
-                children: [
-                  Positioned.fill(child: body),
-                  Positioned(left: 0, right: 0, bottom: 0, child: bottomBar!),
-                ],
-              ),
       ),
     );
   }

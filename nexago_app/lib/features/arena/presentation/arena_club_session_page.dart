@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../../core/formatting/app_currency_format.dart';
 import 'package:nexago_app/core/profiles/app_user_profile.dart';
 import 'package:nexago_app/core/profiles/users_repository.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/search/search_keywords.dart';
 import '../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -108,240 +109,243 @@ class _ArenaClubSessionPageState extends ConsumerState<ArenaClubSessionPage> {
         ? DateFormat('EEEE, dd/MM', 'pt_BR').format(date)
         : session.dateShortLabel;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-      children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: context.themeColors.surfaceCard,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: context.themeColors.onSurfaceMuted.withValues(alpha: 0.12),
+    return NexaReadableInset(
+      builder: (_, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(20 + inset, 16, 20 + inset, 32),
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: context.themeColors.surfaceCard,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color:
+                    context.themeColors.onSurfaceMuted.withValues(alpha: 0.12),
+              ),
             ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${_capitalize(dateLabel)} · '
-                        '${session.timeRangeLabel}',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: context.themeColors.onSurface,
-                        ),
-                      ),
-                    ),
-                    if (session.isCanceled)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.live.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
                         child: Text(
-                          'CANCELADA',
-                          style: TextStyle(
-                            color: context.themeColors.live,
+                          '${_capitalize(dateLabel)} · '
+                          '${session.timeRangeLabel}',
+                          style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w800,
-                            fontSize: 10,
-                            letterSpacing: 0.4,
+                            color: context.themeColors.onSurface,
                           ),
                         ),
                       ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '${session.courtNames.isNotEmpty ? session.courtNames.join(', ') : 'Sem quadras'} · '
-                  '${formatBRL(session.priceReais)} por atleta',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: context.themeColors.onSurfaceMuted,
-                    height: 1.35,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    _CounterPill(
-                      label: 'Confirmados',
-                      value: '$confirmed/${session.capacity}',
-                      color: AppColors.win,
-                    ),
-                    const SizedBox(width: 8),
-                    _CounterPill(
-                      label: 'Aguardando PIX',
-                      value: '$pending',
-                      color: AppColors.pending,
-                    ),
-                    const SizedBox(width: 8),
-                    _CounterPill(
-                      label: 'Vagas',
-                      value: '${session.spotsLeft}',
-                      color: AppColors.brand,
-                    ),
-                  ],
-                ),
-                if (canWrite && session.isScheduled) ...[
-                  const SizedBox(height: 6),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: _busy ? null : () => _editCapacity(session),
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.brand,
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      icon: const Icon(Icons.edit_outlined, size: 16),
-                      label: const Text(
-                        'Editar vagas desta sessão',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 12,
+                      if (session.isCanceled)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.live.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            'CANCELADA',
+                            style: TextStyle(
+                              color: context.themeColors.live,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 10,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
+                    ],
                   ),
-                ],
-                if (confirmedOnsite > 0) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 6),
                   Text(
-                    '$confirmedOnsite confirmado(s) pagam na arena no dia — '
-                    'recebido online: $confirmedPix PIX confirmado(s).',
+                    '${session.courtNames.isNotEmpty ? session.courtNames.join(', ') : 'Sem quadras'} · '
+                    '${formatBRL(session.priceReais)} por atleta',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: context.themeColors.onSurfaceMuted,
                       height: 1.35,
                     ),
                   ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      _CounterPill(
+                        label: 'Confirmados',
+                        value: '$confirmed/${session.capacity}',
+                        color: AppColors.win,
+                      ),
+                      const SizedBox(width: 8),
+                      _CounterPill(
+                        label: 'Aguardando PIX',
+                        value: '$pending',
+                        color: AppColors.pending,
+                      ),
+                      const SizedBox(width: 8),
+                      _CounterPill(
+                        label: 'Vagas',
+                        value: '${session.spotsLeft}',
+                        color: AppColors.brand,
+                      ),
+                    ],
+                  ),
+                  if (canWrite && session.isScheduled) ...[
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: _busy ? null : () => _editCapacity(session),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppColors.brand,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        icon: const Icon(Icons.edit_outlined, size: 16),
+                        label: const Text(
+                          'Editar vagas desta sessão',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (confirmedOnsite > 0) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      '$confirmedOnsite confirmado(s) pagam na arena no dia — '
+                      'recebido online: $confirmedPix PIX confirmado(s).',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: context.themeColors.onSurfaceMuted,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
-            ),
-          ),
-        ),
-        if (session.isCanceled || session.reopenedFromSessionId != null) ...[
-          const SizedBox(height: 16),
-          _ReopenCard(
-            session: session,
-            canWrite: canWrite,
-            busy: _busy,
-            onReopen: () => _reopen(session),
-            onCreateAnother: () => _createAnother(session),
-            onOpenSession: _openSession,
-          ),
-        ],
-        const SizedBox(height: 24),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'PARTICIPANTES (${participants.length})',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: context.themeColors.onSurfaceMuted,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.6,
-                ),
               ),
             ),
-            if (canWrite && session.isScheduled)
-              TextButton.icon(
-                onPressed: () => _openAddSheet(participants),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.brand,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  visualDensity: VisualDensity.compact,
-                ),
-                icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
-                label: const Text(
-                  'Adicionar',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
+          ),
+          if (session.isCanceled || session.reopenedFromSessionId != null) ...[
+            const SizedBox(height: 16),
+            _ReopenCard(
+              session: session,
+              canWrite: canWrite,
+              busy: _busy,
+              onReopen: () => _reopen(session),
+              onCreateAnother: () => _createAnother(session),
+              onOpenSession: _openSession,
+            ),
           ],
-        ),
-        const SizedBox(height: 12),
-        participantsAsync.when(
-          data: (all) {
-            if (all.isEmpty) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
+          const SizedBox(height: 24),
+          Row(
+            children: [
+              Expanded(
                 child: Text(
-                  'Ninguém entrou na lista ainda.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
+                  'PARTICIPANTES (${participants.length})',
+                  style: theme.textTheme.labelSmall?.copyWith(
                     color: context.themeColors.onSurfaceMuted,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
                   ),
                 ),
-              );
-            }
-            return Column(
-              children: [
-                for (final p in all)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: _ParticipantRow(
-                      participant: p,
-                      onRemove: canWrite &&
-                              session.isScheduled &&
-                              p.isActive &&
-                              !_removing.contains(p.athleteId)
-                          ? () => _confirmRemove(p)
-                          : null,
+              ),
+              if (canWrite && session.isScheduled)
+                TextButton.icon(
+                  onPressed: () => _openAddSheet(participants),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.brand,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
+                  label: const Text(
+                    'Adicionar',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
                     ),
                   ),
-              ],
-            );
-          },
-          loading: () => const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                ),
+            ],
           ),
-          error: (e, _) => ArenaErrorState(message: '$e'),
-        ),
-        if (canWrite && !session.isCanceled) ...[
-          const SizedBox(height: 24),
-          OutlinedButton.icon(
-            onPressed: _cancelling
-                ? null
-                : () => _confirmCancel(session, confirmedPix),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: context.themeColors.live,
-              side: BorderSide(color: AppColors.live.withValues(alpha: 0.5)),
-              padding: const EdgeInsets.symmetric(vertical: 14),
+          const SizedBox(height: 12),
+          participantsAsync.when(
+            data: (all) {
+              if (all.isEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    'Ninguém entrou na lista ainda.',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: context.themeColors.onSurfaceMuted,
+                    ),
+                  ),
+                );
+              }
+              return Column(
+                children: [
+                  for (final p in all)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _ParticipantRow(
+                        participant: p,
+                        onRemove: canWrite &&
+                                session.isScheduled &&
+                                p.isActive &&
+                                !_removing.contains(p.athleteId)
+                            ? () => _confirmRemove(p)
+                            : null,
+                      ),
+                    ),
+                ],
+              );
+            },
+            loading: () => const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
             ),
-            icon: _cancelling
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.event_busy_rounded),
-            label: const Text(
-              'Cancelar sessão',
-              style: TextStyle(fontWeight: FontWeight.w800),
-            ),
+            error: (e, _) => ArenaErrorState(message: '$e'),
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Ao cancelar, todos os pagamentos confirmados são estornados '
-            'automaticamente e os PIX pendentes são cancelados.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: context.themeColors.onSurfaceMuted,
-              height: 1.4,
+          if (canWrite && !session.isCanceled) ...[
+            const SizedBox(height: 24),
+            OutlinedButton.icon(
+              onPressed: _cancelling
+                  ? null
+                  : () => _confirmCancel(session, confirmedPix),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: context.themeColors.live,
+                side: BorderSide(color: AppColors.live.withValues(alpha: 0.5)),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              icon: _cancelling
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.event_busy_rounded),
+              label: const Text(
+                'Cancelar sessão',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
             ),
-          ),
+            const SizedBox(height: 8),
+            Text(
+              'Ao cancelar, todos os pagamentos confirmados são estornados '
+              'automaticamente e os PIX pendentes são cancelados.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: context.themeColors.onSurfaceMuted,
+                height: 1.4,
+              ),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 

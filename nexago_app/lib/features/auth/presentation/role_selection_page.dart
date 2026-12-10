@@ -14,6 +14,7 @@ import '../../../../core/ui/fade_slide_in.dart';
 import '../domain/role_selection_providers.dart';
 import '../widgets/auth_form_widgets.dart';
 import 'widgets/role_selection/role_selection_card.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Tela de seleção de papel após login (multi-role).
 class RoleSelectionPage extends ConsumerStatefulWidget {
@@ -97,7 +98,7 @@ class _RoleSelectionPageState extends ConsumerState<RoleSelectionPage> {
                   return FadeSlideIn(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-                      child: Column(
+                      child: NexaContentWidth(maxWidth: 420, child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Align(
@@ -191,7 +192,7 @@ class _RoleSelectionPageState extends ConsumerState<RoleSelectionPage> {
                                   ),
                           ),
                         ],
-                      ),
+                      )),
                     ),
                   );
                 },

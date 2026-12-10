@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../class_agreements/presentation/widgets/class_agreements_entry_points.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -150,11 +151,13 @@ class _LinksList extends StatelessWidget {
         'Suspensão ou encerramento numa arena não afeta as outras.',
       ),
     ];
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-      itemCount: children.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
-      itemBuilder: (_, i) => children[i],
+    return NexaReadableInset(
+      builder: (context, inset) => ListView.separated(
+        padding: EdgeInsets.fromLTRB(20 + inset, 4, 20 + inset, 32),
+        itemCount: children.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 10),
+        itemBuilder: (_, i) => children[i],
+      ),
     );
   }
 }

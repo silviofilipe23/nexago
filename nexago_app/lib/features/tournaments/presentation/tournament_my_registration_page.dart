@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 import '../../../core/layout/nexa_app_bar.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -18,7 +19,12 @@ class TournamentMyRegistrationPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: colors.canvas,
       appBar: const NexaAppBar(title: Text('Minha inscrição')),
-      body: TournamentDetailMyRegistrationTab(tournamentId: tournamentId),
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: TournamentDetailMyRegistrationTab(tournamentId: tournamentId),
+        ),
+      ),
     );
   }
 }

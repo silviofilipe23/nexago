@@ -28,6 +28,7 @@ import 'widgets/ranking_active_filters_row.dart';
 import 'widgets/ranking_podium.dart';
 import 'widgets/ranking_share_position_button.dart';
 import 'widgets/ranking_share_sheet.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 class AthleteRankingPage extends ConsumerStatefulWidget {
   const AthleteRankingPage({super.key, this.storyRequest});
@@ -307,15 +308,10 @@ class _AthleteRankingPageState extends ConsumerState<AthleteRankingPage> {
                   invalidateRankingListCache(ref);
                   await ref.read(rankingListEntriesProvider.future);
                 },
-                child: ListView(
+                child: NexaReadableInset(builder: (context, inset) => ListView(
                   controller: _scrollController,
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: EdgeInsets.fromLTRB(
-                    ArenaDashboardTokens.horizontalPadding,
-                    12,
-                    ArenaDashboardTokens.horizontalPadding,
-                    listBottomPadding,
-                  ),
+                  padding: EdgeInsets.fromLTRB(ArenaDashboardTokens.horizontalPadding + inset, 12, ArenaDashboardTokens.horizontalPadding + inset, listBottomPadding),
                   children: [
                     RankingModeSegment(
                       mode: filter.mode,
@@ -385,7 +381,7 @@ class _AthleteRankingPageState extends ConsumerState<AthleteRankingPage> {
                         userInRest: userInRest,
                       ),
                   ],
-                ),
+                )),
               ),
               if (showFloatingUserCard)
                 Positioned(

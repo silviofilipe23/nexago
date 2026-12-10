@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/location/location_permission_status.dart';
 import '../../../core/location/user_location_providers.dart';
 import '../../../core/router/navigation_helpers.dart';
@@ -168,49 +169,50 @@ class _AthleteTrainingCheckInPageState
     return Column(
       children: [
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-            children: [
-              _Hero(training: t, now: now, done: done, doneAt: _doneAt),
-              if (focus != null) ...[
-                const SizedBox(height: 12),
-                TrainingFocusNote(focus: focus, label: 'SEU FOCO HOJE'),
-              ],
-              if (!done && !open) ...[
-                const SizedBox(height: 12),
-                ProfessorLinksNote(
-                  now.isBefore(t.startAt)
-                      ? 'O check-in abre ${kCheckInOpensBefore.inMinutes} min '
-                          'antes da aula.'
-                      : 'O check-in desta aula já fechou.',
-                  tone: ProfessorLinksNoteTone.yellow,
-                ),
-              ],
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                ProfessorLinksNote(
-                  _error!,
-                  key: const Key('training-checkin-error'),
-                  tone: ProfessorLinksNoteTone.red,
-                ),
-                if (_problem == _Problem.settings) ...[
-                  const SizedBox(height: 8),
-                  ProfessorLinksGhostButton(
-                    key: const Key('training-checkin-settings'),
-                    label: 'Abrir ajustes',
-                    height: 42,
-                    onPressed: () => ref
-                        .read(userLocationServiceProvider)
-                        .openSettings(app: true),
-                  ),
-                ],
-              ],
-              if (!done) ...[
-                const SizedBox(height: 12),
-                const _NoSignal(),
-              ],
-            ],
-          ),
+          child: NexaReadableInset(
+              builder: (_, inset) => ListView(
+                    padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+                    children: [
+                      _Hero(training: t, now: now, done: done, doneAt: _doneAt),
+                      if (focus != null) ...[
+                        const SizedBox(height: 12),
+                        TrainingFocusNote(focus: focus, label: 'SEU FOCO HOJE'),
+                      ],
+                      if (!done && !open) ...[
+                        const SizedBox(height: 12),
+                        ProfessorLinksNote(
+                          now.isBefore(t.startAt)
+                              ? 'O check-in abre ${kCheckInOpensBefore.inMinutes} min '
+                                  'antes da aula.'
+                              : 'O check-in desta aula já fechou.',
+                          tone: ProfessorLinksNoteTone.yellow,
+                        ),
+                      ],
+                      if (_error != null) ...[
+                        const SizedBox(height: 12),
+                        ProfessorLinksNote(
+                          _error!,
+                          key: const Key('training-checkin-error'),
+                          tone: ProfessorLinksNoteTone.red,
+                        ),
+                        if (_problem == _Problem.settings) ...[
+                          const SizedBox(height: 8),
+                          ProfessorLinksGhostButton(
+                            key: const Key('training-checkin-settings'),
+                            label: 'Abrir ajustes',
+                            height: 42,
+                            onPressed: () => ref
+                                .read(userLocationServiceProvider)
+                                .openSettings(app: true),
+                          ),
+                        ],
+                      ],
+                      if (!done) ...[
+                        const SizedBox(height: 12),
+                        const _NoSignal(),
+                      ],
+                    ],
+                  )),
         ),
         SafeArea(
           top: false,

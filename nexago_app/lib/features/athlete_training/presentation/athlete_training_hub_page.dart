@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../domain/training_plans.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/theme/app_typography.dart';
 
 import '../../../core/theme/app_theme_colors.dart';
@@ -160,11 +161,11 @@ class _AthleteTrainingHubPageState
           refreshAthleteTrainingCenters(ref);
           await ref.read(myClassAgendaProvider.future);
         },
-        child: ListView(
+        child: NexaReadableInset(builder: (_, inset) => ListView(
           padding: EdgeInsets.fromLTRB(
-            20,
+            20 + inset,
             8,
-            20,
+            20 + inset,
             trainingShellBottomPadding(context),
           ),
           children: [
@@ -325,7 +326,7 @@ class _AthleteTrainingHubPageState
                 _PlanMiniRow(plans: plans),
             ],
           ],
-        ),
+        )),
       ),
     );
   }

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/formatting/app_currency_format.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -89,120 +90,122 @@ class _ArenaClubDetailsPageState extends ConsumerState<ArenaClubDetailsPage> {
     final theme = Theme.of(context);
     final sessionsAsync = ref.watch(arenaClubSessionsProvider(club.id));
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-      children: [
-        FadeSlideIn(child: _ClubHeroCard(club: club)),
-        const SizedBox(height: 24),
-        Text(
-          'PRÓXIMAS SESSÕES',
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: context.themeColors.onSurfaceMuted,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.6,
-          ),
-        ),
-        const SizedBox(height: 12),
-        sessionsAsync.when(
-          data: (sessions) {
-            if (sessions.isEmpty) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  club.isActive
-                      ? 'Nenhuma sessão futura. Toque em “Abrir em outro dia” '
-                          'ou aguarde a geração automática.'
-                      : 'Nenhuma sessão futura.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: context.themeColors.onSurfaceMuted,
-                  ),
-                ),
-              );
-            }
-            return Column(
-              children: [
-                for (final session in sessions)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _SessionTile(session: session),
-                  ),
-              ],
-            );
-          },
-          loading: () => const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-          ),
-          error: (e, _) => ArenaErrorState(message: '$e'),
-        ),
-        const SizedBox(height: 20),
-        if (canWrite && !club.isArchived) ...[
-          OutlinedButton.icon(
-            onPressed: _busy ? null : () => _createSingleSession(club),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.brand,
-              side: BorderSide(
-                color: AppColors.brand.withValues(alpha: 0.5),
-              ),
-              padding: const EdgeInsets.symmetric(vertical: 14),
-            ),
-            icon: const Icon(Icons.event_rounded),
-            label: const Text(
-              'Abrir em outro dia',
-              style: TextStyle(fontWeight: FontWeight.w800),
-            ),
-          ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: _busy
-                ? null
-                : () => _setStatus(
-                      club,
-                      club.isPaused ? 'active' : 'paused',
-                    ),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: context.themeColors.pending,
-              side: BorderSide(
-                color: AppColors.pending.withValues(alpha: 0.5),
-              ),
-              padding: const EdgeInsets.symmetric(vertical: 14),
-            ),
-            icon: Icon(
-              club.isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
-            ),
-            label: Text(
-              club.isPaused ? 'Reativar clubinho' : 'Pausar clubinho',
-              style: const TextStyle(fontWeight: FontWeight.w800),
-            ),
-          ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: _busy ? null : () => _confirmArchive(club),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: context.themeColors.live,
-              side: BorderSide(color: AppColors.live.withValues(alpha: 0.5)),
-              padding: const EdgeInsets.symmetric(vertical: 14),
-            ),
-            icon: const Icon(Icons.archive_outlined),
-            label: const Text(
-              'Arquivar clubinho',
-              style: TextStyle(fontWeight: FontWeight.w800),
-            ),
-          ),
-          const SizedBox(height: 8),
+    return NexaReadableInset(
+      builder: (_, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(20 + inset, 16, 20 + inset, 32),
+        children: [
+          FadeSlideIn(child: _ClubHeroCard(club: club)),
+          const SizedBox(height: 24),
           Text(
-            club.isPaused
-                ? 'Pausado: nenhuma sessão nova é gerada até reativar.'
-                : 'Pausar interrompe a geração de novas sessões; arquivar '
-                    'encerra o clubinho de vez.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(
+            'PRÓXIMAS SESSÕES',
+            style: theme.textTheme.labelSmall?.copyWith(
               color: context.themeColors.onSurfaceMuted,
-              height: 1.4,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.6,
             ),
           ),
+          const SizedBox(height: 12),
+          sessionsAsync.when(
+            data: (sessions) {
+              if (sessions.isEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    club.isActive
+                        ? 'Nenhuma sessão futura. Toque em “Abrir em outro dia” '
+                            'ou aguarde a geração automática.'
+                        : 'Nenhuma sessão futura.',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: context.themeColors.onSurfaceMuted,
+                    ),
+                  ),
+                );
+              }
+              return Column(
+                children: [
+                  for (final session in sessions)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _SessionTile(session: session),
+                    ),
+                ],
+              );
+            },
+            loading: () => const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            ),
+            error: (e, _) => ArenaErrorState(message: '$e'),
+          ),
+          const SizedBox(height: 20),
+          if (canWrite && !club.isArchived) ...[
+            OutlinedButton.icon(
+              onPressed: _busy ? null : () => _createSingleSession(club),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.brand,
+                side: BorderSide(
+                  color: AppColors.brand.withValues(alpha: 0.5),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              icon: const Icon(Icons.event_rounded),
+              label: const Text(
+                'Abrir em outro dia',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: _busy
+                  ? null
+                  : () => _setStatus(
+                        club,
+                        club.isPaused ? 'active' : 'paused',
+                      ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: context.themeColors.pending,
+                side: BorderSide(
+                  color: AppColors.pending.withValues(alpha: 0.5),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              icon: Icon(
+                club.isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+              ),
+              label: Text(
+                club.isPaused ? 'Reativar clubinho' : 'Pausar clubinho',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : () => _confirmArchive(club),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: context.themeColors.live,
+                side: BorderSide(color: AppColors.live.withValues(alpha: 0.5)),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              icon: const Icon(Icons.archive_outlined),
+              label: const Text(
+                'Arquivar clubinho',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              club.isPaused
+                  ? 'Pausado: nenhuma sessão nova é gerada até reativar.'
+                  : 'Pausar interrompe a geração de novas sessões; arquivar '
+                      'encerra o clubinho de vez.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: context.themeColors.onSurfaceMuted,
+                height: 1.4,
+              ),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 

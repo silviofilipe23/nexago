@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/layout/nexa_app_bar.dart';
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/sports/sport_catalog.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme_colors.dart';
@@ -182,44 +183,47 @@ class _PlacarDigitadoPageState extends State<PlacarDigitadoPage> {
                 'ranking'
             : widget.guestNote ?? lancarGuestSendNote(null),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        children: [
-          const LancarPlacarSteps(step: 2),
-          const SizedBox(height: 8),
-          if (!rotation) _header(colors),
-          for (final (i, g) in _r.games.indexed)
-            rotation ? _gameCard(i, g) : _setRow(i, g),
-          const SizedBox(height: 4),
-          SizedBox(
-            height: 48,
-            child: OutlinedButton.icon(
-              key: const Key('placar-add-game'),
-              onPressed: () => _set(_r.addGame()),
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: Text(
-                rotation ? 'Próximo jogo' : 'Mais um ${_unit.toLowerCase()}',
-              ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: colors.onSurface,
-                side: BorderSide(
-                  color: colors.onSurface.withValues(alpha: 0.16),
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-            ),
-          ),
-          PeladaLiveNote(
-            rotation
-                ? 'Toque no time para trocar quem jogou cada jogo e no '
-                    'número para digitar. Quem vence fica em destaque.'
-                : 'Toque no número para digitar. O vencedor de cada '
-                    '${_unit.toLowerCase()} acende sozinho.',
-          ),
-        ],
-      ),
+      body: NexaReadableInset(
+          builder: (_, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 0, 20 + inset, 20),
+                children: [
+                  const LancarPlacarSteps(step: 2),
+                  const SizedBox(height: 8),
+                  if (!rotation) _header(colors),
+                  for (final (i, g) in _r.games.indexed)
+                    rotation ? _gameCard(i, g) : _setRow(i, g),
+                  const SizedBox(height: 4),
+                  SizedBox(
+                    height: 48,
+                    child: OutlinedButton.icon(
+                      key: const Key('placar-add-game'),
+                      onPressed: () => _set(_r.addGame()),
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: Text(
+                        rotation
+                            ? 'Próximo jogo'
+                            : 'Mais um ${_unit.toLowerCase()}',
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: colors.onSurface,
+                        side: BorderSide(
+                          color: colors.onSurface.withValues(alpha: 0.16),
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                  ),
+                  PeladaLiveNote(
+                    rotation
+                        ? 'Toque no time para trocar quem jogou cada jogo e no '
+                            'número para digitar. Quem vence fica em destaque.'
+                        : 'Toque no número para digitar. O vencedor de cada '
+                            '${_unit.toLowerCase()} acende sozinho.',
+                  ),
+                ],
+              )),
     );
   }
 

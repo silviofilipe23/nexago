@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/formatting/app_currency_format.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -65,31 +66,32 @@ class ArenaClubsPage extends ConsumerWidget {
                       icon: Icons.groups_rounded,
                     );
                   }
-                  return ListView(
-                    padding: const EdgeInsets.fromLTRB(
-                      ArenaDashboardTokens.horizontalPadding,
-                      16,
-                      ArenaDashboardTokens.horizontalPadding,
-                      32,
+                  return NexaReadableInset(
+                    builder: (_, inset) => ListView(
+                      padding: EdgeInsets.fromLTRB(
+                          ArenaDashboardTokens.horizontalPadding + inset,
+                          16,
+                          ArenaDashboardTokens.horizontalPadding + inset,
+                          32),
+                      children: [
+                        if (!entitled) ...[
+                          const ArenaPlanReadOnlyBanner(
+                            message:
+                                'O Clubinho faz parte dos planos Pro e Elite. '
+                                'Assine para criar novos clubinhos.',
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        for (var i = 0; i < clubs.length; i++) ...[
+                          if (i > 0) const SizedBox(height: 10),
+                          FadeSlideIn(
+                            duration: Duration(milliseconds: 320 + i * 40),
+                            offsetY: 8,
+                            child: _ClubCard(club: clubs[i]),
+                          ),
+                        ],
+                      ],
                     ),
-                    children: [
-                      if (!entitled) ...[
-                        const ArenaPlanReadOnlyBanner(
-                          message:
-                              'O Clubinho faz parte dos planos Pro e Elite. '
-                              'Assine para criar novos clubinhos.',
-                        ),
-                        const SizedBox(height: 12),
-                      ],
-                      for (var i = 0; i < clubs.length; i++) ...[
-                        if (i > 0) const SizedBox(height: 10),
-                        FadeSlideIn(
-                          duration: Duration(milliseconds: 320 + i * 40),
-                          offsetY: 8,
-                          child: _ClubCard(club: clubs[i]),
-                        ),
-                      ],
-                    ],
                   );
                 },
                 loading: () => const ArenaLoadingState(

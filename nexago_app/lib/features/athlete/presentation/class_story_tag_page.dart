@@ -16,6 +16,7 @@ import '../domain/agenda/class_story_tag.dart';
 import '../domain/athlete_display_name.dart';
 import '../domain/athlete_profile_providers.dart';
 import 'widgets/agenda/class_story_card.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// G3 · O professor postou o story do treino e marcou o aluno: o card já sai
 /// com o @ do aluno, e "Repostar no meu story" manda o PNG 1080×1920 pela
@@ -120,56 +121,58 @@ class _ClassStoryTagPageState extends ConsumerState<ClassStoryTagPage>
     return Column(
       children: [
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
-            children: [
-              Center(
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.5),
-                        blurRadius: 40,
-                        offset: const Offset(0, 18),
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(18),
-                    child: SizedBox.fromSize(
-                      size: BookingStoryCard.size *
-                          ClassStoryTagPage.previewScale,
-                      child: FittedBox(
-                        child: RepaintBoundary(
-                          key: storyCardKey,
-                          child: ClassStoryCard(
-                            data: data,
-                            theme: storyTheme,
-                            infos: tag.infos,
-                            headline: _headline,
+          child: NexaReadableInset(
+              builder: (_, inset) => ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 16)
+                        .add(EdgeInsets.symmetric(horizontal: inset)),
+                    children: [
+                      Center(
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(18),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.5),
+                                blurRadius: 40,
+                                offset: const Offset(0, 18),
+                              ),
+                            ],
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(18),
+                            child: SizedBox.fromSize(
+                              size: BookingStoryCard.size *
+                                  ClassStoryTagPage.previewScale,
+                              child: FittedBox(
+                                child: RepaintBoundary(
+                                  key: storyCardKey,
+                                  child: ClassStoryCard(
+                                    data: data,
+                                    theme: storyTheme,
+                                    infos: tag.infos,
+                                    headline: _headline,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Text(
-                '$teacher postou o treino e marcou você. Reposte no seu '
-                'story — o card já sai com o seu nome.',
-                key: const Key('class-story-tag-message'),
-                textAlign: TextAlign.center,
-                style: AppTypography.soraRegular(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  height: 1.5,
-                  color: colors.onSurface.withValues(alpha: 0.72),
-                ),
-              ),
-            ],
-          ),
+                      const SizedBox(height: 18),
+                      Text(
+                        '$teacher postou o treino e marcou você. Reposte no seu '
+                        'story — o card já sai com o seu nome.',
+                        key: const Key('class-story-tag-message'),
+                        textAlign: TextAlign.center,
+                        style: AppTypography.soraRegular(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          height: 1.5,
+                          color: colors.onSurface.withValues(alpha: 0.72),
+                        ),
+                      ),
+                    ],
+                  )),
         ),
         SafeArea(
           top: false,

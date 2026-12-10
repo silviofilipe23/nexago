@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -149,86 +150,91 @@ class _MyTournamentsPageState extends ConsumerState<MyTournamentsPage> {
         onSearchTap: _toggleSearch,
         searchActive: _searchVisible,
       ),
-      body: SafeArea(
-        top: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (_searchVisible)
-              MyTournamentsSearchField(
-                controller: _searchController,
-                onChanged: _onSearchChanged,
-                onClose: _closeSearch,
-              ),
-            Expanded(
-              child: pageAsync.when(
-                data: (state) {
-                  if (state.enrollments.isEmpty) {
-                    return ListView(
-                      physics: const BouncingScrollPhysics(),
-                      children: [
-                        const MyStaffTournamentsSection(),
-                        MyTournamentsTabs(
-                          selected: _tab,
-                          ongoingCount: 0,
-                          completedCount: 0,
-                          onChanged: (t) => setState(() => _tab = t),
-                        ),
-                        MyTournamentsEmptyState(tab: _tab),
-                      ],
-                    );
-                  }
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_searchVisible)
+                  MyTournamentsSearchField(
+                    controller: _searchController,
+                    onChanged: _onSearchChanged,
+                    onClose: _closeSearch,
+                  ),
+                Expanded(
+                  child: pageAsync.when(
+                    data: (state) {
+                      if (state.enrollments.isEmpty) {
+                        return ListView(
+                          physics: const BouncingScrollPhysics(),
+                          children: [
+                            const MyStaffTournamentsSection(),
+                            MyTournamentsTabs(
+                              selected: _tab,
+                              ongoingCount: 0,
+                              completedCount: 0,
+                              onChanged: (t) => setState(() => _tab = t),
+                            ),
+                            MyTournamentsEmptyState(tab: _tab),
+                          ],
+                        );
+                      }
 
-                  final filtered = filterEnrollmentsByQuery(
-                    state.enrollments,
-                    _searchQuery,
-                  );
-                  final split = splitMyTournamentEnrollments(filtered);
-                  final ongoing = sortOngoingEnrollments(split.ongoing);
-                  final completed = sortCompletedEnrollments(split.completed);
+                      final filtered = filterEnrollmentsByQuery(
+                        state.enrollments,
+                        _searchQuery,
+                      );
+                      final split = splitMyTournamentEnrollments(filtered);
+                      final ongoing = sortOngoingEnrollments(split.ongoing);
+                      final completed = sortCompletedEnrollments(split.completed);
 
-                  final rankingPoints = rankingAsync.valueOrNull?.points ?? 0;
-                  final rankingDisplay = rankingPoints > 0
-                      ? formatRankingPoints(rankingPoints)
-                      : '—';
+                      final rankingPoints = rankingAsync.valueOrNull?.points ?? 0;
+                      final rankingDisplay = rankingPoints > 0
+                          ? formatRankingPoints(rankingPoints)
+                          : '—';
 
-                  return ListView(
-                    physics: const BouncingScrollPhysics(),
-                    children: [
-                      const MyStaffTournamentsSection(),
-                      MyTournamentsTabs(
-                        selected: _tab,
-                        ongoingCount: state.ongoingCount,
-                        completedCount: state.completedCount,
-                        onChanged: (t) => setState(() => _tab = t),
-                      ),
-                      if (_tab == MyTournamentsTab.ongoing)
-                        ..._buildOngoingTab(
-                          state: state,
-                          ongoing: ongoing,
-                        )
-                      else
-                        ..._buildCompletedTab(
-                          completed: completed,
-                          rankingPointsDisplay: rankingDisplay,
-                        ),
-                      SizedBox(height: 24),
-                    ],
-                  );
-                },
-                loading: () => const MyTournamentsSkeleton(),
-                error: (e, _) => AppErrorView(
-                  title: 'Não foi possível carregar',
-                  message: e.toString().replaceFirst('Exception: ', ''),
-                  onRetry: () {
-                    showAppSnackBar(context, 'Atualizando…');
-                    ref.invalidate(myTournamentRegistrationsProvider);
-                    ref.invalidate(myTournamentsPageStateProvider);
-                  },
+                      return ListView(
+                        physics: const BouncingScrollPhysics(),
+                        children: [
+                          const MyStaffTournamentsSection(),
+                          MyTournamentsTabs(
+                            selected: _tab,
+                            ongoingCount: state.ongoingCount,
+                            completedCount: state.completedCount,
+                            onChanged: (t) => setState(() => _tab = t),
+                          ),
+                          if (_tab == MyTournamentsTab.ongoing)
+                            ..._buildOngoingTab(
+                              state: state,
+                              ongoing: ongoing,
+                            )
+                          else
+                            ..._buildCompletedTab(
+                              completed: completed,
+                              rankingPointsDisplay: rankingDisplay,
+                            ),
+                          SizedBox(height: 24),
+                        ],
+                      );
+                    },
+                    loading: () => const MyTournamentsSkeleton(),
+                    error: (e, _) => AppErrorView(
+                      title: 'Não foi possível carregar',
+                      message: e.toString().replaceFirst('Exception: ', ''),
+                      onRetry: () {
+                        showAppSnackBar(context, 'Atualizando…');
+                        ref.invalidate(myTournamentRegistrationsProvider);
+                        ref.invalidate(myTournamentsPageStateProvider);
+                      },
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

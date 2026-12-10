@@ -18,6 +18,7 @@ import '../../tournaments/presentation/widgets/compete_hub/compete_hub_ranking_r
 import '../domain/athlete_shell_providers.dart';
 import 'widgets/community/community_feed_section.dart';
 import 'widgets/athlete_home/athlete_account_sheet.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Comunidade no padrão do painel do portal web: feed automático primeiro
 /// (aberturas de inscrição e campeões), "Ranking em destaque" como card
@@ -104,7 +105,7 @@ class AthleteCommunityPage extends ConsumerWidget {
             : ref
                 .watch(athleteShellScrollRegistryProvider)
                 .controllerFor(athleteShellCommunityTabIndex),
-        slivers: [
+        slivers: [for (final sliver in [
           SliverPadding(
             padding: EdgeInsets.fromLTRB(
               AppSpacing.screenH,
@@ -120,7 +121,7 @@ class AthleteCommunityPage extends ConsumerWidget {
               ],
             ),
           ),
-        ],
+        ]) SliverNexaContentWidth(sliver: sliver)],
       ),
     );
     if (!standalone) return page;

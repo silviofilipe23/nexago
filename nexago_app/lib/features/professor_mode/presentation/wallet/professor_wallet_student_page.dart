@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/formatting/app_currency_format.dart';
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -96,25 +97,27 @@ class ProfessorWalletStudentPage extends ConsumerWidget {
       return ProfessorLinksScaffold(
         title: 'Aluno',
         onBack: () => _back(context),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-          children: [
-            if (!async.hasValue && !async.hasError)
-              const ProfessorWalletLoading()
-            else if (async.hasError && !async.hasValue)
-              ProfessorRetryCard(
-                message: 'Não foi possível carregar o aluno.',
-                onRetry: () =>
-                    ref.invalidate(professorWalletAllStudentsProvider),
-              )
-            else
-              const ProfessorLinksCard(
-                key: Key('professor-wallet-student-missing'),
-                child: ProfessorMutedText(
-                  'Este aluno não está mais na sua carteira.',
+        body: NexaReadableInset(
+          builder: (context, inset) => ListView(
+            padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+            children: [
+              if (!async.hasValue && !async.hasError)
+                const ProfessorWalletLoading()
+              else if (async.hasError && !async.hasValue)
+                ProfessorRetryCard(
+                  message: 'Não foi possível carregar o aluno.',
+                  onRetry: () =>
+                      ref.invalidate(professorWalletAllStudentsProvider),
+                )
+              else
+                const ProfessorLinksCard(
+                  key: Key('professor-wallet-student-missing'),
+                  child: ProfessorMutedText(
+                    'Este aluno não está mais na sua carteira.',
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       );
     }
@@ -158,122 +161,127 @@ class ProfessorWalletStudentPage extends ConsumerWidget {
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              children: [
-                _Header(student: s),
-                if (s.active) ...[
-                  const SizedBox(height: 12),
-                  ProfessorStudentProfileEntry(
-                    athleteId: athleteId,
-                    onOpen: () => context.pushNamed(
-                      AppRouteNames.professorWalletStudentProfile,
-                      pathParameters: {'athleteId': athleteId},
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  OpenConversationButton(
-                    key: const Key('professor-wallet-student-message'),
-                    label: 'Mensagem',
-                    open: (repo) => repo.openProfessorConversation(athleteId),
-                  ),
-                  const SizedBox(height: 10),
-                  StudentEvaluationStrip(athleteId: athleteId),
-                ],
-                if (s.invited) ...[
-                  const SizedBox(height: 14),
-                  const ProfessorLinksNote(
-                    'Convite enviado. Quando o aluno aceitar no app dele, você '
-                    'já pode cobrar.',
-                    key: Key('professor-wallet-student-invited-note'),
-                    tone: ProfessorLinksNoteTone.yellow,
-                  ),
-                ],
-                const SizedBox(height: 22),
-                const ProfessorLinksKicker('Combinado com o aluno'),
-                const SizedBox(height: 8),
-                ProfessorRowsBlock(
-                  children: [
-                    ProfessorInfoRow(
-                      label: 'Seu plano',
-                      value: plan?.name ?? 'Sem plano padrão',
-                      sub: plan == null ? null : professorPlanSubtitle(plan),
-                    ),
-                    if (plan != null)
-                      ProfessorInfoRow(
-                        label: 'Valor',
-                        value: formatBRL(plan.priceReais),
+            child: NexaReadableInset(
+              builder: (context, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+                children: [
+                  _Header(student: s),
+                  if (s.active) ...[
+                    const SizedBox(height: 12),
+                    ProfessorStudentProfileEntry(
+                      athleteId: athleteId,
+                      onOpen: () => context.pushNamed(
+                        AppRouteNames.professorWalletStudentProfile,
+                        pathParameters: {'athleteId': athleteId},
                       ),
-                    if (s.recurring != null)
-                      ProfessorInfoRow(
-                        key: const Key('professor-wallet-student-recurring'),
-                        label: 'Cobrança recorrente',
-                        value: formatBRL(s.recurring!.amountReais),
-                        sub: professorRecurringLabel(s.recurring!),
-                      ),
-                    ProfessorInfoRow(
-                      key: const Key('professor-wallet-student-court-cost'),
-                      label: 'Custo de quadra no mês',
-                      value: lessons == null
-                          ? '—'
-                          : '− ${formatBRL(lessons.monthCourtCostReais)}',
-                      valueColor: ProfessorLinksStyle.dim(context.themeColors),
-                      sub: 'reservas das aulas dele',
-                      last: true,
+                    ),
+                    const SizedBox(height: 12),
+                    OpenConversationButton(
+                      key: const Key('professor-wallet-student-message'),
+                      label: 'Mensagem',
+                      open: (repo) => repo.openProfessorConversation(athleteId),
+                    ),
+                    const SizedBox(height: 10),
+                    StudentEvaluationStrip(athleteId: athleteId),
+                  ],
+                  if (s.invited) ...[
+                    const SizedBox(height: 14),
+                    const ProfessorLinksNote(
+                      'Convite enviado. Quando o aluno aceitar no app dele, você '
+                      'já pode cobrar.',
+                      key: Key('professor-wallet-student-invited-note'),
+                      tone: ProfessorLinksNoteTone.yellow,
                     ),
                   ],
-                ),
-                if (s.recurring != null) ...[
-                  const SizedBox(height: 10),
-                  ProfessorLinksGhostButton(
-                    key: const Key('professor-wallet-stop-recurring'),
-                    label: 'Parar recorrência',
-                    height: 42,
-                    color: AppColors.live,
-                    onPressed: () => _stopRecurring(context, ref, s),
+                  const SizedBox(height: 22),
+                  const ProfessorLinksKicker('Combinado com o aluno'),
+                  const SizedBox(height: 8),
+                  ProfessorRowsBlock(
+                    children: [
+                      ProfessorInfoRow(
+                        label: 'Seu plano',
+                        value: plan?.name ?? 'Sem plano padrão',
+                        sub: plan == null ? null : professorPlanSubtitle(plan),
+                      ),
+                      if (plan != null)
+                        ProfessorInfoRow(
+                          label: 'Valor',
+                          value: formatBRL(plan.priceReais),
+                        ),
+                      if (s.recurring != null)
+                        ProfessorInfoRow(
+                          key: const Key('professor-wallet-student-recurring'),
+                          label: 'Cobrança recorrente',
+                          value: formatBRL(s.recurring!.amountReais),
+                          sub: professorRecurringLabel(s.recurring!),
+                        ),
+                      ProfessorInfoRow(
+                        key: const Key('professor-wallet-student-court-cost'),
+                        label: 'Custo de quadra no mês',
+                        value: lessons == null
+                            ? '—'
+                            : '− ${formatBRL(lessons.monthCourtCostReais)}',
+                        valueColor:
+                            ProfessorLinksStyle.dim(context.themeColors),
+                        sub: 'reservas das aulas dele',
+                        last: true,
+                      ),
+                    ],
+                  ),
+                  if (s.recurring != null) ...[
+                    const SizedBox(height: 10),
+                    ProfessorLinksGhostButton(
+                      key: const Key('professor-wallet-stop-recurring'),
+                      label: 'Parar recorrência',
+                      height: 42,
+                      color: AppColors.live,
+                      onPressed: () => _stopRecurring(context, ref, s),
+                    ),
+                  ],
+                  const SizedBox(height: 22),
+                  ProfessorWalletLessonsSection(student: s, lessons: lessons),
+                  const SizedBox(height: 22),
+                  const ProfessorLinksKicker('Pagamentos'),
+                  const SizedBox(height: 4),
+                  if (mine == null)
+                    const ProfessorWalletLoading()
+                  else if (mine.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: ProfessorMutedText('Nenhuma cobrança ainda.'),
+                    )
+                  else
+                    for (final c in mine)
+                      ProfessorChargeRow(
+                        key: Key('professor-wallet-student-charge-${c.id}'),
+                        charge: c,
+                        todayKey: todayKey,
+                        onTap: () => showProfessorChargeSheet(context, c),
+                      ),
+                  const SizedBox(height: 22),
+                  const ProfessorLinksNote(
+                    kProfessorWalletStudentRule,
+                    tone: ProfessorLinksNoteTone.blue,
                   ),
                 ],
-                const SizedBox(height: 22),
-                ProfessorWalletLessonsSection(student: s, lessons: lessons),
-                const SizedBox(height: 22),
-                const ProfessorLinksKicker('Pagamentos'),
-                const SizedBox(height: 4),
-                if (mine == null)
-                  const ProfessorWalletLoading()
-                else if (mine.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 8),
-                    child: ProfessorMutedText('Nenhuma cobrança ainda.'),
-                  )
-                else
-                  for (final c in mine)
-                    ProfessorChargeRow(
-                      key: Key('professor-wallet-student-charge-${c.id}'),
-                      charge: c,
-                      todayKey: todayKey,
-                      onTap: () => showProfessorChargeSheet(context, c),
-                    ),
-                const SizedBox(height: 22),
-                const ProfessorLinksNote(
-                  kProfessorWalletStudentRule,
-                  tone: ProfessorLinksNoteTone.blue,
-                ),
-              ],
+              ),
             ),
           ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-              child: ProfessorLinksPrimaryButton(
-                key: const Key('professor-wallet-student-charge'),
-                label: s.invited ? 'Aguardando aceite' : 'Cobrar',
-                onPressed: s.active
-                    ? () => context.pushNamed(
-                          AppRouteNames.professorWalletCharge,
-                          pathParameters: {'athleteId': athleteId},
-                        )
-                    : null,
+          NexaContentWidth(
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: ProfessorLinksPrimaryButton(
+                  key: const Key('professor-wallet-student-charge'),
+                  label: s.invited ? 'Aguardando aceite' : 'Cobrar',
+                  onPressed: s.active
+                      ? () => context.pushNamed(
+                            AppRouteNames.professorWalletCharge,
+                            pathParameters: {'athleteId': athleteId},
+                          )
+                      : null,
+                ),
               ),
             ),
           ),

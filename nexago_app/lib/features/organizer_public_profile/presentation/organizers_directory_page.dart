@@ -15,6 +15,7 @@ import '../domain/organizer_public_profile_logic.dart';
 import '../domain/organizer_public_profile_models.dart';
 import '../domain/organizer_public_profile_providers.dart';
 import 'widgets/organizer_profile_hero.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 const _horizontalPadding = 20.0;
 
@@ -163,20 +164,15 @@ class _OrganizersDirectoryPageState
           ),
           child: organizersAsync.when(
             skipLoadingOnReload: true,
-            loading: () => ListView(
-              padding: const EdgeInsets.fromLTRB(
-                _horizontalPadding,
-                4,
-                _horizontalPadding,
-                24,
-              ),
+            loading: () => NexaReadableInset(builder: (context, inset) => ListView(
+              padding: EdgeInsets.fromLTRB(_horizontalPadding + inset, 4, _horizontalPadding + inset, 24),
               children: [
                 for (var i = 0; i < 4; i++) ...const [
                   NexaSkeleton(height: 92, radius: AppRadii.lgAll),
                   SizedBox(height: 12),
                 ],
               ],
-            ),
+            )),
             error: (error, stackTrace) => AppErrorView(
               title: 'Não foi possível carregar',
               message: 'Confira sua conexão e tente de novo.',
@@ -202,13 +198,8 @@ class _OrganizersDirectoryPageState
                       'cidade.',
                 );
               }
-              return ListView.separated(
-                padding: EdgeInsets.fromLTRB(
-                  _horizontalPadding,
-                  4,
-                  _horizontalPadding,
-                  MediaQuery.paddingOf(context).bottom + 24,
-                ),
+              return NexaReadableInset(builder: (context, inset) => ListView.separated(
+                padding: EdgeInsets.fromLTRB(_horizontalPadding + inset, 4, _horizontalPadding + inset, MediaQuery.paddingOf(context).bottom + 24),
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 itemCount: filtered.length,
@@ -218,7 +209,7 @@ class _OrganizersDirectoryPageState
                   organizer: filtered[index],
                   onTap: () => _open(filtered[index]),
                 ),
-              );
+              ));
             },
           ),
         ),

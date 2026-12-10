@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/formatting/app_currency_format.dart';
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -240,8 +241,8 @@ class _ProfessorAgendaLessonPageState
       return ProfessorLinksScaffold(
         title: 'Aula',
         onBack: _back,
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+        body: NexaReadableInset(builder: (context, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
           children: [
             if (!lessonsAsync.hasValue && !lessonsAsync.hasError)
               const ProfessorWalletLoading()
@@ -251,7 +252,7 @@ class _ProfessorAgendaLessonPageState
                 child: ProfessorMutedText('Aula não encontrada.'),
               ),
           ],
-        ),
+        )),
       );
     }
     final l = lesson;
@@ -291,8 +292,8 @@ class _ProfessorAgendaLessonPageState
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            child: NexaReadableInset(builder: (context, inset) => ListView(
+              padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
               children: [
                 ProfessorLinksCard(
                   borderColor: professorArenaColor(palette, l.arenaId)
@@ -388,10 +389,10 @@ class _ProfessorAgendaLessonPageState
                   tone: ProfessorLinksNoteTone.blue,
                 ),
               ],
-            ),
+            )),
           ),
           if (!canceled && upcoming)
-            SafeArea(
+            NexaContentWidth(child: SafeArea(
               top: false,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
@@ -409,7 +410,7 @@ class _ProfessorAgendaLessonPageState
                   ),
                 ),
               ),
-            ),
+            ),),
         ],
       ),
     );

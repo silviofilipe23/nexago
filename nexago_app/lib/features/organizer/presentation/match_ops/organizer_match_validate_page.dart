@@ -13,6 +13,7 @@ import '../../../tournaments/domain/tournament_match_display.dart';
 import 'organizer_match_navigation.dart';
 import 'widgets/organizer_match_live_table_widgets.dart';
 import 'widgets/organizer_match_validate_widgets.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 /// I3 — Validar reporte.
 class OrganizerMatchValidatePage extends ConsumerStatefulWidget {
@@ -96,8 +97,8 @@ class _OrganizerMatchValidatePageState
                 ),
               ),
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.only(bottom: 16),
+                child: NexaReadableInset(builder: (context, inset) => ListView(
+                  padding: EdgeInsets.only(left: inset, right: inset, bottom: 16),
                   children: [
                     // ValidateReporterCard(
                     //   reporterName: validateReporterName(
@@ -128,7 +129,7 @@ class _OrganizerMatchValidatePageState
                     //   teamBConfirmed: match.teamBConfirmed,
                     // ),
                   ],
-                ),
+                )),
               ),
               ValidateActionBar(
                 validating: _validating,

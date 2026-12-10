@@ -21,6 +21,7 @@ import '../../payment_card/application/payment_card_providers.dart';
 import '../application/athlete_billing_providers.dart';
 import '../domain/athlete_billing.dart';
 import 'widgets/athlete_billing_widgets.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 enum AthleteBillingTab { open, recurring, history }
 
@@ -90,43 +91,46 @@ class _AthleteBillingPageState extends ConsumerState<AthleteBillingPage> {
       body: RefreshIndicator(
         color: AppColors.brand,
         onRefresh: _refresh,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-          children: [
-            NexaSegmentedControl<AthleteBillingTab>(
-              key: const Key('athlete-billing-tabs'),
-              segments: const [
-                NexaSegment(value: AthleteBillingTab.open, label: 'Em aberto'),
-                NexaSegment(
-                  value: AthleteBillingTab.recurring,
-                  label: 'Recorrentes',
-                ),
-                NexaSegment(
-                  value: AthleteBillingTab.history,
-                  label: 'Histórico',
-                ),
-              ],
-              selected: _tab,
-              onChanged: (t) => setState(() => _tab = t),
-            ),
-            const SizedBox(height: 14),
-            if (cardEnabled) ...[
-              ProfessorLinksSheetRow(
-                key: const Key('athlete-billing-saved-card'),
-                icon: Icons.credit_card_rounded,
-                title: 'Cartão salvo',
-                subtitle: 'Débito automático dos planos de horário',
-                onTap: () => context.push(AppRoutes.savedPaymentCard),
-              ),
-              const SizedBox(height: 14),
-            ],
-            ...switch (_tab) {
-              AthleteBillingTab.open => _open(),
-              AthleteBillingTab.recurring => _recurring(),
-              AthleteBillingTab.history => _history(),
-            },
-          ],
-        ),
+        child: NexaReadableInset(
+            builder: (_, inset) => ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 40)
+                      .add(EdgeInsets.symmetric(horizontal: inset)),
+                  children: [
+                    NexaSegmentedControl<AthleteBillingTab>(
+                      key: const Key('athlete-billing-tabs'),
+                      segments: const [
+                        NexaSegment(
+                            value: AthleteBillingTab.open, label: 'Em aberto'),
+                        NexaSegment(
+                          value: AthleteBillingTab.recurring,
+                          label: 'Recorrentes',
+                        ),
+                        NexaSegment(
+                          value: AthleteBillingTab.history,
+                          label: 'Histórico',
+                        ),
+                      ],
+                      selected: _tab,
+                      onChanged: (t) => setState(() => _tab = t),
+                    ),
+                    const SizedBox(height: 14),
+                    if (cardEnabled) ...[
+                      ProfessorLinksSheetRow(
+                        key: const Key('athlete-billing-saved-card'),
+                        icon: Icons.credit_card_rounded,
+                        title: 'Cartão salvo',
+                        subtitle: 'Débito automático dos planos de horário',
+                        onTap: () => context.push(AppRoutes.savedPaymentCard),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                    ...switch (_tab) {
+                      AthleteBillingTab.open => _open(),
+                      AthleteBillingTab.recurring => _recurring(),
+                      AthleteBillingTab.history => _history(),
+                    },
+                  ],
+                )),
       ),
     );
   }

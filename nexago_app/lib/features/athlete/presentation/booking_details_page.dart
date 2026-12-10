@@ -40,6 +40,7 @@ import 'widgets/booking_details/booking_details_payment_section.dart';
 import 'widgets/booking_details/booking_details_team_section.dart';
 import 'widgets/booking_details/booking_details_view_model.dart';
 import '../../../core/errors/friendly_error_message.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 export 'widgets/booking_details/booking_details_view_model.dart'
     show BookingDetailsStatus, bookingDetailsStatus;
@@ -254,8 +255,8 @@ class _BookingDetailsPageState extends ConsumerState<BookingDetailsPage> {
       //   inviteEnabled: actionsEnabled,
       //   actionsEnabled: actionsEnabled,
       // ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      body: NexaReadableInset(builder: (_, inset) => ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24).add(EdgeInsets.symmetric(horizontal: inset)),
         children: [
           BookingDetailsHeroCard(model: hero),
           BookingWeatherSection(
@@ -355,7 +356,7 @@ class _BookingDetailsPageState extends ConsumerState<BookingDetailsPage> {
           ),
           const SizedBox(height: 88),
         ],
-      ),
+      )),
     );
   }
 

@@ -17,6 +17,7 @@ import '../domain/profile_completion_models.dart';
 import 'widgets/athlete_notifications/athlete_notification_toggle_tile.dart';
 import 'widgets/athlete_notifications/quiet_hours_time_sheet.dart';
 import 'widgets/athlete_settings/athlete_settings_group.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Preferências de notificação do atleta (protótipo 14).
 class AthleteNotificationSettingsPage extends ConsumerWidget {
@@ -212,8 +213,8 @@ class _ReadyBody extends ConsumerWidget {
 
     return Stack(
       children: [
-        ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        NexaReadableInset(builder: (_, inset) => ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32).add(EdgeInsets.symmetric(horizontal: inset)),
           children: [
         AthleteSettingsGroup(
           sectionLabel: 'CANAIS',
@@ -325,7 +326,7 @@ class _ReadyBody extends ConsumerWidget {
           ],
         ),
           ],
-        ),
+        )),
         if (ui.isSaving)
           Positioned(
             top: 0,

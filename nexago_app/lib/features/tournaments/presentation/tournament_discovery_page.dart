@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -51,147 +52,152 @@ class TournamentDiscoveryPage extends ConsumerWidget {
       bottom: false,
       child: ColoredBox(
         color: context.themeColors.canvas,
-        child: NexaPageHeader(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.screenH,
-            0,
-            AppSpacing.screenH,
-            12,
-          ),
-          header: CompeteHubHeader(
-            leading: const AthleteAccountButton(origin: 'hub'),
-            trailingActions: showArenaPanelShortcut
-                ? [
-                    const SizedBox(width: 8),
-                    CompeteHubAppBarIconButton(
-                      icon: Icons.admin_panel_settings_outlined,
-                      onTap: () => context.push(AppRoutes.arenaDashboard),
-                      tooltip: 'Painel da arena',
-                    ),
-                  ]
-                : const [],
-          ),
-          child: CustomScrollView(
-            controller: ref
-                .watch(athleteShellScrollRegistryProvider)
-                .controllerFor(athleteShellCompeteTabIndex),
-            physics: const AlwaysScrollableScrollPhysics(
-              parent: BouncingScrollPhysics(),
-            ),
-            slivers: [
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  AppSpacing.screenH,
-                  AppSpacing.xs,
-                  AppSpacing.screenH,
-                  bottomClearance,
+        child: NexaReadableInset(
+          builder: (_, inset) => Padding(
+            padding: EdgeInsets.symmetric(horizontal: inset),
+            child: NexaPageHeader(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.screenH,
+                0,
+                AppSpacing.screenH,
+                12,
+              ),
+              header: CompeteHubHeader(
+                leading: const AthleteAccountButton(origin: 'hub'),
+                trailingActions: showArenaPanelShortcut
+                    ? [
+                        const SizedBox(width: 8),
+                        CompeteHubAppBarIconButton(
+                          icon: Icons.admin_panel_settings_outlined,
+                          onTap: () => context.push(AppRoutes.arenaDashboard),
+                          tooltip: 'Painel da arena',
+                        ),
+                      ]
+                    : const [],
+              ),
+              child: CustomScrollView(
+                controller: ref
+                    .watch(athleteShellScrollRegistryProvider)
+                    .controllerFor(athleteShellCompeteTabIndex),
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
                 ),
-                sliver: SliverList.list(
-                  children: [
-                    if (!access.canAccess) ...[
-                      TournamentAccessBanner(
-                        onboardingCompleted: access.onboardingCompleted,
-                        blockMessage: access.blockMessage,
-                        missingStepTitles: access.missingStepTitles,
-                      ),
-                      const SizedBox(height: AppSpacing.lg),
-                    ],
-                    Row(
+                slivers: [
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(
+                      AppSpacing.screenH,
+                      AppSpacing.xs,
+                      AppSpacing.screenH,
+                      bottomClearance,
+                    ),
+                    sliver: SliverList.list(
                       children: [
-                        Expanded(
-                          child: AthleteHomeTourAnchor(
-                            target: AthleteHomeTourTarget.tournaments,
-                            child: CompeteHubTournamentsCard(
-                              onTap: () => context.pushNamed(
-                                AppRouteNames.tournamentDiscoveryList,
+                        if (!access.canAccess) ...[
+                          TournamentAccessBanner(
+                            onboardingCompleted: access.onboardingCompleted,
+                            blockMessage: access.blockMessage,
+                            missingStepTitles: access.missingStepTitles,
+                          ),
+                          const SizedBox(height: AppSpacing.lg),
+                        ],
+                        Row(
+                          children: [
+                            Expanded(
+                              child: AthleteHomeTourAnchor(
+                                target: AthleteHomeTourTarget.tournaments,
+                                child: CompeteHubTournamentsCard(
+                                  onTap: () => context.pushNamed(
+                                    AppRouteNames.tournamentDiscoveryList,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
-                        const SizedBox(width: _gridGap),
-                        Expanded(
-                          child: AthleteHomeTourAnchor(
-                            target: AthleteHomeTourTarget.ranking,
-                            child: CompeteHubRankingCard(
-                              onTap: () => context
-                                  .pushNamed(AppRouteNames.athleteRanking),
+                            const SizedBox(width: _gridGap),
+                            Expanded(
+                              child: AthleteHomeTourAnchor(
+                                target: AthleteHomeTourTarget.ranking,
+                                child: CompeteHubRankingCard(
+                                  onTap: () => context
+                                      .pushNamed(AppRouteNames.athleteRanking),
+                                ),
+                              ),
                             ),
-                          ),
+                          ],
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: _gridGap),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: CompeteHubMenuCard(
-                            imageAsset: CompeteHubArt.teams,
-                            title: 'Equipes',
-                            description: 'Equipes perto de você',
-                            onTap: () =>
-                                context.pushNamed(AppRouteNames.teamDiscover),
-                          ),
-                        ),
-                        const SizedBox(width: _gridGap),
-                        Expanded(
-                          child: CompeteHubMenuCard(
-                            imageAsset: CompeteHubArt.athletes,
-                            title: 'Atletas',
-                            description: 'Encontre jogadores da comunidade',
-                            onTap: () => context
-                                .pushNamed(AppRouteNames.athleteDiscover),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: _gridGap),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: CompeteHubMenuCard(
-                            key: const Key('compete-hub-classes'),
-                            imageAsset: CompeteHubArt.classes,
-                            badge: 'NOVO',
-                            title: 'Aulas e treinos',
-                            description: 'Arenas, CTs e professores',
-                            onTap: () =>
-                                context.pushNamed(AppRouteNames.classDirectory),
-                          ),
-                        ),
-                        const SizedBox(width: _gridGap),
-                        Expanded(
-                          child: AthleteHomeTourAnchor(
-                            target: AthleteHomeTourTarget.blog,
-                            child: CompeteHubMenuCard(
-                              key: const Key('compete-hub-blog'),
-                              imageAsset: CompeteHubArt.blog,
-                              badge: 'NOVO',
-                              title: 'Blog',
-                              description:
-                                  'Notícias, dicas de treino e regras do jogo',
-                              onTap: () =>
-                                  context.pushNamed(AppRouteNames.blog),
+                        const SizedBox(height: _gridGap),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: CompeteHubMenuCard(
+                                imageAsset: CompeteHubArt.teams,
+                                title: 'Equipes',
+                                description: 'Equipes perto de você',
+                                onTap: () => context
+                                    .pushNamed(AppRouteNames.teamDiscover),
+                              ),
                             ),
-                          ),
+                            const SizedBox(width: _gridGap),
+                            Expanded(
+                              child: CompeteHubMenuCard(
+                                imageAsset: CompeteHubArt.athletes,
+                                title: 'Atletas',
+                                description: 'Encontre jogadores da comunidade',
+                                onTap: () => context
+                                    .pushNamed(AppRouteNames.athleteDiscover),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: _gridGap),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: CompeteHubMenuCard(
+                                key: const Key('compete-hub-classes'),
+                                imageAsset: CompeteHubArt.classes,
+                                badge: 'NOVO',
+                                title: 'Aulas e treinos',
+                                description: 'Arenas, CTs e professores',
+                                onTap: () => context
+                                    .pushNamed(AppRouteNames.classDirectory),
+                              ),
+                            ),
+                            const SizedBox(width: _gridGap),
+                            Expanded(
+                              child: AthleteHomeTourAnchor(
+                                target: AthleteHomeTourTarget.blog,
+                                child: CompeteHubMenuCard(
+                                  key: const Key('compete-hub-blog'),
+                                  imageAsset: CompeteHubArt.blog,
+                                  badge: 'NOVO',
+                                  title: 'Blog',
+                                  description:
+                                      'Notícias, dicas de treino e regras do jogo',
+                                  onTap: () =>
+                                      context.pushNamed(AppRouteNames.blog),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: _gridGap),
+                        // Só ocupa espaço quando aparece (flag ou quem testa).
+                        const BenefitsClubHubCard(bottomGap: _gridGap),
+                        // Só aparece com sorteio nexaGO aberto a inscrição.
+                        const RaffleHubCard(bottomGap: _gridGap),
+                        CompeteHubWideCard(
+                          icon: Icons.storefront_outlined,
+                          title: 'Organizadores',
+                          description: 'Siga e saiba quando abrem inscrições',
+                          onTap: () => context
+                              .pushNamed(AppRouteNames.organizersDirectory),
                         ),
                       ],
                     ),
-                    const SizedBox(height: _gridGap),
-                    // Só ocupa espaço quando aparece (flag ou quem testa).
-                    const BenefitsClubHubCard(bottomGap: _gridGap),
-                    // Só aparece com sorteio nexaGO aberto a inscrição.
-                    const RaffleHubCard(bottomGap: _gridGap),
-                    CompeteHubWideCard(
-                      icon: Icons.storefront_outlined,
-                      title: 'Organizadores',
-                      description: 'Siga e saiba quando abrem inscrições',
-                      onTap: () =>
-                          context.pushNamed(AppRouteNames.organizersDirectory),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

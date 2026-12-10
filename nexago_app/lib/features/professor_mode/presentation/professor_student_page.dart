@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -52,29 +53,31 @@ class ProfessorStudentPage extends ConsumerWidget {
       return ProfessorLinksScaffold(
         title: 'Aluno',
         onBack: () => _back(context),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-          children: [
-            if (snapshot == null && !async.hasError)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 40),
-                child: Center(
-                  child: CircularProgressIndicator(color: AppColors.brand),
+        body: NexaReadableInset(
+          builder: (context, inset) => ListView(
+            padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+            children: [
+              if (snapshot == null && !async.hasError)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 40),
+                  child: Center(
+                    child: CircularProgressIndicator(color: AppColors.brand),
+                  ),
+                )
+              else if (async.hasError && snapshot == null)
+                ProfessorRetryCard(
+                  message: 'Não foi possível carregar o aluno.',
+                  onRetry: () => ref.invalidate(professorStudentsProvider),
+                )
+              else
+                const ProfessorLinksCard(
+                  key: Key('professor-student-missing'),
+                  child: ProfessorMutedText(
+                    'Este aluno não está mais nas suas turmas.',
+                  ),
                 ),
-              )
-            else if (async.hasError && snapshot == null)
-              ProfessorRetryCard(
-                message: 'Não foi possível carregar o aluno.',
-                onRetry: () => ref.invalidate(professorStudentsProvider),
-              )
-            else
-              const ProfessorLinksCard(
-                key: Key('professor-student-missing'),
-                child: ProfessorMutedText(
-                  'Este aluno não está mais nas suas turmas.',
-                ),
-              ),
-          ],
+            ],
+          ),
         ),
       );
     }
@@ -95,50 +98,52 @@ class ProfessorStudentPage extends ConsumerWidget {
               .read(professorStudentsProvider.future)
               .then<void>((_) {}, onError: (_) {});
         },
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-          children: [
-            _HeaderCard(student: student),
-            if (student.athleteId?.isNotEmpty ?? false) ...[
-              const SizedBox(height: 12),
-              ProfessorStudentProfileEntry(
-                athleteId: student.athleteId!,
-                onOpen: () => context.pushNamed(
-                  AppRouteNames.professorStudentProfile,
-                  pathParameters: {
-                    'arenaId': arenaId,
-                    'studentId': studentId,
-                    'athleteId': student.athleteId!,
-                  },
+        child: NexaReadableInset(
+          builder: (context, inset) => ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+            children: [
+              _HeaderCard(student: student),
+              if (student.athleteId?.isNotEmpty ?? false) ...[
+                const SizedBox(height: 12),
+                ProfessorStudentProfileEntry(
+                  athleteId: student.athleteId!,
+                  onOpen: () => context.pushNamed(
+                    AppRouteNames.professorStudentProfile,
+                    pathParameters: {
+                      'arenaId': arenaId,
+                      'studentId': studentId,
+                      'athleteId': student.athleteId!,
+                    },
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              OpenConversationButton(
-                key: const Key('professor-student-message'),
-                label: 'Mensagem',
-                open: (repo) =>
-                    repo.openProfessorConversation(student.athleteId!),
-              ),
-              const SizedBox(height: 10),
-              StudentEvaluationStrip(athleteId: student.athleteId!),
-            ],
-            const SizedBox(height: 22),
-            _PresenceSection(student: student),
-            if (student.athleteId?.isNotEmpty ?? false) ...[
+                const SizedBox(height: 12),
+                OpenConversationButton(
+                  key: const Key('professor-student-message'),
+                  label: 'Mensagem',
+                  open: (repo) =>
+                      repo.openProfessorConversation(student.athleteId!),
+                ),
+                const SizedBox(height: 10),
+                StudentEvaluationStrip(athleteId: student.athleteId!),
+              ],
               const SizedBox(height: 22),
-              ProfessorStudentHomeworkSection(athleteId: student.athleteId!),
-            ],
-            const SizedBox(height: 22),
-            _PlanSection(student: student, todayKey: snapshot!.todayKey),
-            if (snapshot.arena(arenaId)?.actions case final actions?
-                when actions.any) ...[
+              _PresenceSection(student: student),
+              if (student.athleteId?.isNotEmpty ?? false) ...[
+                const SizedBox(height: 22),
+                ProfessorStudentHomeworkSection(athleteId: student.athleteId!),
+              ],
               const SizedBox(height: 22),
-              _ActionsSection(student: student, actions: actions),
+              _PlanSection(student: student, todayKey: snapshot!.todayKey),
+              if (snapshot.arena(arenaId)?.actions case final actions?
+                  when actions.any) ...[
+                const SizedBox(height: 22),
+                _ActionsSection(student: student, actions: actions),
+              ],
+              const SizedBox(height: 22),
+              _NotesSection(arenaId: arenaId, studentId: studentId),
             ],
-            const SizedBox(height: 22),
-            _NotesSection(arenaId: arenaId, studentId: studentId),
-          ],
+          ),
         ),
       ),
     );

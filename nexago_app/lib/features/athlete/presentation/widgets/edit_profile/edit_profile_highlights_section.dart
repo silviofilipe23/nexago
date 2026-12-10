@@ -36,8 +36,11 @@ class EditProfileHighlightsGrid extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GridView.count(
-          crossAxisCount: 3,
+        GridView.extent(
+          // ceil(largura / 137) colunas: de 280 a 400 de largura útil
+          // (qualquer celular) seguem 3; na coluna de leitura do tablet (680)
+          // entram 5 do mesmo tamanho em vez de 3 fotos enormes.
+          maxCrossAxisExtent: 127,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           mainAxisSpacing: 10,

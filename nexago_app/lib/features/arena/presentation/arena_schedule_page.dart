@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/routes.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../../core/ui/app_snackbar.dart';
@@ -43,50 +44,55 @@ class ArenaSchedulePage extends ConsumerWidget {
               );
             }
             return CustomScrollView(
-              controller: ref
-                  .watch(arenaShellScrollRegistryProvider)
-                  .controllerFor(1),
+              controller:
+                  ref.watch(arenaShellScrollRegistryProvider).controllerFor(1),
               physics: ArenaDashboardTokens.shellScrollPhysics,
               slivers: [
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      ArenaDashboardTokens.horizontalPadding,
-                      12,
-                      ArenaDashboardTokens.horizontalPadding,
-                      0,
-                    ),
-                    child: FadeSlideIn(
-                      child: ArenaScheduleHeader(
-                        onOpenCalendar: () => _openCalendar(context, ref),
+                SliverNexaContentWidth(
+                  sliver: SliverMainAxisGroup(
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            ArenaDashboardTokens.horizontalPadding,
+                            12,
+                            ArenaDashboardTokens.horizontalPadding,
+                            0,
+                          ),
+                          child: FadeSlideIn(
+                            child: ArenaScheduleHeader(
+                              onOpenCalendar: () => _openCalendar(context, ref),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+                      const SliverToBoxAdapter(child: SizedBox(height: 16)),
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: ArenaDashboardTokens.horizontalPadding,
+                          ),
+                          child: ArenaScheduleDayStrip(),
+                        ),
+                      ),
+                      const SliverToBoxAdapter(child: SizedBox(height: 16)),
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: ArenaDashboardTokens.horizontalPadding,
+                          ),
+                          child: ArenaScheduleFilters(),
+                        ),
+                      ),
+                      const SliverToBoxAdapter(child: SizedBox(height: 12)),
+                      ..._scheduleGroupsSlivers(
+                        context: context,
+                        ref: ref,
+                        arenaId: arenaId,
+                        groupsAsync: groupsAsync,
+                      ),
+                    ],
                   ),
-                ),
-                const SliverToBoxAdapter(child: SizedBox(height: 16)),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: ArenaDashboardTokens.horizontalPadding,
-                    ),
-                    child: ArenaScheduleDayStrip(),
-                  ),
-                ),
-                const SliverToBoxAdapter(child: SizedBox(height: 16)),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: ArenaDashboardTokens.horizontalPadding,
-                    ),
-                    child: ArenaScheduleFilters(),
-                  ),
-                ),
-                const SliverToBoxAdapter(child: SizedBox(height: 12)),
-                ..._scheduleGroupsSlivers(
-                  context: context,
-                  ref: ref,
-                  arenaId: arenaId,
-                  groupsAsync: groupsAsync,
                 ),
               ],
             );

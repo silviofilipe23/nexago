@@ -9,6 +9,7 @@ import '../../domain/match_ops/match_ops_models.dart';
 import '../../domain/match_ops/match_ops_providers.dart';
 import 'organizer_match_navigation.dart';
 import 'widgets/organizer_match_card.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 /// G3 — Painel de quadras.
 class OrganizerCourtPanelPage extends ConsumerWidget {
@@ -48,9 +49,9 @@ class OrganizerCourtPanelPage extends ConsumerWidget {
           ),
         ),
       ),
-      body: ListView(
+      body: NexaReadableInset(builder: (context, inset) => ListView(
         clipBehavior: Clip.hardEdge,
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        padding: EdgeInsets.fromLTRB(20 + inset, 16, 20 + inset, 24),
         children: [
           OrganizerCourtKpiRow(kpis: state.courtKpis),
           const SizedBox(height: 20),
@@ -60,7 +61,7 @@ class OrganizerCourtPanelPage extends ConsumerWidget {
               tournamentId: tournamentId,
             ),
         ],
-      ),
+      )),
     );
   }
 }

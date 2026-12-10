@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme_colors.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -88,75 +89,78 @@ class _LessonExerciseListState extends ConsumerState<LessonExerciseList> {
         if ((_filter == null || e.category == _filter) && e.matches(_query)) e,
     ];
     final selectable = widget.selectedIds != null;
-    return ListView(
-      padding: EdgeInsets.fromLTRB(20, 4, 20, widget.bottomPadding),
-      children: [
-        TextField(
-          key: const Key('lesson-exercise-search'),
-          onChanged: (v) => setState(() => _query = v),
-          style: AppTypography.bodyM.copyWith(color: colors.onSurface),
-          decoration: InputDecoration(
-            isDense: true,
-            hintText: 'Buscar por nome, fundamento…',
-            prefixIcon: Icon(Icons.search_rounded,
-                size: 18, color: ProfessorLinksStyle.dim(colors)),
-            filled: true,
-            fillColor: ProfessorLinksStyle.soft(colors),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(13),
-              borderSide: BorderSide(color: ProfessorLinksStyle.line(colors)),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(13),
-              borderSide: BorderSide(color: ProfessorLinksStyle.line(colors)),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              LessonPlanChip(
-                key: const Key('lesson-exercise-filter-all'),
-                label: 'Todos',
-                selected: _filter == null,
-                onTap: () => setState(() => _filter = null),
+    return NexaReadableInset(
+      builder: (context, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(
+            20 + inset, 4, 20 + inset, widget.bottomPadding),
+        children: [
+          TextField(
+            key: const Key('lesson-exercise-search'),
+            onChanged: (v) => setState(() => _query = v),
+            style: AppTypography.bodyM.copyWith(color: colors.onSurface),
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: 'Buscar por nome, fundamento…',
+              prefixIcon: Icon(Icons.search_rounded,
+                  size: 18, color: ProfessorLinksStyle.dim(colors)),
+              filled: true,
+              fillColor: ProfessorLinksStyle.soft(colors),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(13),
+                borderSide: BorderSide(color: ProfessorLinksStyle.line(colors)),
               ),
-              for (final c in LessonPlanCategory.values)
-                if (c != LessonPlanCategory.outro)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 6),
-                    child: LessonPlanChip(
-                      key: Key('lesson-exercise-filter-${c.name}'),
-                      label: c.label,
-                      color: lessonPlanCategoryColor(c),
-                      selected: _filter == c,
-                      onTap: () => setState(() => _filter = c),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(13),
+                borderSide: BorderSide(color: ProfessorLinksStyle.line(colors)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                LessonPlanChip(
+                  key: const Key('lesson-exercise-filter-all'),
+                  label: 'Todos',
+                  selected: _filter == null,
+                  onTap: () => setState(() => _filter = null),
+                ),
+                for (final c in LessonPlanCategory.values)
+                  if (c != LessonPlanCategory.outro)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: LessonPlanChip(
+                        key: Key('lesson-exercise-filter-${c.name}'),
+                        label: c.label,
+                        color: lessonPlanCategoryColor(c),
+                        selected: _filter == c,
+                        onTap: () => setState(() => _filter = c),
+                      ),
                     ),
-                  ),
-            ],
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
-        if (list.isEmpty)
-          const ProfessorLinksCard(
-            key: Key('lesson-exercise-empty'),
-            child: ProfessorMutedText('Nenhum exercício com esse filtro.'),
-          ),
-        for (final e in list) ...[
-          _ExerciseTile(
-            exercise: e,
-            selected: widget.selectedIds?.contains(e.id) ?? false,
-            selectable: selectable,
-            onTap: selectable
-                ? () => widget.onToggle?.call(e)
-                : () => widget.onOpen(e),
-            onInfo: () => widget.onOpen(e),
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
+          if (list.isEmpty)
+            const ProfessorLinksCard(
+              key: Key('lesson-exercise-empty'),
+              child: ProfessorMutedText('Nenhum exercício com esse filtro.'),
+            ),
+          for (final e in list) ...[
+            _ExerciseTile(
+              exercise: e,
+              selected: widget.selectedIds?.contains(e.id) ?? false,
+              selectable: selectable,
+              onTap: selectable
+                  ? () => widget.onToggle?.call(e)
+                  : () => widget.onOpen(e),
+              onInfo: () => widget.onOpen(e),
+            ),
+            const SizedBox(height: 8),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
@@ -465,141 +469,143 @@ class _LessonExercisePageState extends ConsumerState<LessonExercisePage> {
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              children: [
-                const LessonExerciseMediaPlaceholder(),
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    LessonPlanCategoryTag(e.category, small: false),
-                    tag(e.level),
-                    if (e.players.isNotEmpty) tag('${e.players} jogadores'),
-                    if (e.equipment.isNotEmpty) tag(e.equipment),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                const ProfessorLinksKicker('Como fazer'),
-                const SizedBox(height: 8),
-                if (e.steps.isEmpty)
-                  const ProfessorMutedText('Sem passos descritos.'),
-                for (var i = 0; i < e.steps.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 22,
-                          height: 22,
-                          decoration: BoxDecoration(
-                            color: ProfessorLinksStyle.soft(colors),
-                            borderRadius: BorderRadius.circular(7),
-                            border: Border.all(
-                              color: ProfessorLinksStyle.line2(colors),
+            child: NexaReadableInset(
+              builder: (context, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+                children: [
+                  const LessonExerciseMediaPlaceholder(),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      LessonPlanCategoryTag(e.category, small: false),
+                      tag(e.level),
+                      if (e.players.isNotEmpty) tag('${e.players} jogadores'),
+                      if (e.equipment.isNotEmpty) tag(e.equipment),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  const ProfessorLinksKicker('Como fazer'),
+                  const SizedBox(height: 8),
+                  if (e.steps.isEmpty)
+                    const ProfessorMutedText('Sem passos descritos.'),
+                  for (var i = 0; i < e.steps.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 22,
+                            height: 22,
+                            decoration: BoxDecoration(
+                              color: ProfessorLinksStyle.soft(colors),
+                              borderRadius: BorderRadius.circular(7),
+                              border: Border.all(
+                                color: ProfessorLinksStyle.line2(colors),
+                              ),
+                            ),
+                            child: Center(
+                              child: Text(
+                                '${i + 1}',
+                                style: ProfessorLinksStyle.mono(
+                                  10.5,
+                                  color: colors.onSurface,
+                                ),
+                              ),
                             ),
                           ),
-                          child: Center(
+                          const SizedBox(width: 11),
+                          Expanded(
                             child: Text(
-                              '${i + 1}',
-                              style: ProfessorLinksStyle.mono(
-                                10.5,
+                              e.steps[i],
+                              style: AppTypography.bodyS.copyWith(
+                                fontSize: 13,
+                                height: 1.45,
                                 color: colors.onSurface,
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 11),
-                        Expanded(
-                          child: Text(
-                            e.steps[i],
-                            style: AppTypography.bodyS.copyWith(
-                              fontSize: 13,
-                              height: 1.45,
-                              color: colors.onSurface,
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                  const ProfessorLinksKicker('Variações'),
+                  const SizedBox(height: 8),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        variation('Mais fácil', e.easier, AppColors.win,
+                            const Key('lesson-exercise-easier')),
+                        const SizedBox(width: 8),
+                        variation('Mais difícil', e.harder, AppColors.live,
+                            const Key('lesson-exercise-harder')),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  const ProfessorLinksKicker('Pontos de atenção'),
+                  const SizedBox(height: 8),
+                  Container(
+                    key: const Key('lesson-exercise-attention'),
+                    padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
+                    decoration: BoxDecoration(
+                      color: AppColors.pending.withValues(alpha: 0.06),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: AppColors.pending.withValues(alpha: 0.22),
+                      ),
+                    ),
+                    child: Text(
+                      e.attention.isEmpty ? '—' : e.attention,
+                      style: AppTypography.bodyS.copyWith(
+                        fontSize: 12.5,
+                        height: 1.5,
+                        color: ProfessorLinksStyle.mute(colors),
+                      ),
+                    ),
+                  ),
+                  if (widget.addMode) ...[
+                    const SizedBox(height: 14),
+                    ProfessorLinksCard(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Duração neste plano',
+                                  style: ProfessorLinksStyle.display(
+                                    13,
+                                    weight: FontWeight.w600,
+                                    color: colors.onSurface,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Sugerido ${e.minutes}′',
+                                  style: AppTypography.bodyS.copyWith(
+                                    fontSize: 11,
+                                    color: ProfessorLinksStyle.dim(colors),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                const SizedBox(height: 8),
-                const ProfessorLinksKicker('Variações'),
-                const SizedBox(height: 8),
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      variation('Mais fácil', e.easier, AppColors.win,
-                          const Key('lesson-exercise-easier')),
-                      const SizedBox(width: 8),
-                      variation('Mais difícil', e.harder, AppColors.live,
-                          const Key('lesson-exercise-harder')),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 18),
-                const ProfessorLinksKicker('Pontos de atenção'),
-                const SizedBox(height: 8),
-                Container(
-                  key: const Key('lesson-exercise-attention'),
-                  padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
-                  decoration: BoxDecoration(
-                    color: AppColors.pending.withValues(alpha: 0.06),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: AppColors.pending.withValues(alpha: 0.22),
-                    ),
-                  ),
-                  child: Text(
-                    e.attention.isEmpty ? '—' : e.attention,
-                    style: AppTypography.bodyS.copyWith(
-                      fontSize: 12.5,
-                      height: 1.5,
-                      color: ProfessorLinksStyle.mute(colors),
-                    ),
-                  ),
-                ),
-                if (widget.addMode) ...[
-                  const SizedBox(height: 14),
-                  ProfessorLinksCard(
-                    padding: const EdgeInsets.all(12),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Duração neste plano',
-                                style: ProfessorLinksStyle.display(
-                                  13,
-                                  weight: FontWeight.w600,
-                                  color: colors.onSurface,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Sugerido ${e.minutes}′',
-                                style: AppTypography.bodyS.copyWith(
-                                  fontSize: 11,
-                                  color: ProfessorLinksStyle.dim(colors),
-                                ),
-                              ),
-                            ],
+                          LessonPlanStepper(
+                            value: _minutes,
+                            onChanged: (v) => setState(() => _minutes = v),
                           ),
-                        ),
-                        LessonPlanStepper(
-                          value: _minutes,
-                          onChanged: (v) => setState(() => _minutes = v),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
           if (widget.addMode)
@@ -746,106 +752,110 @@ class _LessonExerciseFormPageState
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              children: [
-                ProfessorWalletField(
-                  key: const Key('lesson-exercise-form-name'),
-                  label: 'Nome',
-                  controller: _name,
-                  hint: 'Ex.: Saque em zonas-alvo',
-                  maxLength: kLessonExerciseNameMax,
-                  textCapitalization: TextCapitalization.sentences,
-                  error: _error,
-                ),
-                const SizedBox(height: 16),
-                const ProfessorLinksKicker('Fundamento'),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final c in LessonPlanCategory.values)
-                      LessonPlanChip(
-                        key: Key('lesson-exercise-form-cat-${c.name}'),
-                        label: c.label,
-                        color: lessonPlanCategoryColor(c),
-                        selected: _category == c,
-                        onTap: () => setState(() => _category = c),
+            child: NexaReadableInset(
+              builder: (context, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+                children: [
+                  ProfessorWalletField(
+                    key: const Key('lesson-exercise-form-name'),
+                    label: 'Nome',
+                    controller: _name,
+                    hint: 'Ex.: Saque em zonas-alvo',
+                    maxLength: kLessonExerciseNameMax,
+                    textCapitalization: TextCapitalization.sentences,
+                    error: _error,
+                  ),
+                  const SizedBox(height: 16),
+                  const ProfessorLinksKicker('Fundamento'),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final c in LessonPlanCategory.values)
+                        LessonPlanChip(
+                          key: Key('lesson-exercise-form-cat-${c.name}'),
+                          label: c.label,
+                          color: lessonPlanCategoryColor(c),
+                          selected: _category == c,
+                          onTap: () => setState(() => _category = c),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      const Expanded(child: ProfessorLinksKicker('Duração')),
+                      LessonPlanStepper(
+                        value: _minutes,
+                        min: 5,
+                        max: 120,
+                        onChanged: (v) => setState(() => _minutes = v),
                       ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    const Expanded(child: ProfessorLinksKicker('Duração')),
-                    LessonPlanStepper(
-                      value: _minutes,
-                      min: 5,
-                      max: 120,
-                      onChanged: (v) => setState(() => _minutes = v),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                const ProfessorLinksKicker('Nível'),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final l in kLessonPlanLevels)
-                      LessonPlanChip(
-                        label: l,
-                        selected: _level == l,
-                        onTap: () => setState(() => _level = l),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                ProfessorWalletField(
-                  key: const Key('lesson-exercise-form-players'),
-                  label: 'Jogadores',
-                  controller: _players,
-                  hint: 'Ex.: 2–6',
-                  maxLength: 20,
-                ),
-                const SizedBox(height: 16),
-                ProfessorWalletField(
-                  key: const Key('lesson-exercise-form-equipment'),
-                  label: 'Material',
-                  controller: _equipment,
-                  hint: 'Ex.: 6 cones · 20 bolas',
-                  maxLength: 80,
-                ),
-                const SizedBox(height: 16),
-                multiline('Como fazer · um passo por linha', _steps,
-                    'Até 12 passos', const Key('lesson-exercise-form-steps'),
-                    lines: 3),
-                const SizedBox(height: 16),
-                multiline('Mais fácil', _easier, 'Variação mais simples',
-                    const Key('lesson-exercise-form-easier')),
-                const SizedBox(height: 16),
-                multiline('Mais difícil', _harder, 'Variação mais exigente',
-                    const Key('lesson-exercise-form-harder')),
-                const SizedBox(height: 16),
-                multiline(
-                    'Pontos de atenção',
-                    _attention,
-                    'O que observar nos alunos',
-                    const Key('lesson-exercise-form-attention')),
-              ],
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const ProfessorLinksKicker('Nível'),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final l in kLessonPlanLevels)
+                        LessonPlanChip(
+                          label: l,
+                          selected: _level == l,
+                          onTap: () => setState(() => _level = l),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  ProfessorWalletField(
+                    key: const Key('lesson-exercise-form-players'),
+                    label: 'Jogadores',
+                    controller: _players,
+                    hint: 'Ex.: 2–6',
+                    maxLength: 20,
+                  ),
+                  const SizedBox(height: 16),
+                  ProfessorWalletField(
+                    key: const Key('lesson-exercise-form-equipment'),
+                    label: 'Material',
+                    controller: _equipment,
+                    hint: 'Ex.: 6 cones · 20 bolas',
+                    maxLength: 80,
+                  ),
+                  const SizedBox(height: 16),
+                  multiline('Como fazer · um passo por linha', _steps,
+                      'Até 12 passos', const Key('lesson-exercise-form-steps'),
+                      lines: 3),
+                  const SizedBox(height: 16),
+                  multiline('Mais fácil', _easier, 'Variação mais simples',
+                      const Key('lesson-exercise-form-easier')),
+                  const SizedBox(height: 16),
+                  multiline('Mais difícil', _harder, 'Variação mais exigente',
+                      const Key('lesson-exercise-form-harder')),
+                  const SizedBox(height: 16),
+                  multiline(
+                      'Pontos de atenção',
+                      _attention,
+                      'O que observar nos alunos',
+                      const Key('lesson-exercise-form-attention')),
+                ],
+              ),
             ),
           ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-              child: ProfessorLinksPrimaryButton(
-                key: const Key('lesson-exercise-form-save'),
-                label: 'Salvar exercício',
-                loading: _saving,
-                onPressed: _save,
+          NexaContentWidth(
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: ProfessorLinksPrimaryButton(
+                  key: const Key('lesson-exercise-form-save'),
+                  label: 'Salvar exercício',
+                  loading: _saving,
+                  onPressed: _save,
+                ),
               ),
             ),
           ),

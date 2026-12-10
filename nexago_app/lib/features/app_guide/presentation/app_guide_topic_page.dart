@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -29,40 +30,45 @@ class AppGuideTopicPage extends ConsumerWidget {
     if (entry == null) {
       return Scaffold(
         backgroundColor: colors.canvas,
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.screenH,
-              AppSpacing.sm,
-              AppSpacing.screenH,
-              0,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                NexaIconSquareButton(
-                  icon: Icons.arrow_back_rounded,
-                  size: 42,
-                  tooltip: 'Voltar',
-                  onTap: () => context.pop(),
+        body: NexaReadableInset(
+          builder: (_, inset) => Padding(
+            padding: EdgeInsets.symmetric(horizontal: inset),
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.screenH,
+                  AppSpacing.sm,
+                  AppSpacing.screenH,
+                  0,
                 ),
-                Expanded(
-                  child: Center(
-                    child: guide.isLoading
-                        ? const CircularProgressIndicator(
-                            color: AppColors.brand,
-                          )
-                        : Text(
-                            'Este guia não está mais disponível.',
-                            style: AppTypography.soraRegular(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                              color: colors.onSurfaceMuted,
-                            ),
-                          ),
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    NexaIconSquareButton(
+                      icon: Icons.arrow_back_rounded,
+                      size: 42,
+                      tooltip: 'Voltar',
+                      onTap: () => context.pop(),
+                    ),
+                    Expanded(
+                      child: Center(
+                        child: guide.isLoading
+                            ? const CircularProgressIndicator(
+                                color: AppColors.brand,
+                              )
+                            : Text(
+                                'Este guia não está mais disponível.',
+                                style: AppTypography.soraRegular(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                  color: colors.onSurfaceMuted,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -71,10 +77,15 @@ class AppGuideTopicPage extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: colors.canvas,
-      body: FeatureDetailView(
-        feature: entry.topic,
-        header: AppNewsBadge(entry.category.title.toUpperCase()),
-        onAction: () => openFeatureDestination(context, ref, entry.topic),
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: FeatureDetailView(
+            feature: entry.topic,
+            header: AppNewsBadge(entry.category.title.toUpperCase()),
+            onAction: () => openFeatureDestination(context, ref, entry.topic),
+          ),
+        ),
       ),
     );
   }

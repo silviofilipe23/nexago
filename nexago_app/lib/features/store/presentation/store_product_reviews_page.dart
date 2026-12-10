@@ -18,6 +18,7 @@ import 'store_review_copy.dart';
 import 'widgets/store_checkout_parts.dart';
 import 'widgets/store_review_parts.dart';
 import 'widgets/store_style.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Loja · Avaliações do produto (`/loja/produto/:productId/avaliacoes`):
 /// resumo, caimento, filtros, ordem e a lista inteira (as 100 mais
@@ -128,7 +129,7 @@ class _StoreProductReviewsPageState
     final now = _now;
 
     return CustomScrollView(
-      slivers: [
+      slivers: [for (final sliver in [
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.screenH,
@@ -289,7 +290,7 @@ class _StoreProductReviewsPageState
             height: AppSpacing.xxxl + MediaQuery.paddingOf(context).bottom,
           ),
         ),
-      ],
+      ]) SliverNexaContentWidth(sliver: sliver)],
     );
   }
 }

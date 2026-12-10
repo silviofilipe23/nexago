@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:nexago_app/core/errors/friendly_error_message.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:nexago_app/core/layout/nexa_page_header.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../../core/ui/nexa_skeleton.dart';
@@ -88,34 +89,41 @@ class _BookingsScrollBody extends ConsumerWidget {
         key: const PageStorageKey<String>('arena-bookings-scroll'),
         physics: ArenaDashboardTokens.shellScrollPhysics,
         slivers: [
-          SliverPadding(
-            padding: _listPadding(0, top: 14),
-            sliver: SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (searching) ...[
-                    const ArenaBookingsSearchField(),
-                    const SizedBox(height: 12),
-                  ],
-                  if (results == null) ...[
-                    const ArenaBookingsShortcuts(),
-                    const SizedBox(height: 12),
-                    const ArenaBookingsDayStrip(),
-                    const SizedBox(height: 12),
-                  ],
-                ],
-              ),
+          SliverNexaContentWidth(
+            sliver: SliverMainAxisGroup(
+              slivers: [
+                SliverPadding(
+                  padding: _listPadding(0, top: 14),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (searching) ...[
+                          const ArenaBookingsSearchField(),
+                          const SizedBox(height: 12),
+                        ],
+                        if (results == null) ...[
+                          const ArenaBookingsShortcuts(),
+                          const SizedBox(height: 12),
+                          const ArenaBookingsDayStrip(),
+                          const SizedBox(height: 12),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                if (results != null)
+                  ..._SearchResults.sliversFor(
+                    ref: ref,
+                    async: results,
+                    bottomPadding: bottomPadding,
+                  )
+                else
+                  ..._DayTimeline.sliversFor(
+                      ref: ref, bottomPadding: bottomPadding),
+              ],
             ),
           ),
-          if (results != null)
-            ..._SearchResults.sliversFor(
-              ref: ref,
-              async: results,
-              bottomPadding: bottomPadding,
-            )
-          else
-            ..._DayTimeline.sliversFor(ref: ref, bottomPadding: bottomPadding),
         ],
       ),
     );

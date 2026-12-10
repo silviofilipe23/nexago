@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/formatting/app_currency_format.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -175,125 +176,132 @@ class _AthleteCenterEnrollmentPageState
       body: RefreshIndicator(
         color: AppColors.brand,
         onRefresh: () => _reloadCenters(ref),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-          children: [
-            if (l.loading)
-              _loading()
-            else if (center == null || e == null)
-              _missing()
-            else ...[
-              _EnrollmentCard(
-                enrollment: e,
-                awaitingSeat: center.awaitingSeatOf(e.enrollmentId),
-              ),
-              for (final r in open) ...[
-                const SizedBox(height: 12),
-                _RequestStateCard(
-                  key: Key('center-enrollment-request-${r.requestId}'),
-                  request: r,
-                  policies: center.policies,
-                  todayKey: todayKey,
-                  withdrawing: _withdrawing == r.requestId,
-                  onWithdraw: () => _withdraw(r),
-                  onResend: () => _go(
-                    AppRouteNames.athleteTrainingCenterEnrollmentInjury,
-                  ),
-                ),
-                if (centerClearanceStateOf(r, todayKey) case final cs?) ...[
-                  const SizedBox(height: 12),
-                  _ClearanceCard(
-                    key: Key('center-clearance-${r.requestId}'),
-                    centerId: widget.centerId,
-                    request: r,
-                    state: cs,
-                    todayKey: todayKey,
-                  ),
-                ],
-              ],
-              if (open.isEmpty || onlyActivePause) ...[
-                const SizedBox(height: 16),
-                ProfessorLinksKicker(
-                  open.isEmpty ? 'Precisa de uma pausa?' : 'Outras opções',
-                ),
-                const SizedBox(height: 8),
-                ProfessorLinksCard(
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    children: [
-                      if (open.isEmpty) ...[
-                        _OptionRow(
-                          key: const Key('center-enrollment-injury'),
-                          title: 'Pausa por lesão',
-                          subtitle: centerCanInjuryPause(e)
-                              ? centerInjuryOptionText(center.policies)
-                              : 'Só a matrícula mensal ativa',
-                          color: AppColors.brand,
-                          onTap: centerCanInjuryPause(e)
-                              ? () => _go(
-                                    AppRouteNames
-                                        .athleteTrainingCenterEnrollmentInjury,
-                                  )
-                              : null,
+        child: NexaReadableInset(
+            builder: (_, inset) => ListView(
+                  padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+                  children: [
+                    if (l.loading)
+                      _loading()
+                    else if (center == null || e == null)
+                      _missing()
+                    else ...[
+                      _EnrollmentCard(
+                        enrollment: e,
+                        awaitingSeat: center.awaitingSeatOf(e.enrollmentId),
+                      ),
+                      for (final r in open) ...[
+                        const SizedBox(height: 12),
+                        _RequestStateCard(
+                          key: Key('center-enrollment-request-${r.requestId}'),
+                          request: r,
+                          policies: center.policies,
+                          todayKey: todayKey,
+                          withdrawing: _withdrawing == r.requestId,
+                          onWithdraw: () => _withdraw(r),
+                          onResend: () => _go(
+                            AppRouteNames.athleteTrainingCenterEnrollmentInjury,
+                          ),
                         ),
-                        _OptionRow(
-                          key: const Key('center-enrollment-pause'),
-                          title: 'Trancar matrícula',
-                          subtitle: centerPauseOptionText(center.policies, e),
-                          divider: true,
-                          onTap: centerCanPause(center.policies, e)
-                              ? () => _go(
-                                    AppRouteNames
-                                        .athleteTrainingCenterEnrollmentPause,
-                                  )
-                              : null,
+                        if (centerClearanceStateOf(r, todayKey)
+                            case final cs?) ...[
+                          const SizedBox(height: 12),
+                          _ClearanceCard(
+                            key: Key('center-clearance-${r.requestId}'),
+                            centerId: widget.centerId,
+                            request: r,
+                            state: cs,
+                            todayKey: todayKey,
+                          ),
+                        ],
+                      ],
+                      if (open.isEmpty || onlyActivePause) ...[
+                        const SizedBox(height: 16),
+                        ProfessorLinksKicker(
+                          open.isEmpty
+                              ? 'Precisa de uma pausa?'
+                              : 'Outras opções',
+                        ),
+                        const SizedBox(height: 8),
+                        ProfessorLinksCard(
+                          padding: EdgeInsets.zero,
+                          child: Column(
+                            children: [
+                              if (open.isEmpty) ...[
+                                _OptionRow(
+                                  key: const Key('center-enrollment-injury'),
+                                  title: 'Pausa por lesão',
+                                  subtitle: centerCanInjuryPause(e)
+                                      ? centerInjuryOptionText(center.policies)
+                                      : 'Só a matrícula mensal ativa',
+                                  color: AppColors.brand,
+                                  onTap: centerCanInjuryPause(e)
+                                      ? () => _go(
+                                            AppRouteNames
+                                                .athleteTrainingCenterEnrollmentInjury,
+                                          )
+                                      : null,
+                                ),
+                                _OptionRow(
+                                  key: const Key('center-enrollment-pause'),
+                                  title: 'Trancar matrícula',
+                                  subtitle:
+                                      centerPauseOptionText(center.policies, e),
+                                  divider: true,
+                                  onTap: centerCanPause(center.policies, e)
+                                      ? () => _go(
+                                            AppRouteNames
+                                                .athleteTrainingCenterEnrollmentPause,
+                                          )
+                                      : null,
+                                ),
+                              ],
+                              _OptionRow(
+                                key: const Key('center-enrollment-cancel'),
+                                title: 'Cancelar matrícula',
+                                subtitle:
+                                    centerCancelOptionText(center.policies, e),
+                                color: AppColors.live,
+                                divider: open.isEmpty,
+                                onTap: centerCanCancel(e)
+                                    ? () => _go(
+                                          AppRouteNames
+                                              .athleteTrainingCenterEnrollmentCancel,
+                                        )
+                                    : null,
+                              ),
+                            ],
+                          ),
                         ),
                       ],
-                      _OptionRow(
-                        key: const Key('center-enrollment-cancel'),
-                        title: 'Cancelar matrícula',
-                        subtitle: centerCancelOptionText(center.policies, e),
-                        color: AppColors.live,
-                        divider: open.isEmpty,
-                        onTap: centerCanCancel(e)
-                            ? () => _go(
-                                  AppRouteNames
-                                      .athleteTrainingCenterEnrollmentCancel,
-                                )
-                            : null,
-                      ),
+                      if (closed.isNotEmpty) ...[
+                        const SizedBox(height: 18),
+                        const ProfessorLinksKicker('Pedidos recentes'),
+                        const SizedBox(height: 8),
+                        TrainingKeyValueCard(
+                          key: const Key('center-enrollment-history'),
+                          rows: [
+                            for (final r in closed.take(4))
+                              (
+                                [
+                                  centerRequestTypeLabel(r.type),
+                                  if (r.createdOn != null)
+                                    centerShortDay(r.createdOn!),
+                                ].join(' · '),
+                                [
+                                  centerRequestStatusLabel(r),
+                                  if (centerRetainedDetail(r) case final d?) d,
+                                  if (r.status == 'rejected' &&
+                                      r.decisionNote.isNotEmpty)
+                                    r.decisionNote,
+                                ].join(' · '),
+                                r.status == 'rejected' ? AppColors.live : null,
+                              ),
+                          ],
+                        ),
+                      ],
                     ],
-                  ),
-                ),
-              ],
-              if (closed.isNotEmpty) ...[
-                const SizedBox(height: 18),
-                const ProfessorLinksKicker('Pedidos recentes'),
-                const SizedBox(height: 8),
-                TrainingKeyValueCard(
-                  key: const Key('center-enrollment-history'),
-                  rows: [
-                    for (final r in closed.take(4))
-                      (
-                        [
-                          centerRequestTypeLabel(r.type),
-                          if (r.createdOn != null) centerShortDay(r.createdOn!),
-                        ].join(' · '),
-                        [
-                          centerRequestStatusLabel(r),
-                          if (centerRetainedDetail(r) case final d?) d,
-                          if (r.status == 'rejected' &&
-                              r.decisionNote.isNotEmpty)
-                            r.decisionNote,
-                        ].join(' · '),
-                        r.status == 'rejected' ? AppColors.live : null,
-                      ),
                   ],
-                ),
-              ],
-            ],
-          ],
-        ),
+                )),
       ),
     );
   }
@@ -757,114 +765,118 @@ class _AthleteCenterPausePageState
         context,
         _enrollmentLocation(widget.centerId, widget.enrollmentId),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          if (l.loading)
-            _loading()
-          else if (center == null || e == null)
-            _missing()
-          else ...[
-            Text(
-              'Você tem $left dia${left == 1 ? '' : 's'} livre${left == 1 ? '' : 's'} '
-              'no ano. Mínimo de ${p.pauseMinDays} dias por pedido e sem '
-              'cobrança no período. ${centerPauseSeatText(p)}',
-              style: AppTypography.bodyS.copyWith(
-                fontSize: 12.5,
-                height: 1.45,
-                color: ProfessorLinksStyle.mute(colors),
-              ),
-            ),
-            const SizedBox(height: 16),
-            const ProfessorLinksKicker('Começa'),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: _Choice(
-                    key: const Key('center-pause-today'),
-                    label: 'Hoje',
-                    selected: _startsOn == null,
-                    onTap: () => setState(() => _startsOn = null),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _Choice(
-                    key: const Key('center-pause-date'),
-                    label: _startsOn == null
-                        ? 'Outra data'
-                        : centerShortDay(_startsOn!),
-                    selected: _startsOn != null,
-                    onTap: () => _pickStart(todayKey),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Pode começar até $kCenterPauseMaxLeadDays dias à frente.',
-              style: AppTypography.bodyS.copyWith(
-                fontSize: 11.5,
-                color: ProfessorLinksStyle.dim(colors),
-              ),
-            ),
-            const SizedBox(height: 16),
-            const ProfessorLinksKicker('Quantos dias'),
-            const SizedBox(height: 8),
-            _Field(
-              key: const Key('center-pause-days'),
-              controller: _days,
-              hint: 'Dias',
-              number: true,
-              onChanged: (_) => setState(() {}),
-            ),
-            const SizedBox(height: 16),
-            const ProfessorLinksKicker('Motivo (opcional)'),
-            const SizedBox(height: 8),
-            _Field(
-              key: const Key('center-pause-reason'),
-              controller: _reason,
-              hint: 'Viagem, trabalho, provas…',
-            ),
-            const SizedBox(height: 16),
-            if (error == null && days != null)
-              TrainingKeyValueCard(
-                key: const Key('center-pause-summary'),
-                rows: [
-                  (
-                    'Pausa',
-                    centerDayRange(startsOn, centerPauseEndsOn(startsOn, days)),
-                    null,
-                  ),
-                  (
-                    'Volta em',
-                    centerShortDay(
-                      centerShiftDay(centerPauseEndsOn(startsOn, days), 1),
+      body: NexaReadableInset(
+          builder: (_, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+                children: [
+                  if (l.loading)
+                    _loading()
+                  else if (center == null || e == null)
+                    _missing()
+                  else ...[
+                    Text(
+                      'Você tem $left dia${left == 1 ? '' : 's'} livre${left == 1 ? '' : 's'} '
+                      'no ano. Mínimo de ${p.pauseMinDays} dias por pedido e sem '
+                      'cobrança no período. ${centerPauseSeatText(p)}',
+                      style: AppTypography.bodyS.copyWith(
+                        fontSize: 12.5,
+                        height: 1.45,
+                        color: ProfessorLinksStyle.mute(colors),
+                      ),
                     ),
-                    null,
-                  ),
+                    const SizedBox(height: 16),
+                    const ProfessorLinksKicker('Começa'),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _Choice(
+                            key: const Key('center-pause-today'),
+                            label: 'Hoje',
+                            selected: _startsOn == null,
+                            onTap: () => setState(() => _startsOn = null),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _Choice(
+                            key: const Key('center-pause-date'),
+                            label: _startsOn == null
+                                ? 'Outra data'
+                                : centerShortDay(_startsOn!),
+                            selected: _startsOn != null,
+                            onTap: () => _pickStart(todayKey),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Pode começar até $kCenterPauseMaxLeadDays dias à frente.',
+                      style: AppTypography.bodyS.copyWith(
+                        fontSize: 11.5,
+                        color: ProfessorLinksStyle.dim(colors),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const ProfessorLinksKicker('Quantos dias'),
+                    const SizedBox(height: 8),
+                    _Field(
+                      key: const Key('center-pause-days'),
+                      controller: _days,
+                      hint: 'Dias',
+                      number: true,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: 16),
+                    const ProfessorLinksKicker('Motivo (opcional)'),
+                    const SizedBox(height: 8),
+                    _Field(
+                      key: const Key('center-pause-reason'),
+                      controller: _reason,
+                      hint: 'Viagem, trabalho, provas…',
+                    ),
+                    const SizedBox(height: 16),
+                    if (error == null && days != null)
+                      TrainingKeyValueCard(
+                        key: const Key('center-pause-summary'),
+                        rows: [
+                          (
+                            'Pausa',
+                            centerDayRange(
+                                startsOn, centerPauseEndsOn(startsOn, days)),
+                            null,
+                          ),
+                          (
+                            'Volta em',
+                            centerShortDay(
+                              centerShiftDay(
+                                  centerPauseEndsOn(startsOn, days), 1),
+                            ),
+                            null,
+                          ),
+                        ],
+                      )
+                    else if (error != null)
+                      TrainingOriginNote(
+                        key: const Key('center-pause-error'),
+                        color: AppColors.pending,
+                        icon: Icons.info_outline_rounded,
+                        title: error,
+                        text: '',
+                      ),
+                    const SizedBox(height: 16),
+                    ProfessorLinksPrimaryButton(
+                      key: const Key('center-pause-review'),
+                      label: 'Revisar trancamento',
+                      loading: _sending,
+                      onPressed: error == null
+                          ? () => _confirm(startsOn, days!, p)
+                          : null,
+                    ),
+                  ],
                 ],
-              )
-            else if (error != null)
-              TrainingOriginNote(
-                key: const Key('center-pause-error'),
-                color: AppColors.pending,
-                icon: Icons.info_outline_rounded,
-                title: error,
-                text: '',
-              ),
-            const SizedBox(height: 16),
-            ProfessorLinksPrimaryButton(
-              key: const Key('center-pause-review'),
-              label: 'Revisar trancamento',
-              loading: _sending,
-              onPressed:
-                  error == null ? () => _confirm(startsOn, days!, p) : null,
-            ),
-          ],
-        ],
-      ),
+              )),
     );
   }
 }
@@ -1011,169 +1023,174 @@ class _AthleteCenterInjuryPageState
         context,
         _enrollmentLocation(widget.centerId, widget.enrollmentId),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          if (l.loading)
-            _loading()
-          else if (center == null || e == null)
-            _missing()
-          else ...[
-            const ProfessorLinksKicker('Atestado médico'),
-            const SizedBox(height: 8),
-            if (file != null) ...[
-              _PickedFileRow(
-                key: const Key('center-injury-file'),
-                file: file,
-              ),
-              const SizedBox(height: 8),
-            ],
-            Row(
-              children: [
-                Expanded(
-                  child: ProfessorLinksGhostButton(
-                    key: const Key('center-injury-camera'),
-                    label: 'Tirar foto',
-                    height: 42,
-                    onPressed:
-                        _sending ? null : () => _pick(CertificateSource.camera),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: ProfessorLinksGhostButton(
-                    key: const Key('center-injury-pick-file'),
-                    label: 'Escolher arquivo',
-                    height: 42,
-                    onPressed:
-                        _sending ? null : () => _pick(CertificateSource.file),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const ProfessorLinksKicker('Emitido em'),
-                      const SizedBox(height: 6),
-                      _Choice(
-                        key: const Key('center-injury-issued'),
-                        label: centerShortDay(_issuedOn ?? todayKey),
-                        selected: false,
-                        onTap: () => _pickIssued(todayKey),
+      body: NexaReadableInset(
+          builder: (_, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+                children: [
+                  if (l.loading)
+                    _loading()
+                  else if (center == null || e == null)
+                    _missing()
+                  else ...[
+                    const ProfessorLinksKicker('Atestado médico'),
+                    const SizedBox(height: 8),
+                    if (file != null) ...[
+                      _PickedFileRow(
+                        key: const Key('center-injury-file'),
+                        file: file,
                       ),
+                      const SizedBox(height: 8),
                     ],
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const ProfessorLinksKicker('Dias de afastamento'),
-                      const SizedBox(height: 6),
-                      _Field(
-                        key: const Key('center-injury-days'),
-                        controller: _days,
-                        hint: 'Ex.: 30',
-                        number: true,
-                        onChanged: (_) => setState(() {}),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            const ProfessorLinksKicker('O que aconteceu'),
-            const SizedBox(height: 6),
-            _Field(
-              key: const Key('center-injury-what'),
-              controller: _what,
-              hint: 'Ex.: entorse no joelho direito',
-              lines: 3,
-            ),
-            const SizedBox(height: 16),
-            if (error != null)
-              TrainingOriginNote(
-                key: const Key('center-injury-error'),
-                color: AppColors.pending,
-                icon: Icons.info_outline_rounded,
-                title: error,
-                text: '',
-              )
-            else if (days != null) ...[
-              ProfessorLinksCard(
-                key: const Key('center-injury-if-approved'),
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const ProfessorLinksKicker('Se aprovado'),
-                    const SizedBox(height: 4),
-                    TrainingKeyValueCard(
-                      rows: [
-                        (
-                          'Pausa',
-                          centerDayRange(
-                            todayKey,
-                            centerPauseEndsOn(todayKey, days),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ProfessorLinksGhostButton(
+                            key: const Key('center-injury-camera'),
+                            label: 'Tirar foto',
+                            height: 42,
+                            onPressed: _sending
+                                ? null
+                                : () => _pick(CertificateSource.camera),
                           ),
-                          null,
                         ),
-                        ('Cobrança', 'Sem cobrança no período', null),
-                        ('Sua vaga', 'Fica reservada', null),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ProfessorLinksGhostButton(
+                            key: const Key('center-injury-pick-file'),
+                            label: 'Escolher arquivo',
+                            height: 42,
+                            onPressed: _sending
+                                ? null
+                                : () => _pick(CertificateSource.file),
+                          ),
+                        ),
                       ],
                     ),
+                    const SizedBox(height: 16),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const ProfessorLinksKicker('Emitido em'),
+                              const SizedBox(height: 6),
+                              _Choice(
+                                key: const Key('center-injury-issued'),
+                                label: centerShortDay(_issuedOn ?? todayKey),
+                                selected: false,
+                                onTap: () => _pickIssued(todayKey),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const ProfessorLinksKicker('Dias de afastamento'),
+                              const SizedBox(height: 6),
+                              _Field(
+                                key: const Key('center-injury-days'),
+                                controller: _days,
+                                hint: 'Ex.: 30',
+                                number: true,
+                                onChanged: (_) => setState(() {}),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    const ProfessorLinksKicker('O que aconteceu'),
+                    const SizedBox(height: 6),
+                    _Field(
+                      key: const Key('center-injury-what'),
+                      controller: _what,
+                      hint: 'Ex.: entorse no joelho direito',
+                      lines: 3,
+                    ),
+                    const SizedBox(height: 16),
+                    if (error != null)
+                      TrainingOriginNote(
+                        key: const Key('center-injury-error'),
+                        color: AppColors.pending,
+                        icon: Icons.info_outline_rounded,
+                        title: error,
+                        text: '',
+                      )
+                    else if (days != null) ...[
+                      ProfessorLinksCard(
+                        key: const Key('center-injury-if-approved'),
+                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const ProfessorLinksKicker('Se aprovado'),
+                            const SizedBox(height: 4),
+                            TrainingKeyValueCard(
+                              rows: [
+                                (
+                                  'Pausa',
+                                  centerDayRange(
+                                    todayKey,
+                                    centerPauseEndsOn(todayKey, days),
+                                  ),
+                                  null,
+                                ),
+                                ('Cobrança', 'Sem cobrança no período', null),
+                                ('Sua vaga', 'Fica reservada', null),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (days > p.injuryMaxDays) ...[
+                        const SizedBox(height: 8),
+                        TrainingOriginNote(
+                          key: const Key('center-injury-over-limit'),
+                          color: ProfessorLinksStyle.blue,
+                          title: 'Acima de ${p.injuryMaxDays} dias',
+                          text: 'O centro decide caso a caso.',
+                        ),
+                      ],
+                    ],
+                    if (p.requireMedicalClearance) ...[
+                      const SizedBox(height: 8),
+                      const TrainingOriginNote(
+                        key: Key('center-injury-clearance-note'),
+                        color: ProfessorLinksStyle.blue,
+                        icon: Icons.medical_services_outlined,
+                        title: 'Alta médica para voltar',
+                        text: 'Para voltar, o centro pede a alta médica '
+                            '($kCenterClearanceLeadDays dias antes do fim).',
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    Text(
+                      'Só a gestão do centro vê o atestado. Professores sabem apenas '
+                      'que você está afastado.',
+                      style: AppTypography.bodyS.copyWith(
+                        fontSize: 11.5,
+                        height: 1.45,
+                        color: ProfessorLinksStyle.dim(colors),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    ProfessorLinksPrimaryButton(
+                      key: const Key('center-injury-send'),
+                      label: _file == null
+                          ? 'Anexe o atestado'
+                          : 'Enviar para o CT',
+                      loading: _sending,
+                      onPressed: ready ? () => _send(todayKey, days) : null,
+                    ),
                   ],
-                ),
-              ),
-              if (days > p.injuryMaxDays) ...[
-                const SizedBox(height: 8),
-                TrainingOriginNote(
-                  key: const Key('center-injury-over-limit'),
-                  color: ProfessorLinksStyle.blue,
-                  title: 'Acima de ${p.injuryMaxDays} dias',
-                  text: 'O centro decide caso a caso.',
-                ),
-              ],
-            ],
-            if (p.requireMedicalClearance) ...[
-              const SizedBox(height: 8),
-              const TrainingOriginNote(
-                key: Key('center-injury-clearance-note'),
-                color: ProfessorLinksStyle.blue,
-                icon: Icons.medical_services_outlined,
-                title: 'Alta médica para voltar',
-                text: 'Para voltar, o centro pede a alta médica '
-                    '($kCenterClearanceLeadDays dias antes do fim).',
-              ),
-            ],
-            const SizedBox(height: 12),
-            Text(
-              'Só a gestão do centro vê o atestado. Professores sabem apenas '
-              'que você está afastado.',
-              style: AppTypography.bodyS.copyWith(
-                fontSize: 11.5,
-                height: 1.45,
-                color: ProfessorLinksStyle.dim(colors),
-              ),
-            ),
-            const SizedBox(height: 16),
-            ProfessorLinksPrimaryButton(
-              key: const Key('center-injury-send'),
-              label: _file == null ? 'Anexe o atestado' : 'Enviar para o CT',
-              loading: _sending,
-              onPressed: ready ? () => _send(todayKey, days) : null,
-            ),
-          ],
-        ],
-      ),
+                ],
+              )),
     );
   }
 }
@@ -1302,65 +1319,68 @@ class _AthleteCenterCancelPageState
               context,
               _enrollmentLocation(widget.centerId, widget.enrollmentId),
             ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          if (l.loading)
-            _loading()
-          else if (center == null || e == null)
-            _missing()
-          else if (!_step2) ...[
-            Text(
-              'Por que você quer sair?',
-              style: ProfessorLinksStyle.display(18, color: colors.onSurface),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Sua resposta vai só para a gestão do centro.',
-              style: AppTypography.bodyS.copyWith(
-                fontSize: 12.5,
-                color: ProfessorLinksStyle.mute(colors),
-              ),
-            ),
-            const SizedBox(height: 14),
-            for (final (key, label) in kCenterCancelReasons) ...[
-              _RadioOption(
-                key: Key('center-cancel-reason-$key'),
-                title: label,
-                selected: _reason == key,
-                onTap: () => setState(() => _reason = key),
-              ),
-              const SizedBox(height: 8),
-            ],
-            const SizedBox(height: 6),
-            _Field(
-              key: const Key('center-cancel-comment'),
-              controller: _comment,
-              hint: 'Quer contar mais? (opcional)',
-              lines: 2,
-            ),
-            const SizedBox(height: 16),
-            ProfessorLinksPrimaryButton(
-              key: const Key('center-cancel-continue'),
-              label: 'Continuar',
-              onPressed: _reason == null
-                  ? null
-                  : () => setState(() {
-                        _step2 = true;
-                        final o = centerRetentionOffers(center.policies, e);
-                        _offer = o.discount != null
-                            ? 'discount'
-                            : o.plans.isNotEmpty
-                                ? o.plans.first.planId
-                                : o.pause
-                                    ? 'pause'
-                                    : null;
-                      }),
-            ),
-          ] else
-            ..._retention(context, center, e, todayKey),
-        ],
-      ),
+      body: NexaReadableInset(
+          builder: (_, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+                children: [
+                  if (l.loading)
+                    _loading()
+                  else if (center == null || e == null)
+                    _missing()
+                  else if (!_step2) ...[
+                    Text(
+                      'Por que você quer sair?',
+                      style: ProfessorLinksStyle.display(18,
+                          color: colors.onSurface),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Sua resposta vai só para a gestão do centro.',
+                      style: AppTypography.bodyS.copyWith(
+                        fontSize: 12.5,
+                        color: ProfessorLinksStyle.mute(colors),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    for (final (key, label) in kCenterCancelReasons) ...[
+                      _RadioOption(
+                        key: Key('center-cancel-reason-$key'),
+                        title: label,
+                        selected: _reason == key,
+                        onTap: () => setState(() => _reason = key),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    const SizedBox(height: 6),
+                    _Field(
+                      key: const Key('center-cancel-comment'),
+                      controller: _comment,
+                      hint: 'Quer contar mais? (opcional)',
+                      lines: 2,
+                    ),
+                    const SizedBox(height: 16),
+                    ProfessorLinksPrimaryButton(
+                      key: const Key('center-cancel-continue'),
+                      label: 'Continuar',
+                      onPressed: _reason == null
+                          ? null
+                          : () => setState(() {
+                                _step2 = true;
+                                final o =
+                                    centerRetentionOffers(center.policies, e);
+                                _offer = o.discount != null
+                                    ? 'discount'
+                                    : o.plans.isNotEmpty
+                                        ? o.plans.first.planId
+                                        : o.pause
+                                            ? 'pause'
+                                            : null;
+                              }),
+                    ),
+                  ] else
+                    ..._retention(context, center, e, todayKey),
+                ],
+              )),
     );
   }
 

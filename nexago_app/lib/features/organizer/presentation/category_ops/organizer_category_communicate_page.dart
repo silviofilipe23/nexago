@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../domain/tournament_ops/tournament_ops_providers.dart';
 import '../tournament_create/widgets/organizer_form_widgets.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 class OrganizerCategoryCommunicatePage extends ConsumerStatefulWidget {
   const OrganizerCategoryCommunicatePage({
@@ -97,8 +98,8 @@ class _OrganizerCategoryCommunicatePageState
         title: const Text('Comunicar'),
         backgroundColor: context.themeColors.canvas,
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
+      body: NexaReadableInset(builder: (context, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(20 + inset, 20, 20 + inset, 20),
         children: [
           const OrganizerSectionLabel('PARA QUEM'),
           DropdownButtonFormField<String>(
@@ -146,7 +147,7 @@ class _OrganizerCategoryCommunicatePageState
             ),
           ),
         ],
-      ),
+      )),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),

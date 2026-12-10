@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -59,20 +60,22 @@ class AthleteLessonPlanPage extends ConsumerWidget {
       return ProfessorLinksScaffold(
         title: 'Plano da aula',
         onBack: () => _back(context),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-          children: [
-            if (async.isLoading)
-              const ProfessorWalletLoading()
-            else
-              const ProfessorLinksCard(
-                key: Key('athlete-lesson-plan-missing'),
-                child: ProfessorMutedText(
-                  'Este plano não está mais disponível. O professor pode ter '
-                  'despublicado ou apagado.',
+        body: NexaReadableInset(
+          builder: (context, inset) => ListView(
+            padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+            children: [
+              if (async.isLoading)
+                const ProfessorWalletLoading()
+              else
+                const ProfessorLinksCard(
+                  key: Key('athlete-lesson-plan-missing'),
+                  child: ProfessorMutedText(
+                    'Este plano não está mais disponível. O professor pode ter '
+                    'despublicado ou apagado.',
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       );
     }
@@ -101,33 +104,37 @@ class AthleteLessonPlanPage extends ConsumerWidget {
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-              children: [
-                if (fb != null) ...[
-                  LessonFeedbackSection(view: v, feedback: fb),
-                  if (v.planVisible) ...[
-                    const SizedBox(height: 18),
-                    _CollapsiblePlan(view: v),
-                  ],
-                ] else if (v.planVisible)
-                  _PlanContent(view: v)
-                else
-                  const ProfessorLinksCard(
-                    key: Key('athlete-lesson-plan-hidden'),
-                    child: ProfessorMutedText(
-                      'O professor ainda não compartilhou o plano desta aula.',
+            child: NexaReadableInset(
+              builder: (context, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+                children: [
+                  if (fb != null) ...[
+                    LessonFeedbackSection(view: v, feedback: fb),
+                    if (v.planVisible) ...[
+                      const SizedBox(height: 18),
+                      _CollapsiblePlan(view: v),
+                    ],
+                  ] else if (v.planVisible)
+                    _PlanContent(view: v)
+                  else
+                    const ProfessorLinksCard(
+                      key: Key('athlete-lesson-plan-hidden'),
+                      child: ProfessorMutedText(
+                        'O professor ainda não compartilhou o plano desta aula.',
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
           if (fb != null && v.professorUid.isNotEmpty)
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                child: _ReplyButton(professorUid: v.professorUid),
+            NexaContentWidth(
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                  child: _ReplyButton(professorUid: v.professorUid),
+                ),
               ),
             ),
         ],
@@ -393,38 +400,40 @@ class AthleteLessonPlansPage extends ConsumerWidget {
       title: 'Planos das aulas',
       subtitle: 'PUBLICADOS PELOS SEUS PROFESSORES',
       onBack: () => popOrGo(context, AppRoutes.home),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          if (list == null && async.hasError)
-            ProfessorRetryCard(
-              message: 'Não foi possível carregar os planos.',
-              onRetry: () => ref.invalidate(athleteLessonPlanViewsProvider),
-            )
-          else if (list == null)
-            const ProfessorWalletLoading()
-          else if (list.isEmpty)
-            const ProfessorLinksCard(
-              key: Key('athlete-lesson-plans-empty'),
-              child: ProfessorMutedText(
-                'Quando um professor publicar o plano de uma aula sua, ele '
-                'aparece aqui.',
-              ),
-            )
-          else ...[
-            if (upcoming.isNotEmpty) ...[
-              const ProfessorLinksKicker('Próximas'),
-              const SizedBox(height: 8),
-              for (final v in upcoming) tile(v),
-              const SizedBox(height: 12),
-            ],
-            if (past.isNotEmpty) ...[
-              const ProfessorLinksKicker('Anteriores'),
-              const SizedBox(height: 8),
-              for (final v in past) tile(v),
+      body: NexaReadableInset(
+        builder: (context, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+          children: [
+            if (list == null && async.hasError)
+              ProfessorRetryCard(
+                message: 'Não foi possível carregar os planos.',
+                onRetry: () => ref.invalidate(athleteLessonPlanViewsProvider),
+              )
+            else if (list == null)
+              const ProfessorWalletLoading()
+            else if (list.isEmpty)
+              const ProfessorLinksCard(
+                key: Key('athlete-lesson-plans-empty'),
+                child: ProfessorMutedText(
+                  'Quando um professor publicar o plano de uma aula sua, ele '
+                  'aparece aqui.',
+                ),
+              )
+            else ...[
+              if (upcoming.isNotEmpty) ...[
+                const ProfessorLinksKicker('Próximas'),
+                const SizedBox(height: 8),
+                for (final v in upcoming) tile(v),
+                const SizedBox(height: 12),
+              ],
+              if (past.isNotEmpty) ...[
+                const ProfessorLinksKicker('Anteriores'),
+                const SizedBox(height: 8),
+                for (final v in past) tile(v),
+              ],
             ],
           ],
-        ],
+        ),
       ),
     );
   }

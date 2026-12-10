@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -64,29 +65,30 @@ class _AthleteTrainingReviewStartPageState
         child: CircularProgressIndicator(color: AppColors.brand),
       );
     } else if (pending.isEmpty) {
-      body = ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          ProfessorLinksCard(
-            key: const Key('review-start-empty'),
-            child: Text(
-              'Nenhum treino esperando avaliação. Treinos com presença '
-              'aparecem aqui por $kClassReviewWindowDays dias.',
-              style: AppTypography.bodyS.copyWith(
-                fontSize: 13,
-                height: 1.45,
-                color: ProfessorLinksStyle.mute(colors),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          ProfessorLinksGhostButton(
-            label: 'Minhas avaliações',
-            onPressed: () =>
-                context.pushNamed(AppRouteNames.athleteTrainingReviews),
-          ),
-        ],
-      );
+      body = NexaReadableInset(
+          builder: (_, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+                children: [
+                  ProfessorLinksCard(
+                    key: const Key('review-start-empty'),
+                    child: Text(
+                      'Nenhum treino esperando avaliação. Treinos com presença '
+                      'aparecem aqui por $kClassReviewWindowDays dias.',
+                      style: AppTypography.bodyS.copyWith(
+                        fontSize: 13,
+                        height: 1.45,
+                        color: ProfessorLinksStyle.mute(colors),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  ProfessorLinksGhostButton(
+                    label: 'Minhas avaliações',
+                    onPressed: () =>
+                        context.pushNamed(AppRouteNames.athleteTrainingReviews),
+                  ),
+                ],
+              ));
     } else {
       final first = pending.first;
       final t = first.training;
@@ -101,144 +103,148 @@ class _AthleteTrainingReviewStartPageState
         if (t.origin == TrainingOrigin.arena) t.arenaName,
         if (t.origin == TrainingOrigin.center) t.centerName,
       ].where((s) => s.trim().isNotEmpty).toList();
-      body = ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          const SizedBox(height: 10),
-          Center(
-            child: Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: colors.win.withValues(alpha: 0.12),
-                border: Border.all(color: colors.win.withValues(alpha: 0.4)),
-              ),
-              child: Icon(
-                Icons.check_rounded,
-                size: 30,
-                color: colors.readableTone(colors.win),
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            'Treino concluído',
-            textAlign: TextAlign.center,
-            style: ProfessorLinksStyle.display(25, color: colors.onSurface),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            sub,
-            textAlign: TextAlign.center,
-            style: AppTypography.bodyS.copyWith(
-              fontSize: 13,
-              color: ProfessorLinksStyle.mute(colors),
-            ),
-          ),
-          const SizedBox(height: 18),
-          Container(
-            key: const Key('review-start-card'),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: colors.surfaceCard,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(
-                color: AppColors.brand.withValues(alpha: 0.32),
-              ),
-              gradient: RadialGradient(
-                center: const Alignment(1, -1),
-                radius: 1.2,
-                colors: [
-                  AppColors.brand.withValues(alpha: 0.14),
-                  AppColors.brand.withValues(alpha: 0),
-                ],
-              ),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  t.origin == TrainingOrigin.private
-                      ? 'Como foi a particular?'
-                      : 'Como foi a aula?',
-                  style: ProfessorLinksStyle.display(
-                    16,
-                    weight: FontWeight.w700,
-                    color: colors.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ReviewStars(
-                  value: _stars,
-                  size: 38,
-                  gap: 10,
-                  keyPrefix: 'review-start-star',
-                  onChanged: (n) => setState(() => _stars = n),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  _stars > 0
-                      ? '${kReviewStarLabels[_stars]} · toque para detalhar'
-                      : 'Leva 20 segundos',
-                  style: AppTypography.bodyS.copyWith(
-                    fontSize: 12,
-                    color: _stars > 0
-                        ? colors.onSurface
-                        : ProfessorLinksStyle.dim(colors),
-                  ),
-                ),
-                if (_stars > 0) ...[
-                  const SizedBox(height: 12),
-                  ProfessorLinksPrimaryButton(
-                    key: const Key('review-start-continue'),
-                    label: 'Continuar',
-                    height: 44,
-                    onPressed: () =>
-                        openClassReview(context, first.key, stars: _stars),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          if (t.origin != TrainingOrigin.private && names.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                for (var i = 0; i < names.length; i++)
-                  Transform.translate(
-                    offset: Offset(-8.0 * i, 0),
-                    child: ArenaClassAvatar(
-                      initials: arenaClassInitials(names[i]),
-                      size: 28,
-                      color: i == 0
-                          ? ProfessorLinksStyle.blue
-                          : trainingOriginColor(t.origin),
+      body = NexaReadableInset(
+          builder: (_, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+                children: [
+                  const SizedBox(height: 10),
+                  Center(
+                    child: Container(
+                      width: 64,
+                      height: 64,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: colors.win.withValues(alpha: 0.12),
+                        border: Border.all(
+                            color: colors.win.withValues(alpha: 0.4)),
+                      ),
+                      child: Icon(
+                        Icons.check_rounded,
+                        size: 30,
+                        color: colors.readableTone(colors.win),
+                      ),
                     ),
                   ),
-                const SizedBox(width: 4),
-                Expanded(
-                  child: Text(
-                    'Na próxima tela você avalia a aula, o professor e '
-                    '${_whoLabel(t.origin)} separadamente.',
+                  const SizedBox(height: 14),
+                  Text(
+                    'Treino concluído',
+                    textAlign: TextAlign.center,
+                    style: ProfessorLinksStyle.display(25,
+                        color: colors.onSurface),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    sub,
+                    textAlign: TextAlign.center,
                     style: AppTypography.bodyS.copyWith(
-                      fontSize: 11.5,
-                      height: 1.4,
-                      color: ProfessorLinksStyle.dim(colors),
+                      fontSize: 13,
+                      color: ProfessorLinksStyle.mute(colors),
                     ),
                   ),
-                ),
-              ],
-            ),
-          ],
-          if (others.isNotEmpty) ...[
-            const TrainingSectionTitle('Também esperando avaliação'),
-            for (final p in others) ...[
-              _PendingRow(pending: p, now: now),
-              const SizedBox(height: 10),
-            ],
-          ],
-        ],
-      );
+                  const SizedBox(height: 18),
+                  Container(
+                    key: const Key('review-start-card'),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceCard,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(
+                        color: AppColors.brand.withValues(alpha: 0.32),
+                      ),
+                      gradient: RadialGradient(
+                        center: const Alignment(1, -1),
+                        radius: 1.2,
+                        colors: [
+                          AppColors.brand.withValues(alpha: 0.14),
+                          AppColors.brand.withValues(alpha: 0),
+                        ],
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          t.origin == TrainingOrigin.private
+                              ? 'Como foi a particular?'
+                              : 'Como foi a aula?',
+                          style: ProfessorLinksStyle.display(
+                            16,
+                            weight: FontWeight.w700,
+                            color: colors.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        ReviewStars(
+                          value: _stars,
+                          size: 38,
+                          gap: 10,
+                          keyPrefix: 'review-start-star',
+                          onChanged: (n) => setState(() => _stars = n),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          _stars > 0
+                              ? '${kReviewStarLabels[_stars]} · toque para detalhar'
+                              : 'Leva 20 segundos',
+                          style: AppTypography.bodyS.copyWith(
+                            fontSize: 12,
+                            color: _stars > 0
+                                ? colors.onSurface
+                                : ProfessorLinksStyle.dim(colors),
+                          ),
+                        ),
+                        if (_stars > 0) ...[
+                          const SizedBox(height: 12),
+                          ProfessorLinksPrimaryButton(
+                            key: const Key('review-start-continue'),
+                            label: 'Continuar',
+                            height: 44,
+                            onPressed: () => openClassReview(context, first.key,
+                                stars: _stars),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (t.origin != TrainingOrigin.private &&
+                      names.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        for (var i = 0; i < names.length; i++)
+                          Transform.translate(
+                            offset: Offset(-8.0 * i, 0),
+                            child: ArenaClassAvatar(
+                              initials: arenaClassInitials(names[i]),
+                              size: 28,
+                              color: i == 0
+                                  ? ProfessorLinksStyle.blue
+                                  : trainingOriginColor(t.origin),
+                            ),
+                          ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            'Na próxima tela você avalia a aula, o professor e '
+                            '${_whoLabel(t.origin)} separadamente.',
+                            style: AppTypography.bodyS.copyWith(
+                              fontSize: 11.5,
+                              height: 1.4,
+                              color: ProfessorLinksStyle.dim(colors),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (others.isNotEmpty) ...[
+                    const TrainingSectionTitle('Também esperando avaliação'),
+                    for (final p in others) ...[
+                      _PendingRow(pending: p, now: now),
+                      const SizedBox(height: 10),
+                    ],
+                  ],
+                ],
+              ));
     }
 
     return ProfessorLinksScaffold(
@@ -474,23 +480,24 @@ class _AthleteTrainingReviewPageState
       return ProfessorLinksScaffold(
         title: title,
         onBack: () => popOrGo(context, AppRoutes.athleteTrainings),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-          children: [
-            ProfessorLinksCard(
-              key: const Key('review-not-found'),
-              child: Text(
-                'Não encontramos este treino. Avaliações ficam abertas por '
-                '$kClassReviewWindowDays dias depois da aula.',
-                style: AppTypography.bodyS.copyWith(
-                  fontSize: 13,
-                  height: 1.45,
-                  color: ProfessorLinksStyle.mute(colors),
-                ),
-              ),
-            ),
-          ],
-        ),
+        body: NexaReadableInset(
+            builder: (_, inset) => ListView(
+                  padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+                  children: [
+                    ProfessorLinksCard(
+                      key: const Key('review-not-found'),
+                      child: Text(
+                        'Não encontramos este treino. Avaliações ficam abertas por '
+                        '$kClassReviewWindowDays dias depois da aula.',
+                        style: AppTypography.bodyS.copyWith(
+                          fontSize: 13,
+                          height: 1.45,
+                          color: ProfessorLinksStyle.mute(colors),
+                        ),
+                      ),
+                    ),
+                  ],
+                )),
       );
     }
     final training = t;
@@ -523,106 +530,111 @@ class _AthleteTrainingReviewPageState
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              key: const Key('review-form'),
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              children: [
-                ReviewSessionCard(training: training),
-                if (readOnly) ...[
-                  const SizedBox(height: 12),
-                  const ProfessorLinksNote(
-                    'O prazo para editar esta avaliação acabou.',
-                    tone: ProfessorLinksNoteTone.yellow,
-                  ),
-                ],
-                TrainingSectionTitle(
-                  targets.length == 1
-                      ? 'Avalie o professor'
-                      : 'Avalie cada parte · $done/${targets.length}',
-                ),
-                for (final target in targets) ...[
-                  IgnorePointer(
-                    ignoring: readOnly,
-                    child: ReviewPartBlock(
-                      target: target,
-                      score: scores[target.part]!,
-                      onChanged: (s) =>
-                          setState(() => _scores![target.part] = s),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                ],
-                if (low && training.origin != TrainingOrigin.private) ...[
-                  ReviewSwitchRow(
-                    key: const Key('review-contact'),
-                    danger: true,
-                    title: 'Pedir retorno d$who',
-                    subtitle: 'A gestão recebe sua avaliação como chamado e '
-                        'responde aqui no app.',
-                    value: _wantsContact,
-                    onChanged: readOnly
-                        ? (_) {}
-                        : (v) => setState(() => _wantsContact = v),
-                  ),
-                  const SizedBox(height: 10),
-                ],
-                const TrainingSectionTitle('Comentário'),
-                TextField(
-                  key: const Key('review-comment'),
-                  controller: _comment,
-                  enabled: !readOnly,
-                  minLines: 3,
-                  maxLines: 6,
-                  maxLength: kClassReviewCommentMax,
-                  style: AppTypography.bodyS.copyWith(
-                    fontSize: 13,
-                    height: 1.45,
-                    color: colors.onSurface,
-                  ),
-                  decoration: InputDecoration(
-                    hintText:
-                        'Conte o que funcionou ou o que faltou (opcional)',
-                    hintStyle: AppTypography.bodyS.copyWith(
-                      fontSize: 13,
-                      color: ProfessorLinksStyle.dim(colors),
-                    ),
-                    filled: true,
-                    fillColor: colors.surfaceRaised,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(
-                        color: ProfessorLinksStyle.line2(colors),
-                      ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(
-                        color: ProfessorLinksStyle.line2(colors),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                ReviewSwitchRow(
-                  key: const Key('review-show-name'),
-                  title: 'Mostrar meu nome',
-                  subtitle: _showName
-                      ? 'O professor${training.origin == TrainingOrigin.private ? '' : ' e $who'} '
-                          'veem quem avaliou.'
-                      : 'Sua avaliação entra na média sem seu nome.',
-                  value: _showName,
-                  onChanged:
-                      readOnly ? (_) {} : (v) => setState(() => _showName = v),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 10),
-                  ProfessorLinksNote(
-                    _error!,
-                    tone: ProfessorLinksNoteTone.red,
-                  ),
-                ],
-              ],
-            ),
+            child: NexaReadableInset(
+                builder: (_, inset) => ListView(
+                      key: const Key('review-form'),
+                      padding:
+                          EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+                      children: [
+                        ReviewSessionCard(training: training),
+                        if (readOnly) ...[
+                          const SizedBox(height: 12),
+                          const ProfessorLinksNote(
+                            'O prazo para editar esta avaliação acabou.',
+                            tone: ProfessorLinksNoteTone.yellow,
+                          ),
+                        ],
+                        TrainingSectionTitle(
+                          targets.length == 1
+                              ? 'Avalie o professor'
+                              : 'Avalie cada parte · $done/${targets.length}',
+                        ),
+                        for (final target in targets) ...[
+                          IgnorePointer(
+                            ignoring: readOnly,
+                            child: ReviewPartBlock(
+                              target: target,
+                              score: scores[target.part]!,
+                              onChanged: (s) =>
+                                  setState(() => _scores![target.part] = s),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                        if (low &&
+                            training.origin != TrainingOrigin.private) ...[
+                          ReviewSwitchRow(
+                            key: const Key('review-contact'),
+                            danger: true,
+                            title: 'Pedir retorno d$who',
+                            subtitle:
+                                'A gestão recebe sua avaliação como chamado e '
+                                'responde aqui no app.',
+                            value: _wantsContact,
+                            onChanged: readOnly
+                                ? (_) {}
+                                : (v) => setState(() => _wantsContact = v),
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                        const TrainingSectionTitle('Comentário'),
+                        TextField(
+                          key: const Key('review-comment'),
+                          controller: _comment,
+                          enabled: !readOnly,
+                          minLines: 3,
+                          maxLines: 6,
+                          maxLength: kClassReviewCommentMax,
+                          style: AppTypography.bodyS.copyWith(
+                            fontSize: 13,
+                            height: 1.45,
+                            color: colors.onSurface,
+                          ),
+                          decoration: InputDecoration(
+                            hintText:
+                                'Conte o que funcionou ou o que faltou (opcional)',
+                            hintStyle: AppTypography.bodyS.copyWith(
+                              fontSize: 13,
+                              color: ProfessorLinksStyle.dim(colors),
+                            ),
+                            filled: true,
+                            fillColor: colors.surfaceRaised,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(
+                                color: ProfessorLinksStyle.line2(colors),
+                              ),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(
+                                color: ProfessorLinksStyle.line2(colors),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        ReviewSwitchRow(
+                          key: const Key('review-show-name'),
+                          title: 'Mostrar meu nome',
+                          subtitle: _showName
+                              ? 'O professor${training.origin == TrainingOrigin.private ? '' : ' e $who'} '
+                                  'veem quem avaliou.'
+                              : 'Sua avaliação entra na média sem seu nome.',
+                          value: _showName,
+                          onChanged: readOnly
+                              ? (_) {}
+                              : (v) => setState(() => _showName = v),
+                        ),
+                        if (_error != null) ...[
+                          const SizedBox(height: 10),
+                          ProfessorLinksNote(
+                            _error!,
+                            tone: ProfessorLinksNoteTone.red,
+                          ),
+                        ],
+                      ],
+                    )),
           ),
           if (!readOnly)
             SafeArea(
@@ -708,159 +720,161 @@ class _SentView extends ConsumerWidget {
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              key: const Key('review-sent'),
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              children: [
-                const SizedBox(height: 8),
-                Center(
-                  child: Container(
-                    width: 64,
-                    height: 64,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: colors.win.withValues(alpha: 0.12),
-                      border:
-                          Border.all(color: colors.win.withValues(alpha: 0.4)),
-                    ),
-                    child: Icon(
-                      Icons.check_rounded,
-                      size: 30,
-                      color: colors.readableTone(colors.win),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  'Avaliação enviada',
-                  textAlign: TextAlign.center,
-                  style:
-                      ProfessorLinksStyle.display(24, color: colors.onSurface),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  ticketOpened && placeName != null
-                      ? '$placeName recebeu seu pedido de retorno e responde '
-                          'aqui no app.'
-                      : 'Obrigado! Sua avaliação ajuda '
-                          '${_whoLabel(t.origin)} a melhorar.',
-                  textAlign: TextAlign.center,
-                  style: AppTypography.bodyS.copyWith(
-                    fontSize: 13,
-                    height: 1.45,
-                    color: ProfessorLinksStyle.mute(colors),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                ProfessorLinksCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '${reviewDayLabel(t.dateKey, '')} · ${t.title}'
-                                  .toUpperCase(),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: ProfessorLinksStyle.mono(
-                                9.5,
-                                color: ProfessorLinksStyle.dim(colors),
-                              ),
+            child: NexaReadableInset(
+                builder: (_, inset) => ListView(
+                      key: const Key('review-sent'),
+                      padding:
+                          EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+                      children: [
+                        const SizedBox(height: 8),
+                        Center(
+                          child: Container(
+                            width: 64,
+                            height: 64,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: colors.win.withValues(alpha: 0.12),
+                              border: Border.all(
+                                  color: colors.win.withValues(alpha: 0.4)),
+                            ),
+                            child: Icon(
+                              Icons.check_rounded,
+                              size: 30,
+                              color: colors.readableTone(colors.win),
                             ),
                           ),
-                          TrainingOriginTag(t.origin),
-                        ],
-                      ),
-                      for (final target in targets) ...[
-                        const SizedBox(height: 11),
-                        Divider(
-                          height: 1,
-                          color: ProfessorLinksStyle.line(colors),
                         ),
-                        const SizedBox(height: 11),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                target.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTypography.bodyS.copyWith(
-                                  fontSize: 13,
-                                  color: colors.onSurface,
-                                ),
-                              ),
-                            ),
-                            ReviewStars(
-                              value: scores[target.part]?.stars ?? 0,
-                              size: 15,
-                              gap: 3,
-                            ),
-                          ],
+                        const SizedBox(height: 14),
+                        Text(
+                          'Avaliação enviada',
+                          textAlign: TextAlign.center,
+                          style: ProfessorLinksStyle.display(24,
+                              color: colors.onSurface),
                         ),
-                      ],
-                    ],
-                  ),
-                ),
-                const TrainingSectionTitle('Quem vê'),
-                for (final (name, desc, color) in viewers) ...[
-                  Row(
-                    children: [
-                      if (color != null)
-                        ArenaClassAvatar(
-                          initials: arenaClassInitials(name),
-                          size: 34,
-                          color: color,
-                        )
-                      else
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: colors.surfaceRaised,
-                            border: Border.all(
-                              color: ProfessorLinksStyle.line2(colors),
-                            ),
-                          ),
-                          child: Icon(
-                            Icons.visibility_outlined,
-                            size: 16,
+                        const SizedBox(height: 6),
+                        Text(
+                          ticketOpened && placeName != null
+                              ? '$placeName recebeu seu pedido de retorno e responde '
+                                  'aqui no app.'
+                              : 'Obrigado! Sua avaliação ajuda '
+                                  '${_whoLabel(t.origin)} a melhorar.',
+                          textAlign: TextAlign.center,
+                          style: AppTypography.bodyS.copyWith(
+                            fontSize: 13,
+                            height: 1.45,
                             color: ProfessorLinksStyle.mute(colors),
                           ),
                         ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              name,
-                              style: ProfessorLinksStyle.display(
-                                13,
-                                weight: FontWeight.w600,
-                                color: colors.onSurface,
+                        const SizedBox(height: 16),
+                        ProfessorLinksCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      '${reviewDayLabel(t.dateKey, '')} · ${t.title}'
+                                          .toUpperCase(),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: ProfessorLinksStyle.mono(
+                                        9.5,
+                                        color: ProfessorLinksStyle.dim(colors),
+                                      ),
+                                    ),
+                                  ),
+                                  TrainingOriginTag(t.origin),
+                                ],
                               ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              desc,
-                              style: AppTypography.bodyS.copyWith(
-                                fontSize: 11.5,
-                                color: ProfessorLinksStyle.dim(colors),
-                              ),
-                            ),
-                          ],
+                              for (final target in targets) ...[
+                                const SizedBox(height: 11),
+                                Divider(
+                                  height: 1,
+                                  color: ProfessorLinksStyle.line(colors),
+                                ),
+                                const SizedBox(height: 11),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        target.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTypography.bodyS.copyWith(
+                                          fontSize: 13,
+                                          color: colors.onSurface,
+                                        ),
+                                      ),
+                                    ),
+                                    ReviewStars(
+                                      value: scores[target.part]?.stars ?? 0,
+                                      size: 15,
+                                      gap: 3,
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                ],
-              ],
-            ),
+                        const TrainingSectionTitle('Quem vê'),
+                        for (final (name, desc, color) in viewers) ...[
+                          Row(
+                            children: [
+                              if (color != null)
+                                ArenaClassAvatar(
+                                  initials: arenaClassInitials(name),
+                                  size: 34,
+                                  color: color,
+                                )
+                              else
+                                Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: colors.surfaceRaised,
+                                    border: Border.all(
+                                      color: ProfessorLinksStyle.line2(colors),
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    Icons.visibility_outlined,
+                                    size: 16,
+                                    color: ProfessorLinksStyle.mute(colors),
+                                  ),
+                                ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      name,
+                                      style: ProfessorLinksStyle.display(
+                                        13,
+                                        weight: FontWeight.w600,
+                                        color: colors.onSurface,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      desc,
+                                      style: AppTypography.bodyS.copyWith(
+                                        fontSize: 11.5,
+                                        color: ProfessorLinksStyle.dim(colors),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                      ],
+                    )),
           ),
           SafeArea(
             top: false,
@@ -957,44 +971,46 @@ class _AthleteTrainingReviewsPageState
               ? const Center(
                   child: CircularProgressIndicator(color: AppColors.brand),
                 )
-              : ListView(
-                  key: const Key('reviews-list'),
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-                  children: [
-                    if (origins.length > 1) ...[
-                      TrainingOriginFilter(
-                        origins: origins,
-                        selected: _origin,
-                        onChanged: (o) => setState(() => _origin = o),
-                      ),
-                      const SizedBox(height: 4),
-                    ],
-                    if (pending.isNotEmpty) ...[
-                      const TrainingSectionTitle('Para avaliar'),
-                      for (final p in pending) ...[
-                        _PendingRow(pending: p, now: now),
-                        const SizedBox(height: 10),
-                      ],
-                    ],
-                    const TrainingSectionTitle('Enviadas'),
-                    if (sent.isEmpty)
-                      ProfessorLinksCard(
-                        key: const Key('reviews-empty'),
-                        child: Text(
-                          'Você ainda não avaliou nenhum treino.',
-                          style: AppTypography.bodyS.copyWith(
-                            fontSize: 13,
-                            color: ProfessorLinksStyle.mute(colors),
-                          ),
-                        ),
-                      )
-                    else
-                      for (final r in sent) ...[
-                        _SentReviewCard(review: r, now: now),
-                        const SizedBox(height: 10),
-                      ],
-                  ],
-                ),
+              : NexaReadableInset(
+                  builder: (_, inset) => ListView(
+                        key: const Key('reviews-list'),
+                        padding:
+                            EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+                        children: [
+                          if (origins.length > 1) ...[
+                            TrainingOriginFilter(
+                              origins: origins,
+                              selected: _origin,
+                              onChanged: (o) => setState(() => _origin = o),
+                            ),
+                            const SizedBox(height: 4),
+                          ],
+                          if (pending.isNotEmpty) ...[
+                            const TrainingSectionTitle('Para avaliar'),
+                            for (final p in pending) ...[
+                              _PendingRow(pending: p, now: now),
+                              const SizedBox(height: 10),
+                            ],
+                          ],
+                          const TrainingSectionTitle('Enviadas'),
+                          if (sent.isEmpty)
+                            ProfessorLinksCard(
+                              key: const Key('reviews-empty'),
+                              child: Text(
+                                'Você ainda não avaliou nenhum treino.',
+                                style: AppTypography.bodyS.copyWith(
+                                  fontSize: 13,
+                                  color: ProfessorLinksStyle.mute(colors),
+                                ),
+                              ),
+                            )
+                          else
+                            for (final r in sent) ...[
+                              _SentReviewCard(review: r, now: now),
+                              const SizedBox(height: 10),
+                            ],
+                        ],
+                      )),
     );
   }
 }

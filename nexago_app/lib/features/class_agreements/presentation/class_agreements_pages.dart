@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/errors/friendly_error_message.dart';
 import '../../../core/layout/nexa_app_bar.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -85,9 +86,9 @@ class _ClassAgreementsPageState extends ConsumerState<ClassAgreementsPage> {
           return RefreshIndicator(
             color: AppColors.brand,
             onRefresh: () => ref.refresh(myClassAgreementsProvider.future),
-            child: ListView(
+            child: NexaReadableInset(builder: (context, inset) => ListView(
               key: const Key('class-agreements-list'),
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+              padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 32),
               children: [
                 Row(
                   children: [
@@ -134,7 +135,7 @@ class _ClassAgreementsPageState extends ConsumerState<ClassAgreementsPage> {
                   const SizedBox(height: 8),
                 ],
               ],
-            ),
+            )),
           );
         },
       ),
@@ -451,10 +452,10 @@ class _ClassAgreementPageState extends ConsumerState<ClassAgreementPage> {
               });
               return false;
             },
-            child: ListView(
+            child: NexaReadableInset(builder: (context, inset) => ListView(
               key: const Key('class-agreement-scroll'),
               controller: _scroll,
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
+              padding: EdgeInsets.fromLTRB(20 + inset, 10, 20 + inset, 32),
               children: [
                 Row(
                   children: [
@@ -499,7 +500,7 @@ class _ClassAgreementPageState extends ConsumerState<ClassAgreementPage> {
                   ),
                 ],
               ],
-            ),
+            )),
           ),
         ),
       ],
@@ -558,9 +559,9 @@ class _SignedNow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.themeColors;
     final a = agreement;
-    return ListView(
+    return NexaReadableInset(builder: (context, inset) => ListView(
       key: const Key('class-agreement-signed-now'),
-      padding: const EdgeInsets.fromLTRB(20, 32, 20, 32),
+      padding: EdgeInsets.fromLTRB(20 + inset, 32, 20 + inset, 32),
       children: [
         Center(
           child: Container(
@@ -604,7 +605,7 @@ class _SignedNow extends StatelessWidget {
           child: const Text('Voltar'),
         ),
       ],
-    );
+    ));
   }
 }
 

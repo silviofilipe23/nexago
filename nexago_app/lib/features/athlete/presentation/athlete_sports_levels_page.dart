@@ -15,6 +15,7 @@ import 'widgets/athlete_level_zone_card.dart';
 import 'widgets/athlete_sports_levels/athlete_sport_add_chip.dart';
 import 'widgets/athlete_sports_levels/athlete_sport_level_card.dart';
 import 'widgets/athlete_sports_levels/athlete_sports_invite_banner.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Esportes e níveis do atleta (protótipo 12).
 class AthleteSportsLevelsPage extends ConsumerWidget {
@@ -446,8 +447,8 @@ class _ReadyBody extends StatelessWidget {
     final theme = Theme.of(context);
     final canEdit = ui.canEdit;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+    return NexaReadableInset(builder: (_, inset) => ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32).add(EdgeInsets.symmetric(horizontal: inset)),
       children: [
         if (ui.isSaving)
           Padding(
@@ -571,7 +572,7 @@ class _ReadyBody extends StatelessWidget {
         SizedBox(height: 24),
         const AthleteSportsInviteBanner(),
       ],
-    );
+    ));
   }
 }
 

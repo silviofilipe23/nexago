@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nexago_app/core/theme/app_typography.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../../core/formatting/app_currency_format.dart';
@@ -151,44 +152,45 @@ class _CourtsBody extends ConsumerWidget {
         Expanded(
           child: courts.isEmpty
               ? _EmptyCourts(onAdd: onAddCourt)
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(
-                    ArenaDashboardTokens.horizontalPadding,
-                    16,
-                    ArenaDashboardTokens.horizontalPadding,
-                    28,
-                  ),
-                  children: [
-                    _CourtsSummaryHeader(
-                      total: courts.length,
-                      active: activeCount,
-                      maintenance: maintenanceCount,
-                    ),
-                    SizedBox(height: 16),
-                    for (var i = 0; i < courts.length; i++) ...[
-                      if (i > 0) SizedBox(height: 10),
-                      staggeredFadeSlide(
-                        index: i,
-                        child: _CourtCard(
-                          court: courts[i],
-                          monthlyBookings: monthly[courts[i].id] ?? 0,
-                          onEdit: () => _openCourtSheet(
-                            context,
-                            arenaId: arenaId,
-                            existing: courts[i],
-                          ),
-                          onDelete: () => _confirmDelete(
-                            context,
-                            ref,
-                            arenaId: arenaId,
+              : NexaReadableInset(
+                  builder: (_, inset) => ListView(
+                    padding: EdgeInsets.fromLTRB(
+                        ArenaDashboardTokens.horizontalPadding + inset,
+                        16,
+                        ArenaDashboardTokens.horizontalPadding + inset,
+                        28),
+                    children: [
+                      _CourtsSummaryHeader(
+                        total: courts.length,
+                        active: activeCount,
+                        maintenance: maintenanceCount,
+                      ),
+                      SizedBox(height: 16),
+                      for (var i = 0; i < courts.length; i++) ...[
+                        if (i > 0) SizedBox(height: 10),
+                        staggeredFadeSlide(
+                          index: i,
+                          child: _CourtCard(
                             court: courts[i],
+                            monthlyBookings: monthly[courts[i].id] ?? 0,
+                            onEdit: () => _openCourtSheet(
+                              context,
+                              arenaId: arenaId,
+                              existing: courts[i],
+                            ),
+                            onDelete: () => _confirmDelete(
+                              context,
+                              ref,
+                              arenaId: arenaId,
+                              court: courts[i],
+                            ),
                           ),
                         ),
-                      ),
+                      ],
+                      SizedBox(height: 14),
+                      _AddCourtButton(onTap: onAddCourt),
                     ],
-                    SizedBox(height: 14),
-                    _AddCourtButton(onTap: onAddCourt),
-                  ],
+                  ),
                 ),
         ),
       ],

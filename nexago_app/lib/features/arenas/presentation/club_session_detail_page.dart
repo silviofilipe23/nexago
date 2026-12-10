@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/auth/auth_providers.dart';
 import '../../../core/formatting/app_currency_format.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -86,52 +87,54 @@ class _ClubSessionDetailPageState extends ConsumerState<ClubSessionDetailPage> {
           onBack: () => context.pop(),
         ),
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            children: [
-              FadeSlideIn(child: _SessionHeroCard(session: session)),
-              if (session.isCanceled) ...[
-                const SizedBox(height: 16),
-                const _CanceledBanner(),
-              ],
-              if (session.description != null) ...[
-                const SizedBox(height: 16),
-                Text(
-                  session.description!,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: context.themeColors.onSurfaceMuted,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 28),
-              Text(
-                'QUEM VAI (${confirmed.length}/${session.capacity})',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: context.themeColors.onSurfaceMuted,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.6,
-                ),
-              ),
-              const SizedBox(height: 12),
-              if (confirmed.isEmpty)
-                Text(
-                  'Ninguém confirmado ainda. Seja o primeiro a entrar!',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: context.themeColors.onSurfaceMuted,
-                  ),
-                )
-              else
-                for (final p in confirmed)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: _ParticipantTile(
-                      participant: p,
-                      isMe: uid != null && p.athleteId == uid,
-                    ),
-                  ),
-            ],
-          ),
+          child: NexaReadableInset(
+              builder: (_, inset) => ListView(
+                    padding:
+                        EdgeInsets.fromLTRB(20 + inset, 12, 20 + inset, 24),
+                    children: [
+                      FadeSlideIn(child: _SessionHeroCard(session: session)),
+                      if (session.isCanceled) ...[
+                        const SizedBox(height: 16),
+                        const _CanceledBanner(),
+                      ],
+                      if (session.description != null) ...[
+                        const SizedBox(height: 16),
+                        Text(
+                          session.description!,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: context.themeColors.onSurfaceMuted,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 28),
+                      Text(
+                        'QUEM VAI (${confirmed.length}/${session.capacity})',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: context.themeColors.onSurfaceMuted,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      if (confirmed.isEmpty)
+                        Text(
+                          'Ninguém confirmado ainda. Seja o primeiro a entrar!',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: context.themeColors.onSurfaceMuted,
+                          ),
+                        )
+                      else
+                        for (final p in confirmed)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: _ParticipantTile(
+                              participant: p,
+                              isMe: uid != null && p.athleteId == uid,
+                            ),
+                          ),
+                    ],
+                  )),
         ),
         _BottomCta(
           session: session,

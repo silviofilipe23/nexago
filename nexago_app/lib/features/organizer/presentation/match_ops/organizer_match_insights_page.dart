@@ -6,6 +6,7 @@ import 'package:nexago_app/core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 
 import '../../domain/match_ops/match_ops_providers.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 /// J3 — Insights de atraso.
 class OrganizerMatchInsightsPage extends ConsumerWidget {
@@ -46,63 +47,65 @@ class OrganizerMatchInsightsPage extends ConsumerWidget {
           ),
         ),
       ),
-      body: ListView(
-        clipBehavior: Clip.hardEdge,
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-        children: [
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: _InsightTile(
-                    label: 'Atraso médio',
-                    value: '${insights.averageDelayMin.toStringAsFixed(0)} min',
+      body: NexaReadableInset(
+          builder: (context, inset) => ListView(
+                clipBehavior: Clip.hardEdge,
+                padding: EdgeInsets.fromLTRB(20 + inset, 16, 20 + inset, 24),
+                children: [
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: _InsightTile(
+                            label: 'Atraso médio',
+                            value:
+                                '${insights.averageDelayMin.toStringAsFixed(0)} min',
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _InsightTile(
+                            label: 'Atrasadas',
+                            value: '${insights.delayedMatches}',
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _InsightTile(
+                            label: 'No horário',
+                            value: '${insights.onTimeMatches}',
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _InsightTile(
-                    label: 'Atrasadas',
-                    value: '${insights.delayedMatches}',
+                  if (insights.suggestion.isNotEmpty) ...[
+                    const SizedBox(height: 20),
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Text(insights.suggestion),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  Text(
+                    'Ritmo por quadra',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: context.themeColors.onSurface,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _InsightTile(
-                    label: 'No horário',
-                    value: '${insights.onTimeMatches}',
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (insights.suggestion.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(insights.suggestion),
-              ),
-            ),
-          ],
-          const SizedBox(height: 20),
-          Text(
-            'Ritmo por quadra',
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: context.themeColors.onSurface,
-            ),
-          ),
-          const SizedBox(height: 4),
-          for (final e in insights.courtPace.entries)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(e.key),
-              trailing: Text('${e.value.toStringAsFixed(0)} min'),
-            ),
-        ],
-      ),
+                  const SizedBox(height: 4),
+                  for (final e in insights.courtPace.entries)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(e.key),
+                      trailing: Text('${e.value.toStringAsFixed(0)} min'),
+                    ),
+                ],
+              )),
     );
   }
 }

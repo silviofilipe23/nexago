@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -78,17 +79,19 @@ class _ProfessorNoticeReportPageState
       return ProfessorLinksScaffold(
         title: 'Comunicado',
         onBack: _back,
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-          children: [
-            if (!async.hasValue && !async.hasError)
-              const ProfessorWalletLoading()
-            else
-              const ProfessorLinksCard(
-                key: Key('professor-notice-report-missing'),
-                child: ProfessorMutedText('Comunicado não encontrado.'),
-              ),
-          ],
+        body: NexaReadableInset(
+          builder: (context, inset) => ListView(
+            padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+            children: [
+              if (!async.hasValue && !async.hasError)
+                const ProfessorWalletLoading()
+              else
+                const ProfessorLinksCard(
+                  key: Key('professor-notice-report-missing'),
+                  child: ProfessorMutedText('Comunicado não encontrado.'),
+                ),
+            ],
+          ),
         ),
       );
     }
@@ -165,111 +168,117 @@ class _ProfessorNoticeReportPageState
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              children: [
-                Row(
-                  children: [
-                    ProfessorNoticeKindTag(n.kind),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        n.body,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.bodyS.copyWith(
-                          color: ProfessorLinksStyle.mute(colors),
+            child: NexaReadableInset(
+              builder: (context, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+                children: [
+                  Row(
+                    children: [
+                      ProfessorNoticeKindTag(n.kind),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          n.body,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.bodyS.copyWith(
+                            color: ProfessorLinksStyle.mute(colors),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    stat('${n.readCount}/$total', 'leram', colors.onSurface,
-                        const Key('professor-notice-report-read')),
-                    if (n.isPoll)
-                      for (var i = 0;
-                          i < n.pollOptions.length && i < 3;
-                          i++) ...[
-                        const SizedBox(width: 8),
-                        stat(
-                          '${n.answersFor(i)}',
-                          n.pollOptions[i].toLowerCase(),
-                          professorPollColor(i),
-                          Key('professor-notice-report-option-$i'),
-                        ),
-                      ],
-                  ],
-                ),
-                const SizedBox(height: 12),
-                ProfessorStackedBar(
-                  total: total,
-                  parts: n.isPoll
-                      ? [
-                          for (var i = 0; i < n.pollOptions.length; i++)
-                            (n.answersFor(i), professorPollColor(i)),
-                        ]
-                      : [(n.readCount, AppColors.win)],
-                ),
-                const SizedBox(height: 14),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (final (f, label) in filters) ...[
-                        ArenaClassChip(
-                          key: Key('professor-notice-filter-$label'),
-                          label: label,
-                          selected: _filter == f,
-                          onTap: () => setState(() => _filter = f),
-                        ),
-                        const SizedBox(width: 6),
-                      ],
                     ],
                   ),
-                ),
-                const SizedBox(height: 8),
-                if (visible == null)
-                  const ProfessorWalletLoading()
-                else if (visible.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 16),
-                    child: ProfessorMutedText('Ninguém aqui.'),
-                  )
-                else
-                  for (final r in visible)
-                    _RecipientRow(
-                      key: Key('professor-notice-row-${r.athleteId}'),
-                      name: names[r.athleteId]?.name ?? 'Aluno',
-                      photoUrl: names[r.athleteId]?.photoUrl,
-                      row: r,
-                      isPoll: n.isPoll,
-                      color: r.reply == ProfessorNoticeReply.readOnly &&
-                              !n.isPoll
-                          ? AppColors.win
-                          : r.answer == null
-                              ? ProfessorLinksStyle.dim(colors)
-                              : professorPollColor(
-                                  n.pollOptions.indexOf(r.answer!).clamp(0, 4),
-                                ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      stat('${n.readCount}/$total', 'leram', colors.onSurface,
+                          const Key('professor-notice-report-read')),
+                      if (n.isPoll)
+                        for (var i = 0;
+                            i < n.pollOptions.length && i < 3;
+                            i++) ...[
+                          const SizedBox(width: 8),
+                          stat(
+                            '${n.answersFor(i)}',
+                            n.pollOptions[i].toLowerCase(),
+                            professorPollColor(i),
+                            Key('professor-notice-report-option-$i'),
+                          ),
+                        ],
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  ProfessorStackedBar(
+                    total: total,
+                    parts: n.isPoll
+                        ? [
+                            for (var i = 0; i < n.pollOptions.length; i++)
+                              (n.answersFor(i), professorPollColor(i)),
+                          ]
+                        : [(n.readCount, AppColors.win)],
+                  ),
+                  const SizedBox(height: 14),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final (f, label) in filters) ...[
+                          ArenaClassChip(
+                            key: Key('professor-notice-filter-$label'),
+                            label: label,
+                            selected: _filter == f,
+                            onTap: () => setState(() => _filter = f),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                      ],
                     ),
-              ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (visible == null)
+                    const ProfessorWalletLoading()
+                  else if (visible.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 16),
+                      child: ProfessorMutedText('Ninguém aqui.'),
+                    )
+                  else
+                    for (final r in visible)
+                      _RecipientRow(
+                        key: Key('professor-notice-row-${r.athleteId}'),
+                        name: names[r.athleteId]?.name ?? 'Aluno',
+                        photoUrl: names[r.athleteId]?.photoUrl,
+                        row: r,
+                        isPoll: n.isPoll,
+                        color: r.reply == ProfessorNoticeReply.readOnly &&
+                                !n.isPoll
+                            ? AppColors.win
+                            : r.answer == null
+                                ? ProfessorLinksStyle.dim(colors)
+                                : professorPollColor(
+                                    n.pollOptions
+                                        .indexOf(r.answer!)
+                                        .clamp(0, 4),
+                                  ),
+                      ),
+                ],
+              ),
             ),
           ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-              child: ProfessorLinksPrimaryButton(
-                key: const Key('professor-notice-remind-button'),
-                label: pending == 0
-                    ? 'Todos já ${n.isPoll ? 'responderam' : 'leram'}'
-                    : 'Lembrar $pending que não '
-                        '${n.isPoll ? 'responde${pending == 1 ? 'u' : 'ram'}' : 'le${pending == 1 ? 'u' : 'ram'}'}',
-                loading: _reminding,
-                onPressed: pending == 0 ? null : () => _remind(pending),
+          NexaContentWidth(
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: ProfessorLinksPrimaryButton(
+                  key: const Key('professor-notice-remind-button'),
+                  label: pending == 0
+                      ? 'Todos já ${n.isPoll ? 'responderam' : 'leram'}'
+                      : 'Lembrar $pending que não '
+                          '${n.isPoll ? 'responde${pending == 1 ? 'u' : 'ram'}' : 'le${pending == 1 ? 'u' : 'ram'}'}',
+                  loading: _reminding,
+                  onPressed: pending == 0 ? null : () => _remind(pending),
+                ),
               ),
             ),
           ),

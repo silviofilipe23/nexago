@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:nexago_app/core/ui/nexa_share.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/ui/app_snackbar.dart';
@@ -105,8 +106,8 @@ class BookingSuccessPage extends ConsumerWidget {
           ),
           SafeArea(
             child: FadeSlideIn(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+              child: NexaReadableInset(builder: (_, inset) => SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 4, 20 + inset, 28),
                 child: Column(
                   children: [
                     BookingSuccessHeader(paymentSubtitle: paymentSubtitle),
@@ -181,7 +182,7 @@ class BookingSuccessPage extends ConsumerWidget {
                     ),
                   ],
                 ),
-              ),
+              )),
             ),
           ),
         ],

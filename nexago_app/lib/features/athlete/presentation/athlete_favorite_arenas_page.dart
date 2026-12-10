@@ -15,6 +15,7 @@ import '../../arenas/domain/slots_page_logic.dart';
 import '../../arenas/presentation/arena_booking_navigation.dart';
 import '../domain/favorites_providers.dart';
 import 'widgets/arena_search/favorite_arena_card.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 class AthleteFavoriteArenasPage extends ConsumerStatefulWidget {
   const AthleteFavoriteArenasPage({super.key, this.slotFilters});
@@ -162,8 +163,8 @@ class _AthleteFavoriteArenasPageState
                     );
                   }
 
-                  return ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+                  return NexaReadableInset(builder: (_, inset) => ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 28).add(EdgeInsets.symmetric(horizontal: inset)),
                     physics: const BouncingScrollPhysics(),
                     itemCount: arenas.length + 1,
                     separatorBuilder: (_, index) {
@@ -217,7 +218,7 @@ class _AthleteFavoriteArenasPageState
                             : null,
                       );
                     },
-                  );
+                  ));
                 },
               ),
             ),

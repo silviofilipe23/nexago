@@ -12,6 +12,7 @@ import '../domain/athlete_discover_providers.dart';
 import 'widgets/discover/athlete_discover_card.dart';
 import 'widgets/discover/athlete_discover_filters_sheet.dart';
 import 'package:nexago_app/core/ui/nexa_skeleton.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 const _discoverHorizontalPadding = 20.0;
 
@@ -177,10 +178,13 @@ class _AthleteDiscoverPageState extends ConsumerState<AthleteDiscoverPage> {
                   physics: const AlwaysScrollableScrollPhysics(
                     parent: BouncingScrollPhysics(),
                   ),
-                  slivers: _buildBodySlivers(
-                    state: state,
-                    colors: context.themeColors,
-                  ),
+                  slivers: [
+                    for (final sliver in _buildBodySlivers(
+                      state: state,
+                      colors: context.themeColors,
+                    ))
+                      SliverNexaContentWidth(sliver: sliver)
+                  ],
                 ),
               ),
             ),

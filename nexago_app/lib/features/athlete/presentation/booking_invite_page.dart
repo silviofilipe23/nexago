@@ -13,6 +13,7 @@ import '../../arenas/domain/booking_providers.dart';
 import '../domain/booking_invite_model.dart';
 import '../domain/booking_invite_providers.dart';
 import '../domain/booking_invite_status.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Agenda do atleta (aba do shell) — onde o jogo aparece depois do aceite.
 const _agendaPath = '${AppRoutes.discover}?tab=agenda';
@@ -199,8 +200,8 @@ class _InviteBody extends StatelessWidget {
     final playersLabel =
         '${players.clamp(1, kBookingMaxPlayers)}/$kBookingMaxPlayers jogadores confirmados';
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+    return NexaReadableInset(builder: (_, inset) => ListView(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 32).add(EdgeInsets.symmetric(horizontal: inset)),
       children: [
         // Cabeçalho colorido
         Container(
@@ -297,7 +298,7 @@ class _InviteBody extends StatelessWidget {
           ),
         ],
       ],
-    );
+    ));
   }
 
   String _formatDate(String dateKey) {

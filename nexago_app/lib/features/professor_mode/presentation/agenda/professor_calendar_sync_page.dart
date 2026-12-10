@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -136,16 +137,18 @@ class _ProfessorCalendarSyncPageState
       title: 'Sincronizar calendário',
       subtitle: 'SUA AGENDA NEXAGO EM OUTROS APPS',
       onBack: _back,
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          if (feed == null && _error != null)
-            ProfessorRetryCard(message: _error!, onRetry: _configure)
-          else if (feed == null)
-            const ProfessorWalletLoading()
-          else
-            ..._content(feed),
-        ],
+      body: NexaReadableInset(
+        builder: (context, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+          children: [
+            if (feed == null && _error != null)
+              ProfessorRetryCard(message: _error!, onRetry: _configure)
+            else if (feed == null)
+              const ProfessorWalletLoading()
+            else
+              ..._content(feed),
+          ],
+        ),
       ),
     );
   }

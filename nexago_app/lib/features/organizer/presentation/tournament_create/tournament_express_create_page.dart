@@ -12,6 +12,7 @@ import '../../domain/tournament_create/tournament_create_logic.dart';
 import '../../domain/tournament_create/tournament_create_providers.dart';
 import 'tournament_published_page.dart';
 import 'widgets/organizer_form_widgets.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 /// Criação expressa: 1 tela com o essencial (nome, local, datas, 1 categoria)
 /// que já publica o torneio. Premiação, formato e regras são ajustados depois.
@@ -166,8 +167,8 @@ class _TournamentExpressCreatePageState
               ),
             ),
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+              child: NexaReadableInset(builder: (context, inset) => SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 20, 20 + inset, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -269,7 +270,7 @@ class _TournamentExpressCreatePageState
                     ),
                   ],
                 ),
-              ),
+              )),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),

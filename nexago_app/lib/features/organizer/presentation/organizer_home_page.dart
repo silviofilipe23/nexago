@@ -32,6 +32,7 @@ import 'tournament_create/tournament_create_navigation.dart';
 import 'sheets/organizer_settings_sheet.dart';
 import 'staff/my_staff_tournaments_section.dart';
 import '../../tournaments/domain/tournament_listing_status.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 enum _OrganizerEventFilter { all, leagues, tournaments }
 
@@ -320,13 +321,8 @@ class _OrganizerHomePageState extends ConsumerState<OrganizerHomePage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Expanded(
-                        child: ListView(
-                          padding: EdgeInsets.fromLTRB(
-                            20,
-                            12,
-                            20,
-                            bottomNavClearance,
-                          ),
+                        child: NexaReadableInset(builder: (context, inset) => ListView(
+                          padding: EdgeInsets.fromLTRB(20 + inset, 12, 20 + inset, bottomNavClearance),
                           children: [
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -584,7 +580,7 @@ class _OrganizerHomePageState extends ConsumerState<OrganizerHomePage> {
                               horizontalPadding: 0,
                             ),
                           ],
-                        ),
+                        )),
                       ),
                     ],
                   );

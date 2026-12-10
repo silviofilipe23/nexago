@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -81,8 +82,8 @@ class _CenterCoachClassPageState extends ConsumerState<CenterCoachClassPage> {
               if (cls.courtName.isNotEmpty) cls.courtName,
             ].where((s) => s.isNotEmpty).join(' · ').toUpperCase(),
       onBack: () => popOrGo(context, AppRoutes.centerCoachAgenda),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+      body: NexaReadableInset(builder: (context, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
         children: [
           ArenaClassSegmented<_Tab>(
             items: const [(_Tab.classes, 'Aulas'), (_Tab.students, 'Alunos')],
@@ -126,7 +127,7 @@ class _CenterCoachClassPageState extends ConsumerState<CenterCoachClassPage> {
           else
             _studentsList(colors, cls, past, students),
         ],
-      ),
+      )),
     );
   }
 

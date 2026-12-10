@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -67,103 +68,106 @@ class _AthleteTrainingClassesPageState
               ? 'NENHUMA AULA MARCADA'
               : _subtitle(upcoming, now),
       onBack: () => popOrGo(context, AppRoutes.athleteTrainings),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          ArenaClassSegmented<_Tab>(
-            items: const [
-              (_Tab.upcoming, 'Próximas'),
-              (_Tab.history, 'Histórico'),
-            ],
-            selected: _tab,
-            onChanged: (t) => setState(() => _tab = t),
-          ),
-          if (names.length > 1) ...[
-            const SizedBox(height: 12),
-            TrainingProfessorChips(
-              names: names,
-              selected: _professor,
-              onChanged: (n) => setState(() => _professor = n),
-            ),
-          ],
-          const SizedBox(height: 14),
-          if (_tab == _Tab.history && monthStats != null) ...[
-            TrainingStatRow(
-              children: [
-                TrainingStatTile(
-                  key: const Key('training-classes-present'),
-                  value: '${monthStats.present}',
-                  label: 'presenças · ${_monthLabel(month)}',
-                  color: AppColors.win,
-                ),
-                TrainingStatTile(
-                  key: const Key('training-classes-excused'),
-                  value: '${monthStats.excused}',
-                  label: 'faltas avisadas',
-                  color: AppColors.pending,
-                ),
-                TrainingStatTile(
-                  key: const Key('training-classes-absent'),
-                  value: '${monthStats.absent}',
-                  label: 'faltas',
-                  color: AppColors.live,
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-          ],
-          if (shown == null)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
-              child: Center(
-                child: CircularProgressIndicator(color: AppColors.brand),
-              ),
-            )
-          else if (shown.isEmpty)
-            ProfessorLinksCard(
-              key: const Key('training-classes-empty'),
-              child: ProfessorMutedText(
-                _tab == _Tab.upcoming
-                    ? 'Nenhuma aula marcada. As aulas da sua turma e as '
-                        'particulares confirmadas aparecem aqui.'
-                    : 'Nenhuma aula nos últimos meses.',
-              ),
-            )
-          else
-            for (final (i, t) in shown.indexed) ...[
-              TrainingRow(
-                key: Key('training-classes-row-${t.id}'),
-                training: t,
-                highlight: _tab == _Tab.upcoming && i == 0,
-                onTap: () => openTraining(context, t),
-                footer: t.state == TrainingState.awaitingProfessor
-                    ? const _Note('O professor ainda vai confirmar o horário.')
-                    : t.state == TrainingState.awaitingCenter
-                        ? const _Note(
-                            'O centro ainda vai confirmar a experimental.')
-                        : _tab == _Tab.upcoming &&
-                                TrainingRsvpFooter.appliesTo(t, now)
-                            ? TrainingRsvpFooter(training: t)
-                            : null,
-              ),
-              const SizedBox(height: 8),
-            ],
-          if (_tab == _Tab.history && historyLoading)
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Center(
-                child: SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: AppColors.brand,
+      body: NexaReadableInset(
+          builder: (_, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+                children: [
+                  ArenaClassSegmented<_Tab>(
+                    items: const [
+                      (_Tab.upcoming, 'Próximas'),
+                      (_Tab.history, 'Histórico'),
+                    ],
+                    selected: _tab,
+                    onChanged: (t) => setState(() => _tab = t),
                   ),
-                ),
-              ),
-            ),
-        ],
-      ),
+                  if (names.length > 1) ...[
+                    const SizedBox(height: 12),
+                    TrainingProfessorChips(
+                      names: names,
+                      selected: _professor,
+                      onChanged: (n) => setState(() => _professor = n),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  if (_tab == _Tab.history && monthStats != null) ...[
+                    TrainingStatRow(
+                      children: [
+                        TrainingStatTile(
+                          key: const Key('training-classes-present'),
+                          value: '${monthStats.present}',
+                          label: 'presenças · ${_monthLabel(month)}',
+                          color: AppColors.win,
+                        ),
+                        TrainingStatTile(
+                          key: const Key('training-classes-excused'),
+                          value: '${monthStats.excused}',
+                          label: 'faltas avisadas',
+                          color: AppColors.pending,
+                        ),
+                        TrainingStatTile(
+                          key: const Key('training-classes-absent'),
+                          value: '${monthStats.absent}',
+                          label: 'faltas',
+                          color: AppColors.live,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  if (shown == null)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 40),
+                      child: Center(
+                        child:
+                            CircularProgressIndicator(color: AppColors.brand),
+                      ),
+                    )
+                  else if (shown.isEmpty)
+                    ProfessorLinksCard(
+                      key: const Key('training-classes-empty'),
+                      child: ProfessorMutedText(
+                        _tab == _Tab.upcoming
+                            ? 'Nenhuma aula marcada. As aulas da sua turma e as '
+                                'particulares confirmadas aparecem aqui.'
+                            : 'Nenhuma aula nos últimos meses.',
+                      ),
+                    )
+                  else
+                    for (final (i, t) in shown.indexed) ...[
+                      TrainingRow(
+                        key: Key('training-classes-row-${t.id}'),
+                        training: t,
+                        highlight: _tab == _Tab.upcoming && i == 0,
+                        onTap: () => openTraining(context, t),
+                        footer: t.state == TrainingState.awaitingProfessor
+                            ? const _Note(
+                                'O professor ainda vai confirmar o horário.')
+                            : t.state == TrainingState.awaitingCenter
+                                ? const _Note(
+                                    'O centro ainda vai confirmar a experimental.')
+                                : _tab == _Tab.upcoming &&
+                                        TrainingRsvpFooter.appliesTo(t, now)
+                                    ? TrainingRsvpFooter(training: t)
+                                    : null,
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                  if (_tab == _Tab.history && historyLoading)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: Center(
+                        child: SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.brand,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              )),
     );
   }
 }

@@ -12,6 +12,7 @@ import 'package:nexago_app/core/ui/fade_slide_in.dart';
 import '../../domain/arena_access_providers.dart';
 import '../../domain/arena_providers.dart';
 import '../../domain/arena_staff_role.dart';
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/routes.dart';
 import '../../domain/products/arena_product.dart';
 import '../../domain/products/arena_product_logic.dart';
@@ -113,201 +114,206 @@ class _ArenaRestockPageState extends ConsumerState<ArenaRestockPage> {
                         ),
                       ),
                       Expanded(
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(
-                            ArenaDashboardTokens.horizontalPadding,
-                            16,
-                            ArenaDashboardTokens.horizontalPadding,
-                            24,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _ProductStockCard(
-                                product: product,
-                                status: status,
-                              ),
-                              const SizedBox(height: 24),
-                              const _SectionLabel('TIPO DE MOVIMENTAÇÃO'),
-                              const SizedBox(height: 10),
-                              Row(
-                                children: [
-                                  for (final type in const [
-                                    ArenaStockMovementType.purchase,
-                                    ArenaStockMovementType.adjustment,
-                                    ArenaStockMovementType.loss,
-                                  ]) ...[
-                                    Expanded(
-                                      child: _MovementTypeChip(
-                                        label: type.label,
-                                        selected: _type == type,
-                                        onTap: () =>
-                                            setState(() => _type = type),
-                                      ),
-                                    ),
-                                    if (type != ArenaStockMovementType.loss)
-                                      const SizedBox(width: 8),
-                                  ],
-                                ],
-                              ),
-                              const SizedBox(height: 20),
-                              Container(
-                                padding: const EdgeInsets.all(16),
-                                decoration: ArenaDashboardTokens.cardDecoration(
-                                  context,
+                        child: NexaReadableInset(
+                          builder: (_, inset) => SingleChildScrollView(
+                            padding: EdgeInsets.fromLTRB(
+                                ArenaDashboardTokens.horizontalPadding + inset,
+                                16,
+                                ArenaDashboardTokens.horizontalPadding + inset,
+                                24),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _ProductStockCard(
+                                  product: product,
+                                  status: status,
                                 ),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
+                                const SizedBox(height: 24),
+                                const _SectionLabel('TIPO DE MOVIMENTAÇÃO'),
+                                const SizedBox(height: 10),
+                                Row(
                                   children: [
-                                    Text(
-                                      _quantityLabel(_type),
-                                      style: TextStyle(
-                                        color: context.themeColors.onSurface,
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 15,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      'novo total: $newTotal un',
-                                      style: TextStyle(
-                                        color: newTotal < 0
-                                            ? context.themeColors.live
-                                            : context.themeColors.win,
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 14,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 16),
-                                    Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        _StepButton(
-                                          icon: Icons.remove_rounded,
-                                          onTap: _quantity > 1
-                                              ? () =>
-                                                  setState(() => _quantity--)
-                                              : null,
-                                        ),
-                                        Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 28,
-                                          ),
-                                          child: Text(
-                                            '$_quantity',
-                                            style: TextStyle(
-                                              color:
-                                                  context.themeColors.onSurface,
-                                              fontSize: 36,
-                                              fontWeight: FontWeight.w800,
-                                              height: 1,
-                                            ),
-                                          ),
-                                        ),
-                                        _StepButton(
-                                          icon: Icons.add_rounded,
-                                          accent: true,
+                                    for (final type in const [
+                                      ArenaStockMovementType.purchase,
+                                      ArenaStockMovementType.adjustment,
+                                      ArenaStockMovementType.loss,
+                                    ]) ...[
+                                      Expanded(
+                                        child: _MovementTypeChip(
+                                          label: type.label,
+                                          selected: _type == type,
                                           onTap: () =>
-                                              setState(() => _quantity++),
+                                              setState(() => _type = type),
                                         ),
-                                      ],
-                                    ),
+                                      ),
+                                      if (type != ArenaStockMovementType.loss)
+                                        const SizedBox(width: 8),
+                                    ],
                                   ],
                                 ),
-                              ),
-                              const SizedBox(height: 28),
-                              const _SectionLabel('HISTÓRICO'),
-                              const SizedBox(height: 10),
-                              movementsAsync.when(
-                                data: (movements) {
-                                  if (movements.isEmpty) {
-                                    return Text(
-                                      'Nenhuma movimentação registrada.',
-                                      style: TextStyle(
-                                        color:
-                                            context.themeColors.onSurfaceMuted,
-                                        fontSize: 13,
+                                const SizedBox(height: 20),
+                                Container(
+                                  padding: const EdgeInsets.all(16),
+                                  decoration:
+                                      ArenaDashboardTokens.cardDecoration(
+                                    context,
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Text(
+                                        _quantityLabel(_type),
+                                        style: TextStyle(
+                                          color: context.themeColors.onSurface,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 15,
+                                        ),
                                       ),
-                                    );
-                                  }
-                                  return Container(
-                                    decoration:
-                                        ArenaDashboardTokens.cardDecoration(
-                                      context,
-                                    ),
-                                    clipBehavior: Clip.antiAlias,
-                                    child: Column(
-                                      children: [
-                                        for (var i = 0;
-                                            i < movements.length;
-                                            i++) ...[
-                                          _MovementTile(movement: movements[i]),
-                                          if (i < movements.length - 1)
-                                            Divider(
-                                              height: 1,
-                                              color: context
-                                                  .themeColors.onSurfaceMuted
-                                                  .withValues(alpha: 0.12),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        'novo total: $newTotal un',
+                                        style: TextStyle(
+                                          color: newTotal < 0
+                                              ? context.themeColors.live
+                                              : context.themeColors.win,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 16),
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          _StepButton(
+                                            icon: Icons.remove_rounded,
+                                            onTap: _quantity > 1
+                                                ? () =>
+                                                    setState(() => _quantity--)
+                                                : null,
+                                          ),
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 28,
                                             ),
+                                            child: Text(
+                                              '$_quantity',
+                                              style: TextStyle(
+                                                color: context
+                                                    .themeColors.onSurface,
+                                                fontSize: 36,
+                                                fontWeight: FontWeight.w800,
+                                                height: 1,
+                                              ),
+                                            ),
+                                          ),
+                                          _StepButton(
+                                            icon: Icons.add_rounded,
+                                            accent: true,
+                                            onTap: () =>
+                                                setState(() => _quantity++),
+                                          ),
                                         ],
-                                      ],
-                                    ),
-                                  );
-                                },
-                                loading: () => const Padding(
-                                  padding: EdgeInsets.all(16),
-                                  child: Center(
-                                    child: CircularProgressIndicator(),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                error: (e, _) => Text('$e'),
-                              ),
-                            ],
+                                const SizedBox(height: 28),
+                                const _SectionLabel('HISTÓRICO'),
+                                const SizedBox(height: 10),
+                                movementsAsync.when(
+                                  data: (movements) {
+                                    if (movements.isEmpty) {
+                                      return Text(
+                                        'Nenhuma movimentação registrada.',
+                                        style: TextStyle(
+                                          color: context
+                                              .themeColors.onSurfaceMuted,
+                                          fontSize: 13,
+                                        ),
+                                      );
+                                    }
+                                    return Container(
+                                      decoration:
+                                          ArenaDashboardTokens.cardDecoration(
+                                        context,
+                                      ),
+                                      clipBehavior: Clip.antiAlias,
+                                      child: Column(
+                                        children: [
+                                          for (var i = 0;
+                                              i < movements.length;
+                                              i++) ...[
+                                            _MovementTile(
+                                                movement: movements[i]),
+                                            if (i < movements.length - 1)
+                                              Divider(
+                                                height: 1,
+                                                color: context
+                                                    .themeColors.onSurfaceMuted
+                                                    .withValues(alpha: 0.12),
+                                              ),
+                                          ],
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                  loading: () => const Padding(
+                                    padding: EdgeInsets.all(16),
+                                    child: Center(
+                                      child: CircularProgressIndicator(),
+                                    ),
+                                  ),
+                                  error: (e, _) => Text('$e'),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                        child: SizedBox(
-                          width: double.infinity,
-                          height: 52,
-                          child: FilledButton(
-                            onPressed: _saving || newTotal < 0
-                                ? null
-                                : () => _submit(id, product),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: actionColors.background,
-                              foregroundColor: actionColors.foreground,
-                              disabledBackgroundColor: actionColors.background
-                                  .withValues(alpha: 0.4),
-                              disabledForegroundColor: actionColors.foreground
-                                  .withValues(alpha: 0.45),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
+                      NexaContentWidth(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                          child: SizedBox(
+                            width: double.infinity,
+                            height: 52,
+                            child: FilledButton(
+                              onPressed: _saving || newTotal < 0
+                                  ? null
+                                  : () => _submit(id, product),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: actionColors.background,
+                                foregroundColor: actionColors.foreground,
+                                disabledBackgroundColor: actionColors.background
+                                    .withValues(alpha: 0.4),
+                                disabledForegroundColor: actionColors.foreground
+                                    .withValues(alpha: 0.45),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
                               ),
+                              child: _saving
+                                  ? SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: actionColors.foreground,
+                                      ),
+                                    )
+                                  : Text(
+                                      _restockButtonLabel(
+                                        type: _type,
+                                        quantity: delta,
+                                      ),
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 15,
+                                      ),
+                                    ),
                             ),
-                            child: _saving
-                                ? SizedBox(
-                                    width: 22,
-                                    height: 22,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: actionColors.foreground,
-                                    ),
-                                  )
-                                : Text(
-                                    _restockButtonLabel(
-                                      type: _type,
-                                      quantity: delta,
-                                    ),
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 15,
-                                    ),
-                                  ),
                           ),
                         ),
                       ),

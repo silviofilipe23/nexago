@@ -6,6 +6,7 @@ import '../../../core/errors/friendly_error_message.dart';
 import '../../../core/formatting/app_currency_format.dart';
 import '../../../core/formatting/app_date_format.dart';
 import '../../../core/layout/nexa_app_bar.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -330,24 +331,26 @@ class _MySchedulePlansPageState extends ConsumerState<MySchedulePlansPage> {
       if (s.id == _selectedId) sub = s;
     }
     sub ??= subs.isEmpty ? null : subs.first;
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-      children: [
-        for (final offer in data.offers) ...[
-          _OfferBanner(offer: offer, onAccept: () => _acceptOffer(offer)),
-          const SizedBox(height: 12),
+    return NexaReadableInset(
+      builder: (_, inset) => ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+        children: [
+          for (final offer in data.offers) ...[
+            _OfferBanner(offer: offer, onAccept: () => _acceptOffer(offer)),
+            const SizedBox(height: 12),
+          ],
+          if (subs.length > 1) ...[
+            _SubscriptionSelector(
+              subscriptions: subs,
+              selectedId: sub?.id,
+              onSelect: (id) => setState(() => _selectedId = id),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (sub != null) ..._subscriptionSection(sub, uid: uid, now: now),
         ],
-        if (subs.length > 1) ...[
-          _SubscriptionSelector(
-            subscriptions: subs,
-            selectedId: sub?.id,
-            onSelect: (id) => setState(() => _selectedId = id),
-          ),
-          const SizedBox(height: 12),
-        ],
-        if (sub != null) ..._subscriptionSection(sub, uid: uid, now: now),
-      ],
+      ),
     );
   }
 

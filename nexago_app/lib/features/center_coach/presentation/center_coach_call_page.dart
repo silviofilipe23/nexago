@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -441,8 +442,8 @@ class _CenterCoachCallPageState extends ConsumerState<CenterCoachCallPage> {
       body: Builder(
         builder: (context) {
           if (revoked) {
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+            return NexaReadableInset(builder: (context, inset) => ListView(
+              padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
               children: [
                 CenterCoachRevokedCard(
                   key: const Key('center-coach-call-revoked'),
@@ -457,7 +458,7 @@ class _CenterCoachCallPageState extends ConsumerState<CenterCoachCallPage> {
                   ),
                 ],
               ],
-            );
+            ));
           }
           if (session == null) {
             return sessionAsync.isLoading
@@ -494,8 +495,8 @@ class _CenterCoachCallPageState extends ConsumerState<CenterCoachCallPage> {
           return Column(
             children: [
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                child: NexaReadableInset(builder: (context, inset) => ListView(
+                  padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
                   children: [
                     if (!canCall) ...[
                       ProfessorLinksNote(
@@ -628,7 +629,7 @@ class _CenterCoachCallPageState extends ConsumerState<CenterCoachCallPage> {
                         onTap: () => _addMakeup(session, rows),
                       ),
                   ],
-                ),
+                )),
               ),
               if (editable)
                 _CallFooter(

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/auth/auth_providers.dart';
 import '../../../core/layout/nexa_app_bar.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_theme_colors.dart';
@@ -151,62 +152,64 @@ class _BookingWeatherChoicePageState
     return Scaffold(
       backgroundColor: colors.canvas,
       appBar: _appBar(),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-        children: [
-          Text(
-            'O que fazer com seus $amount?',
-            style: AppTypography.soraRegular(
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.4,
-              height: 1.15,
-              color: colors.onSurface,
+      body: NexaReadableInset(
+        builder: (_, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+          children: [
+            Text(
+              'O que fazer com seus $amount?',
+              style: AppTypography.soraRegular(
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.4,
+                height: 1.15,
+                color: colors.onSurface,
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Nenhuma opção tem custo.',
-            style: TextStyle(fontSize: 13, color: colors.onSurfaceMuted),
-          ),
-          const SizedBox(height: 16),
-          if (canReschedule) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Nenhuma opção tem custo.',
+              style: TextStyle(fontSize: 13, color: colors.onSurfaceMuted),
+            ),
+            const SizedBox(height: 16),
+            if (canReschedule) ...[
+              WeatherOptionCard(
+                key: BookingWeatherChoicePage.rescheduleOptionKey,
+                icon: Icons.swap_horiz_rounded,
+                title: 'Remarcar',
+                tag: 'SEM CUSTO',
+                subtitle: until == null
+                    ? 'Escolha outro horário. A diferença, se houver, é paga na arena.'
+                    : 'Escolha outro horário até '
+                        '${WeatherCopy.shortDate(until, DateTime.now())}.',
+                selected: option == _Option.reschedule,
+                enabled: !_submitting,
+                onTap: () => setState(() => _option = _Option.reschedule),
+              ),
+              const SizedBox(height: 12),
+            ],
             WeatherOptionCard(
-              key: BookingWeatherChoicePage.rescheduleOptionKey,
-              icon: Icons.swap_horiz_rounded,
-              title: 'Remarcar',
-              tag: 'SEM CUSTO',
-              subtitle: until == null
-                  ? 'Escolha outro horário. A diferença, se houver, é paga na arena.'
-                  : 'Escolha outro horário até '
-                      '${WeatherCopy.shortDate(until, DateTime.now())}.',
-              selected: option == _Option.reschedule,
+              key: BookingWeatherChoicePage.creditOptionKey,
+              icon: Icons.account_balance_wallet_outlined,
+              title: 'Guardar crédito',
+              subtitle:
+                  '$amount na sua carteira para qualquer reserva na $arenaName.$validity',
+              selected: option == _Option.credit,
               enabled: !_submitting,
-              onTap: () => setState(() => _option = _Option.reschedule),
+              onTap: () => setState(() => _option = _Option.credit),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
+            WeatherBookingTicket(
+              bookingId: widget.bookingId,
+              start: start,
+              end: end,
+              arenaName: arenaName,
+              courtName: courtName,
+              amountReais: (booking['amountReais'] as num?)?.toDouble(),
+              strike: true,
+            ),
           ],
-          WeatherOptionCard(
-            key: BookingWeatherChoicePage.creditOptionKey,
-            icon: Icons.account_balance_wallet_outlined,
-            title: 'Guardar crédito',
-            subtitle:
-                '$amount na sua carteira para qualquer reserva na $arenaName.$validity',
-            selected: option == _Option.credit,
-            enabled: !_submitting,
-            onTap: () => setState(() => _option = _Option.credit),
-          ),
-          const SizedBox(height: 16),
-          WeatherBookingTicket(
-            bookingId: widget.bookingId,
-            start: start,
-            end: end,
-            arenaName: arenaName,
-            courtName: courtName,
-            amountReais: (booking['amountReais'] as num?)?.toDouble(),
-            strike: true,
-          ),
-        ],
+        ),
       ),
       bottomNavigationBar: WeatherBottomBar(
         ctaKey: BookingWeatherChoicePage.ctaKey,
@@ -261,17 +264,19 @@ class _BookingWeatherChoicePageState
         return Scaffold(
           backgroundColor: colors.canvas,
           appBar: _appBar(),
-          body: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-            children: [
-              WeatherRequestRejectedCard(
-                  request: request!, arenaName: arenaName),
-              const SizedBox(height: 16),
-              OutlinedButton(
-                onPressed: () => context.go(AppRoutes.myBookings),
-                child: const Text('Ver minhas reservas'),
-              ),
-            ],
+          body: NexaReadableInset(
+            builder: (_, inset) => ListView(
+              padding: EdgeInsets.fromLTRB(20 + inset, 16, 20 + inset, 24),
+              children: [
+                WeatherRequestRejectedCard(
+                    request: request!, arenaName: arenaName),
+                const SizedBox(height: 16),
+                OutlinedButton(
+                  onPressed: () => context.go(AppRoutes.myBookings),
+                  child: const Text('Ver minhas reservas'),
+                ),
+              ],
+            ),
           ),
         );
       }
@@ -292,17 +297,19 @@ class _BookingWeatherChoicePageState
     return Scaffold(
       backgroundColor: colors.canvas,
       appBar: _appBar(),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-        children: [
-          WeatherOutcomeTile(
-              kind: view.kind, release: view.release, arenaName: arenaName),
-          const SizedBox(height: 16),
-          OutlinedButton(
-            onPressed: () => context.go(AppRoutes.myBookings),
-            child: const Text('Ver minhas reservas'),
-          ),
-        ],
+      body: NexaReadableInset(
+        builder: (_, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 16, 20 + inset, 24),
+          children: [
+            WeatherOutcomeTile(
+                kind: view.kind, release: view.release, arenaName: arenaName),
+            const SizedBox(height: 16),
+            OutlinedButton(
+              onPressed: () => context.go(AppRoutes.myBookings),
+              child: const Text('Ver minhas reservas'),
+            ),
+          ],
+        ),
       ),
     );
   }

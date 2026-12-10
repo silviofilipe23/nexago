@@ -16,6 +16,7 @@ import 'widgets/prize_draw_atoms.dart';
 import 'widgets/prize_draw_header.dart';
 import 'widgets/prize_draw_list_view.dart';
 import 'widgets/prize_win_view.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 /// `/torneios/:tournamentId/brindes`: lista, ao vivo e "Você ganhou!" —
 /// tudo derivado do doc do sorteio e da entrada do atleta, ao vivo.
@@ -121,17 +122,18 @@ class _PrizeDrawPageState extends ConsumerState<PrizeDrawPage> {
     final entry = ref.watch(prizeDrawEntryProvider(_id)).valueOrNull;
     final win = standingWin(draw, entry);
     if (win != null && !_showResults) {
-      return ListView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-        children: [
-          PrizeWinView(
-            win: win,
-            rules: draw.rules,
-            onShareStory: () => _openStory(win.prize.id),
-            onSeeResults: () => setState(() => _showResults = true),
-          ),
-        ],
-      );
+      return NexaReadableInset(
+          builder: (context, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 4, 20 + inset, 32),
+                children: [
+                  PrizeWinView(
+                    win: win,
+                    rules: draw.rules,
+                    onShareStory: () => _openStory(win.prize.id),
+                    onSeeResults: () => setState(() => _showResults = true),
+                  ),
+                ],
+              ));
     }
     return PrizeDrawListView(
       draw: draw,

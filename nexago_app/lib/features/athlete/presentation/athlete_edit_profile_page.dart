@@ -32,6 +32,7 @@ import 'widgets/edit_profile/edit_profile_save_bar.dart';
 import 'widgets/edit_profile/edit_profile_section_header.dart';
 import 'widgets/edit_profile/edit_profile_text_field.dart';
 import '../../../core/errors/friendly_error_message.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Assinatura dos uploads de imagem de perfil do repositório
 /// (`uploadAvatar` / `uploadCoverPhoto`).
@@ -574,8 +575,8 @@ class _AthleteEditProfilePageState
 
     return AbsorbPointer(
       absorbing: _saving,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      child: NexaReadableInset(builder: (_, inset) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24).add(EdgeInsets.symmetric(horizontal: inset)),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
@@ -769,7 +770,7 @@ class _AthleteEditProfilePageState
             ),
           ),
         ),
-      ),
+      )),
     );
   }
 

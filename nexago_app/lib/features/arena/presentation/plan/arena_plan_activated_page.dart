@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:nexago_app/core/router/routes.dart';
 import 'package:nexago_app/core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -69,79 +70,84 @@ class ArenaPlanActivatedPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const SizedBox(height: 8),
-                        _ActivationHero(accent: accent),
-                        const SizedBox(height: 28),
-                        _ActivationTitle(
-                          content: content,
-                          accent: accent,
-                          colors: colors,
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          content.subtitle,
-                          textAlign: TextAlign.center,
-                          style: AppTypography.soraRegular(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w500,
-                            color: colors.onSurfaceMuted,
-                            height: 1.45,
+                  child: NexaReadableInset(
+                    builder: (_, inset) => SingleChildScrollView(
+                      padding:
+                          EdgeInsets.fromLTRB(24 + inset, 24, 24 + inset, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SizedBox(height: 8),
+                          _ActivationHero(accent: accent),
+                          const SizedBox(height: 28),
+                          _ActivationTitle(
+                            content: content,
+                            accent: accent,
+                            colors: colors,
                           ),
-                        ),
-                        const SizedBox(height: 28),
-                        _HighlightsCard(
-                          highlights: content.highlights,
-                          tier: args.tier,
-                          colors: colors,
-                        ),
-                      ],
+                          const SizedBox(height: 10),
+                          Text(
+                            content.subtitle,
+                            textAlign: TextAlign.center,
+                            style: AppTypography.soraRegular(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                              color: colors.onSurfaceMuted,
+                              height: 1.45,
+                            ),
+                          ),
+                          const SizedBox(height: 28),
+                          _HighlightsCard(
+                            highlights: content.highlights,
+                            tier: args.tier,
+                            colors: colors,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(20, 0, 20, 12 + bottomInset),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(
-                        height: 54,
-                        child: FilledButton(
-                          onPressed: () =>
-                              context.go(AppRoutes.arenaDashboard),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: colors.brand,
-                            foregroundColor: colors.black,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
+                NexaContentWidth(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(20, 0, 20, 12 + bottomInset),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(
+                          height: 54,
+                          child: FilledButton(
+                            onPressed: () =>
+                                context.go(AppRoutes.arenaDashboard),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: colors.brand,
+                              foregroundColor: colors.black,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            child: Text(
+                              'Começar a usar →',
+                              style: AppTypography.soraRegular(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: () => context.go(AppRoutes.arenaPlan),
                           child: Text(
-                            'Começar a usar →',
+                            'Ver detalhes do plano',
                             style: AppTypography.soraRegular(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: colors.onSurfaceMuted,
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextButton(
-                        onPressed: () => context.go(AppRoutes.arenaPlan),
-                        child: Text(
-                          'Ver detalhes do plano',
-                          style: AppTypography.soraRegular(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: colors.onSurfaceMuted,
-                          ),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ],

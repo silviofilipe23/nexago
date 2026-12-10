@@ -18,6 +18,7 @@ import '../../domain/public_profile/organizer_profile_editor_logic.dart';
 import '../../domain/public_profile/organizer_profile_editor_providers.dart';
 import '../../domain/public_profile/organizer_profile_save_session.dart';
 import '../tournament_create/widgets/organizer_form_widgets.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 Uint8List _resizeForUpload(Uint8List bytes) => resizeOrganizerImageJpeg(bytes);
 
@@ -282,8 +283,8 @@ class _OrganizerPublicProfileEditorPageState
     final newLogo = session.logo?.bytes;
     final newCover = session.cover?.bytes;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+    return NexaReadableInset(builder: (context, inset) => SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(20 + inset, 20, 20 + inset, 24),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -480,7 +481,7 @@ class _OrganizerPublicProfileEditorPageState
           ),
         ],
       ),
-    );
+    ));
   }
 }
 

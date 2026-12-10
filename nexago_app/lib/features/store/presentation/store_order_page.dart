@@ -28,6 +28,7 @@ import 'store_review_copy.dart';
 import 'widgets/store_checkout_parts.dart';
 import 'widgets/store_order_parts.dart';
 import 'widgets/store_style.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Loja · Pedido (app 06 Pix · 07 Pronto pra retirar,
 /// `/loja/pedidos/:orderId`).
@@ -224,43 +225,46 @@ class _StoreOrderPageState extends ConsumerState<StoreOrderPage> {
           ? _notFoundView(colors)
           : const Center(child: CircularProgressIndicator());
     } else {
-      body = ListView(
-        padding: EdgeInsets.fromLTRB(
-          AppSpacing.screenH,
-          6,
-          AppSpacing.screenH,
-          AppSpacing.xxxl + MediaQuery.paddingOf(context).bottom,
-        ),
-        children: [
-          if (pix != null)
-            ..._pixSection(colors, pix, order, handoff)
-          else if (card != null)
-            ..._cardSection(colors, card, order, handoff)
-          else if (order != null)
-            ..._trackingSection(colors, order),
-          if (order != null) ...[
-            const SizedBox(height: 22),
-            ..._summary(colors, order),
-          ] else ...[
-            const SizedBox(height: 18),
-            Text(
-              StoreCheckoutCopy.detailsSoon,
-              textAlign: TextAlign.center,
-              style: AppTypography.bodyS.copyWith(
-                color: StoreStyle.tertiary(colors),
-              ),
-            ),
-          ],
-          const SizedBox(height: 18),
-          Center(
-            child: TextButton(
-              onPressed: () => context.pushNamed(AppRouteNames.storeOrders),
-              style: TextButton.styleFrom(foregroundColor: AppColors.brand),
-              child: const Text(StoreCheckoutCopy.allOrders),
-            ),
-          ),
-        ],
-      );
+      body = NexaReadableInset(
+          builder: (_, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.screenH,
+                  6,
+                  AppSpacing.screenH,
+                  AppSpacing.xxxl + MediaQuery.paddingOf(context).bottom,
+                ).add(EdgeInsets.symmetric(horizontal: inset)),
+                children: [
+                  if (pix != null)
+                    ..._pixSection(colors, pix, order, handoff)
+                  else if (card != null)
+                    ..._cardSection(colors, card, order, handoff)
+                  else if (order != null)
+                    ..._trackingSection(colors, order),
+                  if (order != null) ...[
+                    const SizedBox(height: 22),
+                    ..._summary(colors, order),
+                  ] else ...[
+                    const SizedBox(height: 18),
+                    Text(
+                      StoreCheckoutCopy.detailsSoon,
+                      textAlign: TextAlign.center,
+                      style: AppTypography.bodyS.copyWith(
+                        color: StoreStyle.tertiary(colors),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  Center(
+                    child: TextButton(
+                      onPressed: () =>
+                          context.pushNamed(AppRouteNames.storeOrders),
+                      style: TextButton.styleFrom(
+                          foregroundColor: AppColors.brand),
+                      child: const Text(StoreCheckoutCopy.allOrders),
+                    ),
+                  ),
+                ],
+              ));
     }
 
     final pending = pix != null || card != null;

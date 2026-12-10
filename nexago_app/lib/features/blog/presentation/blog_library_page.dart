@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/friendly_error_message.dart';
@@ -40,82 +41,87 @@ class _BlogLibraryPageState extends ConsumerState<BlogLibraryPage> {
 
     return Scaffold(
       backgroundColor: colors.canvas,
-      body: SafeArea(
-        bottom: false,
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.screenH,
-            AppSpacing.sm,
-            AppSpacing.screenH,
-            MediaQuery.paddingOf(context).bottom + 40,
-          ),
-          children: [
-            Row(
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: SafeArea(
+            bottom: false,
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.screenH,
+                AppSpacing.sm,
+                AppSpacing.screenH,
+                MediaQuery.paddingOf(context).bottom + 40,
+              ),
               children: [
-                NexaIconSquareButton(
-                  icon: Icons.arrow_back_rounded,
-                  size: 42,
-                  tooltip: 'Voltar',
-                  onTap: () => blogBack(context, AppRoutes.blog),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      'Salvos e lendo',
-                      style: AppTypography.soraRegular(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.4,
-                        color: colors.onSurface,
+                Row(
+                  children: [
+                    NexaIconSquareButton(
+                      icon: Icons.arrow_back_rounded,
+                      size: 42,
+                      tooltip: 'Voltar',
+                      onTap: () => blogBack(context, AppRoutes.blog),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          'Salvos e lendo',
+                          style: AppTypography.soraRegular(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.4,
+                            color: colors.onSurface,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
+                const SizedBox(height: 16),
+                NexaSegmentedControl<_Tab>(
+                  segments: [
+                    NexaSegment(
+                      value: _Tab.saved,
+                      label: view == null || view.saved.isEmpty
+                          ? 'Salvos'
+                          : 'Salvos · ${view.saved.length}',
+                    ),
+                    const NexaSegment(value: _Tab.finished, label: 'Lidos'),
+                  ],
+                  selected: _tab,
+                  onChanged: (t) => setState(() => _tab = t),
+                ),
+                if (view == null && async.hasError)
+                  BlogMessage(
+                    icon: Icons.cloud_off_rounded,
+                    text: friendlyErrorMessage(
+                      async.error!,
+                      action: 'Não foi possível carregar seus salvos',
+                      logReason: 'blog_library',
+                    ),
+                    actionLabel: 'Tentar de novo',
+                    onAction: () => ref.invalidate(blogLibraryProvider),
+                  )
+                else if (view == null)
+                  const NexaListSkeleton(
+                    count: 4,
+                    avatarSize: 0,
+                    padding: EdgeInsets.only(top: 24),
+                  )
+                else if (_tab == _Tab.saved)
+                  ..._savedTab(view, now)
+                else
+                  ..._finishedTab(view, now),
+                // Avisos por categoria: no fim, nas duas abas.
+                if (view != null) ...[
+                  const SizedBox(height: 22),
+                  const BlogNotifyCard(),
+                ],
               ],
             ),
-            const SizedBox(height: 16),
-            NexaSegmentedControl<_Tab>(
-              segments: [
-                NexaSegment(
-                  value: _Tab.saved,
-                  label: view == null || view.saved.isEmpty
-                      ? 'Salvos'
-                      : 'Salvos · ${view.saved.length}',
-                ),
-                const NexaSegment(value: _Tab.finished, label: 'Lidos'),
-              ],
-              selected: _tab,
-              onChanged: (t) => setState(() => _tab = t),
-            ),
-            if (view == null && async.hasError)
-              BlogMessage(
-                icon: Icons.cloud_off_rounded,
-                text: friendlyErrorMessage(
-                  async.error!,
-                  action: 'Não foi possível carregar seus salvos',
-                  logReason: 'blog_library',
-                ),
-                actionLabel: 'Tentar de novo',
-                onAction: () => ref.invalidate(blogLibraryProvider),
-              )
-            else if (view == null)
-              const NexaListSkeleton(
-                count: 4,
-                avatarSize: 0,
-                padding: EdgeInsets.only(top: 24),
-              )
-            else if (_tab == _Tab.saved)
-              ..._savedTab(view, now)
-            else
-              ..._finishedTab(view, now),
-            // Avisos por categoria: no fim, nas duas abas.
-            if (view != null) ...[
-              const SizedBox(height: 22),
-              const BlogNotifyCard(),
-            ],
-          ],
+          ),
         ),
       ),
     );

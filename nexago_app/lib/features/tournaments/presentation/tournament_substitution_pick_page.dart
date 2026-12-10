@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/athlete_profile_avatar.dart';
@@ -220,86 +221,91 @@ class _TournamentSubstitutionPickPageState
           ],
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.screenH,
-          AppSpacing.lg,
-          AppSpacing.screenH,
-          AppSpacing.xxl,
-        ),
-        children: [
-          TextField(
-            controller: _searchController,
-            onSubmitted: _search,
-            textInputAction: TextInputAction.search,
-            cursorColor: AppColors.brand,
-            style: AppTypography.bodyM.copyWith(
-              color: colors.onSurface,
-              fontWeight: FontWeight.w500,
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screenH,
+              AppSpacing.lg,
+              AppSpacing.screenH,
+              AppSpacing.xxl,
             ),
-            decoration: InputDecoration(
-              hintText: 'Buscar atleta por nome',
-              hintStyle: AppTypography.bodyM.copyWith(
-                color: colors.onSurfaceMuted.withValues(alpha: 0.6),
-              ),
-              prefixIcon: Icon(
-                Icons.search_rounded,
-                color: colors.onSurfaceMuted.withValues(alpha: 0.62),
-              ),
-              filled: true,
-              fillColor: colors.surfaceRaised,
-              contentPadding: const EdgeInsets.symmetric(vertical: 14),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(
-                  color: colors.onSurfaceMuted.withValues(alpha: 0.25),
+            children: [
+              TextField(
+                controller: _searchController,
+                onSubmitted: _search,
+                textInputAction: TextInputAction.search,
+                cursorColor: AppColors.brand,
+                style: AppTypography.bodyM.copyWith(
+                  color: colors.onSurface,
+                  fontWeight: FontWeight.w500,
+                ),
+                decoration: InputDecoration(
+                  hintText: 'Buscar atleta por nome',
+                  hintStyle: AppTypography.bodyM.copyWith(
+                    color: colors.onSurfaceMuted.withValues(alpha: 0.6),
+                  ),
+                  prefixIcon: Icon(
+                    Icons.search_rounded,
+                    color: colors.onSurfaceMuted.withValues(alpha: 0.62),
+                  ),
+                  filled: true,
+                  fillColor: colors.surfaceRaised,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(
+                      color: colors.onSurfaceMuted.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(
+                      color: colors.onSurfaceMuted.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide:
+                        const BorderSide(color: AppColors.brand, width: 1.5),
+                  ),
                 ),
               ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(
-                  color: colors.onSurfaceMuted.withValues(alpha: 0.25),
+              const SizedBox(height: AppSpacing.sm),
+              if (_searching)
+                const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (_results.isNotEmpty) ...[
+                for (final profile in _results)
+                  _CandidateRow(
+                    profile: profile,
+                    busy: _sending,
+                    onInvite: () => _send(profile),
+                  ),
+              ],
+              if (!_loadingRecent && _recentPartners.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.lg),
+                _RecentPartnersSection(
+                  categoryName: categoryName,
+                  partners: _recentPartners,
+                  busy: _sending,
+                  onInvite: _send,
                 ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide:
-                    const BorderSide(color: AppColors.brand, width: 1.5),
-              ),
-            ),
+              ],
+              if (showPaymentNotice) ...[
+                const SizedBox(height: AppSpacing.lg),
+                _PaymentNotice(
+                  text: 'O substituto entra sem pagar de novo — a inscrição da '
+                      '$unitWord já está quitada. O acerto com '
+                      '${widget.replacedName} é entre vocês.',
+                ),
+              ],
+            ],
           ),
-          const SizedBox(height: AppSpacing.sm),
-          if (_searching)
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (_results.isNotEmpty) ...[
-            for (final profile in _results)
-              _CandidateRow(
-                profile: profile,
-                busy: _sending,
-                onInvite: () => _send(profile),
-              ),
-          ],
-          if (!_loadingRecent && _recentPartners.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.lg),
-            _RecentPartnersSection(
-              categoryName: categoryName,
-              partners: _recentPartners,
-              busy: _sending,
-              onInvite: _send,
-            ),
-          ],
-          if (showPaymentNotice) ...[
-            const SizedBox(height: AppSpacing.lg),
-            _PaymentNotice(
-              text: 'O substituto entra sem pagar de novo — a inscrição da '
-                  '$unitWord já está quitada. O acerto com '
-                  '${widget.replacedName} é entre vocês.',
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }

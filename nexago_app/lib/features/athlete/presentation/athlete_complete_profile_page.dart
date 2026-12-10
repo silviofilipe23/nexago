@@ -15,6 +15,7 @@ import '../domain/profile_completion_models.dart';
 import '../domain/profile_completion_providers.dart';
 import 'widgets/gamification_feedback_sheet.dart';
 import 'widgets/profile_completion/profile_completion_widgets.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Tela "Complete seu perfil" (design 02).
 class AthleteCompleteProfilePage extends ConsumerStatefulWidget {
@@ -142,11 +143,11 @@ class _AthleteCompleteProfilePageState
           : RefreshIndicator(
               color: AppColors.brand,
               onRefresh: _syncRewards,
-              child: ListView(
+              child: NexaReadableInset(builder: (_, inset) => ListView(
                 physics: const AlwaysScrollableScrollPhysics(
                   parent: BouncingScrollPhysics(),
                 ),
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32).add(EdgeInsets.symmetric(horizontal: inset)),
                 children: [
                   ProfileCompletionHeroCard(
                     percent: completion.percent,
@@ -181,7 +182,7 @@ class _AthleteCompleteProfilePageState
                     ),
                   ],
                 ],
-              ),
+              )),
             ),
     );
   }

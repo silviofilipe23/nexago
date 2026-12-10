@@ -36,6 +36,7 @@ import 'widgets/agenda/agenda_tabs.dart';
 import 'widgets/agenda/agenda_timeline_widgets.dart';
 import 'widgets/athlete_home/athlete_account_sheet.dart';
 import '../../arenas/domain/waitlist_providers.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Agenda unificada do atleta: reservas, aulas, torneios, Clubinho e Bora
 /// Jogar numa lista contínua que abre no agora ("Próximos"), com o que passou
@@ -283,29 +284,32 @@ class _AthleteAgendaPageState extends ConsumerState<AthleteAgendaPage> {
                   parent: BouncingScrollPhysics(),
                 ),
                 slivers: [
-                  if (_searchVisible)
-                    SliverToBoxAdapter(
-                      child: AgendaSearchField(
-                        controller: _searchController,
-                        onChanged: (value) =>
-                            setState(() => _searchQuery = value),
+                  for (final sliver in [
+                    if (_searchVisible)
+                      SliverToBoxAdapter(
+                        child: AgendaSearchField(
+                          controller: _searchController,
+                          onChanged: (value) =>
+                              setState(() => _searchQuery = value),
+                        ),
                       ),
+                    // Plano de horário (assinatura viva ou vaga oferecida).
+                    const SliverToBoxAdapter(
+                      child: MySchedulePlansAgendaTile(),
                     ),
-                  // Plano de horário (assinatura viva ou vaga oferecida).
-                  const SliverToBoxAdapter(
-                    child: MySchedulePlansAgendaTile(),
-                  ),
-                  // Pix, mensalidades e convites esperando o atleta.
-                  if (pendencies.isNotEmpty)
-                    SliverToBoxAdapter(
-                      child: AgendaPendenciesSection(items: pendencies),
+                    // Pix, mensalidades e convites esperando o atleta.
+                    if (pendencies.isNotEmpty)
+                      SliverToBoxAdapter(
+                        child: AgendaPendenciesSection(items: pendencies),
+                      ),
+                    // "Como foi jogar na arena?" da reserva concluída mais recente.
+                    const SliverToBoxAdapter(
+                      child: AgendaReviewPromptCard(),
                     ),
-                  // "Como foi jogar na arena?" da reserva concluída mais recente.
-                  const SliverToBoxAdapter(
-                    child: AgendaReviewPromptCard(),
-                  ),
-                  ..._buildListSlivers(context, allItems),
-                  const SliverToBoxAdapter(child: SizedBox(height: 88)),
+                    ..._buildListSlivers(context, allItems),
+                    const SliverToBoxAdapter(child: SizedBox(height: 88)),
+                  ])
+                    SliverNexaContentWidth(sliver: sliver)
                 ],
               ),
             ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -127,17 +128,19 @@ class _ProfessorClassClosedPageState
     if (roster != null) {
       body = _body(context, roster);
     } else if (async.hasError) {
-      body = ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          ProfessorRetryCard(
-            message: async.error is ProfessorStudentsException
-                ? (async.error as ProfessorStudentsException).message
-                : 'Não foi possível carregar a chamada.',
-            onRetry: () => ref
-                .invalidate(professorSessionRosterProvider(widget.sessionId)),
-          ),
-        ],
+      body = NexaReadableInset(
+        builder: (context, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+          children: [
+            ProfessorRetryCard(
+              message: async.error is ProfessorStudentsException
+                  ? (async.error as ProfessorStudentsException).message
+                  : 'Não foi possível carregar a chamada.',
+              onRetry: () => ref
+                  .invalidate(professorSessionRosterProvider(widget.sessionId)),
+            ),
+          ],
+        ),
       );
     } else {
       body = const Center(

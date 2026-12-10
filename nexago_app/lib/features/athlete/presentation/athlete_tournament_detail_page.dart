@@ -12,6 +12,7 @@ import 'widgets/tournament_detail/tournament_detail_campaign_section.dart';
 import 'widgets/tournament_detail/tournament_detail_info_cards.dart';
 import 'widgets/tournament_detail/tournament_detail_summary_card.dart';
 import '../../tournaments/presentation/widgets/tournament_review/tournament_review_cta.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Detalhes do torneio na visão do atleta — campanha e jogos (protótipo 10).
 class AthleteTournamentDetailPage extends ConsumerWidget {
@@ -112,20 +113,22 @@ class _DetailBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-      children: [
-        TournamentDetailSummaryCard(detail: detail),
-        SizedBox(height: 12),
-        TournamentReviewCta(tournamentId: detail.tournamentId),
-        TournamentDetailInfoCards(detail: detail),
-        SizedBox(height: 24),
-        TournamentDetailCampaignSection(
-          detail: detail,
-          onMatchTap: (match) => _onMatchTap(context, match),
-        ),
-      ],
-    );
+    return NexaReadableInset(
+        builder: (_, inset) => ListView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32)
+                  .add(EdgeInsets.symmetric(horizontal: inset)),
+              children: [
+                TournamentDetailSummaryCard(detail: detail),
+                SizedBox(height: 12),
+                TournamentReviewCta(tournamentId: detail.tournamentId),
+                TournamentDetailInfoCards(detail: detail),
+                SizedBox(height: 24),
+                TournamentDetailCampaignSection(
+                  detail: detail,
+                  onMatchTap: (match) => _onMatchTap(context, match),
+                ),
+              ],
+            ));
   }
 
   void _onMatchTap(BuildContext context, AthleteTournamentCampaignMatch match) {

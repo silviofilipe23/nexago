@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -251,7 +252,12 @@ class _RegistrationGatePageState extends ConsumerState<RegistrationGatePage> {
           tooltip: 'Voltar',
         ),
       ),
-      body: child,
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: child,
+        ),
+      ),
     );
   }
 

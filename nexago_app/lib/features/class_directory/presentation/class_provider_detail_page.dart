@@ -2,6 +2,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/nexa_breakpoints.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/links/open_external_url.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
@@ -157,105 +159,108 @@ class _ClassProviderDetailPageState
               SliverToBoxAdapter(
                 child: _Hero(detail: d, accent: accent, onBack: _back),
               ),
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(22, 6, 22, 150),
-                sliver: SliverList.list(
-                  children: [
-                    _Stats(items: _stats(d)),
-                    const SizedBox(height: 30),
-                    _Label(d.isCenter ? 'PROGRAMAS E TURMAS' : 'TURMAS'),
-                    const SizedBox(height: 14),
-                    if (d.programs.length > 1) ...[
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        clipBehavior: Clip.none,
-                        child: Row(
-                          children: [
-                            AvailabilityChoiceChip(
-                              label: 'Todos',
-                              selected: _program == null,
-                              onTap: () => setState(() => _program = null),
-                            ),
-                            for (final p in d.programs) ...[
-                              const SizedBox(width: 6),
-                              AvailabilityChoiceChip(
-                                key: Key('class-program-${p.programId}'),
-                                label: p.name,
-                                selected: _program == p.programId,
-                                onTap: () =>
-                                    setState(() => _program = p.programId),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
+              SliverNexaContentWidth(
+                sliver: SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(22, 6, 22, 150),
+                  sliver: SliverList.list(
+                    children: [
+                      _Stats(items: _stats(d)),
+                      const SizedBox(height: 30),
+                      _Label(d.isCenter ? 'PROGRAMAS E TURMAS' : 'TURMAS'),
                       const SizedBox(height: 14),
-                    ],
-                    if (days.isEmpty)
-                      Text(
-                        'Nenhuma turma aberta no momento.',
-                        style: AppTypography.bodyS.copyWith(
-                          fontSize: 13,
-                          color: ProfessorLinksStyle.dim(colors),
-                        ),
-                      )
-                    else ...[
-                      _DayTabs(
-                        days: days,
-                        value: day,
-                        accent: accent,
-                        onChanged: (v) => setState(() {
-                          _day = v;
-                          _selectedClassId = null;
-                        }),
-                      ),
-                      for (var i = 0; i < dayClasses.length; i++)
-                        _ClassRow(
-                          key: Key('class-row-${dayClasses[i].classId}'),
-                          item: dayClasses[i],
-                          selected: dayClasses[i].classId == selected?.classId,
-                          divider: i > 0,
-                          accent: accent,
-                          onTap: () => setState(
-                            () => _selectedClassId = dayClasses[i].classId,
+                      if (d.programs.length > 1) ...[
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          clipBehavior: Clip.none,
+                          child: Row(
+                            children: [
+                              AvailabilityChoiceChip(
+                                label: 'Todos',
+                                selected: _program == null,
+                                onTap: () => setState(() => _program = null),
+                              ),
+                              for (final p in d.programs) ...[
+                                const SizedBox(width: 6),
+                                AvailabilityChoiceChip(
+                                  key: Key('class-program-${p.programId}'),
+                                  label: p.name,
+                                  selected: _program == p.programId,
+                                  onTap: () =>
+                                      setState(() => _program = p.programId),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
-                    ],
-                    if (d.trial != null) ...[
-                      const SizedBox(height: 30),
-                      const _Label('AULA EXPERIMENTAL'),
-                      const SizedBox(height: 14),
-                      _TrialCard(trial: d.trial!),
-                    ],
-                    if (plans.isNotEmpty) ...[
-                      const SizedBox(height: 30),
-                      const _Label('PLANOS'),
-                      const SizedBox(height: 14),
-                      _Plans(plans: plans, accent: accent),
-                      const SizedBox(height: 10),
-                      Text(
-                        _plansNote(d),
-                        style: AppTypography.bodyS.copyWith(
-                          fontSize: 12,
-                          height: 1.5,
-                          color: ProfessorLinksStyle.dim(colors),
+                        const SizedBox(height: 14),
+                      ],
+                      if (days.isEmpty)
+                        Text(
+                          'Nenhuma turma aberta no momento.',
+                          style: AppTypography.bodyS.copyWith(
+                            fontSize: 13,
+                            color: ProfessorLinksStyle.dim(colors),
+                          ),
+                        )
+                      else ...[
+                        _DayTabs(
+                          days: days,
+                          value: day,
+                          accent: accent,
+                          onChanged: (v) => setState(() {
+                            _day = v;
+                            _selectedClassId = null;
+                          }),
                         ),
-                      ),
+                        for (var i = 0; i < dayClasses.length; i++)
+                          _ClassRow(
+                            key: Key('class-row-${dayClasses[i].classId}'),
+                            item: dayClasses[i],
+                            selected:
+                                dayClasses[i].classId == selected?.classId,
+                            divider: i > 0,
+                            accent: accent,
+                            onTap: () => setState(
+                              () => _selectedClassId = dayClasses[i].classId,
+                            ),
+                          ),
+                      ],
+                      if (d.trial != null) ...[
+                        const SizedBox(height: 30),
+                        const _Label('AULA EXPERIMENTAL'),
+                        const SizedBox(height: 14),
+                        _TrialCard(trial: d.trial!),
+                      ],
+                      if (plans.isNotEmpty) ...[
+                        const SizedBox(height: 30),
+                        const _Label('PLANOS'),
+                        const SizedBox(height: 14),
+                        _Plans(plans: plans, accent: accent),
+                        const SizedBox(height: 10),
+                        Text(
+                          _plansNote(d),
+                          style: AppTypography.bodyS.copyWith(
+                            fontSize: 12,
+                            height: 1.5,
+                            color: ProfessorLinksStyle.dim(colors),
+                          ),
+                        ),
+                      ],
+                      if (d.professors.isNotEmpty) ...[
+                        const SizedBox(height: 30),
+                        _Label(d.isCenter ? 'EQUIPE TÉCNICA' : 'PROFESSORES'),
+                        const SizedBox(height: 14),
+                        _Staff(people: d.professors, accent: accent),
+                      ],
+                      if (d.places.isNotEmpty) ...[
+                        const SizedBox(height: 30),
+                        _Label(d.isCenter ? 'ONDE ACONTECE' : 'ONDE FICA'),
+                        const SizedBox(height: 6),
+                        for (var i = 0; i < d.places.length; i++)
+                          _PlaceRow(place: d.places[i], divider: i > 0),
+                      ],
                     ],
-                    if (d.professors.isNotEmpty) ...[
-                      const SizedBox(height: 30),
-                      _Label(d.isCenter ? 'EQUIPE TÉCNICA' : 'PROFESSORES'),
-                      const SizedBox(height: 14),
-                      _Staff(people: d.professors, accent: accent),
-                    ],
-                    if (d.places.isNotEmpty) ...[
-                      const SizedBox(height: 30),
-                      _Label(d.isCenter ? 'ONDE ACONTECE' : 'ONDE FICA'),
-                      const SizedBox(height: 6),
-                      for (var i = 0; i < d.places.length; i++)
-                        _PlaceRow(place: d.places[i], divider: i > 0),
-                    ],
-                  ],
+                  ),
                 ),
               ),
             ],
@@ -344,89 +349,95 @@ class _Hero extends StatelessWidget {
           ].join(' — ');
     return SizedBox(
       height: 360 + top * 0.5,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (cover == null)
-            fallback
-          else
-            CachedNetworkImage(
-              imageUrl: cover,
-              fit: BoxFit.cover,
-              errorWidget: (_, __, ___) => fallback,
-            ),
-          // Véu: escurece o topo (botões) e funde o pé no fundo da tela.
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  const Color(0x8C050505),
-                  const Color(0x00050505),
-                  const Color(0x33050505),
-                  const Color(0xEB050505),
-                  context.themeColors.canvas,
-                ],
-                stops: const [0, 0.22, 0.5, 0.84, 1],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+// Texto do hero alinhado à coluna de leitura no tablet; a capa segue na largura toda.
+          final inset = NexaContentWidth.insetFor(constraints.maxWidth);
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              if (cover == null)
+                fallback
+              else
+                CachedNetworkImage(
+                  imageUrl: cover,
+                  fit: BoxFit.cover,
+                  errorWidget: (_, __, ___) => fallback,
+                ),
+              // Véu: escurece o topo (botões) e funde o pé no fundo da tela.
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      const Color(0x8C050505),
+                      const Color(0x00050505),
+                      const Color(0x33050505),
+                      const Color(0xEB050505),
+                      context.themeColors.canvas,
+                    ],
+                    stops: const [0, 0.22, 0.5, 0.84, 1],
+                  ),
+                ),
               ),
-            ),
-          ),
-          Positioned(
-            top: top + 8,
-            left: 16,
-            child: _GlassButton(
-              icon: Icons.arrow_back_rounded,
-              label: 'Voltar',
-              onTap: onBack,
-            ),
-          ),
-          Positioned(
-            left: 22,
-            right: 22,
-            bottom: 18,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  d.kind.tagLabel.toUpperCase(),
-                  style: ProfessorLinksStyle.mono(
-                    9.5,
-                    weight: FontWeight.w600,
-                    color: accent,
-                  ).copyWith(letterSpacing: 2.2),
+              Positioned(
+                top: top + 8,
+                left: 16,
+                child: _GlassButton(
+                  icon: Icons.arrow_back_rounded,
+                  label: 'Voltar',
+                  onTap: onBack,
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  d.name,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: ProfessorLinksStyle.display(
-                    32,
-                    weight: FontWeight.w700,
-                    color: AppColors.white,
-                  ).copyWith(height: 1.04, letterSpacing: -1.1),
-                ),
-                if (description.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 320),
-                    child: Text(
-                      description,
+              ),
+              Positioned(
+                left: 22 + inset,
+                right: 22 + inset,
+                bottom: 18,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      d.kind.tagLabel.toUpperCase(),
+                      style: ProfessorLinksStyle.mono(
+                        9.5,
+                        weight: FontWeight.w600,
+                        color: accent,
+                      ).copyWith(letterSpacing: 2.2),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      d.name,
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTypography.bodyS.copyWith(
-                        fontSize: 13,
-                        height: 1.45,
-                        color: AppColors.white.withValues(alpha: 0.7),
-                      ),
+                      style: ProfessorLinksStyle.display(
+                        32,
+                        weight: FontWeight.w700,
+                        color: AppColors.white,
+                      ).copyWith(height: 1.04, letterSpacing: -1.1),
                     ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
+                    if (description.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 320),
+                        child: Text(
+                          description,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.bodyS.copyWith(
+                            fontSize: 13,
+                            height: 1.45,
+                            color: AppColors.white.withValues(alpha: 0.7),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -1149,89 +1160,92 @@ class _Footer extends StatelessWidget {
           stops: const [0, 0.7, 1],
         ),
       ),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(18, 10, 10, 10),
-        decoration: BoxDecoration(
-          color: colors.surfaceRaised,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: ProfessorLinksStyle.line2(colors)),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    kicker,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.bodyS.copyWith(
-                      fontSize: 11,
-                      color: ProfessorLinksStyle.dim(colors),
+      child: NexaContentWidth(
+        maxWidth: NexaBreakpoints.readableContentWidth - 36,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(18, 10, 10, 10),
+          decoration: BoxDecoration(
+            color: colors.surfaceRaised,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: ProfessorLinksStyle.line2(colors)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      kicker,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.bodyS.copyWith(
+                        fontSize: 11,
+                        color: ProfessorLinksStyle.dim(colors),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: ProfessorLinksStyle.display(
-                      14.5,
-                      weight: FontWeight.w600,
-                      color: colors.onSurface,
+                    const SizedBox(height: 2),
+                    Text(
+                      value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: ProfessorLinksStyle.display(
+                        14.5,
+                        weight: FontWeight.w600,
+                        color: colors.onSurface,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            SizedBox(
-              height: 46,
-              child: FilledButton.icon(
-                key: const Key('class-provider-contact'),
-                onPressed: bookTrial
-                    ? () => openClassTrialBooking(context, detail,
-                        classId: c?.classId)
-                    : url == null
-                        ? null
-                        : () async {
-                            final ok = await openExternalUrl(url);
-                            if (!ok && context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                      'Não foi possível abrir o WhatsApp.'),
-                                ),
-                              );
-                            }
-                          },
-                style: FilledButton.styleFrom(
-                  backgroundColor: colors.onSurface,
-                  foregroundColor: colors.canvas,
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                  textStyle: AppTypography.labelL.copyWith(fontSize: 13.5),
-                ),
-                icon: Icon(
-                  bookTrial
-                      ? Icons.calendar_month_rounded
-                      : Icons.chat_bubble_outline_rounded,
-                  size: 17,
-                ),
-                label: Text(
-                  c?.isFull == true
-                      ? 'Lista de espera'
-                      : detail.trial != null
-                          ? 'Agendar'
-                          : 'Quero entrar',
+                  ],
                 ),
               ),
-            ),
-          ],
+              const SizedBox(width: 12),
+              SizedBox(
+                height: 46,
+                child: FilledButton.icon(
+                  key: const Key('class-provider-contact'),
+                  onPressed: bookTrial
+                      ? () => openClassTrialBooking(context, detail,
+                          classId: c?.classId)
+                      : url == null
+                          ? null
+                          : () async {
+                              final ok = await openExternalUrl(url);
+                              if (!ok && context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                        'Não foi possível abrir o WhatsApp.'),
+                                  ),
+                                );
+                              }
+                            },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: colors.onSurface,
+                    foregroundColor: colors.canvas,
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    textStyle: AppTypography.labelL.copyWith(fontSize: 13.5),
+                  ),
+                  icon: Icon(
+                    bookTrial
+                        ? Icons.calendar_month_rounded
+                        : Icons.chat_bubble_outline_rounded,
+                    size: 17,
+                  ),
+                  label: Text(
+                    c?.isFull == true
+                        ? 'Lista de espera'
+                        : detail.trial != null
+                            ? 'Agendar'
+                            : 'Quero entrar',
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -12,6 +12,7 @@ import '../../arena/domain/payout_pix_key_type.dart';
 import '../data/organizer_wallet_repository.dart';
 import '../domain/organizer_wallet_providers.dart';
 import 'widgets/awaiting_settlement_note.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 /// Caixa de cada EVENTO que a pessoa alcança: saldo, extrato, saques e o
 /// pedido de saque.
@@ -293,8 +294,8 @@ class _OrganizerFinancialPageState
     final available = current.availableReais;
     final viewerUid = ref.watch(currentOrganizerIdProvider) ?? '';
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+    return NexaReadableInset(builder: (context, inset) => ListView(
+      padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
       children: [
         if (staleWarning) ...[
           _StaleDataWarning(
@@ -350,7 +351,7 @@ class _OrganizerFinancialPageState
         else
           ...view.ledger.map((e) => _LedgerTile(entry: e)),
       ],
-    );
+    ));
   }
 
   /// `selected == null`: a pessoa não alcança caixa nenhum. É o que vê quem é
@@ -364,8 +365,8 @@ class _OrganizerFinancialPageState
     required bool busy,
     required String? selectedId,
   }) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+    return NexaReadableInset(builder: (context, inset) => ListView(
+      padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
       children: [
         if (staleWarning) ...[
           _StaleDataWarning(
@@ -386,7 +387,7 @@ class _OrganizerFinancialPageState
           'para ela.',
         ),
       ],
-    );
+    ));
   }
 }
 

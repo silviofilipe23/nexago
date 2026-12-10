@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/formatting/app_currency_format.dart';
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -57,118 +58,121 @@ class ProfessorWalletPage extends ConsumerWidget {
       title: 'Carteira própria',
       subtitle: month.toUpperCase(),
       onBack: () => popOrGo(context, AppRoutes.professorMore),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          if (account.hasValue &&
-              !(account.valueOrNull?.isApproved ?? false)) ...[
-            ProfessorAccountBanner(account: account.valueOrNull),
-            const SizedBox(height: 14),
-          ],
-          if (summary == null && chargesAsync.hasError)
-            ProfessorRetryCard(
-              message: 'Não foi possível carregar suas cobranças.',
-              onRetry: () => ref.invalidate(professorWalletChargesProvider),
-            )
-          else if (summary == null)
-            const ProfessorWalletLoading()
-          else ...[
-            _Hero(summary: summary, month: month, courtCost: courtCost),
-            if (summary.overdue.isNotEmpty) ...[
-              const SizedBox(height: 22),
-              ProfessorLinksKicker(
-                'Atrasados · ${summary.overdue.length}',
-                color: AppColors.live,
-              ),
-              const SizedBox(height: 4),
-              for (final c in summary.overdue)
-                _OverdueRow(charge: c, todayKey: todayKey),
+      body: NexaReadableInset(
+        builder: (context, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+          children: [
+            if (account.hasValue &&
+                !(account.valueOrNull?.isApproved ?? false)) ...[
+              ProfessorAccountBanner(account: account.valueOrNull),
+              const SizedBox(height: 14),
             ],
-          ],
-          const SizedBox(height: 22),
-          const ProfessorLinksKicker('Custo de quadra'),
-          const SizedBox(height: 8),
-          ProfessorRowsBlock(
-            key: const Key('professor-wallet-court-cost'),
-            children: [
-              ProfessorInfoRow(
-                key: const Key('professor-wallet-court-past'),
-                label: 'Reservas do mês',
-                value: formatBRL(courtCost.pastReais),
-                sub: _reservas(courtCost.pastCount),
-              ),
-              ProfessorInfoRow(
-                key: const Key('professor-wallet-court-upcoming'),
-                label: 'Próximas reservadas',
-                value: formatBRL(courtCost.upcomingReais),
-                sub: '${_reservas(courtCost.upcomingCount)} até o fim do mês',
-                last: true,
-              ),
-            ],
-          ),
-          const SizedBox(height: 22),
-          Row(
-            children: [
-              Expanded(
-                child: ProfessorLinksKicker(
-                  students == null
-                      ? 'Alunos da carteira'
-                      : 'Alunos da carteira · ${students.length}',
+            if (summary == null && chargesAsync.hasError)
+              ProfessorRetryCard(
+                message: 'Não foi possível carregar suas cobranças.',
+                onRetry: () => ref.invalidate(professorWalletChargesProvider),
+              )
+            else if (summary == null)
+              const ProfessorWalletLoading()
+            else ...[
+              _Hero(summary: summary, month: month, courtCost: courtCost),
+              if (summary.overdue.isNotEmpty) ...[
+                const SizedBox(height: 22),
+                ProfessorLinksKicker(
+                  'Atrasados · ${summary.overdue.length}',
+                  color: AppColors.live,
                 ),
-              ),
+                const SizedBox(height: 4),
+                for (final c in summary.overdue)
+                  _OverdueRow(charge: c, todayKey: todayKey),
+              ],
             ],
-          ),
-          const SizedBox(height: 4),
-          if (students == null && studentsAsync.hasError)
-            ProfessorRetryCard(
-              message: 'Não foi possível carregar seus alunos.',
-              onRetry: () => ref.invalidate(professorWalletAllStudentsProvider),
-            )
-          else if (students == null)
-            const ProfessorWalletLoading()
-          else if (students.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: ProfessorMutedText(
-                'Nenhum aluno na sua carteira ainda. Adicione um atleta '
-                'nexaGO: ele recebe um convite e, ao aceitar, você já pode '
-                'cobrar.',
-              ),
-            )
-          else
-            for (final s in students)
-              ProfessorWalletStudentRow(
-                key: Key('professor-wallet-student-${s.athleteId}'),
-                student: s,
-                planName: professorPlanById(plans, s.planId)?.name,
-                standing: charges == null
-                    ? null
-                    : professorWalletStudentStanding(
-                        charges, s.athleteId, todayKey),
-                onTap: () => openProfessorWalletStudent(context, s.athleteId),
-              ),
-          const SizedBox(height: 12),
-          ProfessorLinksGhostButton(
-            key: const Key('professor-wallet-add-student'),
-            label: 'Adicionar aluno',
-            height: 44,
-            onPressed: () =>
-                context.pushNamed(AppRouteNames.professorWalletAddStudent),
-          ),
-          if (charges != null && charges.isNotEmpty) ...[
             const SizedBox(height: 22),
-            const ProfessorLinksKicker('Cobranças recentes'),
+            const ProfessorLinksKicker('Custo de quadra'),
+            const SizedBox(height: 8),
+            ProfessorRowsBlock(
+              key: const Key('professor-wallet-court-cost'),
+              children: [
+                ProfessorInfoRow(
+                  key: const Key('professor-wallet-court-past'),
+                  label: 'Reservas do mês',
+                  value: formatBRL(courtCost.pastReais),
+                  sub: _reservas(courtCost.pastCount),
+                ),
+                ProfessorInfoRow(
+                  key: const Key('professor-wallet-court-upcoming'),
+                  label: 'Próximas reservadas',
+                  value: formatBRL(courtCost.upcomingReais),
+                  sub: '${_reservas(courtCost.upcomingCount)} até o fim do mês',
+                  last: true,
+                ),
+              ],
+            ),
+            const SizedBox(height: 22),
+            Row(
+              children: [
+                Expanded(
+                  child: ProfessorLinksKicker(
+                    students == null
+                        ? 'Alunos da carteira'
+                        : 'Alunos da carteira · ${students.length}',
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 4),
-            for (final c in charges.take(_recentLimit))
-              ProfessorChargeRow(
-                key: Key('professor-wallet-charge-${c.id}'),
-                charge: c,
-                todayKey: todayKey,
-                withStudent: true,
-                onTap: () => openProfessorWalletStudent(context, c.athleteId),
-              ),
+            if (students == null && studentsAsync.hasError)
+              ProfessorRetryCard(
+                message: 'Não foi possível carregar seus alunos.',
+                onRetry: () =>
+                    ref.invalidate(professorWalletAllStudentsProvider),
+              )
+            else if (students == null)
+              const ProfessorWalletLoading()
+            else if (students.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: ProfessorMutedText(
+                  'Nenhum aluno na sua carteira ainda. Adicione um atleta '
+                  'nexaGO: ele recebe um convite e, ao aceitar, você já pode '
+                  'cobrar.',
+                ),
+              )
+            else
+              for (final s in students)
+                ProfessorWalletStudentRow(
+                  key: Key('professor-wallet-student-${s.athleteId}'),
+                  student: s,
+                  planName: professorPlanById(plans, s.planId)?.name,
+                  standing: charges == null
+                      ? null
+                      : professorWalletStudentStanding(
+                          charges, s.athleteId, todayKey),
+                  onTap: () => openProfessorWalletStudent(context, s.athleteId),
+                ),
+            const SizedBox(height: 12),
+            ProfessorLinksGhostButton(
+              key: const Key('professor-wallet-add-student'),
+              label: 'Adicionar aluno',
+              height: 44,
+              onPressed: () =>
+                  context.pushNamed(AppRouteNames.professorWalletAddStudent),
+            ),
+            if (charges != null && charges.isNotEmpty) ...[
+              const SizedBox(height: 22),
+              const ProfessorLinksKicker('Cobranças recentes'),
+              const SizedBox(height: 4),
+              for (final c in charges.take(_recentLimit))
+                ProfessorChargeRow(
+                  key: Key('professor-wallet-charge-${c.id}'),
+                  charge: c,
+                  todayKey: todayKey,
+                  withStudent: true,
+                  onTap: () => openProfessorWalletStudent(context, c.athleteId),
+                ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

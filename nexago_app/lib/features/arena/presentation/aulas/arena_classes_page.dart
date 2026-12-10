@@ -5,6 +5,7 @@ import 'package:nexago_app/core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import 'package:nexago_app/core/theme/app_typography.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/routes.dart';
 import '../../domain/arena_access_providers.dart';
 import '../../domain/arena_date_utils.dart';
@@ -289,17 +290,23 @@ class _Body extends ConsumerWidget {
     return CustomScrollView(
       physics: ArenaDashboardTokens.shellScrollPhysics,
       slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(
-            ArenaDashboardTokens.horizontalPadding,
-            14,
-            ArenaDashboardTokens.horizontalPadding,
-            0,
+        SliverNexaContentWidth(
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(
+                  ArenaDashboardTokens.horizontalPadding,
+                  14,
+                  ArenaDashboardTokens.horizontalPadding,
+                  0,
+                ),
+                sliver: SliverList.list(children: header),
+              ),
+              ...slivers,
+              SliverToBoxAdapter(child: SizedBox(height: bottom)),
+            ],
           ),
-          sliver: SliverList.list(children: header),
         ),
-        ...slivers,
-        SliverToBoxAdapter(child: SizedBox(height: bottom)),
       ],
     );
   }

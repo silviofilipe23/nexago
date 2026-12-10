@@ -355,8 +355,8 @@ class _StorePageState extends ConsumerState<StorePage> {
         : MediaQuery.paddingOf(context).bottom;
 
     SliverGridDelegate gridDelegate() =>
-        SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
+        SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: StoreStyle.gridMaxTileWidth,
           crossAxisSpacing: StoreStyle.gridGap,
           mainAxisSpacing: 18,
           mainAxisExtent: extent,

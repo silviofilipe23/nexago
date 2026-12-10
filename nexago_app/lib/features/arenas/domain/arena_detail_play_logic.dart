@@ -1,3 +1,4 @@
+import '../../../core/formatting/app_currency_format.dart';
 import '../../../core/time/nexago_event_timezone.dart';
 import '../../organizer_public_profile/domain/organizer_public_profile_logic.dart';
 import '../../tournaments/domain/tournament_detail_model.dart';
@@ -28,6 +29,18 @@ String clubSessionWhenLabel(ArenaClubSession session) {
   if (day == null) return time;
   return '${_weekdays[day.weekday - 1]} ${_dayMonth(day)} · $time';
 }
+
+/// "Qui 10/12 · 19h": dia e início, para a faixa de uma linha do topo.
+String clubSessionStartLabel(ArenaClubSession session) {
+  final start = clubHourLabel(session.startTime);
+  final day = session.dateOnly;
+  if (day == null) return start;
+  return '${_weekdays[day.weekday - 1]} ${_dayMonth(day)} · $start';
+}
+
+/// Preço por atleta: "R\$ 35" no valor redondo; com centavos, "R\$ 35,50".
+String clubSessionPriceLabel(double reais) =>
+    reais % 1 == 0 ? formatBRLWhole(reais) : formatBRL(reais);
 
 /// "4 vagas", "1 vaga" ou "Lista cheia".
 String clubSessionSpotsLabel(ArenaClubSession session) {

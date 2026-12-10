@@ -216,7 +216,7 @@ const SOON_GIFTS = ['Crédito nexaGO', 'Brinde físico', 'Parceiro do Clube', 'H
   styles: `
     :host { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
     .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-    .fixed { cursor: default; }
+    .fixed { cursor: default; display: inline-flex; align-items: center; }
     .soon { opacity: 0.55; cursor: not-allowed; display: inline-flex; align-items: center; gap: 6px; }
     .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
     .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }

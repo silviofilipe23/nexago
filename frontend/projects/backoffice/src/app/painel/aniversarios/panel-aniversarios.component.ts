@@ -42,24 +42,26 @@ type Confirm = 'enable' | 'pause' | 'notify' | null;
     <bo-panel-shell>
       <bo-page-header title="Aniversários" subtitle="Engajamento › Brindes de aniversário">
         @if (draft(); as d) {
-          <bo-pill [tone]="saved()?.enabled ? 'green' : 'dim'">
-            {{ saved()?.enabled ? 'Automático ligado' : 'Automático desligado' }}
-          </bo-pill>
-          <button type="button" class="bo-mini-btn" [disabled]="busy()" (click)="confirm.set(saved()?.enabled ? 'pause' : 'enable')">
-            {{ saved()?.enabled ? 'Pausar envios' : 'Ligar envios' }}
-          </button>
-          <button type="button" class="bo-mini-btn" [disabled]="busy() || problems().length > 0" (click)="sendTest()">
-            <bo-icon name="bell" [size]="13" />
-            Enviar teste para mim
-          </button>
-          <button
-            type="button"
-            class="bo-mini-btn bo-mini-btn-primary"
-            [disabled]="busy() || !dirty() || problems().length > 0"
-            (click)="save(d)"
-          >
-            Salvar regra
-          </button>
+          <div class="actions">
+            <bo-pill [tone]="saved()?.enabled ? 'green' : 'dim'">
+              {{ saved()?.enabled ? 'Automático ligado' : 'Automático desligado' }}
+            </bo-pill>
+            <button type="button" class="bo-mini-btn" [disabled]="busy()" (click)="confirm.set(saved()?.enabled ? 'pause' : 'enable')">
+              {{ saved()?.enabled ? 'Pausar envios' : 'Ligar envios' }}
+            </button>
+            <button type="button" class="bo-mini-btn" [disabled]="busy() || problems().length > 0" (click)="sendTest()">
+              <bo-icon name="bell" [size]="13" />
+              Enviar teste para mim
+            </button>
+            <button
+              type="button"
+              class="bo-mini-btn bo-mini-btn-primary"
+              [disabled]="busy() || !dirty() || problems().length > 0"
+              (click)="save(d)"
+            >
+              Salvar regra
+            </button>
+          </div>
         }
       </bo-page-header>
 
@@ -143,14 +145,19 @@ type Confirm = 'enable' | 'pause' | 'notify' | null;
     .body { padding: 24px 32px 40px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
     @media (max-width: 760px) { .body { padding: 16px; } }
     .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
-    @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 1100px) {
+      .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .kpis > :last-child { grid-column: 1 / -1; }
+    }
     .columns { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
     @media (max-width: 1100px) { .columns { grid-template-columns: 1fr; } }
     .dirty { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 12.5px; color: var(--nx-orange-400); }
     .note { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 12.5px; color: var(--nx-text-dim); }
     .skeleton { height: 320px; border-radius: var(--nx-r-3); background: var(--nx-surface-1); opacity: 0.6; }
     .retry { align-self: flex-start; }
-    .bo-mini-btn { display: inline-flex; align-items: center; gap: 6px; }
+    .actions { flex: 1000 1 0; min-width: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
+    .actions > * { flex: none; }
+    .bo-mini-btn { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
   `,
 })
 export class PanelAniversariosComponent {

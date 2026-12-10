@@ -145,6 +145,8 @@ export type CouponProblem =
   | "esgotado"
   | "ja_usado"
   | "reservado"
+  /** Cupom pessoal (ex.: presente de aniversário) de outra conta. */
+  | "de_outro_atleta"
   /** O desconto do embaixador é maior: o cupom fica de fora (não trava o checkout). */
   | "nao_acumula";
 
@@ -218,6 +220,7 @@ const COUPON_MESSAGES: Record<CouponProblem, string> = {
   esgotado: "Esse cupom chegou ao limite de usos",
   ja_usado: "Você já usou esse cupom",
   reservado: "Esse cupom está num pedido seu esperando o Pix",
+  de_outro_atleta: "Esse cupom é pessoal e não é da sua conta",
   nao_acumula: "O desconto da indicação é maior que este cupom",
 };
 
@@ -482,6 +485,7 @@ export function priceCoupon(
   channel: CheckoutChannel,
   delivery: CheckoutDelivery | null,
   now: Date,
+  uid: string | null = null,
 ): QuoteCoupon {
   const normalized = code.trim().toUpperCase();
   const fail = (problem: CouponProblem, minCents?: number | null): QuoteCoupon => ({
@@ -493,6 +497,9 @@ export function priceCoupon(
   const today = saoPauloDate(now);
   const startDate = str(c["startDate"]);
   const endDate = str(c["endDate"]) || null;
+  // Cupom pessoal: só o dono usa (quem não é o dono nem descobre validade ou escopo).
+  const ownerUid = str(c["ownerUid"]);
+  if (ownerUid && ownerUid !== uid) return fail("de_outro_atleta");
   if (c["endedAt"] || (endDate !== null && endDate < today)) return fail("encerrado");
   if (c["paused"] === true) return fail("pausado");
   if (startDate && startDate > today) return fail("agendado");
@@ -594,7 +601,7 @@ export function priceCheckout(
   const units = okLines.reduce((n, l) => n + l.qty, 0);
 
   const code = input.couponCode?.trim() ?? "";
-  const priced = code ? priceCoupon(code, snap.coupon, lines, input.channel, delivery, now) : null;
+  const priced = code ? priceCoupon(code, snap.coupon, lines, input.channel, delivery, now, snap.uid) : null;
   const {coupon, couponCents, squad, squadCents} = pickPromo(priced, snap, subtotalCents);
   const promoCents = couponCents + squadCents;
 

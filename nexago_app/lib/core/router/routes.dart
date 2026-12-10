@@ -436,6 +436,12 @@ abstract final class AppRoutes {
   static const String yearRecap = '/athlete/retrospectiva/:year';
 
   static String yearRecapFor(int year) => '/athlete/retrospectiva/$year';
+
+  /// Presente de aniversário do ano ("Meu presente"). O push `birthday_gift`
+  /// abre esta rota (`functions/src/birthday-gifts.ts`).
+  static const String birthdayGift = '/athlete/aniversario/:year';
+
+  static String birthdayGiftFor(int year) => '/athlete/aniversario/$year';
   static const String appNewsStories = '/athlete/novidades/stories';
   static const String appNewsDetail = '/athlete/novidades/:featureId';
 
@@ -1355,6 +1361,7 @@ abstract final class AppRouteNames {
   static const String athleteReferral = 'athleteReferral';
   static const String appNews = 'appNews';
   static const String yearRecap = 'yearRecap';
+  static const String birthdayGift = 'birthdayGift';
   static const String appNewsStories = 'appNewsStories';
   static const String appNewsDetail = 'appNewsDetail';
   static const String appGuide = 'appGuide';

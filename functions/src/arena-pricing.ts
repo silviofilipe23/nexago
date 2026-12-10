@@ -314,10 +314,13 @@ function slotInSelection(
   selEnd: string,
 ): boolean {
   const ss = toMinutes(slotStart);
-  const se = toMinutes(slotEnd);
+  let se = toMinutes(slotEnd);
   let rs = toMinutes(selStart);
   let re = toMinutes(selEnd);
   if (ss == null || se == null || rs == null || re == null) return false;
+  // 00:00 como fim é a meia-noite do fim do dia, no horário e no intervalo:
+  // sem isso o horário das 23:00 "cabe" em qualquer reserva que começa antes.
+  if (se === 0 && ss > 0) se = 24 * 60;
   if (re === 0 && rs > 0) re = 24 * 60;
   return ss >= rs && se <= re;
 }

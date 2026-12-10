@@ -1,5 +1,7 @@
-import 'package:nexago_app/core/ui/app_status_views.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/ui/app_snackbar.dart';
+import 'package:nexago_app/core/ui/app_status_views.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nexago_app/core/theme/app_colors.dart';
@@ -8,8 +10,12 @@ import 'package:nexago_app/core/theme/app_typography.dart';
 
 import '../../domain/match_ops/match_ops_providers.dart';
 import '../../domain/tournament_ops/tournament_ops_providers.dart';
+import 'organizer_match_center_tablet_layout.dart';
+import 'organizer_match_court_assign.dart';
+import 'organizer_match_error.dart';
 import 'organizer_match_navigation.dart';
 import 'widgets/organizer_match_card.dart';
+import 'widgets/organizer_match_tablet_card.dart';
 import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 /// G1 — Central de partidas.
@@ -30,6 +36,55 @@ class OrganizerMatchCenterPage extends ConsumerStatefulWidget {
 
 class _OrganizerMatchCenterPageState
     extends ConsumerState<OrganizerMatchCenterPage> {
+  /// Partidas com quadra sendo gravada pelos atalhos do tablet.
+  final Set<String> _assigningMatchIds = {};
+
+  void _openLive(OrganizerMatchRow row) => context.push(
+        organizerMatchTablePath(widget.tournamentId, row.match),
+      );
+
+  void _openUpcoming(OrganizerMatchRow row) => context.push(
+        organizerMatchCheckInPath(widget.tournamentId, row.match.id),
+      );
+
+  void _openFinished(OrganizerMatchRow row) => context.push(
+        organizerMatchSummaryPath(widget.tournamentId, row.match.id),
+      );
+
+  Future<void> _assignCourt(
+    OrganizerMatchRow row,
+    String courtId,
+    TournamentMatchOpsConfig config,
+  ) async {
+    final matchId = row.match.id;
+    if (_assigningMatchIds.contains(matchId)) return;
+    setState(() => _assigningMatchIds.add(matchId));
+    try {
+      await assignOrganizerMatchCourt(
+        service: ref.read(organizerMatchScheduleServiceProvider),
+        match: row.match,
+        courtId: courtId,
+        config: config,
+      );
+      if (mounted) showAppSnackBar(context, 'Quadra definida.');
+    } catch (e) {
+      if (!mounted) return;
+      // Mesário sem permissão de agenda: no check-in a quadra é gravada ao
+      // liberar a partida.
+      if (e is FirebaseFunctionsException && e.code == 'permission-denied') {
+        showAppSnackBar(
+          context,
+          'Sem permissão para mudar a agenda. Defina a quadra no check-in.',
+          isError: true,
+        );
+        return;
+      }
+      showAppSnackBar(context, friendlyScheduleError(e), isError: true);
+    } finally {
+      if (mounted) setState(() => _assigningMatchIds.remove(matchId));
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -77,6 +132,76 @@ class _OrganizerMatchCenterPageState
     final dayLabel = dayKey.isNotEmpty ? dayKey.toUpperCase() : 'DIA 1';
     final eyebrow = '$tournamentName · $dayLabel';
 
+    void selectFilter(OrganizerMatchCenterFilter f) => ref
+        .read(organizerMatchCenterFilterProvider(widget.tournamentId).notifier)
+        .select(f);
+    void selectCategory(String id) => ref
+        .read(
+          organizerMatchCenterCategoryProvider(widget.tournamentId).notifier,
+        )
+        .select(id);
+
+    if (OrganizerMatchCenterTabletLayout.appliesTo(
+        MediaQuery.sizeOf(context))) {
+      final categorySummaries = detail.valueOrNull?.categories ?? const [];
+      final courts = [...state.courts]
+        ..sort((a, b) => a.order.compareTo(b.order));
+      return Scaffold(
+        backgroundColor: context.themeColors.canvas,
+        body: SafeArea(
+          child: matchesAsync.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (e, _) => AppInlineErrorView(error: e),
+            data: (_) => OrganizerMatchCenterTabletLayout(
+              eyebrow: eyebrow,
+              filter: filter,
+              totalCount: totalCount,
+              liveCount: liveCount,
+              onCourtCount: onCourtCount,
+              onFilter: selectFilter,
+              categories: [
+                for (final id in state.categories)
+                  (
+                    id,
+                    MatchOpsLogic.categoryDisplayLabel(
+                      categoryId: id,
+                      categories: categorySummaries,
+                    ),
+                  ),
+              ],
+              selectedCategory: category,
+              onCategory: selectCategory,
+              sections: state.sections,
+              onBack: () => context.pop(),
+              onQueue: () =>
+                  context.push(organizerMatchQueuePath(widget.tournamentId)),
+              onSchedule: () =>
+                  context.push(organizerMatchSchedulePath(widget.tournamentId)),
+              onInsights: () => context.push(
+                organizerMatchInsightsPath(widget.tournamentId),
+              ),
+              cardBuilder: (row, section) => OrganizerMatchTabletCard(
+                key: ValueKey(row.match.id),
+                row: row,
+                courts: courts,
+                assigningCourt: _assigningMatchIds.contains(row.match.id),
+                onAssignCourt: section == OrganizerMatchCenterSection.upcoming
+                    ? (courtId) => _assignCourt(row, courtId, state.config)
+                    : null,
+                onOpen: switch (section) {
+                  OrganizerMatchCenterSection.live => () => _openLive(row),
+                  OrganizerMatchCenterSection.upcoming => () =>
+                      _openUpcoming(row),
+                  OrganizerMatchCenterSection.finished => () =>
+                      _openFinished(row),
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: context.themeColors.canvas,
       body: SafeArea(
@@ -100,13 +225,7 @@ class _OrganizerMatchCenterPageState
                 totalCount: totalCount,
                 liveCount: liveCount,
                 onCourtCount: onCourtCount,
-                onFilter: (f) => ref
-                    .read(
-                      organizerMatchCenterFilterProvider(
-                        widget.tournamentId,
-                      ).notifier,
-                    )
-                    .select(f),
+                onFilter: selectFilter,
               ),
               if (state.categories.isNotEmpty) ...[
                 const SizedBox(height: 8),
@@ -114,13 +233,7 @@ class _OrganizerMatchCenterPageState
                   categories: state.categories,
                   categorySummaries: detail.valueOrNull?.categories ?? const [],
                   selected: category,
-                  onSelected: (id) => ref
-                      .read(
-                        organizerMatchCenterCategoryProvider(
-                          widget.tournamentId,
-                        ).notifier,
-                      )
-                      .select(id),
+                  onSelected: selectCategory,
                 ),
               ],
               const SizedBox(height: 8),
@@ -141,12 +254,7 @@ class _OrganizerMatchCenterPageState
                                 OrganizerMatchCard(
                                   row: row,
                                   variant: OrganizerMatchCardVariant.center,
-                                  onTap: () => context.push(
-                                    organizerMatchTablePath(
-                                      widget.tournamentId,
-                                      row.match,
-                                    ),
-                                  ),
+                                  onTap: () => _openLive(row),
                                 ),
                             ],
                             if (state.sections.upcoming.isNotEmpty) ...[
@@ -156,12 +264,7 @@ class _OrganizerMatchCenterPageState
                                 OrganizerMatchCard(
                                   row: row,
                                   variant: OrganizerMatchCardVariant.center,
-                                  onTap: () => context.push(
-                                    organizerMatchCheckInPath(
-                                      widget.tournamentId,
-                                      row.match.id,
-                                    ),
-                                  ),
+                                  onTap: () => _openUpcoming(row),
                                 ),
                             ],
                             if (state.sections.finished.isNotEmpty) ...[
@@ -170,12 +273,7 @@ class _OrganizerMatchCenterPageState
                                 OrganizerMatchCard(
                                   row: row,
                                   variant: OrganizerMatchCardVariant.center,
-                                  onTap: () => context.push(
-                                    organizerMatchSummaryPath(
-                                      widget.tournamentId,
-                                      row.match.id,
-                                    ),
-                                  ),
+                                  onTap: () => _openFinished(row),
                                 ),
                             ],
                             if (state.rows.isEmpty)

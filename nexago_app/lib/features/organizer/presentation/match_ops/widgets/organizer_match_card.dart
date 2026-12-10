@@ -13,6 +13,7 @@ import '../../../../tournaments/domain/tournament_match.dart';
 import '../../../../tournaments/domain/tournament_match_set.dart';
 import '../../../../tournaments/domain/tournament_match_display.dart';
 import '../../../../tournaments/domain/tournament_match_card_view_model.dart';
+import 'organizer_match_card_logic.dart';
 
 enum OrganizerMatchCardVariant { standard, center }
 
@@ -62,7 +63,7 @@ class OrganizerMatchCard extends ConsumerWidget {
   }
 }
 
-enum _MatchCardPhase { live, onCourt, finished, scheduled, unscheduled }
+typedef _MatchCardPhase = OrganizerMatchCardPhase;
 
 class _MatchCardPresentation {
   const _MatchCardPresentation._({
@@ -299,59 +300,21 @@ class _CenterMatchCard extends StatelessWidget {
     required TournamentMatch match,
     required bool sideA,
     TournamentMatchCardTeamViewModel? enrichedTeam,
-  }) {
-    final enrichedName = enrichedTeam?.displayName.trim() ?? '';
-    if (enrichedName.isNotEmpty &&
-        enrichedName != 'Equipe A' &&
-        enrichedName != 'Equipe B') {
-      return enrichedName;
-    }
-    return _teamLabel(
-      sideA ? match.teamADescription : match.teamBDescription,
-      sideA ? match.teamAId : match.teamBId,
-    );
-  }
+  }) =>
+      organizerMatchTeamLabel(
+        match: match,
+        sideA: sideA,
+        enrichedTeam: enrichedTeam,
+      );
 
-  String _teamLabel(String? description, String teamId) {
-    final desc = description?.trim();
-    if (desc != null && desc.isNotEmpty) return desc;
-    if (teamId.trim().isNotEmpty) return teamId.trim();
-    return 'A definir';
-  }
+  bool _isServing(TournamentMatch match, {required bool sideA}) =>
+      organizerMatchIsServing(match, sideA: sideA);
 
-  bool _isServing(TournamentMatch match, {required bool sideA}) {
-    final servingId = match.servingTeamId.trim();
-    if (servingId.isEmpty) return sideA;
-    return sideA ? servingId == match.teamAId : servingId == match.teamBId;
-  }
+  int? _teamSeed(TournamentMatch match, {required bool sideA}) =>
+      organizerMatchTeamSeed(match, sideA: sideA);
 
-  int? _teamSeed(TournamentMatch match, {required bool sideA}) {
-    final desc = sideA ? match.teamADescription : match.teamBDescription;
-    return _seedFromDescription(desc);
-  }
-
-  int? _seedFromDescription(String? description) {
-    final d = description?.trim() ?? '';
-    if (d.isEmpty) return null;
-    final leading = RegExp(r'^(\d+)').firstMatch(d);
-    if (leading != null) return int.tryParse(leading.group(1)!);
-    final hash = RegExp(r'#\s*(\d+)').firstMatch(d);
-    if (hash != null) return int.tryParse(hash.group(1)!);
-    return null;
-  }
-
-  int _setsWon(TournamentMatch match, {required bool sideA}) {
-    var wins = 0;
-    for (final set in match.sets) {
-      if (sideA && set.a > set.b) wins++;
-      if (!sideA && set.b > set.a) wins++;
-    }
-    if (match.sets.isEmpty) {
-      final raw = sideA ? match.resultA : match.resultB;
-      return int.tryParse(raw.trim()) ?? 0;
-    }
-    return wins;
-  }
+  int _setsWon(TournamentMatch match, {required bool sideA}) =>
+      organizerMatchSetsWon(match, sideA: sideA);
 
   int? _primaryScore(
     TournamentMatch match, {
@@ -362,18 +325,9 @@ class _CenterMatchCard extends StatelessWidget {
       return _setsWon(match, sideA: sideA);
     }
     if (presentation.showCurrentSetScores) {
-      return _currentSetScore(match, sideA: sideA);
+      return organizerMatchCurrentSetScore(match, sideA: sideA);
     }
     return null;
-  }
-
-  int _currentSetScore(TournamentMatch match, {required bool sideA}) {
-    final idx =
-        match.currentSetIndex ??
-        (match.sets.isEmpty ? 0 : match.sets.length - 1);
-    if (match.sets.isEmpty || idx < 0 || idx >= match.sets.length) return 0;
-    final set = match.sets[idx];
-    return sideA ? set.a : set.b;
   }
 }
 
@@ -528,26 +482,8 @@ class _CenterTeamRow extends StatelessWidget {
   }
 
   (OrganizerCategoryPlayerInfo, OrganizerCategoryPlayerInfo)
-  _playersFromTeamLabel(String teamLabel) {
-    final names = teamLabel
-        .split('/')
-        .map((p) => p.trim())
-        .where((p) => p.isNotEmpty)
-        .toList();
-    final key = teamLabel.hashCode;
-
-    OrganizerCategoryPlayerInfo playerAt(int index, String name) {
-      return OrganizerCategoryPlayerInfo(uid: 'match-$key-$index', name: name);
-    }
-
-    if (names.isEmpty) {
-      return (playerAt(0, '?'), playerAt(1, ''));
-    }
-    if (names.length == 1) {
-      return (playerAt(0, names.first), playerAt(1, ''));
-    }
-    return (playerAt(0, names[0]), playerAt(1, names[1]));
-  }
+  _playersFromTeamLabel(String teamLabel) =>
+      organizerMatchPlayersFromLabel(teamLabel);
 }
 
 class _MatchCardFooter extends StatelessWidget {

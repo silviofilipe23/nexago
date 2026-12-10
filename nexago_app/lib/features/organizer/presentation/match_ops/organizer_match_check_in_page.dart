@@ -16,6 +16,7 @@ import '../../domain/tournament_ops/tournament_ops_providers.dart';
 import '../../../tournaments/data/nexago_artifacts_paths.dart';
 import '../../../tournaments/domain/tournament_match.dart';
 import '../../../tournaments/domain/tournament_match_card_view_model.dart';
+import 'organizer_match_court_assign.dart';
 import 'organizer_match_error.dart';
 import 'organizer_match_navigation.dart';
 import 'widgets/organizer_match_live_table_widgets.dart';
@@ -272,32 +273,12 @@ class _OrganizerMatchCheckInPageState
       _selectedCourtId = trimmed;
     });
     try {
-      final service = ref.read(organizerMatchScheduleServiceProvider);
-      final durationMin = match.scheduleSlotMin(config.defaultMatchDurationMin);
-      final dayKey = config.activeDayKey.isNotEmpty
-          ? config.activeDayKey
-          : ScheduleLogic.dayKeyFromDate(nexagoEventNow());
-      final start = match.scheduleTime ?? nexagoEventNow();
-      final end = match.scheduleEndTime ??
-          start.add(Duration(minutes: durationMin));
-
-      if (match.scheduleTime != null) {
-        await service.rescheduleMatch(
-          matchId: match.id,
-          courtId: trimmed,
-          scheduleTime: start,
-          scheduleEndTime: end,
-          dayKey: match.dayKey.isNotEmpty ? match.dayKey : dayKey,
-        );
-      } else {
-        await service.scheduleMatch(
-          matchId: match.id,
-          courtId: trimmed,
-          scheduleTime: start,
-          scheduleEndTime: end,
-          dayKey: dayKey,
-        );
-      }
+      await assignOrganizerMatchCourt(
+        service: ref.read(organizerMatchScheduleServiceProvider),
+        match: match,
+        courtId: trimmed,
+        config: config,
+      );
       if (mounted) showAppSnackBar(context, 'Quadra definida.');
     } catch (e) {
       if (!mounted) return;

@@ -1,3 +1,4 @@
+import 'arena_detail_play_logic.dart';
 import 'arena_promotion.dart';
 
 const _weekdayShortLabels = <int, String>{
@@ -42,6 +43,27 @@ String arenaPromotionScheduleLabel(ArenaPromotion promotion) {
 
 String arenaPromotionSummaryLabel(ArenaPromotion promotion) {
   return '${arenaPromotionScheduleLabel(promotion)} · ${arenaPromotionDiscountLabel(promotion)}';
+}
+
+/// Rótulos curtos da faixa de promoção do topo do perfil: "−25%" (ou
+/// "R\$ 45/h") e "Seg–Sex · 8h–12h", para caber numa linha.
+({String accent, String schedule}) arenaPromotionStripLabels(
+  ArenaPromotion promotion,
+) {
+  final fixed = promotion.fixedPricePerHourReais;
+  final discount = promotion.discountPercent;
+  final hasFixed = fixed != null && fixed > 0;
+  final hasPercent = discount != null && discount > 0;
+  final accent = hasFixed || !hasPercent
+      ? arenaPromotionDiscountLabel(promotion)
+      : '−${arenaPromotionDiscountLabel(promotion).replaceAll(' off', '')}';
+  final days = _formatWeekdays(promotion.weekdays);
+  final window = '${clubHourLabel(promotion.startTime)}–'
+      '${clubHourLabel(promotion.endTime)}';
+  return (
+    accent: accent,
+    schedule: days.isEmpty ? window : '$days · $window',
+  );
 }
 
 String _formatWeekdays(List<int> weekdays) {

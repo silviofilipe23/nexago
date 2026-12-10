@@ -4,44 +4,6 @@ import 'package:nexago_app/core/theme/app_typography.dart';
 
 import '../../../domain/arena_detail_hours_logic.dart';
 
-/// "Aberta agora · até 23:00" no topo do perfil, com bolinha verde quando
-/// está aberta.
-class ArenaDetailOpenStatusLine extends StatelessWidget {
-  const ArenaDetailOpenStatusLine({super.key, required this.status});
-
-  final ArenaOpenStatus status;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    final color = status.isOpen ? colors.win : colors.onSurfaceMuted;
-    return Row(
-      children: [
-        SizedBox(
-          width: 18,
-          child: Center(
-            child: Container(
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            ),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(
-            status.label,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w700,
-                ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 /// Horários da semana em cartão, na aba Sobre. A linha de hoje vem em
 /// destaque quando [todayWeekday] é informado (`DateTime.weekday`).
 class ArenaDetailWeekHours extends StatelessWidget {

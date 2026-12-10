@@ -92,4 +92,28 @@ void main() {
       );
     });
   });
+
+  group('arenaPromotionStripLabels', () {
+    test('percent reads as a minus and the hours drop the minutes', () {
+      final labels = arenaPromotionStripLabels(promo);
+      expect(labels.accent, '−20%');
+      expect(labels.schedule, 'Seg–Sex · 14h–18h');
+    });
+
+    test('a fixed price shows the price per hour', () {
+      const fixed = ArenaPromotion(
+        id: 'p3',
+        active: true,
+        label: 'Manhã',
+        courtIds: [],
+        weekdays: [6],
+        startTime: '08:30',
+        endTime: '12:00',
+        fixedPricePerHourReais: 45,
+      );
+      final labels = arenaPromotionStripLabels(fixed);
+      expect(labels.accent, 'R\$ 45/h');
+      expect(labels.schedule, 'Sáb · 8h30–12h');
+    });
+  });
 }

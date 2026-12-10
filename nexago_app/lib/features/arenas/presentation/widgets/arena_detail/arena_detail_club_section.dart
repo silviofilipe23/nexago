@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 
-import '../../../../../core/formatting/app_currency_format.dart';
 import '../../../../../core/router/routes.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../domain/arena_club_providers.dart';
@@ -53,10 +52,6 @@ class _ClubSessionCard extends StatelessWidget {
 
   final ArenaClubSession session;
 
-  /// "R$ 35" no valor redondo; com centavos, "R$ 35,50".
-  static String _price(double reais) =>
-      reais % 1 == 0 ? formatBRLWhole(reais) : formatBRL(reais);
-
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
@@ -96,7 +91,7 @@ class _ClubSessionCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        '${_price(session.priceReais)} por atleta',
+                        '${clubSessionPriceLabel(session.priceReais)} por atleta',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(

@@ -17,6 +17,7 @@ import '../../../core/ui/nexa_share.dart';
 import '../../athlete/domain/arena_review_providers.dart';
 import '../../athlete/domain/arena_reputation.dart';
 import '../../athlete/domain/favorites_providers.dart';
+import '../domain/arena_club_session.dart';
 import '../domain/arena_detail_providers.dart';
 import '../domain/arena_list_item.dart';
 import '../domain/arena_detail_logic.dart';
@@ -33,13 +34,13 @@ import '../../organizer_public_profile/domain/organizer_event.dart';
 import 'widgets/arena_detail/arena_detail_agenda.dart';
 import 'widgets/arena_detail/arena_detail_about_tab.dart';
 import 'widgets/arena_detail/arena_detail_compact_header.dart';
-import 'widgets/arena_detail/arena_detail_hours.dart';
 import 'widgets/arena_detail/arena_detail_bottom_cta.dart';
+import 'widgets/arena_detail/arena_detail_club_strip.dart';
 import 'widgets/arena_detail/arena_detail_courts_section.dart';
 import 'widgets/arena_detail/arena_detail_hero.dart';
 import 'widgets/arena_detail/arena_detail_info_sections.dart';
 import 'widgets/arena_detail/arena_detail_promotions.dart';
-import 'widgets/arena_detail/arena_detail_metrics_bar.dart';
+import 'widgets/arena_detail/arena_detail_intro.dart';
 import 'widgets/arena_detail/arena_detail_other_offers.dart';
 import 'widgets/arena_detail/arena_detail_play_tab.dart';
 import 'widgets/arena_detail/arena_detail_reviews_tab.dart';
@@ -296,6 +297,14 @@ class _ArenaDetailBodyState extends ConsumerState<_ArenaDetailBody>
     _selectTab(ArenaDetailTab.play.index, then: () => _scrollTo(key));
   }
 
+  /// Faixa do Clubinho no topo: abre a sessão, onde o atleta entra na lista.
+  void _openClubSession(ArenaClubSession session) {
+    context.pushNamed(
+      AppRouteNames.clubSession,
+      pathParameters: {'sessionId': session.id},
+    );
+  }
+
   /// Abre a grade no dia que o atleta está olhando na agenda (hoje, antes de
   /// ele mexer).
   void _openSlots({String? courtId, String? sport}) {
@@ -455,7 +464,6 @@ class _ArenaDetailBodyState extends ConsumerState<_ArenaDetailBody>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final arena = widget.arena;
     final reputation = widget.reputation;
     final today = widget.todaySummary;
@@ -510,56 +518,36 @@ class _ArenaDetailBodyState extends ConsumerState<_ArenaDetailBody>
     );
 
     final intro = Padding(
-      padding: const EdgeInsets.fromLTRB(side, 16, side, 8),
+      padding: const EdgeInsets.only(top: 14, bottom: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            arena.name,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w900,
-              color: context.themeColors.onSurface,
-              letterSpacing: -0.5,
-              height: 1.15,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                Icons.place_outlined,
-                size: 18,
-                color: context.themeColors.onSurfaceMuted,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  _locationLine(),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: context.themeColors.onSurfaceMuted,
-                    fontWeight: FontWeight.w600,
-                    height: 1.35,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (openStatus != null) ...[
-            const SizedBox(height: 6),
-            ArenaDetailOpenStatusLine(status: openStatus),
-          ],
-          const SizedBox(height: 16),
-          ArenaDetailMetricsBar(
+          ArenaDetailIntroHeader(
+            name: arena.name,
+            location: _locationLine(),
+            openStatus: openStatus,
             rating: rating,
             reviewsCount: reviewsCount,
             entryPricePerHour: entryPrice,
             totalCourts: totalCourts,
             freeCourtsToday: freeCourts,
+            horizontalPadding: side,
           ),
-          ArenaDetailPromotions(
-            arenaId: arena.id,
-            onOpenSlots: _openSlots,
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: side),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ArenaDetailPromotions(
+                  arenaId: arena.id,
+                  onOpenSlots: _openSlots,
+                ),
+                ArenaDetailClubStrip(
+                  arenaId: arena.id,
+                  onOpen: _openClubSession,
+                ),
+              ],
+            ),
           ),
         ],
       ),

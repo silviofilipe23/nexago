@@ -77,6 +77,11 @@ void main() {
     );
   });
 
+  test('clubSessionStartLabel reads weekday, day/month and the start', () {
+    expect(clubSessionStartLabel(_session()), 'Qui 10/12 · 19h');
+    expect(clubSessionStartLabel(_session(date: '', start: '7:30')), '7h30');
+  });
+
   test('clubSessionSpotsLabel counts spots or says the list is full', () {
     expect(clubSessionSpotsLabel(_session(confirmed: 8)), '4 vagas');
     expect(clubSessionSpotsLabel(_session(confirmed: 11)), '1 vaga');

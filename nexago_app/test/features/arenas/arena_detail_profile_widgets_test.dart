@@ -3,10 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:nexago_app/core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
-import 'package:nexago_app/features/arenas/domain/arena_promotion.dart';
-import 'package:nexago_app/features/arenas/domain/slots_providers.dart';
 import 'package:nexago_app/features/arenas/domain/arena_detail_hours_logic.dart';
 import 'package:nexago_app/features/arenas/domain/arena_detail_offers_logic.dart';
 import 'package:nexago_app/features/arenas/domain/arena_events_providers.dart';
@@ -22,8 +19,6 @@ import 'package:nexago_app/features/arenas/presentation/widgets/arena_detail/are
 import 'package:nexago_app/features/arenas/presentation/widgets/arena_detail/arena_detail_other_offers.dart';
 import 'package:nexago_app/features/arenas/presentation/widgets/arena_detail/arena_detail_hero.dart';
 import 'package:nexago_app/features/arenas/presentation/widgets/arena_detail/arena_detail_info_sections.dart';
-import 'package:nexago_app/features/arenas/presentation/widgets/arena_detail/arena_detail_metrics_bar.dart';
-import 'package:nexago_app/features/arenas/presentation/widgets/arena_detail/arena_detail_promotions.dart';
 
 Future<void> _pump(
   WidgetTester tester,
@@ -47,89 +42,7 @@ Future<void> _pump(
   );
 }
 
-ArenaPromotion _promo({String label = 'Tarde em dobro', DateTime? until}) {
-  return ArenaPromotion(
-    id: label,
-    active: true,
-    label: label,
-    courtIds: const [],
-    weekdays: const [2, 3, 4],
-    startTime: '14:00',
-    endTime: '17:00',
-    discountPercent: 20,
-    validUntil: until,
-  );
-}
-
 void main() {
-  group('ArenaDetailMetricsBar', () {
-    testWidgets('shows rating, entry price and courts', (tester) async {
-      await _pump(
-        tester,
-        const ArenaDetailMetricsBar(
-          rating: 4.8,
-          reviewsCount: 126,
-          entryPricePerHour: 90,
-          totalCourts: 6,
-          freeCourtsToday: 4,
-        ),
-      );
-
-      expect(find.text('4,8'), findsOneWidget);
-      expect(find.text('126 avaliações'), findsOneWidget);
-      expect(find.textContaining('90'), findsOneWidget);
-      expect(find.text('A partir de /h'), findsOneWidget);
-      expect(find.text('Quadras · 4 com vaga hoje'), findsOneWidget);
-      expect(find.textContaining('Score'), findsNothing);
-    });
-
-    testWidgets('a new arena reads "Nova" instead of empty numbers',
-        (tester) async {
-      await _pump(
-        tester,
-        const ArenaDetailMetricsBar(
-          rating: 0,
-          reviewsCount: 0,
-          entryPricePerHour: null,
-          totalCourts: 2,
-          freeCourtsToday: 0,
-        ),
-      );
-
-      expect(find.text('Nova'), findsOneWidget);
-      expect(find.text('Sem avaliações'), findsOneWidget);
-      expect(find.text('—'), findsOneWidget);
-      expect(find.text('Quadras'), findsOneWidget);
-    });
-
-    testWidgets('follows the light theme instead of a fixed dark card',
-        (tester) async {
-      await _pump(
-        tester,
-        const ArenaDetailMetricsBar(
-          rating: 4,
-          reviewsCount: 3,
-          entryPricePerHour: 80,
-          totalCourts: 1,
-          freeCourtsToday: 1,
-        ),
-        theme: AppTheme.light,
-      );
-
-      final box = tester.widget<Container>(
-        find
-            .descendant(
-              of: find.byType(ArenaDetailMetricsBar),
-              matching: find.byType(Container),
-            )
-            .first,
-      );
-      final color = (box.decoration! as BoxDecoration).color;
-      expect(color, isNot(AppColors.surfaceCard));
-      expect(color, AppTheme.light.colorScheme.surface);
-    });
-  });
-
   group('ArenaDetailBottomCta', () {
     testWidgets('carries the entry price and today availability',
         (tester) async {
@@ -264,51 +177,6 @@ void main() {
     });
   });
 
-  group('ArenaDetailPromotions', () {
-    testWidgets('shows active promotions and opens the slots', (tester) async {
-      var opened = 0;
-      await _pump(
-        tester,
-        ArenaDetailPromotions(
-          arenaId: 'a1',
-          onOpenSlots: () => opened++,
-          now: DateTime(2026, 11, 19),
-        ),
-        overrides: [
-          arenaPromotionsProvider('a1').overrideWith(
-            (ref) => Stream.value([
-              _promo(),
-              _promo(label: 'Vencida', until: DateTime(2026, 11, 1)),
-            ]),
-          ),
-        ],
-      );
-      await tester.pump();
-
-      expect(find.text('PROMOÇÃO'), findsOneWidget);
-      expect(find.text('Tarde em dobro'), findsOneWidget);
-      expect(find.text('Ter–Qui · 14:00–17:00 · 20% off'), findsOneWidget);
-      expect(find.text('Vencida'), findsNothing);
-
-      await tester.tap(find.text('Tarde em dobro'));
-      expect(opened, 1);
-    });
-
-    testWidgets('renders nothing without promotions', (tester) async {
-      await _pump(
-        tester,
-        ArenaDetailPromotions(arenaId: 'a1', onOpenSlots: () {}),
-        overrides: [
-          arenaPromotionsProvider('a1')
-              .overrideWith((ref) => Stream.value(const <ArenaPromotion>[])),
-        ],
-      );
-      await tester.pump();
-
-      expect(find.text('PROMOÇÃO'), findsNothing);
-    });
-  });
-
   group('ArenaDetailHero', () {
     testWidgets('offers back, share and favorite without photos',
         (tester) async {
@@ -399,22 +267,6 @@ void main() {
       );
 
       expect(find.text('Outras formas de jogar'), findsNothing);
-    });
-  });
-
-  group('ArenaDetailOpenStatusLine', () {
-    testWidgets('shows the open label', (tester) async {
-      await _pump(
-        tester,
-        const ArenaDetailOpenStatusLine(
-          status: ArenaOpenStatus(
-            isOpen: true,
-            label: 'Aberta agora · até 23:00',
-          ),
-        ),
-      );
-
-      expect(find.text('Aberta agora · até 23:00'), findsOneWidget);
     });
   });
 

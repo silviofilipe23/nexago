@@ -40,17 +40,21 @@ class ArenaRecurringListPage extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _RecurringListHeader(
-              arenaName: arenaName,
-              onBack: () => context.pop(),
-              onAdd: canWrite
-                  ? () => _onAdd(
-                        context,
-                        ref,
-                        canAdd: canAdd,
-                        max: maxSeries,
-                      )
-                  : null,
+            // Cabeçalho na mesma coluna da lista: no tablet, título e "Novo"
+            // não vão para as bordas da tela.
+            NexaContentWidth(
+              child: _RecurringListHeader(
+                arenaName: arenaName,
+                onBack: () => context.pop(),
+                onAdd: canWrite
+                    ? () => _onAdd(
+                          context,
+                          ref,
+                          canAdd: canAdd,
+                          max: maxSeries,
+                        )
+                    : null,
+              ),
             ),
             Expanded(
               child: seriesAsync.when(

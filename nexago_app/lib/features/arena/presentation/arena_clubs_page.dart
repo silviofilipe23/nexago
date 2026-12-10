@@ -44,10 +44,14 @@ class ArenaClubsPage extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _ClubsHeader(
-              arenaName: arenaName,
-              onBack: () => context.pop(),
-              onAdd: canWrite ? () => _onAdd(context, entitled: entitled) : null,
+            // Cabeçalho na mesma coluna da lista (tablet).
+            NexaContentWidth(
+              child: _ClubsHeader(
+                arenaName: arenaName,
+                onBack: () => context.pop(),
+                onAdd:
+                    canWrite ? () => _onAdd(context, entitled: entitled) : null,
+              ),
             ),
             Expanded(
               child: clubsAsync.when(

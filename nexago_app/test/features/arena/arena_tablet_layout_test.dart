@@ -5,11 +5,18 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:nexago_app/core/layout/nexa_shell_scaffold.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
 import 'package:nexago_app/features/arena/domain/arena_access_providers.dart';
+import 'package:nexago_app/features/arena/domain/arena_club_admin_providers.dart';
+import 'package:nexago_app/features/arena/domain/arena_plan.dart';
+import 'package:nexago_app/features/arena/domain/arena_plan_providers.dart';
+import 'package:nexago_app/features/arena/domain/arena_recurring_providers.dart';
+import 'package:nexago_app/features/arena/domain/arena_schedule_providers.dart';
 import 'package:nexago_app/features/arena/domain/arena_now.dart';
 import 'package:nexago_app/features/arena/domain/arena_now_providers.dart';
 import 'package:nexago_app/features/arena/domain/arena_selection_providers.dart';
 import 'package:nexago_app/features/arena/domain/arena_staff_role.dart';
+import 'package:nexago_app/features/arena/presentation/arena_clubs_page.dart';
 import 'package:nexago_app/features/arena/presentation/arena_dashboard_page.dart';
+import 'package:nexago_app/features/arena/presentation/arena_recurring_list_page.dart';
 import 'package:nexago_app/features/arena/presentation/widgets/arena_bookings_header.dart';
 import 'package:nexago_app/features/arena/presentation/widgets/arena_bookings_skeleton.dart';
 import 'package:nexago_app/features/arena/presentation/widgets/arena_selection_gate.dart';
@@ -142,5 +149,60 @@ void main() {
     // 720 da coluna menos o recuo de 24 de cada lado.
     expect(card.width, closeTo(720 - 48, 0.5));
     expect(card.center.dx, closeTo(_tabletBody.width / 2, 0.5));
+  });
+
+  /// Coluna de 720 centralizada no corpo do tablet.
+  const columnLeft = (1092 - 720) / 2;
+  const columnRight = 1092 - columnLeft;
+
+  void expectHeaderInColumn(WidgetTester tester, String title) {
+    final back = tester.getRect(find.byIcon(Icons.arrow_back_rounded));
+    expect(back.left, greaterThanOrEqualTo(columnLeft));
+    expect(
+      tester.getRect(find.text(title)).left,
+      greaterThan(columnLeft),
+    );
+    final add = tester.getRect(
+      find.ancestor(of: find.text('Novo'), matching: find.byType(InkWell)),
+    );
+    expect(add.right, lessThanOrEqualTo(columnRight));
+  }
+
+  testWidgets('Horários fixos no tablet: o header fica na coluna da lista', (
+    tester,
+  ) async {
+    await _pumpTablet(
+      tester,
+      overrides: [
+        arenaActiveRecurringSeriesProvider.overrideWith(
+          (ref) => Stream.value(const []),
+        ),
+        managedArenaMaxRecurringBookingsProvider.overrideWithValue(null),
+        managedArenaDetailProvider.overrideWith((ref) => Stream.value(null)),
+        arenaCanWriteProvider(ArenaArea.agenda).overrideWithValue(true),
+      ],
+      child: const ArenaRecurringListPage(),
+    );
+
+    expectHeaderInColumn(tester, 'Horários fixos');
+  });
+
+  testWidgets('Clubinho no tablet: o header fica na coluna da lista', (
+    tester,
+  ) async {
+    await _pumpTablet(
+      tester,
+      overrides: [
+        managedArenaClubsProvider.overrideWith((ref) => Stream.value(const [])),
+        managedArenaCapabilitiesProvider.overrideWithValue(
+          const {ArenaCapability.clubinho},
+        ),
+        managedArenaDetailProvider.overrideWith((ref) => Stream.value(null)),
+        arenaCanWriteProvider(ArenaArea.agenda).overrideWithValue(true),
+      ],
+      child: const ArenaClubsPage(),
+    );
+
+    expectHeaderInColumn(tester, 'Clubinho');
   });
 }

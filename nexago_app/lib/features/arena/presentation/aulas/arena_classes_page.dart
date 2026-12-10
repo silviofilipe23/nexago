@@ -63,27 +63,30 @@ class ArenaClassesPage extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            ArenaClassHeader(
-              eyebrow: eyebrow,
-              title: 'Aulas',
-              subtitle: showUpsell
-                  ? null
-                  : _subtitle(ref, tab, classesAsync.valueOrNull),
-              large: true,
-              onBack: () => context.pop(),
-              trailing: showUpsell
-                  ? null
-                  : _HeaderActions(
-                      onMessages: () =>
-                          context.pushNamed(AppRouteNames.arenaClassMessages),
-                      unreadMessages: ref.watch(arenaClassUnreadMessagesProvider),
-                      onCharges: () =>
-                          context.pushNamed(AppRouteNames.arenaClassCharges),
-                      onEnroll: canEnroll
-                          ? () =>
-                              context.pushNamed(AppRouteNames.arenaClassEnroll)
-                          : null,
-                    ),
+            // Cabeçalho na mesma coluna das abas e do conteúdo (tablet).
+            NexaContentWidth(
+              child: ArenaClassHeader(
+                eyebrow: eyebrow,
+                title: 'Aulas',
+                subtitle: showUpsell
+                    ? null
+                    : _subtitle(ref, tab, classesAsync.valueOrNull),
+                large: true,
+                onBack: () => context.pop(),
+                trailing: showUpsell
+                    ? null
+                    : _HeaderActions(
+                        onMessages: () =>
+                            context.pushNamed(AppRouteNames.arenaClassMessages),
+                        unreadMessages: ref.watch(arenaClassUnreadMessagesProvider),
+                        onCharges: () =>
+                            context.pushNamed(AppRouteNames.arenaClassCharges),
+                        onEnroll: canEnroll
+                            ? () =>
+                                context.pushNamed(AppRouteNames.arenaClassEnroll)
+                            : null,
+                      ),
+              ),
             ),
             Expanded(
               child: classesAsync.when(

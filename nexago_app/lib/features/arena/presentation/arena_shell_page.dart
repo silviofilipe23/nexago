@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/layout/nexa_bottom_nav_bar.dart';
+import '../../../core/layout/nexa_shell_scaffold.dart';
 import '../../../core/layout/shell_tab_bar_collapse.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../domain/arena_access_providers.dart';
@@ -30,7 +31,7 @@ class ArenaShellPage extends ConsumerWidget {
     );
     final scrollRegistry = ref.watch(arenaShellScrollRegistryProvider);
 
-    return Scaffold(
+    return NexaShellScaffold(
       backgroundColor: context.themeColors.canvas,
       extendBody: true,
       body: ShellTabBarCollapseListener(

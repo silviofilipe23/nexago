@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:nexago_app/core/layout/nexa_bottom_nav_bar.dart';
+import 'package:nexago_app/core/layout/nexa_shell_scaffold.dart';
 import 'package:nexago_app/core/layout/shell_tab_bar_collapse.dart';
 import 'package:nexago_app/core/router/routes.dart';
 import 'package:nexago_app/core/theme/app_colors.dart';
@@ -294,7 +295,7 @@ class _OrganizerHomePageState extends ConsumerState<OrganizerHomePage> {
     final localStageDraft = ref.watch(leagueStageCreateDraftProvider);
     final localStageStep = ref.watch(leagueStageCreateCurrentStepProvider);
 
-    return Scaffold(
+    return NexaShellScaffold(
       backgroundColor: context.themeColors.canvas,
       extendBody: true,
       body: ShellTabBarCollapseListener(

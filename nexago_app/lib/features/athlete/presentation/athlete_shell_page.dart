@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/auth_providers.dart';
 import '../../../core/layout/nexa_bottom_nav_bar.dart';
+import '../../../core/layout/nexa_shell_scaffold.dart';
 import '../../../core/layout/shell_tab_bar_collapse.dart';
 import '../../app_news/presentation/app_news_stories_announcer.dart';
 import '../../store/application/store_providers.dart';
@@ -125,7 +126,7 @@ class _AthleteShellPageState extends ConsumerState<AthleteShellPage> {
         child: FocusDayAnnouncer(
           child: AppNewsStoriesAnnouncer(
             child: AthleteHomeTourAnnouncer(
-              child: Scaffold(
+              child: NexaShellScaffold(
                 extendBody: true,
                 backgroundColor: theme.colorScheme.surfaceContainerLowest,
                 body: ShellTabBarCollapseListener(

@@ -172,8 +172,14 @@ class AthleteHomeTourAnchor extends StatefulWidget {
     return box.localToGlobal(Offset.zero) & box.size;
   }
 
-  /// Fatia [slot] de [count] partes iguais de [bar], na horizontal.
+  /// Fatia [slot] de [count] partes iguais de [bar]: na horizontal na barra
+  /// inferior, na vertical na barra lateral do tablet (mais alta que larga).
   static Rect slotOf(Rect bar, int slot, int count) {
+    if (bar.height > bar.width) {
+      final height = bar.height / count;
+      return Rect.fromLTWH(
+          bar.left, bar.top + height * slot, bar.width, height);
+    }
     final width = bar.width / count;
     return Rect.fromLTWH(bar.left + width * slot, bar.top, width, bar.height);
   }
@@ -187,7 +193,8 @@ class AthleteHomeTourAnchor extends StatefulWidget {
     final screen = MediaQuery.sizeOf(context);
     final insets = MediaQuery.paddingOf(context);
     // Folga embaixo pra barra flutuante.
-    final visible = rect.top >= insets.top && rect.bottom <= screen.height - 120;
+    final visible =
+        rect.top >= insets.top && rect.bottom <= screen.height - 120;
     if (visible) return;
     Scrollable.ensureVisible(context, alignment: 0.1);
   }

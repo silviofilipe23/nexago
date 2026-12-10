@@ -42,7 +42,8 @@ Widget _shell(
   ValueListenable<int> tab, {
   bool withBell = true,
   bool withFocusCard = false,
-}) => Column(
+}) =>
+    Column(
       children: [
         Expanded(
           child: ValueListenableBuilder<int>(
@@ -359,6 +360,17 @@ void main() {
     );
     expect(AthleteHomeTourAnchor.slotOf(bar, 0, 5).left, bar.left);
     expect(AthleteHomeTourAnchor.slotOf(bar, 4, 5).right, bar.right);
+  });
+
+  test('slotOf fatia na vertical a barra lateral do tablet', () {
+    // 5 abas de 68 empilhadas, como na `NexaNavigationRail`.
+    const rail = Rect.fromLTWH(0, 100, 88, 340);
+
+    expect(
+      AthleteHomeTourAnchor.slotOf(rail, athleteShellReservarTabIndex, 5),
+      const Rect.fromLTWH(0, 236, 88, 68),
+    );
+    expect(AthleteHomeTourAnchor.slotOf(rail, 4, 5).bottom, rail.bottom);
   });
 
   group('AthleteHomeTourAnnouncer', () {

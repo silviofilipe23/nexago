@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 import '../../../../core/layout/nexa_page_header.dart';
 import '../../../../core/theme/app_radii.dart';
@@ -44,42 +45,50 @@ class ArenaBookingsPageSkeleton extends StatelessWidget {
         MediaQuery.sizeOf(context).width < arenaNewBookingCompactBelow;
     return Semantics(
       label: 'Carregando reservas',
+      // Mesma coluna da tela pronta (header e lista), para nada pular no
+      // tablet quando a arena carrega.
       child: NexaPageHeader(
         topGap: 8,
-        padding: const EdgeInsets.symmetric(
-          horizontal: ArenaDashboardTokens.horizontalPadding,
-        ),
-        header: Row(
-          children: [
-            const Expanded(child: ArenaBookingsTitle()),
-            const _HeaderButtonSkeleton(),
-            const SizedBox(width: 8),
-            const _HeaderButtonSkeleton(),
-            const SizedBox(width: 8),
-            NexaSkeleton(
-              width: compact ? _headerButton : _newBookingPillWidth,
-              height: _headerButton,
-              radius: AppRadii.pillAll,
+        header: NexaContentWidth(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: ArenaDashboardTokens.horizontalPadding,
             ),
-          ],
-        ),
-        child: SingleChildScrollView(
-          physics: const NeverScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(
-            ArenaDashboardTokens.horizontalPadding,
-            14,
-            ArenaDashboardTokens.horizontalPadding,
-            0,
+            child: Row(
+              children: [
+                const Expanded(child: ArenaBookingsTitle()),
+                const _HeaderButtonSkeleton(),
+                const SizedBox(width: 8),
+                const _HeaderButtonSkeleton(),
+                const SizedBox(width: 8),
+                NexaSkeleton(
+                  width: compact ? _headerButton : _newBookingPillWidth,
+                  height: _headerButton,
+                  radius: AppRadii.pillAll,
+                ),
+              ],
+            ),
           ),
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ArenaBookingsShortcutsSkeleton(),
-              SizedBox(height: 12),
-              ArenaBookingsDayStrip(),
-              SizedBox(height: 12),
-              ArenaBookingsDaySkeleton(),
-            ],
+        ),
+        child: NexaReadableInset(
+          builder: (context, inset) => SingleChildScrollView(
+            physics: const NeverScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(
+              ArenaDashboardTokens.horizontalPadding + inset,
+              14,
+              ArenaDashboardTokens.horizontalPadding + inset,
+              0,
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ArenaBookingsShortcutsSkeleton(),
+                SizedBox(height: 12),
+                ArenaBookingsDayStrip(),
+                SizedBox(height: 12),
+                ArenaBookingsDaySkeleton(),
+              ],
+            ),
           ),
         ),
       ),

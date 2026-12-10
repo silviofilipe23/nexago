@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'package:nexago_app/core/layout/nexa_shell_scaffold.dart';
 import 'package:nexago_app/core/theme/app_radii.dart';
 import 'package:nexago_app/core/theme/app_spacing.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -39,6 +40,8 @@ abstract final class ArenaDashboardTokens {
   /// (`extendBody`) ele já soma a tab bar, e a conta antiga, que somava a
   /// barra de novo, levava o botão para o meio da tela.
   static double shellFabLift(BuildContext context) {
+    // Com a barra lateral (tablet) não há cápsula embaixo para contornar.
+    if (NexaNavRailScope.hasRailOf(context)) return 0;
     final systemInset = MediaQuery.viewPaddingOf(context).bottom;
     final grounded = systemInset <= 0
         ? 6.0

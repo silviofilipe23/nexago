@@ -77,12 +77,18 @@ class _BookingsScrollBody extends ConsumerWidget {
 
     return NexaPageHeader(
       topGap: 8,
-      padding: const EdgeInsets.symmetric(
-        horizontal: ArenaDashboardTokens.horizontalPadding,
-      ),
       // Sem animação de entrada: o título já estava no esqueleto da aba e
       // deslizar aqui faria ele piscar e descer quando a arena carrega.
-      header: const ArenaBookingsHeader(),
+      // Na mesma coluna da lista: no tablet o título e "Nova reserva" não
+      // vão para as bordas da tela.
+      header: const NexaContentWidth(
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: ArenaDashboardTokens.horizontalPadding,
+          ),
+          child: ArenaBookingsHeader(),
+        ),
+      ),
       child: CustomScrollView(
         controller:
             ref.watch(arenaShellScrollRegistryProvider).controllerFor(3),

@@ -8,12 +8,12 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { TournamentHero } from './tournament-hero';
 import { RevealDirective } from '../../shared/reveal.directive';
 import { ButtonDirective } from '../../shared/ui/button.directive';
-import { SpotlightCard } from '../../shared/ui/spotlight-card';
 import { FollowButtonComponent } from './follow-button';
 import { TournamentReviewAspects } from './tournament-review-aspects';
 import { getOrganizerName, getOrganizerReputation, getPublicReviewSummary } from '../../../lib/firestore/tournament-reviews';
@@ -68,149 +68,108 @@ const CTA_COPY: Record<TournamentListingStatus, { title: string; description: st
   selector: 'app-torneio-detail-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    NgTemplateOutlet,
     RouterLink,
     TournamentHero,
     RevealDirective,
     ButtonDirective,
-    SpotlightCard,
     FollowButtonComponent,
     TournamentReviewAspects,
   ],
   template: `
-    <main class="pb-24">
+    <main>
       @if (loading()) {
-        <div class="h-[clamp(26rem,62vh,36rem)] animate-pulse bg-surface-1"></div>
+        <div class="min-h-[max(34rem,100svh)] animate-pulse bg-surface-1"></div>
       } @else if (tournament(); as t) {
-        <app-tournament-hero [t]="t" [reviewBadge]="reviewBadge()" [organizerLine]="organizerText()" />
+        <app-tournament-hero [t]="t" [reviewBadge]="reviewBadge()" [organizerLine]="organizerText()">
+          <ng-container *ngTemplateOutlet="primaryAction; context: { $implicit: t }" />
+          <app-follow-button [id]="t.id" />
+        </app-tournament-hero>
 
-        <div class="mx-auto max-w-4xl px-5 sm:px-6">
-          <div nxReveal class="flex justify-end pt-8">
-            <app-follow-button [id]="t.id" />
-          </div>
-
-          @if (t.description; as description) {
-            <div nxReveal>
-              <p
-                class="mt-10 max-w-2xl whitespace-pre-line text-base leading-relaxed text-text-mute"
-              >
+        @if (t.description; as description) {
+          <section class="mx-auto max-w-6xl px-5 pt-20 sm:px-8 sm:pt-28">
+            <div nxReveal class="grid gap-6 lg:grid-cols-12">
+              <h2 class="tn-section nx-title text-fg lg:col-span-4">A etapa</h2>
+              <p class="whitespace-pre-line text-xl leading-relaxed text-fg sm:text-2xl lg:col-span-8">
                 {{ description }}
               </p>
             </div>
-          }
+          </section>
+        }
 
-          <app-tournament-review-aspects [summary]="reviewSummary()" />
+        @if (t.categories.length > 0) {
+          <section class="mx-auto max-w-6xl px-5 pt-20 sm:px-8 sm:pt-28">
+            <div nxReveal class="flex flex-wrap items-end justify-between gap-4">
+              <h2 class="tn-section nx-title text-fg">Categorias</h2>
+              <p class="text-base text-text-mute">
+                {{ t.categories.length }} {{ t.categories.length === 1 ? 'categoria' : 'categorias' }}
+              </p>
+            </div>
+            <ul class="mt-10 border-t border-line-strong">
+              @for (c of t.categories; track $index) {
+                <li nxReveal [nxRevealDelay]="$index * 60" class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1 border-b border-line-strong py-6 sm:py-8">
+                  <p class="nx-title text-2xl text-fg sm:text-3xl">
+                    {{ c.categoryName ?? (c.level ?? 'Categoria') + ' ' + genderLabel(c.genderType).toLowerCase() }}
+                  </p>
+                  @if (c.entryFeeCents !== undefined) {
+                    <p class="nx-score row-span-2 text-right text-4xl text-brand sm:text-6xl">{{ formatCents(c.entryFeeCents) }}</p>
+                  }
+                  @if (c.spotsTotal !== undefined) {
+                    <p class="text-base text-text-mute">{{ c.spotsTotal }} vagas</p>
+                  }
+                </li>
+              }
+            </ul>
+          </section>
+        }
 
-          @if (t.categories.length > 0) {
-            <section class="mt-12">
-              <div nxReveal>
-                <h2 class="font-display text-xl font-700 tracking-tight text-fg">Categorias</h2>
-              </div>
-              <ul class="mt-5 grid gap-3 sm:grid-cols-2">
-                @for (c of t.categories; track $index) {
-                  <li class="h-full">
-                    <div nxReveal [nxRevealDelay]="$index * 50" class="h-full">
-                      <app-spotlight-card
-                        [className]="'flex h-full items-center justify-between gap-4 px-5 py-4'"
-                      >
-                        <div>
-                          <p class="font-600 text-fg">
-                            {{
-                              c.categoryName ??
-                                (c.level ?? 'Categoria') + ' · ' + genderLabel(c.genderType)
-                            }}
-                          </p>
-                          @if (c.spotsTotal !== undefined) {
-                            <p class="mt-0.5 text-sm text-text-dim">{{ c.spotsTotal }} vagas</p>
-                          }
-                        </div>
-                        @if (c.entryFeeCents !== undefined) {
-                          <span class="shrink-0 font-mono font-700 text-brand">{{
-                            formatCents(c.entryFeeCents)
-                          }}</span>
-                        }
-                      </app-spotlight-card>
-                    </div>
-                  </li>
-                }
-              </ul>
-            </section>
-          }
+        <app-tournament-review-aspects [summary]="reviewSummary()" />
 
-          <div nxReveal>
-            <section
-              class="mt-14 flex flex-col items-start gap-4 rounded-5 border bg-surface-1 p-7 sm:flex-row sm:items-center sm:justify-between"
-              [class]="acceptsRegistration(t.listingStatus) ? 'border-brand/20' : 'border-line'"
-            >
-              <div class="flex items-center gap-3">
-                <svg
-                  class="size-6"
-                  [class]="acceptsRegistration(t.listingStatus) ? 'text-brand' : 'text-text-dim'"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
-                  <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
-                  <path d="M4 22h16" />
-                  <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
-                  <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
-                  <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
-                </svg>
-                <div>
-                  <p class="font-display font-700 text-fg">{{ ctaFor(t.listingStatus).title }}</p>
-                  <p class="text-sm text-text-mute">{{ ctaFor(t.listingStatus).description }}</p>
-                </div>
-              </div>
-              <div class="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-                @if (acceptsRegistration(t.listingStatus)) {
-                  <a
-                    nxButton="primary"
-                    [href]="'https://atleta.nexago.com.br/torneios/' + t.id + '/inscricao'"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="w-full sm:w-auto"
-                  >
-                    Inscreva-se
-                  </a>
-                } @else if (liveUrlFor(t.listingStatus, t.id); as liveUrl) {
-                  <a
-                    nxButton="primary"
-                    [href]="liveUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="w-full sm:w-auto"
-                  >
-                    Acompanhar ao vivo
-                  </a>
-                } @else {
-                  <a nxButton="primary" routerLink="/torneios" class="w-full sm:w-auto"
-                    >Ver torneios abertos</a
-                  >
-                }
-                <a
-                  nxButton="secondary"
-                  routerLink="/baixar"
-                  class="w-full sm:w-auto"
-                >
-                  Baixar o app
-                </a>
-              </div>
-            </section>
+        <section class="mt-20 border-y border-line bg-surface-0 sm:mt-28">
+          <div nxReveal class="mx-auto grid max-w-6xl gap-8 px-5 py-20 sm:px-8 sm:py-28 lg:grid-cols-12 lg:items-end">
+            <div class="lg:col-span-7">
+              <p class="tn-section nx-title text-fg">{{ ctaFor(t.listingStatus).title }}</p>
+              <p class="mt-4 max-w-xl text-lg text-text-mute">{{ ctaFor(t.listingStatus).description }}</p>
+            </div>
+            <div class="flex flex-col gap-3 sm:flex-row lg:col-span-5 lg:justify-end">
+              <ng-container *ngTemplateOutlet="primaryAction; context: { $implicit: t }" />
+              <a nxButton="secondary" routerLink="/baixar" class="w-full whitespace-nowrap sm:w-auto">Baixar o app</a>
+            </div>
           </div>
-        </div>
+        </section>
+
+        <ng-template #primaryAction let-t>
+          @if (acceptsRegistration(t.listingStatus)) {
+            <a
+              nxButton="primary"
+              [href]="'https://atleta.nexago.com.br/torneios/' + t.id + '/inscricao'"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="w-full whitespace-nowrap sm:w-auto"
+            >
+              Inscreva-se
+            </a>
+          } @else if (liveUrlFor(t.listingStatus, t.id); as liveUrl) {
+            <a
+              nxButton="primary"
+              [href]="liveUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="w-full whitespace-nowrap sm:w-auto"
+            >
+              Acompanhar ao vivo
+            </a>
+          } @else {
+            <a nxButton="primary" routerLink="/torneios" class="w-full whitespace-nowrap sm:w-auto">Ver torneios abertos</a>
+          }
+        </ng-template>
       } @else {
         <div class="mx-auto max-w-2xl px-5 pb-24 pt-32 text-center sm:px-6">
-          <p class="font-display text-2xl font-700 text-fg">Torneio não encontrado</p>
-          <p class="mx-auto mt-3 max-w-sm text-sm text-text-mute">
+          <p class="tn-section nx-title text-fg">Torneio não encontrado</p>
+          <p class="mx-auto mt-4 max-w-sm text-base text-text-mute">
             Esse torneio não existe, foi removido ou ainda não está publicado.
           </p>
-          <a nxButton="primary" routerLink="/torneios" class="mt-7 inline-flex"
-            >Ver todos os torneios</a
-          >
+          <a nxButton="primary" routerLink="/torneios" class="mt-8 inline-flex">Ver todos os torneios</a>
         </div>
       }
     </main>

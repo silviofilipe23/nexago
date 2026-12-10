@@ -1,0 +1,132 @@
+/* Hallmark · redesign: full · pages: /torneios, /torneios/:id · genre: atmospheric · theme: brand (nexaGO, kept) · shape: Index-First (/torneios), Cinematic Single (/torneios/:id) · hero: Stage (/torneios), Settled over the stage (/torneios/:id) · signature: the cover burned in by a noise cut on a WebGL stage, rippling like sand under the cursor and melting on scroll · imagery: the tournament's own cover, else the sport art, else procedural sand */
+/* Hallmark · pre-emit critique: P4 H5 E4 S4 R4 V5 */
+/* Hallmark · dropped "Hub público" · 54 names the eyebrow; the h1 already says it */
+/* Hallmark · waive 39b · filter chips are list controls (app scope), 40px tall with an 8px gap */
+/* Hallmark · waive 44c, 79 · on both routes the WebGL stage fills the first screen (/torneios: the right column; /torneios/:id: behind everything); the first screen is the photograph on the WebGL stage; the text settles at its foot on purpose */
+/* Hallmark · waive 81 · the gradient is the scrim over the /torneios stage, not a picture slot */
+/* Hallmark · waive 77 · "A etapa" is the organizer's own text, set large in the body face; nothing is added to fill it */
+/* Hallmark · waive 8 · the detail keeps its order (hero, the stage, categories, reviews, the call); the composition is new */
+
+// Páginas de torneio (`pages/torneios/`): o palco WebGL (`CoverStage`) e as peças que não
+// cabem em utilitário. Cor só por token do `@theme` (tokens.scss); a voz de transmissão é a
+// mesma da home (`.nx-title`, `.nx-score`, Archivo).
+
+.tn-stage {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: clip;
+  background: var(--color-bg);
+}
+
+.tn-stage-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tn-stage-sand {
+  background:
+    radial-gradient(60rem 32rem at 70% 18%, var(--color-brand-tint), transparent 60%),
+    linear-gradient(160deg, var(--color-surface-2), var(--color-bg));
+}
+
+.tn-stage-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.5s var(--ease-out);
+
+  &.is-live {
+    opacity: 1;
+  }
+}
+
+// Herói da página do torneio: o nome é o título, na largura que couber.
+.tn-name {
+  font-size: clamp(2.75rem, 7.4vw, 6.75rem);
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+// Título da lista: grande, mas deixa a busca e a primeira linha na primeira tela.
+.tn-index-title {
+  font-size: clamp(2.75rem, 5.4vw, 4.75rem);
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+// Títulos de seção das duas páginas.
+.tn-section {
+  font-size: clamp(2rem, 4.2vw, 3.25rem);
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+// Linha do índice de torneios: o nome cresce, a linha acende na ativa.
+.tn-row {
+  transition:
+    background-color 0.25s var(--ease-out),
+    border-color 0.25s var(--ease-out);
+
+  &[data-active='true'] {
+    background-color: var(--color-surface-1);
+    border-color: var(--color-line-strong);
+  }
+
+  &[data-active='true'] .tn-row-name,
+  &:hover .tn-row-name {
+    color: var(--color-brand);
+  }
+}
+
+.tn-row-name {
+  font-size: clamp(1.5rem, 2.6vw, 2.25rem);
+  overflow-wrap: break-word;
+  min-width: 0;
+  transition: color 0.25s var(--ease-out);
+}
+
+.tn-row-arrow {
+  transition: transform 0.3s var(--ease-out);
+}
+
+.tn-row:hover .tn-row-arrow,
+.tn-row[data-active='true'] .tn-row-arrow {
+  transform: translateX(6px);
+}
+
+// Entrada do herói: só o texto sobe, uma vez. O palco faz o resto.
+@keyframes tn-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+.tn-rise {
+  animation: tn-rise 0.9s var(--ease-out) both;
+  animation-delay: 0.35s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tn-rise {
+    animation: none;
+  }
+
+  .tn-row,
+  .tn-row-name,
+  .tn-row-arrow,
+  .tn-stage-canvas {
+    transition: none;
+  }
+
+  .tn-row:hover .tn-row-arrow,
+  .tn-row[data-active='true'] .tn-row-arrow {
+    transform: none;
+  }
+}

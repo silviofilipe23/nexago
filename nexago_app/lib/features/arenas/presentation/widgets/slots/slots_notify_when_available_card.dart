@@ -11,6 +11,8 @@ class SlotsNotifyWhenAvailableCard extends StatelessWidget {
     required this.isActive,
     required this.isLoading,
     required this.onToggle,
+    this.description,
+    this.margin = const EdgeInsets.fromLTRB(16, 8, 16, 16),
   });
 
   final String courtName;
@@ -19,11 +21,15 @@ class SlotsNotifyWhenAvailableCard extends StatelessWidget {
   final bool isLoading;
   final VoidCallback onToggle;
 
+  /// Texto embaixo do título; sem ele, o aviso da quadra no dia.
+  final String? description;
+  final EdgeInsetsGeometry margin;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      margin: margin,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: context.themeColors.surfaceCard,
@@ -58,7 +64,8 @@ class SlotsNotifyWhenAvailableCard extends StatelessWidget {
                 ),
                 SizedBox(height: 4),
                 Text(
-                  'Te notificamos se alguém cancelar $courtName no $weekdayLabel',
+                  description ??
+                      'Te notificamos se alguém cancelar $courtName no $weekdayLabel',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: context.themeColors.onSurfaceMuted,
                     height: 1.25,

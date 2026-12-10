@@ -8,16 +8,18 @@ class SlotsFullyBookedBanner extends StatelessWidget {
     super.key,
     required this.title,
     required this.subtitle,
+    this.margin = const EdgeInsets.fromLTRB(16, 8, 16, 12),
   });
 
   final String title;
   final String subtitle;
+  final EdgeInsetsGeometry margin;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      margin: margin,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: context.themeColors.surfaceCard,

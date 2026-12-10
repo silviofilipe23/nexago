@@ -8,6 +8,8 @@ import 'arena_detail_logic.dart';
 import 'arena_list_item.dart';
 import 'arena_search_providers.dart';
 import 'arena_slot.dart';
+import 'court_slots_day_logic.dart';
+import 'court_slots_logic.dart';
 import 'slots_page_logic.dart';
 import 'slots_page_providers.dart';
 import 'slots_providers.dart';
@@ -88,12 +90,13 @@ SlotsSuggestion _nextDaySuggestion({
   required String courtName,
   required DateTime day,
   required ArenaSlot slot,
+  String subtitle = 'Próximo dia disponível na mesma quadra',
 }) {
   return SlotsSuggestion(
     kind: SlotsSuggestionKind.nextDay,
     title:
         '${formatSuggestionDayLabel(day)} · $courtName · ${formatCompactSlotTime(slot.startTime)}',
-    subtitle: 'Próximo dia disponível na mesma quadra',
+    subtitle: subtitle,
     actionLabel: 'Ir',
     actionStyle: SlotsSuggestionActionStyle.outlined,
     icon: Icons.calendar_month_rounded,
@@ -297,4 +300,51 @@ final slotsSmartSuggestionsProvider = FutureProvider.autoDispose
     nextDay: nextDay,
     nearby: nearby,
   );
+});
+
+/// Dias seguintes lidos para achar o próximo horário livre da arena.
+const int courtSlotsNextDayLookahead = 21;
+
+/// Sugestões da tela com escolha de quadra (canvas Q2) quando o dia lota na
+/// arena inteira: o próximo dia com quadra livre e as arenas perto. Trocar de
+/// quadra não entra, porque nenhuma tem vaga. [SlotsSuggestionsParams.courtId]
+/// e [SlotsSuggestionsParams.courtName] não são usados.
+final courtSlotsSmartSuggestionsProvider = FutureProvider.autoDispose
+    .family<List<SlotsSuggestion>, SlotsSuggestionsParams>((ref, params) async {
+  if (!params.enabled) return const [];
+
+  final arena = params.arena;
+  final day = slotDayOnly(params.selectedDay);
+  final courts =
+      bookableCourts(await ref.watch(courtsStreamProvider(arena.id).future));
+  final range = await ref.watch(
+    arenaRangeSlotsProvider((
+      arenaId: arena.id,
+      from: DateTime(day.year, day.month, day.day + 1),
+      days: courtSlotsNextDayLookahead,
+    )).future,
+  );
+  final slot = firstFreeCourtSlotAfter(
+    slots: range,
+    courts: courts,
+    after: day,
+    now: DateTime.now(),
+  );
+  SlotsSuggestion? nextDay;
+  if (slot != null) {
+    final court = courts.firstWhere((c) => c.id == slot.courtId);
+    nextDay = _nextDaySuggestion(
+      arena: arena,
+      courtId: court.id,
+      courtName: court.name,
+      day: slotDayOnly(slot.date),
+      slot: slot,
+      subtitle: 'Próximo dia com quadra livre',
+    );
+  }
+
+  final nearby =
+      await ref.watch(slotsNearbyArenaSuggestionsProvider(params).future);
+
+  return mergeSmartSuggestions(nextDay: nextDay, nearby: nearby);
 });

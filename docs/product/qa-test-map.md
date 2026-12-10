@@ -330,17 +330,17 @@ Entrada: **`/discover`** (`AthleteShellPage`), abas Início · Agenda · Reserva
 - [ ] **AT-RESERVA-16** — Arena sem avaliações → **Esperado:** "Ainda não há avaliações para esta arena."
 
 ### Seleção de horários (`SlotsPage`, rota `arenaSlots` → `/arena/:arenaId/slots`)
-**Objetivo:** Validar calendário, seleção de duração, sugestões e alerta de vaga.
+**Objetivo:** Validar calendário, duração, horário primeiro com as quadras embaixo (canvas Q2), lista de espera e mínimo do horário de pico. Vale para a arena em que o atleta escolhe a quadra.
 **Pré-condições:** Arena com grade de horários configurada.
 
-- [ ] **AT-RESERVA-17** — Selecionar quadra + horário + duração 1h → **Esperado:** slot marcado "SELECIONADO", barra inferior mostra total calculado.
-- [ ] **AT-RESERVA-18** — Usar seletor de duração "2h" → **Esperado:** seleciona automaticamente 2 slots contíguos livres a partir da âncora.
-- [ ] **AT-RESERVA-19** — Verificar badge "MAIS POPULAR" → **Esperado:** aparece no primeiro horário livre entre 08:00–10:00 (ou no slot mais concorrido).
-- [ ] **AT-RESERVA-20** — Tentar selecionar slot ocupado → **Esperado:** slot com etiqueta "OCUPADO", opacidade reduzida, não selecionável.
-- [ ] **AT-RESERVA-21** — Dia totalmente lotado para a quadra → **Esperado:** "{Dia da semana} lotou." / "A {quadra} não tem horários abertos neste dia." com sugestões (quadra alternativa, próximo dia, arenas próximas).
-- [ ] **AT-RESERVA-22** — Quadra sem grade cadastrada no dia → **Esperado:** "Sem horários neste dia" / "Não há horários cadastrados para {quadra} neste dia."
-- [ ] **AT-RESERVA-23** — No bloco de dia lotado, ativar "Avisar quando liberar" (logado, sem tópico de push ativo) → **Esperado:** diálogo "Ativar notificações de vagas?" antes de ativar; ao confirmar, botão muda para "Ativo".
-- [ ] **AT-RESERVA-24** — Ativar "Avisar quando liberar" deslogado → **Esperado:** snackbar "Entre na conta para ativar alertas."
+- [ ] **AT-RESERVA-17** — Escolher duração 1h + um horário → **Esperado:** as quadras do horário aparecem embaixo da grade ("Quadras às HH:MM"), livres na frente e a primeira livre já escolhida; barra inferior mostra "dia · início–fim" e "Quadra · 1h · preço"; "Continuar" acende.
+- [ ] **AT-RESERVA-18** — Trocar a duração para "2h" → **Esperado:** a grade refaz a contagem (só conta a quadra livre pelas 2h seguidas); o horário em foco continua escolhido se ainda existir; o total soma os dois slots.
+- [ ] **AT-RESERVA-19** — Conferir os rótulos dos horários → **Esperado:** "N quadras", "1 quadra" (em destaque) ou "Lotado"; **não** existem mais os selos "MAIS POPULAR", "ÚLTIMO SLOT" nem "grade fixa".
+- [ ] **AT-RESERVA-20** — Horário com uma quadra reservada → **Esperado:** linha tracejada "Ocupada neste horário", não selecionável, com a ação "Lista de espera"; depois de entrar na fila a linha mostra "Você está na fila". Quadra bloqueada pela arena aparece ocupada, sem a ação.
+- [ ] **AT-RESERVA-21** — Dia totalmente lotado → **Esperado:** todos os horários "Lotado" e a mensagem "Dia lotado. Toque em um horário para entrar na lista de espera de uma quadra."; tocar num horário lotado abre as quadras com "Lista de espera" e a barra mostra "Sem quadra livre neste horário".
+- [ ] **AT-RESERVA-22** — Dia sem grade cadastrada → **Esperado:** "Sem horários neste dia. Escolha outro dia."
+- [ ] **AT-RESERVA-23** — Horário de pico com duração abaixo do mínimo → **Esperado:** o horário mostra "mín. 2h"; a linha da quadra mostra "Horário concorrido · mínimo de 2h" com o atalho "Ver 2h"; "Continuar" fica apagado ("Reserva mínima de 2h neste horário") até trocar a duração.
+- [ ] **AT-RESERVA-24** — Tocar em "Lista de espera" deslogado → **Esperado:** snackbar "Entre na conta para entrar na lista de espera."
 - [ ] **AT-RESERVA-25** — Slot 5 min após o horário de início → **Esperado:** não pode mais ser selecionado (aparece como passado).
 
 ### Confirmar reserva (rota `arenaBookingConfirm` → `/arena/:arenaId/book/confirm`)

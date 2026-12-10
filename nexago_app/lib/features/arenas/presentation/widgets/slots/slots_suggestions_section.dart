@@ -13,6 +13,7 @@ class SlotsSuggestionsSection extends StatelessWidget {
     required this.onSeeAll,
     this.loading = false,
     this.maxPreview = 3,
+    this.padding = const EdgeInsets.symmetric(horizontal: 16),
   });
 
   final List<SlotsSuggestion> suggestions;
@@ -20,6 +21,7 @@ class SlotsSuggestionsSection extends StatelessWidget {
   final VoidCallback onSeeAll;
   final bool loading;
   final int maxPreview;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +45,7 @@ class SlotsSuggestionsSection extends StatelessWidget {
         : suggestions.sublist(0, maxPreview);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: padding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

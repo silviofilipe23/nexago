@@ -12,6 +12,7 @@ import 'prize_draw_atoms.dart';
 import 'prize_draw_buttons.dart';
 import 'prize_draw_live_section.dart';
 import 'prize_tile.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 /// Callbacks da lista de brindes (a página decide o que cada um faz).
 class PrizeListCallbacks {
@@ -61,72 +62,76 @@ class PrizeDrawListView extends StatelessWidget {
     final joinedCount = mine?.prizeIds.length ?? 0;
     const gap = SizedBox(height: 12);
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-      children: [
-        if (draw.status == PrizeDrawStatus.live) ...[
-          PrizeDrawLiveSection(draw: draw, entry: mine),
-          const SizedBox(height: 18),
-        ],
-        for (final lost in lostWins) ...[
-          PrizeNotice(
-            icon: Icons.error_outline_rounded,
-            tone: context.themeColors.live,
-            text: lostWinMessage(lost.award.status, lost.prize.name),
-          ),
-          gap,
-        ],
-        if (draw.status == PrizeDrawStatus.closed) ...[
-          const PrizeNotice(
-            icon: Icons.flag_outlined,
-            text: 'Sorteio encerrado. Obrigado por participar!',
-          ),
-          gap,
-        ],
-        if (mine != null && joinedCount > 0 && mine.luckyNumber > 0) ...[
-          LuckyNumberCard(
-            luckyNumber: mine.luckyNumber,
-            prizeCount: joinedCount,
-          ),
-          gap,
-        ],
-        if (prizeDrawAcceptsEntries(draw)) ...[
-          _JoinAllButton(
-            prizeIds: oneTap,
-            busy: oneTap.any(busyPrizeIds.contains),
-            onJoin: callbacks.onJoin,
-          ),
-          gap,
-        ],
-        for (final prize in prizes) ...[
-          PrizeTile(
-            prize: prize,
-            entrants: draw.entrantsOf(prize.id),
-            busy: busyPrizeIds.contains(prize.id),
-            state: prizeTileState(
-              draw: draw,
-              prize: prize,
-              entry: mine,
-              isRegistered: isRegistered,
-            ),
-            onJoin: () => callbacks.onJoin([prize.id]),
-            onLeave: () => callbacks.onLeave(prize.id),
-            onOpenRequirements: () => callbacks.onOpenRequirements(prize.id),
-            onOpenCategories: callbacks.onOpenCategories,
-            onOpenWin: callbacks.onOpenWin,
-          ),
-          gap,
-        ],
-        if (joinedCount > 0 && prizeDrawAcceptsEntries(draw))
-          _Hint('Sair de um brinde: toque em Participando.'),
-        _Hint(
-          rulesFootnote(
-            draw.rules,
-            anyRequirements: prizes.any((p) => p.hasRequirements),
-          ),
-        ),
-      ],
-    );
+    return NexaReadableInset(
+        builder: (context, inset) => ListView(
+              padding: EdgeInsets.fromLTRB(20 + inset, 4, 20 + inset, 32),
+              children: [
+                if (draw.status == PrizeDrawStatus.live) ...[
+                  PrizeDrawLiveSection(draw: draw, entry: mine),
+                  const SizedBox(height: 18),
+                ],
+                for (final lost in lostWins) ...[
+                  PrizeNotice(
+                    icon: Icons.error_outline_rounded,
+                    tone: context.themeColors.live,
+                    text: lostWinMessage(lost.award.status, lost.prize.name),
+                  ),
+                  gap,
+                ],
+                if (draw.status == PrizeDrawStatus.closed) ...[
+                  const PrizeNotice(
+                    icon: Icons.flag_outlined,
+                    text: 'Sorteio encerrado. Obrigado por participar!',
+                  ),
+                  gap,
+                ],
+                if (mine != null &&
+                    joinedCount > 0 &&
+                    mine.luckyNumber > 0) ...[
+                  LuckyNumberCard(
+                    luckyNumber: mine.luckyNumber,
+                    prizeCount: joinedCount,
+                  ),
+                  gap,
+                ],
+                if (prizeDrawAcceptsEntries(draw)) ...[
+                  _JoinAllButton(
+                    prizeIds: oneTap,
+                    busy: oneTap.any(busyPrizeIds.contains),
+                    onJoin: callbacks.onJoin,
+                  ),
+                  gap,
+                ],
+                for (final prize in prizes) ...[
+                  PrizeTile(
+                    prize: prize,
+                    entrants: draw.entrantsOf(prize.id),
+                    busy: busyPrizeIds.contains(prize.id),
+                    state: prizeTileState(
+                      draw: draw,
+                      prize: prize,
+                      entry: mine,
+                      isRegistered: isRegistered,
+                    ),
+                    onJoin: () => callbacks.onJoin([prize.id]),
+                    onLeave: () => callbacks.onLeave(prize.id),
+                    onOpenRequirements: () =>
+                        callbacks.onOpenRequirements(prize.id),
+                    onOpenCategories: callbacks.onOpenCategories,
+                    onOpenWin: callbacks.onOpenWin,
+                  ),
+                  gap,
+                ],
+                if (joinedCount > 0 && prizeDrawAcceptsEntries(draw))
+                  _Hint('Sair de um brinde: toque em Participando.'),
+                _Hint(
+                  rulesFootnote(
+                    draw.rules,
+                    anyRequirements: prizes.any((p) => p.hasRequirements),
+                  ),
+                ),
+              ],
+            ));
   }
 }
 

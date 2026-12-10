@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'dart:math' as math;
 
 import '../../../core/auth/auth_providers.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/routes.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../../core/ui/success_page.dart';
@@ -86,194 +87,200 @@ class _ArenaReviewsManagementPageState
                       reviews.take(_visibleCount).toList(growable: false);
                   final hasMore = reviews.length > visible.length;
 
-                  return ListView.separated(
-                    key: const PageStorageKey<String>(
-                      'arena-reviews-management-scroll',
-                    ),
-                    padding: const EdgeInsets.fromLTRB(
-                      ArenaDashboardTokens.horizontalPadding,
-                      16,
-                      ArenaDashboardTokens.horizontalPadding,
-                      28,
-                    ),
-                    itemCount: visible.length + 1,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: 12),
-                    itemBuilder: (context, index) {
-                      if (index == visible.length) {
-                        if (!hasMore) {
-                          return Padding(
-                            padding: EdgeInsets.only(top: 6),
-                            child: Center(
-                              child: Text(
-                                'Você chegou ao fim do histórico.',
-                                style: TextStyle(
-                                  color: context.themeColors.onSurfaceMuted,
+                  return NexaReadableInset(
+                    builder: (_, inset) => ListView.separated(
+                      key: const PageStorageKey<String>(
+                        'arena-reviews-management-scroll',
+                      ),
+                      padding: EdgeInsets.fromLTRB(
+                          ArenaDashboardTokens.horizontalPadding + inset,
+                          16,
+                          ArenaDashboardTokens.horizontalPadding + inset,
+                          28),
+                      itemCount: visible.length + 1,
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(height: 12),
+                      itemBuilder: (context, index) {
+                        if (index == visible.length) {
+                          if (!hasMore) {
+                            return Padding(
+                              padding: EdgeInsets.only(top: 6),
+                              child: Center(
+                                child: Text(
+                                  'Você chegou ao fim do histórico.',
+                                  style: TextStyle(
+                                    color: context.themeColors.onSurfaceMuted,
+                                  ),
                                 ),
                               ),
+                            );
+                          }
+                          return Center(
+                            child: OutlinedButton(
+                              onPressed: () {
+                                setState(() {
+                                  _visibleCount += _pageSize;
+                                });
+                              },
+                              child: Text('Ver mais'),
                             ),
                           );
                         }
-                        return Center(
-                          child: OutlinedButton(
-                            onPressed: () {
-                              setState(() {
-                                _visibleCount += _pageSize;
-                              });
-                            },
-                            child: Text('Ver mais'),
-                          ),
-                        );
-                      }
 
-                      final review = visible[index];
-                      final isNegative = review.rating <= 2;
-                      final hasReply = review.reply != null;
-                      final canReply = arenaId.isNotEmpty &&
-                          managerId.isNotEmpty &&
-                          canWriteComunidade;
-                      return Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: isNegative
-                              ? const Color(0xFFFFEBEE)
-                              : theme.colorScheme.surface,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
+                        final review = visible[index];
+                        final isNegative = review.rating <= 2;
+                        final hasReply = review.reply != null;
+                        final canReply = arenaId.isNotEmpty &&
+                            managerId.isNotEmpty &&
+                            canWriteComunidade;
+                        return Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
                             color: isNegative
-                                ? const Color(0xFFFFCDD2)
-                                : theme.colorScheme.outline
-                                    .withValues(alpha: 0.12),
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Text(
-                                  '⭐ ${review.rating}',
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    review.athleteName ?? 'Atleta',
-                                    style: theme.textTheme.labelLarge?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                                if (isNegative)
-                                  Text(
-                                    'Prioridade alta',
-                                    style: TextStyle(
-                                      color: Color(0xFFC62828),
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                              ],
+                                ? const Color(0xFFFFEBEE)
+                                : theme.colorScheme.surface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: isNegative
+                                  ? const Color(0xFFFFCDD2)
+                                  : theme.colorScheme.outline
+                                      .withValues(alpha: 0.12),
                             ),
-                            if ((review.comment ?? '').trim().isNotEmpty) ...[
-                              SizedBox(height: 8),
-                              Text(review.comment!),
-                            ],
-                            if (hasReply) ...[
-                              SizedBox(height: 10),
-                              Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF5F5F5),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Text(
-                                  '🏟️ Resposta da arena\n${review.reply!.message}',
-                                ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Text(
+                                    '⭐ ${review.rating}',
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      review.athleteName ?? 'Atleta',
+                                      style:
+                                          theme.textTheme.labelLarge?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  if (isNegative)
+                                    Text(
+                                      'Prioridade alta',
+                                      style: TextStyle(
+                                        color: Color(0xFFC62828),
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                ],
                               ),
-                            ],
-                            SizedBox(height: 10),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: OutlinedButton(
-                                onPressed: !canReply
-                                    ? null
-                                    : () async {
-                                        final text =
-                                            await showReplyReviewDialog(
-                                          context,
-                                          originalComment: review.comment ?? '',
-                                          rating: review.rating,
-                                          initialValue: review.reply?.message,
-                                        );
-                                        if (text == null) return;
-                                        try {
-                                          if (review.reply == null) {
-                                            await replyService.replyToReview(
-                                              reviewId: review.id,
-                                              arenaId: arenaId,
-                                              managerUserId: managerId,
-                                              message: text,
+                              if ((review.comment ?? '').trim().isNotEmpty) ...[
+                                SizedBox(height: 8),
+                                Text(review.comment!),
+                              ],
+                              if (hasReply) ...[
+                                SizedBox(height: 10),
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF5F5F5),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Text(
+                                    '🏟️ Resposta da arena\n${review.reply!.message}',
+                                  ),
+                                ),
+                              ],
+                              SizedBox(height: 10),
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: OutlinedButton(
+                                  onPressed: !canReply
+                                      ? null
+                                      : () async {
+                                          final text =
+                                              await showReplyReviewDialog(
+                                            context,
+                                            originalComment:
+                                                review.comment ?? '',
+                                            rating: review.rating,
+                                            initialValue: review.reply?.message,
+                                          );
+                                          if (text == null) return;
+                                          try {
+                                            if (review.reply == null) {
+                                              await replyService.replyToReview(
+                                                reviewId: review.id,
+                                                arenaId: arenaId,
+                                                managerUserId: managerId,
+                                                message: text,
+                                              );
+                                            } else {
+                                              await replyService
+                                                  .updateReviewReply(
+                                                reviewId: review.id,
+                                                arenaId: arenaId,
+                                                managerUserId: managerId,
+                                                message: text,
+                                              );
+                                            }
+                                            if (!context.mounted) return;
+                                            final scrollable =
+                                                Scrollable.maybeOf(
+                                              context,
                                             );
-                                          } else {
-                                            await replyService
-                                                .updateReviewReply(
-                                              reviewId: review.id,
-                                              arenaId: arenaId,
-                                              managerUserId: managerId,
-                                              message: text,
+                                            final previousOffset =
+                                                scrollable?.position.pixels ??
+                                                    0;
+                                            await Navigator.of(context).push(
+                                              MaterialPageRoute<void>(
+                                                builder: (_) =>
+                                                    const _ReviewReplySuccessPage(),
+                                              ),
+                                            );
+                                            WidgetsBinding.instance
+                                                .addPostFrameCallback((
+                                              _,
+                                            ) {
+                                              final position =
+                                                  scrollable?.position;
+                                              if (position == null ||
+                                                  !position.hasPixels) {
+                                                return;
+                                              }
+                                              final target = math.min(
+                                                previousOffset,
+                                                position.maxScrollExtent,
+                                              );
+                                              position.jumpTo(target);
+                                            });
+                                          } catch (e) {
+                                            if (!context.mounted) return;
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              SnackBar(
+                                                content: Text(
+                                                  'Erro ao salvar resposta: $e',
+                                                ),
+                                              ),
                                             );
                                           }
-                                          if (!context.mounted) return;
-                                          final scrollable = Scrollable.maybeOf(
-                                            context,
-                                          );
-                                          final previousOffset =
-                                              scrollable?.position.pixels ?? 0;
-                                          await Navigator.of(context).push(
-                                            MaterialPageRoute<void>(
-                                              builder: (_) =>
-                                                  const _ReviewReplySuccessPage(),
-                                            ),
-                                          );
-                                          WidgetsBinding.instance
-                                              .addPostFrameCallback((
-                                            _,
-                                          ) {
-                                            final position =
-                                                scrollable?.position;
-                                            if (position == null ||
-                                                !position.hasPixels) {
-                                              return;
-                                            }
-                                            final target = math.min(
-                                              previousOffset,
-                                              position.maxScrollExtent,
-                                            );
-                                            position.jumpTo(target);
-                                          });
-                                        } catch (e) {
-                                          if (!context.mounted) return;
-                                          ScaffoldMessenger.of(context)
-                                              .showSnackBar(
-                                            SnackBar(
-                                              content: Text(
-                                                'Erro ao salvar resposta: $e',
-                                              ),
-                                            ),
-                                          );
-                                        }
-                                      },
-                                child: Text(
-                                    hasReply ? 'Editar resposta' : 'Responder'),
+                                        },
+                                  child: Text(hasReply
+                                      ? 'Editar resposta'
+                                      : 'Responder'),
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
+                            ],
+                          ),
+                        );
+                      },
+                    ),
                   );
                 },
               ),

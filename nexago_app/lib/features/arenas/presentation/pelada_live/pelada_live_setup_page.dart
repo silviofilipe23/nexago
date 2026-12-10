@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../../../core/layout/nexa_app_bar.dart';
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/sports/sport_catalog.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme_colors.dart';
@@ -188,76 +189,79 @@ class _PeladaLiveSetupPageState extends State<PeladaLiveSetupPage> {
           ),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-        children: [
-          PeladaLiveLabel(
-            'Esporte',
-            trailing: _sport == SportCatalog.resolve(widget.sport)?.code
-                ? 'da reserva'
-                : null,
-          ),
-          SizedBox(
-            height: 38,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _sportsOrder.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (context, i) {
-                final code = _sportsOrder[i];
-                final on = code == _sport;
-                return ChoiceChip(
-                  key: Key('pelada-live-sport-$code'),
-                  selected: on,
-                  showCheckmark: on,
-                  checkmarkColor: const Color(0xFF0A0A0A),
-                  onSelected: (_) => _pickSport(code),
-                  label: Text(
-                    code == 'other'
-                        ? 'Outro'
-                        : SportCatalog.labelOf(code) ?? code,
+      body: NexaReadableInset(
+          builder: (_, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 0, 20 + inset, 24),
+                children: [
+                  PeladaLiveLabel(
+                    'Esporte',
+                    trailing: _sport == SportCatalog.resolve(widget.sport)?.code
+                        ? 'da reserva'
+                        : null,
                   ),
-                  labelStyle: AppTypography.soraRegular(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: on
-                        ? const Color(0xFF0A0A0A)
-                        : colors.onSurface.withValues(alpha: 0.8),
+                  SizedBox(
+                    height: 38,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _sportsOrder.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (context, i) {
+                        final code = _sportsOrder[i];
+                        final on = code == _sport;
+                        return ChoiceChip(
+                          key: Key('pelada-live-sport-$code'),
+                          selected: on,
+                          showCheckmark: on,
+                          checkmarkColor: const Color(0xFF0A0A0A),
+                          onSelected: (_) => _pickSport(code),
+                          label: Text(
+                            code == 'other'
+                                ? 'Outro'
+                                : SportCatalog.labelOf(code) ?? code,
+                          ),
+                          labelStyle: AppTypography.soraRegular(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: on
+                                ? const Color(0xFF0A0A0A)
+                                : colors.onSurface.withValues(alpha: 0.8),
+                          ),
+                          selectedColor: AppColors.brand,
+                          backgroundColor: colors.surfaceCard,
+                          side: BorderSide(
+                            color: on
+                                ? AppColors.brand
+                                : colors.onSurface.withValues(alpha: 0.12),
+                          ),
+                          shape: const StadiumBorder(),
+                        );
+                      },
+                    ),
                   ),
-                  selectedColor: AppColors.brand,
-                  backgroundColor: colors.surfaceCard,
-                  side: BorderSide(
-                    color: on
-                        ? AppColors.brand
-                        : colors.onSurface.withValues(alpha: 0.12),
+                  PeladaLiveLabel(
+                      _rotation ? 'Times · rei da quadra' : 'Times'),
+                  _TeamsCard(
+                    session: preview,
+                    onSwap:
+                        _rotation ? null : () => setState(() => _swap = !_swap),
                   ),
-                  shape: const StadiumBorder(),
-                );
-              },
-            ),
-          ),
-          PeladaLiveLabel(_rotation ? 'Times · rei da quadra' : 'Times'),
-          _TeamsCard(
-            session: preview,
-            onSwap: _rotation ? null : () => setState(() => _swap = !_swap),
-          ),
-          ..._modeOptions(),
-          if (_rules.usesSets && a != null && b != null) ...[
-            const PeladaLiveLabel('Primeiro saque'),
-            PeladaLiveSegmented<_FirstServe>(
-              keyPrefix: 'pelada-live-serve',
-              value: _serve,
-              onChanged: (v) => setState(() => _serve = v),
-              options: [
-                (_FirstServe.a, a.name),
-                (_FirstServe.b, b.name),
-                (_FirstServe.draw, 'Sortear'),
-              ],
-            ),
-          ],
-          PeladaLiveNote(_footnote),
-        ],
-      ),
+                  ..._modeOptions(),
+                  if (_rules.usesSets && a != null && b != null) ...[
+                    const PeladaLiveLabel('Primeiro saque'),
+                    PeladaLiveSegmented<_FirstServe>(
+                      keyPrefix: 'pelada-live-serve',
+                      value: _serve,
+                      onChanged: (v) => setState(() => _serve = v),
+                      options: [
+                        (_FirstServe.a, a.name),
+                        (_FirstServe.b, b.name),
+                        (_FirstServe.draw, 'Sortear'),
+                      ],
+                    ),
+                  ],
+                  PeladaLiveNote(_footnote),
+                ],
+              )),
     );
   }
 

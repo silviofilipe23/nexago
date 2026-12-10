@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme_colors.dart';
@@ -25,92 +26,94 @@ class ProfessorCancelDonePage extends StatelessWidget {
     final colors = context.themeColors;
     return Scaffold(
       backgroundColor: colors.canvas,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 48, 20, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 72,
-                  height: 72,
+      body: NexaContentWidth(
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 48, 20, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 72,
+                    height: 72,
+                    decoration: BoxDecoration(
+                      color: colors.onSurface.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: colors.onSurface.withValues(alpha: 0.10),
+                      ),
+                    ),
+                    child: Icon(
+                      Icons.check_rounded,
+                      size: 30,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 22),
+                Text(
+                  'Aula cancelada',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.soraRegular(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    color: colors.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  message,
+                  key: const Key('professor-cancel-done-message'),
+                  textAlign: TextAlign.center,
+                  style: AppTypography.soraRegular(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                    height: 1.45,
+                    color: colors.onSurfaceMuted,
+                  ),
+                ),
+                const SizedBox(height: 22),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
-                    color: colors.onSurface.withValues(alpha: 0.05),
-                    borderRadius: BorderRadius.circular(20),
+                    color: colors.onSurface.withValues(alpha: 0.03),
+                    borderRadius: BorderRadius.circular(14),
                     border: Border.all(
                       color: colors.onSurface.withValues(alpha: 0.10),
                     ),
                   ),
-                  child: Icon(
-                    Icons.check_rounded,
-                    size: 30,
-                    color: colors.onSurface,
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < rows.length; i++)
+                        _Row(row: rows[i], last: i == rows.length - 1),
+                    ],
                   ),
                 ),
-              ),
-              const SizedBox(height: 22),
-              Text(
-                'Aula cancelada',
-                textAlign: TextAlign.center,
-                style: AppTypography.soraRegular(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  color: colors.onSurface,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                message,
-                key: const Key('professor-cancel-done-message'),
-                textAlign: TextAlign.center,
-                style: AppTypography.soraRegular(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w500,
-                  height: 1.45,
-                  color: colors.onSurfaceMuted,
-                ),
-              ),
-              const SizedBox(height: 22),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(
-                  color: colors.onSurface.withValues(alpha: 0.03),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: colors.onSurface.withValues(alpha: 0.10),
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    for (var i = 0; i < rows.length; i++)
-                      _Row(row: rows[i], last: i == rows.length - 1),
-                  ],
-                ),
-              ),
-              const Spacer(),
-              SizedBox(
-                height: 54,
-                child: FilledButton(
-                  key: const Key('professor-cancel-done-back'),
-                  onPressed: () => context.go(AppRoutes.professorAgenda),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.brand,
-                    foregroundColor: const Color(0xFF0A0A0A),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+                const Spacer(),
+                SizedBox(
+                  height: 54,
+                  child: FilledButton(
+                    key: const Key('professor-cancel-done-back'),
+                    onPressed: () => context.go(AppRoutes.professorAgenda),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.brand,
+                      foregroundColor: const Color(0xFF0A0A0A),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
                     ),
-                  ),
-                  child: Text(
-                    'Voltar para agenda',
-                    style: AppTypography.soraRegular(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
+                    child: Text(
+                      'Voltar para agenda',
+                      style: AppTypography.soraRegular(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

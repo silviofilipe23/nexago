@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:nexago_app/core/layout/nexa_app_bar.dart';
 
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -399,76 +400,81 @@ class _TournamentPartnerInvitePageState
           ),
         ),
       ),
-      body: inviteAsync.when(
-        loading: () =>
-            Center(child: CircularProgressIndicator(color: AppColors.brand)),
-        error: (_, __) =>
-            const _MessageBody(message: 'Não foi possível carregar o convite.'),
-        data: (invite) {
-          if (invite == null) {
-            return const _MessageBody(message: 'Convite não encontrado.');
-          }
-          if (invite.isExpired) {
-            return FeedbackPage.alert(
-              title: 'Convite expirado',
-              description: 'Peça um novo convite ao seu parceiro.',
-              primaryAction: FeedbackAction(
-                label: 'Voltar',
-                onPressed: () => context.pop(),
-              ),
-            );
-          }
-          if (invite.isAccepted) {
-            return _MessageBody(
-              message: 'Convite já aceito.',
-              actionLabel: 'Ir para inscrição',
-              onAction: () {
-                final regId = invite.registrationId;
-                if (regId == null || regId.isEmpty) return;
-                context.goNamed(
-                  AppRouteNames.tournamentRegistration,
-                  pathParameters: {'tournamentId': invite.tournamentId},
-                  queryParameters: {
-                    'registrationId': regId,
-                    'categoryId': invite.categoryId,
-                    'inviteId': invite.id,
-                    'step': 'waiting',
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: inviteAsync.when(
+            loading: () =>
+                Center(child: CircularProgressIndicator(color: AppColors.brand)),
+            error: (_, __) =>
+                const _MessageBody(message: 'Não foi possível carregar o convite.'),
+            data: (invite) {
+              if (invite == null) {
+                return const _MessageBody(message: 'Convite não encontrado.');
+              }
+              if (invite.isExpired) {
+                return FeedbackPage.alert(
+                  title: 'Convite expirado',
+                  description: 'Peça um novo convite ao seu parceiro.',
+                  primaryAction: FeedbackAction(
+                    label: 'Voltar',
+                    onPressed: () => context.pop(),
+                  ),
+                );
+              }
+              if (invite.isAccepted) {
+                return _MessageBody(
+                  message: 'Convite já aceito.',
+                  actionLabel: 'Ir para inscrição',
+                  onAction: () {
+                    final regId = invite.registrationId;
+                    if (regId == null || regId.isEmpty) return;
+                    context.goNamed(
+                      AppRouteNames.tournamentRegistration,
+                      pathParameters: {'tournamentId': invite.tournamentId},
+                      queryParameters: {
+                        'registrationId': regId,
+                        'categoryId': invite.categoryId,
+                        'inviteId': invite.id,
+                        'step': 'waiting',
+                      },
+                    );
                   },
                 );
-              },
-            );
-          }
-          if (invite.isDeclined || invite.isCancelled) {
-            return FeedbackPage.info(
-              title: 'Convite indisponível',
-              description: 'Este convite não está mais disponível.',
-              primaryAction: FeedbackAction(
-                label: 'Voltar',
-                onPressed: () => context.pop(),
-              ),
-            );
-          }
+              }
+              if (invite.isDeclined || invite.isCancelled) {
+                return FeedbackPage.info(
+                  title: 'Convite indisponível',
+                  description: 'Este convite não está mais disponível.',
+                  primaryAction: FeedbackAction(
+                    label: 'Voltar',
+                    onPressed: () => context.pop(),
+                  ),
+                );
+              }
 
-          final tournamentAsync = ref.watch(
-            tournamentDetailProvider(invite.tournamentId),
-          );
+              final tournamentAsync = ref.watch(
+                tournamentDetailProvider(invite.tournamentId),
+              );
 
-          return tournamentAsync.when(
-            loading: () => Center(
-              child: CircularProgressIndicator(color: AppColors.brand),
-            ),
-            error: (_, __) =>
-                _buildWizard(invite: invite, tournament: null, category: null),
-            data: (tournament) {
-              final category = _categoryForInvite(tournament, invite);
-              return _buildWizard(
-                invite: invite,
-                tournament: tournament,
-                category: category,
+              return tournamentAsync.when(
+                loading: () => Center(
+                  child: CircularProgressIndicator(color: AppColors.brand),
+                ),
+                error: (_, __) =>
+                    _buildWizard(invite: invite, tournament: null, category: null),
+                data: (tournament) {
+                  final category = _categoryForInvite(tournament, invite);
+                  return _buildWizard(
+                    invite: invite,
+                    tournament: tournament,
+                    category: category,
+                  );
+                },
               );
             },
-          );
-        },
+          ),
+        ),
       ),
     );
   }

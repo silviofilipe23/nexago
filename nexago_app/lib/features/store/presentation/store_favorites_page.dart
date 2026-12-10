@@ -296,8 +296,8 @@ class _StoreFavoritesPageState extends ConsumerState<StoreFavoritesPage> {
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
           sliver: SliverGrid(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
+            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: StoreStyle.gridMaxTileWidth,
               crossAxisSpacing: StoreStyle.gridGap,
               mainAxisSpacing: 18,
               mainAxisExtent: extent,
@@ -497,8 +497,8 @@ class _FavoritesSkeleton extends StatelessWidget {
             0,
           ),
           sliver: SliverGrid(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
+            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: StoreStyle.gridMaxTileWidth,
               crossAxisSpacing: StoreStyle.gridGap,
               mainAxisSpacing: 18,
               mainAxisExtent: extent,

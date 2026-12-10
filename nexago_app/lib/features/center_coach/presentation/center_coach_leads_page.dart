@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -75,119 +76,122 @@ class CenterCoachLeadsPage extends ConsumerWidget {
             )
           : Stack(
               children: [
-                ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 110),
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _Stat(
-                            key: const Key('center-leads-stat-new'),
-                            value: '${board.newCount}',
-                            label: 'Novos',
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _Stat(
-                            key: const Key('center-leads-stat-scheduled'),
-                            value: '${board.scheduledCount}',
-                            label: 'Agendadas',
-                            color: AppColors.pending,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _Stat(
-                            key: const Key('center-leads-stat-conversion'),
-                            value: board.conversionPercent == null
-                                ? '—'
-                                : '${board.conversionPercent}%',
-                            label: 'Conversão',
-                            color: AppColors.win,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    if (async.isLoading && async.valueOrNull == null)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 40),
-                        child: Center(
-                          child: CircularProgressIndicator(
-                            color: AppColors.brand,
-                          ),
-                        ),
-                      )
-                    else if (board.isEmpty)
-                      ProfessorLinksCard(
-                        key: const Key('center-leads-empty'),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Nenhum interessado em aberto',
-                              style: ProfessorLinksStyle.display(
-                                14,
-                                weight: FontWeight.w700,
-                                color: colors.onSurface,
-                              ),
+                NexaReadableInset(
+                  builder: (context, inset) => ListView(
+                    padding:
+                        EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 110),
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _Stat(
+                              key: const Key('center-leads-stat-new'),
+                              value: '${board.newCount}',
+                              label: 'Novos',
                             ),
-                            const SizedBox(height: 4),
-                            const ProfessorMutedText(
-                              'Quem pedir aula pelo app ou pela página do CT '
-                              'aparece aqui. Cadastre quem passar no balcão '
-                              'pelo botão +.',
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _Stat(
+                              key: const Key('center-leads-stat-scheduled'),
+                              value: '${board.scheduledCount}',
+                              label: 'Agendadas',
+                              color: AppColors.pending,
                             ),
-                          ],
-                        ),
-                      )
-                    else
-                      for (final (key, title, color, rows) in groups)
-                        if (rows.isNotEmpty) ...[
-                          Row(
-                            key: Key('center-leads-group-$key'),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: _Stat(
+                              key: const Key('center-leads-stat-conversion'),
+                              value: board.conversionPercent == null
+                                  ? '—'
+                                  : '${board.conversionPercent}%',
+                              label: 'Conversão',
+                              color: AppColors.win,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      if (async.isLoading && async.valueOrNull == null)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 40),
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              color: AppColors.brand,
+                            ),
+                          ),
+                        )
+                      else if (board.isEmpty)
+                        ProfessorLinksCard(
+                          key: const Key('center-leads-empty'),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Container(
-                                width: 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  color: color,
-                                  shape: BoxShape.circle,
+                              Text(
+                                'Nenhum interessado em aberto',
+                                style: ProfessorLinksStyle.display(
+                                  14,
+                                  weight: FontWeight.w700,
+                                  color: colors.onSurface,
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              CenterKicker('$title · ${rows.length}'),
+                              const SizedBox(height: 4),
+                              const ProfessorMutedText(
+                                'Quem pedir aula pelo app ou pela página do CT '
+                                'aparece aqui. Cadastre quem passar no balcão '
+                                'pelo botão +.',
+                              ),
                             ],
                           ),
-                          const SizedBox(height: 8),
-                          ProfessorLinksCard(
-                            padding: EdgeInsets.zero,
-                            child: Column(
+                        )
+                      else
+                        for (final (key, title, color, rows) in groups)
+                          if (rows.isNotEmpty) ...[
+                            Row(
+                              key: Key('center-leads-group-$key'),
                               children: [
-                                for (final (i, r) in rows.indexed)
-                                  _LeadRow(
-                                    key: Key('center-lead-${r.lead.id}'),
-                                    row: r,
-                                    first: i == 0,
-                                    onTap: () => _showLeadActions(
-                                      context,
-                                      ref,
-                                      centerId,
-                                      r,
-                                    ),
-                                    onWhatsApp: () => _openWhatsApp(
-                                      context,
-                                      ref,
-                                      r.lead,
-                                    ),
+                                Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    color: color,
+                                    shape: BoxShape.circle,
                                   ),
+                                ),
+                                const SizedBox(width: 8),
+                                CenterKicker('$title · ${rows.length}'),
                               ],
                             ),
-                          ),
-                          const SizedBox(height: 16),
-                        ],
-                  ],
+                            const SizedBox(height: 8),
+                            ProfessorLinksCard(
+                              padding: EdgeInsets.zero,
+                              child: Column(
+                                children: [
+                                  for (final (i, r) in rows.indexed)
+                                    _LeadRow(
+                                      key: Key('center-lead-${r.lead.id}'),
+                                      row: r,
+                                      first: i == 0,
+                                      onTap: () => _showLeadActions(
+                                        context,
+                                        ref,
+                                        centerId,
+                                        r,
+                                      ),
+                                      onWhatsApp: () => _openWhatsApp(
+                                        context,
+                                        ref,
+                                        r.lead,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                          ],
+                    ],
+                  ),
                 ),
                 Positioned(
                   right: 18,

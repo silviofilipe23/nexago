@@ -74,22 +74,26 @@ class _HomeNewsCarouselState extends State<HomeNewsCarousel> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _tickerMode = TickerMode.getValuesNotifier(context);
-    final width = MediaQuery.sizeOf(context).width;
-    if (width != _width) {
-      _width = width;
-      final old = _controller;
-      // Página = card + fresta; centralizada, sobra metade da fresta + a
-      // margem da tela de cada lado e o vizinho espia.
-      _controller = PageController(
-        initialPage: _index,
-        viewportFraction: ((width - 2 * AppSpacing.screenH + _pageGap) / width)
-            .clamp(0.5, 1.0),
-      );
-      if (old != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
-      }
-    }
     _restartTimer();
+  }
+
+  /// Ajusta a página à largura real do carrossel — não à da tela: com a
+  /// barra lateral ou numa coluna de leitura (tablet) a tela é mais larga
+  /// que o espaço dele. No celular as duas coincidem.
+  void _syncWidth(double width) {
+    if (width == _width) return;
+    _width = width;
+    final old = _controller;
+    // Página = card + fresta; centralizada, sobra metade da fresta + a
+    // margem da tela de cada lado e o vizinho espia.
+    _controller = PageController(
+      initialPage: _index,
+      viewportFraction:
+          ((width - 2 * AppSpacing.screenH + _pageGap) / width).clamp(0.5, 1.0),
+    );
+    if (old != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    }
   }
 
   @override
@@ -158,11 +162,22 @@ class _HomeNewsCarouselState extends State<HomeNewsCarousel> {
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : MediaQuery.sizeOf(context).width;
+        _syncWidth(width);
+        return _buildCarousel(context, width);
+      },
+    );
+  }
+
+  Widget _buildCarousel(BuildContext context, double width) {
     final banners = widget.banners;
     final count = banners.length;
     final current = _index.clamp(0, count - 1);
     final colors = context.themeColors;
-    final width = _width ?? MediaQuery.sizeOf(context).width;
     final cardWidth = width - 2 * AppSpacing.screenH;
     final height = _cardHeight(context, banners, cardWidth);
 

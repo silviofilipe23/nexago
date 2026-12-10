@@ -10,6 +10,7 @@ import '../../prize_draw/presentation/widgets/prize_draw_header.dart';
 import '../application/raffle_providers.dart';
 import '../domain/raffle.dart';
 import 'widgets/raffle_list_tile.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 /// `/sorteios`: os sorteios nexaGO abertos, encerrados e com resultado.
 class RaffleListPage extends ConsumerWidget {
@@ -43,8 +44,8 @@ class RaffleListPage extends ConsumerWidget {
                       'Quando a equipe nexaGO abrir um sorteio, ele '
                       'aparece nesta tela.',
                 ),
-                data: (raffles) => ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+                data: (raffles) => NexaReadableInset(builder: (context, inset) => ListView.separated(
+                  padding: EdgeInsets.fromLTRB(20 + inset, 4, 20 + inset, 32),
                   itemCount: raffles.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (context, i) => RaffleListTile(
@@ -54,7 +55,7 @@ class RaffleListPage extends ConsumerWidget {
                       pathParameters: {'raffleId': raffles[i].id},
                     ),
                   ),
-                ),
+                )),
               ),
             ),
           ],

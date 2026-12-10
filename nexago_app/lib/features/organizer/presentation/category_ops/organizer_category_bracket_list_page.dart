@@ -14,6 +14,7 @@ import '../../../tournaments/domain/tournament_matches_logic.dart';
 import '../match_ops/organizer_match_navigation.dart';
 import '../match_ops/widgets/organizer_match_card.dart';
 import 'widgets/organizer_category_podium_card.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 class OrganizerCategoryBracketListPage extends ConsumerWidget {
   const OrganizerCategoryBracketListPage({
@@ -129,9 +130,9 @@ class OrganizerCategoryBracketListPage extends ConsumerWidget {
             );
           }
 
-          return ListView(
+          return NexaReadableInset(builder: (context, inset) => ListView(
             clipBehavior: Clip.hardEdge,
-            padding: const EdgeInsets.only(top: 8, bottom: 32),
+            padding: EdgeInsets.only(left: inset, top: 8, right: inset, bottom: 32),
             children: [
               OrganizerCategoryPodiumCard(
                 categoryMatches: bracketMatches,
@@ -158,7 +159,7 @@ class OrganizerCategoryBracketListPage extends ConsumerWidget {
                   ),
               ],
             ],
-          );
+          ));
         },
       ),
     );

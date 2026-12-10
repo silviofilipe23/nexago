@@ -21,6 +21,7 @@ import '../domain/store_checkout_rules.dart';
 import 'store_checkout_copy.dart';
 import 'widgets/store_checkout_parts.dart';
 import 'widgets/store_style.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Vermelho do erro de campo.
 const Color _errorRed = Color(0xFFFF5A4F);
@@ -332,13 +333,13 @@ class _StoreAddressPageState extends ConsumerState<StoreAddressPage> {
             Expanded(
               child: !_initialized
                   ? const Center(child: CircularProgressIndicator())
-                  : ListView(
+                  : NexaReadableInset(builder: (_, inset) => ListView(
                       padding: const EdgeInsets.fromLTRB(
                         AppSpacing.screenH,
                         6,
                         AppSpacing.screenH,
                         AppSpacing.xxl,
-                      ),
+                      ).add(EdgeInsets.symmetric(horizontal: inset)),
                       children: [
                         field(
                           StoreAddressField.zip,
@@ -466,7 +467,7 @@ class _StoreAddressPageState extends ConsumerState<StoreAddressPage> {
                           ),
                         ],
                       ],
-                    ),
+                    )),
             ),
             StoreCheckoutBar(
               button: StorePrimaryButton(

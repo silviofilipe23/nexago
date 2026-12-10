@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:nexago_app/core/router/routes.dart';
 import 'package:nexago_app/core/media/profile_image_crop_config.dart';
 import 'package:nexago_app/core/media/profile_image_picker.dart';
@@ -626,56 +627,59 @@ class _FormBody extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(
-              ArenaDashboardTokens.horizontalPadding,
-              16,
-              ArenaDashboardTokens.horizontalPadding,
-              24,
+          child: NexaReadableInset(
+            builder: (_, inset) => SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                  ArenaDashboardTokens.horizontalPadding + inset,
+                  16,
+                  ArenaDashboardTokens.horizontalPadding + inset,
+                  24),
+              child: child,
             ),
-            child: child,
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-          child: SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: FilledButton(
-              onPressed: saving ? null : onSave,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.brand,
-                foregroundColor: AppColors.black,
-                disabledBackgroundColor:
-                    AppColors.brand.withValues(alpha: 0.55),
-                disabledForegroundColor:
-                    AppColors.black.withValues(alpha: 0.45),
-                shape: const StadiumBorder(),
-              ),
-              child: saving
-                  ? const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.black,
-                      ),
-                    )
-                  : const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.check_rounded, size: 20),
-                        SizedBox(width: 8),
-                        Text(
-                          'Salvar produto',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                          ),
+        NexaContentWidth(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: FilledButton(
+                onPressed: saving ? null : onSave,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.brand,
+                  foregroundColor: AppColors.black,
+                  disabledBackgroundColor:
+                      AppColors.brand.withValues(alpha: 0.55),
+                  disabledForegroundColor:
+                      AppColors.black.withValues(alpha: 0.45),
+                  shape: const StadiumBorder(),
+                ),
+                child: saving
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.black,
                         ),
-                      ],
-                    ),
+                      )
+                    : const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.check_rounded, size: 20),
+                          SizedBox(width: 8),
+                          Text(
+                            'Salvar produto',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
             ),
           ),
         ),

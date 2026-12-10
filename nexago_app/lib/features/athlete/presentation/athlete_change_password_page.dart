@@ -15,6 +15,7 @@ import '../../../core/ui/feedback/feedback_page.dart';
 import '../../../core/ui/feedback/show_feedback_page.dart';
 import '../../auth/domain/auth_password_strength.dart';
 import '../../auth/widgets/auth_form_widgets.dart' show AuthFieldLabel, AuthPasswordStrength, AuthTextField, authPasswordVisibilityIcon;
+import '../../../core/layout/nexa_content_width.dart';
 
 class AthleteChangePasswordPage extends ConsumerStatefulWidget {
   const AthleteChangePasswordPage({super.key});
@@ -168,8 +169,8 @@ class _AthleteChangePasswordPageState
           ),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+      body: NexaReadableInset(builder: (_, inset) => ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32).add(EdgeInsets.symmetric(horizontal: inset)),
         children: [
           if (!hasPassword) ...[
             Text(
@@ -267,7 +268,7 @@ class _AthleteChangePasswordPageState
             ),
           ],
         ],
-      ),
+      )),
     );
   }
 }

@@ -10,6 +10,7 @@ import '../../domain/achievements/achievement_providers.dart';
 import '../../domain/gamification_providers.dart';
 import 'widgets/achievement_category_section.dart';
 import 'widgets/achievements_summary_row.dart';
+import '../../../../core/layout/nexa_content_width.dart';
 
 /// Tela Conquistas (protótipo 03).
 class AthleteAchievementsPage extends ConsumerStatefulWidget {
@@ -92,24 +93,27 @@ class _AthleteAchievementsPageState
                 ),
               ),
             )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-              children: [
-                AchievementsSummaryRow(
-                  unlocked: state.unlockedCount,
-                  inProgress: state.inProgressCount,
-                  total: state.totalCount,
-                ),
-                SizedBox(height: 24),
-                for (final category in AchievementCategory.displayOrder) ...[
-                  AchievementCategorySection(
-                    category: category,
-                    items: state.forCategory(category),
-                  ),
-                  SizedBox(height: 22),
-                ],
-              ],
-            ),
+          : NexaReadableInset(
+              builder: (_, inset) => ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 32)
+                        .add(EdgeInsets.symmetric(horizontal: inset)),
+                    children: [
+                      AchievementsSummaryRow(
+                        unlocked: state.unlockedCount,
+                        inProgress: state.inProgressCount,
+                        total: state.totalCount,
+                      ),
+                      SizedBox(height: 24),
+                      for (final category
+                          in AchievementCategory.displayOrder) ...[
+                        AchievementCategorySection(
+                          category: category,
+                          items: state.forCategory(category),
+                        ),
+                        SizedBox(height: 22),
+                      ],
+                    ],
+                  )),
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme_colors.dart';
@@ -128,115 +129,117 @@ class _DetailViewState extends ConsumerState<_DetailView> {
     return ProfessorLinksScaffold(
       title: link.arenaName,
       subtitle: professorLinkHeaderSubtitle(link, now),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-        children: [
-          ProfessorLinksCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    ProfessorArenaMark(
-                      name: link.arenaName,
-                      logoUrl: link.arenaLogoUrl,
-                      size: 46,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          ProfessorLinkTypeTag(link.type, small: true),
-                          const SizedBox(height: 6),
-                          ProfessorLinkStatusLabel(status, small: true),
-                        ],
+      body: NexaReadableInset(
+        builder: (context, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 4, 20 + inset, 32),
+          children: [
+            ProfessorLinksCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      ProfessorArenaMark(
+                        name: link.arenaName,
+                        logoUrl: link.arenaLogoUrl,
+                        size: 46,
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  [
-                    professorLinkTypeDescription(link.type),
-                    if (link.arenaCity != null) link.arenaCity!,
-                  ].join(' · '),
-                  style: AppTypography.bodyS.copyWith(
-                    color: ProfessorLinksStyle.dim(colors),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ProfessorLinkTypeTag(link.type, small: true),
+                            const SizedBox(height: 6),
+                            ProfessorLinkStatusLabel(status, small: true),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
-          ),
-          if (note != null) ...[
-            const SizedBox(height: 12),
-            ProfessorLinksNote(note.text, tone: _noteTone(note.tone)),
-          ],
-          const SizedBox(height: 22),
-          ProfessorLinksKicker(
-            status == ArenaProfessorLinkStatus.invited
-                ? 'A arena libera'
-                : 'Suas permissões',
-          ),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(
-              color: colors.surfaceCard,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: ProfessorLinksStyle.line(colors)),
-            ),
-            child: ProfessorPermissionList(
-              permissions: professorPermissionsToShow(link, now),
-              dense: true,
-            ),
-          ),
-          if (permissionsNote != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              permissionsNote,
-              style: AppTypography.bodyS.copyWith(
-                fontSize: 11.5,
-                color: ProfessorLinksStyle.dim(colors),
+                  const SizedBox(height: 12),
+                  Text(
+                    [
+                      professorLinkTypeDescription(link.type),
+                      if (link.arenaCity != null) link.arenaCity!,
+                    ].join(' · '),
+                    style: AppTypography.bodyS.copyWith(
+                      color: ProfessorLinksStyle.dim(colors),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-          if (courtDiscount != null) ...[
-            const SizedBox(height: 12),
-            ProfessorLinksNote(
-              '$courtDiscount — vale nas reservas feitas como professor, sobre '
-              'o preço cheio. Não soma com promoção ou cupom: vale o menor '
-              'preço.'
-              '${link.courtDiscountStartTime != null ? ' Só os horários '
-                  'inteiros dentro da faixa têm desconto.' : ''}',
-              key: const Key('professor-link-court-discount'),
-              tone: ProfessorLinksNoteTone.blue,
-            ),
-          ],
-          if (events.isNotEmpty) ...[
+            if (note != null) ...[
+              const SizedBox(height: 12),
+              ProfessorLinksNote(note.text, tone: _noteTone(note.tone)),
+            ],
             const SizedBox(height: 22),
-            const ProfessorLinksKicker('Histórico'),
-            const SizedBox(height: 12),
-            ProfessorLinkTimeline(
-              entries: [
-                for (final event in events)
-                  ProfessorLinkTimelineEntry(
-                    title: professorLinkEventTitle(
-                      event,
-                      linkType: link.type,
-                    ),
-                    meta: professorLinkEventMeta(
-                      event,
-                      viewerUid: viewerUid,
-                      now: now,
-                    ),
-                  ),
-              ],
+            ProfessorLinksKicker(
+              status == ArenaProfessorLinkStatus.invited
+                  ? 'A arena libera'
+                  : 'Suas permissões',
             ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: colors.surfaceCard,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: ProfessorLinksStyle.line(colors)),
+              ),
+              child: ProfessorPermissionList(
+                permissions: professorPermissionsToShow(link, now),
+                dense: true,
+              ),
+            ),
+            if (permissionsNote != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                permissionsNote,
+                style: AppTypography.bodyS.copyWith(
+                  fontSize: 11.5,
+                  color: ProfessorLinksStyle.dim(colors),
+                ),
+              ),
+            ],
+            if (courtDiscount != null) ...[
+              const SizedBox(height: 12),
+              ProfessorLinksNote(
+                '$courtDiscount — vale nas reservas feitas como professor, sobre '
+                'o preço cheio. Não soma com promoção ou cupom: vale o menor '
+                'preço.'
+                '${link.courtDiscountStartTime != null ? ' Só os horários '
+                    'inteiros dentro da faixa têm desconto.' : ''}',
+                key: const Key('professor-link-court-discount'),
+                tone: ProfessorLinksNoteTone.blue,
+              ),
+            ],
+            if (events.isNotEmpty) ...[
+              const SizedBox(height: 22),
+              const ProfessorLinksKicker('Histórico'),
+              const SizedBox(height: 12),
+              ProfessorLinkTimeline(
+                entries: [
+                  for (final event in events)
+                    ProfessorLinkTimelineEntry(
+                      title: professorLinkEventTitle(
+                        event,
+                        linkType: link.type,
+                      ),
+                      meta: professorLinkEventMeta(
+                        event,
+                        viewerUid: viewerUid,
+                        now: now,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 18),
+            ..._actions(context, action, link),
           ],
-          const SizedBox(height: 18),
-          ..._actions(context, action, link),
-        ],
+        ),
       ),
     );
   }

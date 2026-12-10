@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -349,7 +350,12 @@ class _RegistrationCategoryPageState
 Widget _wizardChrome(BuildContext context, Widget child) {
   return Scaffold(
     backgroundColor: context.themeColors.canvas,
-    body: SafeArea(child: child),
+    body: NexaReadableInset(
+      builder: (_, inset) => Padding(
+        padding: EdgeInsets.symmetric(horizontal: inset),
+        child: SafeArea(child: child),
+      ),
+    ),
   );
 }
 

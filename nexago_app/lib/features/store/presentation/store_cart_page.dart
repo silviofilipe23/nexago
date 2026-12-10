@@ -28,6 +28,7 @@ import 'widgets/store_checkout_parts.dart';
 import 'widgets/store_pickup_sheet.dart';
 import 'widgets/store_squad_field.dart';
 import 'widgets/store_style.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Retirada na arena ou entrega em casa (o `kind` da escolha).
 const String _arenaKind = 'arena';
@@ -615,13 +616,13 @@ class _StoreCartPageState extends ConsumerState<StoreCartPage> {
     final pixSavings = quote?.pixSavingsCents ?? 0;
 
     // ── Conteúdo ──
-    final content = ListView(
+    final content = NexaReadableInset(builder: (_, inset) => ListView(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.screenH,
         6,
         AppSpacing.screenH,
         AppSpacing.xxl,
-      ),
+      ).add(EdgeInsets.symmetric(horizontal: inset)),
       children: [
         for (final line in lines) ...[
           _LineTile(
@@ -791,7 +792,7 @@ class _StoreCartPageState extends ConsumerState<StoreCartPage> {
           ],
         ),
       ],
-    );
+    ));
 
     final hint = _payError ??
         blocker ??

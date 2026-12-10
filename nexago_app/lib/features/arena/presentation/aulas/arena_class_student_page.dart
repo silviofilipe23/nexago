@@ -6,6 +6,7 @@ import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import 'package:nexago_app/core/theme/app_typography.dart';
 
 import '../../../../core/formatting/app_currency_format.dart';
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/ui/app_snackbar.dart';
 import '../../data/arena_class_repository.dart';
@@ -168,201 +169,201 @@ class _ArenaClassStudentPageState extends ConsumerState<ArenaClassStudentPage> {
 
     return _scaffold(
       context,
-      ListView(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          10,
-          16,
-          MediaQuery.paddingOf(context).bottom + 32,
-        ),
-        children: [
-          Row(
-            children: [
-              ArenaClassAvatar(
-                initials: arenaClassInitials(name),
-                photoUrl: photoUrl,
-                size: 60,
-                zoomName: name,
-                zoomMeta: enrollment?.plan.name ?? anyDoc?.planName,
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      style: AppTypography.soraRegular(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: colors.onSurface,
-                      ),
-                    ),
-                    if (subtitleParts.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        subtitleParts.join(' · '),
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: colors.onSurfaceMuted,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 7),
-                    _StandingPill(standing: standing),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              // Chat do app (quem tem conta) e o WhatsApp como opção.
-              if (hasChat) ...[
-                Expanded(
-                  child: ArenaClassGhostButton(
-                    key: const Key('arena-class-student-message'),
-                    label: 'Mensagem',
-                    icon: Icons.forum_outlined,
-                    onPressed: () => contactArenaClassStudent(
-                      context,
-                      ref,
-                      arenaId: arenaId,
-                      athleteId: athleteId,
-                      phone: phone,
-                      via: ArenaClassChannel.chat,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ],
-              Expanded(
-                child: ArenaClassGhostButton(
-                  key: const Key('arena-class-student-whatsapp'),
-                  label: 'WhatsApp',
-                  icon: Icons.chat_bubble_outline_rounded,
-                  onPressed: phone == null
-                      ? null
-                      : () => openArenaClassWhatsApp(
-                            context,
-                            phone: phone,
-                            message: 'Olá, ${arenaClassFirstName(name)}!',
-                          ),
-                ),
-              ),
-              if (canWrite &&
-                  (enrollment == null || !enrollment.isCurrent)) ...[
-                const SizedBox(width: 8),
-                Expanded(
-                  child: SizedBox(
-                    height: 42,
-                    child: FilledButton(
-                      onPressed: () => context.pushNamed(
-                        AppRouteNames.arenaClassEnroll,
-                        extra: ArenaClassEnrollSeed(
-                          athleteId: anyDoc?.athleteId ?? enrollment?.athleteId,
-                          studentId: widget.studentId,
-                          name: name,
-                          phone: phone,
-                          photoUrl: photoUrl,
-                        ),
-                      ),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.brand,
-                        foregroundColor: AppColors.black,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                      child: Text(
-                        'Matricular',
-                        style: AppTypography.soraRegular(fontSize: 13),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 12),
-          _PlanCard(
-            enrollment: enrollment,
-            charges: charges,
-            validCredits: validCredits,
-            todayKey: todayKey,
-            classNames: classNames,
-          ),
-          const SizedBox(height: 12),
-          _FrequencyCard(frequency: frequency),
-          if (frequency.lessons.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            const ArenaClassKicker('Últimas aulas'),
-            const SizedBox(height: 6),
-            for (final l in frequency.recent(5))
-              _LessonRow(lesson: l, className: l.session.className),
-          ],
-          if (charges.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            const ArenaClassKicker('Mensalidades'),
-            const SizedBox(height: 4),
-            for (final c in _chargesForList(charges))
-              _ChargeRow(
-                charge: c,
-                todayKey: todayKey,
-                onRegister:
-                    canWrite && c.isOpen ? () => _register(context, c) : null,
-                onRemind: c.isOpen &&
-                        (hasChat ||
-                            arenaClassStudentHasChat(c.athleteId) ||
-                            (c.phone ?? phone) != null)
-                    ? () => contactArenaClassStudent(
-                          context,
-                          ref,
-                          arenaId: arenaId,
-                          athleteId: c.athleteId ?? athleteId,
-                          phone: c.phone ?? phone,
-                          message: arenaClassChargeReminderMessage(
-                            c,
-                            todayKey: todayKey,
-                            arenaName: arenaName,
-                          ),
-                        )
-                    : null,
-                onCopyLink: switch (arenaClassChargeInvoiceUrl(c)) {
-                  final url? => () => copyArenaClassInvoiceLink(context, url),
-                  null => null,
-                },
-              ),
-          ],
-          if (canWrite && enrollment != null && enrollment.isCurrent) ...[
-            const SizedBox(height: 16),
+      NexaReadableInset(
+        builder: (_, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(16 + inset, 10, 16 + inset,
+              MediaQuery.paddingOf(context).bottom + 32),
+          children: [
             Row(
               children: [
-                Expanded(
-                  child: ArenaClassGhostButton(
-                    label:
-                        enrollment.isPaused ? 'Reativar plano' : 'Pausar plano',
-                    busy: _busy,
-                    onPressed: () => _setStatus(
-                      enrollment,
-                      enrollment.isPaused ? 'active' : 'paused',
-                    ),
-                  ),
+                ArenaClassAvatar(
+                  initials: arenaClassInitials(name),
+                  photoUrl: photoUrl,
+                  size: 60,
+                  zoomName: name,
+                  zoomMeta: enrollment?.plan.name ?? anyDoc?.planName,
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 14),
                 Expanded(
-                  child: ArenaClassGhostButton(
-                    label: 'Cancelar plano',
-                    color: AppColors.live,
-                    busy: _busy,
-                    onPressed: () => _setStatus(enrollment, 'canceled'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        style: AppTypography.soraRegular(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: colors.onSurface,
+                        ),
+                      ),
+                      if (subtitleParts.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          subtitleParts.join(' · '),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: colors.onSurfaceMuted,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 7),
+                      _StandingPill(standing: standing),
+                    ],
                   ),
                 ),
               ],
             ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                // Chat do app (quem tem conta) e o WhatsApp como opção.
+                if (hasChat) ...[
+                  Expanded(
+                    child: ArenaClassGhostButton(
+                      key: const Key('arena-class-student-message'),
+                      label: 'Mensagem',
+                      icon: Icons.forum_outlined,
+                      onPressed: () => contactArenaClassStudent(
+                        context,
+                        ref,
+                        arenaId: arenaId,
+                        athleteId: athleteId,
+                        phone: phone,
+                        via: ArenaClassChannel.chat,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(
+                  child: ArenaClassGhostButton(
+                    key: const Key('arena-class-student-whatsapp'),
+                    label: 'WhatsApp',
+                    icon: Icons.chat_bubble_outline_rounded,
+                    onPressed: phone == null
+                        ? null
+                        : () => openArenaClassWhatsApp(
+                              context,
+                              phone: phone,
+                              message: 'Olá, ${arenaClassFirstName(name)}!',
+                            ),
+                  ),
+                ),
+                if (canWrite &&
+                    (enrollment == null || !enrollment.isCurrent)) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: SizedBox(
+                      height: 42,
+                      child: FilledButton(
+                        onPressed: () => context.pushNamed(
+                          AppRouteNames.arenaClassEnroll,
+                          extra: ArenaClassEnrollSeed(
+                            athleteId:
+                                anyDoc?.athleteId ?? enrollment?.athleteId,
+                            studentId: widget.studentId,
+                            name: name,
+                            phone: phone,
+                            photoUrl: photoUrl,
+                          ),
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.brand,
+                          foregroundColor: AppColors.black,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: Text(
+                          'Matricular',
+                          style: AppTypography.soraRegular(fontSize: 13),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 12),
+            _PlanCard(
+              enrollment: enrollment,
+              charges: charges,
+              validCredits: validCredits,
+              todayKey: todayKey,
+              classNames: classNames,
+            ),
+            const SizedBox(height: 12),
+            _FrequencyCard(frequency: frequency),
+            if (frequency.lessons.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              const ArenaClassKicker('Últimas aulas'),
+              const SizedBox(height: 6),
+              for (final l in frequency.recent(5))
+                _LessonRow(lesson: l, className: l.session.className),
+            ],
+            if (charges.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              const ArenaClassKicker('Mensalidades'),
+              const SizedBox(height: 4),
+              for (final c in _chargesForList(charges))
+                _ChargeRow(
+                  charge: c,
+                  todayKey: todayKey,
+                  onRegister:
+                      canWrite && c.isOpen ? () => _register(context, c) : null,
+                  onRemind: c.isOpen &&
+                          (hasChat ||
+                              arenaClassStudentHasChat(c.athleteId) ||
+                              (c.phone ?? phone) != null)
+                      ? () => contactArenaClassStudent(
+                            context,
+                            ref,
+                            arenaId: arenaId,
+                            athleteId: c.athleteId ?? athleteId,
+                            phone: c.phone ?? phone,
+                            message: arenaClassChargeReminderMessage(
+                              c,
+                              todayKey: todayKey,
+                              arenaName: arenaName,
+                            ),
+                          )
+                      : null,
+                  onCopyLink: switch (arenaClassChargeInvoiceUrl(c)) {
+                    final url? => () => copyArenaClassInvoiceLink(context, url),
+                    null => null,
+                  },
+                ),
+            ],
+            if (canWrite && enrollment != null && enrollment.isCurrent) ...[
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: ArenaClassGhostButton(
+                      label: enrollment.isPaused
+                          ? 'Reativar plano'
+                          : 'Pausar plano',
+                      busy: _busy,
+                      onPressed: () => _setStatus(
+                        enrollment,
+                        enrollment.isPaused ? 'active' : 'paused',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ArenaClassGhostButton(
+                      label: 'Cancelar plano',
+                      color: AppColors.live,
+                      busy: _busy,
+                      onPressed: () => _setStatus(enrollment, 'canceled'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

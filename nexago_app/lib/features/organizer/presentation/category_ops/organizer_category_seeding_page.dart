@@ -12,6 +12,7 @@ import '../../domain/category_ops/category_ops_logic.dart';
 import '../../domain/category_ops/category_ops_models.dart';
 import '../../domain/tournament_ops/tournament_ops_providers.dart';
 import 'widgets/organizer_team_dual_avatars.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 class OrganizerCategorySeedingPage extends ConsumerStatefulWidget {
   const OrganizerCategorySeedingPage({
@@ -135,8 +136,8 @@ class _OrganizerCategorySeedingPageState
                   onClose: () => context.pop(),
                 ),
                 Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: NexaReadableInset(builder: (context, inset) => ListView(
+                    padding: EdgeInsets.fromLTRB(16 + inset, 8, 16 + inset, 16),
                     children: [
                       _RankingToggleCard(
                         value: _seedByRanking,
@@ -196,14 +197,14 @@ class _OrganizerCategorySeedingPageState
                         },
                       ),
                     ],
-                  ),
+                  )),
                 ),
               ],
             );
           },
         ),
       ),
-      bottomNavigationBar: SafeArea(
+      bottomNavigationBar: NexaContentWidth(child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           child: FilledButton.icon(
@@ -237,7 +238,7 @@ class _OrganizerCategorySeedingPageState
             ),
           ),
         ),
-      ),
+      )),
     );
   }
 }

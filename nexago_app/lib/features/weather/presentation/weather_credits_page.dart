@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/layout/nexa_app_bar.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -41,22 +42,24 @@ class WeatherCreditsPage extends ConsumerWidget {
         data: (credits) {
           final balances =
               summarizeWeatherCreditsByArena(credits, DateTime.now());
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-            children: [
-              Text(
-                'Quando a arena libera um horário por chuva, ou quando você '
-                'cancela numa arena que devolve em crédito, o valor pago vira '
-                'crédito para reservar de novo nela.',
-                style: TextStyle(
-                    fontSize: 13, height: 1.45, color: colors.onSurfaceMuted),
-              ),
-              const SizedBox(height: 16),
-              for (final b in balances) ...[
-                _ArenaCreditCard(balance: b),
-                const SizedBox(height: 12),
+          return NexaReadableInset(
+            builder: (_, inset) => ListView(
+              padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 32),
+              children: [
+                Text(
+                  'Quando a arena libera um horário por chuva, ou quando você '
+                  'cancela numa arena que devolve em crédito, o valor pago vira '
+                  'crédito para reservar de novo nela.',
+                  style: TextStyle(
+                      fontSize: 13, height: 1.45, color: colors.onSurfaceMuted),
+                ),
+                const SizedBox(height: 16),
+                for (final b in balances) ...[
+                  _ArenaCreditCard(balance: b),
+                  const SizedBox(height: 12),
+                ],
               ],
-            ],
+            ),
           );
         },
       ),

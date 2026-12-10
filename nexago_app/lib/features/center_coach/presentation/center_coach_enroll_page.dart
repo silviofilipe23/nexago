@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -593,10 +594,10 @@ class _Padded extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+  Widget build(BuildContext context) => NexaReadableInset(builder: (context, inset) => ListView(
+    padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
     children: [child],
-  );
+  ));
 }
 
 bool _isSpacer(Widget w) => w is SizedBox && w.child == null && w.width == null;
@@ -619,8 +620,8 @@ class _StepList extends StatelessWidget {
     return Column(
       children: [
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          child: NexaReadableInset(builder: (context, inset) => ListView(
+            padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
             children: [
               CenterEnrollSteps(at: step),
               for (var i = 0; i < children.length; i++) ...[
@@ -631,7 +632,7 @@ class _StepList extends StatelessWidget {
                 children[i],
               ],
             ],
-          ),
+          )),
         ),
         Container(
           padding: EdgeInsets.fromLTRB(
@@ -729,8 +730,8 @@ class _StudentStep extends StatelessWidget {
             (q.isEmpty || s.name.toLowerCase().contains(q)))
           s,
     ]..sort((a, b) => a.name.compareTo(b.name));
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+    return NexaReadableInset(builder: (context, inset) => ListView(
+      padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
       children: [
         TextField(
           key: const Key('center-enroll-search'),
@@ -834,7 +835,7 @@ class _StudentStep extends StatelessWidget {
             ),
           ),
       ],
-    );
+    ));
   }
 }
 
@@ -1161,8 +1162,8 @@ class _ResultStep extends ConsumerWidget {
     String two(int n) => n.toString().padLeft(2, '0');
     final holdLocal = hold == null ? null : toNexagoEventLocal(hold);
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+    return NexaReadableInset(builder: (context, inset) => ListView(
+      padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
       children: [
         const CenterEnrollSteps(at: 3),
         const SizedBox(height: 20),
@@ -1239,6 +1240,6 @@ class _ResultStep extends ConsumerWidget {
           onPressed: () => popOrGo(context, AppRoutes.centerCoachAgenda),
         ),
       ],
-    );
+    ));
   }
 }

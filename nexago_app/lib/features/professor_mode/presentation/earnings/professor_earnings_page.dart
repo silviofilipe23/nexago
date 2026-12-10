@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/formatting/app_currency_format.dart';
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -170,127 +171,130 @@ class ProfessorEarningsPage extends ConsumerWidget {
         semanticLabel: 'Histórico de saques',
         onTap: () => context.pushNamed(AppRouteNames.professorWithdrawals),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          if (!staff && !hasHistory && wallet != null) ...[
-            ProfessorLinksCard(
-              key: const Key('professor-earnings-independent'),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Aqui entra o repasse das arenas',
-                    style: ProfessorLinksStyle.display(
-                      15,
-                      color: colors.onSurface,
+      body: NexaReadableInset(
+        builder: (context, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+          children: [
+            if (!staff && !hasHistory && wallet != null) ...[
+              ProfessorLinksCard(
+                key: const Key('professor-earnings-independent'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Aqui entra o repasse das arenas',
+                      style: ProfessorLinksStyle.display(
+                        15,
+                        color: colors.onSurface,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  const ProfessorMutedText(
-                    'Quando uma arena em que você é da equipe paga seu repasse '
-                    'pelo nexaGO, o valor cai aqui e você saca por PIX. O que '
-                    'seus alunos da carteira pagam vai direto para a sua conta '
-                    'Asaas, sem passar por este saldo.',
-                  ),
-                ],
-              ),
-            ),
-            if (independent) ...[
-              const SizedBox(height: 12),
-              ProfessorLinksGhostButton(
-                key: const Key('professor-earnings-go-payout'),
-                label: 'Receber pelo nexaGO (carteira)',
-                onPressed: () =>
-                    context.pushNamed(AppRouteNames.professorPayoutAccount),
-              ),
-            ],
-          ] else if (wallet == null && walletAsync.hasError)
-            ProfessorRetryCard(
-              message: 'Não foi possível carregar seu saldo.',
-              onRetry: () => ref.invalidate(professorEarningsWalletProvider),
-            )
-          else if (wallet == null)
-            const ProfessorWalletLoading()
-          else ...[
-            _BalanceCard(
-              wallet: wallet,
-              pendingTotal: pendingTotal,
-              inProgress: inProgress,
-            ),
-            if (pending.isNotEmpty) ...[
-              const SizedBox(height: 22),
-              const ProfessorLinksKicker('Em liberação'),
-              const SizedBox(height: 8),
-              ProfessorRowsBlock(
-                children: [
-                  for (var i = 0; i < pending.length; i++)
-                    ProfessorInfoRow(
-                      key: Key('professor-earnings-pending-'
-                          '${pending[i].payoutId}'),
-                      label: 'Repasse ${pending[i].arenaName}',
-                      value: formatBRL(pending[i].amountReais),
-                      sub: '${professorEarningsMonthLabel(pending[i].month)} · '
-                          'fechado, aguardando a arena pagar',
-                      last: i == pending.length - 1,
+                    const SizedBox(height: 6),
+                    const ProfessorMutedText(
+                      'Quando uma arena em que você é da equipe paga seu repasse '
+                      'pelo nexaGO, o valor cai aqui e você saca por PIX. O que '
+                      'seus alunos da carteira pagam vai direto para a sua conta '
+                      'Asaas, sem passar por este saldo.',
                     ),
-                ],
-              ),
-            ],
-            const SizedBox(height: 22),
-            const ProfessorLinksKicker('De onde veio'),
-            const SizedBox(height: 8),
-            if (ledger == null)
-              const ProfessorWalletLoading()
-            else if (ledger.isEmpty)
-              const ProfessorMutedText(
-                'Ainda nada. O repasse que a arena pagar pelo nexaGO aparece '
-                'aqui.',
-              )
-            else
-              ProfessorRowsBlock(
-                children: [
-                  for (var i = 0; i < ledger.length && i < 12; i++)
-                    ProfessorInfoRow(
-                      key: Key('professor-earnings-entry-${ledger[i].id}'),
-                      label: 'Repasse ${ledger[i].arenaName}',
-                      value: '+ ${formatBRL(ledger[i].amountReais)}',
-                      valueColor: AppColors.win,
-                      sub: [
-                        if (ledger[i].month.isNotEmpty)
-                          professorEarningsMonthLabel(ledger[i].month),
-                        if (ledger[i].createdAt != null)
-                          'pago ${professorDayLabelOf(ledger[i].createdAt)}',
-                      ].join(' · '),
-                      last: i == ledger.length - 1 || i == 11,
-                    ),
-                ],
-              ),
-            const SizedBox(height: 22),
-            Row(
-              children: [
-                const Expanded(child: ProfessorLinksKicker('Últimos saques')),
-                if ((withdrawals?.length ?? 0) > 3)
-                  TextButton(
-                    key: const Key('professor-earnings-all-withdrawals'),
-                    onPressed: () =>
-                        context.pushNamed(AppRouteNames.professorWithdrawals),
-                    child: const Text('Ver todos'),
-                  ),
-              ],
-            ),
-            if (withdrawals == null)
-              const ProfessorWalletLoading()
-            else if (withdrawals.isEmpty)
-              const ProfessorMutedText('Nenhum saque ainda.')
-            else
-              for (final w in withdrawals.take(3))
-                ProfessorWithdrawalRow(
-                  key: Key('professor-withdrawal-${w.id}'),
-                  withdrawal: w,
+                  ],
                 ),
+              ),
+              if (independent) ...[
+                const SizedBox(height: 12),
+                ProfessorLinksGhostButton(
+                  key: const Key('professor-earnings-go-payout'),
+                  label: 'Receber pelo nexaGO (carteira)',
+                  onPressed: () =>
+                      context.pushNamed(AppRouteNames.professorPayoutAccount),
+                ),
+              ],
+            ] else if (wallet == null && walletAsync.hasError)
+              ProfessorRetryCard(
+                message: 'Não foi possível carregar seu saldo.',
+                onRetry: () => ref.invalidate(professorEarningsWalletProvider),
+              )
+            else if (wallet == null)
+              const ProfessorWalletLoading()
+            else ...[
+              _BalanceCard(
+                wallet: wallet,
+                pendingTotal: pendingTotal,
+                inProgress: inProgress,
+              ),
+              if (pending.isNotEmpty) ...[
+                const SizedBox(height: 22),
+                const ProfessorLinksKicker('Em liberação'),
+                const SizedBox(height: 8),
+                ProfessorRowsBlock(
+                  children: [
+                    for (var i = 0; i < pending.length; i++)
+                      ProfessorInfoRow(
+                        key: Key('professor-earnings-pending-'
+                            '${pending[i].payoutId}'),
+                        label: 'Repasse ${pending[i].arenaName}',
+                        value: formatBRL(pending[i].amountReais),
+                        sub:
+                            '${professorEarningsMonthLabel(pending[i].month)} · '
+                            'fechado, aguardando a arena pagar',
+                        last: i == pending.length - 1,
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 22),
+              const ProfessorLinksKicker('De onde veio'),
+              const SizedBox(height: 8),
+              if (ledger == null)
+                const ProfessorWalletLoading()
+              else if (ledger.isEmpty)
+                const ProfessorMutedText(
+                  'Ainda nada. O repasse que a arena pagar pelo nexaGO aparece '
+                  'aqui.',
+                )
+              else
+                ProfessorRowsBlock(
+                  children: [
+                    for (var i = 0; i < ledger.length && i < 12; i++)
+                      ProfessorInfoRow(
+                        key: Key('professor-earnings-entry-${ledger[i].id}'),
+                        label: 'Repasse ${ledger[i].arenaName}',
+                        value: '+ ${formatBRL(ledger[i].amountReais)}',
+                        valueColor: AppColors.win,
+                        sub: [
+                          if (ledger[i].month.isNotEmpty)
+                            professorEarningsMonthLabel(ledger[i].month),
+                          if (ledger[i].createdAt != null)
+                            'pago ${professorDayLabelOf(ledger[i].createdAt)}',
+                        ].join(' · '),
+                        last: i == ledger.length - 1 || i == 11,
+                      ),
+                  ],
+                ),
+              const SizedBox(height: 22),
+              Row(
+                children: [
+                  const Expanded(child: ProfessorLinksKicker('Últimos saques')),
+                  if ((withdrawals?.length ?? 0) > 3)
+                    TextButton(
+                      key: const Key('professor-earnings-all-withdrawals'),
+                      onPressed: () =>
+                          context.pushNamed(AppRouteNames.professorWithdrawals),
+                      child: const Text('Ver todos'),
+                    ),
+                ],
+              ),
+              if (withdrawals == null)
+                const ProfessorWalletLoading()
+              else if (withdrawals.isEmpty)
+                const ProfessorMutedText('Nenhum saque ainda.')
+              else
+                for (final w in withdrawals.take(3))
+                  ProfessorWithdrawalRow(
+                    key: Key('professor-withdrawal-${w.id}'),
+                    withdrawal: w,
+                  ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

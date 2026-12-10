@@ -21,6 +21,7 @@ import 'organizer_match_navigation.dart';
 import 'widgets/organizer_match_live_table_widgets.dart';
 import 'widgets/organizer_schedule_time_widgets.dart';
 import '../../presentation/category_ops/widgets/organizer_team_dual_avatars.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 /// J1 — Check-in & W.O.
 class OrganizerMatchCheckInPage extends ConsumerStatefulWidget {
@@ -146,8 +147,8 @@ class _OrganizerMatchCheckInPageState
               ),
               ),
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                child: NexaReadableInset(builder: (context, inset) => ListView(
+                  padding: EdgeInsets.fromLTRB(16 + inset, 0, 16 + inset, 24),
                   children: [
                     _ToleranceCard(
                       toleranceMin: opsConfig.checkInToleranceMin,
@@ -213,7 +214,7 @@ class _OrganizerMatchCheckInPageState
                         ),
                     ],
                   ],
-                ),
+                )),
               ),
               _CheckInBottomBar(
                 releasing: _releasingMatch,

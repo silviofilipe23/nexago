@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -27,72 +28,74 @@ class AthleteEvaluationsPage extends ConsumerWidget {
       title: 'Avaliações',
       subtitle: 'DOS SEUS PROFESSORES',
       onBack: () => popOrGo(context, AppRoutes.home),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          if (list == null && async.hasError)
-            ProfessorRetryCard(
-              message: 'Não foi possível carregar suas avaliações.',
-              onRetry: () => ref.invalidate(receivedEvaluationsProvider),
-            )
-          else if (list == null)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
-              child: Center(
-                child: CircularProgressIndicator(color: AppColors.brand),
-              ),
-            )
-          else if (list.isEmpty)
-            const ProfessorLinksCard(
-              key: Key('athlete-evaluations-empty'),
-              child: ProfessorMutedText(
-                'Nenhuma avaliação ainda. Quando seu professor avaliar sua '
-                'evolução no mês, ela aparece aqui.',
-              ),
-            )
-          else
-            for (final e in list) ...[
-              ProfessorLinksCard(
-                key: Key('athlete-evaluation-${e.id}'),
-                onTap: () => context.pushNamed(
-                  AppRouteNames.athleteEvaluation,
-                  pathParameters: {'evaluationId': e.id},
+      body: NexaReadableInset(
+        builder: (context, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+          children: [
+            if (list == null && async.hasError)
+              ProfessorRetryCard(
+                message: 'Não foi possível carregar suas avaliações.',
+                onRetry: () => ref.invalidate(receivedEvaluationsProvider),
+              )
+            else if (list == null)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.brand),
                 ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            evaluationPeriodLabel(e.period),
-                            style: ProfessorLinksStyle.display(
-                              14.5,
-                              color: colors.onSurface,
+              )
+            else if (list.isEmpty)
+              const ProfessorLinksCard(
+                key: Key('athlete-evaluations-empty'),
+                child: ProfessorMutedText(
+                  'Nenhuma avaliação ainda. Quando seu professor avaliar sua '
+                  'evolução no mês, ela aparece aqui.',
+                ),
+              )
+            else
+              for (final e in list) ...[
+                ProfessorLinksCard(
+                  key: Key('athlete-evaluation-${e.id}'),
+                  onTap: () => context.pushNamed(
+                    AppRouteNames.athleteEvaluation,
+                    pathParameters: {'evaluationId': e.id},
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              evaluationPeriodLabel(e.period),
+                              style: ProfessorLinksStyle.display(
+                                14.5,
+                                color: colors.onSurface,
+                              ),
                             ),
-                          ),
-                          Text(
-                            '${e.professorName} · '
-                            '${evaluationSportLabel(e.sport)}',
-                            style: AppTypography.bodyS.copyWith(
-                              fontSize: 11.5,
-                              color: ProfessorLinksStyle.dim(colors),
+                            Text(
+                              '${e.professorName} · '
+                              '${evaluationSportLabel(e.sport)}',
+                              style: AppTypography.bodyS.copyWith(
+                                fontSize: 11.5,
+                                color: ProfessorLinksStyle.dim(colors),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    EvaluationOverallBadge(
-                      overall: e.overall,
-                      delta: e.delta,
-                      size: 22,
-                    ),
-                  ],
+                      EvaluationOverallBadge(
+                        overall: e.overall,
+                        delta: e.delta,
+                        size: 22,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
-            ],
-        ],
+                const SizedBox(height: 10),
+              ],
+          ],
+        ),
       ),
     );
   }
@@ -116,24 +119,26 @@ class AthleteEvaluationPage extends ConsumerWidget {
       subtitle:
           e == null ? null : evaluationPeriodLabel(e.period).toUpperCase(),
       onBack: () => popOrGo(context, AppRoutes.athleteEvaluations),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          if (e != null)
-            EvaluationReport(evaluation: e)
-          else if (!async.hasValue && !async.hasError)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
-              child: Center(
-                child: CircularProgressIndicator(color: AppColors.brand),
+      body: NexaReadableInset(
+        builder: (context, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+          children: [
+            if (e != null)
+              EvaluationReport(evaluation: e)
+            else if (!async.hasValue && !async.hasError)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.brand),
+                ),
+              )
+            else
+              const ProfessorLinksNote(
+                'Esta avaliação não está disponível para esta conta.',
+                key: Key('athlete-evaluation-missing'),
               ),
-            )
-          else
-            const ProfessorLinksNote(
-              'Esta avaliação não está disponível para esta conta.',
-              key: Key('athlete-evaluation-missing'),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

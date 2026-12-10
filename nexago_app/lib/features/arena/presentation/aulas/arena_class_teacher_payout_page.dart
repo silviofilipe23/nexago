@@ -6,6 +6,7 @@ import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import 'package:nexago_app/core/theme/app_typography.dart';
 
 import '../../../../core/formatting/app_currency_format.dart';
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/ui/app_snackbar.dart';
 import '../../data/arena_class_repository.dart';
 import '../../domain/arena_access_providers.dart';
@@ -191,185 +192,184 @@ class _ArenaClassTeacherPayoutPageState
     final editModel =
         canManage && teacher != null ? () => _editModel(teacher) : null;
 
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        8,
-        16,
-        MediaQuery.paddingOf(context).bottom + 32,
-      ),
-      children: [
-        if (state == ArenaClassPayoutState.partial) ...[
-          ArenaClassInfoBanner(
-            'Mês em andamento — valores parciais. O fechamento abre em 1º de '
-            '$nextMonth.',
-          ),
-          const SizedBox(height: 12),
-        ] else if (stale) ...[
-          ArenaClassInfoBanner(
-            'A conta de hoje deu ${formatBRL(previewFigures!.amountReais)} — '
-            'mudou desde o fechamento (pagamento lançado ou estornado '
-            'depois). Recalcule antes de pagar.',
-            warn: true,
-          ),
-          const SizedBox(height: 12),
-        ],
-        ArenaClassPanel(
-          highlight: true,
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ArenaClassKicker(
-                paid
-                    ? 'Pago'
-                    : state == ArenaClassPayoutState.partial
-                        ? 'Parcial até hoje'
-                        : 'A pagar',
-                color: paid ? AppColors.win : AppColors.brandHover,
-              ),
-              const SizedBox(height: 6),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  formatBRL(figures.amountReais),
-                  style: AppTypography.soraRegular(
-                    fontSize: 34,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -1.2,
-                    color: colors.onSurface,
+    return NexaReadableInset(
+      builder: (_, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(16 + inset, 8, 16 + inset,
+            MediaQuery.paddingOf(context).bottom + 32),
+        children: [
+          if (state == ArenaClassPayoutState.partial) ...[
+            ArenaClassInfoBanner(
+              'Mês em andamento — valores parciais. O fechamento abre em 1º de '
+              '$nextMonth.',
+            ),
+            const SizedBox(height: 12),
+          ] else if (stale) ...[
+            ArenaClassInfoBanner(
+              'A conta de hoje deu ${formatBRL(previewFigures!.amountReais)} — '
+              'mudou desde o fechamento (pagamento lançado ou estornado '
+              'depois). Recalcule antes de pagar.',
+              warn: true,
+            ),
+            const SizedBox(height: 12),
+          ],
+          ArenaClassPanel(
+            highlight: true,
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ArenaClassKicker(
+                  paid
+                      ? 'Pago'
+                      : state == ArenaClassPayoutState.partial
+                          ? 'Parcial até hoje'
+                          : 'A pagar',
+                  color: paid ? AppColors.win : AppColors.brandHover,
+                ),
+                const SizedBox(height: 6),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    formatBRL(figures.amountReais),
+                    style: AppTypography.soraRegular(
+                      fontSize: 34,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -1.2,
+                      color: colors.onSurface,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                arenaClassPayoutAmountSub(state, closed),
-                style: TextStyle(fontSize: 11.5, color: colors.onSurfaceMuted),
-              ),
-              const SizedBox(height: 12),
-              ArenaClassPayoutStatRow(
-                stats: [
-                  ArenaClassPayoutStat(
-                    label: 'Aulas dadas',
-                    value: '${figures.classesGiven}',
-                    sub: pending > 0
-                        ? '$pending sem chamada fechada'
-                        : 'chamada fechada',
-                  ),
-                  ArenaClassPayoutStat(
-                    label: 'Receita gerada',
-                    value: formatBRL(figures.revenueReais),
-                    color: AppColors.win,
-                    sub: model?.kind == ArenaClassPayoutModelKind.revenueShare
-                        ? 'base do repasse'
-                        : 'mensalidades pagas',
-                  ),
-                  if (adjustment != 0)
-                    ArenaClassPayoutStat(
-                      label: 'Ajuste',
-                      value: arenaClassSignedBrl(adjustment),
-                      color: adjustment < 0 ? AppColors.live : AppColors.win,
-                      sub: closed?.adjustmentNote,
-                    )
-                  else
-                    ArenaClassPayoutStat(
-                      label: 'Alunos',
-                      value: '${figures.students}',
-                      sub: '${figures.presences} presença'
-                          '${figures.presences == 1 ? '' : 's'}',
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        if (canManage)
-          ..._actions(state, closed, figures.teacherName, editModel),
-        const SizedBox(height: 16),
-        _Composition(
-          figures: figures,
-          closed: closed,
-          model: model,
-          paid: paid,
-          partial: state == ArenaClassPayoutState.partial,
-        ),
-        const SizedBox(height: 12),
-        ArenaClassPanel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  const Expanded(child: ArenaClassKicker('Regra de repasse')),
-                  if (editModel != null)
-                    GestureDetector(
-                      onTap: _busy ? null : editModel,
-                      child: const Text(
-                        'Alterar',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.brand,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              for (final (k, v) in arenaClassPayoutRuleFacts(model))
-                _FactRow(label: k, value: v),
-              if (modelChanged) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 2),
                 Text(
-                  'Fechado com o modelo anterior — hoje o cadastro diz '
-                  '${arenaClassPayoutModelLabel(currentModel)}. Recalcule '
-                  'para aplicar.',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    height: 1.4,
-                    color: colors.pending,
-                  ),
+                  arenaClassPayoutAmountSub(state, closed),
+                  style:
+                      TextStyle(fontSize: 11.5, color: colors.onSurfaceMuted),
+                ),
+                const SizedBox(height: 12),
+                ArenaClassPayoutStatRow(
+                  stats: [
+                    ArenaClassPayoutStat(
+                      label: 'Aulas dadas',
+                      value: '${figures.classesGiven}',
+                      sub: pending > 0
+                          ? '$pending sem chamada fechada'
+                          : 'chamada fechada',
+                    ),
+                    ArenaClassPayoutStat(
+                      label: 'Receita gerada',
+                      value: formatBRL(figures.revenueReais),
+                      color: AppColors.win,
+                      sub: model?.kind == ArenaClassPayoutModelKind.revenueShare
+                          ? 'base do repasse'
+                          : 'mensalidades pagas',
+                    ),
+                    if (adjustment != 0)
+                      ArenaClassPayoutStat(
+                        label: 'Ajuste',
+                        value: arenaClassSignedBrl(adjustment),
+                        color: adjustment < 0 ? AppColors.live : AppColors.win,
+                        sub: closed?.adjustmentNote,
+                      )
+                    else
+                      ArenaClassPayoutStat(
+                        label: 'Alunos',
+                        value: '${figures.students}',
+                        sub: '${figures.presences} presença'
+                            '${figures.presences == 1 ? '' : 's'}',
+                      ),
+                  ],
                 ),
               ],
-            ],
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
-        ArenaClassPanel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const ArenaClassKicker('Histórico'),
-              const SizedBox(height: 4),
-              if (history.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    'Nenhum mês fechado ainda.',
-                    style:
-                        TextStyle(fontSize: 12.5, color: colors.onSurfaceMuted),
+          if (canManage)
+            ..._actions(state, closed, figures.teacherName, editModel),
+          const SizedBox(height: 16),
+          _Composition(
+            figures: figures,
+            closed: closed,
+            model: model,
+            paid: paid,
+            partial: state == ArenaClassPayoutState.partial,
+          ),
+          const SizedBox(height: 12),
+          ArenaClassPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(child: ArenaClassKicker('Regra de repasse')),
+                    if (editModel != null)
+                      GestureDetector(
+                        onTap: _busy ? null : editModel,
+                        child: const Text(
+                          'Alterar',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.brand,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                for (final (k, v) in arenaClassPayoutRuleFacts(model))
+                  _FactRow(label: k, value: v),
+                if (modelChanged) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'Fechado com o modelo anterior — hoje o cadastro diz '
+                    '${arenaClassPayoutModelLabel(currentModel)}. Recalcule '
+                    'para aplicar.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.4,
+                      color: colors.pending,
+                    ),
                   ),
-                ),
-              for (final h in history)
-                _HistoryRow(
-                  payout: h,
-                  current: h.month == _month,
-                  onTap: () => setState(() => _month = h.month),
-                ),
-            ],
+                ],
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 14),
-        Text(
-          'O pagamento é feito direto ao professor — o app só registra.',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 11.5,
-            height: 1.45,
-            color: colors.onSurfaceMuted,
+          const SizedBox(height: 12),
+          ArenaClassPanel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const ArenaClassKicker('Histórico'),
+                const SizedBox(height: 4),
+                if (history.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Nenhum mês fechado ainda.',
+                      style: TextStyle(
+                          fontSize: 12.5, color: colors.onSurfaceMuted),
+                    ),
+                  ),
+                for (final h in history)
+                  _HistoryRow(
+                    payout: h,
+                    current: h.month == _month,
+                    onTap: () => setState(() => _month = h.month),
+                  ),
+              ],
+            ),
           ),
-        ),
-      ],
+          const SizedBox(height: 14),
+          Text(
+            'O pagamento é feito direto ao professor — o app só registra.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11.5,
+              height: 1.45,
+              color: colors.onSurfaceMuted,
+            ),
+          ),
+        ],
+      ),
     );
   }
 

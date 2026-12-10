@@ -91,6 +91,8 @@ class _TournamentBracketPageState extends ConsumerState<TournamentBracketPage> {
 
         return TournamentDetailSubpageScaffold(
           title: 'Chave e Jogos',
+          // A chave rola na horizontal: precisa da largura toda no tablet.
+          readableWidth: false,
           actions: [
             _PredictionsButton(tournamentId: widget.tournamentId),
           ],

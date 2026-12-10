@@ -21,6 +21,7 @@ import 'widgets/athlete_notifications/athlete_notifications_filter_bar.dart';
 import 'widgets/athlete_notifications/athlete_notifications_section_header.dart';
 import 'package:nexago_app/core/ui/nexa_skeleton.dart';
 import '../../arenas/presentation/arena_booking_navigation.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 class AthleteNotificationsPage extends ConsumerStatefulWidget {
   const AthleteNotificationsPage({super.key});
@@ -247,8 +248,8 @@ class _AthleteNotificationsPageState
                             ? 'Nenhuma notificação não lida.'
                             : 'Você não tem notificações.',
                       )
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                    : NexaReadableInset(builder: (_, inset) => ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24).add(EdgeInsets.symmetric(horizontal: inset)),
                         itemCount: _sectionItemCount(sections),
                         itemBuilder: (context, index) {
                           final item = _resolveSectionItem(sections, index);
@@ -292,7 +293,7 @@ class _AthleteNotificationsPageState
                             ),
                           );
                         },
-                      ),
+                      )),
               ),
             ],
           );

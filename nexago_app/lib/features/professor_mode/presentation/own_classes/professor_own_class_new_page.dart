@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/formatting/app_currency_format.dart';
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -259,26 +260,30 @@ class _ProfessorOwnClassNewPageState
       body: arenas == null
           ? const ProfessorWalletLoading()
           : arenas.isEmpty
-              ? ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                  children: [
-                    ProfessorLinksNote(
-                      professorOwnClassLockedHint(
-                        ref.watch(professorOwnClassLockedArenasProvider),
+              ? NexaReadableInset(
+                  builder: (context, inset) => ListView(
+                    padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+                    children: [
+                      ProfessorLinksNote(
+                        professorOwnClassLockedHint(
+                          ref.watch(professorOwnClassLockedArenasProvider),
+                        ),
+                        key: const Key('professor-own-class-locked'),
+                        tone: ProfessorLinksNoteTone.yellow,
                       ),
-                      key: const Key('professor-own-class-locked'),
-                      tone: ProfessorLinksNoteTone.yellow,
-                    ),
-                  ],
+                    ],
+                  ),
                 )
               : Column(
                   children: [
                     Expanded(child: _form(context, arena, arenaId)),
-                    SafeArea(
-                      top: false,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                        child: _footer(),
+                    NexaContentWidth(
+                      child: SafeArea(
+                        top: false,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                          child: _footer(),
+                        ),
                       ),
                     ),
                   ],
@@ -431,14 +436,16 @@ class _ProfessorOwnClassNewPageState
         tone: ProfessorLinksNoteTone.blue,
       ),
     ];
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-      children: [
-        for (var i = 0; i < children.length; i++) ...[
-          if (i > 0) const SizedBox(height: 12),
-          children[i],
+    return NexaReadableInset(
+      builder: (context, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const SizedBox(height: 12),
+            children[i],
+          ],
         ],
-      ],
+      ),
     );
   }
 

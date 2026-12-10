@@ -6,6 +6,7 @@ import 'package:nexago_app/core/ui/nexa_icon_square_button.dart';
 import 'package:nexago_app/core/ui/nexa_share.dart';
 import 'package:nexago_app/core/ui/nexa_skeleton.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/auth/auth_providers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_radii.dart';
@@ -69,7 +70,10 @@ class TournamentDetailPage extends ConsumerWidget {
           onRetry: () => ref.invalidate(tournamentDetailProvider(tournamentId)),
           errorTitle: 'Não foi possível carregar',
           errorMessage: 'Não foi possível carregar o torneio.',
-          skeleton: Padding(
+          skeleton: NexaReadableInset(
+            builder: (context, inset) => Padding(
+            padding: EdgeInsets.symmetric(horizontal: inset),
+            child: Padding(
             padding: EdgeInsets.fromLTRB(
               AppSpacing.screenH,
               topInset,
@@ -87,6 +91,8 @@ class TournamentDetailPage extends ConsumerWidget {
                 NexaSkeleton(height: 84, radius: AppRadii.lgAll),
               ],
             ),
+          ),
+          ),
           ),
           emptyWhen: (t) => t == null,
           empty: AppEmptyView(
@@ -404,92 +410,98 @@ class _TournamentDetailContentState
           // do card de prêmio). Aqui o hero já entra com `topInset: 0`, então
           // não há sangria para preservar.
           child: CustomScrollView(
+            // No tablet a capa e as seções ficam numa coluna de até 720: a
+            // capa (altura fixa) esticada na largura toda cortaria o topo e o
+            // pé da arte. No celular nada muda.
             slivers: [
-              SliverToBoxAdapter(
-                child: TournamentDetailHero(
-                  tournament: widget.tournament,
-                  stats: widget.stats,
-                  topInset: 0,
-                  toolbar: const SizedBox.shrink(),
-                  reviewBadge: reviewBadge,
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: TournamentLiveStreamSection(
-                  tournament: widget.tournament,
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: PrizeDrawTournamentCard(
-                  tournamentId: widget.tournament.id,
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: TournamentDetailExploreSection(
-                  tournament: widget.tournament,
-                  stats: widget.stats,
-                  showHoje: hasMyMatchToday,
-                  liveNow: myLiveNow,
-                  showMinhaInscricao: isRegistered,
-                  palpitesEnabled: tournamentHasDefinedMatchups(matches),
-                  showPodio: showPodio,
-                  showEquipesInscritas:
-                      widget.tournament.enrolledTeamsVisible,
-                  onOpenPodio: () => context.pushNamed(
-                    AppRouteNames.tournamentPodium,
-                    pathParameters: {'tournamentId': widget.tournament.id},
-                  ),
-                  onOpenHoje: () => context.pushNamed(
-                    AppRouteNames.tournamentFocus,
-                    pathParameters: {'tournamentId': widget.tournament.id},
-                  ),
-                  onOpenCategorias: () => context.pushNamed(
-                    AppRouteNames.tournamentCategories,
-                    pathParameters: {'tournamentId': widget.tournament.id},
-                  ),
-                  onOpenAtletasInscritos: () => context.pushNamed(
-                    AppRouteNames.tournamentEnrolledAthletes,
-                    pathParameters: {'tournamentId': widget.tournament.id},
-                  ),
-                  onOpenMinhaInscricao: () => context.pushNamed(
-                    AppRouteNames.tournamentMyRegistration,
-                    pathParameters: {'tournamentId': widget.tournament.id},
-                  ),
-                  onOpenPalpites: () => context.pushNamed(
-                    AppRouteNames.tournamentPredictions,
-                    pathParameters: {'tournamentId': widget.tournament.id},
+              for (final sliver in [
+                SliverToBoxAdapter(
+                  child: TournamentDetailHero(
+                    tournament: widget.tournament,
+                    stats: widget.stats,
+                    topInset: 0,
+                    toolbar: const SizedBox.shrink(),
+                    reviewBadge: reviewBadge,
                   ),
                 ),
-              ),
-              SliverToBoxAdapter(
-                child: TournamentReviewCta(
-                  tournamentId: widget.tournament.id,
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: TournamentPublicReviewsSection(
-                  tournamentId: widget.tournament.id,
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: TournamentDetailTournamentInfoSection(
-                  tournament: widget.tournament,
-                  organizerName: organizerDisplayNameFor(
-                    organizerProfile,
-                    fallback: widget.organizerName,
+                SliverToBoxAdapter(
+                  child: TournamentLiveStreamSection(
+                    tournament: widget.tournament,
                   ),
-                  stats: widget.stats,
-                  organizerReputation: organizerReputation,
-                  organizerLogoUrl: organizerProfile?.isDisplayable == true
-                      ? organizerProfile!.logoUrl
-                      : null,
-                  onOrganizerTap: organizerProfile?.isDisplayable == true
-                      ? () => _openOrganizerProfile(organizerProfile!.uid)
-                      : null,
                 ),
-              ),
-              const SliverPadding(padding: EdgeInsets.only(bottom: 50)),
+                SliverToBoxAdapter(
+                  child: PrizeDrawTournamentCard(
+                    tournamentId: widget.tournament.id,
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: TournamentDetailExploreSection(
+                    tournament: widget.tournament,
+                    stats: widget.stats,
+                    showHoje: hasMyMatchToday,
+                    liveNow: myLiveNow,
+                    showMinhaInscricao: isRegistered,
+                    palpitesEnabled: tournamentHasDefinedMatchups(matches),
+                    showPodio: showPodio,
+                    showEquipesInscritas:
+                        widget.tournament.enrolledTeamsVisible,
+                    onOpenPodio: () => context.pushNamed(
+                      AppRouteNames.tournamentPodium,
+                      pathParameters: {'tournamentId': widget.tournament.id},
+                    ),
+                    onOpenHoje: () => context.pushNamed(
+                      AppRouteNames.tournamentFocus,
+                      pathParameters: {'tournamentId': widget.tournament.id},
+                    ),
+                    onOpenCategorias: () => context.pushNamed(
+                      AppRouteNames.tournamentCategories,
+                      pathParameters: {'tournamentId': widget.tournament.id},
+                    ),
+                    onOpenAtletasInscritos: () => context.pushNamed(
+                      AppRouteNames.tournamentEnrolledAthletes,
+                      pathParameters: {'tournamentId': widget.tournament.id},
+                    ),
+                    onOpenMinhaInscricao: () => context.pushNamed(
+                      AppRouteNames.tournamentMyRegistration,
+                      pathParameters: {'tournamentId': widget.tournament.id},
+                    ),
+                    onOpenPalpites: () => context.pushNamed(
+                      AppRouteNames.tournamentPredictions,
+                      pathParameters: {'tournamentId': widget.tournament.id},
+                    ),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: TournamentReviewCta(
+                    tournamentId: widget.tournament.id,
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: TournamentPublicReviewsSection(
+                    tournamentId: widget.tournament.id,
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: TournamentDetailTournamentInfoSection(
+                    tournament: widget.tournament,
+                    organizerName: organizerDisplayNameFor(
+                      organizerProfile,
+                      fallback: widget.organizerName,
+                    ),
+                    stats: widget.stats,
+                    organizerReputation: organizerReputation,
+                    organizerLogoUrl: organizerProfile?.isDisplayable == true
+                        ? organizerProfile!.logoUrl
+                        : null,
+                    onOrganizerTap: organizerProfile?.isDisplayable == true
+                        ? () => _openOrganizerProfile(organizerProfile!.uid)
+                        : null,
+                  ),
+                ),
+                const SliverPadding(padding: EdgeInsets.only(bottom: 50)),
+              ])
+                SliverNexaContentWidth(sliver: sliver),
             ],
           ),
         ),

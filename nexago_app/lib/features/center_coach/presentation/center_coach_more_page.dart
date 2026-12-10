@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/auth/active_role_providers.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme_colors.dart';
@@ -163,8 +164,8 @@ class CenterCoachMorePage extends ConsumerWidget {
         member.roleLabel.toUpperCase(),
       ].join(' · '),
       showBack: !CenterModeTabScope.of(context),
-      body: ListView(
-        padding: centerListPadding(context),
+      body: NexaReadableInset(builder: (context, inset) => ListView(
+        padding: centerListPadding(context, inset: inset),
         children: [
           for (final g in groups) ...[
             ProfessorLinksKicker(g.title),
@@ -244,7 +245,7 @@ class CenterCoachMorePage extends ConsumerWidget {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 }

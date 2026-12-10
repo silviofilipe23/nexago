@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:nexago_app/core/layout/nexa_page_header.dart';
 import 'package:nexago_app/core/router/routes.dart';
 import 'package:nexago_app/core/theme/app_colors.dart';
@@ -118,79 +119,88 @@ class _ComandasBody extends ConsumerWidget {
                 ref.watch(arenaShellScrollRegistryProvider).controllerFor(2),
             key: const PageStorageKey<String>('arena-comandas-scroll'),
             slivers: [
-              if (!entitled)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      ArenaDashboardTokens.horizontalPadding,
-                      12,
-                      ArenaDashboardTokens.horizontalPadding,
-                      0,
+              SliverNexaContentWidth(
+                sliver: SliverMainAxisGroup(
+                  slivers: [
+                    if (!entitled)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            ArenaDashboardTokens.horizontalPadding,
+                            12,
+                            ArenaDashboardTokens.horizontalPadding,
+                            0,
+                          ),
+                          child: const ArenaPlanReadOnlyBanner(
+                            message:
+                                'Somente leitura. Você pode fechar as comandas '
+                                'abertas, mas não abrir novas.',
+                          ),
+                        ),
+                      ),
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          ArenaDashboardTokens.horizontalPadding,
+                          20,
+                          ArenaDashboardTokens.horizontalPadding,
+                          0,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ArenaComandaKpiRow(arenaId: arenaId),
+                            const SizedBox(height: 16),
+                            ArenaComandaFilterChips(openCount: kpis.openCount),
+                            const SizedBox(height: 16),
+                          ],
+                        ),
+                      ),
                     ),
-                    child: const ArenaPlanReadOnlyBanner(
-                      message: 'Somente leitura. Você pode fechar as comandas '
-                          'abertas, mas não abrir novas.',
-                    ),
-                  ),
-                ),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    ArenaDashboardTokens.horizontalPadding,
-                    20,
-                    ArenaDashboardTokens.horizontalPadding,
-                    0,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ArenaComandaKpiRow(arenaId: arenaId),
-                      const SizedBox(height: 16),
-                      ArenaComandaFilterChips(openCount: kpis.openCount),
-                      const SizedBox(height: 16),
-                    ],
-                  ),
+                    if (filtered.isEmpty)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: ArenaEmptyState(
+                            title: 'Nenhuma comanda aberta',
+                            message: kpis.openCount == 0
+                                ? 'Toque em Nova para abrir a primeira comanda.'
+                                : 'Nenhuma comanda neste filtro.',
+                            icon: Icons.receipt_long_outlined,
+                          ),
+                        ),
+                      )
+                    else
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(
+                          ArenaDashboardTokens.horizontalPadding,
+                          0,
+                          ArenaDashboardTokens.horizontalPadding,
+                          ArenaDashboardTokens.shellScrollBottomPadding(
+                              context),
+                        ),
+                        sliver: SliverList.separated(
+                          itemCount: filtered.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 10),
+                          itemBuilder: (context, index) {
+                            final comanda = filtered[index];
+                            return ArenaComandaCard(
+                              comanda: comanda,
+                              onTap: () {
+                                context.pushNamed(
+                                  AppRouteNames.arenaComandaDetail,
+                                  pathParameters: {'comandaId': comanda.id},
+                                );
+                              },
+                            );
+                          },
+                        ),
+                      ),
+                  ],
                 ),
               ),
-              if (filtered.isEmpty)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    child: ArenaEmptyState(
-                      title: 'Nenhuma comanda aberta',
-                      message: kpis.openCount == 0
-                          ? 'Toque em Nova para abrir a primeira comanda.'
-                          : 'Nenhuma comanda neste filtro.',
-                      icon: Icons.receipt_long_outlined,
-                    ),
-                  ),
-                )
-              else
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(
-                    ArenaDashboardTokens.horizontalPadding,
-                    0,
-                    ArenaDashboardTokens.horizontalPadding,
-                    ArenaDashboardTokens.shellScrollBottomPadding(context),
-                  ),
-                  sliver: SliverList.separated(
-                    itemCount: filtered.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (context, index) {
-                      final comanda = filtered[index];
-                      return ArenaComandaCard(
-                        comanda: comanda,
-                        onTap: () {
-                          context.pushNamed(
-                            AppRouteNames.arenaComandaDetail,
-                            pathParameters: {'comandaId': comanda.id},
-                          );
-                        },
-                      );
-                    },
-                  ),
-                ),
             ],
           ),
         );

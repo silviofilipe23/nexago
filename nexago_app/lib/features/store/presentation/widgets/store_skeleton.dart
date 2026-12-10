@@ -55,8 +55,8 @@ class StoreShowcaseSkeleton extends StatelessWidget {
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
           sliver: SliverGrid(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
+            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: StoreStyle.gridMaxTileWidth,
               crossAxisSpacing: StoreStyle.gridGap,
               mainAxisSpacing: 18,
               mainAxisExtent: extent,

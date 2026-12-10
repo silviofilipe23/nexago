@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -204,8 +205,8 @@ class _ProfessorAvailabilityPageState
 
     Widget body;
     if (draft == null && async.hasError) {
-      body = ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+      body = NexaReadableInset(builder: (context, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
         children: [
           ProfessorRetryCard(
             message: 'Não foi possível carregar seus horários.',
@@ -215,7 +216,7 @@ class _ProfessorAvailabilityPageState
             ),
           ),
         ],
-      );
+      ));
     } else if (draft == null) {
       body = const ProfessorWalletLoading();
     } else {
@@ -235,8 +236,8 @@ class _ProfessorAvailabilityPageState
       body = Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            child: NexaReadableInset(builder: (context, inset) => ListView(
+              padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
               children: [
                 if (pending.isNotEmpty) ...[
                   ProfessorLinksKicker(
@@ -412,7 +413,7 @@ class _ProfessorAvailabilityPageState
                   ),
                 ),
               ],
-            ),
+            )),
           ),
           SafeArea(
             top: false,

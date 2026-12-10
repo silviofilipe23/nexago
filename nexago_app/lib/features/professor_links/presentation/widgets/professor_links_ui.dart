@@ -2,7 +2,11 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/layout/nexa_breakpoints.dart';
+import '../../../../core/layout/nexa_content_width.dart';
+import '../../../../core/layout/nexa_navigation_rail.dart';
 import '../../../../core/layout/nexa_page_header.dart';
+import '../../../../core/layout/nexa_shell_scaffold.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -67,8 +71,27 @@ void professorLinksBack(BuildContext context, {bool isList = false}) {
   popOrGo(context, isList ? AppRoutes.home : AppRoutes.professorArenas);
 }
 
+/// Folga lateral extra (de cada lado) que centraliza header e lista de uma
+/// aba do modo professor na coluna de leitura do tablet; zero no celular.
+/// Soma ao `padding` horizontal: a lateral continua rolando. Desconta a
+/// barra lateral da casca. Só para telas de largura cheia (abas), não para
+/// as que podem abrir num painel de detalhe.
+double professorReadableInset(BuildContext context) {
+  final rail =
+      NexaNavRailScope.hasRailOf(context) ? NexaNavigationRail.width : 0.0;
+  return NexaContentWidth.insetFor(MediaQuery.sizeOf(context).width - rail);
+}
+
+/// Largura do conteúdo do header alinhada à coluna de leitura (720 menos o
+/// padding de 20 de cada lado).
+const double _readableHeaderWidth = NexaBreakpoints.readableContentWidth - 40;
+
 /// Tela interna: header fixo (voltar + título + subtítulo mono) e o corpo.
 /// Sem tab bar — as rotas ficam fora do shell.
+///
+/// No tablet o header fica centralizado na coluna de leitura (o corpo de
+/// cada tela aplica a sua folga com `NexaReadableInset`); no celular, e num
+/// painel de detalhe estreito, nada muda.
 class ProfessorLinksScaffold extends StatelessWidget {
   const ProfessorLinksScaffold({
     super.key,
@@ -97,46 +120,49 @@ class ProfessorLinksScaffold extends StatelessWidget {
       body: NexaPageHeader(
         topGap: 10,
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-        header: Row(
-          children: [
-            if (showBack) ...[
-              ProfessorLinksRoundButton(
-                icon: Icons.arrow_back_rounded,
-                semanticLabel: 'Voltar',
-                onTap: onBack ?? () => professorLinksBack(context),
-              ),
-              const SizedBox(width: 12),
-            ],
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: ProfessorLinksStyle.display(
-                      22,
-                      color: colors.onSurface,
-                    ),
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 3),
+        header: NexaContentWidth(
+          maxWidth: _readableHeaderWidth,
+          child: Row(
+            children: [
+              if (showBack) ...[
+                ProfessorLinksRoundButton(
+                  icon: Icons.arrow_back_rounded,
+                  semanticLabel: 'Voltar',
+                  onTap: onBack ?? () => professorLinksBack(context),
+                ),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      subtitle!,
+                      title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: ProfessorLinksStyle.mono(
-                        10.5,
-                        color: ProfessorLinksStyle.dim(colors),
-                      ).copyWith(letterSpacing: 0.8),
+                      style: ProfessorLinksStyle.display(
+                        22,
+                        color: colors.onSurface,
+                      ),
                     ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ProfessorLinksStyle.mono(
+                          10.5,
+                          color: ProfessorLinksStyle.dim(colors),
+                        ).copyWith(letterSpacing: 0.8),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-            if (trailing != null) ...[const SizedBox(width: 12), trailing!],
-          ],
+              if (trailing != null) ...[const SizedBox(width: 12), trailing!],
+            ],
+          ),
         ),
         child: body,
       ),

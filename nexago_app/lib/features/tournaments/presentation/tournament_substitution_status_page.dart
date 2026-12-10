@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -262,33 +263,38 @@ class _TournamentSubstitutionStatusPageState
           ],
         ),
       ),
-      body: outcome == SubstitutionInviteOutcome.accepted
-          // A navegação pra tela de sucesso já foi agendada acima.
-          ? const AppLoadingView()
-          : outcome != SubstitutionInviteOutcome.pending
-              ? _TerminalBody(
-                  outcome: outcome,
-                  onTryAnother: () => context.pushReplacementNamed(
-                    AppRouteNames.tournamentSubstitutionWizard,
-                    pathParameters: {
-                      'tournamentId': widget.tournamentId,
-                      'registrationId': invite.attachRegistrationId ?? '',
-                    },
-                  ),
-                  onBack: () => Navigator.of(context).maybePop(),
-                )
-              : _PendingBody(
-                  invite: invite,
-                  registration: registration,
-                  resending: _resending,
-                  cancelling: _cancelling,
-                  onRemind: () => _showReminderSheet(invite, tournamentName),
-                  onCancel: () => _confirmCancel(
-                    invite,
-                    invite.inviteeName,
-                    _isTeamFor(invite, registration) ? 'equipe' : 'dupla',
-                  ),
-                ),
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: outcome == SubstitutionInviteOutcome.accepted
+              // A navegação pra tela de sucesso já foi agendada acima.
+              ? const AppLoadingView()
+              : outcome != SubstitutionInviteOutcome.pending
+                  ? _TerminalBody(
+                      outcome: outcome,
+                      onTryAnother: () => context.pushReplacementNamed(
+                        AppRouteNames.tournamentSubstitutionWizard,
+                        pathParameters: {
+                          'tournamentId': widget.tournamentId,
+                          'registrationId': invite.attachRegistrationId ?? '',
+                        },
+                      ),
+                      onBack: () => Navigator.of(context).maybePop(),
+                    )
+                  : _PendingBody(
+                      invite: invite,
+                      registration: registration,
+                      resending: _resending,
+                      cancelling: _cancelling,
+                      onRemind: () => _showReminderSheet(invite, tournamentName),
+                      onCancel: () => _confirmCancel(
+                        invite,
+                        invite.inviteeName,
+                        _isTeamFor(invite, registration) ? 'equipe' : 'dupla',
+                      ),
+                    ),
+        ),
+      ),
     );
   }
 }

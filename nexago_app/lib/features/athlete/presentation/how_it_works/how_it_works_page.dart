@@ -14,6 +14,7 @@ import '../../domain/sand_rank/sand_rank_providers.dart';
 import 'widgets/how_it_works_elo_tab.dart';
 import 'widgets/how_it_works_level_tab.dart';
 import 'widgets/how_it_works_ranking_tab.dart';
+import '../../../../core/layout/nexa_content_width.dart';
 
 /// "Como funciona": separa as três medidas do atleta, uma por aba — Nível
 /// (com quem você joga), Elo e XP (o quanto você joga) e Ranking (como vai
@@ -123,30 +124,32 @@ class _HowItWorksPageState extends ConsumerState<HowItWorksPage> {
               color: colors.onSurfaceMuted.withValues(alpha: 0.12),
             ),
             Expanded(
-              child: ListView(
-                // Uma chave por aba: trocar de aba volta a rolagem ao topo.
-                key: ValueKey(_tab),
-                padding: EdgeInsets.fromLTRB(
-                  AppSpacing.screenH,
-                  18,
-                  AppSpacing.screenH,
-                  MediaQuery.paddingOf(context).bottom + 40,
-                ),
-                children: [
-                  switch (_tab) {
-                    HowItWorksTab.level => HowItWorksLevelTab(
-                        openedFromLevels: origin == HowItWorksTab.level,
-                      ),
-                    HowItWorksTab.elo => HowItWorksEloTab(
-                        eloEnabled: eloEnabled,
-                        showTrackLink: origin != HowItWorksTab.elo,
-                      ),
-                    HowItWorksTab.ranking => HowItWorksRankingTab(
-                        showRankingLink: origin != HowItWorksTab.ranking,
-                      ),
-                  },
-                ],
-              ),
+              child: NexaReadableInset(
+                  builder: (_, inset) => ListView(
+                        // Uma chave por aba: trocar de aba volta a rolagem ao topo.
+                        key: ValueKey(_tab),
+                        padding: EdgeInsets.fromLTRB(
+                          AppSpacing.screenH,
+                          18,
+                          AppSpacing.screenH,
+                          MediaQuery.paddingOf(context).bottom + 40,
+                        ).add(EdgeInsets.symmetric(horizontal: inset)),
+                        children: [
+                          switch (_tab) {
+                            HowItWorksTab.level => HowItWorksLevelTab(
+                                openedFromLevels: origin == HowItWorksTab.level,
+                              ),
+                            HowItWorksTab.elo => HowItWorksEloTab(
+                                eloEnabled: eloEnabled,
+                                showTrackLink: origin != HowItWorksTab.elo,
+                              ),
+                            HowItWorksTab.ranking => HowItWorksRankingTab(
+                                showRankingLink:
+                                    origin != HowItWorksTab.ranking,
+                              ),
+                          },
+                        ],
+                      )),
             ),
           ],
         ),

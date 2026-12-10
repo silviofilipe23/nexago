@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -172,19 +173,21 @@ class _ProfessorArenaNoticePageState
       return ProfessorLinksScaffold(
         title: 'Da gestão',
         onBack: _back,
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-          children: [
-            if (!async.hasValue && !async.hasError)
-              const ProfessorWalletLoading()
-            else
-              const ProfessorLinksCard(
-                key: Key('arena-notice-missing'),
-                child: ProfessorMutedText(
-                  'Este comunicado não está disponível para você.',
+        body: NexaReadableInset(
+          builder: (context, inset) => ListView(
+            padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+            children: [
+              if (!async.hasValue && !async.hasError)
+                const ProfessorWalletLoading()
+              else
+                const ProfessorLinksCard(
+                  key: Key('arena-notice-missing'),
+                  child: ProfessorMutedText(
+                    'Este comunicado não está disponível para você.',
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       );
     }
@@ -206,98 +209,102 @@ class _ProfessorArenaNoticePageState
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              children: [
-                Row(
-                  children: [
-                    ProfessorArenaMark(name: n.arenaName, size: 40),
-                    const SizedBox(width: 11),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${n.authorName} · gestão',
-                            key: const Key('arena-notice-author'),
-                            style: ProfessorLinksStyle.display(
-                              13.5,
-                              weight: FontWeight.w700,
-                              color: colors.onSurface,
-                            ),
-                          ),
-                          if (when.isNotEmpty)
+            child: NexaReadableInset(
+              builder: (context, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+                children: [
+                  Row(
+                    children: [
+                      ProfessorArenaMark(name: n.arenaName, size: 40),
+                      const SizedBox(width: 11),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Text(
-                              when.toUpperCase(),
-                              style: ProfessorLinksStyle.mono(
-                                10,
-                                color: ProfessorLinksStyle.dim(colors),
+                              '${n.authorName} · gestão',
+                              key: const Key('arena-notice-author'),
+                              style: ProfessorLinksStyle.display(
+                                13.5,
+                                weight: FontWeight.w700,
+                                color: colors.onSurface,
                               ),
                             ),
-                        ],
+                            if (when.isNotEmpty)
+                              Text(
+                                when.toUpperCase(),
+                                style: ProfessorLinksStyle.mono(
+                                  10,
+                                  color: ProfessorLinksStyle.dim(colors),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
-                    ArenaProfessorNoticeKindTag(n.kind),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  n.title,
-                  key: const Key('arena-notice-title'),
-                  style:
-                      ProfessorLinksStyle.display(19, color: colors.onSurface),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  n.body,
-                  style: AppTypography.bodyM.copyWith(
-                    fontSize: 13.5,
-                    height: 1.55,
-                    color: ProfessorLinksStyle.mute(colors),
+                      ArenaProfessorNoticeKindTag(n.kind),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 18),
-                ProfessorRowsBlock(
-                  children: [
-                    ProfessorInfoRow(
-                      key: const Key('arena-notice-eligible'),
-                      label: 'Seus alunos elegíveis',
-                      value: eligible == null ? '—' : '$eligible',
-                      sub: n.arenaName,
-                      last: true,
+                  const SizedBox(height: 16),
+                  Text(
+                    n.title,
+                    key: const Key('arena-notice-title'),
+                    style: ProfessorLinksStyle.display(19,
+                        color: colors.onSurface),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    n.body,
+                    style: AppTypography.bodyM.copyWith(
+                      fontSize: 13.5,
+                      height: 1.55,
+                      color: ProfessorLinksStyle.mute(colors),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                ProfessorLinksNote(
-                  'Só alunos da ${n.arenaName} recebem ao repassar. Sua '
-                  'carteira independente fica de fora.',
-                  key: const Key('arena-notice-rule'),
-                ),
-                if (snapshot != null && classes.isEmpty) ...[
-                  const SizedBox(height: 10),
+                  ),
+                  const SizedBox(height: 18),
+                  ProfessorRowsBlock(
+                    children: [
+                      ProfessorInfoRow(
+                        key: const Key('arena-notice-eligible'),
+                        label: 'Seus alunos elegíveis',
+                        value: eligible == null ? '—' : '$eligible',
+                        sub: n.arenaName,
+                        last: true,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
                   ProfessorLinksNote(
-                    'Você não tem turmas na ${n.arenaName} para repassar.',
-                    key: const Key('arena-notice-no-classes'),
-                    tone: ProfessorLinksNoteTone.yellow,
+                    'Só alunos da ${n.arenaName} recebem ao repassar. Sua '
+                    'carteira independente fica de fora.',
+                    key: const Key('arena-notice-rule'),
                   ),
+                  if (snapshot != null && classes.isEmpty) ...[
+                    const SizedBox(height: 10),
+                    ProfessorLinksNote(
+                      'Você não tem turmas na ${n.arenaName} para repassar.',
+                      key: const Key('arena-notice-no-classes'),
+                      tone: ProfessorLinksNoteTone.yellow,
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-              child: ProfessorLinksPrimaryButton(
-                key: const Key('arena-notice-forward'),
-                label: 'Repassar aos meus alunos',
-                onPressed: classes.isEmpty
-                    ? null
-                    : () => context.pushNamed(
-                          AppRouteNames.professorNoticeNew,
-                          extra: arenaNoticeForwardPrefill(n, classes),
-                        ),
+          NexaContentWidth(
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: ProfessorLinksPrimaryButton(
+                  key: const Key('arena-notice-forward'),
+                  label: 'Repassar aos meus alunos',
+                  onPressed: classes.isEmpty
+                      ? null
+                      : () => context.pushNamed(
+                            AppRouteNames.professorNoticeNew,
+                            extra: arenaNoticeForwardPrefill(n, classes),
+                          ),
+                ),
               ),
             ),
           ),

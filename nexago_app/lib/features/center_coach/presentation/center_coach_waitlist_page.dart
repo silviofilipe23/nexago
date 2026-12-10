@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -54,47 +55,49 @@ class CenterCoachWaitlistPage extends ConsumerWidget {
       title: 'Lista de espera',
       subtitle: size == 1 ? '1 PESSOA NA FILA' : '$size PESSOAS NA FILA',
       onBack: () => popOrGo(context, AppRoutes.centerCoachAgenda),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          if (!allowed)
-            const ProfessorLinksCard(
-              key: Key('center-waitlist-denied'),
-              child: ProfessorMutedText(
-                'A lista de espera fica com a gestão e a recepção do centro.',
-              ),
-            )
-          else if (async.isLoading && async.valueOrNull == null)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
-              child: Center(
-                child: CircularProgressIndicator(color: AppColors.brand),
-              ),
-            )
-          else ...[
-            const ProfessorLinksNote(
-              'Quando abre vaga, ela vai sozinha para o 1º da fila, com a '
-              'cobrança. Se não pagar no prazo, passa para o próximo.',
-              tone: ProfessorLinksNoteTone.blue,
-            ),
-            const SizedBox(height: 14),
-            if (list.isEmpty)
+      body: NexaReadableInset(
+        builder: (context, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+          children: [
+            if (!allowed)
               const ProfessorLinksCard(
-                key: Key('center-waitlist-empty'),
-                child: ProfessorMutedText('Ninguém na lista de espera.'),
+                key: Key('center-waitlist-denied'),
+                child: ProfessorMutedText(
+                  'A lista de espera fica com a gestão e a recepção do centro.',
+                ),
+              )
+            else if (async.isLoading && async.valueOrNull == null)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.brand),
+                ),
+              )
+            else ...[
+              const ProfessorLinksNote(
+                'Quando abre vaga, ela vai sozinha para o 1º da fila, com a '
+                'cobrança. Se não pagar no prazo, passa para o próximo.',
+                tone: ProfessorLinksNoteTone.blue,
               ),
-            for (final c in list) ...[
-              _ClassSection(
-                key: Key('center-waitlist-class-${c.classId}'),
-                centerId: centerId,
-                group: c,
-                plans: plans,
-                now: now,
-              ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 14),
+              if (list.isEmpty)
+                const ProfessorLinksCard(
+                  key: Key('center-waitlist-empty'),
+                  child: ProfessorMutedText('Ninguém na lista de espera.'),
+                ),
+              for (final c in list) ...[
+                _ClassSection(
+                  key: Key('center-waitlist-class-${c.classId}'),
+                  centerId: centerId,
+                  group: c,
+                  plans: plans,
+                  now: now,
+                ),
+                const SizedBox(height: 18),
+              ],
             ],
           ],
-        ],
+        ),
       ),
     );
   }

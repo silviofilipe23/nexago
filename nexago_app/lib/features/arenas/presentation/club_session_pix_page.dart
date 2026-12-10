@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../../core/formatting/app_currency_format.dart';
@@ -423,8 +424,8 @@ class _ClubSessionPixPageState extends ConsumerState<ClubSessionPixPage> {
       body: Column(
         children: [
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+            child: NexaReadableInset(builder: (_, inset) => SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -555,7 +556,7 @@ class _ClubSessionPixPageState extends ConsumerState<ClubSessionPixPage> {
                   ],
                 ],
               ),
-            ),
+            )),
           ),
           if (!showQr)
             onsiteSelected

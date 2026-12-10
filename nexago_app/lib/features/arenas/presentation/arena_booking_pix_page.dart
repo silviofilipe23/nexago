@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/auth/auth_providers.dart';
 import '../../../core/errors/friendly_error_message.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -645,8 +646,8 @@ class _ArenaBookingPixPageState extends ConsumerState<ArenaBookingPixPage> {
     return Column(
       children: [
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+          child: NexaReadableInset(builder: (_, inset) => SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 16),
             child: sharesAsync.when(
               data: (shares) => BookingSplitTracking(
                 shares: shares,
@@ -670,7 +671,7 @@ class _ArenaBookingPixPageState extends ConsumerState<ArenaBookingPixPage> {
                 ),
               ),
             ),
-          ),
+          )),
         ),
         SafeArea(
           top: false,
@@ -757,8 +758,8 @@ class _ArenaBookingPixPageState extends ConsumerState<ArenaBookingPixPage> {
               : Column(
               children: [
                 Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                  child: NexaReadableInset(builder: (_, inset) => SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -923,7 +924,7 @@ class _ArenaBookingPixPageState extends ConsumerState<ArenaBookingPixPage> {
                         ],
                       ],
                     ),
-                  ),
+                  )),
                 ),
                 if (!showCharge)
                   BookingPixGenerateBar(

@@ -16,6 +16,7 @@ import '../../arenas/domain/arena_booking_waitlist_entry.dart';
 import '../../arenas/domain/waitlist_providers.dart';
 import '../../arenas/domain/waitlist_view_logic.dart';
 import '../../arenas/presentation/arena_booking_navigation.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// "Listas de espera" (`/athlete/lista-de-espera`) — canvas "Listas de espera · tela
 /// própria no app do atleta" 02–04. Abre pela ampulheta do header da Agenda.
@@ -163,32 +164,34 @@ class _WaitlistBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-      children: [
-        const _HowItWorksNote(),
-        const SizedBox(height: 8),
-        if (view.offers.isNotEmpty) ...[
-          _SectionLabel('Vaga liberada', view.offers.length),
-          for (final e in view.offers) ...[
-            WaitlistEntryCard(entry: e),
-            const SizedBox(height: 10),
-          ],
-        ],
-        if (view.waiting.isNotEmpty) ...[
-          _SectionLabel('Aguardando', view.waiting.length),
-          for (final e in view.waiting) ...[
-            WaitlistEntryCard(entry: e),
-            const SizedBox(height: 10),
-          ],
-        ],
-        if (view.activeCount == 0) const _NoActiveNote(),
-        if (view.closed.isNotEmpty) ...[
-          _SectionLabel('Encerradas · 30 dias', view.closed.length),
-          _ClosedList(items: view.closed),
-        ],
-      ],
-    );
+    return NexaReadableInset(
+        builder: (_, inset) => ListView(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 32)
+                  .add(EdgeInsets.symmetric(horizontal: inset)),
+              children: [
+                const _HowItWorksNote(),
+                const SizedBox(height: 8),
+                if (view.offers.isNotEmpty) ...[
+                  _SectionLabel('Vaga liberada', view.offers.length),
+                  for (final e in view.offers) ...[
+                    WaitlistEntryCard(entry: e),
+                    const SizedBox(height: 10),
+                  ],
+                ],
+                if (view.waiting.isNotEmpty) ...[
+                  _SectionLabel('Aguardando', view.waiting.length),
+                  for (final e in view.waiting) ...[
+                    WaitlistEntryCard(entry: e),
+                    const SizedBox(height: 10),
+                  ],
+                ],
+                if (view.activeCount == 0) const _NoActiveNote(),
+                if (view.closed.isNotEmpty) ...[
+                  _SectionLabel('Encerradas · 30 dias', view.closed.length),
+                  _ClosedList(items: view.closed),
+                ],
+              ],
+            ));
   }
 }
 
@@ -681,46 +684,50 @@ class _EmptyWaitlist extends StatelessWidget {
     return Column(
       children: [
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-            children: [
-              Center(
-                child: Container(
-                  width: 84,
-                  height: 84,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppColors.brand.withValues(alpha: 0.10),
-                    border: Border.all(
-                        color: AppColors.brand.withValues(alpha: 0.35)),
-                  ),
-                  child: Icon(Icons.hourglass_empty_rounded,
-                      size: 34, color: colors.brandText),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Nenhuma fila por enquanto',
-                textAlign: TextAlign.center,
-                style: AppTypography.soraRegular(
-                    fontSize: 22, color: colors.onSurface),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Horário lotado? Entre na lista de espera e a gente avisa quando a vaga abrir.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontSize: 13, height: 1.45, color: colors.onSurfaceMuted),
-              ),
-              const SizedBox(height: 20),
-              step('1', 'Escolha um horário lotado',
-                  'Em Reservar, toque em “Entrar na lista de espera”.'),
-              step('2', 'Espere o aviso',
-                  'Se alguém cancelar, o primeiro da fila recebe uma notificação.'),
-              step('3', 'Reserve em até 15 min',
-                  'Depois disso, a vez passa para o próximo.'),
-            ],
-          ),
+          child: NexaReadableInset(
+              builder: (_, inset) => ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 24)
+                        .add(EdgeInsets.symmetric(horizontal: inset)),
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 84,
+                          height: 84,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: AppColors.brand.withValues(alpha: 0.10),
+                            border: Border.all(
+                                color: AppColors.brand.withValues(alpha: 0.35)),
+                          ),
+                          child: Icon(Icons.hourglass_empty_rounded,
+                              size: 34, color: colors.brandText),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Nenhuma fila por enquanto',
+                        textAlign: TextAlign.center,
+                        style: AppTypography.soraRegular(
+                            fontSize: 22, color: colors.onSurface),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Horário lotado? Entre na lista de espera e a gente avisa quando a vaga abrir.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontSize: 13,
+                            height: 1.45,
+                            color: colors.onSurfaceMuted),
+                      ),
+                      const SizedBox(height: 20),
+                      step('1', 'Escolha um horário lotado',
+                          'Em Reservar, toque em “Entrar na lista de espera”.'),
+                      step('2', 'Espere o aviso',
+                          'Se alguém cancelar, o primeiro da fila recebe uma notificação.'),
+                      step('3', 'Reserve em até 15 min',
+                          'Depois disso, a vez passa para o próximo.'),
+                    ],
+                  )),
         ),
         Container(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/friendly_error_message.dart';
@@ -50,17 +51,22 @@ class _MyBenefitsPageState extends ConsumerState<MyBenefitsPage> {
     final colors = context.themeColors;
     return Scaffold(
       backgroundColor: colors.canvas,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            BenefitsTitleHeader(
-              title: 'Meus benefícios',
-              subtitle: 'Clube de Vantagens',
-              onBack: _back,
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                BenefitsTitleHeader(
+                  title: 'Meus benefícios',
+                  subtitle: 'Clube de Vantagens',
+                  onBack: _back,
+                ),
+                Expanded(child: _body()),
+              ],
             ),
-            Expanded(child: _body()),
-          ],
+          ),
         ),
       ),
     );

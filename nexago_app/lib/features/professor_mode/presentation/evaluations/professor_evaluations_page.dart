@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -48,63 +49,65 @@ class ProfessorEvaluationsPage extends ConsumerWidget {
       title: 'Avaliações',
       subtitle: evaluationPeriodLabel(period).toUpperCase(),
       onBack: () => popOrGo(context, AppRoutes.professorMore),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          if (mine == null && async.hasError)
-            ProfessorRetryCard(
-              message: 'Não foi possível carregar as avaliações.',
-              onRetry: () => ref.invalidate(professorEvaluationsProvider),
-            )
-          else if (mine == null)
-            const ProfessorWalletLoading()
-          else ...[
-            ProfessorLinksKicker(
-              pending.isEmpty ? 'Pendentes' : 'Pendentes · ${pending.length}',
-            ),
-            const SizedBox(height: 4),
-            if (pending.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child:
-                    ProfessorMutedText('Todos os alunos avaliados neste mês.'),
+      body: NexaReadableInset(
+        builder: (context, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+          children: [
+            if (mine == null && async.hasError)
+              ProfessorRetryCard(
+                message: 'Não foi possível carregar as avaliações.',
+                onRetry: () => ref.invalidate(professorEvaluationsProvider),
               )
-            else
-              for (final s in pending)
-                _StudentRow(
-                  key: Key('evaluation-pending-${s.athleteId}'),
-                  name: s.name,
-                  photoUrl: s.photoUrl,
-                  sub: evaluationFor(mine, s.athleteId, period) != null
-                      ? 'Rascunho salvo'
-                      : 'Sem avaliação este mês',
-                  trailing: 'AVALIAR',
-                  onTap: () => openProfessorEvaluate(context, s.athleteId),
-                ),
-            const SizedBox(height: 22),
-            const ProfessorLinksKicker('Recentes'),
-            const SizedBox(height: 4),
-            if (mine.isEmpty)
-              const ProfessorMutedText('Nenhuma avaliação ainda.')
-            else
-              for (final e in mine.take(30))
-                _StudentRow(
-                  key: Key('evaluation-${e.id}'),
-                  name: e.athleteName,
-                  sub: '${evaluationPeriodLabel(e.period)} · '
-                      '${e.isSent ? 'enviada' : 'rascunho'}',
-                  trailing: evaluationScoreLabel(e.overall),
-                  trailingColor: e.isSent
-                      ? colors.onSurface
-                      : ProfessorLinksStyle.dim(colors),
-                  onTap: () => openProfessorEvaluate(
-                    context,
-                    e.athleteId,
-                    period: e.period,
+            else if (mine == null)
+              const ProfessorWalletLoading()
+            else ...[
+              ProfessorLinksKicker(
+                pending.isEmpty ? 'Pendentes' : 'Pendentes · ${pending.length}',
+              ),
+              const SizedBox(height: 4),
+              if (pending.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: ProfessorMutedText(
+                      'Todos os alunos avaliados neste mês.'),
+                )
+              else
+                for (final s in pending)
+                  _StudentRow(
+                    key: Key('evaluation-pending-${s.athleteId}'),
+                    name: s.name,
+                    photoUrl: s.photoUrl,
+                    sub: evaluationFor(mine, s.athleteId, period) != null
+                        ? 'Rascunho salvo'
+                        : 'Sem avaliação este mês',
+                    trailing: 'AVALIAR',
+                    onTap: () => openProfessorEvaluate(context, s.athleteId),
                   ),
-                ),
+              const SizedBox(height: 22),
+              const ProfessorLinksKicker('Recentes'),
+              const SizedBox(height: 4),
+              if (mine.isEmpty)
+                const ProfessorMutedText('Nenhuma avaliação ainda.')
+              else
+                for (final e in mine.take(30))
+                  _StudentRow(
+                    key: Key('evaluation-${e.id}'),
+                    name: e.athleteName,
+                    sub: '${evaluationPeriodLabel(e.period)} · '
+                        '${e.isSent ? 'enviada' : 'rascunho'}',
+                    trailing: evaluationScoreLabel(e.overall),
+                    trailingColor: e.isSent
+                        ? colors.onSurface
+                        : ProfessorLinksStyle.dim(colors),
+                    onTap: () => openProfessorEvaluate(
+                      context,
+                      e.athleteId,
+                      period: e.period,
+                    ),
+                  ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -364,162 +367,168 @@ class _ProfessorEvaluatePageState extends ConsumerState<ProfessorEvaluatePage> {
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              children: [
-                ProfessorLinksCard(
-                  child: Row(
-                    children: [
-                      ArenaClassAvatar(
-                        initials: arenaClassInitials(name),
-                        photoUrl: student?.photoUrl,
-                        size: 48,
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              name,
-                              style: ProfessorLinksStyle.display(
-                                16,
-                                color: colors.onSurface,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              [
-                                if (presence != null) '$presence% presença',
-                                if (previous != null)
-                                  'mês anterior ${evaluationScoreLabel(previous.overall)}',
-                              ].join(' · '),
-                              style: AppTypography.bodyS.copyWith(
-                                fontSize: 11.5,
-                                color: ProfessorLinksStyle.dim(colors),
-                              ),
-                            ),
-                          ],
+            child: NexaReadableInset(
+              builder: (context, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+                children: [
+                  ProfessorLinksCard(
+                    child: Row(
+                      children: [
+                        ArenaClassAvatar(
+                          initials: arenaClassInitials(name),
+                          photoUrl: student?.photoUrl,
+                          size: 48,
                         ),
-                      ),
-                      EvaluationOverallBadge(overall: overall, delta: delta),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                name,
+                                style: ProfessorLinksStyle.display(
+                                  16,
+                                  color: colors.onSurface,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                [
+                                  if (presence != null) '$presence% presença',
+                                  if (previous != null)
+                                    'mês anterior ${evaluationScoreLabel(previous.overall)}',
+                                ].join(' · '),
+                                style: AppTypography.bodyS.copyWith(
+                                  fontSize: 11.5,
+                                  color: ProfessorLinksStyle.dim(colors),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        EvaluationOverallBadge(overall: overall, delta: delta),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  const ProfessorLinksKicker('Esporte'),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final e in kEvaluationSportLabels.entries)
+                        ArenaClassChip(
+                          key: Key('evaluation-sport-${e.key}'),
+                          label: e.value,
+                          selected: _sport == e.key,
+                          onTap: () => setState(() {
+                            _sport = e.key;
+                            _scores = evaluationInitialScores(
+                              e.key,
+                              current: current?.sport == e.key ? current : null,
+                              previous:
+                                  previous?.sport == e.key ? previous : null,
+                            );
+                          }),
+                        ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 18),
-                const ProfessorLinksKicker('Esporte'),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final e in kEvaluationSportLabels.entries)
-                      ArenaClassChip(
-                        key: Key('evaluation-sport-${e.key}'),
-                        label: e.value,
-                        selected: _sport == e.key,
-                        onTap: () => setState(() {
-                          _sport = e.key;
-                          _scores = evaluationInitialScores(
-                            e.key,
-                            current: current?.sport == e.key ? current : null,
-                            previous:
-                                previous?.sport == e.key ? previous : null,
-                          );
-                        }),
-                      ),
+                  const SizedBox(height: 22),
+                  const ProfessorLinksKicker('Fundamentos'),
+                  for (final (key, label)
+                      in evaluationFundamentals(_sport)) ...[
+                    const SizedBox(height: 12),
+                    EvaluationScoreRow(
+                      key: Key('evaluation-score-$key'),
+                      label: label,
+                      value: _scores[key] ?? 0,
+                      previous: previous?.sport == _sport
+                          ? previous?.scores[key]
+                          : null,
+                      onChanged: (v) =>
+                          setState(() => _scores = {..._scores, key: v}),
+                    ),
                   ],
-                ),
-                const SizedBox(height: 22),
-                const ProfessorLinksKicker('Fundamentos'),
-                for (final (key, label) in evaluationFundamentals(_sport)) ...[
-                  const SizedBox(height: 12),
-                  EvaluationScoreRow(
-                    key: Key('evaluation-score-$key'),
-                    label: label,
-                    value: _scores[key] ?? 0,
-                    previous: previous?.sport == _sport
-                        ? previous?.scores[key]
-                        : null,
-                    onChanged: (v) =>
-                        setState(() => _scores = {..._scores, key: v}),
-                  ),
-                ],
-                const SizedBox(height: 22),
-                ProfessorWalletField(
-                  key: const Key('evaluation-comment'),
-                  label: 'Comentário',
-                  hint: 'O que evoluiu e o que treinar',
-                  controller: _comment,
-                  maxLength: kEvaluationCommentMax,
-                  textCapitalization: TextCapitalization.sentences,
-                ),
-                const SizedBox(height: 18),
-                const ProfessorLinksKicker('Foco do próximo mês (até 3)'),
-                for (var i = 0; i < _focus.length; i++) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 22),
                   ProfessorWalletField(
-                    key: Key('evaluation-focus-$i'),
-                    label: 'Foco ${i + 1}',
-                    controller: _focus[i],
-                    maxLength: kEvaluationFocusLength,
+                    key: const Key('evaluation-comment'),
+                    label: 'Comentário',
+                    hint: 'O que evoluiu e o que treinar',
+                    controller: _comment,
+                    maxLength: kEvaluationCommentMax,
                     textCapitalization: TextCapitalization.sentences,
                   ),
-                ],
-                const SizedBox(height: 18),
-                const ProfessorLinksKicker('Nível sugerido'),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    ArenaClassChip(
-                      key: const Key('evaluation-level-none'),
-                      label: 'Sem sugestão',
-                      selected: _level == null,
-                      onTap: () => setState(() => _level = null),
+                  const SizedBox(height: 18),
+                  const ProfessorLinksKicker('Foco do próximo mês (até 3)'),
+                  for (var i = 0; i < _focus.length; i++) ...[
+                    const SizedBox(height: 8),
+                    ProfessorWalletField(
+                      key: Key('evaluation-focus-$i'),
+                      label: 'Foco ${i + 1}',
+                      controller: _focus[i],
+                      maxLength: kEvaluationFocusLength,
+                      textCapitalization: TextCapitalization.sentences,
                     ),
-                    for (final e in kEvaluationLevels.entries)
+                  ],
+                  const SizedBox(height: 18),
+                  const ProfessorLinksKicker('Nível sugerido'),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    children: [
                       ArenaClassChip(
-                        key: Key('evaluation-level-${e.key}'),
-                        label: e.value,
-                        selected: _level == e.key,
-                        onTap: () => setState(() => _level = e.key),
+                        key: const Key('evaluation-level-none'),
+                        label: 'Sem sugestão',
+                        selected: _level == null,
+                        onTap: () => setState(() => _level = null),
                       ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-              child: Row(
-                children: [
-                  if (!sent) ...[
-                    Expanded(
-                      child: ProfessorLinksGhostButton(
-                        key: const Key('evaluation-save-draft'),
-                        label: 'Rascunho',
-                        height: 52,
-                        loading: _saving,
-                        onPressed: () =>
-                            _save(send: false, period: period, name: first),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                  Expanded(
-                    flex: 2,
-                    child: ProfessorLinksPrimaryButton(
-                      key: const Key('evaluation-send'),
-                      label: sent ? 'Salvar alterações' : 'Enviar para $first',
-                      loading: _saving,
-                      onPressed: () =>
-                          _save(send: true, period: period, name: first),
-                    ),
+                      for (final e in kEvaluationLevels.entries)
+                        ArenaClassChip(
+                          key: Key('evaluation-level-${e.key}'),
+                          label: e.value,
+                          selected: _level == e.key,
+                          onTap: () => setState(() => _level = e.key),
+                        ),
+                    ],
                   ),
                 ],
+              ),
+            ),
+          ),
+          NexaContentWidth(
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: Row(
+                  children: [
+                    if (!sent) ...[
+                      Expanded(
+                        child: ProfessorLinksGhostButton(
+                          key: const Key('evaluation-save-draft'),
+                          label: 'Rascunho',
+                          height: 52,
+                          loading: _saving,
+                          onPressed: () =>
+                              _save(send: false, period: period, name: first),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Expanded(
+                      flex: 2,
+                      child: ProfessorLinksPrimaryButton(
+                        key: const Key('evaluation-send'),
+                        label:
+                            sent ? 'Salvar alterações' : 'Enviar para $first',
+                        loading: _saving,
+                        onPressed: () =>
+                            _save(send: true, period: period, name: first),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

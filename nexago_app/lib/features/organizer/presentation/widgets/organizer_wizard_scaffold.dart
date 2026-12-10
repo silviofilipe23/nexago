@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:nexago_app/core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import 'package:nexago_app/core/theme/app_typography.dart';
@@ -65,81 +66,87 @@ class OrganizerWizardScaffold extends StatelessWidget {
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        stepLabel,
-                        style: AppTypography.mono(
-                          color: AppColors.brand,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.8,
-                          fontSize: 11,
-                        ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        '$stepNumber/$totalSteps',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: context.themeColors.onSurfaceMuted,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: List.generate(totalSteps, (i) {
-                      final filled = i < stepNumber;
-                      return Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.only(left: i == 0 ? 0 : 4),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            height: 4,
-                            decoration: BoxDecoration(
-                              color: filled
-                                  ? AppColors.brand
-                                  : context.themeColors.onSurfaceMuted
-                                        .withValues(alpha: 0.25),
-                              borderRadius: BorderRadius.circular(2),
-                            ),
+            // No tablet o passo, o formulário e o botão ficam numa coluna de
+            // leitura; a barra de cima (voltar/fechar) segue na largura toda.
+            NexaContentWidth(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          stepLabel,
+                          style: AppTypography.mono(
+                            color: AppColors.brand,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.8,
+                            fontSize: 11,
                           ),
                         ),
-                      );
-                    }),
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    stepTitle,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
+                        const Spacer(),
+                        Text(
+                          '$stepNumber/$totalSteps',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: context.themeColors.onSurfaceMuted,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    stepSubtitle,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: context.themeColors.onSurfaceMuted,
-                      height: 1.45,
-                      fontWeight: FontWeight.w500,
+                    const SizedBox(height: 10),
+                    Row(
+                      children: List.generate(totalSteps, (i) {
+                        final filled = i < stepNumber;
+                        return Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(left: i == 0 ? 0 : 4),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              height: 4,
+                              decoration: BoxDecoration(
+                                color: filled
+                                    ? AppColors.brand
+                                    : context.themeColors.onSurfaceMuted
+                                          .withValues(alpha: 0.25),
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                          ),
+                        );
+                      }),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 24),
+                    Text(
+                      stepTitle,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      stepSubtitle,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: context.themeColors.onSurfaceMuted,
+                        height: 1.45,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
-                child: body,
+              child: NexaReadableInset(
+                builder: (context, inset) => SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(20 + inset, 24, 20 + inset, 16),
+                  child: body,
+                ),
               ),
             ),
-            footer,
+            NexaContentWidth(child: footer),
           ],
         ),
       ),

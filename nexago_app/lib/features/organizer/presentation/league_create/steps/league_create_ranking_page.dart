@@ -181,13 +181,15 @@ class _PointsPreviewGrid extends StatelessWidget {
       (label: 'Grupos', value: points['groups'] ?? 0),
     ];
 
-    return Wrap(
+    // 3 por linha a partir da largura real da coluna (no celular, a tela
+    // menos 40 de margem; no tablet, a coluna de leitura).
+    return LayoutBuilder(builder: (context, constraints) => Wrap(
       spacing: 8,
       runSpacing: 8,
       children: [
         for (final entry in entries)
           SizedBox(
-            width: (MediaQuery.sizeOf(context).width - 56) / 3,
+            width: (constraints.maxWidth - 16) / 3,
             child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -221,6 +223,6 @@ class _PointsPreviewGrid extends StatelessWidget {
             ),
           ),
       ],
-    );
+    ));
   }
 }

@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -171,94 +172,99 @@ class _TournamentRegistrationDetailPageState
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.screenH,
-          AppSpacing.lg,
-          AppSpacing.screenH,
-          AppSpacing.xxl,
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screenH,
+              AppSpacing.lg,
+              AppSpacing.screenH,
+              AppSpacing.xxl,
+            ),
+            children: [
+              _StatusCard(registration: reg, profiles: profiles, myUid: uid),
+              const SizedBox(height: AppSpacing.md),
+              _InfoCard(registration: reg),
+              const SizedBox(height: AppSpacing.xl),
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                child: Text(
+                  'PRECISA MUDAR ALGUMA COISA?',
+                  style: AppTypography.eyebrow.copyWith(color: colors.onSurfaceMuted),
+                ),
+              ),
+              if (pendingInvite != null)
+                _ActionCard(
+                  highlighted: true,
+                  icon: Icons.swap_horiz_rounded,
+                  title: 'Substituição em curso',
+                  subtitle:
+                      '${pendingInvite.inviteeName} ainda não respondeu — acompanhe',
+                  onTap: () => context.pushNamed(
+                    AppRouteNames.tournamentSubstitutionStatus,
+                    pathParameters: {
+                      'tournamentId': widget.tournamentId,
+                      'inviteId': pendingInvite.id,
+                    },
+                  ),
+                )
+              else if (replaceableUids.isNotEmpty)
+                _ActionCard(
+                  highlighted: true,
+                  icon: Icons.swap_horiz_rounded,
+                  title: 'Substituir um atleta da ${_unitWord(reg)}',
+                  subtitle: 'Alguém não vai poder jogar — mantenha a vaga '
+                      'trocando o ${_isTeam(reg) ? 'atleta' : 'parceiro'}',
+                  onTap: () => context.pushNamed(
+                    AppRouteNames.tournamentSubstitutionWizard,
+                    pathParameters: {
+                      'tournamentId': widget.tournamentId,
+                      'registrationId': widget.registrationId,
+                    },
+                  ),
+                ),
+              if (pendingInvite != null || replaceableUids.isNotEmpty)
+                const SizedBox(height: AppSpacing.sm),
+              _ActionCard(
+                highlighted: false,
+                icon: Icons.cancel_outlined,
+                title: 'Cancelar a inscrição da ${_unitWord(reg)}',
+                subtitle: 'Sujeito à política de cancelamento do organizador',
+                onTap: _busy ? null : () => _handleCancel(reg),
+              ),
+              if (reg.substitutionHistory.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.xl),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  child: Text(
+                    'HISTÓRICO',
+                    style:
+                        AppTypography.eyebrow.copyWith(color: colors.onSurfaceMuted),
+                  ),
+                ),
+                NexaCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final entry in reg.substitutionHistory)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 2),
+                          child: Text(
+                            '${entry.inName} entrou no lugar de ${entry.outName}.',
+                            style: AppTypography.bodyS
+                                .copyWith(color: colors.onSurfaceMuted),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.xl),
+              _TournamentFooterCard(registration: reg),
+            ],
+          ),
         ),
-        children: [
-          _StatusCard(registration: reg, profiles: profiles, myUid: uid),
-          const SizedBox(height: AppSpacing.md),
-          _InfoCard(registration: reg),
-          const SizedBox(height: AppSpacing.xl),
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-            child: Text(
-              'PRECISA MUDAR ALGUMA COISA?',
-              style: AppTypography.eyebrow.copyWith(color: colors.onSurfaceMuted),
-            ),
-          ),
-          if (pendingInvite != null)
-            _ActionCard(
-              highlighted: true,
-              icon: Icons.swap_horiz_rounded,
-              title: 'Substituição em curso',
-              subtitle:
-                  '${pendingInvite.inviteeName} ainda não respondeu — acompanhe',
-              onTap: () => context.pushNamed(
-                AppRouteNames.tournamentSubstitutionStatus,
-                pathParameters: {
-                  'tournamentId': widget.tournamentId,
-                  'inviteId': pendingInvite.id,
-                },
-              ),
-            )
-          else if (replaceableUids.isNotEmpty)
-            _ActionCard(
-              highlighted: true,
-              icon: Icons.swap_horiz_rounded,
-              title: 'Substituir um atleta da ${_unitWord(reg)}',
-              subtitle: 'Alguém não vai poder jogar — mantenha a vaga '
-                  'trocando o ${_isTeam(reg) ? 'atleta' : 'parceiro'}',
-              onTap: () => context.pushNamed(
-                AppRouteNames.tournamentSubstitutionWizard,
-                pathParameters: {
-                  'tournamentId': widget.tournamentId,
-                  'registrationId': widget.registrationId,
-                },
-              ),
-            ),
-          if (pendingInvite != null || replaceableUids.isNotEmpty)
-            const SizedBox(height: AppSpacing.sm),
-          _ActionCard(
-            highlighted: false,
-            icon: Icons.cancel_outlined,
-            title: 'Cancelar a inscrição da ${_unitWord(reg)}',
-            subtitle: 'Sujeito à política de cancelamento do organizador',
-            onTap: _busy ? null : () => _handleCancel(reg),
-          ),
-          if (reg.substitutionHistory.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.xl),
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-              child: Text(
-                'HISTÓRICO',
-                style:
-                    AppTypography.eyebrow.copyWith(color: colors.onSurfaceMuted),
-              ),
-            ),
-            NexaCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final entry in reg.substitutionHistory)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Text(
-                        '${entry.inName} entrou no lugar de ${entry.outName}.',
-                        style: AppTypography.bodyS
-                            .copyWith(color: colors.onSurfaceMuted),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-          const SizedBox(height: AppSpacing.xl),
-          _TournamentFooterCard(registration: reg),
-        ],
       ),
     );
   }

@@ -16,6 +16,7 @@ import '../../arena/presentation/widgets/arena_async_state.dart';
 import '../data/class_agenda_repository.dart';
 import '../domain/agenda/athlete_agenda_providers.dart';
 import '../domain/agenda/teacher_class_roster.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Chamada de uma aula que o usuário dá como professor — liberada pelo
 /// vínculo com a arena ("Gerenciar as próprias aulas"). Mesma chamada da
@@ -118,55 +119,58 @@ class _TeacherClassAttendancePageState
             onRefresh: () => ref.refresh(
               teacherClassRosterProvider(widget.sessionId).future,
             ),
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-              children: [
-                if (!session.isCanceled) ...[
-                  ArenaClassAttendanceSummaryCard(
-                    summary: summary,
-                    onAllPresent: editable && summary.unmarked > 0
-                        ? () => setState(() {
-                              for (final e in current
-                                  .withUnmarkedPresent()
-                                  .marks
-                                  .entries) {
-                                if (current.marks[e.key] != e.value) {
-                                  _edits[e.key] = e.value;
-                                }
-                              }
-                            })
-                        : null,
-                    allPresentLabel: current.hasAnyMark
-                        ? 'Demais presentes'
-                        : 'Todos presentes',
-                    onAddExtra: null,
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                notice,
-                const SizedBox(height: 8),
-                if (roster.students.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 24),
-                    child: ArenaEmptyState(
-                      title: 'Ninguém nesta aula',
-                      message: 'Nenhum aluno faz esta turma neste dia. A '
-                          'arena matricula e encaixa os alunos.',
-                      icon: Icons.person_outline_rounded,
-                    ),
-                  ),
-                for (final student in roster.students)
-                  _StudentRow(
-                    student: student,
-                    mark: current.marks[student.studentId],
-                    onMark: editable
-                        ? (mark) =>
-                            setState(() => _edits[student.studentId] = mark)
-                        : null,
-                  ),
-              ],
-            ),
+            child: NexaReadableInset(
+                builder: (_, inset) => ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 24)
+                          .add(EdgeInsets.symmetric(horizontal: inset)),
+                      children: [
+                        if (!session.isCanceled) ...[
+                          ArenaClassAttendanceSummaryCard(
+                            summary: summary,
+                            onAllPresent: editable && summary.unmarked > 0
+                                ? () => setState(() {
+                                      for (final e in current
+                                          .withUnmarkedPresent()
+                                          .marks
+                                          .entries) {
+                                        if (current.marks[e.key] != e.value) {
+                                          _edits[e.key] = e.value;
+                                        }
+                                      }
+                                    })
+                                : null,
+                            allPresentLabel: current.hasAnyMark
+                                ? 'Demais presentes'
+                                : 'Todos presentes',
+                            onAddExtra: null,
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        notice,
+                        const SizedBox(height: 8),
+                        if (roster.students.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.only(top: 24),
+                            child: ArenaEmptyState(
+                              title: 'Ninguém nesta aula',
+                              message:
+                                  'Nenhum aluno faz esta turma neste dia. A '
+                                  'arena matricula e encaixa os alunos.',
+                              icon: Icons.person_outline_rounded,
+                            ),
+                          ),
+                        for (final student in roster.students)
+                          _StudentRow(
+                            student: student,
+                            mark: current.marks[student.studentId],
+                            onMark: editable
+                                ? (mark) => setState(
+                                    () => _edits[student.studentId] = mark)
+                                : null,
+                          ),
+                      ],
+                    )),
           ),
         ),
         if (open)

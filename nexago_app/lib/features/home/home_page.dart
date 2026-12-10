@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -57,19 +58,25 @@ class HomePage extends ConsumerWidget {
           icon: Icon(Icons.logout_rounded),
         ),
       ],
-      body: SafeArea(
-        child: arenasAsync.when(
-          data: (arenas) => _FadeInArenaList(
-            key: ValueKey(arenas.length),
-            arenas: arenas,
-            userEmail: user?.email,
-          ),
-          loading: () => const AppLoadingView(message: 'Carregando quadras…'),
-          error: (e, _) => AppErrorView(
-            title: 'Não foi possível carregar',
-            message:
-                'Verifique sua conexão e tente de novo.\n${e.toString().replaceFirst('Exception: ', '')}',
-            onRetry: () => ref.invalidate(partnerArenasStreamProvider),
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: SafeArea(
+            child: arenasAsync.when(
+              data: (arenas) => _FadeInArenaList(
+                key: ValueKey(arenas.length),
+                arenas: arenas,
+                userEmail: user?.email,
+              ),
+              loading: () =>
+                  const AppLoadingView(message: 'Carregando quadras…'),
+              error: (e, _) => AppErrorView(
+                title: 'Não foi possível carregar',
+                message:
+                    'Verifique sua conexão e tente de novo.\n${e.toString().replaceFirst('Exception: ', '')}',
+                onRetry: () => ref.invalidate(partnerArenasStreamProvider),
+              ),
+            ),
           ),
         ),
       ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nexago_app/core/theme/app_colors.dart';
@@ -69,12 +70,17 @@ class _TournamentReviewPageState extends ConsumerState<TournamentReviewPage> {
     );
     return TournamentDetailSubpageScaffold(
       title: 'Avaliar torneio',
-      body: inviteAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, __) => const AppInlineErrorView(
-          message: 'Não foi possível carregar a avaliação.',
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: inviteAsync.when(
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (_, __) => const AppInlineErrorView(
+              message: 'Não foi possível carregar a avaliação.',
+            ),
+            data: (invite) => _content(context, invite),
+          ),
         ),
-        data: (invite) => _content(context, invite),
       ),
     );
   }

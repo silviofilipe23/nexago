@@ -70,11 +70,12 @@ class ProfessorMorePage extends ConsumerWidget {
         classes?.fold<int>(0, (sum, c) => sum + c.waitlistCount) ?? 0;
     final actionArenas = snapshot?.actionArenas ?? const [];
 
+    final inset = professorReadableInset(context);
     return Scaffold(
       backgroundColor: colors.canvas,
       body: NexaPageHeader(
         topGap: 10,
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+        padding: EdgeInsets.fromLTRB(20 + inset, 0, 20 + inset, 12),
         header: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -94,9 +95,9 @@ class ProfessorMorePage extends ConsumerWidget {
         ),
         child: ListView(
           padding: EdgeInsets.fromLTRB(
-            20,
+            20 + inset,
             8,
-            20,
+            20 + inset,
             professorShellBottomPadding(context),
           ),
           children: [

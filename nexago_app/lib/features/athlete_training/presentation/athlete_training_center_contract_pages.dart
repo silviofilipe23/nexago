@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/formatting/app_currency_format.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -261,137 +262,141 @@ class AthleteTrainingCenterContractsPage extends ConsumerWidget {
           refreshAthleteTrainingCenters(ref);
           await ref.read(athleteTrainingCentersProvider.future);
         },
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-          children: [
-            if (guard != null)
-              guard
-            else if (center!.contracts.isEmpty)
-              const ProfessorLinksCard(
-                key: Key('center-contracts-empty'),
-                child: ProfessorMutedText(
-                  'Nenhum contrato por aqui. Quando o centro enviar um '
-                  'documento para assinar, ele aparece nesta tela.',
-                ),
-              )
-            else ...[
-              if (featured != null) ...[
-                ContractHighlightCard(
-                  key: const Key('center-contracts-featured'),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ProfessorLinksKicker(
-                        'Para assinar',
-                        color: colors.readableTone(AppColors.brand),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        _docTitle(featured),
-                        style: ProfessorLinksStyle.display(
-                          18,
-                          color: colors.onSurface,
+        child: NexaReadableInset(
+            builder: (_, inset) => ListView(
+                  padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+                  children: [
+                    if (guard != null)
+                      guard
+                    else if (center!.contracts.isEmpty)
+                      const ProfessorLinksCard(
+                        key: Key('center-contracts-empty'),
+                        child: ProfessorMutedText(
+                          'Nenhum contrato por aqui. Quando o centro enviar um '
+                          'documento para assinar, ele aparece nesta tela.',
                         ),
-                      ),
-                      if (featured.planName.isNotEmpty ||
-                          featured.className.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          [
-                            featured.planName,
-                            featured.className,
-                          ].where((s) => s.isNotEmpty).join(' · '),
-                          style: AppTypography.bodyS.copyWith(
-                            fontSize: 12,
-                            color: ProfessorLinksStyle.mute(colors),
+                      )
+                    else ...[
+                      if (featured != null) ...[
+                        ContractHighlightCard(
+                          key: const Key('center-contracts-featured'),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              ProfessorLinksKicker(
+                                'Para assinar',
+                                color: colors.readableTone(AppColors.brand),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                _docTitle(featured),
+                                style: ProfessorLinksStyle.display(
+                                  18,
+                                  color: colors.onSurface,
+                                ),
+                              ),
+                              if (featured.planName.isNotEmpty ||
+                                  featured.className.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  [
+                                    featured.planName,
+                                    featured.className,
+                                  ].where((s) => s.isNotEmpty).join(' · '),
+                                  style: AppTypography.bodyS.copyWith(
+                                    fontSize: 12,
+                                    color: ProfessorLinksStyle.mute(colors),
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 10),
+                              Text(
+                                _openPitch(featured),
+                                style: AppTypography.bodyS.copyWith(
+                                  fontSize: 11.5,
+                                  height: 1.45,
+                                  color: ProfessorLinksStyle.dim(colors),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              ProfessorLinksPrimaryButton(
+                                key:
+                                    const Key('center-contracts-featured-sign'),
+                                label: 'Ler e assinar',
+                                height: 44,
+                                onPressed: () => openCenterContract(
+                                  context,
+                                  centerId,
+                                  featured.contractId,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
+                        const SizedBox(height: 10),
                       ],
-                      const SizedBox(height: 10),
-                      Text(
-                        _openPitch(featured),
-                        style: AppTypography.bodyS.copyWith(
-                          fontSize: 11.5,
-                          height: 1.45,
-                          color: ProfessorLinksStyle.dim(colors),
+                      if (otherOpen.isNotEmpty)
+                        ContractDocList(
+                          children: [
+                            for (final (i, c) in otherOpen.indexed)
+                              ContractDocRow(
+                                key:
+                                    Key('center-contracts-row-${c.contractId}'),
+                                first: i == 0,
+                                title: c.title,
+                                subtitle: contractStudentLine(
+                                  state: c.state(today),
+                                  optional: c.optional,
+                                  version: c.templateVersion,
+                                ),
+                                color: AppColors.brand,
+                                trailing: ContractStateTag(
+                                  c.state(today),
+                                  label: 'Pendente',
+                                ),
+                                onTap: () => openCenterContract(
+                                    context, centerId, c.contractId),
+                              ),
+                          ],
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      ProfessorLinksPrimaryButton(
-                        key: const Key('center-contracts-featured-sign'),
-                        label: 'Ler e assinar',
-                        height: 44,
-                        onPressed: () => openCenterContract(
-                          context,
-                          centerId,
-                          featured.contractId,
+                      if (done.isNotEmpty) ...[
+                        const TrainingSectionTitle('Assinados'),
+                        ContractDocList(
+                          children: [
+                            for (final (i, c) in done.indexed)
+                              Builder(
+                                builder: (context) {
+                                  final st = c.state(today);
+                                  return ContractDocRow(
+                                    key: Key(
+                                        'center-contracts-row-${c.contractId}'),
+                                    first: i == 0,
+                                    title: c.title,
+                                    subtitle: contractStudentLine(
+                                      state: st,
+                                      optional: c.optional,
+                                      version: c.templateVersion,
+                                      signedDay: _signedDay(c),
+                                      endDate: c.endDate,
+                                    ),
+                                    color: contractToneColor(
+                                      contractStateTone(st),
+                                      colors,
+                                    ),
+                                    onTap: () => openCenterContract(
+                                      context,
+                                      centerId,
+                                      c.contractId,
+                                    ),
+                                  );
+                                },
+                              ),
+                          ],
                         ),
-                      ),
+                      ],
                     ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-              ],
-              if (otherOpen.isNotEmpty)
-                ContractDocList(
-                  children: [
-                    for (final (i, c) in otherOpen.indexed)
-                      ContractDocRow(
-                        key: Key('center-contracts-row-${c.contractId}'),
-                        first: i == 0,
-                        title: c.title,
-                        subtitle: contractStudentLine(
-                          state: c.state(today),
-                          optional: c.optional,
-                          version: c.templateVersion,
-                        ),
-                        color: AppColors.brand,
-                        trailing: ContractStateTag(
-                          c.state(today),
-                          label: 'Pendente',
-                        ),
-                        onTap: () =>
-                            openCenterContract(context, centerId, c.contractId),
-                      ),
                   ],
-                ),
-              if (done.isNotEmpty) ...[
-                const TrainingSectionTitle('Assinados'),
-                ContractDocList(
-                  children: [
-                    for (final (i, c) in done.indexed)
-                      Builder(
-                        builder: (context) {
-                          final st = c.state(today);
-                          return ContractDocRow(
-                            key: Key('center-contracts-row-${c.contractId}'),
-                            first: i == 0,
-                            title: c.title,
-                            subtitle: contractStudentLine(
-                              state: st,
-                              optional: c.optional,
-                              version: c.templateVersion,
-                              signedDay: _signedDay(c),
-                              endDate: c.endDate,
-                            ),
-                            color: contractToneColor(
-                              contractStateTone(st),
-                              colors,
-                            ),
-                            onTap: () => openCenterContract(
-                              context,
-                              centerId,
-                              c.contractId,
-                            ),
-                          );
-                        },
-                      ),
-                  ],
-                ),
-              ],
-            ],
-          ],
-        ),
+                )),
       ),
     );
   }
@@ -505,49 +510,50 @@ class _AthleteTrainingCenterContractPageState
         });
         return false;
       },
-      child: ListView(
-        key: const Key('contract-read-scroll'),
-        controller: _scroll,
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
-        children: [
-          if (guard != null)
-            guard
-          else ...[
-            if (!open) ...[
-              _SealCard(center: center!, contract: c!, todayKey: today),
-              const SizedBox(height: 12),
-            ],
-            if (c!.essentials.isNotEmpty) ...[
-              ContractEssentialsCard(rows: c.essentials),
-              const SizedBox(height: 4),
-            ],
-            const TrainingSectionTitle('Texto completo'),
-            ContractPaper(
-              title: c.title,
-              meta: [
-                if (c.number.isNotEmpty) c.number,
-                'v${c.templateVersion}',
-              ].join(' · '),
-              body: c.body,
-              signatures: c.isSigned
-                  ? _signatures(center!, c)
-                  : const <(String, String)>[],
-            ),
-            if (open) ...[
-              const SizedBox(height: 10),
-              Text(
-                'Fim do documento',
-                key: const Key('contract-read-end'),
-                textAlign: TextAlign.center,
-                style: ProfessorLinksStyle.mono(
-                  9.5,
-                  color: ProfessorLinksStyle.dim(colors),
-                ),
-              ),
-            ],
-          ],
-        ],
-      ),
+      child: NexaReadableInset(
+          builder: (_, inset) => ListView(
+                key: const Key('contract-read-scroll'),
+                controller: _scroll,
+                padding: EdgeInsets.fromLTRB(20 + inset, 10, 20 + inset, 32),
+                children: [
+                  if (guard != null)
+                    guard
+                  else ...[
+                    if (!open) ...[
+                      _SealCard(center: center!, contract: c!, todayKey: today),
+                      const SizedBox(height: 12),
+                    ],
+                    if (c!.essentials.isNotEmpty) ...[
+                      ContractEssentialsCard(rows: c.essentials),
+                      const SizedBox(height: 4),
+                    ],
+                    const TrainingSectionTitle('Texto completo'),
+                    ContractPaper(
+                      title: c.title,
+                      meta: [
+                        if (c.number.isNotEmpty) c.number,
+                        'v${c.templateVersion}',
+                      ].join(' · '),
+                      body: c.body,
+                      signatures: c.isSigned
+                          ? _signatures(center!, c)
+                          : const <(String, String)>[],
+                    ),
+                    if (open) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        'Fim do documento',
+                        key: const Key('contract-read-end'),
+                        textAlign: TextAlign.center,
+                        style: ProfessorLinksStyle.mono(
+                          9.5,
+                          color: ProfessorLinksStyle.dim(colors),
+                        ),
+                      ),
+                    ],
+                  ],
+                ],
+              )),
     );
 
     return ProfessorLinksScaffold(
@@ -842,31 +848,33 @@ class _AthleteTrainingCenterContractSignPageState
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-              children: [
-                if (guard != null)
-                  guard
-                else if (!c!.isOpen)
-                  const ProfessorLinksNote(
-                    'Este documento não espera mais assinatura.',
-                    tone: ProfessorLinksNoteTone.yellow,
-                  )
-                else if (widget.readSeconds == null) ...[
-                  const ProfessorLinksNote(
-                    'Leia o documento até o fim antes de assinar.',
-                    tone: ProfessorLinksNoteTone.yellow,
-                  ),
-                  const SizedBox(height: 12),
-                  ProfessorLinksGhostButton(
-                    key: const Key('contract-sign-read-first'),
-                    label: 'Ler o documento',
-                    onPressed: _readFirst,
-                  ),
-                ] else
-                  ..._form(context, center!, c),
-              ],
-            ),
+            child: NexaReadableInset(
+                builder: (_, inset) => ListView(
+                      padding:
+                          EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 32),
+                      children: [
+                        if (guard != null)
+                          guard
+                        else if (!c!.isOpen)
+                          const ProfessorLinksNote(
+                            'Este documento não espera mais assinatura.',
+                            tone: ProfessorLinksNoteTone.yellow,
+                          )
+                        else if (widget.readSeconds == null) ...[
+                          const ProfessorLinksNote(
+                            'Leia o documento até o fim antes de assinar.',
+                            tone: ProfessorLinksNoteTone.yellow,
+                          ),
+                          const SizedBox(height: 12),
+                          ProfessorLinksGhostButton(
+                            key: const Key('contract-sign-read-first'),
+                            label: 'Ler o documento',
+                            onPressed: _readFirst,
+                          ),
+                        ] else
+                          ..._form(context, center!, c),
+                      ],
+                    )),
           ),
           if (ready)
             _Footer(
@@ -1159,84 +1167,90 @@ class AthleteTrainingCenterContractSignedPage extends ConsumerWidget {
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
-              children: [
-                if (guard != null)
-                  guard
-                else ...[
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Container(
-                      width: 64,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        color: tone.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: tone.withValues(alpha: 0.35)),
-                      ),
-                      child: Icon(
-                        Icons.check_rounded,
-                        size: 30,
-                        color: colors.readableTone(tone),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    declined
-                        ? 'Recusa registrada'
-                        : c!.isEnrollment
-                            ? 'Contrato assinado'
-                            : 'Documento assinado',
-                    key: const Key('contract-signed-title'),
-                    style: ProfessorLinksStyle.display(
-                      26,
-                      color: colors.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    declined
-                        ? 'O centro recebe a sua resposta. Se mudar de ideia, '
-                            'fale com a recepção.'
-                        : invoice != null
-                            ? 'Falta só o pagamento para confirmar sua vaga'
-                                '${c!.className.isEmpty ? '' : ' na ${c.className}'}.'
-                            : 'O documento assinado fica aqui no app, em '
-                                'Contratos.',
-                    style: AppTypography.bodyS.copyWith(
-                      fontSize: 13,
-                      height: 1.5,
-                      color: ProfessorLinksStyle.mute(colors),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  ProfessorRowsBlock(
-                    children: [
-                      ProfessorInfoRow(
-                        label: 'Documento',
-                        value: number.isEmpty ? c!.title : number,
-                      ),
-                      ProfessorInfoRow(
-                        label: declined ? 'Respondido em' : 'Assinado em',
-                        value: at.isEmpty ? 'Agora' : at,
-                      ),
-                      if (c!.optional)
-                        ProfessorInfoRow(
-                          label: c.title,
-                          value: declined ? 'Não autorizado' : 'Autorizado',
-                        ),
-                      const ProfessorInfoRow(
-                        label: 'Cópia',
-                        value: 'Disponível aqui no app',
-                        last: true,
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
+            child: NexaReadableInset(
+                builder: (_, inset) => ListView(
+                      padding:
+                          EdgeInsets.fromLTRB(20 + inset, 24, 20 + inset, 32),
+                      children: [
+                        if (guard != null)
+                          guard
+                        else ...[
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Container(
+                              width: 64,
+                              height: 64,
+                              decoration: BoxDecoration(
+                                color: tone.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                    color: tone.withValues(alpha: 0.35)),
+                              ),
+                              child: Icon(
+                                Icons.check_rounded,
+                                size: 30,
+                                color: colors.readableTone(tone),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            declined
+                                ? 'Recusa registrada'
+                                : c!.isEnrollment
+                                    ? 'Contrato assinado'
+                                    : 'Documento assinado',
+                            key: const Key('contract-signed-title'),
+                            style: ProfessorLinksStyle.display(
+                              26,
+                              color: colors.onSurface,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            declined
+                                ? 'O centro recebe a sua resposta. Se mudar de ideia, '
+                                    'fale com a recepção.'
+                                : invoice != null
+                                    ? 'Falta só o pagamento para confirmar sua vaga'
+                                        '${c!.className.isEmpty ? '' : ' na ${c.className}'}.'
+                                    : 'O documento assinado fica aqui no app, em '
+                                        'Contratos.',
+                            style: AppTypography.bodyS.copyWith(
+                              fontSize: 13,
+                              height: 1.5,
+                              color: ProfessorLinksStyle.mute(colors),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          ProfessorRowsBlock(
+                            children: [
+                              ProfessorInfoRow(
+                                label: 'Documento',
+                                value: number.isEmpty ? c!.title : number,
+                              ),
+                              ProfessorInfoRow(
+                                label:
+                                    declined ? 'Respondido em' : 'Assinado em',
+                                value: at.isEmpty ? 'Agora' : at,
+                              ),
+                              if (c!.optional)
+                                ProfessorInfoRow(
+                                  label: c.title,
+                                  value: declined
+                                      ? 'Não autorizado'
+                                      : 'Autorizado',
+                                ),
+                              const ProfessorInfoRow(
+                                label: 'Cópia',
+                                value: 'Disponível aqui no app',
+                                last: true,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    )),
           ),
           _Footer(
             child: invoice != null

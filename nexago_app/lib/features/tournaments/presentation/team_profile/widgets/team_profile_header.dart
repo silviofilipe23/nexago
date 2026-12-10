@@ -51,10 +51,14 @@ class TeamProfileHeader extends StatelessWidget {
     final subtitleParts = <String>[sport];
     // if (together.isNotEmpty) subtitleParts.add('juntos há $together');
 
-    final coverHeight = MediaQuery.sizeOf(context).width / coverAspectRatio;
-    final stackHeight = coverHeight - avatarOverlap + avatarSize;
-
-    return Column(
+    // Largura real do cabeçalho (no tablet a página vem numa coluna de
+    // leitura), não a da tela: a capa 4:3 na tela toda passaria de 800 de
+    // altura no iPad.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final coverHeight = constraints.maxWidth / coverAspectRatio;
+        final stackHeight = coverHeight - avatarOverlap + avatarSize;
+        return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
@@ -145,6 +149,8 @@ class TeamProfileHeader extends StatelessWidget {
           ),
         ),
       ],
+    );
+      },
     );
   }
 }

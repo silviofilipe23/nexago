@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -145,19 +146,21 @@ class _ProfessorLessonLivePageState
       return ProfessorLinksScaffold(
         title: 'Modo aula',
         onBack: () => popOrGo(context, AppRoutes.professorLessonPlans),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-          children: [
-            if (!async.hasValue && !async.hasError)
-              const ProfessorWalletLoading()
-            else
-              const ProfessorLinksCard(
-                key: Key('lesson-live-missing'),
-                child: ProfessorMutedText(
-                  'Plano sem blocos. Monte o roteiro antes de iniciar a aula.',
+        body: NexaReadableInset(
+          builder: (context, inset) => ListView(
+            padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+            children: [
+              if (!async.hasValue && !async.hasError)
+                const ProfessorWalletLoading()
+              else
+                const ProfessorLinksCard(
+                  key: Key('lesson-live-missing'),
+                  child: ProfessorMutedText(
+                    'Plano sem blocos. Monte o roteiro antes de iniciar a aula.',
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       );
     }
@@ -189,148 +192,150 @@ class _ProfessorLessonLivePageState
         body: Column(
           children: [
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                children: [
-                  LessonPlanTimeBar(
-                    segments: lessonPlanSegmentsOf(plan.blocks),
-                    durationMin: plan.totalMinutes,
-                    height: 6,
-                    activeIndex: index,
-                  ),
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(18, 22, 18, 20),
-                    decoration: BoxDecoration(
-                      color: Color.alphaBlend(
-                        c.withValues(alpha: 0.08),
-                        colors.surfaceCard,
-                      ),
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: c.withValues(alpha: 0.3)),
+              child: NexaReadableInset(
+                builder: (context, inset) => ListView(
+                  padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+                  children: [
+                    LessonPlanTimeBar(
+                      segments: lessonPlanSegmentsOf(plan.blocks),
+                      durationMin: plan.totalMinutes,
+                      height: 6,
+                      activeIndex: index,
                     ),
-                    child: Column(
-                      children: [
-                        LessonPlanCategoryTag(block.category, small: false),
-                        const SizedBox(height: 10),
-                        Text(
-                          block.name,
-                          key: const Key('lesson-live-name'),
-                          textAlign: TextAlign.center,
-                          style: ProfessorLinksStyle.display(
-                            19,
-                            color: colors.onSurface,
-                          ),
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(18, 22, 18, 20),
+                      decoration: BoxDecoration(
+                        color: Color.alphaBlend(
+                          c.withValues(alpha: 0.08),
+                          colors.surfaceCard,
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          lessonLiveClockLabel(remaining),
-                          key: const Key('lesson-live-clock'),
-                          style: AppTypography.mono(
-                            fontSize: 62,
-                            fontWeight: FontWeight.w700,
-                            color: over
-                                ? colors.readableTone(AppColors.pending)
-                                : _running
-                                    ? colors.onSurface
-                                    : ProfessorLinksStyle.dim(colors),
-                          ).copyWith(letterSpacing: -2, height: 1),
-                        ),
-                        const SizedBox(height: 12),
-                        ProfessorMeter(
-                          percent: percent,
-                          color: over ? AppColors.pending : c,
-                        ),
-                        if (block.detail.isNotEmpty) ...[
-                          const SizedBox(height: 8),
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(color: c.withValues(alpha: 0.3)),
+                      ),
+                      child: Column(
+                        children: [
+                          LessonPlanCategoryTag(block.category, small: false),
+                          const SizedBox(height: 10),
                           Text(
-                            block.detail,
+                            block.name,
+                            key: const Key('lesson-live-name'),
                             textAlign: TextAlign.center,
-                            style: AppTypography.bodyS.copyWith(
-                              fontSize: 12,
-                              color: ProfessorLinksStyle.dim(colors),
+                            style: ProfessorLinksStyle.display(
+                              19,
+                              color: colors.onSurface,
                             ),
                           ),
+                          const SizedBox(height: 8),
+                          Text(
+                            lessonLiveClockLabel(remaining),
+                            key: const Key('lesson-live-clock'),
+                            style: AppTypography.mono(
+                              fontSize: 62,
+                              fontWeight: FontWeight.w700,
+                              color: over
+                                  ? colors.readableTone(AppColors.pending)
+                                  : _running
+                                      ? colors.onSurface
+                                      : ProfessorLinksStyle.dim(colors),
+                            ).copyWith(letterSpacing: -2, height: 1),
+                          ),
+                          const SizedBox(height: 12),
+                          ProfessorMeter(
+                            percent: percent,
+                            color: over ? AppColors.pending : c,
+                          ),
+                          if (block.detail.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              block.detail,
+                              textAlign: TextAlign.center,
+                              style: AppTypography.bodyS.copyWith(
+                                fontSize: 12,
+                                color: ProfessorLinksStyle.dim(colors),
+                              ),
+                            ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
-                  ),
-                  if (block.hasNote) ...[
-                    const SizedBox(height: 12),
-                    LessonPlanNoteBox(
-                      key: const Key('lesson-live-note'),
-                      text: block.note,
-                      public: block.notePublic,
-                    ),
-                  ],
-                  if (plan.focus.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    const ProfessorLinksKicker('Foco individual'),
-                    const SizedBox(height: 8),
-                    for (final f in plan.focus)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Text.rich(
-                          TextSpan(
-                            children: [
-                              TextSpan(
-                                text: f.name.split(' ').first,
+                    if (block.hasNote) ...[
+                      const SizedBox(height: 12),
+                      LessonPlanNoteBox(
+                        key: const Key('lesson-live-note'),
+                        text: block.note,
+                        public: block.notePublic,
+                      ),
+                    ],
+                    if (plan.focus.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      const ProfessorLinksKicker('Foco individual'),
+                      const SizedBox(height: 8),
+                      for (final f in plan.focus)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: f.name.split(' ').first,
+                                  style: ProfessorLinksStyle.display(
+                                    12.5,
+                                    weight: FontWeight.w600,
+                                    color: colors.onSurface,
+                                  ),
+                                ),
+                                TextSpan(text: ' · ${f.text}'),
+                              ],
+                            ),
+                            style: AppTypography.bodyS.copyWith(
+                              fontSize: 12.5,
+                              height: 1.4,
+                              color: ProfessorLinksStyle.mute(colors),
+                            ),
+                          ),
+                        ),
+                    ],
+                    if (next != null) ...[
+                      const SizedBox(height: 12),
+                      ProfessorLinksCard(
+                        key: const Key('lesson-live-next-block'),
+                        padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
+                        child: Row(
+                          children: [
+                            Text(
+                              'A SEGUIR',
+                              style: ProfessorLinksStyle.mono(
+                                9.5,
+                                color: ProfessorLinksStyle.dim(colors),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                next.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: ProfessorLinksStyle.display(
                                   12.5,
                                   weight: FontWeight.w600,
                                   color: colors.onSurface,
                                 ),
                               ),
-                              TextSpan(text: ' · ${f.text}'),
-                            ],
-                          ),
-                          style: AppTypography.bodyS.copyWith(
-                            fontSize: 12.5,
-                            height: 1.4,
-                            color: ProfessorLinksStyle.mute(colors),
-                          ),
-                        ),
-                      ),
-                  ],
-                  if (next != null) ...[
-                    const SizedBox(height: 12),
-                    ProfessorLinksCard(
-                      key: const Key('lesson-live-next-block'),
-                      padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
-                      child: Row(
-                        children: [
-                          Text(
-                            'A SEGUIR',
-                            style: ProfessorLinksStyle.mono(
-                              9.5,
-                              color: ProfessorLinksStyle.dim(colors),
                             ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              next.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: ProfessorLinksStyle.display(
-                                12.5,
-                                weight: FontWeight.w600,
+                            Text(
+                              '${next.minutes}′',
+                              style: ProfessorLinksStyle.mono(
+                                11,
                                 color: colors.onSurface,
                               ),
                             ),
-                          ),
-                          Text(
-                            '${next.minutes}′',
-                            style: ProfessorLinksStyle.mono(
-                              11,
-                              color: colors.onSurface,
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
             SafeArea(

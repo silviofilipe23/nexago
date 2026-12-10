@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nexago_app/core/layout/nexa_app_bar.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 import '../../../core/formatting/app_currency_format.dart';
 import '../../../core/router/navigation_helpers.dart';
@@ -51,39 +52,37 @@ class CashbackPage extends ConsumerWidget {
       body: NexaAsyncView<CashbackWallet>(
         value: walletAsync,
         onRetry: () => ref.invalidate(cashbackWalletProvider),
-        data: (wallet) => ListView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.screenH,
-            AppSpacing.sm,
-            AppSpacing.screenH,
-            AppSpacing.xxxl,
-          ),
-          children: [
-            _BalanceHero(wallet: wallet),
-            const SizedBox(height: AppSpacing.xl),
-            _HowItWorksCard(config: config),
-            const SizedBox(height: AppSpacing.sectionGap),
-            Text(
-              CashbackCopy.ledgerTitle,
-              style: AppTypography.titleM.copyWith(color: colors.onSurface),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            ledgerAsync.when(
-              data: (entries) => entries.isEmpty
-                  ? _EmptyLedger(text: CashbackCopy.emptyLedger(config))
-                  : _LedgerList(months: groupLedgerByMonth(entries)),
-              loading: () => const Padding(
-                padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
-                child: Center(child: CircularProgressIndicator()),
+        data: (wallet) => NexaReadableInset(
+          builder: (_, inset) => ListView(
+            padding: EdgeInsets.fromLTRB(AppSpacing.screenH + inset,
+                AppSpacing.sm, AppSpacing.screenH + inset, AppSpacing.xxxl),
+            children: [
+              _BalanceHero(wallet: wallet),
+              const SizedBox(height: AppSpacing.xl),
+              _HowItWorksCard(config: config),
+              const SizedBox(height: AppSpacing.sectionGap),
+              Text(
+                CashbackCopy.ledgerTitle,
+                style: AppTypography.titleM.copyWith(color: colors.onSurface),
               ),
-              error: (_, _) => Text(
-                CashbackCopy.ledgerError,
-                style: AppTypography.bodyS.copyWith(
-                  color: colors.onSurfaceMuted,
+              const SizedBox(height: AppSpacing.xs),
+              ledgerAsync.when(
+                data: (entries) => entries.isEmpty
+                    ? _EmptyLedger(text: CashbackCopy.emptyLedger(config))
+                    : _LedgerList(months: groupLedgerByMonth(entries)),
+                loading: () => const Padding(
+                  padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+                error: (_, _) => Text(
+                  CashbackCopy.ledgerError,
+                  style: AppTypography.bodyS.copyWith(
+                    color: colors.onSurfaceMuted,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

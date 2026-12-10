@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -99,114 +100,117 @@ class _CenterCoachStudentContractsPageState
                 ? groups.history.first
                 : null);
 
-    final list = ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-      children: [
-        if (!allowed)
-          const ProfessorLinksCard(
-            key: Key('center-contracts-no-access'),
-            child: ProfessorMutedText(
-              'Os contratos ficam com quem matricula alunos neste centro.',
-            ),
-          )
-        else if (async.isLoading && async.valueOrNull == null)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 40),
-            child: Center(
-              child: CircularProgressIndicator(color: AppColors.brand),
-            ),
-          )
-        else if (async.hasError && async.valueOrNull == null)
-          ProfessorRetryCard(
-            message: 'Não foi possível carregar os contratos.',
-            onRetry: () => ref.invalidate(centerStudentContractsProvider(_key)),
-          )
-        else if (groups.isEmpty)
-          const ProfessorLinksCard(
-            key: Key('center-contracts-empty'),
-            child: ProfessorMutedText(
-              'Nenhum contrato enviado para este aluno. O envio é feito no '
-              'portal do centro.',
-            ),
-          )
-        else ...[
-          if (pending != null) ...[
-            ContractHighlightCard(
-              key: const Key('center-contracts-pending'),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+    final list = NexaReadableInset(
+      builder: (context, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 32),
+        children: [
+          if (!allowed)
+            const ProfessorLinksCard(
+              key: Key('center-contracts-no-access'),
+              child: ProfessorMutedText(
+                'Os contratos ficam com quem matricula alunos neste centro.',
+              ),
+            )
+          else if (async.isLoading && async.valueOrNull == null)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 40),
+              child: Center(
+                child: CircularProgressIndicator(color: AppColors.brand),
+              ),
+            )
+          else if (async.hasError && async.valueOrNull == null)
+            ProfessorRetryCard(
+              message: 'Não foi possível carregar os contratos.',
+              onRetry: () =>
+                  ref.invalidate(centerStudentContractsProvider(_key)),
+            )
+          else if (groups.isEmpty)
+            const ProfessorLinksCard(
+              key: Key('center-contracts-empty'),
+              child: ProfessorMutedText(
+                'Nenhum contrato enviado para este aluno. O envio é feito no '
+                'portal do centro.',
+              ),
+            )
+          else ...[
+            if (pending != null) ...[
+              ContractHighlightCard(
+                key: const Key('center-contracts-pending'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ProfessorLinksKicker(
+                            'Contrato pendente',
+                            color: colors.readableTone(AppColors.brand),
+                          ),
+                        ),
+                        Text(
+                          centerContractPendingBadge(
+                            centerContractPendingDays(pending, now) ?? 0,
+                          ),
+                          key: const Key('center-contracts-pending-days'),
+                          style: ProfessorLinksStyle.mono(
+                            10,
+                            color: colors.readableTone(AppColors.brand),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      pending.displayName,
+                      style: ProfessorLinksStyle.display(
+                        18,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      centerContractPendingText(pending, now),
+                      key: const Key('center-contracts-pending-text'),
+                      style: AppTypography.bodyS.copyWith(
+                        fontSize: 12,
+                        height: 1.45,
+                        color: ProfessorLinksStyle.mute(colors),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 4),
+            ],
+            if (groups.current.isNotEmpty) ...[
+              _Section('Documentos'),
+              ContractDocList(
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ProfessorLinksKicker(
-                          'Contrato pendente',
-                          color: colors.readableTone(AppColors.brand),
-                        ),
-                      ),
-                      Text(
-                        centerContractPendingBadge(
-                          centerContractPendingDays(pending, now) ?? 0,
-                        ),
-                        key: const Key('center-contracts-pending-days'),
-                        style: ProfessorLinksStyle.mono(
-                          10,
-                          color: colors.readableTone(AppColors.brand),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    pending.displayName,
-                    style: ProfessorLinksStyle.display(
-                      18,
-                      color: colors.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    centerContractPendingText(pending, now),
-                    key: const Key('center-contracts-pending-text'),
-                    style: AppTypography.bodyS.copyWith(
-                      fontSize: 12,
-                      height: 1.45,
-                      color: ProfessorLinksStyle.mute(colors),
-                    ),
-                  ),
+                  for (final (i, c) in groups.current.indexed)
+                    _row(context, c, now, today, centerName, first: i == 0),
                 ],
               ),
-            ),
-            const SizedBox(height: 4),
-          ],
-          if (groups.current.isNotEmpty) ...[
-            _Section('Documentos'),
-            ContractDocList(
-              children: [
-                for (final (i, c) in groups.current.indexed)
-                  _row(context, c, now, today, centerName, first: i == 0),
-              ],
-            ),
-          ],
-          if (groups.history.isNotEmpty) ...[
-            _Section('Histórico'),
-            ContractDocList(
-              children: [
-                for (final (i, c) in groups.history.indexed)
-                  _row(
-                    context,
-                    c,
-                    now,
-                    today,
-                    centerName,
-                    first: i == 0,
-                    history: true,
-                  ),
-              ],
-            ),
+            ],
+            if (groups.history.isNotEmpty) ...[
+              _Section('Histórico'),
+              ContractDocList(
+                children: [
+                  for (final (i, c) in groups.history.indexed)
+                    _row(
+                      context,
+                      c,
+                      now,
+                      today,
+                      centerName,
+                      first: i == 0,
+                      history: true,
+                    ),
+                ],
+              ),
+            ],
           ],
         ],
-      ],
+      ),
     );
 
     final phone = student == null ? '' : centerContactPhone(student);
@@ -367,72 +371,74 @@ class CenterContractDocumentPage extends ConsumerWidget {
         c.studentName,
       ].join(' · ').toUpperCase(),
       onBack: () => Navigator.of(context).maybePop(),
-      body: ListView(
-        key: const Key('center-contract-document'),
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          Row(
-            children: [
-              ContractStateTag(st),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  contractTermLabel(c.startDate, c.endDate),
-                  style: ProfessorLinksStyle.mono(
-                    10,
-                    color: ProfessorLinksStyle.dim(colors),
+      body: NexaReadableInset(
+        builder: (context, inset) => ListView(
+          key: const Key('center-contract-document'),
+          padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+          children: [
+            Row(
+              children: [
+                ContractStateTag(st),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    contractTermLabel(c.startDate, c.endDate),
+                    style: ProfessorLinksStyle.mono(
+                      10,
+                      color: ProfessorLinksStyle.dim(colors),
+                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (c.essentials.isNotEmpty) ...[
-            ContractEssentialsCard(rows: c.essentials),
-            const SizedBox(height: 4),
-          ],
-          const _Section('Texto completo'),
-          ContractPaper(
-            title: c.title,
-            meta: [
-              if (c.number.isNotEmpty) c.number,
-              'v${c.templateVersion}',
-            ].join(' · '),
-            body: c.body,
-            signatures: signed
-                ? [
-                    (
-                      c.signerName,
-                      '${c.asGuardian ? 'Responsável legal' : 'Aluno'} · '
-                          '${wall(c.signedAt)}',
-                    ),
-                    (
-                      c.centerSignatureName.isEmpty
-                          ? centerName
-                          : c.centerSignatureName,
-                      'Assinatura do centro · '
-                          '${wall(c.centerSignatureAt ?? c.signedAt)}',
-                    ),
-                  ]
-                : const [],
-          ),
-          if (c.events.isNotEmpty) ...[
-            const _Section('Linha do tempo'),
-            ProfessorLinkTimeline(
-              entries: [
-                for (final e in c.events.reversed)
-                  ProfessorLinkTimelineEntry(
-                    title: e.title.isEmpty ? e.type : e.title,
-                    meta: [
-                      if (e.at != null) centerContractWhen(e.at!, now),
-                      if (e.byName.isNotEmpty) e.byName,
-                      if (e.detail.isNotEmpty) e.detail,
-                    ].join(' · '),
-                  ),
               ],
             ),
+            const SizedBox(height: 12),
+            if (c.essentials.isNotEmpty) ...[
+              ContractEssentialsCard(rows: c.essentials),
+              const SizedBox(height: 4),
+            ],
+            const _Section('Texto completo'),
+            ContractPaper(
+              title: c.title,
+              meta: [
+                if (c.number.isNotEmpty) c.number,
+                'v${c.templateVersion}',
+              ].join(' · '),
+              body: c.body,
+              signatures: signed
+                  ? [
+                      (
+                        c.signerName,
+                        '${c.asGuardian ? 'Responsável legal' : 'Aluno'} · '
+                            '${wall(c.signedAt)}',
+                      ),
+                      (
+                        c.centerSignatureName.isEmpty
+                            ? centerName
+                            : c.centerSignatureName,
+                        'Assinatura do centro · '
+                            '${wall(c.centerSignatureAt ?? c.signedAt)}',
+                      ),
+                    ]
+                  : const [],
+            ),
+            if (c.events.isNotEmpty) ...[
+              const _Section('Linha do tempo'),
+              ProfessorLinkTimeline(
+                entries: [
+                  for (final e in c.events.reversed)
+                    ProfessorLinkTimelineEntry(
+                      title: e.title.isEmpty ? e.type : e.title,
+                      meta: [
+                        if (e.at != null) centerContractWhen(e.at!, now),
+                        if (e.byName.isNotEmpty) e.byName,
+                        if (e.detail.isNotEmpty) e.detail,
+                      ].join(' · '),
+                    ),
+                ],
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

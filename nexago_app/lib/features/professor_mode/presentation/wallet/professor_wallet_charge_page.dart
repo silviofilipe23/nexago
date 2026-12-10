@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/formatting/app_currency_format.dart';
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -150,125 +151,128 @@ class _ProfessorWalletChargePageState
           : Column(
               children: [
                 Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                    children: [
-                      if (!approved) ...[
-                        ProfessorAccountBanner(account: account),
-                        const SizedBox(height: 14),
-                      ] else if (!studentActive) ...[
-                        const ProfessorLinksNote(
-                          'Só dá para cobrar depois que o aluno aceitar o '
-                          'convite para a sua carteira.',
-                          key: Key('professor-charge-student-not-active'),
-                          tone: ProfessorLinksNoteTone.yellow,
-                        ),
-                        const SizedBox(height: 14),
-                      ],
-                      const ProfessorLinksKicker('Plano'),
-                      const SizedBox(height: 8),
-                      for (final p in plans) ...[
-                        ArenaClassChoiceCard(
-                          key: Key('professor-charge-plan-${p.id}'),
-                          title: p.name,
-                          subtitle: professorPlanSubtitle(p),
-                          selected: choice == p.id,
-                          trailing: Text(
-                            formatBRL(p.priceReais),
-                            style: ProfessorLinksStyle.display(
-                              14,
-                              color: choice == p.id
-                                  ? colors.onSurface
-                                  : ProfessorLinksStyle.dim(colors),
-                            ),
+                  child: NexaReadableInset(
+                    builder: (context, inset) => ListView(
+                      padding:
+                          EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+                      children: [
+                        if (!approved) ...[
+                          ProfessorAccountBanner(account: account),
+                          const SizedBox(height: 14),
+                        ] else if (!studentActive) ...[
+                          const ProfessorLinksNote(
+                            'Só dá para cobrar depois que o aluno aceitar o '
+                            'convite para a sua carteira.',
+                            key: Key('professor-charge-student-not-active'),
+                            tone: ProfessorLinksNoteTone.yellow,
                           ),
-                          onTap: () => setState(() => _choice = p.id),
-                        ),
+                          const SizedBox(height: 14),
+                        ],
+                        const ProfessorLinksKicker('Plano'),
                         const SizedBox(height: 8),
-                      ],
-                      ArenaClassChoiceCard(
-                        key: const Key('professor-charge-custom'),
-                        title: 'Valor personalizado',
-                        selected: choice == _custom,
-                        onTap: () => setState(() => _choice = _custom),
-                      ),
-                      if (choice == _custom) ...[
-                        const SizedBox(height: 14),
-                        ProfessorWalletField(
-                          key: const Key('professor-charge-amount'),
-                          label: 'Valor (R\$)',
-                          hint: 'Ex.: 150',
-                          controller: _amount,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          onChanged: (_) => setState(() {}),
-                        ),
-                        const SizedBox(height: 14),
-                        ProfessorWalletField(
-                          key: const Key('professor-charge-description'),
-                          label: 'Descrição',
-                          hint: 'Ex.: Aula particular sábado',
-                          controller: _description,
-                          maxLength: 200,
-                          textCapitalization: TextCapitalization.sentences,
-                        ),
-                      ],
-                      const SizedBox(height: 18),
-                      ProfessorRowsBlock(
-                        children: [
-                          InkWell(
-                            key: const Key('professor-charge-due'),
-                            onTap: () => _pickDate(todayKey, dueDate),
-                            child: ProfessorInfoRow(
-                              label: 'Vencimento',
-                              value: professorShortDate(dueDate),
-                              sub: 'toque para trocar',
+                        for (final p in plans) ...[
+                          ArenaClassChoiceCard(
+                            key: Key('professor-charge-plan-${p.id}'),
+                            title: p.name,
+                            subtitle: professorPlanSubtitle(p),
+                            selected: choice == p.id,
+                            trailing: Text(
+                              formatBRL(p.priceReais),
+                              style: ProfessorLinksStyle.display(
+                                14,
+                                color: choice == p.id
+                                    ? colors.onSurface
+                                    : ProfessorLinksStyle.dim(colors),
+                              ),
                             ),
+                            onTap: () => setState(() => _choice = p.id),
                           ),
-                          ProfessorInfoRow(
-                            label: 'Valor',
-                            value: amount == null ? '—' : formatBRL(amount),
+                          const SizedBox(height: 8),
+                        ],
+                        ArenaClassChoiceCard(
+                          key: const Key('professor-charge-custom'),
+                          title: 'Valor personalizado',
+                          selected: choice == _custom,
+                          onTap: () => setState(() => _choice = _custom),
+                        ),
+                        if (choice == _custom) ...[
+                          const SizedBox(height: 14),
+                          ProfessorWalletField(
+                            key: const Key('professor-charge-amount'),
+                            label: 'Valor (R\$)',
+                            hint: 'Ex.: 150',
+                            controller: _amount,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            onChanged: (_) => setState(() {}),
                           ),
-                          ProfessorInfoRow(
-                            key: const Key('professor-charge-you-receive'),
-                            label: 'Você recebe',
-                            value: amount == null
-                                ? '—'
-                                : '≈ ${formatBRL(professorShareOf(amount))}',
-                            valueColor: AppColors.win,
-                            sub:
-                                '${100 - kProfessorChargeFeePercent}% do valor '
-                                'menos a tarifa do Asaas',
-                          ),
-                          const ProfessorInfoRow(
-                            label: 'Multa por atraso',
-                            value: '2% + 1% a.m.',
-                          ),
-                          const ProfessorInfoRow(
-                            label: 'Pagamento',
-                            value: 'PIX ou cartão pelo link',
-                            last: true,
+                          const SizedBox(height: 14),
+                          ProfessorWalletField(
+                            key: const Key('professor-charge-description'),
+                            label: 'Descrição',
+                            hint: 'Ex.: Aula particular sábado',
+                            controller: _description,
+                            maxLength: 200,
+                            textCapitalization: TextCapitalization.sentences,
                           ),
                         ],
-                      ),
-                      const SizedBox(height: 12),
-                      ProfessorLinksCard(
-                        padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
-                        child: ProfessorWalletToggleRow(
-                          key: const Key('professor-charge-repeat'),
-                          title: 'Repetir todo mês',
-                          subtitle: canRepeat
-                              ? 'Geramos a do mês 5 dias antes do vencimento, '
-                                  'até você parar'
-                              : 'Só para plano mensal ou valor personalizado',
-                          value: repeat,
-                          onChanged: canRepeat
-                              ? (v) => setState(() => _repeat = v)
-                              : null,
+                        const SizedBox(height: 18),
+                        ProfessorRowsBlock(
+                          children: [
+                            InkWell(
+                              key: const Key('professor-charge-due'),
+                              onTap: () => _pickDate(todayKey, dueDate),
+                              child: ProfessorInfoRow(
+                                label: 'Vencimento',
+                                value: professorShortDate(dueDate),
+                                sub: 'toque para trocar',
+                              ),
+                            ),
+                            ProfessorInfoRow(
+                              label: 'Valor',
+                              value: amount == null ? '—' : formatBRL(amount),
+                            ),
+                            ProfessorInfoRow(
+                              key: const Key('professor-charge-you-receive'),
+                              label: 'Você recebe',
+                              value: amount == null
+                                  ? '—'
+                                  : '≈ ${formatBRL(professorShareOf(amount))}',
+                              valueColor: AppColors.win,
+                              sub:
+                                  '${100 - kProfessorChargeFeePercent}% do valor '
+                                  'menos a tarifa do Asaas',
+                            ),
+                            const ProfessorInfoRow(
+                              label: 'Multa por atraso',
+                              value: '2% + 1% a.m.',
+                            ),
+                            const ProfessorInfoRow(
+                              label: 'Pagamento',
+                              value: 'PIX ou cartão pelo link',
+                              last: true,
+                            ),
+                          ],
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 12),
+                        ProfessorLinksCard(
+                          padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
+                          child: ProfessorWalletToggleRow(
+                            key: const Key('professor-charge-repeat'),
+                            title: 'Repetir todo mês',
+                            subtitle: canRepeat
+                                ? 'Geramos a do mês 5 dias antes do vencimento, '
+                                    'até você parar'
+                                : 'Só para plano mensal ou valor personalizado',
+                            value: repeat,
+                            onChanged: canRepeat
+                                ? (v) => setState(() => _repeat = v)
+                                : null,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 SafeArea(

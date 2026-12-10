@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -17,6 +18,7 @@ import '../../sand_rank/widgets/sand_rank_avatar_frame.dart';
 import '../../sand_rank/widgets/sand_rank_emblem.dart';
 import '../../widgets/athlete_profile_avatar.dart';
 import 'profile_photo_viewer.dart';
+import '../../../../../core/layout/nexa_breakpoints.dart';
 
 /// Hero do perfil público: capa, avatar, identidade e info.
 class PublicProfileHeader extends StatelessWidget {
@@ -80,8 +82,7 @@ class PublicProfileHeader extends StatelessWidget {
               onTap: hasCoverPhoto
                   ? () => openProfilePhotoViewer(context, photoUrls: [coverUrl])
                   : null,
-              child: AspectRatio(
-                aspectRatio: ProfileImageCropTargetX.coverAspectRatio,
+              child: _CoverBox(
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -626,4 +627,30 @@ class _CoverLinesPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Caixa da capa: 4:3 da largura da tela, mas a altura para de crescer na
+/// largura de leitura. No tablet a capa 4:3 de borda a borda passaria de
+/// 800 pt de altura e empurraria o perfil inteiro para fora da tela; a foto
+/// continua ocupando a largura toda (`BoxFit.cover`), só mais recortada.
+class _CoverBox extends StatelessWidget {
+  const _CoverBox({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = math.min(
+          constraints.maxWidth,
+          NexaBreakpoints.readableContentWidth,
+        );
+        return SizedBox(
+          height: width / ProfileImageCropTargetX.coverAspectRatio,
+          child: child,
+        );
+      },
+    );
+  }
 }

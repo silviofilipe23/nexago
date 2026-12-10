@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -147,174 +148,186 @@ class _TournamentCategoryViewPageState
 
     return Scaffold(
       backgroundColor: colors.canvas,
-      body: NexaAsyncView<TournamentDetail?>(
-        value: tournamentAsync,
-        onRetry: () =>
-            ref.invalidate(tournamentDetailProvider(widget.tournamentId)),
-        skeleton: const Center(
-          child: CircularProgressIndicator(color: AppColors.brand),
-        ),
-        emptyWhen: (t) =>
-            t == null || !t.categoryOffers.any((o) => o.id == _categoryId),
-        empty: AppEmptyView(
-          icon: Icons.grid_view_rounded,
-          title: 'Categoria não encontrada',
-          subtitle: 'A categoria pode ter sido removida do torneio.',
-          actionLabel: 'Voltar',
-          onAction: () => context.pop(),
-        ),
-        data: (value) {
-          final tournament = value!;
-          final offer =
-              tournament.categoryOffers.firstWhere((o) => o.id == _categoryId);
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: NexaAsyncView<TournamentDetail?>(
+            value: tournamentAsync,
+            onRetry: () =>
+                ref.invalidate(tournamentDetailProvider(widget.tournamentId)),
+            skeleton: const Center(
+              child: CircularProgressIndicator(color: AppColors.brand),
+            ),
+            emptyWhen: (t) =>
+                t == null || !t.categoryOffers.any((o) => o.id == _categoryId),
+            empty: AppEmptyView(
+              icon: Icons.grid_view_rounded,
+              title: 'Categoria não encontrada',
+              subtitle: 'A categoria pode ter sido removida do torneio.',
+              actionLabel: 'Voltar',
+              onAction: () => context.pop(),
+            ),
+            data: (value) {
+              final tournament = value!;
+              final offer = tournament.categoryOffers
+                  .firstWhere((o) => o.id == _categoryId);
 
-          final matches = ref
-                  .watch(tournamentMatchCardsProvider(tournament.id))
-                  .valueOrNull ??
-              const [];
-          final categoryCards =
-              matches.where((c) => c.match.categoryId == _categoryId).toList();
-          final allMatches = [for (final c in matches) c.match];
-          final cardsById = {for (final c in matches) c.match.id: c};
-          final teamIdsByCategory = ref
-                  .watch(
-                    tournamentUserTeamIdsByCategoryProvider(tournament.id),
-                  )
-                  .valueOrNull ??
-              const <String, String>{};
-          final athleteTeamIds = athleteTeamIdsForHighlight(teamIdsByCategory);
-          final registrations = ref
-                  .watch(
-                    tournamentUserRegistrationsByCategoryProvider(
-                      tournament.id,
-                    ),
-                  )
-                  .valueOrNull ??
-              const <String, UserCategoryRegistration>{};
-          final isRegistered =
-              athleteTeamIds.isNotEmpty || registrations.isNotEmpty;
-          final bracketMatches =
-              bracketMatchesForCategory(allMatches, _categoryId);
-          final categoryMatchList = [for (final c in categoryCards) c.match];
-          final hasGroups = categoryCards.any((c) => c.match.isGroupMatch);
-          final groupsComplete = categoryGroupStageComplete(categoryMatchList);
-          final views = visibleCategoryViews(
-            hasMatches: categoryCards.isNotEmpty,
-            hasGroups: hasGroups,
-            groupsComplete: groupsComplete,
-            hasBracket: bracketMatches.isNotEmpty,
-          );
-          final preferBracket =
-              hasGroups && (groupsComplete || bracketMatches.isNotEmpty);
-          final selected = _selected != null && views.contains(_selected)
-              ? _selected!
-              : defaultCategoryView(views, preferBracket: preferBracket);
-
-          final metaParts = [
-            offer.formatLabel,
-            if (offer.level.trim().isNotEmpty) offer.level,
-            '${offer.maxTeams > 0 ? offer.maxTeams : offer.spotsTotal} '
-                '${offer.unitLabel}',
-          ];
-
-          return Column(
-            children: [
-              SizedBox(height: topInset + AppSpacing.xs),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-                child: Row(
-                  children: [
-                    NexaIconSquareButton(
-                      icon: Icons.arrow_back_rounded,
-                      onTap: () => context.pop(),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            offer.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.titleM
-                                .copyWith(color: colors.onSurface),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            metaParts.join(' · ').toUpperCase(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.monoMeta
-                                .copyWith(color: colors.onSurfaceMuted),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.screenH,
-                  AppSpacing.md,
-                  AppSpacing.screenH,
-                  AppSpacing.md,
-                ),
-                child: NexaSegmentedControl<TournamentCategoryView>(
-                  segments: [
-                    for (final view in views)
-                      NexaSegment(value: view, label: view.label),
-                  ],
-                  selected: selected,
-                  onChanged: (view) => setState(() => _selected = view),
-                ),
-              ),
-              Expanded(
-                child: switch (selected) {
-                  TournamentCategoryView.partidas => _buildMatchesView(
-                      categoryCards: categoryCards,
-                      allMatches: allMatches,
-                      athleteTeamIds: athleteTeamIds,
-                      isRegistered: isRegistered,
-                    ),
-                  TournamentCategoryView.grupos => TournamentDetailGroupsTab(
-                      tournament: tournament,
-                      categoryId: _categoryId,
-                      filter: _filter,
-                      showCategoryChips: false,
-                      onCategorySelected: (id) =>
-                          setState(() => _categoryId = id),
-                      onFilterChanged: (f) => setState(() => _filter = f),
-                    ),
-                  // Chave = bracket navegável: canvas com chips de fase e
-                  // arrasto livre (a lista com filtros vive em Partidas).
-                  TournamentCategoryView.chave => bracketMatches.isEmpty
-                      ? Padding(
-                          padding: const EdgeInsets.all(AppSpacing.xxl),
-                          child: Text(
-                            'A chave aparece aqui assim que o organizador '
-                            'sortear o mata-mata.',
-                            textAlign: TextAlign.center,
-                            style: AppTypography.bodyM
-                                .copyWith(color: colors.onSurfaceMuted),
-                          ),
-                        )
-                      : DoubleEliminationBracketCanvas(
-                          layout: buildDoubleEliminationBracketLayout(
-                            bracketMatches,
-                          ),
-                          cardsById: cardsById,
-                          athleteTeamIds: athleteTeamIds,
-                          onMatchTap: _openMatchDetail,
+              final matches = ref
+                      .watch(tournamentMatchCardsProvider(tournament.id))
+                      .valueOrNull ??
+                  const [];
+              final categoryCards = matches
+                  .where((c) => c.match.categoryId == _categoryId)
+                  .toList();
+              final allMatches = [for (final c in matches) c.match];
+              final cardsById = {for (final c in matches) c.match.id: c};
+              final teamIdsByCategory = ref
+                      .watch(
+                        tournamentUserTeamIdsByCategoryProvider(tournament.id),
+                      )
+                      .valueOrNull ??
+                  const <String, String>{};
+              final athleteTeamIds =
+                  athleteTeamIdsForHighlight(teamIdsByCategory);
+              final registrations = ref
+                      .watch(
+                        tournamentUserRegistrationsByCategoryProvider(
+                          tournament.id,
                         ),
-                },
-              ),
-            ],
-          );
-        },
+                      )
+                      .valueOrNull ??
+                  const <String, UserCategoryRegistration>{};
+              final isRegistered =
+                  athleteTeamIds.isNotEmpty || registrations.isNotEmpty;
+              final bracketMatches =
+                  bracketMatchesForCategory(allMatches, _categoryId);
+              final categoryMatchList = [
+                for (final c in categoryCards) c.match
+              ];
+              final hasGroups = categoryCards.any((c) => c.match.isGroupMatch);
+              final groupsComplete =
+                  categoryGroupStageComplete(categoryMatchList);
+              final views = visibleCategoryViews(
+                hasMatches: categoryCards.isNotEmpty,
+                hasGroups: hasGroups,
+                groupsComplete: groupsComplete,
+                hasBracket: bracketMatches.isNotEmpty,
+              );
+              final preferBracket =
+                  hasGroups && (groupsComplete || bracketMatches.isNotEmpty);
+              final selected = _selected != null && views.contains(_selected)
+                  ? _selected!
+                  : defaultCategoryView(views, preferBracket: preferBracket);
+
+              final metaParts = [
+                offer.formatLabel,
+                if (offer.level.trim().isNotEmpty) offer.level,
+                '${offer.maxTeams > 0 ? offer.maxTeams : offer.spotsTotal} '
+                    '${offer.unitLabel}',
+              ];
+
+              return Column(
+                children: [
+                  SizedBox(height: topInset + AppSpacing.xs),
+                  Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+                    child: Row(
+                      children: [
+                        NexaIconSquareButton(
+                          icon: Icons.arrow_back_rounded,
+                          onTap: () => context.pop(),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                offer.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.titleM
+                                    .copyWith(color: colors.onSurface),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                metaParts.join(' · ').toUpperCase(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTypography.monoMeta
+                                    .copyWith(color: colors.onSurfaceMuted),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.screenH,
+                      AppSpacing.md,
+                      AppSpacing.screenH,
+                      AppSpacing.md,
+                    ),
+                    child: NexaSegmentedControl<TournamentCategoryView>(
+                      segments: [
+                        for (final view in views)
+                          NexaSegment(value: view, label: view.label),
+                      ],
+                      selected: selected,
+                      onChanged: (view) => setState(() => _selected = view),
+                    ),
+                  ),
+                  Expanded(
+                    child: switch (selected) {
+                      TournamentCategoryView.partidas => _buildMatchesView(
+                          categoryCards: categoryCards,
+                          allMatches: allMatches,
+                          athleteTeamIds: athleteTeamIds,
+                          isRegistered: isRegistered,
+                        ),
+                      TournamentCategoryView.grupos =>
+                        TournamentDetailGroupsTab(
+                          tournament: tournament,
+                          categoryId: _categoryId,
+                          filter: _filter,
+                          showCategoryChips: false,
+                          onCategorySelected: (id) =>
+                              setState(() => _categoryId = id),
+                          onFilterChanged: (f) => setState(() => _filter = f),
+                        ),
+                      // Chave = bracket navegável: canvas com chips de fase e
+                      // arrasto livre (a lista com filtros vive em Partidas).
+                      TournamentCategoryView.chave => bracketMatches.isEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.all(AppSpacing.xxl),
+                              child: Text(
+                                'A chave aparece aqui assim que o organizador '
+                                'sortear o mata-mata.',
+                                textAlign: TextAlign.center,
+                                style: AppTypography.bodyM
+                                    .copyWith(color: colors.onSurfaceMuted),
+                              ),
+                            )
+                          : DoubleEliminationBracketCanvas(
+                              layout: buildDoubleEliminationBracketLayout(
+                                bracketMatches,
+                              ),
+                              cardsById: cardsById,
+                              athleteTeamIds: athleteTeamIds,
+                              onMatchTap: _openMatchDetail,
+                            ),
+                    },
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
       ),
     );
   }

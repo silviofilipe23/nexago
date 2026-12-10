@@ -10,6 +10,7 @@ import '../../domain/match_ops/match_ops_providers.dart';
 import '../../domain/tournament_ops/tournament_ops_providers.dart';
 import 'organizer_match_navigation.dart';
 import 'widgets/organizer_match_card.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 /// G1 — Central de partidas.
 class OrganizerMatchCenterPage extends ConsumerStatefulWidget {
@@ -124,70 +125,75 @@ class _OrganizerMatchCenterPageState
               ],
               const SizedBox(height: 8),
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  children: [
-                    if (state.sections.live.isNotEmpty) ...[
-                      _SectionHeader(
-                        title: 'ACONTECENDO AGORA',
-                        trailing: '${state.sections.live.length} ao vivo',
-                        trailingDotColor: context.themeColors.live,
-                      ),
-                      for (final row in state.sections.live)
-                        OrganizerMatchCard(
-                          row: row,
-                          variant: OrganizerMatchCardVariant.center,
-                          onTap: () => context.push(
-                            organizerMatchTablePath(
-                              widget.tournamentId,
-                              row.match,
-                            ),
-                          ),
-                        ),
-                    ],
-                    if (state.sections.upcoming.isNotEmpty) ...[
-                      _SectionHeader(title: 'A SEGUIR · PRÓXIMAS A ENTRAR'),
-                      for (final row in state.sections.upcoming)
-                        OrganizerMatchCard(
-                          row: row,
-                          variant: OrganizerMatchCardVariant.center,
-                          onTap: () => context.push(
-                            organizerMatchCheckInPath(
-                              widget.tournamentId,
-                              row.match.id,
-                            ),
-                          ),
-                        ),
-                    ],
-                    if (state.sections.finished.isNotEmpty) ...[
-                      _SectionHeader(title: 'ENCERRADAS'),
-                      for (final row in state.sections.finished)
-                        OrganizerMatchCard(
-                          row: row,
-                          variant: OrganizerMatchCardVariant.center,
-                          onTap: () => context.push(
-                            organizerMatchSummaryPath(
-                              widget.tournamentId,
-                              row.match.id,
-                            ),
-                          ),
-                        ),
-                    ],
-                    if (state.rows.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.all(32),
-                        child: Center(
-                          child: Text('Nenhuma partida encontrada.'),
-                        ),
-                      ),
-                  ],
-                ),
+                child: NexaReadableInset(
+                    builder: (context, inset) => ListView(
+                          padding: EdgeInsets.only(
+                              left: inset, right: inset, bottom: 16),
+                          children: [
+                            if (state.sections.live.isNotEmpty) ...[
+                              _SectionHeader(
+                                title: 'ACONTECENDO AGORA',
+                                trailing:
+                                    '${state.sections.live.length} ao vivo',
+                                trailingDotColor: context.themeColors.live,
+                              ),
+                              for (final row in state.sections.live)
+                                OrganizerMatchCard(
+                                  row: row,
+                                  variant: OrganizerMatchCardVariant.center,
+                                  onTap: () => context.push(
+                                    organizerMatchTablePath(
+                                      widget.tournamentId,
+                                      row.match,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                            if (state.sections.upcoming.isNotEmpty) ...[
+                              _SectionHeader(
+                                  title: 'A SEGUIR · PRÓXIMAS A ENTRAR'),
+                              for (final row in state.sections.upcoming)
+                                OrganizerMatchCard(
+                                  row: row,
+                                  variant: OrganizerMatchCardVariant.center,
+                                  onTap: () => context.push(
+                                    organizerMatchCheckInPath(
+                                      widget.tournamentId,
+                                      row.match.id,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                            if (state.sections.finished.isNotEmpty) ...[
+                              _SectionHeader(title: 'ENCERRADAS'),
+                              for (final row in state.sections.finished)
+                                OrganizerMatchCard(
+                                  row: row,
+                                  variant: OrganizerMatchCardVariant.center,
+                                  onTap: () => context.push(
+                                    organizerMatchSummaryPath(
+                                      widget.tournamentId,
+                                      row.match.id,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                            if (state.rows.isEmpty)
+                              const Padding(
+                                padding: EdgeInsets.all(32),
+                                child: Center(
+                                  child: Text('Nenhuma partida encontrada.'),
+                                ),
+                              ),
+                          ],
+                        )),
               ),
             ],
           ),
         ),
       ),
-      bottomNavigationBar: SafeArea(
+      bottomNavigationBar: NexaContentWidth(
+          child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           child: Row(
@@ -243,7 +249,7 @@ class _OrganizerMatchCenterPageState
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 }

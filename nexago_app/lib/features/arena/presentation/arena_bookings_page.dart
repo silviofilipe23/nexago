@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:nexago_app/core/errors/friendly_error_message.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:nexago_app/core/layout/nexa_page_header.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../../core/ui/nexa_skeleton.dart';
@@ -76,46 +77,59 @@ class _BookingsScrollBody extends ConsumerWidget {
 
     return NexaPageHeader(
       topGap: 8,
-      padding: const EdgeInsets.symmetric(
-        horizontal: ArenaDashboardTokens.horizontalPadding,
-      ),
       // Sem animação de entrada: o título já estava no esqueleto da aba e
       // deslizar aqui faria ele piscar e descer quando a arena carrega.
-      header: const ArenaBookingsHeader(),
+      // Na mesma coluna da lista: no tablet o título e "Nova reserva" não
+      // vão para as bordas da tela.
+      header: const NexaContentWidth(
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: ArenaDashboardTokens.horizontalPadding,
+          ),
+          child: ArenaBookingsHeader(),
+        ),
+      ),
       child: CustomScrollView(
         controller:
             ref.watch(arenaShellScrollRegistryProvider).controllerFor(3),
         key: const PageStorageKey<String>('arena-bookings-scroll'),
         physics: ArenaDashboardTokens.shellScrollPhysics,
         slivers: [
-          SliverPadding(
-            padding: _listPadding(0, top: 14),
-            sliver: SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (searching) ...[
-                    const ArenaBookingsSearchField(),
-                    const SizedBox(height: 12),
-                  ],
-                  if (results == null) ...[
-                    const ArenaBookingsShortcuts(),
-                    const SizedBox(height: 12),
-                    const ArenaBookingsDayStrip(),
-                    const SizedBox(height: 12),
-                  ],
-                ],
-              ),
+          SliverNexaContentWidth(
+            sliver: SliverMainAxisGroup(
+              slivers: [
+                SliverPadding(
+                  padding: _listPadding(0, top: 14),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (searching) ...[
+                          const ArenaBookingsSearchField(),
+                          const SizedBox(height: 12),
+                        ],
+                        if (results == null) ...[
+                          const ArenaBookingsShortcuts(),
+                          const SizedBox(height: 12),
+                          const ArenaBookingsDayStrip(),
+                          const SizedBox(height: 12),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                if (results != null)
+                  ..._SearchResults.sliversFor(
+                    ref: ref,
+                    async: results,
+                    bottomPadding: bottomPadding,
+                  )
+                else
+                  ..._DayTimeline.sliversFor(
+                      ref: ref, bottomPadding: bottomPadding),
+              ],
             ),
           ),
-          if (results != null)
-            ..._SearchResults.sliversFor(
-              ref: ref,
-              async: results,
-              bottomPadding: bottomPadding,
-            )
-          else
-            ..._DayTimeline.sliversFor(ref: ref, bottomPadding: bottomPadding),
         ],
       ),
     );

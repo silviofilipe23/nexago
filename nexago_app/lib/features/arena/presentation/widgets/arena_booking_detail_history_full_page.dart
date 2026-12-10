@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../domain/arena_booking_labels.dart';
 import '../../domain/arena_manager_booking.dart';
@@ -47,14 +48,17 @@ class ArenaBookingDetailHistoryFullPage extends ConsumerWidget {
               ),
             );
           }
-          return ListView.separated(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-            itemCount: bookings.length,
-            separatorBuilder: (_, __) => Divider(
-              height: 18,
-              color: context.themeColors.onSurfaceMuted.withValues(alpha: 0.15),
+          return NexaReadableInset(
+            builder: (_, inset) => ListView.separated(
+              padding: EdgeInsets.fromLTRB(20 + inset, 14, 20 + inset, 24),
+              itemCount: bookings.length,
+              separatorBuilder: (_, __) => Divider(
+                height: 18,
+                color:
+                    context.themeColors.onSurfaceMuted.withValues(alpha: 0.15),
+              ),
+              itemBuilder: (_, i) => _HistoryBookingRow(booking: bookings[i]),
             ),
-            itemBuilder: (_, i) => _HistoryBookingRow(booking: bookings[i]),
           );
         },
         loading: () => Center(

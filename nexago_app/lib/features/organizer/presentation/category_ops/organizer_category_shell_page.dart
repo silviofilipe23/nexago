@@ -15,6 +15,7 @@ import '../../domain/tournament_staff/my_tournament_staff_providers.dart';
 import 'organizer_tournament_navigation.dart';
 import 'widgets/organizer_category_explore_section.dart';
 import 'widgets/organizer_category_shell_header.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 class OrganizerCategoryShellPage extends ConsumerWidget {
   const OrganizerCategoryShellPage({
@@ -112,6 +113,7 @@ class OrganizerCategoryShellPage extends ConsumerWidget {
     return Scaffold(
       backgroundColor: context.themeColors.canvas,
       body: SafeArea(
+        // No tablet o conteúdo fica numa coluna de leitura.
         child: CustomScrollView(
           slivers: [
             if (category != null && summary != null)
@@ -163,7 +165,7 @@ class OrganizerCategoryShellPage extends ConsumerWidget {
               ),
             ],
             const SliverToBoxAdapter(child: SizedBox(height: 24)),
-          ],
+          ].map((sliver) => SliverNexaContentWidth(sliver: sliver)).toList(),
         ),
       ),
     );

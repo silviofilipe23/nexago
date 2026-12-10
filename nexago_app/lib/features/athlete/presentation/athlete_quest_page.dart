@@ -15,6 +15,7 @@ import 'widgets/athlete_quest/athlete_quest_level_card.dart';
 import 'widgets/athlete_quest/athlete_quest_rank_card.dart';
 import 'daily_mission_navigation.dart';
 import 'widgets/athlete_quest/athlete_quest_streak_hero.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Gamificação amplificada (protótipo 03 — Quest).
 class AthleteQuestPage extends ConsumerWidget {
@@ -42,35 +43,38 @@ class AthleteQuestPage extends ConsumerWidget {
             );
           }
 
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-            children: [
-              AthleteQuestStreakHero(
-                summary: summary,
-                weekDays: questUi.weekDays,
-                onReserveTap: () {
-                  ref.read(athleteShellTabIndexProvider.notifier).state =
-                      athleteShellReservarTabIndex;
-                  context.pop();
-                },
-              ),
-              SizedBox(height: 16),
-              if (sandRankEnabled)
-                AthleteQuestRankCard(summary: summary)
-              else
-                AthleteQuestLevelCard(summary: summary),
-              SizedBox(height: 24),
-              AthleteQuestDailyMissionsSection(
-                missions: questUi.missions,
-                onMissionTap: (mission) =>
-                    navigateForDailyMission(context, ref, mission),
-              ),
-              SizedBox(height: 24),
-              // AthleteQuestBigQuestCard(quest: questUi.bigQuest),
-              // SizedBox(height: 24),
-              // AthleteQuestLeagueSection(entries: questUi.leagueEntries),
-            ],
-          );
+          return NexaReadableInset(
+              builder: (_, inset) => ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 28)
+                        .add(EdgeInsets.symmetric(horizontal: inset)),
+                    children: [
+                      AthleteQuestStreakHero(
+                        summary: summary,
+                        weekDays: questUi.weekDays,
+                        onReserveTap: () {
+                          ref
+                              .read(athleteShellTabIndexProvider.notifier)
+                              .state = athleteShellReservarTabIndex;
+                          context.pop();
+                        },
+                      ),
+                      SizedBox(height: 16),
+                      if (sandRankEnabled)
+                        AthleteQuestRankCard(summary: summary)
+                      else
+                        AthleteQuestLevelCard(summary: summary),
+                      SizedBox(height: 24),
+                      AthleteQuestDailyMissionsSection(
+                        missions: questUi.missions,
+                        onMissionTap: (mission) =>
+                            navigateForDailyMission(context, ref, mission),
+                      ),
+                      SizedBox(height: 24),
+                      // AthleteQuestBigQuestCard(quest: questUi.bigQuest),
+                      // SizedBox(height: 24),
+                      // AthleteQuestLeagueSection(entries: questUi.leagueEntries),
+                    ],
+                  ));
         },
       ),
     );

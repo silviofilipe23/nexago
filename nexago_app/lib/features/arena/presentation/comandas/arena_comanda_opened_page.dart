@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:nexago_app/core/router/routes.dart';
 import 'package:nexago_app/core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -80,123 +81,133 @@ class _ArenaComandaOpenedPageState extends State<ArenaComandaOpenedPage>
                 ),
               ),
               Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(24, 32, 24, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _SuccessHeroIcon(controller: _pulseController),
-                      const SizedBox(height: 24),
-                      Text(
-                        'Comanda $number aberta.',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: context.themeColors.onSurface,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      RichText(
-                        textAlign: TextAlign.center,
-                        text: TextSpan(
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            color: context.themeColors.onSurfaceMuted,
-                            fontWeight: FontWeight.w500,
-                            height: 1.45,
+                child: NexaReadableInset(
+                  builder: (_, inset) => SingleChildScrollView(
+                    padding:
+                        EdgeInsets.fromLTRB(24 + inset, 32, 24 + inset, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _SuccessHeroIcon(controller: _pulseController),
+                        const SizedBox(height: 24),
+                        Text(
+                          'Comanda $number aberta.',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: context.themeColors.onSurface,
+                            letterSpacing: -0.3,
                           ),
-                          children: [
-                            TextSpan(text: '$location · individual com '),
-                            TextSpan(
-                              text: comanda.customerName,
-                              style: TextStyle(
-                                color: context.themeColors.onSurface,
-                                fontWeight: FontWeight.w800,
+                        ),
+                        const SizedBox(height: 12),
+                        RichText(
+                          textAlign: TextAlign.center,
+                          text: TextSpan(
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              color: context.themeColors.onSurfaceMuted,
+                              fontWeight: FontWeight.w500,
+                              height: 1.45,
+                            ),
+                            children: [
+                              TextSpan(text: '$location · individual com '),
+                              TextSpan(
+                                text: comanda.customerName,
+                                style: TextStyle(
+                                  color: context.themeColors.onSurface,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
-                            ),
-                            TextSpan(
-                              text: comanda.rentalCents > 0
-                                  ? '. A locação já entrou.'
-                                  : '.',
-                            ),
-                          ],
+                              TextSpan(
+                                text: comanda.rentalCents > 0
+                                    ? '. A locação já entrou.'
+                                    : '.',
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 32),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 4,
-                        ),
-                        decoration: ArenaDashboardTokens.cardDecoration(context),
-                        child: Column(
-                          children: [
-                            if (comanda.rentalCents > 0) ...[
+                        const SizedBox(height: 32),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 4,
+                          ),
+                          decoration:
+                              ArenaDashboardTokens.cardDecoration(context),
+                          child: Column(
+                            children: [
+                              if (comanda.rentalCents > 0) ...[
+                                _SummaryRow(
+                                  label:
+                                      'Locação ${comanda.locationLabel ?? ''}'
+                                          .trim(),
+                                  value:
+                                      formatComandaReais(comanda.rentalCents),
+                                ),
+                                _SummaryDivider(),
+                              ],
                               _SummaryRow(
-                                label: 'Locação ${comanda.locationLabel ?? ''}'
-                                    .trim(),
-                                value: formatComandaReais(comanda.rentalCents),
+                                label: 'Itens lançados',
+                                value: '${comanda.itemsCount}',
                               ),
                               _SummaryDivider(),
+                              _SummaryRow(
+                                label: 'Total atual',
+                                value: formatComandaReais(comanda.totalCents),
+                                valueColor: AppColors.brand,
+                              ),
                             ],
-                            _SummaryRow(
-                              label: 'Itens lançados',
-                              value: '${comanda.itemsCount}',
-                            ),
-                            _SummaryDivider(),
-                            _SummaryRow(
-                              label: 'Total atual',
-                              value: formatComandaReais(comanda.totalCents),
-                              valueColor: AppColors.brand,
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: FilledButton(
-                    onPressed: _launchFirstItem,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.brand,
-                      foregroundColor: AppColors.black,
+              NexaContentWidth(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: FilledButton(
+                      onPressed: _launchFirstItem,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.brand,
+                        foregroundColor: AppColors.black,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: const Text(
+                        '+ Lançar primeiro item',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              NexaContentWidth(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                  child: OutlinedButton(
+                    onPressed: _viewComanda,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: context.themeColors.onSurface,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      side: BorderSide(
+                        color: context.themeColors.onSurfaceMuted.withValues(
+                          alpha: 0.3,
+                        ),
+                      ),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    child: const Text(
-                      '+ Lançar primeiro item',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
-                      ),
-                    ),
+                    child: const Text('Ver comanda'),
                   ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                child: OutlinedButton(
-                  onPressed: _viewComanda,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: context.themeColors.onSurface,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    side: BorderSide(
-                      color: context.themeColors.onSurfaceMuted.withValues(
-                        alpha: 0.3,
-                      ),
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: const Text('Ver comanda'),
                 ),
               ),
             ],

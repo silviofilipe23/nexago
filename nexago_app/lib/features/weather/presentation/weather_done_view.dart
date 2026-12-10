@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/layout/nexa_app_bar.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme_colors.dart';
 import '../../../core/theme/app_typography.dart';
@@ -41,57 +42,62 @@ class WeatherDoneView extends StatelessWidget {
     return Scaffold(
       backgroundColor: colors.canvas,
       appBar: const NexaAppBar(automaticallyImplyLeading: false),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-        children: [
-          const SizedBox(height: 18),
-          Center(
-            child: Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: AppColors.win.withValues(alpha: 0.14),
-                shape: BoxShape.circle,
+      body: NexaReadableInset(
+        builder: (_, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+          children: [
+            const SizedBox(height: 18),
+            Center(
+              child: Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: AppColors.win.withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(Icons.check_rounded, size: 32, color: colors.win),
               ),
-              child: Icon(Icons.check_rounded, size: 32, color: colors.win),
             ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            _isReschedule ? 'Remarcação confirmada' : 'Crédito guardado',
-            textAlign: TextAlign.center,
-            style: AppTypography.soraRegular(
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.4,
-              color: colors.onSurface,
+            const SizedBox(height: 12),
+            Text(
+              _isReschedule ? 'Remarcação confirmada' : 'Crédito guardado',
+              textAlign: TextAlign.center,
+              style: AppTypography.soraRegular(
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.4,
+                color: colors.onSurface,
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            _isReschedule
-                ? 'Sua reserva das ${WeatherCopy.time(originalStart)} foi trocada sem custo.'
-                : 'Sua reserva das ${WeatherCopy.time(originalStart)} foi cancelada sem '
-                    'custo. A equipe foi avisada.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: colors.onSurfaceMuted,
-              height: 1.5,
+            const SizedBox(height: 8),
+            Text(
+              _isReschedule
+                  ? 'Sua reserva das ${WeatherCopy.time(originalStart)} foi trocada sem custo.'
+                  : 'Sua reserva das ${WeatherCopy.time(originalStart)} foi cancelada sem '
+                      'custo. A equipe foi avisada.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: colors.onSurfaceMuted,
+                height: 1.5,
+              ),
             ),
-          ),
-          const SizedBox(height: 20),
-          if (_isReschedule) _rescheduleCard(context) else _creditCard(context),
-          const SizedBox(height: 14),
-          Text(
-            _isReschedule
-                ? 'O novo horário já está em Minhas reservas.'
-                : 'Aplicado automaticamente na sua próxima reserva nesta arena. '
-                    'Fica em Ajustes › Créditos na arena.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-                fontSize: 12, height: 1.5, color: colors.onSurfaceMuted),
-          ),
-        ],
+            const SizedBox(height: 20),
+            if (_isReschedule)
+              _rescheduleCard(context)
+            else
+              _creditCard(context),
+            const SizedBox(height: 14),
+            Text(
+              _isReschedule
+                  ? 'O novo horário já está em Minhas reservas.'
+                  : 'Aplicado automaticamente na sua próxima reserva nesta arena. '
+                      'Fica em Ajustes › Créditos na arena.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: 12, height: 1.5, color: colors.onSurfaceMuted),
+            ),
+          ],
+        ),
       ),
       bottomNavigationBar: WeatherBottomBar(
         ctaKey: const ValueKey('weather-done-primary'),

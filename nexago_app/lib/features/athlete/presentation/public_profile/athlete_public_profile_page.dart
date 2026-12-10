@@ -30,6 +30,7 @@ import 'widgets/public_profile_stats_row.dart';
 import 'widgets/public_profile_tabs.dart';
 import 'widgets/public_profile_tournaments_tab.dart';
 import '../../../../core/errors/friendly_error_message.dart';
+import '../../../../core/layout/nexa_content_width.dart';
 
 class AthletePublicProfilePage extends ConsumerStatefulWidget {
   const AthletePublicProfilePage({
@@ -234,79 +235,83 @@ class _AthletePublicProfilePageState
                     sandRankFrameId: sandRankInfo?.cosmetics.frameId,
                   ),
                 ),
-                if (widget.professorView)
-                  const SliverToBoxAdapter(
-                    child: PublicProfileProfessorBanner(),
-                  )
-                else
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 16),
-                      child: PublicProfileActionRow(
-                        isFollowing: isFollowing,
-                        isSelf: isSelf,
-                        followLoading: _followLoading,
-                        onFollow: _toggleFollow,
-                        onInvite: () {
-                          if (isSelf) {
-                            context.pushNamed(AppRouteNames.athleteProfileEdit);
-                            return;
-                          }
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Convite para dupla em breve.'),
-                            ),
-                          );
-                        },
-                        onShare: () {
-                          final nome = athleteDisplayName(profile);
-                          final url = athletePublicProfileUrl(profile);
-                          // Segue por `nexaShareText`, e não por `nexaShareUri`,
-                          // porque é ele quem acrescenta a hashtag da campanha.
-                          nexaShareText(
-                            context,
-                            'Confira o perfil de $nome no NexaGO. $url',
-                          );
-                        },
+                for (final sliver in [
+                  if (widget.professorView)
+                    const SliverToBoxAdapter(
+                      child: PublicProfileProfessorBanner(),
+                    )
+                  else
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 16),
+                        child: PublicProfileActionRow(
+                          isFollowing: isFollowing,
+                          isSelf: isSelf,
+                          followLoading: _followLoading,
+                          onFollow: _toggleFollow,
+                          onInvite: () {
+                            if (isSelf) {
+                              context
+                                  .pushNamed(AppRouteNames.athleteProfileEdit);
+                              return;
+                            }
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Convite para dupla em breve.'),
+                              ),
+                            );
+                          },
+                          onShare: () {
+                            final nome = athleteDisplayName(profile);
+                            final url = athletePublicProfileUrl(profile);
+                            // Segue por `nexaShareText`, e não por `nexaShareUri`,
+                            // porque é ele quem acrescenta a hashtag da campanha.
+                            nexaShareText(
+                              context,
+                              'Confira o perfil de $nome no NexaGO. $url',
+                            );
+                          },
+                        ),
                       ),
                     ),
+                  SliverToBoxAdapter(
+                    child: PublicProfileStatsRow(
+                      followers: followers,
+                      following: following,
+                      mutualPartners: partners,
+                    ),
                   ),
-                SliverToBoxAdapter(
-                  child: PublicProfileStatsRow(
-                    followers: followers,
-                    following: following,
-                    mutualPartners: partners,
+                  SliverToBoxAdapter(
+                    child: PublicProfileSportsSection(sports: sports),
                   ),
-                ),
-                SliverToBoxAdapter(
-                  child: PublicProfileSportsSection(sports: sports),
-                ),
-                SliverToBoxAdapter(
-                  child: PublicProfileHighlightsSection(
-                    photoUrls: profile.highlightPhotoUrls,
+                  SliverToBoxAdapter(
+                    child: PublicProfileHighlightsSection(
+                      photoUrls: profile.highlightPhotoUrls,
+                    ),
                   ),
-                ),
-                SliverToBoxAdapter(
-                  child: PublicProfileAboutSection(bio: profile.bio ?? ''),
-                ),
-                SliverToBoxAdapter(
-                  child: PublicProfileTabBar(
-                    selected: _tab,
-                    showPeladas: showPeladas,
-                    showTournaments: widget.professorView,
-                    onChanged: (tab) => setState(() => _tab = tab),
+                  SliverToBoxAdapter(
+                    child: PublicProfileAboutSection(bio: profile.bio ?? ''),
                   ),
-                ),
-                SliverToBoxAdapter(
-                  child: _buildTabContent(
-                    partners: partners,
-                    ranking: ranking,
-                    isSelf: isSelf,
-                    peladas: showPeladas ? peladas : null,
-                    partnersHidden: !visibility.showPartners,
+                  SliverToBoxAdapter(
+                    child: PublicProfileTabBar(
+                      selected: _tab,
+                      showPeladas: showPeladas,
+                      showTournaments: widget.professorView,
+                      onChanged: (tab) => setState(() => _tab = tab),
+                    ),
                   ),
-                ),
-                const SliverToBoxAdapter(child: SizedBox(height: 32)),
+                  SliverToBoxAdapter(
+                    child: _buildTabContent(
+                      partners: partners,
+                      ranking: ranking,
+                      isSelf: isSelf,
+                      peladas: showPeladas ? peladas : null,
+                      partnersHidden: !visibility.showPartners,
+                    ),
+                  ),
+                  const SliverToBoxAdapter(child: SizedBox(height: 32)),
+                ])
+                  SliverNexaContentWidth(sliver: sliver),
               ],
             ),
           );

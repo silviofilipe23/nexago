@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nexago_app/features/athlete_training/application/athlete_training_providers.dart'
@@ -345,9 +346,11 @@ Future<GoRouter> pumpMessagesApp(
   String uid = professorStudentsTestUid,
   List<RouteBase> extraRoutes = const [],
   List<TrainingCenterLink> centers = const [],
+  Size size = const Size(390, 1600),
 }) =>
     pumpProfessorStudentsApp(
       tester,
+      size: size,
       repo: FakeProfessorStudentsRepository([professorStudentsSnapshot()]),
       walletRepo: wallet,
       availabilityRepo: availability,

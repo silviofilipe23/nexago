@@ -69,6 +69,7 @@ import 'widgets/athlete_home/athlete_home_registration_tracker.dart';
 import 'widgets/athlete_home/athlete_home_shortcuts_grid.dart';
 import '../../arenas/presentation/arena_booking_navigation.dart';
 import '../../year_recap/presentation/widgets/year_recap_home_card.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../birthday_gift/presentation/widgets/birthday_gift_home_card.dart';
 
 /// Aba Início do atleta — convites de dupla recebidos aparecem primeiro,
@@ -190,7 +191,7 @@ class AthleteHomePage extends ConsumerWidget {
                     },
                   ),
                 ),
-                SliverPadding(
+                SliverNexaContentWidth(sliver: SliverPadding(
                   padding: EdgeInsets.only(bottom: bottomClearance),
                   sliver: SliverList.list(
                     children: [
@@ -503,7 +504,7 @@ class AthleteHomePage extends ConsumerWidget {
                       // ),
                     ],
                   ),
-                ),
+                )),
               ],
             );
           },

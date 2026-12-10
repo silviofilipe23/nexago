@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/formatting/app_currency_format.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -70,119 +71,122 @@ class _CenterCoachFinancePageState
       subtitle:
           '${centerMonthLabel(today).toUpperCase()} · MENSALIDADES DOS ALUNOS',
       onBack: () => popOrGo(context, AppRoutes.centerCoachAgenda),
-      body: ListView(
-        padding: centerListPadding(context),
-        children: [
-          if (!allowed)
-            const ProfessorLinksCard(
-              key: Key('center-finance-denied'),
-              child: ProfessorMutedText(
-                'O financeiro do centro fica com quem tem essa permissão.',
-              ),
-            )
-          else if (async.isLoading && async.valueOrNull == null)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
-              child: Center(
-                child: CircularProgressIndicator(color: AppColors.brand),
-              ),
-            )
-          else ...[
-            Row(
-              children: [
-                Expanded(
-                  child: _Stat(
-                    key: const Key('center-finance-received'),
-                    value: formatBRLFromCents(totals.receivedCents),
-                    label: 'recebido no mês',
-                    color: AppColors.win,
-                  ),
+      body: NexaReadableInset(
+        builder: (context, inset) => ListView(
+          padding: centerListPadding(context, inset: inset),
+          children: [
+            if (!allowed)
+              const ProfessorLinksCard(
+                key: Key('center-finance-denied'),
+                child: ProfessorMutedText(
+                  'O financeiro do centro fica com quem tem essa permissão.',
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _Stat(
-                    key: const Key('center-finance-overdue'),
-                    value: formatBRLFromCents(totals.overdueCents),
-                    label: 'vencido',
-                    color: totals.overdueCents > 0 ? AppColors.live : null,
-                  ),
+              )
+            else if (async.isLoading && async.valueOrNull == null)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.brand),
                 ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
+              )
+            else ...[
+              Row(
                 children: [
-                  for (final t in CenterInvoiceTab.values) ...[
-                    AvailabilityChoiceChip(
-                      key: Key('center-finance-tab-${t.name}'),
-                      label: t == CenterInvoiceTab.pending
-                          ? '${kCenterInvoiceTabLabels[t]} · '
-                              '${all.where(centerInvoiceIsOpen).length}'
-                          : kCenterInvoiceTabLabels[t]!,
-                      selected: _tab == t,
-                      onTap: () => setState(() => _tab = t),
+                  Expanded(
+                    child: _Stat(
+                      key: const Key('center-finance-received'),
+                      value: formatBRLFromCents(totals.receivedCents),
+                      label: 'recebido no mês',
+                      color: AppColors.win,
                     ),
-                    const SizedBox(width: 6),
-                  ],
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _Stat(
+                      key: const Key('center-finance-overdue'),
+                      value: formatBRLFromCents(totals.overdueCents),
+                      label: 'vencido',
+                      color: totals.overdueCents > 0 ? AppColors.live : null,
+                    ),
+                  ),
                 ],
               ),
-            ),
-            const SizedBox(height: 12),
-            if (shown.isEmpty)
-              ProfessorLinksCard(
-                key: const Key('center-finance-empty'),
-                child: ProfessorMutedText(switch (_tab) {
-                  CenterInvoiceTab.pending => 'Nenhuma pendência. Tudo em dia.',
-                  CenterInvoiceTab.received => 'Nada recebido ainda.',
-                  CenterInvoiceTab.all => 'Nenhuma cobrança ainda.',
-                }),
-              )
-            else
-              ProfessorLinksCard(
-                padding: EdgeInsets.zero,
-                child: Column(
+              const SizedBox(height: 12),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
                   children: [
-                    for (final (i, inv) in shown.indexed)
-                      _InvoiceRow(
-                        key: Key('center-finance-row-${inv.id}'),
-                        invoice: inv,
-                        name: inv.payerName.isNotEmpty
-                            ? inv.payerName
-                            : students[inv.studentId]?.name ?? 'Aluno',
-                        line: centerInvoiceStatusLine(
-                          inv,
-                          todayKey: today,
-                          now: now,
-                          localDayKey: nexagoEventDayKey,
-                        ),
-                        today: today,
-                        first: i == 0,
-                        onTap: () => context.pushNamed(
-                          AppRouteNames.centerCoachInvoice,
-                          pathParameters: {
-                            'centerId': centerId,
-                            'invoiceId': inv.id,
-                          },
-                        ),
+                    for (final t in CenterInvoiceTab.values) ...[
+                      AvailabilityChoiceChip(
+                        key: Key('center-finance-tab-${t.name}'),
+                        label: t == CenterInvoiceTab.pending
+                            ? '${kCenterInvoiceTabLabels[t]} · '
+                                '${all.where(centerInvoiceIsOpen).length}'
+                            : kCenterInvoiceTabLabels[t]!,
+                        selected: _tab == t,
+                        onTap: () => setState(() => _tab = t),
                       ),
+                      const SizedBox(width: 6),
+                    ],
                   ],
                 ),
               ),
-            const SizedBox(height: 12),
-            Text(
-              'Só conta como recebido o que o provedor aprovou ou o que foi '
-              'confirmado à mão com comprovante.',
-              textAlign: TextAlign.center,
-              style: AppTypography.bodyS.copyWith(
-                fontSize: 11.5,
-                height: 1.45,
-                color: ProfessorLinksStyle.dim(colors),
+              const SizedBox(height: 12),
+              if (shown.isEmpty)
+                ProfessorLinksCard(
+                  key: const Key('center-finance-empty'),
+                  child: ProfessorMutedText(switch (_tab) {
+                    CenterInvoiceTab.pending =>
+                      'Nenhuma pendência. Tudo em dia.',
+                    CenterInvoiceTab.received => 'Nada recebido ainda.',
+                    CenterInvoiceTab.all => 'Nenhuma cobrança ainda.',
+                  }),
+                )
+              else
+                ProfessorLinksCard(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      for (final (i, inv) in shown.indexed)
+                        _InvoiceRow(
+                          key: Key('center-finance-row-${inv.id}'),
+                          invoice: inv,
+                          name: inv.payerName.isNotEmpty
+                              ? inv.payerName
+                              : students[inv.studentId]?.name ?? 'Aluno',
+                          line: centerInvoiceStatusLine(
+                            inv,
+                            todayKey: today,
+                            now: now,
+                            localDayKey: nexagoEventDayKey,
+                          ),
+                          today: today,
+                          first: i == 0,
+                          onTap: () => context.pushNamed(
+                            AppRouteNames.centerCoachInvoice,
+                            pathParameters: {
+                              'centerId': centerId,
+                              'invoiceId': inv.id,
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 12),
+              Text(
+                'Só conta como recebido o que o provedor aprovou ou o que foi '
+                'confirmado à mão com comprovante.',
+                textAlign: TextAlign.center,
+                style: AppTypography.bodyS.copyWith(
+                  fontSize: 11.5,
+                  height: 1.45,
+                  color: ProfessorLinksStyle.dim(colors),
+                ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

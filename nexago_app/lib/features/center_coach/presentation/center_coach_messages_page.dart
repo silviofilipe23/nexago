@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -51,8 +52,8 @@ class CenterCoachMessagesPage extends ConsumerWidget {
       subtitle: member?.centerName.toUpperCase(),
       showBack: !CenterModeTabScope.of(context),
       onBack: () => popOrGo(context, AppRoutes.centerCoachAgenda),
-      body: ListView(
-        padding: centerListPadding(context),
+      body: NexaReadableInset(builder: (context, inset) => ListView(
+        padding: centerListPadding(context, inset: inset),
         children: [
           if (inboxAsync.hasError && inboxAsync.valueOrNull == null)
             ProfessorRetryCard(
@@ -91,7 +92,7 @@ class CenterCoachMessagesPage extends ConsumerWidget {
                 ),
               ),
         ],
-      ),
+      )),
     );
   }
 }

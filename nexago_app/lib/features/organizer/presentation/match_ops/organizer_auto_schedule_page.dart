@@ -21,6 +21,7 @@ import 'widgets/organizer_court_schedule_grid_widgets.dart';
 import 'widgets/organizer_match_live_table_widgets.dart';
 import 'widgets/organizer_schedule_pick_widgets.dart';
 import 'widgets/organizer_schedule_time_widgets.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 /// H3 — Auto-programação.
 class OrganizerAutoSchedulePage extends ConsumerStatefulWidget {
@@ -410,8 +411,8 @@ class _OrganizerAutoSchedulePageState
             ),
           ),
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+            child: NexaReadableInset(builder: (context, inset) => ListView(
+              padding: EdgeInsets.fromLTRB(16 + inset, 4, 16 + inset, 20),
               children: [
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
@@ -530,7 +531,7 @@ class _OrganizerAutoSchedulePageState
                       ),
                 ],
               ],
-            ),
+            )),
           ),
         ],
       ),

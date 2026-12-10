@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -136,15 +137,15 @@ class ProfessorAgendaSessionPage extends ConsumerWidget {
       return ProfessorLinksScaffold(
         title: 'Aula',
         onBack: () => _back(context),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+        body: NexaReadableInset(builder: (context, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
           children: const [
             ProfessorLinksCard(
               key: Key('professor-agenda-session-missing'),
               child: ProfessorMutedText('Abra a aula pela Agenda.'),
             ),
           ],
-        ),
+        )),
       );
     }
     final now = ref.watch(professorAgendaNowProvider);
@@ -184,8 +185,8 @@ class ProfessorAgendaSessionPage extends ConsumerWidget {
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            child: NexaReadableInset(builder: (context, inset) => ListView(
+              padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
               children: [
                 ProfessorLinksCard(
                   borderColor: professorArenaColor(palette, e.arenaId)
@@ -286,11 +287,11 @@ class ProfessorAgendaSessionPage extends ConsumerWidget {
                   ),
                 ],
               ],
-            ),
+            )),
           ),
           // Sem rodapé: aula passada/cancelada ou vínculo sem as chaves.
           if (showCancel || canAttendance)
-            SafeArea(
+            NexaContentWidth(child: SafeArea(
               top: false,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
@@ -338,7 +339,7 @@ class ProfessorAgendaSessionPage extends ConsumerWidget {
                   ],
                 ),
               ),
-            ),
+            ),),
         ],
       ),
     );

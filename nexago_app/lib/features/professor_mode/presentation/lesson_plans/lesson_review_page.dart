@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -201,8 +202,8 @@ class _ProfessorLessonReviewPageState
       return ProfessorLinksScaffold(
         title: 'Registro da aula',
         onBack: () => popOrGo(context, AppRoutes.professorLessonPlans),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+        body: NexaReadableInset(builder: (context, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
           children: [
             if (!async.hasValue && !async.hasError)
               const ProfessorWalletLoading()
@@ -212,7 +213,7 @@ class _ProfessorLessonReviewPageState
                 child: ProfessorMutedText('Plano não encontrado.'),
               ),
           ],
-        ),
+        )),
       );
     }
     final lessonAsync =
@@ -229,8 +230,8 @@ class _ProfessorLessonReviewPageState
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            child: NexaReadableInset(builder: (context, inset) => ListView(
+              padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
               children: [
                 const ProfessorLinksKicker('Como foi cada bloco'),
                 const SizedBox(height: 8),
@@ -331,9 +332,9 @@ class _ProfessorLessonReviewPageState
                   const SizedBox(height: 10),
                 ],
               ],
-            ),
+            )),
           ),
-          SafeArea(
+          NexaContentWidth(child: SafeArea(
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
@@ -347,7 +348,7 @@ class _ProfessorLessonReviewPageState
                 onPressed: _save,
               ),
             ),
-          ),
+          ),),
         ],
       ),
     );

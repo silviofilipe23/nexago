@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/formatting/app_currency_format.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -39,17 +40,21 @@ class ArenaRecurringListPage extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _RecurringListHeader(
-              arenaName: arenaName,
-              onBack: () => context.pop(),
-              onAdd: canWrite
-                  ? () => _onAdd(
-                        context,
-                        ref,
-                        canAdd: canAdd,
-                        max: maxSeries,
-                      )
-                  : null,
+            // Cabeçalho na mesma coluna da lista: no tablet, título e "Novo"
+            // não vão para as bordas da tela.
+            NexaContentWidth(
+              child: _RecurringListHeader(
+                arenaName: arenaName,
+                onBack: () => context.pop(),
+                onAdd: canWrite
+                    ? () => _onAdd(
+                          context,
+                          ref,
+                          canAdd: canAdd,
+                          max: maxSeries,
+                        )
+                    : null,
+              ),
             ),
             Expanded(
               child: seriesAsync.when(
@@ -63,19 +68,20 @@ class ArenaRecurringListPage extends ConsumerWidget {
                       icon: Icons.event_repeat_rounded,
                     );
                   }
-                  return ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(
-                      ArenaDashboardTokens.horizontalPadding,
-                      16,
-                      ArenaDashboardTokens.horizontalPadding,
-                      32,
-                    ),
-                    itemCount: series.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (context, index) => FadeSlideIn(
-                      duration: Duration(milliseconds: 320 + index * 40),
-                      offsetY: 8,
-                      child: _SeriesCard(series: series[index]),
+                  return NexaReadableInset(
+                    builder: (_, inset) => ListView.separated(
+                      padding: EdgeInsets.fromLTRB(
+                          ArenaDashboardTokens.horizontalPadding + inset,
+                          16,
+                          ArenaDashboardTokens.horizontalPadding + inset,
+                          32),
+                      itemCount: series.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      itemBuilder: (context, index) => FadeSlideIn(
+                        duration: Duration(milliseconds: 320 + index * 40),
+                        offsetY: 8,
+                        child: _SeriesCard(series: series[index]),
+                      ),
                     ),
                   );
                 },

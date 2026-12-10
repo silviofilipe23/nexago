@@ -21,6 +21,7 @@ import 'widgets/match_history/match_history_tab_switcher.dart';
 import 'widgets/match_history/match_history_tournament_card.dart';
 import 'widgets/match_history/match_history_tournament_stats_row.dart';
 import 'package:nexago_app/core/ui/nexa_skeleton.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Histórico de partidas e torneios do atleta (protótipos 07/08).
 class AthleteMatchHistoryPage extends ConsumerWidget {
@@ -127,63 +128,66 @@ class _ReadyBody extends ConsumerWidget {
             year: DateTime.now().year,
           ).sessions;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-      children: [
-        MatchHistoryTabSwitcher(
-          tab: tab,
-          matchCount: derived.matchCount,
-          tournamentCount: derived.tournamentCount,
-          peladaCount: peladaCount,
-          onTabChanged: (t) {
-            ref.read(matchHistoryTabProvider.notifier).state = t;
-            if (t == MatchHistoryTab.peladas) {
-              logPelada(ref, (a) => a.logPeladasTabViewed());
-            }
-          },
-        ),
-        SizedBox(height: 16),
-        if (tab == MatchHistoryTab.peladas)
-          MyPeladasTab(
-              onReserve: () => openDiscoverReservarTab(context, ref: ref))
-        else if (tab == MatchHistoryTab.matches) ...[
-          MatchHistorySeasonCard(summary: bundle.seasonSummary),
-          SizedBox(height: 16),
-          MatchHistoryFilterChips(
-            filter: filter,
-            onFilterChanged: (f) =>
-                ref.read(matchHistoryFilterProvider.notifier).state = f,
-          ),
-          SizedBox(height: 16),
-          if (derived.monthGroups.isEmpty)
-            _emptyState(context, 'Nenhuma partida neste filtro.')
-          else
-            ...derived.monthGroups.expand((group) {
-              return [
-                MatchHistoryMonthHeader(
-                  title: group.title,
-                  summaryLabel: group.summaryLabel,
+    return NexaReadableInset(
+        builder: (_, inset) => ListView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32)
+                  .add(EdgeInsets.symmetric(horizontal: inset)),
+              children: [
+                MatchHistoryTabSwitcher(
+                  tab: tab,
+                  matchCount: derived.matchCount,
+                  tournamentCount: derived.tournamentCount,
+                  peladaCount: peladaCount,
+                  onTabChanged: (t) {
+                    ref.read(matchHistoryTabProvider.notifier).state = t;
+                    if (t == MatchHistoryTab.peladas) {
+                      logPelada(ref, (a) => a.logPeladasTabViewed());
+                    }
+                  },
                 ),
-                ...group.matches.map(
-                  (m) => MatchHistoryMatchCard(
-                    match: m,
-                    onTap: () => _openMatchDetail(context, m.id),
+                SizedBox(height: 16),
+                if (tab == MatchHistoryTab.peladas)
+                  MyPeladasTab(
+                      onReserve: () =>
+                          openDiscoverReservarTab(context, ref: ref))
+                else if (tab == MatchHistoryTab.matches) ...[
+                  MatchHistorySeasonCard(summary: bundle.seasonSummary),
+                  SizedBox(height: 16),
+                  MatchHistoryFilterChips(
+                    filter: filter,
+                    onFilterChanged: (f) =>
+                        ref.read(matchHistoryFilterProvider.notifier).state = f,
                   ),
-                ),
-              ];
-            }),
-        ] else ...[
-          MatchHistoryTournamentStatsRow(counts: derived.medalCounts),
-          SizedBox(height: 16),
-          ...bundle.tournaments.map(
-            (t) => MatchHistoryTournamentCard(
-              tournament: t,
-              onTap: () => _onTournamentTap(context, t),
-            ),
-          ),
-        ],
-      ],
-    );
+                  SizedBox(height: 16),
+                  if (derived.monthGroups.isEmpty)
+                    _emptyState(context, 'Nenhuma partida neste filtro.')
+                  else
+                    ...derived.monthGroups.expand((group) {
+                      return [
+                        MatchHistoryMonthHeader(
+                          title: group.title,
+                          summaryLabel: group.summaryLabel,
+                        ),
+                        ...group.matches.map(
+                          (m) => MatchHistoryMatchCard(
+                            match: m,
+                            onTap: () => _openMatchDetail(context, m.id),
+                          ),
+                        ),
+                      ];
+                    }),
+                ] else ...[
+                  MatchHistoryTournamentStatsRow(counts: derived.medalCounts),
+                  SizedBox(height: 16),
+                  ...bundle.tournaments.map(
+                    (t) => MatchHistoryTournamentCard(
+                      tournament: t,
+                      onTap: () => _onTournamentTap(context, t),
+                    ),
+                  ),
+                ],
+              ],
+            ));
   }
 
   void _openMatchDetail(BuildContext context, String matchId) {

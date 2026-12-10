@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../professor_links/presentation/widgets/professor_links_ui.dart';
@@ -79,8 +80,8 @@ class _ProfessorNoticeStudentPageState
           ? null
           : 'DO PROF. ${notice.professorName}'.toUpperCase(),
       onBack: _back,
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+      body: NexaReadableInset(builder: (context, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
         children: [
           if (loading)
             const ProfessorWalletLoading()
@@ -103,7 +104,7 @@ class _ProfessorNoticeStudentPageState
               onAnswer: _answer,
             ),
         ],
-      ),
+      )),
     );
   }
 }

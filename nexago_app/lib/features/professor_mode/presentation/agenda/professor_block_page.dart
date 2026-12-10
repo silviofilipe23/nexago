@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_theme_colors.dart';
@@ -189,17 +190,20 @@ class _ProfessorBlockPageState extends ConsumerState<ProfessorBlockPage> {
           return ProfessorLinksScaffold(
             title: 'Bloqueio',
             onBack: _back,
-            body: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-              children: [
-                if (!async.hasValue && !async.hasError)
-                  const ProfessorWalletLoading()
-                else
-                  const ProfessorLinksCard(
-                    key: Key('professor-block-missing'),
-                    child: ProfessorMutedText('Este bloqueio não existe mais.'),
-                  ),
-              ],
+            body: NexaReadableInset(
+              builder: (context, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+                children: [
+                  if (!async.hasValue && !async.hasError)
+                    const ProfessorWalletLoading()
+                  else
+                    const ProfessorLinksCard(
+                      key: Key('professor-block-missing'),
+                      child:
+                          ProfessorMutedText('Este bloqueio não existe mais.'),
+                    ),
+                ],
+              ),
             ),
           );
         }
@@ -228,76 +232,80 @@ class _ProfessorBlockPageState extends ConsumerState<ProfessorBlockPage> {
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              children: [
-                const ProfessorLinksKicker('Motivo'),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final r in ProfessorBlockReason.values)
-                      ArenaClassChip(
-                        key: Key('professor-block-reason-${r.name}'),
-                        label: r.label,
-                        selected: _reason == r,
-                        onTap: () => setState(() => _reason = r),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _WhenField(
-                        key: const Key('professor-block-start'),
-                        label: 'De',
-                        value: professorWallLabel(start),
-                        onTap: () => _pick(start: true),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _WhenField(
-                        key: const Key('professor-block-end'),
-                        label: 'Até',
-                        value: professorWallLabel(end),
-                        onTap: () => _pick(start: false),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                ProfessorWalletField(
-                  key: const Key('professor-block-note'),
-                  label: 'Observação (opcional)',
-                  hint: 'Só você vê',
-                  controller: _note,
-                  maxLength: kProfessorBlockNoteMax,
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 12),
-                  ProfessorLinksNote(
-                    _error!,
-                    key: const Key('professor-block-error'),
-                    tone: ProfessorLinksNoteTone.red,
+            child: NexaReadableInset(
+              builder: (context, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+                children: [
+                  const ProfessorLinksKicker('Motivo'),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final r in ProfessorBlockReason.values)
+                        ArenaClassChip(
+                          key: Key('professor-block-reason-${r.name}'),
+                          label: r.label,
+                          selected: _reason == r,
+                          onTap: () => setState(() => _reason = r),
+                        ),
+                    ],
                   ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _WhenField(
+                          key: const Key('professor-block-start'),
+                          label: 'De',
+                          value: professorWallLabel(start),
+                          onTap: () => _pick(start: true),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _WhenField(
+                          key: const Key('professor-block-end'),
+                          label: 'Até',
+                          value: professorWallLabel(end),
+                          onTap: () => _pick(start: false),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  ProfessorWalletField(
+                    key: const Key('professor-block-note'),
+                    label: 'Observação (opcional)',
+                    hint: 'Só você vê',
+                    controller: _note,
+                    maxLength: kProfessorBlockNoteMax,
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 12),
+                    ProfessorLinksNote(
+                      _error!,
+                      key: const Key('professor-block-error'),
+                      tone: ProfessorLinksNoteTone.red,
+                    ),
+                  ],
+                  const SizedBox(height: 22),
+                  if (affected != null) ..._affectedSection(affected),
                 ],
-                const SizedBox(height: 22),
-                if (affected != null) ..._affectedSection(affected),
-              ],
+              ),
             ),
           ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-              child: ProfessorLinksPrimaryButton(
-                key: const Key('professor-block-save'),
-                label: editing ? 'Salvar bloqueio' : 'Bloquear período',
-                loading: _saving,
-                onPressed: _save,
+          NexaContentWidth(
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: ProfessorLinksPrimaryButton(
+                  key: const Key('professor-block-save'),
+                  label: editing ? 'Salvar bloqueio' : 'Bloquear período',
+                  loading: _saving,
+                  onPressed: _save,
+                ),
               ),
             ),
           ),

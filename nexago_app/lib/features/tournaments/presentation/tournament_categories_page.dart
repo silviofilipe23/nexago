@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../athlete/domain/tournament_access_providers.dart';
@@ -71,16 +72,21 @@ class TournamentCategoriesPage extends ConsumerWidget {
         // dentro do próprio hero.
         return Scaffold(
           backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest,
-          body: TournamentDetailCategoriesTab(
-            tournament: tournament,
-            enrollmentByCategoryId: enrollment,
-            enrollmentCountsResolved: enrollmentAsync.hasValue,
-            registrationsByCategoryId:
-                registrationsAsync.valueOrNull ?? const {},
-            waitlistByCategoryId: waitlistAsync.valueOrNull ?? const {},
-            canAccessTournaments: access.canAccess,
-            onRegisterBlocked: () {},
-            onBack: () => tournamentDetailSubpageBack(context),
+          body: NexaReadableInset(
+            builder: (_, inset) => Padding(
+              padding: EdgeInsets.symmetric(horizontal: inset),
+              child: TournamentDetailCategoriesTab(
+                tournament: tournament,
+                enrollmentByCategoryId: enrollment,
+                enrollmentCountsResolved: enrollmentAsync.hasValue,
+                registrationsByCategoryId:
+                    registrationsAsync.valueOrNull ?? const {},
+                waitlistByCategoryId: waitlistAsync.valueOrNull ?? const {},
+                canAccessTournaments: access.canAccess,
+                onRegisterBlocked: () {},
+                onBack: () => tournamentDetailSubpageBack(context),
+              ),
+            ),
           ),
         );
       },

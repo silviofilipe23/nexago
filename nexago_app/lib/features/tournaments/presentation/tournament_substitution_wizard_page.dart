@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/athlete_profile_avatar.dart';
 
@@ -163,167 +164,172 @@ class _TournamentSubstitutionWizardPageState
           ],
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.screenH,
-          AppSpacing.lg,
-          AppSpacing.screenH,
-          AppSpacing.xxl,
-        ),
-        children: [
-          Text(
-            'Quem não vai poder jogar?',
-            style: AppTypography.titleL.copyWith(color: colors.onSurface),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'A vaga da $unitWord continua sua. Só precisamos saber quem sai '
-            'e quem entra no lugar.',
-            style: AppTypography.bodyM.copyWith(color: colors.onSurfaceMuted),
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          RadioGroup<String>(
-            groupValue: _replacedUid,
-            onChanged: (v) => setState(() => _replacedUid = v),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final participantUid in replaceableUids)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                    child: _ReplaceableCard(
-                      value: participantUid,
-                      selected: _replacedUid == participantUid,
-                      name: nameFor(participantUid),
-                      role: roleFor(participantUid),
-                      initials: profiles[participantUid] != null
-                          ? appUserInitials(profiles[participantUid]!)
-                          : '?',
-                      avatarUrl: profiles[participantUid]?.profilePhotoUrl,
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screenH,
+              AppSpacing.lg,
+              AppSpacing.screenH,
+              AppSpacing.xxl,
+            ),
+            children: [
+              Text(
+                'Quem não vai poder jogar?',
+                style: AppTypography.titleL.copyWith(color: colors.onSurface),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'A vaga da $unitWord continua sua. Só precisamos saber quem sai '
+                'e quem entra no lugar.',
+                style: AppTypography.bodyM.copyWith(color: colors.onSurfaceMuted),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              RadioGroup<String>(
+                groupValue: _replacedUid,
+                onChanged: (v) => setState(() => _replacedUid = v),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final participantUid in replaceableUids)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                        child: _ReplaceableCard(
+                          value: participantUid,
+                          selected: _replacedUid == participantUid,
+                          name: nameFor(participantUid),
+                          role: roleFor(participantUid),
+                          initials: profiles[participantUid] != null
+                              ? appUserInitials(profiles[participantUid]!)
+                              : '?',
+                          avatarUrl: profiles[participantUid]?.profilePhotoUrl,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sectionGap),
+              Text(
+                'MOTIVO · VAI PRO ORGANIZADOR',
+                style: AppTypography.eyebrow.copyWith(color: colors.onSurfaceMuted),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.sm,
+                children: [
+                  for (final entry in substitutionReasonLabels.entries)
+                    ChoiceChip(
+                      label: Text(entry.value),
+                      selected: _reason == entry.key,
+                      showCheckmark: false,
+                      selectedColor: AppColors.brand,
+                      backgroundColor: colors.surfaceRaised,
+                      labelStyle: AppTypography.soraRegular(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: _reason == entry.key
+                            ? AppColors.black
+                            : colors.onSurface,
+                      ),
+                      side: BorderSide(
+                        color: _reason == entry.key
+                            ? AppColors.brand
+                            : colors.onSurfaceMuted.withValues(alpha: 0.2),
+                      ),
+                      onSelected: (selected) => setState(
+                        () => _reason = selected ? entry.key : null,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: _reasonNoteController,
+                minLines: 2,
+                maxLines: 4,
+                maxLength: 300,
+                cursorColor: AppColors.brand,
+                textCapitalization: TextCapitalization.sentences,
+                style: AppTypography.bodyM.copyWith(
+                  color: colors.onSurface,
+                  fontWeight: FontWeight.w500,
+                ),
+                decoration: InputDecoration(
+                  hintText: 'Conte o que aconteceu (opcional)',
+                  hintStyle: AppTypography.bodyM.copyWith(
+                    color: colors.onSurfaceMuted.withValues(alpha: 0.6),
+                  ),
+                  alignLabelWithHint: true,
+                  filled: true,
+                  fillColor: colors.surfaceRaised,
+                  contentPadding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(
+                      color: colors.onSurfaceMuted.withValues(alpha: 0.25),
                     ),
                   ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sectionGap),
-          Text(
-            'MOTIVO · VAI PRO ORGANIZADOR',
-            style: AppTypography.eyebrow.copyWith(color: colors.onSurfaceMuted),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              for (final entry in substitutionReasonLabels.entries)
-                ChoiceChip(
-                  label: Text(entry.value),
-                  selected: _reason == entry.key,
-                  showCheckmark: false,
-                  selectedColor: AppColors.brand,
-                  backgroundColor: colors.surfaceRaised,
-                  labelStyle: AppTypography.soraRegular(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: _reason == entry.key
-                        ? AppColors.black
-                        : colors.onSurface,
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(
+                      color: colors.onSurfaceMuted.withValues(alpha: 0.25),
+                    ),
                   ),
-                  side: BorderSide(
-                    color: _reason == entry.key
-                        ? AppColors.brand
-                        : colors.onSurfaceMuted.withValues(alpha: 0.2),
-                  ),
-                  onSelected: (selected) => setState(
-                    () => _reason = selected ? entry.key : null,
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide:
+                        const BorderSide(color: AppColors.brand, width: 1.5),
                   ),
                 ),
+              ),
+              const SizedBox(height: AppSpacing.sectionGap),
+              NexaCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'REGRAS DESTE TORNEIO',
+                      style: AppTypography.eyebrow
+                          .copyWith(color: colors.onSurfaceMuted),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    const _RuleRow(
+                      icon: Icons.calendar_today_rounded,
+                      iconColor: AppColors.pending,
+                      title: 'Troca permitida até a publicação das chaves',
+                      subtitle:
+                          'Depois de publicadas, não é possível substituir',
+                    ),
+                    Divider(
+                      height: AppSpacing.xl,
+                      color: colors.onSurfaceMuted.withValues(alpha: 0.12),
+                    ),
+                    _RuleRow(
+                      icon: Icons.emoji_events_outlined,
+                      iconColor: colors.onSurfaceMuted,
+                      title: 'O substituto precisa caber na categoria',
+                      subtitle: 'Nível compatível com $categoryName',
+                    ),
+                    if (reg.isPaid || reg.hasPartialPayment) ...[
+                      Divider(
+                        height: AppSpacing.xl,
+                        color: colors.onSurfaceMuted.withValues(alpha: 0.12),
+                      ),
+                      _RuleRow(
+                        icon: Icons.confirmation_number_outlined,
+                        iconColor: AppColors.win,
+                        title: 'Inscrição já paga é mantida',
+                        subtitle: _paymentRuleSubtitle(reg, isTeam: isTeam),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
-          TextField(
-            controller: _reasonNoteController,
-            minLines: 2,
-            maxLines: 4,
-            maxLength: 300,
-            cursorColor: AppColors.brand,
-            textCapitalization: TextCapitalization.sentences,
-            style: AppTypography.bodyM.copyWith(
-              color: colors.onSurface,
-              fontWeight: FontWeight.w500,
-            ),
-            decoration: InputDecoration(
-              hintText: 'Conte o que aconteceu (opcional)',
-              hintStyle: AppTypography.bodyM.copyWith(
-                color: colors.onSurfaceMuted.withValues(alpha: 0.6),
-              ),
-              alignLabelWithHint: true,
-              filled: true,
-              fillColor: colors.surfaceRaised,
-              contentPadding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(
-                  color: colors.onSurfaceMuted.withValues(alpha: 0.25),
-                ),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(
-                  color: colors.onSurfaceMuted.withValues(alpha: 0.25),
-                ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide:
-                    const BorderSide(color: AppColors.brand, width: 1.5),
-              ),
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sectionGap),
-          NexaCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'REGRAS DESTE TORNEIO',
-                  style: AppTypography.eyebrow
-                      .copyWith(color: colors.onSurfaceMuted),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                const _RuleRow(
-                  icon: Icons.calendar_today_rounded,
-                  iconColor: AppColors.pending,
-                  title: 'Troca permitida até a publicação das chaves',
-                  subtitle:
-                      'Depois de publicadas, não é possível substituir',
-                ),
-                Divider(
-                  height: AppSpacing.xl,
-                  color: colors.onSurfaceMuted.withValues(alpha: 0.12),
-                ),
-                _RuleRow(
-                  icon: Icons.emoji_events_outlined,
-                  iconColor: colors.onSurfaceMuted,
-                  title: 'O substituto precisa caber na categoria',
-                  subtitle: 'Nível compatível com $categoryName',
-                ),
-                if (reg.isPaid || reg.hasPartialPayment) ...[
-                  Divider(
-                    height: AppSpacing.xl,
-                    color: colors.onSurfaceMuted.withValues(alpha: 0.12),
-                  ),
-                  _RuleRow(
-                    icon: Icons.confirmation_number_outlined,
-                    iconColor: AppColors.win,
-                    title: 'Inscrição já paga é mantida',
-                    subtitle: _paymentRuleSubtitle(reg, isTeam: isTeam),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
       bottomNavigationBar: SafeArea(
         top: false,

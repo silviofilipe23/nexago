@@ -14,6 +14,7 @@ import 'widgets/prize_draw_atoms.dart';
 import 'widgets/prize_draw_header.dart';
 import 'widgets/requirement_row.dart';
 import 'widgets/requirements_confirm_bar.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 /// Tela 02b: o atleta declara cada requisito do apoiador, informa o @ e
 /// entra na lista. Não há verificação automática: a organização confere na
@@ -158,43 +159,47 @@ class _PrizeRequirementsPageState extends ConsumerState<PrizeRequirementsPage> {
     return Column(
       children: [
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-            children: [
-              _SponsorIntro(prize: prize),
-              const SizedBox(height: 8),
-              for (var i = 0; i < prize.requirements.length; i++)
-                RequirementRow(
-                  position: i + 1,
-                  requirement: prize.requirements[i],
-                  declared: declared.contains(prize.requirements[i].id),
-                  onToggle: () => _toggle(prize.requirements[i].id, declared),
-                  onOpenLink: instagramLinkFor(prize.requirements[i]) == null
-                      ? null
-                      : () => _openLink(prize.requirements[i]),
-                ),
-              const SizedBox(height: 8),
-              _InstagramField(
-                controller: _handle,
-                onEdited: () => setState(() => _handleTouched = true),
-              ),
-              const SizedBox(height: 14),
-              const PrizeNotice(
-                icon: Icons.info_outline_rounded,
-                text:
-                    'A organização confere na hora da entrega. Se não estiver '
-                    'cumprido, o brinde é sorteado de novo.',
-              ),
-              if (state == PrizeTileState.locked) ...[
-                const SizedBox(height: 10),
-                const PrizeNotice(
-                  icon: Icons.lock_outline_rounded,
-                  text: 'Este brinde é só para quem está inscrito no torneio '
-                      'com pagamento confirmado.',
-                ),
-              ],
-            ],
-          ),
+          child: NexaReadableInset(
+              builder: (context, inset) => ListView(
+                    padding: EdgeInsets.fromLTRB(20 + inset, 0, 20 + inset, 20),
+                    children: [
+                      _SponsorIntro(prize: prize),
+                      const SizedBox(height: 8),
+                      for (var i = 0; i < prize.requirements.length; i++)
+                        RequirementRow(
+                          position: i + 1,
+                          requirement: prize.requirements[i],
+                          declared: declared.contains(prize.requirements[i].id),
+                          onToggle: () =>
+                              _toggle(prize.requirements[i].id, declared),
+                          onOpenLink:
+                              instagramLinkFor(prize.requirements[i]) == null
+                                  ? null
+                                  : () => _openLink(prize.requirements[i]),
+                        ),
+                      const SizedBox(height: 8),
+                      _InstagramField(
+                        controller: _handle,
+                        onEdited: () => setState(() => _handleTouched = true),
+                      ),
+                      const SizedBox(height: 14),
+                      const PrizeNotice(
+                        icon: Icons.info_outline_rounded,
+                        text:
+                            'A organização confere na hora da entrega. Se não estiver '
+                            'cumprido, o brinde é sorteado de novo.',
+                      ),
+                      if (state == PrizeTileState.locked) ...[
+                        const SizedBox(height: 10),
+                        const PrizeNotice(
+                          icon: Icons.lock_outline_rounded,
+                          text:
+                              'Este brinde é só para quem está inscrito no torneio '
+                              'com pagamento confirmado.',
+                        ),
+                      ],
+                    ],
+                  )),
         ),
         RequirementsConfirmBar(
           joined: joined,

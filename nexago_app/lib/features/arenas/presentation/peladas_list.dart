@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/layout/nexa_app_bar.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_radii.dart';
@@ -186,31 +187,32 @@ class _PeladasHistoryPageState extends ConsumerState<PeladasHistoryPage> {
               ),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-        children: [
-          async.when(
-            skipLoadingOnRefresh: true,
-            loading: () => const PeladasSkeleton(),
-            error: (_, _) => PeladasError(
-              onRetry: () =>
-                  ref.invalidate(userConfirmedPeladasProvider(widget.userId)),
-            ),
-            data: (all) => PeladasListContent(
-              all: all,
-              uid: widget.userId,
-              year: DateTime.now().year,
-              filter: _filter,
-              readOnly: true,
-              onFilterChanged: (f) => setState(() => _filter = f),
-              onOpen: (s) {
-                logPelada(ref, (a) => a.logPeladaOpened('profile'));
-                openPeladaDetail(context, s.bookingId);
-              },
-            ),
-          ),
-        ],
-      ),
+      body: NexaReadableInset(
+          builder: (_, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 32),
+                children: [
+                  async.when(
+                    skipLoadingOnRefresh: true,
+                    loading: () => const PeladasSkeleton(),
+                    error: (_, _) => PeladasError(
+                      onRetry: () => ref.invalidate(
+                          userConfirmedPeladasProvider(widget.userId)),
+                    ),
+                    data: (all) => PeladasListContent(
+                      all: all,
+                      uid: widget.userId,
+                      year: DateTime.now().year,
+                      filter: _filter,
+                      readOnly: true,
+                      onFilterChanged: (f) => setState(() => _filter = f),
+                      onOpen: (s) {
+                        logPelada(ref, (a) => a.logPeladaOpened('profile'));
+                        openPeladaDetail(context, s.bookingId);
+                      },
+                    ),
+                  ),
+                ],
+              )),
     );
   }
 }

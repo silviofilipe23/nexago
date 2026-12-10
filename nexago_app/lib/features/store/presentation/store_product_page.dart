@@ -34,6 +34,7 @@ import 'widgets/store_product_reviews_section.dart';
 import 'widgets/store_product_sections.dart';
 import 'widgets/store_skeleton.dart';
 import 'widgets/store_style.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Id da retirada na escolha do "Como receber" (e no `loja_entrega_select`).
 const String _pickupOptionId = 'retirada';
@@ -613,85 +614,88 @@ class _StoreProductPageState extends ConsumerState<StoreProductPage> {
         ),
         child: CustomScrollView(
           slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(32, 24, 32, 28),
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.inventory_2_outlined,
-                      size: 40,
-                      color: StoreStyle.tertiary(colors),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    Text(
-                      StoreCopy.unavailableTitle,
-                      textAlign: TextAlign.center,
-                      style: AppTypography.titleM.copyWith(
-                        color: colors.onSurface,
+            for (final sliver in [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(32, 24, 32, 28),
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.inventory_2_outlined,
+                        size: 40,
+                        color: StoreStyle.tertiary(colors),
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      StoreCopy.unavailableHint,
-                      textAlign: TextAlign.center,
-                      style: AppTypography.bodyS.copyWith(
-                        color: StoreStyle.secondary(colors),
+                      const SizedBox(height: AppSpacing.md),
+                      Text(
+                        StoreCopy.unavailableTitle,
+                        textAlign: TextAlign.center,
+                        style: AppTypography.titleM.copyWith(
+                          color: colors.onSurface,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            SliverPadding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
-              sliver: SliverGrid(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: StoreStyle.gridGap,
-                  mainAxisSpacing: 18,
-                  mainAxisExtent: extent,
-                ),
-                delegate: SliverChildBuilderDelegate(
-                  (_, i) {
-                    final p = bestSellers[i];
-                    return StoreProductCard(
-                      key: ValueKey('store-product-${p.id}'),
-                      product: p,
-                      now: now,
-                      pixDiscountPct: pixPct,
-                      onTap: () => _openProduct(p, 'indisponivel'),
-                      onQuickAdd: () => _openProduct(p, 'indisponivel'),
-                    );
-                  },
-                  childCount: bestSellers.length,
-                ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  AppSpacing.screenH,
-                  AppSpacing.xl,
-                  AppSpacing.screenH,
-                  AppSpacing.xxxl + MediaQuery.paddingOf(context).bottom,
-                ),
-                child: Center(
-                  child: OutlinedButton(
-                    onPressed: () => context.goNamed(AppRouteNames.store),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: colors.onSurface,
-                      side: BorderSide(color: StoreStyle.tertiary(colors)),
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: AppRadii.pillAll,
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        StoreCopy.unavailableHint,
+                        textAlign: TextAlign.center,
+                        style: AppTypography.bodyS.copyWith(
+                          color: StoreStyle.secondary(colors),
+                        ),
                       ),
-                    ),
-                    child: const Text(StoreCopy.backToStore),
+                    ],
                   ),
                 ),
               ),
-            ),
+              SliverPadding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
+                sliver: SliverGrid(
+                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: StoreStyle.gridMaxTileWidth,
+                    crossAxisSpacing: StoreStyle.gridGap,
+                    mainAxisSpacing: 18,
+                    mainAxisExtent: extent,
+                  ),
+                  delegate: SliverChildBuilderDelegate(
+                    (_, i) {
+                      final p = bestSellers[i];
+                      return StoreProductCard(
+                        key: ValueKey('store-product-${p.id}'),
+                        product: p,
+                        now: now,
+                        pixDiscountPct: pixPct,
+                        onTap: () => _openProduct(p, 'indisponivel'),
+                        onQuickAdd: () => _openProduct(p, 'indisponivel'),
+                      );
+                    },
+                    childCount: bestSellers.length,
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpacing.screenH,
+                    AppSpacing.xl,
+                    AppSpacing.screenH,
+                    AppSpacing.xxxl + MediaQuery.paddingOf(context).bottom,
+                  ),
+                  child: Center(
+                    child: OutlinedButton(
+                      onPressed: () => context.goNamed(AppRouteNames.store),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: colors.onSurface,
+                        side: BorderSide(color: StoreStyle.tertiary(colors)),
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: AppRadii.pillAll,
+                        ),
+                      ),
+                      child: const Text(StoreCopy.backToStore),
+                    ),
+                  ),
+                ),
+              ),
+            ])
+              SliverNexaContentWidth(sliver: sliver)
           ],
         ),
       ),
@@ -843,7 +847,8 @@ class _StoreProductPageState extends ConsumerState<StoreProductPage> {
             controller: _scroll,
             slivers: [
               SliverToBoxAdapter(
-                child: Stack(
+                child: NexaContentWidth(
+                    child: Stack(
                   children: [
                     Positioned(
                       top: 0,
@@ -867,7 +872,7 @@ class _StoreProductPageState extends ConsumerState<StoreProductPage> {
                       child: panel,
                     ),
                   ],
-                ),
+                )),
               ),
               if (related.isNotEmpty)
                 SliverPadding(

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -157,304 +158,305 @@ class _ArenaClubFormPageState extends ConsumerState<ArenaClubFormPage> {
 
   Widget _buildForm(BuildContext context, String arenaId) {
     final theme = Theme.of(context);
-    final courts =
-        ref.watch(courtsStreamProvider(arenaId)).valueOrNull ??
-            const <ArenaCourt>[];
+    final courts = ref.watch(courtsStreamProvider(arenaId)).valueOrNull ??
+        const <ArenaCourt>[];
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-      children: [
-        Text(
-          'Jogo aberto da arena: os atletas colocam o nome na lista pública '
-          'e pagam um valor fixo por sessão — PIX antecipado ou, se você '
-          'permitir, direto na arena no dia.',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: context.themeColors.onSurfaceMuted,
-            height: 1.4,
-          ),
-        ),
-        if (_isEdit) ...[
-          const SizedBox(height: 14),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: AppColors.pending.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.info_outline_rounded,
-                    color: context.themeColors.pending,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Mudar o horário atualiza também as sessões futuras '
-                      'já criadas, e quem está na lista é avisado. Preço, '
-                      'vagas e prazo valem só para as próximas sessões.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: context.themeColors.onSurface,
-                        fontWeight: FontWeight.w600,
-                        height: 1.3,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-        const SizedBox(height: 24),
-        _sectionLabel(context, 'NOME'),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _nameController,
-          textCapitalization: TextCapitalization.words,
-          style: TextStyle(color: context.themeColors.onSurface),
-          decoration:
-              _inputDecoration(context, hint: 'Ex: Clubinho de sexta'),
-        ),
-        const SizedBox(height: 20),
-        _sectionLabel(context, 'DESCRIÇÃO (OPCIONAL)'),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _descriptionController,
-          maxLines: 2,
-          textCapitalization: TextCapitalization.sentences,
-          style: TextStyle(color: context.themeColors.onSurface),
-          decoration: _inputDecoration(
-            context,
-            hint: 'Ex: nível intermediário, rodízio de duplas',
-          ),
-        ),
-        const SizedBox(height: 20),
-        _sectionLabel(context, 'QUANDO ACONTECE'),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          children: [
-            _SelectChip(
-              label: 'Toda semana',
-              selected: _weekly,
-              onTap: () => setState(() => _weekly = true),
-            ),
-            _SelectChip(
-              label: 'Dia específico',
-              selected: !_weekly,
-              onTap: () => setState(() => _weekly = false),
-            ),
-          ],
-        ),
-        if (_needsSessionDate) ...[
-          const SizedBox(height: 14),
-          _sectionLabel(context, 'DATA'),
-          const SizedBox(height: 8),
-          _PickerField(
-            label: _sessionDateLabel(),
-            icon: Icons.event_rounded,
-            onTap: _pickSessionDate,
-          ),
-          const SizedBox(height: 8),
+    return NexaReadableInset(
+      builder: (_, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(20 + inset, 16, 20 + inset, 32),
+        children: [
           Text(
-            'A lista abre na hora e o horário bloqueia as quadras nesse '
-            'dia. Dá para abrir outros dias depois, no próprio clubinho.',
-            style: theme.textTheme.bodySmall?.copyWith(
+            'Jogo aberto da arena: os atletas colocam o nome na lista pública '
+            'e pagam um valor fixo por sessão — PIX antecipado ou, se você '
+            'permitir, direto na arena no dia.',
+            style: theme.textTheme.bodyMedium?.copyWith(
               color: context.themeColors.onSurfaceMuted,
               height: 1.4,
             ),
           ),
-        ],
-        if (_weekly) ...[
-          const SizedBox(height: 14),
-          _sectionLabel(context, 'DIA DA SEMANA'),
+          if (_isEdit) ...[
+            const SizedBox(height: 14),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: AppColors.pending.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.info_outline_rounded,
+                      color: context.themeColors.pending,
+                      size: 18,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Mudar o horário atualiza também as sessões futuras '
+                        'já criadas, e quem está na lista é avisado. Preço, '
+                        'vagas e prazo valem só para as próximas sessões.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: context.themeColors.onSurface,
+                          fontWeight: FontWeight.w600,
+                          height: 1.3,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 24),
+          _sectionLabel(context, 'NOME'),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _nameController,
+            textCapitalization: TextCapitalization.words,
+            style: TextStyle(color: context.themeColors.onSurface),
+            decoration:
+                _inputDecoration(context, hint: 'Ex: Clubinho de sexta'),
+          ),
+          const SizedBox(height: 20),
+          _sectionLabel(context, 'DESCRIÇÃO (OPCIONAL)'),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _descriptionController,
+            maxLines: 2,
+            textCapitalization: TextCapitalization.sentences,
+            style: TextStyle(color: context.themeColors.onSurface),
+            decoration: _inputDecoration(
+              context,
+              hint: 'Ex: nível intermediário, rodízio de duplas',
+            ),
+          ),
+          const SizedBox(height: 20),
+          _sectionLabel(context, 'QUANDO ACONTECE'),
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,
-            runSpacing: 8,
             children: [
-              for (var d = 1; d <= 7; d++)
-                _SelectChip(
-                  label: _weekdayShort[d - 1],
-                  selected: _weekday == d,
-                  onTap: () => setState(() => _weekday = d),
-                ),
+              _SelectChip(
+                label: 'Toda semana',
+                selected: _weekly,
+                onTap: () => setState(() => _weekly = true),
+              ),
+              _SelectChip(
+                label: 'Dia específico',
+                selected: !_weekly,
+                onTap: () => setState(() => _weekly = false),
+              ),
             ],
           ),
-        ],
-        const SizedBox(height: 20),
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _sectionLabel(context, 'INÍCIO'),
-                  const SizedBox(height: 8),
-                  _PickerField(
-                    label: _formatTimeOfDay(_startTime),
-                    icon: Icons.schedule_rounded,
-                    onTap: () => _pickTime(isStart: true),
-                  ),
-                ],
-              ),
+          if (_needsSessionDate) ...[
+            const SizedBox(height: 14),
+            _sectionLabel(context, 'DATA'),
+            const SizedBox(height: 8),
+            _PickerField(
+              label: _sessionDateLabel(),
+              icon: Icons.event_rounded,
+              onTap: _pickSessionDate,
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _sectionLabel(context, 'FIM'),
-                  const SizedBox(height: 8),
-                  _PickerField(
-                    label: _formatTimeOfDay(_endTime),
-                    icon: Icons.schedule_rounded,
-                    onTap: () => _pickTime(isStart: false),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        _sectionLabel(context, 'QUADRAS RESERVADAS'),
-        const SizedBox(height: 10),
-        if (courts.isEmpty)
-          Text(
-            'Cadastre quadras na arena antes de criar um clubinho.',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: context.themeColors.onSurfaceMuted,
-            ),
-          )
-        else
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final court in courts)
-                _SelectChip(
-                  label: court.name,
-                  selected: _selectedCourtIds.contains(court.id),
-                  onTap: () => setState(() {
-                    if (!_selectedCourtIds.add(court.id)) {
-                      _selectedCourtIds.remove(court.id);
-                    }
-                  }),
-                ),
-            ],
-          ),
-        const SizedBox(height: 20),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _sectionLabel(context, 'VAGAS'),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _capacityController,
-                    keyboardType: TextInputType.number,
-                    style: TextStyle(color: context.themeColors.onSurface),
-                    decoration: _inputDecoration(context, hint: 'Ex: 24'),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _sectionLabel(context, 'VALOR (R\$)'),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _priceController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    style: TextStyle(color: context.themeColors.onSurface),
-                    decoration: _inputDecoration(context, hint: 'Ex: 15.00'),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        _sectionLabel(context, 'PRAZO PARA SAIR COM ESTORNO (HORAS)'),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _cancelWindowController,
-          keyboardType: TextInputType.number,
-          style: TextStyle(color: context.themeColors.onSurface),
-          decoration: _inputDecoration(context, hint: 'Ex: 24'),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Quem sair da lista até esse prazo antes do início recebe o PIX '
-          'de volta automaticamente.',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: context.themeColors.onSurfaceMuted,
-            height: 1.35,
-          ),
-        ),
-        const SizedBox(height: 20),
-        _sectionLabel(context, 'PAGAMENTO'),
-        const SizedBox(height: 8),
-        Material(
-          color: context.themeColors.surfaceRaised,
-          borderRadius: BorderRadius.circular(12),
-          child: SwitchListTile.adaptive(
-            value: _allowOnsitePayment,
-            onChanged: (v) => setState(() => _allowOnsitePayment = v),
-            activeThumbColor: AppColors.brand,
-            activeTrackColor: AppColors.brand.withValues(alpha: 0.45),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            title: Text(
-              'Aceitar pagamento na arena',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: context.themeColors.onSurface,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            subtitle: Text(
-              'O atleta garante a vaga sem PIX e paga direto na arena no '
-              'dia. Desligado, só entra quem pagar o PIX antecipado.',
+            const SizedBox(height: 8),
+            Text(
+              'A lista abre na hora e o horário bloqueia as quadras nesse '
+              'dia. Dá para abrir outros dias depois, no próprio clubinho.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: context.themeColors.onSurfaceMuted,
-                height: 1.35,
+                height: 1.4,
+              ),
+            ),
+          ],
+          if (_weekly) ...[
+            const SizedBox(height: 14),
+            _sectionLabel(context, 'DIA DA SEMANA'),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (var d = 1; d <= 7; d++)
+                  _SelectChip(
+                    label: _weekdayShort[d - 1],
+                    selected: _weekday == d,
+                    onTap: () => setState(() => _weekday = d),
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _sectionLabel(context, 'INÍCIO'),
+                    const SizedBox(height: 8),
+                    _PickerField(
+                      label: _formatTimeOfDay(_startTime),
+                      icon: Icons.schedule_rounded,
+                      onTap: () => _pickTime(isStart: true),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _sectionLabel(context, 'FIM'),
+                    const SizedBox(height: 8),
+                    _PickerField(
+                      label: _formatTimeOfDay(_endTime),
+                      icon: Icons.schedule_rounded,
+                      onTap: () => _pickTime(isStart: false),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          _sectionLabel(context, 'QUADRAS RESERVADAS'),
+          const SizedBox(height: 10),
+          if (courts.isEmpty)
+            Text(
+              'Cadastre quadras na arena antes de criar um clubinho.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: context.themeColors.onSurfaceMuted,
+              ),
+            )
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final court in courts)
+                  _SelectChip(
+                    label: court.name,
+                    selected: _selectedCourtIds.contains(court.id),
+                    onTap: () => setState(() {
+                      if (!_selectedCourtIds.add(court.id)) {
+                        _selectedCourtIds.remove(court.id);
+                      }
+                    }),
+                  ),
+              ],
+            ),
+          const SizedBox(height: 20),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _sectionLabel(context, 'VAGAS'),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _capacityController,
+                      keyboardType: TextInputType.number,
+                      style: TextStyle(color: context.themeColors.onSurface),
+                      decoration: _inputDecoration(context, hint: 'Ex: 24'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _sectionLabel(context, 'VALOR (R\$)'),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _priceController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      style: TextStyle(color: context.themeColors.onSurface),
+                      decoration: _inputDecoration(context, hint: 'Ex: 15.00'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          _sectionLabel(context, 'PRAZO PARA SAIR COM ESTORNO (HORAS)'),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _cancelWindowController,
+            keyboardType: TextInputType.number,
+            style: TextStyle(color: context.themeColors.onSurface),
+            decoration: _inputDecoration(context, hint: 'Ex: 24'),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Quem sair da lista até esse prazo antes do início recebe o PIX '
+            'de volta automaticamente.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: context.themeColors.onSurfaceMuted,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 20),
+          _sectionLabel(context, 'PAGAMENTO'),
+          const SizedBox(height: 8),
+          Material(
+            color: context.themeColors.surfaceRaised,
+            borderRadius: BorderRadius.circular(12),
+            child: SwitchListTile.adaptive(
+              value: _allowOnsitePayment,
+              onChanged: (v) => setState(() => _allowOnsitePayment = v),
+              activeThumbColor: AppColors.brand,
+              activeTrackColor: AppColors.brand.withValues(alpha: 0.45),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              title: Text(
+                'Aceitar pagamento na arena',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: context.themeColors.onSurface,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              subtitle: Text(
+                'O atleta garante a vaga sem PIX e paga direto na arena no '
+                'dia. Desligado, só entra quem pagar o PIX antecipado.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: context.themeColors.onSurfaceMuted,
+                  height: 1.35,
+                ),
               ),
             ),
           ),
-        ),
-        const SizedBox(height: 32),
-        FilledButton(
-          onPressed: _busy ? null : () => _submit(arenaId),
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.brand,
-            foregroundColor: AppColors.black,
-            padding: const EdgeInsets.symmetric(vertical: 16),
+          const SizedBox(height: 32),
+          FilledButton(
+            onPressed: _busy ? null : () => _submit(arenaId),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.brand,
+              foregroundColor: AppColors.black,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+            ),
+            child: _busy
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(
+                    _isEdit ? 'Salvar alterações' : 'Criar clubinho',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
           ),
-          child: _busy
-              ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Text(
-                  _isEdit ? 'Salvar alterações' : 'Criar clubinho',
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/layout/nexa_page_header.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/search/search_keywords.dart';
@@ -308,7 +309,11 @@ class _TournamentDiscoveryListPageState
             final visibleRows = rows.take(_visibleLimit).toList();
             final hasMoreRows = rows.length > visibleRows.length;
 
-            return NexaPageHeader(
+            // No tablet a vitrine fica numa coluna de leitura (até 720).
+            return NexaReadableInset(
+              builder: (context, inset) => Padding(
+              padding: EdgeInsets.symmetric(horizontal: inset),
+              child: NexaPageHeader(
               padding: const EdgeInsets.fromLTRB(
                 _horizontalPadding,
                 0,
@@ -567,6 +572,8 @@ class _TournamentDiscoveryListPageState
                   ],
                 ),
               ),
+            ),
+            ),
             );
           },
         ),

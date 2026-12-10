@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -166,194 +167,196 @@ class _ArenaRecurringFormPageState
     final canAdd = ref.watch(managedArenaCanAddRecurringBookingProvider);
     final maxSeries = ref.watch(managedArenaMaxRecurringBookingsProvider);
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-      children: [
-        Text(
-          'Reserva semanal recorrente na mesma quadra. As próximas semanas '
-          'ficam reservadas automaticamente até você encerrar.',
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: context.themeColors.onSurfaceMuted,
-            height: 1.4,
+    return NexaReadableInset(
+      builder: (_, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(20 + inset, 16, 20 + inset, 32),
+        children: [
+          Text(
+            'Reserva semanal recorrente na mesma quadra. As próximas semanas '
+            'ficam reservadas automaticamente até você encerrar.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: context.themeColors.onSurfaceMuted,
+              height: 1.4,
+            ),
           ),
-        ),
-        if (!canAdd && maxSeries != null) ...[
-          SizedBox(height: 16),
-          ArenaPlanReadOnlyBanner(
-            message: 'Limite de $maxSeries horários fixos do plano atual '
-                'atingido. Assine o Pro para criar mais.',
+          if (!canAdd && maxSeries != null) ...[
+            SizedBox(height: 16),
+            ArenaPlanReadOnlyBanner(
+              message: 'Limite de $maxSeries horários fixos do plano atual '
+                  'atingido. Assine o Pro para criar mais.',
+            ),
+          ],
+          SizedBox(height: 24),
+          _sectionLabel(context, 'QUADRA'),
+          SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            initialValue: selectedCourt?.id,
+            items: [
+              for (final c in courts)
+                DropdownMenuItem(value: c.id, child: Text(c.name)),
+            ],
+            onChanged: (v) => setState(() => _courtId = v),
+            decoration: _inputDecoration(context),
+            dropdownColor: context.themeColors.surfaceSheet,
+            style: TextStyle(color: context.themeColors.onSurface),
+          ),
+          SizedBox(height: 20),
+          _sectionLabel(context, 'DIA DA SEMANA'),
+          SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (var d = 1; d <= 7; d++)
+                _SelectChip(
+                  label: _weekdayShort[d - 1],
+                  selected: _weekday == d,
+                  onTap: () => setState(() => _weekday = d),
+                ),
+            ],
+          ),
+          SizedBox(height: 20),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _sectionLabel(context, 'INÍCIO'),
+                    SizedBox(height: 8),
+                    _PickerField(
+                      label: _formatTimeOfDay(_startTime),
+                      icon: Icons.schedule_rounded,
+                      onTap: _pickStartTime,
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _sectionLabel(context, 'DURAÇÃO'),
+                    SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final m in _durationOptions)
+                          _SelectChip(
+                            label: _durationLabel(m),
+                            selected: _durationMinutes == m,
+                            onTap: () => setState(() => _durationMinutes = m),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 6),
+          Text(
+            'Toda ${_weekdayFull(_weekday)}, '
+            '${_formatTimeOfDay(_startTime)} – $_endTimeLabel',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppColors.brand,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          SizedBox(height: 20),
+          _sectionLabel(context, 'MENSALISTA'),
+          SizedBox(height: 8),
+          TextField(
+            controller: _nameController,
+            textCapitalization: TextCapitalization.words,
+            style: TextStyle(color: context.themeColors.onSurface),
+            decoration: _inputDecoration(
+              context,
+              hint: 'Nome de quem fica com o horário',
+            ),
+          ),
+          SizedBox(height: 20),
+          _sectionLabel(context, 'VALOR POR SEMANA (R\$)'),
+          SizedBox(height: 8),
+          TextField(
+            controller: _amountController,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) => _amountEdited = true,
+            style: TextStyle(color: context.themeColors.onSurface),
+            decoration: _inputDecoration(context, hint: 'Ex: 120.00'),
+          ),
+          SizedBox(height: 6),
+          Text(
+            'Acerto direto com a arena (pagamento no local).',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: context.themeColors.onSurfaceMuted,
+            ),
+          ),
+          SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _sectionLabel(context, 'COMEÇA EM'),
+                    SizedBox(height: 8),
+                    _PickerField(
+                      label: DateFormat('dd/MM/yyyy').format(_startDate),
+                      icon: Icons.event_rounded,
+                      onTap: _pickStartDate,
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _sectionLabel(context, 'TERMINA EM (OPCIONAL)'),
+                    SizedBox(height: 8),
+                    _PickerField(
+                      label: _endDate != null
+                          ? DateFormat('dd/MM/yyyy').format(_endDate!)
+                          : 'Sem data fim',
+                      icon: _endDate != null
+                          ? Icons.close_rounded
+                          : Icons.event_repeat_rounded,
+                      onTap: _pickEndDate,
+                      onIconTap: _endDate != null
+                          ? () => setState(() => _endDate = null)
+                          : null,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: 32),
+          FilledButton(
+            onPressed: _busy ? null : () => _submit(arenaId, selectedCourt),
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.brand,
+              foregroundColor: AppColors.black,
+              padding: const EdgeInsets.symmetric(vertical: 16),
+            ),
+            child: _busy
+                ? SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(
+                    'Criar horário fixo',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
           ),
         ],
-        SizedBox(height: 24),
-        _sectionLabel(context, 'QUADRA'),
-        SizedBox(height: 8),
-        DropdownButtonFormField<String>(
-          initialValue: selectedCourt?.id,
-          items: [
-            for (final c in courts)
-              DropdownMenuItem(value: c.id, child: Text(c.name)),
-          ],
-          onChanged: (v) => setState(() => _courtId = v),
-          decoration: _inputDecoration(context),
-          dropdownColor: context.themeColors.surfaceSheet,
-          style: TextStyle(color: context.themeColors.onSurface),
-        ),
-        SizedBox(height: 20),
-        _sectionLabel(context, 'DIA DA SEMANA'),
-        SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (var d = 1; d <= 7; d++)
-              _SelectChip(
-                label: _weekdayShort[d - 1],
-                selected: _weekday == d,
-                onTap: () => setState(() => _weekday = d),
-              ),
-          ],
-        ),
-        SizedBox(height: 20),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _sectionLabel(context, 'INÍCIO'),
-                  SizedBox(height: 8),
-                  _PickerField(
-                    label: _formatTimeOfDay(_startTime),
-                    icon: Icons.schedule_rounded,
-                    onTap: _pickStartTime,
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _sectionLabel(context, 'DURAÇÃO'),
-                  SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final m in _durationOptions)
-                        _SelectChip(
-                          label: _durationLabel(m),
-                          selected: _durationMinutes == m,
-                          onTap: () => setState(() => _durationMinutes = m),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        SizedBox(height: 6),
-        Text(
-          'Toda ${_weekdayFull(_weekday)}, '
-          '${_formatTimeOfDay(_startTime)} – $_endTimeLabel',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: AppColors.brand,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        SizedBox(height: 20),
-        _sectionLabel(context, 'MENSALISTA'),
-        SizedBox(height: 8),
-        TextField(
-          controller: _nameController,
-          textCapitalization: TextCapitalization.words,
-          style: TextStyle(color: context.themeColors.onSurface),
-          decoration: _inputDecoration(
-            context,
-            hint: 'Nome de quem fica com o horário',
-          ),
-        ),
-        SizedBox(height: 20),
-        _sectionLabel(context, 'VALOR POR SEMANA (R\$)'),
-        SizedBox(height: 8),
-        TextField(
-          controller: _amountController,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          onChanged: (_) => _amountEdited = true,
-          style: TextStyle(color: context.themeColors.onSurface),
-          decoration: _inputDecoration(context, hint: 'Ex: 120.00'),
-        ),
-        SizedBox(height: 6),
-        Text(
-          'Acerto direto com a arena (pagamento no local).',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: context.themeColors.onSurfaceMuted,
-          ),
-        ),
-        SizedBox(height: 20),
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _sectionLabel(context, 'COMEÇA EM'),
-                  SizedBox(height: 8),
-                  _PickerField(
-                    label: DateFormat('dd/MM/yyyy').format(_startDate),
-                    icon: Icons.event_rounded,
-                    onTap: _pickStartDate,
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _sectionLabel(context, 'TERMINA EM (OPCIONAL)'),
-                  SizedBox(height: 8),
-                  _PickerField(
-                    label: _endDate != null
-                        ? DateFormat('dd/MM/yyyy').format(_endDate!)
-                        : 'Sem data fim',
-                    icon: _endDate != null
-                        ? Icons.close_rounded
-                        : Icons.event_repeat_rounded,
-                    onTap: _pickEndDate,
-                    onIconTap: _endDate != null
-                        ? () => setState(() => _endDate = null)
-                        : null,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        SizedBox(height: 32),
-        FilledButton(
-          onPressed: _busy ? null : () => _submit(arenaId, selectedCourt),
-          style: FilledButton.styleFrom(
-            backgroundColor: AppColors.brand,
-            foregroundColor: AppColors.black,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-          ),
-          child: _busy
-              ? SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Text(
-                  'Criar horário fixo',
-                  style: TextStyle(fontWeight: FontWeight.w800),
-                ),
-        ),
-      ],
+      ),
     );
   }
 

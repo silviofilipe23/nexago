@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/errors/friendly_error_message.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/profiles/app_user_profile.dart';
 import '../../../core/profiles/users_repository.dart';
 import '../../../core/search/search_keywords.dart';
@@ -253,60 +254,63 @@ class _ArenaManualBookingPageState
               Expanded(
                 // Formulário curto: tudo construído de uma vez (ListView
                 // descartaria campos fora da tela e o foco junto).
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        timeRange,
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: colors.onSurface,
+                child: NexaReadableInset(
+                  builder: (_, inset) => SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          timeRange,
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: colors.onSurface,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Reserva de balcão: o horário sai da agenda pública e o '
-                        'pagamento é acertado direto com a arena.',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: colors.onSurfaceMuted,
-                          height: 1.4,
+                        const SizedBox(height: 6),
+                        Text(
+                          'Reserva de balcão: o horário sai da agenda pública e o '
+                          'pagamento é acertado direto com a arena.',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: colors.onSurfaceMuted,
+                            height: 1.4,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 20),
-                      _buildEndTimeSelect(context, chain),
-                      const SizedBox(height: 20),
-                      ..._buildCustomer(context),
-                      const SizedBox(height: 20),
-                      _label(context, 'VALOR (R\$)'),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: _amountController,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
+                        const SizedBox(height: 20),
+                        _buildEndTimeSelect(context, chain),
+                        const SizedBox(height: 20),
+                        ..._buildCustomer(context),
+                        const SizedBox(height: 20),
+                        _label(context, 'VALOR (R\$)'),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: _amountController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          onChanged: (_) =>
+                              setState(() => _amountEdited = true),
+                          style: TextStyle(color: colors.onSurface),
+                          decoration: _decoration(context, hint: 'Ex: 120,00'),
                         ),
-                        onChanged: (_) => setState(() => _amountEdited = true),
-                        style: TextStyle(color: colors.onSurface),
-                        decoration: _decoration(context, hint: 'Ex: 120,00'),
-                      ),
-                      if (_memberHours != null) ...[
-                        const SizedBox(height: 12),
-                        _buildMemberHours(context, _memberHours!, endTime),
+                        if (_memberHours != null) ...[
+                          const SizedBox(height: 12),
+                          _buildMemberHours(context, _memberHours!, endTime),
+                        ],
+                        const SizedBox(height: 20),
+                        _label(context, 'NOTA (OPCIONAL)'),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: _noteController,
+                          maxLines: 2,
+                          style: TextStyle(color: colors.onSurface),
+                          decoration: _decoration(
+                            context,
+                            hint: 'Ex: paga no balcão',
+                          ),
+                        ),
                       ],
-                      const SizedBox(height: 20),
-                      _label(context, 'NOTA (OPCIONAL)'),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: _noteController,
-                        maxLines: 2,
-                        style: TextStyle(color: colors.onSurface),
-                        decoration: _decoration(
-                          context,
-                          hint: 'Ex: paga no balcão',
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -321,53 +325,55 @@ class _ArenaManualBookingPageState
   /// Cancelar + Criar reserva fixos no rodapé (sobem junto com o teclado).
   Widget _buildActions(BuildContext context) {
     final colors = context.themeColors;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-      decoration: BoxDecoration(
-        color: colors.canvas,
-        border: Border(
-          top: BorderSide(
-            color: colors.onSurfaceMuted.withValues(alpha: 0.15),
+    return NexaReadableInset(
+      builder: (_, inset) => Container(
+        padding: EdgeInsets.fromLTRB(20 + inset, 12, 20 + inset, 12),
+        decoration: BoxDecoration(
+          color: colors.canvas,
+          border: Border(
+            top: BorderSide(
+              color: colors.onSurfaceMuted.withValues(alpha: 0.15),
+            ),
           ),
         ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: OutlinedButton(
-              onPressed: _busy ? null : _cancel,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: colors.onSurface,
-                side: BorderSide(
-                  color: colors.onSurfaceMuted.withValues(alpha: 0.35),
+        child: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: _busy ? null : _cancel,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: colors.onSurface,
+                  side: BorderSide(
+                    color: colors.onSurfaceMuted.withValues(alpha: 0.35),
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
-                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: const Text('Cancelar'),
               ),
-              child: const Text('Cancelar'),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: FilledButton(
-              onPressed: _busy ? null : _confirm,
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.brand,
-                foregroundColor: AppColors.black,
-                padding: const EdgeInsets.symmetric(vertical: 16),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FilledButton(
+                onPressed: _busy ? null : _confirm,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.brand,
+                  foregroundColor: AppColors.black,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                ),
+                child: _busy
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Text(
+                        'Criar reserva',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
               ),
-              child: _busy
-                  ? const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text(
-                      'Criar reserva',
-                      style: TextStyle(fontWeight: FontWeight.w800),
-                    ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -128,90 +129,95 @@ class _FriendlyMatchDetailPageState
               ),
         ),
       ),
-      body: matchAsync.when(
-        loading: () => const AppLoadingView(),
-        error: (_, __) =>
-            const AppInlineErrorView(message: 'Não foi possível carregar o jogo.'),
-        data: (match) {
-          if (match == null || !match.isParticipant(uid)) {
-            return const AppInlineErrorView(
-                message: 'Jogo não encontrado ou você não participa dele.');
-          }
-          return _MatchBody(
-            match: match,
-            uid: uid,
-            busy: _busy,
-            onAccept: (chosenTime) => _run(
-              () async {
-                await ref
-                    .read(friendlyMatchServiceProvider)
-                    .acceptInvite(match.id, chosenTime: chosenTime);
-                await ref
-                    .read(analyticsServiceProvider)
-                    .logFriendlyMatchInviteAccepted(
-                      wasCounter:
-                          match.status == FriendlyMatchStatus.countered,
-                    );
-              },
-              success: 'Deu match! Jogo confirmado 🎉',
-            ),
-            onDecline: () => _run(
-              () =>
-                  ref.read(friendlyMatchServiceProvider).declineInvite(match.id),
-              success: 'Convite recusado.',
-            ),
-            onCounter: () async {
-              final result = await showFriendlyMatchCounterSheet(
-                context,
-                initialTime: match.scheduledAt.toLocal(),
-              );
-              if (result == null) return;
-              await _run(
-                () => ref.read(friendlyMatchServiceProvider).counterInvite(
-                      matchId: match.id,
-                      scheduledAt: result.scheduledAt,
-                      message: result.message,
-                    ),
-                success: 'Contraproposta enviada.',
-              );
-            },
-            onCancel: () => _confirmCancel(match),
-            onCheckIn: () => _run(
-              () async {
-                final completed =
-                    await ref.read(friendlyMatchServiceProvider).checkIn(match.id);
-                await ref
-                    .read(analyticsServiceProvider)
-                    .logFriendlyMatchCheckedIn();
-                if (mounted && completed) {
-                  showAppSnackBar(context, 'Jogo confirmado pelos dois! 🙌');
-                }
-              },
-              success: null,
-            ),
-            onReview: () async {
-              final result = await showFriendlyMatchReviewSheet(
-                context,
-                otherName: match.otherName(uid),
-              );
-              if (result == null) return;
-              await _run(
-                () async {
-                  await ref.read(friendlyMatchServiceProvider).submitReview(
-                        matchId: match.id,
-                        stars: result.stars,
-                        tags: result.tags,
-                        comment: result.comment,
-                      );
-                  await ref
-                      .read(analyticsServiceProvider)
-                      .logFriendlyMatchReviewSubmitted(stars: result.stars);
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: matchAsync.when(
+            loading: () => const AppLoadingView(),
+            error: (_, __) =>
+                const AppInlineErrorView(message: 'Não foi possível carregar o jogo.'),
+            data: (match) {
+              if (match == null || !match.isParticipant(uid)) {
+                return const AppInlineErrorView(
+                    message: 'Jogo não encontrado ou você não participa dele.');
+              }
+              return _MatchBody(
+                match: match,
+                uid: uid,
+                busy: _busy,
+                onAccept: (chosenTime) => _run(
+                  () async {
+                    await ref
+                        .read(friendlyMatchServiceProvider)
+                        .acceptInvite(match.id, chosenTime: chosenTime);
+                    await ref
+                        .read(analyticsServiceProvider)
+                        .logFriendlyMatchInviteAccepted(
+                          wasCounter:
+                              match.status == FriendlyMatchStatus.countered,
+                        );
+                  },
+                  success: 'Deu match! Jogo confirmado 🎉',
+                ),
+                onDecline: () => _run(
+                  () =>
+                      ref.read(friendlyMatchServiceProvider).declineInvite(match.id),
+                  success: 'Convite recusado.',
+                ),
+                onCounter: () async {
+                  final result = await showFriendlyMatchCounterSheet(
+                    context,
+                    initialTime: match.scheduledAt.toLocal(),
+                  );
+                  if (result == null) return;
+                  await _run(
+                    () => ref.read(friendlyMatchServiceProvider).counterInvite(
+                          matchId: match.id,
+                          scheduledAt: result.scheduledAt,
+                          message: result.message,
+                        ),
+                    success: 'Contraproposta enviada.',
+                  );
                 },
-                success: 'Avaliação enviada. Fica oculta até o outro avaliar.',
+                onCancel: () => _confirmCancel(match),
+                onCheckIn: () => _run(
+                  () async {
+                    final completed =
+                        await ref.read(friendlyMatchServiceProvider).checkIn(match.id);
+                    await ref
+                        .read(analyticsServiceProvider)
+                        .logFriendlyMatchCheckedIn();
+                    if (mounted && completed) {
+                      showAppSnackBar(context, 'Jogo confirmado pelos dois! 🙌');
+                    }
+                  },
+                  success: null,
+                ),
+                onReview: () async {
+                  final result = await showFriendlyMatchReviewSheet(
+                    context,
+                    otherName: match.otherName(uid),
+                  );
+                  if (result == null) return;
+                  await _run(
+                    () async {
+                      await ref.read(friendlyMatchServiceProvider).submitReview(
+                            matchId: match.id,
+                            stars: result.stars,
+                            tags: result.tags,
+                            comment: result.comment,
+                          );
+                      await ref
+                          .read(analyticsServiceProvider)
+                          .logFriendlyMatchReviewSubmitted(stars: result.stars);
+                    },
+                    success: 'Avaliação enviada. Fica oculta até o outro avaliar.',
+                  );
+                },
               );
             },
-          );
-        },
+          ),
+        ),
       ),
     );
   }

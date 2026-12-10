@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/friendly_error_message.dart';
@@ -130,115 +131,120 @@ class _PartnerLeadFormPageState extends ConsumerState<PartnerLeadFormPage> {
     final error = _error;
     return Scaffold(
       backgroundColor: colors.canvas,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            BenefitsTitleHeader(
-              title: partner.ctaLabel.isEmpty
-                  ? 'Quero contratar'
-                  : partner.ctaLabel,
-              subtitle: partner.name,
-              onBack: _back,
-            ),
-            Expanded(
-              child: AutofillGroup(
-                child: ListView(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.screenH,
-                    AppSpacing.xs,
-                    AppSpacing.screenH,
-                    AppSpacing.xxl,
-                  ),
-                  children: [
-                    _PartnerSummary(partner: partner),
-                    const SizedBox(height: AppSpacing.md + 2),
-                    PartnerLeadField(
-                      key: const Key('benefits-lead-name'),
-                      label: 'Nome',
-                      controller: _name,
-                      fromProfile: _nameFromProfile,
-                      textCapitalization: TextCapitalization.words,
-                      autofillHints: const [AutofillHints.name],
-                    ),
-                    const SizedBox(height: AppSpacing.md + 2),
-                    PartnerLeadField(
-                      key: const Key('benefits-lead-whatsapp'),
-                      label: 'WhatsApp',
-                      controller: _whatsapp,
-                      fromProfile: _whatsappFromProfile,
-                      hint: '(00) 00000-0000',
-                      keyboardType: TextInputType.phone,
-                      inputFormatters: [BrPhoneInputFormatter()],
-                      autofillHints: const [AutofillHints.telephoneNumber],
-                    ),
-                    const SizedBox(height: AppSpacing.md + 2),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                BenefitsTitleHeader(
+                  title: partner.ctaLabel.isEmpty
+                      ? 'Quero contratar'
+                      : partner.ctaLabel,
+                  subtitle: partner.name,
+                  onBack: _back,
+                ),
+                Expanded(
+                  child: AutofillGroup(
+                    child: ListView(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.screenH,
+                        AppSpacing.xs,
+                        AppSpacing.screenH,
+                        AppSpacing.xxl,
+                      ),
                       children: [
-                        Expanded(
-                          flex: 13,
-                          child: PartnerLeadField(
-                            key: const Key('benefits-lead-neighborhood'),
-                            label: 'Bairro',
-                            controller: _neighborhood,
-                            textCapitalization: TextCapitalization.words,
-                          ),
+                        _PartnerSummary(partner: partner),
+                        const SizedBox(height: AppSpacing.md + 2),
+                        PartnerLeadField(
+                          key: const Key('benefits-lead-name'),
+                          label: 'Nome',
+                          controller: _name,
+                          fromProfile: _nameFromProfile,
+                          textCapitalization: TextCapitalization.words,
+                          autofillHints: const [AutofillHints.name],
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          flex: 10,
-                          child: PartnerLeadField(
-                            key: const Key('benefits-lead-cep'),
-                            label: 'CEP',
-                            controller: _cep,
-                            hint: '00000-000',
-                            mono: true,
-                            keyboardType: TextInputType.number,
-                            inputFormatters: [CepInputFormatter()],
-                            autofillHints: const [AutofillHints.postalCode],
-                            textInputAction: TextInputAction.done,
-                          ),
+                        const SizedBox(height: AppSpacing.md + 2),
+                        PartnerLeadField(
+                          key: const Key('benefits-lead-whatsapp'),
+                          label: 'WhatsApp',
+                          controller: _whatsapp,
+                          fromProfile: _whatsappFromProfile,
+                          hint: '(00) 00000-0000',
+                          keyboardType: TextInputType.phone,
+                          inputFormatters: [BrPhoneInputFormatter()],
+                          autofillHints: const [AutofillHints.telephoneNumber],
                         ),
+                        const SizedBox(height: AppSpacing.md + 2),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              flex: 13,
+                              child: PartnerLeadField(
+                                key: const Key('benefits-lead-neighborhood'),
+                                label: 'Bairro',
+                                controller: _neighborhood,
+                                textCapitalization: TextCapitalization.words,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              flex: 10,
+                              child: PartnerLeadField(
+                                key: const Key('benefits-lead-cep'),
+                                label: 'CEP',
+                                controller: _cep,
+                                hint: '00000-000',
+                                mono: true,
+                                keyboardType: TextInputType.number,
+                                inputFormatters: [CepInputFormatter()],
+                                autofillHints: const [AutofillHints.postalCode],
+                                textInputAction: TextInputAction.done,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.lg),
+                        PartnerLeadConsent(
+                          partner: partner,
+                          value: _consent,
+                          onChanged: (value) => setState(() {
+                            _consent = value;
+                            _error = null;
+                          }),
+                        ),
+                        if (error != null) ...[
+                          const SizedBox(height: AppSpacing.md),
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              error,
+                              key: const Key('benefits-lead-error'),
+                              style: AppTypography.bodyS.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: colors.live,
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.lg),
-                    PartnerLeadConsent(
-                      partner: partner,
-                      value: _consent,
-                      onChanged: (value) => setState(() {
-                        _consent = value;
-                        _error = null;
-                      }),
-                    ),
-                    if (error != null) ...[
-                      const SizedBox(height: AppSpacing.md),
-                      Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          error,
-                          key: const Key('benefits-lead-error'),
-                          style: AppTypography.bodyS.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: colors.live,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
-              ),
+                BenefitCtaBar(
+                  buttonKey: const Key('benefits-lead-submit'),
+                  label: 'Enviar',
+                  hint: _consent ? null : 'Marque a autorização para enviar',
+                  busy: _submitting,
+                  onPressed: _consent ? () => _submit(partner) : null,
+                ),
+              ],
             ),
-            BenefitCtaBar(
-              buttonKey: const Key('benefits-lead-submit'),
-              label: 'Enviar',
-              hint: _consent ? null : 'Marque a autorização para enviar',
-              busy: _submitting,
-              onPressed: _consent ? () => _submit(partner) : null,
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -317,17 +323,22 @@ class _PartnerLeadFormPageState extends ConsumerState<PartnerLeadFormPage> {
     }
     return Scaffold(
       backgroundColor: context.themeColors.canvas,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            BenefitsTitleHeader(
-              title: 'Quero contratar',
-              subtitle: 'Clube de Vantagens',
-              onBack: _back,
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                BenefitsTitleHeader(
+                  title: 'Quero contratar',
+                  subtitle: 'Clube de Vantagens',
+                  onBack: _back,
+                ),
+                Expanded(child: body),
+              ],
             ),
-            Expanded(child: body),
-          ],
+          ),
         ),
       ),
     );

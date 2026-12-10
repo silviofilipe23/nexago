@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/formatting/app_currency_format.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -109,8 +110,8 @@ class CenterCoachStudentPage extends ConsumerWidget {
     final canEnroll =
         (member?.has('enroll_students') ?? false) && student != null;
 
-    final list = ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+    final list = NexaReadableInset(builder: (context, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
         children: [
           if (member == null || !member.isActive)
             const ProfessorLinksCard(
@@ -214,7 +215,7 @@ class CenterCoachStudentPage extends ConsumerWidget {
             ),
           ],
         ],
-      );
+      ));
 
     return ProfessorLinksScaffold(
       title: 'Aluno',

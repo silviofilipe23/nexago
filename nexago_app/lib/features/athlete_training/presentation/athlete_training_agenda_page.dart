@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme_colors.dart';
@@ -70,11 +71,11 @@ class _AthleteTrainingAgendaPageState
           refreshAthleteTrainingCenters(ref);
           await ref.read(myClassAgendaProvider.future);
         },
-        child: ListView(
+        child: NexaReadableInset(builder: (_, inset) => ListView(
           padding: EdgeInsets.fromLTRB(
-            20,
+            20 + inset,
             8,
-            20,
+            20 + inset,
             trainingShellBottomPadding(context),
           ),
           children: [
@@ -198,7 +199,7 @@ class _AthleteTrainingAgendaPageState
               ),
             ],
           ],
-        ),
+        )),
       ),
     );
   }

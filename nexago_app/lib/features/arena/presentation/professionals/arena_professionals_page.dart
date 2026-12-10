@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -166,146 +167,150 @@ class _ProfessionalsViewState extends ConsumerState<_ProfessionalsView> {
         _status == null &&
         _search.text.trim().isEmpty;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
-      children: [
-        _KpiGrid(kpis: kpis),
-        if (pending.isNotEmpty) ...[
-          const SizedBox(height: 22),
-          ArenaProfessorSectionHead(
-            title: 'Solicitações pendentes',
-            hint: pending.length == 1
-                ? '1 professor pediu vínculo'
-                : '${pending.length} professores pediram vínculo',
-          ),
-          const SizedBox(height: 10),
-          for (var i = 0; i < pending.length; i++) ...[
-            if (i > 0) const SizedBox(height: 10),
-            ArenaProfessorRequestCard(
-              link: pending[i],
-              now: now,
-              highlight: i == 0,
-              busy: _busyIds.contains(pending[i].id),
-              onAnalyze: canManage
-                  ? () => analyzeArenaProfessorRequestFlow(
-                        context,
-                        ref,
-                        pending[i],
-                        onBusy: (busy) => _setBusy(pending[i].id, busy),
-                      )
-                  : () => _open(pending[i]),
-              onReject: canManage
-                  ? () => rejectArenaProfessorRequestFlow(
-                        context,
-                        ref,
-                        pending[i],
-                        onBusy: (busy) => _setBusy(pending[i].id, busy),
-                      )
-                  : null,
+    return NexaReadableInset(
+      builder: (_, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(20 + inset, 4, 20 + inset, 32),
+        children: [
+          _KpiGrid(kpis: kpis),
+          if (pending.isNotEmpty) ...[
+            const SizedBox(height: 22),
+            ArenaProfessorSectionHead(
+              title: 'Solicitações pendentes',
+              hint: pending.length == 1
+                  ? '1 professor pediu vínculo'
+                  : '${pending.length} professores pediram vínculo',
             ),
+            const SizedBox(height: 10),
+            for (var i = 0; i < pending.length; i++) ...[
+              if (i > 0) const SizedBox(height: 10),
+              ArenaProfessorRequestCard(
+                link: pending[i],
+                now: now,
+                highlight: i == 0,
+                busy: _busyIds.contains(pending[i].id),
+                onAnalyze: canManage
+                    ? () => analyzeArenaProfessorRequestFlow(
+                          context,
+                          ref,
+                          pending[i],
+                          onBusy: (busy) => _setBusy(pending[i].id, busy),
+                        )
+                    : () => _open(pending[i]),
+                onReject: canManage
+                    ? () => rejectArenaProfessorRequestFlow(
+                          context,
+                          ref,
+                          pending[i],
+                          onBusy: (busy) => _setBusy(pending[i].id, busy),
+                        )
+                    : null,
+              ),
+            ],
           ],
-        ],
-        const SizedBox(height: 24),
-        const ProfessorLinksKicker('Professores'),
-        const SizedBox(height: 10),
-        if (total > 0) ...[
-          TextField(
-            key: const Key('arena-professor-search'),
-            controller: _search,
-            onChanged: (_) => setState(() {}),
-            textInputAction: TextInputAction.search,
-            style: AppTypography.bodyM.copyWith(
-              fontSize: 13.5,
-              color: colors.onSurface,
-            ),
-            decoration: arenaProfessorInputDecoration(
-              context,
-              hint: 'Buscar professor pelo nome',
-              icon: Icons.search_rounded,
-            ),
-          ),
+          const SizedBox(height: 24),
+          const ProfessorLinksKicker('Professores'),
           const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            child: Row(
-              children: [
-                ArenaProfessorFilterChip(
-                  label: 'Todos · $total',
-                  selected:
-                      _type == ArenaProfessorTypeFilter.all && _status == null,
-                  onTap: () => setState(() {
-                    _type = ArenaProfessorTypeFilter.all;
-                    _status = null;
-                  }),
-                ),
-                const SizedBox(width: 6),
-                ArenaProfessorFilterChip(
-                  label: 'Equipe da arena',
-                  dotColor: AppColors.brandHover,
-                  selected: _type == ArenaProfessorTypeFilter.arenaStaff,
-                  onTap: () => _toggleType(ArenaProfessorTypeFilter.arenaStaff),
-                ),
-                const SizedBox(width: 6),
-                ArenaProfessorFilterChip(
-                  label: 'Independentes',
-                  dotColor: ProfessorLinksStyle.blue,
-                  selected: _type == ArenaProfessorTypeFilter.independent,
-                  onTap: () =>
-                      _toggleType(ArenaProfessorTypeFilter.independent),
-                ),
-                Container(
-                  width: 1,
-                  height: 22,
-                  margin: const EdgeInsets.symmetric(horizontal: 8),
-                  color: ProfessorLinksStyle.line2(colors),
-                ),
-                for (final chip in arenaProfessorStatusFilters) ...[
-                  ArenaProfessorFilterChip(
-                    label: chip.label,
-                    selected: _status == chip.group,
-                    onTap: () => setState(
-                      () => _status = _status == chip.group ? null : chip.group,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
-        if (rows.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 18),
-            child: Text(
-              total == 0
-                  ? 'Ainda não há professores vinculados — só as solicitações '
-                      'acima.'
-                  : noFilter
-                      ? 'Nenhum professor por aqui.'
-                      : 'Nenhum professor neste filtro.',
-              textAlign: TextAlign.center,
-              style: AppTypography.bodyS.copyWith(
-                color: ProfessorLinksStyle.dim(colors),
+          if (total > 0) ...[
+            TextField(
+              key: const Key('arena-professor-search'),
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+              textInputAction: TextInputAction.search,
+              style: AppTypography.bodyM.copyWith(
+                fontSize: 13.5,
+                color: colors.onSurface,
+              ),
+              decoration: arenaProfessorInputDecoration(
+                context,
+                hint: 'Buscar professor pelo nome',
+                icon: Icons.search_rounded,
               ),
             ),
-          )
-        else
-          for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0) const SizedBox(height: 10),
-            ArenaProfessorRowCard(
-              link: rows[i],
-              now: now,
-              onTap: () => _open(rows[i]),
+            const SizedBox(height: 10),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              child: Row(
+                children: [
+                  ArenaProfessorFilterChip(
+                    label: 'Todos · $total',
+                    selected: _type == ArenaProfessorTypeFilter.all &&
+                        _status == null,
+                    onTap: () => setState(() {
+                      _type = ArenaProfessorTypeFilter.all;
+                      _status = null;
+                    }),
+                  ),
+                  const SizedBox(width: 6),
+                  ArenaProfessorFilterChip(
+                    label: 'Equipe da arena',
+                    dotColor: AppColors.brandHover,
+                    selected: _type == ArenaProfessorTypeFilter.arenaStaff,
+                    onTap: () =>
+                        _toggleType(ArenaProfessorTypeFilter.arenaStaff),
+                  ),
+                  const SizedBox(width: 6),
+                  ArenaProfessorFilterChip(
+                    label: 'Independentes',
+                    dotColor: ProfessorLinksStyle.blue,
+                    selected: _type == ArenaProfessorTypeFilter.independent,
+                    onTap: () =>
+                        _toggleType(ArenaProfessorTypeFilter.independent),
+                  ),
+                  Container(
+                    width: 1,
+                    height: 22,
+                    margin: const EdgeInsets.symmetric(horizontal: 8),
+                    color: ProfessorLinksStyle.line2(colors),
+                  ),
+                  for (final chip in arenaProfessorStatusFilters) ...[
+                    ArenaProfessorFilterChip(
+                      label: chip.label,
+                      selected: _status == chip.group,
+                      onTap: () => setState(
+                        () =>
+                            _status = _status == chip.group ? null : chip.group,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                ],
+              ),
             ),
+            const SizedBox(height: 12),
           ],
-        const SizedBox(height: 18),
-        const ProfessorLinksNote(
-          'Ser “Equipe da arena” não dá acesso ao financeiro, aos preços ou à '
-          'administração. Só valem as permissões marcadas em cada vínculo.',
-        ),
-      ],
+          if (rows.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 18),
+              child: Text(
+                total == 0
+                    ? 'Ainda não há professores vinculados — só as solicitações '
+                        'acima.'
+                    : noFilter
+                        ? 'Nenhum professor por aqui.'
+                        : 'Nenhum professor neste filtro.',
+                textAlign: TextAlign.center,
+                style: AppTypography.bodyS.copyWith(
+                  color: ProfessorLinksStyle.dim(colors),
+                ),
+              ),
+            )
+          else
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) const SizedBox(height: 10),
+              ArenaProfessorRowCard(
+                link: rows[i],
+                now: now,
+                onTap: () => _open(rows[i]),
+              ),
+            ],
+          const SizedBox(height: 18),
+          const ProfessorLinksNote(
+            'Ser “Equipe da arena” não dá acesso ao financeiro, aos preços ou à '
+            'administração. Só valem as permissões marcadas em cada vínculo.',
+          ),
+        ],
+      ),
     );
   }
 
@@ -396,70 +401,72 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
-      children: [
-        Center(
-          child: Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              color: AppColors.brand.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: AppColors.brand.withValues(alpha: 0.3),
+    return NexaReadableInset(
+      builder: (_, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(20 + inset, 24, 20 + inset, 32),
+        children: [
+          Center(
+            child: Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: AppColors.brand.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: AppColors.brand.withValues(alpha: 0.3),
+                ),
+              ),
+              child: const Icon(
+                Icons.sports_rounded,
+                size: 28,
+                color: AppColors.brand,
               ),
             ),
-            child: const Icon(
-              Icons.sports_rounded,
-              size: 28,
-              color: AppColors.brand,
+          ),
+          const SizedBox(height: 18),
+          Text(
+            'Adicione seu primeiro professor',
+            textAlign: TextAlign.center,
+            style: ProfessorLinksStyle.display(21, color: colors.onSurface),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Convide professores da sua equipe ou libere independentes para '
+            'usar a estrutura. Professores também podem pedir vínculo pela '
+            'página da arena — os pedidos aparecem aqui.',
+            textAlign: TextAlign.center,
+            style: AppTypography.bodyS.copyWith(
+              fontSize: 13.5,
+              height: 1.55,
+              color: ProfessorLinksStyle.mute(colors),
             ),
           ),
-        ),
-        const SizedBox(height: 18),
-        Text(
-          'Adicione seu primeiro professor',
-          textAlign: TextAlign.center,
-          style: ProfessorLinksStyle.display(21, color: colors.onSurface),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Convide professores da sua equipe ou libere independentes para '
-          'usar a estrutura. Professores também podem pedir vínculo pela '
-          'página da arena — os pedidos aparecem aqui.',
-          textAlign: TextAlign.center,
-          style: AppTypography.bodyS.copyWith(
-            fontSize: 13.5,
-            height: 1.55,
-            color: ProfessorLinksStyle.mute(colors),
+          const SizedBox(height: 22),
+          if (canManage) ...[
+            ProfessorLinksPrimaryButton(
+              key: const Key('arena-professor-empty-invite'),
+              label: 'Convidar professor',
+              onPressed: onInvite,
+            ),
+            const SizedBox(height: 10),
+          ],
+          ProfessorLinksGhostButton(
+            key: const Key('arena-professor-empty-copy'),
+            label: 'Copiar link da página',
+            onPressed: onCopyLink,
           ),
-        ),
-        const SizedBox(height: 22),
-        if (canManage) ...[
-          ProfessorLinksPrimaryButton(
-            key: const Key('arena-professor-empty-invite'),
-            label: 'Convidar professor',
-            onPressed: onInvite,
-          ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 26),
+          for (final type in ArenaProfessorLinkType.values) ...[
+            ArenaProfessorTypeOption(
+              type: type,
+              selected: false,
+              selectable: false,
+              onTap: null,
+            ),
+            const SizedBox(height: 10),
+          ],
         ],
-        ProfessorLinksGhostButton(
-          key: const Key('arena-professor-empty-copy'),
-          label: 'Copiar link da página',
-          onPressed: onCopyLink,
-        ),
-        const SizedBox(height: 26),
-        for (final type in ArenaProfessorLinkType.values) ...[
-          ArenaProfessorTypeOption(
-            type: type,
-            selected: false,
-            selectable: false,
-            onTap: null,
-          ),
-          const SizedBox(height: 10),
-        ],
-      ],
+      ),
     );
   }
 }

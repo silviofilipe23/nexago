@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -68,158 +69,160 @@ class ClassDirectoryPage extends ConsumerWidget {
       body: RefreshIndicator(
         color: AppColors.brand,
         onRefresh: () => ref.refresh(classDirectoryProvider.future),
-        child: ListView(
-          key: const Key('class-directory-list'),
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
-          children: [
-            NexaSegmentedControl<ClassProviderKind?>(
-              segments: const [
-                NexaSegment(value: null, label: 'Todos'),
-                NexaSegment(value: ClassProviderKind.arena, label: 'Arenas'),
-                NexaSegment(value: ClassProviderKind.center, label: 'CTs'),
-                NexaSegment(
-                  value: ClassProviderKind.professor,
-                  label: 'Professores',
+        child: NexaReadableInset(
+          builder: (context, inset) => ListView(
+            key: const Key('class-directory-list'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.fromLTRB(16 + inset, 8, 16 + inset, 40),
+            children: [
+              NexaSegmentedControl<ClassProviderKind?>(
+                segments: const [
+                  NexaSegment(value: null, label: 'Todos'),
+                  NexaSegment(value: ClassProviderKind.arena, label: 'Arenas'),
+                  NexaSegment(value: ClassProviderKind.center, label: 'CTs'),
+                  NexaSegment(
+                    value: ClassProviderKind.professor,
+                    label: 'Professores',
+                  ),
+                ],
+                selected: filters.kind,
+                onChanged: (k) =>
+                    setFilters.state = filters.copyWith(kind: () => k),
+              ),
+              if (sports.length > 1) ...[
+                const SizedBox(height: 12),
+                _HScroll(
+                  children: [
+                    for (final s in sports)
+                      AvailabilityChoiceChip(
+                        key: Key('class-directory-sport-$s'),
+                        label: s,
+                        selected: filters.sport == s,
+                        onTap: () => setFilters.state = filters.copyWith(
+                          sport: () => filters.sport == s ? null : s,
+                        ),
+                      ),
+                  ],
                 ),
               ],
-              selected: filters.kind,
-              onChanged: (k) =>
-                  setFilters.state = filters.copyWith(kind: () => k),
-            ),
-            if (sports.length > 1) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               _HScroll(
                 children: [
-                  for (final s in sports)
-                    AvailabilityChoiceChip(
-                      key: Key('class-directory-sport-$s'),
-                      label: s,
-                      selected: filters.sport == s,
-                      onTap: () => setFilters.state = filters.copyWith(
-                        sport: () => filters.sport == s ? null : s,
-                      ),
-                    ),
-                ],
-              ),
-            ],
-            const SizedBox(height: 10),
-            _HScroll(
-              children: [
-                DirectoryQuickChip(
-                  key: const Key('class-directory-filters'),
-                  label: 'Filtros',
-                  icon: Icons.tune_rounded,
-                  count: filters.sheetCount,
-                  selected: filters.sheetCount > 0,
-                  onTap: () => _openFilters(context, ref, all ?? const []),
-                ),
-                DirectoryQuickChip(
-                  key: const Key('class-directory-opening'),
-                  label: 'Com vaga / horário',
-                  selected: filters.withOpening,
-                  onTap: () => setFilters.state =
-                      filters.copyWith(withOpening: !filters.withOpening),
-                ),
-                DirectoryQuickChip(
-                  key: const Key('class-directory-free-trial'),
-                  label: 'Experimental grátis',
-                  selected: filters.freeTrial,
-                  onTap: () => setFilters.state =
-                      filters.copyWith(freeTrial: !filters.freeTrial),
-                ),
-                if (level != null)
                   DirectoryQuickChip(
-                    key: const Key('class-directory-my-level'),
-                    label: 'Meu nível',
-                    selected: filters.levels.length == 1 &&
-                        filters.levels.contains(level.code),
-                    onTap: () {
-                      final on = filters.levels.length == 1 &&
-                          filters.levels.contains(level.code);
-                      setFilters.state = filters.copyWith(
-                        levels: on ? const {} : {level.code},
-                      );
-                    },
+                    key: const Key('class-directory-filters'),
+                    label: 'Filtros',
+                    icon: Icons.tune_rounded,
+                    count: filters.sheetCount,
+                    selected: filters.sheetCount > 0,
+                    onTap: () => _openFilters(context, ref, all ?? const []),
                   ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            ProfessorLinksNote(
-              level != null
-                  ? 'Turmas para o seu nível (${level.label}) aparecem em '
-                      'destaque nos cards${origin?.lat != null ? ', do mais perto ao mais longe' : ''}.'
-                  : origin?.lat != null
-                      ? 'Do mais perto ao mais longe de você.'
-                      : 'Libere a localização na aba Reservar para ver os mais '
-                          'perto de você primeiro.',
-              key: const Key('class-directory-note'),
-              tone: ProfessorLinksNoteTone.blue,
-            ),
-            const SizedBox(height: 14),
-            if (list == null && async.hasError)
-              ProfessorRetryCard(
-                message: 'Não foi possível carregar as aulas.',
-                onRetry: () => ref.invalidate(classDirectoryProvider),
-              )
-            else if (list == null)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 48),
-                child: Center(
-                  child: CircularProgressIndicator(color: AppColors.brand),
-                ),
-              )
-            else ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: ProfessorLinksKicker(
-                      '${list.length} '
-                      '${list.length == 1 ? 'resultado' : 'resultados'}',
+                  DirectoryQuickChip(
+                    key: const Key('class-directory-opening'),
+                    label: 'Com vaga / horário',
+                    selected: filters.withOpening,
+                    onTap: () => setFilters.state =
+                        filters.copyWith(withOpening: !filters.withOpening),
+                  ),
+                  DirectoryQuickChip(
+                    key: const Key('class-directory-free-trial'),
+                    label: 'Experimental grátis',
+                    selected: filters.freeTrial,
+                    onTap: () => setFilters.state =
+                        filters.copyWith(freeTrial: !filters.freeTrial),
+                  ),
+                  if (level != null)
+                    DirectoryQuickChip(
+                      key: const Key('class-directory-my-level'),
+                      label: 'Meu nível',
+                      selected: filters.levels.length == 1 &&
+                          filters.levels.contains(level.code),
+                      onTap: () {
+                        final on = filters.levels.length == 1 &&
+                            filters.levels.contains(level.code);
+                        setFilters.state = filters.copyWith(
+                          levels: on ? const {} : {level.code},
+                        );
+                      },
                     ),
-                  ),
-                  Text(
-                    origin?.lat != null ? 'Mais perto' : 'Por nome',
-                    style: AppTypography.bodyS.copyWith(
-                      fontSize: 12,
-                      color: ProfessorLinksStyle.mute(colors),
-                    ),
-                  ),
                 ],
               ),
-              const SizedBox(height: 10),
-              if (list.isEmpty)
-                ProfessorLinksCard(
-                  key: const Key('class-directory-empty'),
-                  child: Text(
-                    all!.isEmpty
-                        ? 'Ainda não há arenas, CTs ou professores com aulas '
-                            'abertas por aqui.'
-                        : 'Nada encontrado com esses filtros.',
-                    textAlign: TextAlign.center,
-                    style: AppTypography.bodyS.copyWith(
-                      fontSize: 13,
-                      color: ProfessorLinksStyle.dim(colors),
-                    ),
+              const SizedBox(height: 12),
+              ProfessorLinksNote(
+                level != null
+                    ? 'Turmas para o seu nível (${level.label}) aparecem em '
+                        'destaque nos cards${origin?.lat != null ? ', do mais perto ao mais longe' : ''}.'
+                    : origin?.lat != null
+                        ? 'Do mais perto ao mais longe de você.'
+                        : 'Libere a localização na aba Reservar para ver os mais '
+                            'perto de você primeiro.',
+                key: const Key('class-directory-note'),
+                tone: ProfessorLinksNoteTone.blue,
+              ),
+              const SizedBox(height: 14),
+              if (list == null && async.hasError)
+                ProfessorRetryCard(
+                  message: 'Não foi possível carregar as aulas.',
+                  onRetry: () => ref.invalidate(classDirectoryProvider),
+                )
+              else if (list == null)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 48),
+                  child: Center(
+                    child: CircularProgressIndicator(color: AppColors.brand),
                   ),
                 )
-              else
-                for (final item in list) ...[
-                  if (item.kind == ClassProviderKind.professor)
-                    ClassProfessorCard(
-                      item: item,
-                      onTap: () => openClassProvider(context, item),
-                    )
-                  else
-                    ClassPlaceCard(
-                      item: item,
-                      slot: directoryCardSlot(item, filters),
-                      onTap: () => openClassProvider(context, item),
+              else ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: ProfessorLinksKicker(
+                        '${list.length} '
+                        '${list.length == 1 ? 'resultado' : 'resultados'}',
+                      ),
                     ),
-                  const SizedBox(height: 12),
-                ],
+                    Text(
+                      origin?.lat != null ? 'Mais perto' : 'Por nome',
+                      style: AppTypography.bodyS.copyWith(
+                        fontSize: 12,
+                        color: ProfessorLinksStyle.mute(colors),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (list.isEmpty)
+                  ProfessorLinksCard(
+                    key: const Key('class-directory-empty'),
+                    child: Text(
+                      all!.isEmpty
+                          ? 'Ainda não há arenas, CTs ou professores com aulas '
+                              'abertas por aqui.'
+                          : 'Nada encontrado com esses filtros.',
+                      textAlign: TextAlign.center,
+                      style: AppTypography.bodyS.copyWith(
+                        fontSize: 13,
+                        color: ProfessorLinksStyle.dim(colors),
+                      ),
+                    ),
+                  )
+                else
+                  for (final item in list) ...[
+                    if (item.kind == ClassProviderKind.professor)
+                      ClassProfessorCard(
+                        item: item,
+                        onTap: () => openClassProvider(context, item),
+                      )
+                    else
+                      ClassPlaceCard(
+                        item: item,
+                        slot: directoryCardSlot(item, filters),
+                        onTap: () => openClassProvider(context, item),
+                      ),
+                    const SizedBox(height: 12),
+                  ],
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

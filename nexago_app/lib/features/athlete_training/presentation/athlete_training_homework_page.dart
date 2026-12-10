@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -119,23 +120,25 @@ class _AthleteTrainingHomeworkPageState
       return ProfessorLinksScaffold(
         title: 'Treino em casa',
         onBack: () => popOrGo(context, AppRoutes.athleteTrainings),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-          children: [
-            if (async.isLoading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 40),
-                child: Center(
-                  child: CircularProgressIndicator(color: AppColors.brand),
-                ),
-              )
-            else
-              const ProfessorLinksNote(
-                'Esta tarefa não está disponível para esta conta.',
-                key: Key('homework-missing'),
-              ),
-          ],
-        ),
+        body: NexaReadableInset(
+            builder: (_, inset) => ListView(
+                  padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+                  children: [
+                    if (async.isLoading)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 40),
+                        child: Center(
+                          child:
+                              CircularProgressIndicator(color: AppColors.brand),
+                        ),
+                      )
+                    else
+                      const ProfessorLinksNote(
+                        'Esta tarefa não está disponível para esta conta.',
+                        key: Key('homework-missing'),
+                      ),
+                  ],
+                )),
       );
     }
 
@@ -165,124 +168,128 @@ class _AthleteTrainingHomeworkPageState
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              children: [
-                if (homework.videoUrl != null) ...[
-                  _VideoCard(
-                    category: homework.category,
-                    onTap: () => _openVideo(homework.videoUrl!),
-                  ),
-                  const SizedBox(height: 14),
-                ],
-                if (homework.category != null) ...[
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: LessonPlanCategoryTag(homework.category!),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                Text(
-                  homework.name,
-                  style:
-                      ProfessorLinksStyle.display(20, color: colors.onSurface),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '$sets ${sets == 1 ? 'série' : 'séries'} por dia · '
-                  '${homework.daysTarget} '
-                  '${homework.daysTarget == 1 ? 'dia' : 'dias'} na semana',
-                  style: AppTypography.bodyS.copyWith(
-                    fontSize: 13,
-                    color: ProfessorLinksStyle.mute(colors),
-                  ),
-                ),
-                if (homework.detail.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  ProfessorLinksCard(
-                    padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+            child: NexaReadableInset(
+                builder: (_, inset) => ListView(
+                      padding:
+                          EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
                       children: [
-                        ArenaClassAvatar(
-                          initials: arenaClassInitials(view.professorName),
-                          size: 26,
+                        if (homework.videoUrl != null) ...[
+                          _VideoCard(
+                            category: homework.category,
+                            onTap: () => _openVideo(homework.videoUrl!),
+                          ),
+                          const SizedBox(height: 14),
+                        ],
+                        if (homework.category != null) ...[
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: LessonPlanCategoryTag(homework.category!),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        Text(
+                          homework.name,
+                          style: ProfessorLinksStyle.display(20,
+                              color: colors.onSurface),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            homework.detail,
-                            style: AppTypography.bodyS.copyWith(
-                              fontSize: 12.5,
-                              height: 1.45,
-                              color: ProfessorLinksStyle.mute(colors),
+                        const SizedBox(height: 4),
+                        Text(
+                          '$sets ${sets == 1 ? 'série' : 'séries'} por dia · '
+                          '${homework.daysTarget} '
+                          '${homework.daysTarget == 1 ? 'dia' : 'dias'} na semana',
+                          style: AppTypography.bodyS.copyWith(
+                            fontSize: 13,
+                            color: ProfessorLinksStyle.mute(colors),
+                          ),
+                        ),
+                        if (homework.detail.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          ProfessorLinksCard(
+                            padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                ArenaClassAvatar(
+                                  initials:
+                                      arenaClassInitials(view.professorName),
+                                  size: 26,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    homework.detail,
+                                    style: AppTypography.bodyS.copyWith(
+                                      fontSize: 12.5,
+                                      height: 1.45,
+                                      color: ProfessorLinksStyle.mute(colors),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
+                        ],
+                        TrainingSectionTitle(
+                          open
+                              ? 'Hoje · $today de $sets ${sets == 1 ? 'série' : 'séries'}'
+                              : 'Prazo encerrado',
                         ),
-                      ],
-                    ),
-                  ),
-                ],
-                TrainingSectionTitle(
-                  open
-                      ? 'Hoje · $today de $sets ${sets == 1 ? 'série' : 'séries'}'
-                      : 'Prazo encerrado',
-                ),
-                if (open)
-                  Row(
-                    children: [
-                      for (var i = 0; i < sets; i++) ...[
-                        if (i > 0) const SizedBox(width: 8),
-                        Expanded(
-                          child: _SetBox(
-                            key: Key('homework-set-$i'),
-                            index: i,
-                            done: i < today,
-                            onTap: _saving
-                                ? null
-                                : () => setState(
-                                      // Toque marca até aquela série; tocar na
-                                      // última feita desmarca ela.
-                                      () => _draft = i < today && i == today - 1
-                                          ? i
-                                          : i + 1,
-                                    ),
+                        if (open)
+                          Row(
+                            children: [
+                              for (var i = 0; i < sets; i++) ...[
+                                if (i > 0) const SizedBox(width: 8),
+                                Expanded(
+                                  child: _SetBox(
+                                    key: Key('homework-set-$i'),
+                                    index: i,
+                                    done: i < today,
+                                    onTap: _saving
+                                        ? null
+                                        : () => setState(
+                                              // Toque marca até aquela série; tocar na
+                                              // última feita desmarca ela.
+                                              () => _draft =
+                                                  i < today && i == today - 1
+                                                      ? i
+                                                      : i + 1,
+                                            ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          )
+                        else
+                          const ProfessorLinksNote(
+                            'A tarefa valia por uma semana. Seu professor manda a '
+                            'próxima depois da aula.',
+                            key: Key('homework-closed'),
                           ),
+                        TrainingSectionTitle(
+                          'Semana · $daysDone de ${homework.daysTarget} '
+                          '${homework.daysTarget == 1 ? 'dia' : 'dias'}',
+                        ),
+                        Row(
+                          children: [
+                            for (final d in window)
+                              Expanded(
+                                child: _DayDot(
+                                  key: Key('homework-day-$d'),
+                                  label: d == todayKey
+                                      ? 'HOJE'
+                                      : trainingWeekdayDay(d).split(' ').first,
+                                  done: (d == todayKey
+                                          ? today
+                                          : (progress.days[d] ?? 0)) >=
+                                      sets,
+                                  today: d == todayKey,
+                                  future: d.compareTo(todayKey) > 0,
+                                ),
+                              ),
+                          ],
                         ),
                       ],
-                    ],
-                  )
-                else
-                  const ProfessorLinksNote(
-                    'A tarefa valia por uma semana. Seu professor manda a '
-                    'próxima depois da aula.',
-                    key: Key('homework-closed'),
-                  ),
-                TrainingSectionTitle(
-                  'Semana · $daysDone de ${homework.daysTarget} '
-                  '${homework.daysTarget == 1 ? 'dia' : 'dias'}',
-                ),
-                Row(
-                  children: [
-                    for (final d in window)
-                      Expanded(
-                        child: _DayDot(
-                          key: Key('homework-day-$d'),
-                          label: d == todayKey
-                              ? 'HOJE'
-                              : trainingWeekdayDay(d).split(' ').first,
-                          done: (d == todayKey
-                                  ? today
-                                  : (progress.days[d] ?? 0)) >=
-                              sets,
-                          today: d == todayKey,
-                          future: d.compareTo(todayKey) > 0,
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
+                    )),
           ),
           SafeArea(
             top: false,

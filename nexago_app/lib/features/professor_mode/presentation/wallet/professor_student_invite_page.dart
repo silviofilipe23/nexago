@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -65,24 +66,26 @@ class _ProfessorStudentInvitePageState
       title: 'Convite de professor',
       subtitle: 'CARTEIRA DO PROFESSOR',
       onBack: _back,
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-        children: [
-          if (loading)
-            const ProfessorWalletLoading()
-          else if (invite == null)
-            // Sem doc ou sem permissão (convite de outra conta): mesmo aviso.
-            const _Notice(
-              key: Key('professor-invite-missing'),
-              text: 'Este convite não existe mais ou não é para esta conta. '
-                  'Peça ao professor para te convidar de novo.',
-            )
-          else ...[
-            _ProfessorCard(invite: invite),
-            const SizedBox(height: 18),
-            ..._body(invite),
+      body: NexaReadableInset(
+        builder: (context, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+          children: [
+            if (loading)
+              const ProfessorWalletLoading()
+            else if (invite == null)
+              // Sem doc ou sem permissão (convite de outra conta): mesmo aviso.
+              const _Notice(
+                key: Key('professor-invite-missing'),
+                text: 'Este convite não existe mais ou não é para esta conta. '
+                    'Peça ao professor para te convidar de novo.',
+              )
+            else ...[
+              _ProfessorCard(invite: invite),
+              const SizedBox(height: 18),
+              ..._body(invite),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

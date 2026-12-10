@@ -35,6 +35,7 @@ import 'widgets/athlete_settings/athlete_settings_group.dart';
 import 'widgets/athlete_settings/athlete_settings_helpers.dart';
 import 'widgets/athlete_settings/athlete_settings_profile_card.dart';
 import '../../arenas/presentation/arena_booking_navigation.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Configurações do atleta (protótipo 13).
 class AthleteSettingsPage extends ConsumerStatefulWidget {
@@ -186,13 +187,13 @@ class _AthleteSettingsPageState extends ConsumerState<AthleteSettingsPage> {
       backgroundColor: context.themeColors.canvas,
       appBar: _settingsAppBar(theme, onBack: _popOrDiscover),
       body: SafeArea(
-        child: ListView(
+        child: NexaReadableInset(builder: (_, inset) => ListView(
           padding: const EdgeInsets.fromLTRB(
             AthleteSettingsTokens.horizontalPadding,
             8,
             AthleteSettingsTokens.horizontalPadding,
             32,
-          ),
+          ).add(EdgeInsets.symmetric(horizontal: inset)),
           children: [
             AthleteSettingsProfileCard(
               name: athleteDisplayName(profile),
@@ -440,7 +441,7 @@ class _AthleteSettingsPageState extends ConsumerState<AthleteSettingsPage> {
               ),
             ),
           ],
-        ),
+        )),
       ),
     );
   }

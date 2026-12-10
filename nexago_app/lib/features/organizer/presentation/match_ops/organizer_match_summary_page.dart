@@ -15,6 +15,7 @@ import 'widgets/organizer_match_live_table_sanction_sheet.dart';
 import 'widgets/organizer_match_live_table_widgets.dart';
 import 'widgets/organizer_match_validate_widgets.dart';
 import '../../presentation/category_ops/widgets/organizer_team_dual_avatars.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 /// I4 — Súmula e audit log.
 class OrganizerMatchSummaryPage extends ConsumerWidget {
@@ -86,8 +87,8 @@ class OrganizerMatchSummaryPage extends ConsumerWidget {
                 ),
               ),
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                child: NexaReadableInset(builder: (context, inset) => ListView(
+                  padding: EdgeInsets.fromLTRB(16 + inset, 0, 16 + inset, 24),
                   children: [
                     _SummaryMatchCard(
                       match: match,
@@ -109,7 +110,7 @@ class OrganizerMatchSummaryPage extends ConsumerWidget {
                     const SizedBox(height: 24),
                     _SummaryHistorySection(auditAsync: auditAsync),
                   ],
-                ),
+                )),
               ),
               _SummaryBottomBar(
                 onShare: () => nexaShareText(

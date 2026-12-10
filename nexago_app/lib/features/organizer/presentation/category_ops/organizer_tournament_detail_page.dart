@@ -20,6 +20,7 @@ import 'sheets/organizer_tournament_actions_sheet.dart';
 import 'organizer_tournament_navigation.dart';
 import 'widgets/organizer_tournament_explore_section.dart';
 import 'widgets/organizer_tournament_header.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 class OrganizerTournamentDetailPage extends ConsumerStatefulWidget {
   const OrganizerTournamentDetailPage({super.key, required this.tournamentId});
@@ -106,11 +107,11 @@ class _OrganizerTournamentDetailPageState
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: context.themeColors.onSurface,
-                letterSpacing: -0.3,
-                height: 1.1,
-              ),
+                    fontWeight: FontWeight.w800,
+                    color: context.themeColors.onSurface,
+                    letterSpacing: -0.3,
+                    height: 1.1,
+                  ),
             ),
           ],
         ),
@@ -126,12 +127,12 @@ class _OrganizerTournamentDetailPageState
               onPressed: detailAsync.valueOrNull?.tournament == null
                   ? null
                   : () => showOrganizerTournamentActionsSheet(
-                      context,
-                      tournamentId: tournamentId,
-                      tournament: detailAsync.value!.tournament!,
-                      summary: detailAsync.value!.summary,
-                      categories: detailAsync.value!.categories,
-                    ),
+                        context,
+                        tournamentId: tournamentId,
+                        tournament: detailAsync.value!.tournament!,
+                        summary: detailAsync.value!.summary,
+                        categories: detailAsync.value!.categories,
+                      ),
             ),
         ],
       ),
@@ -150,6 +151,7 @@ class _OrganizerTournamentDetailPageState
           );
           final showUniformsTab = organizerTournamentHasUniformKit(tournament);
           _maybeAutoOpenOperationsOnEventDay(tournament);
+          // No tablet o conteúdo fica numa coluna de leitura.
           return CustomScrollView(
             slivers: [
               SliverToBoxAdapter(
@@ -208,7 +210,8 @@ class _OrganizerTournamentDetailPageState
                             ),
                             label: const Text('Dia do jogo'),
                             style: FilledButton.styleFrom(
-                              backgroundColor: context.themeColors.surfaceRaised,
+                              backgroundColor:
+                                  context.themeColors.surfaceRaised,
                               foregroundColor: context.themeColors.onSurface,
                               minimumSize: const Size.fromHeight(44),
                             ),
@@ -230,33 +233,36 @@ class _OrganizerTournamentDetailPageState
                 ),
               ),
               const SliverToBoxAdapter(child: SizedBox(height: 100)),
-            ],
+            ].map((sliver) => SliverNexaContentWidth(sliver: sliver)).toList(),
           );
         },
       ),
       bottomNavigationBar: detailAsync.valueOrNull?.summary == null || isScorer
           ? null
           : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: FilledButton.icon(
-                  onPressed: organizerTournamentDayScheduleEnabled(
-                    detailAsync.valueOrNull?.categories ?? const [],
-                  )
-                      ? () => context.push(
-                            organizerMatchSchedulePath(tournamentId),
-                          )
-                      : null,
-                  icon: const Icon(Icons.calendar_month_rounded, size: 18),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.brand,
-                    foregroundColor: AppColors.black,
-                    disabledBackgroundColor: context.themeColors.surfaceRaised,
-                    disabledForegroundColor:
-                        context.themeColors.onSurfaceMuted,
-                    minimumSize: const Size.fromHeight(48),
+              child: NexaContentWidth(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: FilledButton.icon(
+                    onPressed: organizerTournamentDayScheduleEnabled(
+                      detailAsync.valueOrNull?.categories ?? const [],
+                    )
+                        ? () => context.push(
+                              organizerMatchSchedulePath(tournamentId),
+                            )
+                        : null,
+                    icon: const Icon(Icons.calendar_month_rounded, size: 18),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.brand,
+                      foregroundColor: AppColors.black,
+                      disabledBackgroundColor:
+                          context.themeColors.surfaceRaised,
+                      disabledForegroundColor:
+                          context.themeColors.onSurfaceMuted,
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    label: const Text('Programação do dia'),
                   ),
-                  label: const Text('Programação do dia'),
                 ),
               ),
             ),

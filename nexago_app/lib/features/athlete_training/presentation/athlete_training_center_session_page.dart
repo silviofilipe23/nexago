@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/links/open_external_url.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
@@ -58,8 +59,8 @@ class AthleteTrainingCenterSessionPage extends ConsumerWidget {
           refreshAthleteTrainingCenters(ref);
           await ref.read(athleteTrainingCentersProvider.future);
         },
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+        child: NexaReadableInset(builder: (_, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
           children: [
             if (async.isLoading && center == null)
               const Padding(
@@ -224,7 +225,7 @@ class AthleteTrainingCenterSessionPage extends ConsumerWidget {
               ),
             ],
           ],
-        ),
+        )),
       ),
     );
   }

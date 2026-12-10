@@ -15,6 +15,7 @@ import '../domain/agenda/athlete_agenda_logic.dart';
 import '../domain/agenda/class_agenda_entry.dart';
 import '../domain/agenda/class_story.dart';
 import 'class_story_page.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Abre o detalhe da aula por cima do shell.
 Future<void> openClassSessionDetail(
@@ -59,81 +60,86 @@ class ClassSessionDetailPage extends ConsumerWidget {
               onBack: () => Navigator.of(context).maybePop(),
             ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                children: [
-                  if (shareable) ...[
-                    _StatsCard(stats: stats),
-                    const SizedBox(height: 18),
-                  ],
-                  if (teacher.isNotEmpty) ...[
-                    Row(
-                      children: [
-                        ArenaClassAvatar(
-                          initials: _initials(teacher),
-                          size: 40,
-                        ),
-                        const SizedBox(width: 11),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                teacher,
-                                style: AppTypography.soraRegular(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: colors.onSurface,
+              child: NexaReadableInset(
+                  builder: (_, inset) => ListView(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24)
+                            .add(EdgeInsets.symmetric(horizontal: inset)),
+                        children: [
+                          if (shareable) ...[
+                            _StatsCard(stats: stats),
+                            const SizedBox(height: 18),
+                          ],
+                          if (teacher.isNotEmpty) ...[
+                            Row(
+                              children: [
+                                ArenaClassAvatar(
+                                  initials: _initials(teacher),
+                                  size: 40,
                                 ),
-                              ),
-                              Text(
-                                'Professor',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: colors.onSurfaceMuted,
+                                const SizedBox(width: 11),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        teacher,
+                                        style: AppTypography.soraRegular(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                          color: colors.onSurface,
+                                        ),
+                                      ),
+                                      Text(
+                                        'Professor',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: colors.onSurfaceMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                            ],
+                                ArenaClassTypeTag(
+                                  type:
+                                      ArenaClassTypeX.fromId(session.classType),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 18),
+                          ],
+                          _InfoRow(
+                            icon: Icons.place_outlined,
+                            text: [
+                              session.arenaName,
+                              if (session.courtName.isNotEmpty)
+                                session.courtName,
+                            ].join(' · '),
                           ),
-                        ),
-                        ArenaClassTypeTag(
-                          type: ArenaClassTypeX.fromId(session.classType),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                  ],
-                  _InfoRow(
-                    icon: Icons.place_outlined,
-                    text: [
-                      session.arenaName,
-                      if (session.courtName.isNotEmpty) session.courtName,
-                    ].join(' · '),
-                  ),
-                  _InfoRow(
-                    icon: Icons.schedule_rounded,
-                    text: [
-                      date,
-                      [session.startTime, session.endTime]
-                          .where((s) => s.isNotEmpty)
-                          .join('–'),
-                    ].join(' · '),
-                  ),
-                  _InfoRow(
-                    icon: Icons.fact_check_outlined,
-                    text: _attendanceText(session),
-                  ),
-                  // Plano da aula publicado pelo professor (H8).
-                  if (!session.isCanceled)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: AthleteLessonPlanLink(
-                        kind: LessonPlanKind.session,
-                        refId: session.sessionId,
-                      ),
-                    ),
-                ],
-              ),
+                          _InfoRow(
+                            icon: Icons.schedule_rounded,
+                            text: [
+                              date,
+                              [session.startTime, session.endTime]
+                                  .where((s) => s.isNotEmpty)
+                                  .join('–'),
+                            ].join(' · '),
+                          ),
+                          _InfoRow(
+                            icon: Icons.fact_check_outlined,
+                            text: _attendanceText(session),
+                          ),
+                          // Plano da aula publicado pelo professor (H8).
+                          if (!session.isCanceled)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: AthleteLessonPlanLink(
+                                kind: LessonPlanKind.session,
+                                refId: session.sessionId,
+                              ),
+                            ),
+                        ],
+                      )),
             ),
             if (shareable)
               Padding(

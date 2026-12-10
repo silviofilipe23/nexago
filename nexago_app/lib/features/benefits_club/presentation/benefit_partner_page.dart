@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -113,17 +114,22 @@ class _BenefitPartnerPageState extends ConsumerState<BenefitPartnerPage> {
     }
     return Scaffold(
       backgroundColor: context.themeColors.canvas,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            BenefitsTitleHeader(
-              title: 'Clube de Vantagens',
-              subtitle: 'Descontos dos parceiros NexaGO',
-              onBack: _back,
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                BenefitsTitleHeader(
+                  title: 'Clube de Vantagens',
+                  subtitle: 'Descontos dos parceiros NexaGO',
+                  onBack: _back,
+                ),
+                Expanded(child: body),
+              ],
             ),
-            Expanded(child: body),
-          ],
+          ),
         ),
       ),
     );
@@ -163,99 +169,104 @@ class _BenefitPartnerPageState extends ConsumerState<BenefitPartnerPage> {
       ),
       child: Scaffold(
         backgroundColor: context.themeColors.canvas,
-        body: Column(
-          children: [
-            Expanded(
-              child: ListView(
-                padding: EdgeInsets.zero,
-                children: [
-                  BenefitPartnerHero(
-                    partner: partner,
-                    onBack: _back,
-                    locked: locked,
-                    saved: uid.isEmpty ? null : saved?.contains(partner.id),
-                    onToggleSaved: () => _toggleSaved(
-                      partner,
-                      uid,
-                      !(saved?.contains(partner.id) ?? false),
-                    ),
-                    badge: locked ? requirementBadge(partner) : ending,
-                    badgeIcon: locked
-                        ? Icons.lock_outline_rounded
-                        : Icons.schedule_rounded,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.screenH,
-                      AppSpacing.sm,
-                      AppSpacing.screenH,
-                      AppSpacing.xl,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        BenefitPartnerIdentity(
-                          partner: partner,
-                          locationLabel: partnerLocationLabel(
-                            partner,
-                            athleteCity: city,
-                          ),
-                        ),
-                        const SizedBox(height: AppSpacing.lg),
-                        BenefitDetailsCard(partner: partner),
-                        if (partner.levelLadder case final ladder?) ...[
-                          const SizedBox(height: AppSpacing.md),
-                          BenefitLevelLadder(ladder: ladder),
-                        ],
-                        if (partner.termsTags.isNotEmpty) ...[
-                          const SizedBox(height: AppSpacing.md),
-                          BenefitTermsChips(tags: partner.termsTags),
-                        ],
-                        ..._couponSection(
+        body: NexaReadableInset(
+          builder: (_, inset) => Padding(
+            padding: EdgeInsets.symmetric(horizontal: inset),
+            child: Column(
+              children: [
+                Expanded(
+                  child: ListView(
+                    padding: EdgeInsets.zero,
+                    children: [
+                      BenefitPartnerHero(
+                        partner: partner,
+                        onBack: _back,
+                        locked: locked,
+                        saved: uid.isEmpty ? null : saved?.contains(partner.id),
+                        onToggleSaved: () => _toggleSaved(
                           partner,
                           uid,
-                          locked,
-                          coupon,
-                          showClaim,
+                          !(saved?.contains(partner.id) ?? false),
                         ),
-                        if (locked) ...[
-                          const SizedBox(height: AppSpacing.md),
-                          BenefitUnlockCard(partner: partner),
-                        ],
-                        if (partner.locations.isNotEmpty) ...[
-                          const SizedBox(height: AppSpacing.lg + 2),
-                          const BenefitsEyebrow('Onde usar'),
-                          const SizedBox(height: 10),
-                          ..._locationTiles(partner),
-                        ],
-                        if (!locked) ...[
-                          const SizedBox(height: AppSpacing.lg + 2),
-                          BenefitsEyebrow(
-                            isLead ? 'Como funciona' : 'Como usar',
-                          ),
-                          const SizedBox(height: 10),
-                          BenefitSteps(
-                            steps: howToUseSteps(partner, coupon: coupon),
-                            bold: [partner.ctaLabel, ?coupon, 'WhatsApp'],
-                          ),
-                        ],
-                        if (partner.terms.isNotEmpty) ...[
-                          const SizedBox(height: AppSpacing.md),
-                          BenefitTermsSection(terms: partner.terms),
-                        ],
-                      ],
-                    ),
+                        badge: locked ? requirementBadge(partner) : ending,
+                        badgeIcon: locked
+                            ? Icons.lock_outline_rounded
+                            : Icons.schedule_rounded,
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.screenH,
+                          AppSpacing.sm,
+                          AppSpacing.screenH,
+                          AppSpacing.xl,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            BenefitPartnerIdentity(
+                              partner: partner,
+                              locationLabel: partnerLocationLabel(
+                                partner,
+                                athleteCity: city,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.lg),
+                            BenefitDetailsCard(partner: partner),
+                            if (partner.levelLadder case final ladder?) ...[
+                              const SizedBox(height: AppSpacing.md),
+                              BenefitLevelLadder(ladder: ladder),
+                            ],
+                            if (partner.termsTags.isNotEmpty) ...[
+                              const SizedBox(height: AppSpacing.md),
+                              BenefitTermsChips(tags: partner.termsTags),
+                            ],
+                            ..._couponSection(
+                              partner,
+                              uid,
+                              locked,
+                              coupon,
+                              showClaim,
+                            ),
+                            if (locked) ...[
+                              const SizedBox(height: AppSpacing.md),
+                              BenefitUnlockCard(partner: partner),
+                            ],
+                            if (partner.locations.isNotEmpty) ...[
+                              const SizedBox(height: AppSpacing.lg + 2),
+                              const BenefitsEyebrow('Onde usar'),
+                              const SizedBox(height: 10),
+                              ..._locationTiles(partner),
+                            ],
+                            if (!locked) ...[
+                              const SizedBox(height: AppSpacing.lg + 2),
+                              BenefitsEyebrow(
+                                isLead ? 'Como funciona' : 'Como usar',
+                              ),
+                              const SizedBox(height: 10),
+                              BenefitSteps(
+                                steps: howToUseSteps(partner, coupon: coupon),
+                                bold: [partner.ctaLabel, ?coupon, 'WhatsApp'],
+                              ),
+                            ],
+                            if (partner.terms.isNotEmpty) ...[
+                              const SizedBox(height: AppSpacing.md),
+                              BenefitTermsSection(terms: partner.terms),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                if (locked)
+                  _lockedBar(partner)
+                else if (isLead)
+                  _leadBar(partner)
+                else
+                  _linkBar(partner, uid),
+              ],
             ),
-            if (locked)
-              _lockedBar(partner)
-            else if (isLead)
-              _leadBar(partner)
-            else
-              _linkBar(partner, uid),
-          ],
+          ),
         ),
       ),
     );

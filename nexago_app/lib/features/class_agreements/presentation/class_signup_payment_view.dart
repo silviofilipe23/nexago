@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/formatting/app_currency_format.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/links/open_external_url.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme_colors.dart';
@@ -124,9 +125,9 @@ class _ClassSignupPaymentViewState extends ConsumerState<ClassSignupPaymentView>
     final until = p?.until ?? widget.pending.until;
     final amount = (p?.amountReais ?? 0) > 0 ? p!.amountReais : widget.pending.amountReais;
     final ready = p != null && p.state == 'ready';
-    return ListView(
+    return NexaReadableInset(builder: (context, inset) => ListView(
       key: const Key('class-signup-payment'),
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+      padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 32),
       children: [
         if (widget.kind == 'penalty')
           const ScheduleBanner(
@@ -260,6 +261,6 @@ class _ClassSignupPaymentViewState extends ConsumerState<ClassSignupPaymentView>
           style: AppTypography.bodyS.copyWith(color: colors.onSurfaceMuted, height: 1.45),
         ),
       ],
-    );
+    ));
   }
 }

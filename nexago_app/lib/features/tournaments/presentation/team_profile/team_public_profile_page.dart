@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -79,122 +80,128 @@ class _TeamPublicProfilePageState extends ConsumerState<TeamPublicProfilePage> {
 
     return Scaffold(
       backgroundColor: context.themeColors.canvas,
-      body: profileAsync.when(
-        loading: () => Center(
-          child: CircularProgressIndicator(color: AppColors.brand),
-        ),
-        error: (e, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              'Não foi possível carregar a equipe.\n$e',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: context.themeColors.live),
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: profileAsync.when(
+            loading: () => Center(
+              child: CircularProgressIndicator(color: AppColors.brand),
             ),
+            error: (e, _) => Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'Não foi possível carregar a equipe.\n$e',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: context.themeColors.live),
+                ),
+              ),
+            ),
+            data: (profile) {
+              if (profile == null) {
+                return Center(
+                  child: Text(
+                    'Equipe não encontrada.',
+                    style: TextStyle(color: context.themeColors.onSurfaceMuted),
+                  ),
+                );
+              }
+
+              final history = historyAsync.valueOrNull;
+              final campaigns = history == null
+                  ? const <TeamCampaignEntry>[]
+                  : buildTeamCampaigns(
+                      matches: history.matches,
+                      teamId: widget.teamId,
+                      tournamentNames: history.tournamentNames,
+                    );
+              final stats = history == null
+                  ? TeamProfileStats(points: profile.ranking.points)
+                  : buildTeamProfileStats(
+                      matches: history.matches,
+                      teamId: widget.teamId,
+                      rankingPoints: profile.ranking.points,
+                    );
+              final headToHead = history == null
+                  ? const <TeamHeadToHeadEntry>[]
+                  : buildTeamHeadToHead(
+                      matches: history.matches,
+                      teamId: widget.teamId,
+                      teamDisplayNames: history.teamDisplayNames,
+                    );
+              final formedLabel = formatTeamFormedLabel(profile.team.createdAt);
+              final isFollowing = isFollowingAsync.valueOrNull ?? false;
+
+              return RefreshIndicator(
+                color: AppColors.brand,
+                onRefresh: _refresh,
+                child: CustomScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: TeamProfileHeader(
+                        profile: profile,
+                        onBack: () => context.pop(),
+                        onShare: profile.isLookingForPartner
+                            ? null
+                            : () => _share(profile),
+                      ),
+                    ),
+                    SliverToBoxAdapter(
+                      child: TeamProfileActionRow(
+                        teamId: widget.teamId,
+                        team: profile.team,
+                        isFollowing: isFollowing,
+                        isCurrentUserTeam: profile.isCurrentUserTeam,
+                        onFollowStateChanged: () {
+                          ref.invalidate(teamIsFollowedProvider(widget.teamId));
+                        },
+                        onChallenge: _onChallenge,
+                      ),
+                    ),
+                    SliverToBoxAdapter(
+                        child: TeamProfileStatsRow(stats: stats)),
+                    SliverToBoxAdapter(
+                      child: TeamProfileAthletesSection(profile: profile),
+                    ),
+                    SliverToBoxAdapter(
+                      child: TeamProfileTabBar(
+                        selected: _tab,
+                        onChanged: (tab) => setState(() => _tab = tab),
+                      ),
+                    ),
+                    SliverToBoxAdapter(
+                      child: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        child: switch (_tab) {
+                          TeamProfileTab.overview => TeamProfileOverviewTab(
+                              key: const ValueKey('overview'),
+                              campaigns: campaigns,
+                              formedLabel: formedLabel,
+                            ),
+                          TeamProfileTab.history => TeamProfileHistoryTab(
+                              key: const ValueKey('history'),
+                              campaigns: campaigns,
+                              formedLabel: formedLabel,
+                            ),
+                          TeamProfileTab.headToHead => TeamProfileHeadToHeadTab(
+                              key: const ValueKey('h2h'),
+                              entries: headToHead,
+                            ),
+                        },
+                      ),
+                    ),
+                    const SliverToBoxAdapter(child: SizedBox(height: 32)),
+                  ],
+                ),
+              );
+            },
           ),
         ),
-        data: (profile) {
-          if (profile == null) {
-            return Center(
-              child: Text(
-                'Equipe não encontrada.',
-                style: TextStyle(color: context.themeColors.onSurfaceMuted),
-              ),
-            );
-          }
-
-          final history = historyAsync.valueOrNull;
-          final campaigns = history == null
-              ? const <TeamCampaignEntry>[]
-              : buildTeamCampaigns(
-                  matches: history.matches,
-                  teamId: widget.teamId,
-                  tournamentNames: history.tournamentNames,
-                );
-          final stats = history == null
-              ? TeamProfileStats(points: profile.ranking.points)
-              : buildTeamProfileStats(
-                  matches: history.matches,
-                  teamId: widget.teamId,
-                  rankingPoints: profile.ranking.points,
-                );
-          final headToHead = history == null
-              ? const <TeamHeadToHeadEntry>[]
-              : buildTeamHeadToHead(
-                  matches: history.matches,
-                  teamId: widget.teamId,
-                  teamDisplayNames: history.teamDisplayNames,
-                );
-          final formedLabel = formatTeamFormedLabel(profile.team.createdAt);
-          final isFollowing = isFollowingAsync.valueOrNull ?? false;
-
-          return RefreshIndicator(
-            color: AppColors.brand,
-            onRefresh: _refresh,
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(
-                parent: BouncingScrollPhysics(),
-              ),
-              slivers: [
-                SliverToBoxAdapter(
-                  child: TeamProfileHeader(
-                    profile: profile,
-                    onBack: () => context.pop(),
-                    onShare: profile.isLookingForPartner
-                        ? null
-                        : () => _share(profile),
-                  ),
-                ),
-                SliverToBoxAdapter(
-                  child: TeamProfileActionRow(
-                    teamId: widget.teamId,
-                    team: profile.team,
-                    isFollowing: isFollowing,
-                    isCurrentUserTeam: profile.isCurrentUserTeam,
-                    onFollowStateChanged: () {
-                      ref.invalidate(teamIsFollowedProvider(widget.teamId));
-                    },
-                    onChallenge: _onChallenge,
-                  ),
-                ),
-                SliverToBoxAdapter(child: TeamProfileStatsRow(stats: stats)),
-                SliverToBoxAdapter(
-                  child: TeamProfileAthletesSection(profile: profile),
-                ),
-                SliverToBoxAdapter(
-                  child: TeamProfileTabBar(
-                    selected: _tab,
-                    onChanged: (tab) => setState(() => _tab = tab),
-                  ),
-                ),
-                SliverToBoxAdapter(
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 220),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    child: switch (_tab) {
-                      TeamProfileTab.overview => TeamProfileOverviewTab(
-                          key: const ValueKey('overview'),
-                          campaigns: campaigns,
-                          formedLabel: formedLabel,
-                        ),
-                      TeamProfileTab.history => TeamProfileHistoryTab(
-                          key: const ValueKey('history'),
-                          campaigns: campaigns,
-                          formedLabel: formedLabel,
-                        ),
-                      TeamProfileTab.headToHead => TeamProfileHeadToHeadTab(
-                          key: const ValueKey('h2h'),
-                          entries: headToHead,
-                        ),
-                    },
-                  ),
-                ),
-                const SliverToBoxAdapter(child: SizedBox(height: 32)),
-              ],
-            ),
-          );
-        },
       ),
     );
   }

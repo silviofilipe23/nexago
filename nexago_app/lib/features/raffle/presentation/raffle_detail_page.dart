@@ -25,6 +25,7 @@ import 'widgets/raffle_participating_view.dart';
 import 'widgets/raffle_prize_gallery.dart';
 import 'widgets/raffle_requirements_section.dart';
 import 'widgets/raffle_result_view.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 /// `/sorteios/:raffleId`: requisitos e "Participar" (A1), participando (A2),
 /// resultado (A3), encerrado e cancelado — tudo derivado do doc público, da
@@ -219,14 +220,14 @@ class _RaffleDetailPageState extends ConsumerState<RaffleDetailPage> {
       uid: uid,
       now: now,
     );
-    final body = ListView(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+    final body = NexaReadableInset(builder: (context, inset) => ListView(
+      padding: EdgeInsets.fromLTRB(20 + inset, 0, 20 + inset, 32),
       children: [
         _Intro(raffle: raffle, state: state, now: now),
         const SizedBox(height: 18),
         _stateBody(raffle, state, entry, uid),
       ],
-    );
+    ));
     if (state != RaffleViewState.open) return body;
     return Column(
       children: [

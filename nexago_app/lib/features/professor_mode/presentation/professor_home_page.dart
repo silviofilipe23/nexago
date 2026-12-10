@@ -192,11 +192,12 @@ class _ProfessorHomePageState extends ConsumerState<ProfessorHomePage> {
       }
     }
 
+    final inset = professorReadableInset(context);
     return Scaffold(
       backgroundColor: colors.canvas,
       body: NexaPageHeader(
         topGap: 10,
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+        padding: EdgeInsets.fromLTRB(20 + inset, 0, 20 + inset, 12),
         header: _Header(wall: wall.wall),
         child: RefreshIndicator(
           color: AppColors.brand,
@@ -210,9 +211,9 @@ class _ProfessorHomePageState extends ConsumerState<ProfessorHomePage> {
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(
-              20,
+              20 + inset,
               8,
-              20,
+              20 + inset,
               professorShellBottomPadding(context),
             ),
             children: [

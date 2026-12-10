@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nexago_app/core/layout/nexa_app_bar.dart';
@@ -154,73 +155,78 @@ class _FriendlyMatchHubPageState extends ConsumerState<FriendlyMatchHubPage>
           ],
         ),
       ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          FriendlyMatchHubTabs(
-            controller: _tabController,
-            selected: _selectedTab,
-            receivedCount: receivedCount,
-            sentCount: sentCount,
-            gamesCount: gamesCount,
-            onSelected: (tab) =>
-                setState(() => _tabController.index = tab.index),
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FriendlyMatchHubTabs(
+                controller: _tabController,
+                selected: _selectedTab,
+                receivedCount: receivedCount,
+                sentCount: sentCount,
+                gamesCount: gamesCount,
+                onSelected: (tab) =>
+                    setState(() => _tabController.index = tab.index),
+              ),
+              Expanded(
+                child: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _MatchListTab(
+                      uid: uid,
+                      sectionTitle: 'NOVO CONVITE',
+                      matchesAsync: ref.watch(friendlyMatchInboxProvider),
+                      emptyIcon: Icons.inbox_rounded,
+                      emptyTitle: 'Nenhum convite por aqui',
+                      emptySubtitle:
+                          'Quando alguém te chamar para jogar, o convite aparece aqui.',
+                      emptyActionLabel: 'Encontrar atletas',
+                      onEmptyAction: () => context.push(AppRoutes.athleteDiscover),
+                      highlightPending: true,
+                      showInviteActions: true,
+                      busyMatchId: _busyMatchId,
+                      onAccept: _acceptInvite,
+                      onDecline: _declineInvite,
+                    ),
+                    _MatchListTab(
+                      uid: uid,
+                      sectionTitle: 'AGUARDANDO RESPOSTA',
+                      matchesAsync: ref.watch(friendlyMatchOutboxProvider),
+                      emptyIcon: Icons.send_outlined,
+                      emptyTitle: 'Nenhum convite enviado',
+                      emptySubtitle:
+                          'Encontre um atleta do seu nível e chame para jogar.',
+                      emptyActionLabel: 'Encontrar atletas',
+                      onEmptyAction: () => context.push(AppRoutes.athleteDiscover),
+                    ),
+                    _MatchListTab(
+                      uid: uid,
+                      sectionTitle: 'JOGOS MARCADOS',
+                      matchesAsync: ref.watch(friendlyMatchActiveProvider),
+                      emptyIcon: Icons.event_available_outlined,
+                      emptyTitle: 'Nenhum jogo marcado',
+                      emptySubtitle:
+                          'Convites aceitos viram jogos e aparecem aqui e na sua agenda.',
+                      emptyActionLabel: 'Encontrar atletas',
+                      onEmptyAction: () => context.push(AppRoutes.athleteDiscover),
+                    ),
+                    _MatchListTab(
+                      uid: uid,
+                      sectionTitle: 'HISTÓRICO',
+                      matchesAsync: ref.watch(friendlyMatchHistoryProvider),
+                      emptyIcon: Icons.history_rounded,
+                      emptyTitle: 'Sem histórico ainda',
+                      emptySubtitle:
+                          'Seus jogos concluídos ficam registrados aqui.',
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _MatchListTab(
-                  uid: uid,
-                  sectionTitle: 'NOVO CONVITE',
-                  matchesAsync: ref.watch(friendlyMatchInboxProvider),
-                  emptyIcon: Icons.inbox_rounded,
-                  emptyTitle: 'Nenhum convite por aqui',
-                  emptySubtitle:
-                      'Quando alguém te chamar para jogar, o convite aparece aqui.',
-                  emptyActionLabel: 'Encontrar atletas',
-                  onEmptyAction: () => context.push(AppRoutes.athleteDiscover),
-                  highlightPending: true,
-                  showInviteActions: true,
-                  busyMatchId: _busyMatchId,
-                  onAccept: _acceptInvite,
-                  onDecline: _declineInvite,
-                ),
-                _MatchListTab(
-                  uid: uid,
-                  sectionTitle: 'AGUARDANDO RESPOSTA',
-                  matchesAsync: ref.watch(friendlyMatchOutboxProvider),
-                  emptyIcon: Icons.send_outlined,
-                  emptyTitle: 'Nenhum convite enviado',
-                  emptySubtitle:
-                      'Encontre um atleta do seu nível e chame para jogar.',
-                  emptyActionLabel: 'Encontrar atletas',
-                  onEmptyAction: () => context.push(AppRoutes.athleteDiscover),
-                ),
-                _MatchListTab(
-                  uid: uid,
-                  sectionTitle: 'JOGOS MARCADOS',
-                  matchesAsync: ref.watch(friendlyMatchActiveProvider),
-                  emptyIcon: Icons.event_available_outlined,
-                  emptyTitle: 'Nenhum jogo marcado',
-                  emptySubtitle:
-                      'Convites aceitos viram jogos e aparecem aqui e na sua agenda.',
-                  emptyActionLabel: 'Encontrar atletas',
-                  onEmptyAction: () => context.push(AppRoutes.athleteDiscover),
-                ),
-                _MatchListTab(
-                  uid: uid,
-                  sectionTitle: 'HISTÓRICO',
-                  matchesAsync: ref.watch(friendlyMatchHistoryProvider),
-                  emptyIcon: Icons.history_rounded,
-                  emptyTitle: 'Sem histórico ainda',
-                  emptySubtitle:
-                      'Seus jogos concluídos ficam registrados aqui.',
-                ),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

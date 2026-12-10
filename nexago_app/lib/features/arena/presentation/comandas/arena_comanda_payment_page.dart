@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:nexago_app/core/router/routes.dart';
 import 'package:nexago_app/core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -17,6 +18,10 @@ import '../../domain/comandas/arena_comanda_payment.dart';
 import '../../domain/comandas/arena_comanda_providers.dart';
 import '../widgets/arena_async_state.dart';
 import '../widgets/arena_dashboard_tokens.dart';
+
+/// Largura a partir da qual as 6 formas de pagamento cabem numa linha só
+/// (tablet): cada bloco fica com ~85 de largura, o mesmo de um celular de 320.
+const double _methodsInOneRowMinWidth = 560;
 
 class ArenaComandaPaymentPage extends ConsumerStatefulWidget {
   const ArenaComandaPaymentPage({
@@ -180,84 +185,102 @@ class _ArenaComandaPaymentPageState
                   ),
                 ),
                 Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(18),
-                          decoration:
-                              ArenaDashboardTokens.cardDecoration(context),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Text(
-                                'FALTA RECEBER',
-                                style: AppTypography.mono(
-                                  color: context.themeColors.onSurfaceMuted,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.8,
+                  child: NexaReadableInset(
+                    builder: (_, inset) => SingleChildScrollView(
+                      padding:
+                          EdgeInsets.fromLTRB(20 + inset, 20, 20 + inset, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(18),
+                            decoration:
+                                ArenaDashboardTokens.cardDecoration(context),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  'FALTA RECEBER',
+                                  style: AppTypography.mono(
+                                    color: context.themeColors.onSurfaceMuted,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.8,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                formatComandaReais(remaining),
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .headlineMedium
-                                    ?.copyWith(
-                                      fontWeight: FontWeight.w900,
-                                      color: AppColors.brand,
+                                const SizedBox(height: 8),
+                                Text(
+                                  formatComandaReais(remaining),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .headlineMedium
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.w900,
+                                        color: AppColors.brand,
+                                      ),
+                                ),
+                                const SizedBox(height: 14),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: LinearProgressIndicator(
+                                    value: progress.clamp(0, 1),
+                                    minHeight: 8,
+                                    backgroundColor: context
+                                        .themeColors.onSurfaceMuted
+                                        .withValues(alpha: 0.12),
+                                    color: AppColors.win,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Row(
+                                  children: [
+                                    Text(
+                                      'Pago ${formatComandaReais(comanda.paidCents)}',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: context.themeColors.win,
+                                            fontWeight: FontWeight.w700,
+                                          ),
                                     ),
-                              ),
-                              const SizedBox(height: 14),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(999),
-                                child: LinearProgressIndicator(
-                                  value: progress.clamp(0, 1),
-                                  minHeight: 8,
-                                  backgroundColor: context
-                                      .themeColors.onSurfaceMuted
-                                      .withValues(alpha: 0.12),
-                                  color: AppColors.win,
+                                    const Spacer(),
+                                    Text(
+                                      'Total ${formatComandaReais(comanda.totalCents)}',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: context
+                                                .themeColors.onSurfaceMuted,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                  ],
                                 ),
-                              ),
-                              const SizedBox(height: 12),
-                              Row(
-                                children: [
-                                  Text(
-                                    'Pago ${formatComandaReais(comanda.paidCents)}',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall
-                                        ?.copyWith(
-                                          color: context.themeColors.win,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                  ),
-                                  const Spacer(),
-                                  Text(
-                                    'Total ${formatComandaReais(comanda.totalCents)}',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall
-                                        ?.copyWith(
-                                          color: context
-                                              .themeColors.onSurfaceMuted,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                  ),
-                                ],
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                        if (payments.isNotEmpty) ...[
+                          if (payments.isNotEmpty) ...[
+                            const SizedBox(height: 20),
+                            Text(
+                              'HISTÓRICO',
+                              style: AppTypography.mono(
+                                color: context.themeColors.onSurfaceMuted,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.8,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            ...payments.map(
+                              (payment) =>
+                                  _PaymentHistoryTile(payment: payment),
+                            ),
+                          ],
                           const SizedBox(height: 20),
                           Text(
-                            'HISTÓRICO',
+                            'FORMA DE PAGAMENTO',
                             style: AppTypography.mono(
                               color: context.themeColors.onSurfaceMuted,
                               fontSize: 10,
@@ -265,72 +288,66 @@ class _ArenaComandaPaymentPageState
                               letterSpacing: 0.8,
                             ),
                           ),
-                          const SizedBox(height: 10),
-                          ...payments.map(
-                            (payment) => _PaymentHistoryTile(payment: payment),
+                          const SizedBox(height: 12),
+                          LayoutBuilder(
+                            builder: (_, constraints) => GridView.count(
+                              crossAxisCount: constraints.maxWidth >=
+                                      _methodsInOneRowMinWidth
+                                  ? 6
+                                  : 3,
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              mainAxisSpacing: 10,
+                              crossAxisSpacing: 10,
+                              childAspectRatio: 1.05,
+                              children: [
+                                for (final item in _methods)
+                                  _MethodTile(
+                                    icon: item.icon,
+                                    label: item.label,
+                                    selected: _method == item.method,
+                                    onTap: () =>
+                                        setState(() => _method = item.method),
+                                  ),
+                              ],
+                            ),
                           ),
                         ],
-                        const SizedBox(height: 20),
-                        Text(
-                          'FORMA DE PAGAMENTO',
-                          style: AppTypography.mono(
-                            color: context.themeColors.onSurfaceMuted,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.8,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        GridView.count(
-                          crossAxisCount: 3,
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          mainAxisSpacing: 10,
-                          crossAxisSpacing: 10,
-                          childAspectRatio: 1.05,
-                          children: [
-                            for (final item in _methods)
-                              _MethodTile(
-                                icon: item.icon,
-                                label: item.label,
-                                selected: _method == item.method,
-                                onTap: () =>
-                                    setState(() => _method = item.method),
-                              ),
-                          ],
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                  child: FilledButton(
-                    onPressed: remaining > 0 && !_submitting
-                        ? () => _receivePayment(
-                              comanda: comanda,
-                              amountCents: remaining,
-                            )
-                        : null,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.brand,
-                      foregroundColor: AppColors.black,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                NexaContentWidth(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                    child: FilledButton(
+                      onPressed: remaining > 0 && !_submitting
+                          ? () => _receivePayment(
+                                comanda: comanda,
+                                amountCents: remaining,
+                              )
+                          : null,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.brand,
+                        foregroundColor: AppColors.black,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                       ),
+                      child: _submitting
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(
+                              'Receber ${formatComandaReais(remaining)} em '
+                              '${paymentMethodLabel(_method)}',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w800),
+                            ),
                     ),
-                    child: _submitting
-                        ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : Text(
-                            'Receber ${formatComandaReais(remaining)} em '
-                            '${paymentMethodLabel(_method)}',
-                            style: const TextStyle(fontWeight: FontWeight.w800),
-                          ),
                   ),
                 ),
               ],

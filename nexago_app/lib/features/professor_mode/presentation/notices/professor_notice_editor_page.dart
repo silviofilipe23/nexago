@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -270,19 +271,21 @@ class _ProfessorNoticeEditorPageState
         return ProfessorLinksScaffold(
           title: 'Comunicado',
           onBack: _close,
-          body: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-            children: [
-              if (!async.hasValue && !async.hasError)
-                const ProfessorWalletLoading()
-              else
-                const ProfessorLinksCard(
-                  key: Key('professor-notice-missing'),
-                  child: ProfessorMutedText(
-                    'Este comunicado não pode mais ser editado.',
+          body: NexaReadableInset(
+            builder: (context, inset) => ListView(
+              padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+              children: [
+                if (!async.hasValue && !async.hasError)
+                  const ProfessorWalletLoading()
+                else
+                  const ProfessorLinksCard(
+                    key: Key('professor-notice-missing'),
+                    child: ProfessorMutedText(
+                      'Este comunicado não pode mais ser editado.',
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         );
       }
@@ -310,120 +313,124 @@ class _ProfessorNoticeEditorPageState
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              children: [
-                const ProfessorLinksKicker('Tipo'),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final k in ProfessorNoticeKind.values)
-                      ArenaClassChip(
-                        key: Key('professor-notice-kind-${k.name}'),
-                        label: k.label,
-                        selected: _kind == k,
-                        onTap: () => setState(() => _kind = k),
+            child: NexaReadableInset(
+              builder: (context, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+                children: [
+                  const ProfessorLinksKicker('Tipo'),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final k in ProfessorNoticeKind.values)
+                        ArenaClassChip(
+                          key: Key('professor-notice-kind-${k.name}'),
+                          label: k.label,
+                          selected: _kind == k,
+                          onTap: () => setState(() => _kind = k),
+                        ),
+                    ],
+                  ),
+                  gap,
+                  ProfessorWalletField(
+                    key: const Key('professor-notice-title'),
+                    label: 'Título',
+                    hint: 'Ex.: Aulão de sábado · quem vem?',
+                    controller: _title,
+                    maxLength: kProfessorNoticeTitleMax,
+                    textCapitalization: TextCapitalization.sentences,
+                  ),
+                  gap,
+                  _BodyField(controller: _body),
+                  if (_kind == ProfessorNoticeKind.enquete) ...[
+                    gap,
+                    const ProfessorLinksKicker('Opções da enquete'),
+                    const SizedBox(height: 8),
+                    for (var i = 0; i < _options.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: ProfessorWalletField(
+                                key: Key('professor-notice-option-field-$i'),
+                                label: 'Opção ${i + 1}',
+                                controller: _options[i],
+                                maxLength: kProfessorNoticeOptionMax,
+                              ),
+                            ),
+                            if (_options.length > kProfessorNoticeMinOptions)
+                              IconButton(
+                                key: Key('professor-notice-option-remove-$i'),
+                                tooltip: 'Tirar opção',
+                                icon: const Icon(Icons.close_rounded),
+                                onPressed: () => setState(() {
+                                  _options.removeAt(i).dispose();
+                                }),
+                              ),
+                          ],
+                        ),
+                      ),
+                    if (_options.length < kProfessorNoticeMaxOptions)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          key: const Key('professor-notice-option-add'),
+                          onPressed: () => setState(
+                            () => _options.add(TextEditingController()),
+                          ),
+                          icon: const Icon(Icons.add_rounded),
+                          label: const Text('Adicionar opção'),
+                        ),
                       ),
                   ],
-                ),
-                gap,
-                ProfessorWalletField(
-                  key: const Key('professor-notice-title'),
-                  label: 'Título',
-                  hint: 'Ex.: Aulão de sábado · quem vem?',
-                  controller: _title,
-                  maxLength: kProfessorNoticeTitleMax,
-                  textCapitalization: TextCapitalization.sentences,
-                ),
-                gap,
-                _BodyField(controller: _body),
-                if (_kind == ProfessorNoticeKind.enquete) ...[
-                  gap,
-                  const ProfessorLinksKicker('Opções da enquete'),
-                  const SizedBox(height: 8),
-                  for (var i = 0; i < _options.length; i++)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: ProfessorWalletField(
-                              key: Key('professor-notice-option-field-$i'),
-                              label: 'Opção ${i + 1}',
-                              controller: _options[i],
-                              maxLength: kProfessorNoticeOptionMax,
-                            ),
-                          ),
-                          if (_options.length > kProfessorNoticeMinOptions)
-                            IconButton(
-                              key: Key('professor-notice-option-remove-$i'),
-                              tooltip: 'Tirar opção',
-                              icon: const Icon(Icons.close_rounded),
-                              onPressed: () => setState(() {
-                                _options.removeAt(i).dispose();
-                              }),
-                            ),
-                        ],
-                      ),
+                  if (_error != null) ...[
+                    gap,
+                    ProfessorLinksNote(
+                      _error!,
+                      key: const Key('professor-notice-error'),
+                      tone: ProfessorLinksNoteTone.red,
                     ),
-                  if (_options.length < kProfessorNoticeMaxOptions)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        key: const Key('professor-notice-option-add'),
-                        onPressed: () => setState(
-                          () => _options.add(TextEditingController()),
-                        ),
-                        icon: const Icon(Icons.add_rounded),
-                        label: const Text('Adicionar opção'),
-                      ),
-                    ),
-                ],
-                if (_error != null) ...[
+                  ],
                   gap,
-                  ProfessorLinksNote(
-                    _error!,
-                    key: const Key('professor-notice-error'),
-                    tone: ProfessorLinksNoteTone.red,
+                  ProfessorLinksGhostButton(
+                    key: const Key('professor-notice-preview-button'),
+                    label: 'Prévia como o aluno vê',
+                    height: 42,
+                    onPressed: _preview,
                   ),
                 ],
-                gap,
-                ProfessorLinksGhostButton(
-                  key: const Key('professor-notice-preview-button'),
-                  label: 'Prévia como o aluno vê',
-                  height: 42,
-                  onPressed: _preview,
-                ),
-              ],
+              ),
             ),
           ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: ProfessorLinksGhostButton(
-                      key: const Key('professor-notice-save-draft'),
-                      label: 'Rascunho',
-                      height: 52,
-                      loading: _busy,
-                      onPressed: _saveDraft,
+          NexaContentWidth(
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: ProfessorLinksGhostButton(
+                        key: const Key('professor-notice-save-draft'),
+                        label: 'Rascunho',
+                        height: 52,
+                        loading: _busy,
+                        onPressed: _saveDraft,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    flex: 2,
-                    child: ProfessorLinksPrimaryButton(
-                      key: const Key('professor-notice-next'),
-                      label: 'Escolher destinatários',
-                      onPressed: _busy ? null : _toAudience,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: ProfessorLinksPrimaryButton(
+                        key: const Key('professor-notice-next'),
+                        label: 'Escolher destinatários',
+                        onPressed: _busy ? null : _toAudience,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -530,112 +537,119 @@ class _ProfessorNoticeEditorPageState
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              children: [
-                Wrap(
-                  spacing: 6,
-                  children: [
-                    ArenaClassChip(
-                      key: const Key('professor-notice-audience-all'),
-                      label: 'Todos',
-                      selected: allSelected && !_audience.isEmpty,
-                      onTap: () => _setAudience(ProfessorNoticeAudience(
-                        classIds: allIds,
-                        wallet: walletCount > 0,
-                      )),
+            child: NexaReadableInset(
+              builder: (context, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+                children: [
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      ArenaClassChip(
+                        key: const Key('professor-notice-audience-all'),
+                        label: 'Todos',
+                        selected: allSelected && !_audience.isEmpty,
+                        onTap: () => _setAudience(ProfessorNoticeAudience(
+                          classIds: allIds,
+                          wallet: walletCount > 0,
+                        )),
+                      ),
+                      ArenaClassChip(
+                        key: const Key('professor-notice-audience-none'),
+                        label: 'Limpar',
+                        selected: false,
+                        onTap: () =>
+                            _setAudience(const ProfessorNoticeAudience()),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  if (classes.isEmpty && walletCount == 0)
+                    const ProfessorLinksCard(
+                      key: Key('professor-notice-audience-empty'),
+                      child: ProfessorMutedText(
+                        'Você ainda não tem alunos que possa avisar: as turmas '
+                        'entram quando a arena libera "Gerenciar as próprias '
+                        'aulas", e a carteira quando o aluno aceita o convite.',
+                      ),
                     ),
-                    ArenaClassChip(
-                      key: const Key('professor-notice-audience-none'),
-                      label: 'Limpar',
-                      selected: false,
-                      onTap: () =>
-                          _setAudience(const ProfessorNoticeAudience()),
+                  for (final e in byArena.entries) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                            child:
+                                ProfessorLinksKicker(e.value.first.arenaName)),
+                        if (snap?.arena(e.key)?.type case final t?)
+                          ProfessorLinkTypeTag(t, small: true),
+                      ],
                     ),
+                    const SizedBox(height: 8),
+                    ProfessorRowsBlock(
+                      children: [
+                        for (var i = 0; i < e.value.length; i++)
+                          check(
+                            key: Key(
+                                'professor-notice-class-${e.value[i].classId}'),
+                            title: e.value[i].name,
+                            trailing: '${e.value[i].students}',
+                            value:
+                                _audience.classIds.contains(e.value[i].classId),
+                            first: i == 0,
+                            onTap: () => toggleClass(e.value[i].classId),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
                   ],
-                ),
-                const SizedBox(height: 14),
-                if (classes.isEmpty && walletCount == 0)
-                  const ProfessorLinksCard(
-                    key: Key('professor-notice-audience-empty'),
-                    child: ProfessorMutedText(
-                      'Você ainda não tem alunos que possa avisar: as turmas '
-                      'entram quando a arena libera "Gerenciar as próprias '
-                      'aulas", e a carteira quando o aluno aceita o convite.',
+                  if (walletCount > 0) ...[
+                    const Row(
+                      children: [
+                        Expanded(
+                            child: ProfessorLinksKicker('Carteira própria')),
+                        ProfessorLinkTypeTag(
+                          ArenaProfessorLinkType.independent,
+                          small: true,
+                        ),
+                      ],
                     ),
-                  ),
-                for (final e in byArena.entries) ...[
-                  Row(
-                    children: [
-                      Expanded(
-                          child: ProfessorLinksKicker(e.value.first.arenaName)),
-                      if (snap?.arena(e.key)?.type case final t?)
-                        ProfessorLinkTypeTag(t, small: true),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  ProfessorRowsBlock(
-                    children: [
-                      for (var i = 0; i < e.value.length; i++)
+                    const SizedBox(height: 8),
+                    ProfessorRowsBlock(
+                      children: [
                         check(
-                          key: Key(
-                              'professor-notice-class-${e.value[i].classId}'),
-                          title: e.value[i].name,
-                          trailing: '${e.value[i].students}',
-                          value:
-                              _audience.classIds.contains(e.value[i].classId),
-                          first: i == 0,
-                          onTap: () => toggleClass(e.value[i].classId),
+                          key: const Key('professor-notice-wallet'),
+                          title: 'Alunos da carteira',
+                          trailing: '$walletCount',
+                          value: _audience.wallet,
+                          first: true,
+                          onTap: () => _setAudience(
+                            _audience.copyWith(wallet: !_audience.wallet),
+                          ),
                         ),
-                    ],
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                  const ProfessorLinksNote(
+                    'Quem está em mais de uma turma recebe uma vez só. Só '
+                    'alunos com conta nexaGO recebem.',
                   ),
-                  const SizedBox(height: 14),
                 ],
-                if (walletCount > 0) ...[
-                  const Row(
-                    children: [
-                      Expanded(child: ProfessorLinksKicker('Carteira própria')),
-                      ProfessorLinkTypeTag(
-                        ArenaProfessorLinkType.independent,
-                        small: true,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  ProfessorRowsBlock(
-                    children: [
-                      check(
-                        key: const Key('professor-notice-wallet'),
-                        title: 'Alunos da carteira',
-                        trailing: '$walletCount',
-                        value: _audience.wallet,
-                        first: true,
-                        onTap: () => _setAudience(
-                          _audience.copyWith(wallet: !_audience.wallet),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                ],
-                const ProfessorLinksNote(
-                  'Quem está em mais de uma turma recebe uma vez só. Só '
-                  'alunos com conta nexaGO recebem.',
-                ),
-              ],
+              ),
             ),
           ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-              child: ProfessorLinksPrimaryButton(
-                key: const Key('professor-notice-continue'),
-                label: count == null || count < 0
-                    ? 'Continuar'
-                    : 'Continuar · $count aluno${count == 1 ? '' : 's'}',
-                loading: _busy,
-                onPressed: _audience.isEmpty || count == 0 ? null : _openTiming,
+          NexaContentWidth(
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: ProfessorLinksPrimaryButton(
+                  key: const Key('professor-notice-continue'),
+                  label: count == null || count < 0
+                      ? 'Continuar'
+                      : 'Continuar · $count aluno${count == 1 ? '' : 's'}',
+                  loading: _busy,
+                  onPressed:
+                      _audience.isEmpty || count == 0 ? null : _openTiming,
+                ),
               ),
             ),
           ),

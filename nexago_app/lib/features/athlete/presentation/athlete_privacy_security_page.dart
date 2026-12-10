@@ -15,6 +15,7 @@ import 'utils/athlete_biometric_settings.dart';
 import 'widgets/athlete_notifications/athlete_notification_toggle_tile.dart';
 import 'widgets/athlete_privacy/privacy_visibility_option_card.dart';
 import 'widgets/athlete_settings/athlete_settings_group.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Privacidade e segurança do atleta (protótipo 15).
 class AthletePrivacySecurityPage extends ConsumerStatefulWidget {
@@ -73,109 +74,113 @@ class _AthletePrivacySecurityPageState
           ),
         AthletePrivacyPreferencesStatus.ready => Stack(
             children: [
-              ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-                children: [
-                  Text(
-                    'VISIBILIDADE DO PERFIL',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: context.themeColors.onSurfaceMuted,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.8,
-                      fontSize: 10,
-                    ),
-                  ),
-                  SizedBox(height: 10),
-                  ...AthleteProfileVisibility.values.map(
-                    (v) => PrivacyVisibilityOptionCard(
-                      visibility: v,
-                      selected: ui.prefs.profileVisibility == v,
-                      onTap: ui.canEdit
-                          ? () => notifier.setProfileVisibility(v)
-                          : () {},
-                    ),
-                  ),
-                  SizedBox(height: AthleteSettingsTokens.sectionGap),
-                  AthleteSettingsGroup(
-                    sectionLabel: 'O QUE OUTROS VEEM',
-                    children: [
-                      AthleteNotificationToggleTile(
-                        icon: Icons.emoji_events_outlined,
-                        title: 'Conquistas e nível',
-                        subtitle: 'Badges e progresso de XP',
-                        value: ui.prefs.showOthers.achievementsAndLevel,
-                        enabled: ui.canEdit,
-                        onChanged: (v) =>
-                            notifier.setShowOthers(achievementsAndLevel: v),
-                      ),
-                      AthleteNotificationToggleTile(
-                        icon: Icons.calendar_month_outlined,
-                        title: 'Próximas reservas',
-                        subtitle: 'Agenda de jogos futuros',
-                        value: ui.prefs.showOthers.upcomingBookings,
-                        enabled: ui.canEdit,
-                        onChanged: (v) =>
-                            notifier.setShowOthers(upcomingBookings: v),
-                      ),
-                      AthleteNotificationToggleTile(
-                        icon: Icons.person_add_alt_1_rounded,
-                        title: 'Parceiros frequentes',
-                        subtitle: 'Quem você mais joga',
-                        value: ui.prefs.showOthers.frequentPartners,
-                        enabled: ui.canEdit,
-                        onChanged: (v) =>
-                            notifier.setShowOthers(frequentPartners: v),
-                      ),
-                      AthleteNotificationToggleTile(
-                        key: const Key('privacy-story-tags'),
-                        icon: Icons.photo_camera_front_outlined,
-                        title: 'Marcação no story do treino',
-                        subtitle: 'Seu professor pode pôr seu nome e foto '
-                            'no story da aula',
-                        value: ui.prefs.showOthers.storyTags,
-                        enabled: ui.canEdit,
-                        onChanged: (v) => notifier.setShowOthers(storyTags: v),
-                        showDivider: false,
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: AthleteSettingsTokens.sectionGap),
-                  AthleteSettingsGroup(
-                    sectionLabel: 'SEGURANÇA',
-                    children: [
-                      AthleteNotificationToggleTile(
-                        icon: Icons.face_rounded,
-                        title: 'Face ID',
-                        subtitle: 'Pedir biometria ao abrir',
-                        variant: AthleteSettingsIconVariant.green,
-                        value: useBiometric,
-                        enabled: ui.canEdit && !_savingBiometric,
-                        onChanged: _onBiometricChanged,
-                      ),
-                      AthleteSettingsTile(
-                        icon: Icons.lock_outline_rounded,
-                        title: 'Alterar senha',
-                        subtitle: 'Atualize sua senha de acesso',
-                        variant: AthleteSettingsIconVariant.neutral,
-                        onTap: () => context.pushNamed(
-                          AppRouteNames.athleteChangePassword,
-                        ),
-                        showDivider: true,
-                      ),
-                      AthleteSettingsTile(
-                        icon: Icons.devices_rounded,
-                        title: 'Sessões ativas',
-                        subtitle: sessionsSubtitle,
-                        variant: AthleteSettingsIconVariant.neutral,
-                        onTap: () => context.pushNamed(
-                          AppRouteNames.athleteActiveSessions,
-                        ),
-                        showDivider: false,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+              NexaReadableInset(
+                  builder: (_, inset) => ListView(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32)
+                            .add(EdgeInsets.symmetric(horizontal: inset)),
+                        children: [
+                          Text(
+                            'VISIBILIDADE DO PERFIL',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: context.themeColors.onSurfaceMuted,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.8,
+                              fontSize: 10,
+                            ),
+                          ),
+                          SizedBox(height: 10),
+                          ...AthleteProfileVisibility.values.map(
+                            (v) => PrivacyVisibilityOptionCard(
+                              visibility: v,
+                              selected: ui.prefs.profileVisibility == v,
+                              onTap: ui.canEdit
+                                  ? () => notifier.setProfileVisibility(v)
+                                  : () {},
+                            ),
+                          ),
+                          SizedBox(height: AthleteSettingsTokens.sectionGap),
+                          AthleteSettingsGroup(
+                            sectionLabel: 'O QUE OUTROS VEEM',
+                            children: [
+                              AthleteNotificationToggleTile(
+                                icon: Icons.emoji_events_outlined,
+                                title: 'Conquistas e nível',
+                                subtitle: 'Badges e progresso de XP',
+                                value: ui.prefs.showOthers.achievementsAndLevel,
+                                enabled: ui.canEdit,
+                                onChanged: (v) => notifier.setShowOthers(
+                                    achievementsAndLevel: v),
+                              ),
+                              AthleteNotificationToggleTile(
+                                icon: Icons.calendar_month_outlined,
+                                title: 'Próximas reservas',
+                                subtitle: 'Agenda de jogos futuros',
+                                value: ui.prefs.showOthers.upcomingBookings,
+                                enabled: ui.canEdit,
+                                onChanged: (v) =>
+                                    notifier.setShowOthers(upcomingBookings: v),
+                              ),
+                              AthleteNotificationToggleTile(
+                                icon: Icons.person_add_alt_1_rounded,
+                                title: 'Parceiros frequentes',
+                                subtitle: 'Quem você mais joga',
+                                value: ui.prefs.showOthers.frequentPartners,
+                                enabled: ui.canEdit,
+                                onChanged: (v) =>
+                                    notifier.setShowOthers(frequentPartners: v),
+                              ),
+                              AthleteNotificationToggleTile(
+                                key: const Key('privacy-story-tags'),
+                                icon: Icons.photo_camera_front_outlined,
+                                title: 'Marcação no story do treino',
+                                subtitle:
+                                    'Seu professor pode pôr seu nome e foto '
+                                    'no story da aula',
+                                value: ui.prefs.showOthers.storyTags,
+                                enabled: ui.canEdit,
+                                onChanged: (v) =>
+                                    notifier.setShowOthers(storyTags: v),
+                                showDivider: false,
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: AthleteSettingsTokens.sectionGap),
+                          AthleteSettingsGroup(
+                            sectionLabel: 'SEGURANÇA',
+                            children: [
+                              AthleteNotificationToggleTile(
+                                icon: Icons.face_rounded,
+                                title: 'Face ID',
+                                subtitle: 'Pedir biometria ao abrir',
+                                variant: AthleteSettingsIconVariant.green,
+                                value: useBiometric,
+                                enabled: ui.canEdit && !_savingBiometric,
+                                onChanged: _onBiometricChanged,
+                              ),
+                              AthleteSettingsTile(
+                                icon: Icons.lock_outline_rounded,
+                                title: 'Alterar senha',
+                                subtitle: 'Atualize sua senha de acesso',
+                                variant: AthleteSettingsIconVariant.neutral,
+                                onTap: () => context.pushNamed(
+                                  AppRouteNames.athleteChangePassword,
+                                ),
+                                showDivider: true,
+                              ),
+                              AthleteSettingsTile(
+                                icon: Icons.devices_rounded,
+                                title: 'Sessões ativas',
+                                subtitle: sessionsSubtitle,
+                                variant: AthleteSettingsIconVariant.neutral,
+                                onTap: () => context.pushNamed(
+                                  AppRouteNames.athleteActiveSessions,
+                                ),
+                                showDivider: false,
+                              ),
+                            ],
+                          ),
+                        ],
+                      )),
               if (ui.isSaving)
                 Positioned(
                   top: 0,

@@ -1,6 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../core/layout/nexa_breakpoints.dart';
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme_colors.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -55,7 +59,12 @@ class OrganizerProfileHero extends StatelessWidget {
         final width = constraints.maxWidth.isFinite
             ? constraints.maxWidth
             : MediaQuery.sizeOf(context).width;
-        final coverHeight = width / coverAspectRatio;
+        // No tablet a capa ocupa a largura toda, mas a altura para na de
+        // celular; logo e textos acompanham a coluna de leitura.
+        final coverHeight =
+            math.min(width, NexaBreakpoints.readableContentWidth) /
+                coverAspectRatio;
+        final inset = NexaContentWidth.insetFor(width);
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -73,7 +82,7 @@ class OrganizerProfileHero extends StatelessWidget {
                     child: _Cover(image: cover),
                   ),
                   Positioned(
-                    left: 20,
+                    left: 20 + inset,
                     top: coverHeight - logoOverlap,
                     child: _Logo(image: logo, initials: initials),
                   ),
@@ -81,7 +90,7 @@ class OrganizerProfileHero extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+              padding: EdgeInsets.fromLTRB(20 + inset, 12, 20 + inset, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

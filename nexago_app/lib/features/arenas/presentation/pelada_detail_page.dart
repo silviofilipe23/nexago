@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/layout/nexa_app_bar.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme_colors.dart';
 import '../../../core/theme/app_typography.dart';
@@ -238,43 +239,47 @@ class _Body extends StatelessWidget {
     final participant = saved.involves(uid);
     final myGames = participant ? peladaMyGames(saved, uid) : const [];
     final myTeam = r.teamOfPlayer(uid)?.id;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-      children: [
-        _Hero(saved: saved, uid: uid),
-        if (saved.isDisputed) ...[
-          const SizedBox(height: 12),
-          _DisputeBanner(saved: saved, canEdit: saved.canEdit(uid)),
-        ],
-        const SizedBox(height: 20),
-        if (r.isRotation) ...[
-          const _Label('Classificação'),
-          _StandingsCard(result: r, myTeamId: myTeam, uid: uid),
-          if (myGames.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            _Label('Seus jogos', trailing: '${myGames.length}'),
-            for (final g in myGames)
-              _GameRow(
-                  result: r, order: g.order, game: g.game, myTeamId: myTeam!),
-          ],
-        ] else ...[
-          const _Label('Sets'),
-          _SetsCard(result: r, myTeamId: myTeam),
-        ],
-        const SizedBox(height: 16),
-        _ConfirmationNote(saved: saved, uid: uid),
-        if (participant) ...[
-          const SizedBox(height: 10),
-          _BookingLink(saved: saved, onTap: onOpenBooking),
-        ],
-        // Clube de Vantagens no pós-jogo: sem parceiro elegível ou com o
-        // clube invisível para a pessoa, não ocupa espaço.
-        const BenefitsGameMomentCard(
-          placement: PartnerPlacement.postGame,
-          padding: EdgeInsets.only(top: 20),
-        ),
-      ],
-    );
+    return NexaReadableInset(
+        builder: (_, inset) => ListView(
+              padding: EdgeInsets.fromLTRB(20 + inset, 4, 20 + inset, 24),
+              children: [
+                _Hero(saved: saved, uid: uid),
+                if (saved.isDisputed) ...[
+                  const SizedBox(height: 12),
+                  _DisputeBanner(saved: saved, canEdit: saved.canEdit(uid)),
+                ],
+                const SizedBox(height: 20),
+                if (r.isRotation) ...[
+                  const _Label('Classificação'),
+                  _StandingsCard(result: r, myTeamId: myTeam, uid: uid),
+                  if (myGames.isNotEmpty) ...[
+                    const SizedBox(height: 20),
+                    _Label('Seus jogos', trailing: '${myGames.length}'),
+                    for (final g in myGames)
+                      _GameRow(
+                          result: r,
+                          order: g.order,
+                          game: g.game,
+                          myTeamId: myTeam!),
+                  ],
+                ] else ...[
+                  const _Label('Sets'),
+                  _SetsCard(result: r, myTeamId: myTeam),
+                ],
+                const SizedBox(height: 16),
+                _ConfirmationNote(saved: saved, uid: uid),
+                if (participant) ...[
+                  const SizedBox(height: 10),
+                  _BookingLink(saved: saved, onTap: onOpenBooking),
+                ],
+                // Clube de Vantagens no pós-jogo: sem parceiro elegível ou com o
+                // clube invisível para a pessoa, não ocupa espaço.
+                const BenefitsGameMomentCard(
+                  placement: PartnerPlacement.postGame,
+                  padding: EdgeInsets.only(top: 20),
+                ),
+              ],
+            ));
   }
 }
 

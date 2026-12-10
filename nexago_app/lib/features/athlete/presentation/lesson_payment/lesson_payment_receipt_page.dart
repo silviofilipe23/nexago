@@ -16,6 +16,7 @@ import '../../../../core/ui/nexa_share.dart';
 import '../../domain/lesson_payment/lesson_payment.dart';
 import '../../domain/lesson_payment/lesson_payment_providers.dart';
 import 'lesson_payment_widgets.dart';
+import '../../../../core/layout/nexa_content_width.dart';
 
 /// B19 · comprovante do pagamento ao professor independente. "Baixar PDF"
 /// abre o comprovante oficial do Asaas (`receipt.receiptUrl`); sem ele, só
@@ -119,121 +120,124 @@ class _ReceiptContent extends StatelessWidget {
     return Column(
       children: [
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-            child: Column(
-              children: [
-                LessonPaymentCard(
-                  radius: 18,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _AmountHeader(payment: payment),
-                      const _DashedLine(),
-                      _Section(
-                        label: 'PAGAMENTO',
-                        rows: [
-                          LessonPaymentDetailRow(
-                            label: 'Plano',
-                            value: payment.description,
-                            valueHint: payment.recurring
-                                ? 'Mensal · recorrente'
-                                : _referenceHint(payment),
-                            divider: false,
-                            padding: _rowPadding,
-                          ),
-                          LessonPaymentDetailRow(
-                            label: 'Forma',
-                            value: lessonPaymentMethodLabel(payment),
-                            valueHint: lessonPaymentMethodHint(payment),
-                            divider: false,
-                            padding: _rowPadding,
-                          ),
-                        ],
-                      ),
-                      const _DashedLine(),
-                      _Section(
-                        label: 'DE · PARA',
-                        rows: [
-                          LessonPaymentDetailRow(
-                            label: 'Pagador',
-                            value: payment.studentName,
-                            divider: false,
-                            padding: _rowPadding,
-                          ),
-                          LessonPaymentDetailRow(
-                            label: 'Recebedor',
-                            value: payment.professorName,
-                            valueHint: 'Professor independente',
-                            divider: false,
-                            padding: _rowPadding,
-                          ),
-                        ],
-                      ),
-                      if (paymentId.isNotEmpty || invoice != null) ...[
-                        const _DashedLine(),
-                        _Section(
-                          label: 'IDENTIFICAÇÃO',
-                          rows: [
-                            if (paymentId.isNotEmpty)
-                              LessonPaymentDetailRow(
-                                label: 'ID da transação',
-                                value: paymentId,
-                                trailing: _CopyButton(
-                                  onTap: () => _copy(
-                                    context,
-                                    paymentId,
-                                    'ID da transação',
+          child: NexaReadableInset(
+              builder: (_, inset) => SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 16)
+                        .add(EdgeInsets.symmetric(horizontal: inset)),
+                    child: Column(
+                      children: [
+                        LessonPaymentCard(
+                          radius: 18,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _AmountHeader(payment: payment),
+                              const _DashedLine(),
+                              _Section(
+                                label: 'PAGAMENTO',
+                                rows: [
+                                  LessonPaymentDetailRow(
+                                    label: 'Plano',
+                                    value: payment.description,
+                                    valueHint: payment.recurring
+                                        ? 'Mensal · recorrente'
+                                        : _referenceHint(payment),
+                                    divider: false,
+                                    padding: _rowPadding,
                                   ),
-                                ),
-                                divider: false,
-                                padding: _rowPadding,
+                                  LessonPaymentDetailRow(
+                                    label: 'Forma',
+                                    value: lessonPaymentMethodLabel(payment),
+                                    valueHint: lessonPaymentMethodHint(payment),
+                                    divider: false,
+                                    padding: _rowPadding,
+                                  ),
+                                ],
                               ),
-                            if (invoice != null)
-                              LessonPaymentDetailRow(
-                                label: 'Fatura',
-                                value: invoice,
-                                trailing: _CopyButton(
-                                  onTap: () =>
-                                      _copy(context, invoice, 'Nº da fatura'),
-                                ),
-                                divider: false,
-                                padding: _rowPadding,
+                              const _DashedLine(),
+                              _Section(
+                                label: 'DE · PARA',
+                                rows: [
+                                  LessonPaymentDetailRow(
+                                    label: 'Pagador',
+                                    value: payment.studentName,
+                                    divider: false,
+                                    padding: _rowPadding,
+                                  ),
+                                  LessonPaymentDetailRow(
+                                    label: 'Recebedor',
+                                    value: payment.professorName,
+                                    valueHint: 'Professor independente',
+                                    divider: false,
+                                    padding: _rowPadding,
+                                  ),
+                                ],
                               ),
+                              if (paymentId.isNotEmpty || invoice != null) ...[
+                                const _DashedLine(),
+                                _Section(
+                                  label: 'IDENTIFICAÇÃO',
+                                  rows: [
+                                    if (paymentId.isNotEmpty)
+                                      LessonPaymentDetailRow(
+                                        label: 'ID da transação',
+                                        value: paymentId,
+                                        trailing: _CopyButton(
+                                          onTap: () => _copy(
+                                            context,
+                                            paymentId,
+                                            'ID da transação',
+                                          ),
+                                        ),
+                                        divider: false,
+                                        padding: _rowPadding,
+                                      ),
+                                    if (invoice != null)
+                                      LessonPaymentDetailRow(
+                                        label: 'Fatura',
+                                        value: invoice,
+                                        trailing: _CopyButton(
+                                          onTap: () => _copy(
+                                              context, invoice, 'Nº da fatura'),
+                                        ),
+                                        divider: false,
+                                        padding: _rowPadding,
+                                      ),
+                                  ],
+                                ),
+                              ],
+                              const SizedBox(height: 6),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              'Dúvidas sobre este pagamento? ',
+                              style: AppTypography.soraRegular(
+                                fontSize: 12,
+                                color: LessonPaymentStyle.mute(colors),
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: () =>
+                                  context.push(AppRoutes.athleteMessages),
+                              child: Text(
+                                'Fale com o professor',
+                                style: LessonPaymentStyle.sora(
+                                  12,
+                                  color: colors.brandText,
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                       ],
-                      const SizedBox(height: 6),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      'Dúvidas sobre este pagamento? ',
-                      style: AppTypography.soraRegular(
-                        fontSize: 12,
-                        color: LessonPaymentStyle.mute(colors),
-                      ),
                     ),
-                    GestureDetector(
-                      onTap: () => context.push(AppRoutes.athleteMessages),
-                      child: Text(
-                        'Fale com o professor',
-                        style: LessonPaymentStyle.sora(
-                          12,
-                          color: colors.brandText,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
+                  )),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),

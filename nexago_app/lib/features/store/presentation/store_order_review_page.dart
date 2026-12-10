@@ -26,6 +26,7 @@ import 'store_review_copy.dart';
 import 'widgets/store_checkout_parts.dart';
 import 'widgets/store_review_parts.dart';
 import 'widgets/store_style.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Loja · Avaliar compra (app 08b) e o agradecimento (08c),
 /// `/loja/pedidos/:orderId/avaliar`.
@@ -474,14 +475,14 @@ class _StoreOrderReviewPageState extends ConsumerState<StoreOrderReviewPage> {
           subtitle: subtitle,
           onBack: _back,
         ),
-        body: SingleChildScrollView(
+        body: NexaReadableInset(builder: (_, inset) => SingleChildScrollView(
           controller: _scroll,
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.screenH,
             6,
             AppSpacing.screenH,
             AppSpacing.xxl,
-          ),
+          ).add(EdgeInsets.symmetric(horizontal: inset)),
           child: KeyedSubtree(
             key: ValueKey('store-review-step-$_step'),
             child: Column(
@@ -513,7 +514,7 @@ class _StoreOrderReviewPageState extends ConsumerState<StoreOrderReviewPage> {
               ],
             ),
           ),
-        ),
+        )),
         bottom: _bar(
           skip: skipEnabled ? () => _skip(order) : null,
           primaryKey: last

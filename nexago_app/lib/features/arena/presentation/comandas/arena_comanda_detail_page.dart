@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:nexago_app/core/router/routes.dart';
 import 'package:nexago_app/core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -104,111 +105,118 @@ class ArenaComandaDetailPage extends ConsumerWidget {
                   ),
                 ),
                 Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ArenaComandaSummaryCard(comanda: comanda),
-                        const SizedBox(height: 16),
-                        ArenaComandaItemsSection(
-                            comanda: comanda, items: items),
-                      ],
+                  child: NexaReadableInset(
+                    builder: (_, inset) => SingleChildScrollView(
+                      padding:
+                          EdgeInsets.fromLTRB(20 + inset, 20, 20 + inset, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ArenaComandaSummaryCard(comanda: comanda),
+                          const SizedBox(height: 16),
+                          ArenaComandaItemsSection(
+                              comanda: comanda, items: items),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-                Container(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-                  decoration: BoxDecoration(
-                    color: context.themeColors.surfaceRaised,
-                    border: Border(
-                      top: BorderSide(
-                        color: context.themeColors.onSurfaceMuted.withValues(
-                          alpha: 0.12,
+                NexaReadableInset(
+                  builder: (_, inset) => Container(
+                    padding:
+                        EdgeInsets.fromLTRB(20 + inset, 12, 20 + inset, 16),
+                    decoration: BoxDecoration(
+                      color: context.themeColors.surfaceRaised,
+                      border: Border(
+                        top: BorderSide(
+                          color: context.themeColors.onSurfaceMuted.withValues(
+                            alpha: 0.12,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: !canWrite
-                              ? null
-                              : () {
-                                  final entitled = ref
-                                      .read(managedArenaCapabilitiesProvider)
-                                      .contains(ArenaCapability.pdvComandas);
-                                  if (!entitled) {
-                                    showArenaPlanUpsellSheet(
-                                      context,
-                                      capability: ArenaCapability.pdvComandas,
-                                    );
-                                    return;
-                                  }
-                                  context.pushNamed(
-                                    AppRouteNames.arenaComandaQuickAdd,
-                                    pathParameters: {'comandaId': comandaId},
-                                  );
-                                },
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: context.themeColors.onSurface,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            side: BorderSide(
-                              color: context.themeColors.onSurfaceMuted
-                                  .withValues(alpha: 0.3),
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          child: const Text(
-                            'Adicionar',
-                            style: TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: !canWrite
-                              ? null
-                              : canClose
-                                  ? () {
-                                      context.pushNamed(
-                                        AppRouteNames.arenaComandaPayment,
-                                        pathParameters: {
-                                          'comandaId': comandaId,
-                                        },
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: !canWrite
+                                ? null
+                                : () {
+                                    final entitled = ref
+                                        .read(managedArenaCapabilitiesProvider)
+                                        .contains(ArenaCapability.pdvComandas);
+                                    if (!entitled) {
+                                      showArenaPlanUpsellSheet(
+                                        context,
+                                        capability: ArenaCapability.pdvComandas,
                                       );
+                                      return;
                                     }
-                                  : canCloseEmpty
-                                      ? () => _closeEmptyComanda(
-                                            context,
-                                            ref,
-                                            comandaId: comandaId,
-                                            comanda: comanda,
-                                          )
-                                      : null,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.brand,
-                            foregroundColor: AppColors.black,
-                            disabledBackgroundColor:
-                                AppColors.brand.withValues(alpha: 0.35),
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
+                                    context.pushNamed(
+                                      AppRouteNames.arenaComandaQuickAdd,
+                                      pathParameters: {'comandaId': comandaId},
+                                    );
+                                  },
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: context.themeColors.onSurface,
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              side: BorderSide(
+                                color: context.themeColors.onSurfaceMuted
+                                    .withValues(alpha: 0.3),
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            child: const Text(
+                              'Adicionar',
+                              style: TextStyle(fontWeight: FontWeight.w800),
                             ),
                           ),
-                          child: Text(
-                            canCloseEmpty && !canClose
-                                ? 'Fechar comanda'
-                                : 'Fechar conta →',
-                            style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FilledButton(
+                            onPressed: !canWrite
+                                ? null
+                                : canClose
+                                    ? () {
+                                        context.pushNamed(
+                                          AppRouteNames.arenaComandaPayment,
+                                          pathParameters: {
+                                            'comandaId': comandaId,
+                                          },
+                                        );
+                                      }
+                                    : canCloseEmpty
+                                        ? () => _closeEmptyComanda(
+                                              context,
+                                              ref,
+                                              comandaId: comandaId,
+                                              comanda: comanda,
+                                            )
+                                        : null,
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.brand,
+                              foregroundColor: AppColors.black,
+                              disabledBackgroundColor:
+                                  AppColors.brand.withValues(alpha: 0.35),
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            child: Text(
+                              canCloseEmpty && !canClose
+                                  ? 'Fechar comanda'
+                                  : 'Fechar conta →',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w800),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ],

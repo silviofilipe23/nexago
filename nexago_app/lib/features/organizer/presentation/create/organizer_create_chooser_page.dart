@@ -11,6 +11,7 @@ import '../../domain/tournament_create/tournament_create_providers.dart';
 import '../league_stage_create/league_picker_sheet.dart';
 import '../league_create/league_create_navigation.dart';
 import '../tournament_create/tournament_create_navigation.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 enum _CreateEventType { tournament, league }
 
@@ -173,8 +174,8 @@ class _OrganizerCreateChooserPageState
               ),
             ),
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 28, 20, 16),
+              child: NexaReadableInset(builder: (context, inset) => SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 28, 20 + inset, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -252,7 +253,7 @@ class _OrganizerCreateChooserPageState
                     ),
                   ],
                 ),
-              ),
+              )),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),

@@ -15,10 +15,12 @@ class CenterModeTabScope extends InheritedWidget {
   bool updateShouldNotify(CenterModeTabScope oldWidget) => false;
 }
 
-/// Padding das listas das telas do centro (aba ou tela empilhada).
-EdgeInsets centerListPadding(BuildContext context) => EdgeInsets.fromLTRB(
-  20,
+/// Padding das listas das telas do centro (aba ou tela empilhada). [inset]
+/// é a folga que centraliza a lista na coluna de leitura do tablet.
+EdgeInsets centerListPadding(BuildContext context, {double inset = 0}) =>
+    EdgeInsets.fromLTRB(
+  20 + inset,
   8,
-  20,
+  20 + inset,
   CenterModeTabScope.of(context) ? professorShellBottomPadding(context) : 40,
 );

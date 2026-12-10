@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -36,6 +37,7 @@ class ConversationPage extends ConsumerStatefulWidget {
     super.key,
     required this.conversationId,
     required this.professorMode,
+    this.embedded = false,
   })  : arenaLinkId = null,
         centerId = null,
         arenaClassesSide = false,
@@ -50,7 +52,8 @@ class ConversationPage extends ConsumerStatefulWidget {
   })  : professorMode = false,
         arenaLinkId = null,
         arenaClassesSide = false,
-        initialDraft = null;
+        initialDraft = null,
+        embedded = false;
 
   /// Lado da gestão das Aulas da arena com o aluno: voltar leva às mensagens
   /// das Aulas. [initialDraft] pré-preenche o composer (o "Cobrar" chega com
@@ -62,7 +65,8 @@ class ConversationPage extends ConsumerStatefulWidget {
   })  : professorMode = false,
         arenaLinkId = null,
         centerId = null,
-        arenaClassesSide = true;
+        arenaClassesSide = true,
+        embedded = false;
 
   /// Lado da gestão da arena: o canal do vínculo [linkId], sem as abas do
   /// professor; voltar leva ao vínculo.
@@ -72,7 +76,8 @@ class ConversationPage extends ConsumerStatefulWidget {
         arenaLinkId = linkId,
         centerId = null,
         arenaClassesSide = false,
-        initialDraft = null;
+        initialDraft = null,
+        embedded = false;
 
   final String conversationId;
   final bool professorMode;
@@ -88,6 +93,10 @@ class ConversationPage extends ConsumerStatefulWidget {
 
   /// Texto inicial do composer (só o lado das Aulas da arena usa).
   final String? initialDraft;
+
+  /// Aberta no painel de detalhe da caixa de entrada (tablet): sem o botão
+  /// de voltar, porque a lista continua ao lado.
+  final bool embedded;
 
   @override
   ConsumerState<ConversationPage> createState() => _ConversationPageState();
@@ -280,6 +289,7 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
       return ProfessorLinksScaffold(
         title: 'Conversa',
         onBack: back,
+        showBack: !widget.embedded,
         body: Center(
           child: !convAsync.hasValue && !convAsync.hasError
               ? const CircularProgressIndicator(color: AppColors.brand)
@@ -394,7 +404,9 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
       title: c.titleFor(uid),
       subtitle: subtitle.toUpperCase(),
       onBack: back,
-      body: Column(
+      showBack: !widget.embedded,
+      body: NexaContentWidth(
+        child: Column(
         children: [
           Expanded(
             child: messages == null && !msgsAsync.hasError
@@ -446,6 +458,7 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
               onChanged: () => setState(() {}),
             ),
         ],
+      ),
       ),
     );
   }

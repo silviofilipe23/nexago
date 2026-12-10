@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -100,24 +101,26 @@ class _CenterCoachAgendaPageState extends ConsumerState<CenterCoachAgendaPage> {
               for (final m in all)
                 if (m.isRevoked) m,
             ];
-            return ListView(
-              padding: centerListPadding(context),
-              children: [
-                if (revoked.isNotEmpty)
-                  CenterCoachRevokedCard(
-                    key: const Key('center-coach-revoked'),
-                    centerName: revoked.first.centerName,
-                  )
-                else
-                  const ProfessorLinksCard(
-                    key: Key('center-coach-none'),
-                    child: ProfessorMutedText(
-                      'Você ainda não dá aula em nenhum centro de treinamento. '
-                      'Quando um centro te convidar para a equipe, a agenda '
-                      'aparece aqui.',
+            return NexaReadableInset(
+              builder: (context, inset) => ListView(
+                padding: centerListPadding(context, inset: inset),
+                children: [
+                  if (revoked.isNotEmpty)
+                    CenterCoachRevokedCard(
+                      key: const Key('center-coach-revoked'),
+                      centerName: revoked.first.centerName,
+                    )
+                  else
+                    const ProfessorLinksCard(
+                      key: Key('center-coach-none'),
+                      child: ProfessorMutedText(
+                        'Você ainda não dá aula em nenhum centro de treinamento. '
+                        'Quando um centro te convidar para a equipe, a agenda '
+                        'aparece aqui.',
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             );
           }
           return _AgendaBody(
@@ -253,302 +256,304 @@ class _AgendaBody extends ConsumerWidget {
     return RefreshIndicator(
       color: AppColors.brand,
       onRefresh: () async => ref.invalidate(coachSessionsProvider(range)),
-      child: ListView(
-        padding: centerListPadding(context),
-        children: [
-          CenterCoachCenterChip(
-            key: const Key('center-coach-switch'),
-            name: member.centerName,
-            role: member.roleLabel,
-            canSwitch: others.isNotEmpty,
-            onTap: others.isEmpty
-                ? null
-                : () =>
-                    showCenterSwitchSheet(context, member, others, onSwitch),
-          ),
-          if (staff && !tab) ...[
-            const SizedBox(height: 12),
-            ProfessorLinksCard(
-              key: const Key('center-coach-today-entry'),
-              onTap: () => context.pushNamed(
-                AppRouteNames.centerCoachToday,
-                pathParameters: {'centerId': centerId},
-              ),
-              padding: const EdgeInsets.all(13),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.space_dashboard_outlined,
-                    size: 20,
-                    color: colors.brandText,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Hoje no centro · números e pendências',
-                      style: ProfessorLinksStyle.display(
-                        13.5,
-                        weight: FontWeight.w600,
-                        color: colors.onSurface,
-                      ),
-                    ),
-                  ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 18,
-                    color: ProfessorLinksStyle.dim(colors),
-                  ),
-                ],
-              ),
+      child: NexaReadableInset(
+        builder: (context, inset) => ListView(
+          padding: centerListPadding(context, inset: inset),
+          children: [
+            CenterCoachCenterChip(
+              key: const Key('center-coach-switch'),
+              name: member.centerName,
+              role: member.roleLabel,
+              canSwitch: others.isNotEmpty,
+              onTap: others.isEmpty
+                  ? null
+                  : () =>
+                      showCenterSwitchSheet(context, member, others, onSwitch),
             ),
-          ],
-          if (staff && !tab) ...[
-            const SizedBox(height: 8),
-            ProfessorLinksPrimaryButton(
-              key: const Key('center-coach-checkin-entry'),
-              label: 'Fazer check-in',
-              height: 46,
-              onPressed: () => context.pushNamed(
-                AppRouteNames.centerCoachCheckin,
-                pathParameters: {'centerId': centerId},
-              ),
-            ),
-          ],
-          if (!tab) ...[
-            const SizedBox(height: 8),
-            ProfessorLinksCard(
-              key: const Key('center-coach-students-entry'),
-              onTap: () => context.pushNamed(
-                AppRouteNames.centerCoachStudents,
-                pathParameters: {'centerId': centerId},
-              ),
-              padding: const EdgeInsets.all(13),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.people_alt_outlined,
-                    size: 20,
-                    color: colors.brandText,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      member.seesAllStudents
-                          ? 'Alunos do centro'
-                          : 'Meus alunos no centro',
-                      style: ProfessorLinksStyle.display(
-                        13.5,
-                        weight: FontWeight.w600,
-                        color: colors.onSurface,
-                      ),
-                    ),
-                  ),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 18,
-                    color: ProfessorLinksStyle.dim(colors),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          if (staff || coaches.isNotEmpty && member.isManager) ...[
-            const SizedBox(height: 10),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final (k, l) in [
-                    ('all', 'Todos'),
-                    ('mine', 'Minhas'),
-                    for (final e in coaches.entries)
-                      (e.key, e.value.split(' ').first),
-                  ]) ...[
-                    AvailabilityChoiceChip(
-                      key: Key('center-coach-filter-$k'),
-                      label: l,
-                      selected: filter == k,
-                      onTap: () => onCoach(k),
-                    ),
-                    const SizedBox(width: 6),
-                  ],
-                ],
-              ),
-            ),
-          ],
-          if (center?.isSuspended ?? false) ...[
-            const SizedBox(height: 10),
-            const ProfessorLinksNote(
-              'Centro suspenso: a agenda fica só para consulta até a '
-              'assinatura ser regularizada.',
-              tone: ProfessorLinksNoteTone.yellow,
-            ),
-          ],
-          const SizedBox(height: 12),
-          ArenaClassSegmented<ProfessorAgendaView>(
-            items: const [
-              (ProfessorAgendaView.day, 'Dia'),
-              (ProfessorAgendaView.week, 'Semana'),
-              (ProfessorAgendaView.month, 'Mês'),
-            ],
-            selected: view,
-            onChanged: onView,
-          ),
-          const SizedBox(height: 8),
-          NexaAgendaPeriodNav(
-            keyPrefix: kCenterAgendaKeys,
-            label: view == ProfessorAgendaView.month
-                ? centerMonthTitle(day)
-                : '${centerDayLabel(days.first)} – ${centerDayLabel(days.last)}',
-            isCurrent: today.compareTo(period.fromKey) >= 0 &&
-                today.compareTo(period.toKey) <= 0,
-            onPrev: () => onDay(
-              view == ProfessorAgendaView.month
-                  ? professorShiftMonth(day, -1)
-                  : professorShiftDay(day, -7),
-            ),
-            onNext: () => onDay(
-              view == ProfessorAgendaView.month
-                  ? professorShiftMonth(day, 1)
-                  : professorShiftDay(day, 7),
-            ),
-            onToday: () => onDay(today),
-          ),
-          const SizedBox(height: 8),
-          if (view == ProfessorAgendaView.day)
-            NexaAgendaDayStrip(
-              keyPrefix: kCenterAgendaKeys,
-              days: days,
-              selected: day,
-              todayKey: today,
-              countOf: (d) => centerSessionCountOn(mine, d),
-              onPick: onDay,
-            ),
-          const SizedBox(height: 14),
-          if (sessionsAsync.isLoading && sessionsAsync.valueOrNull == null)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 30),
-              child: Center(
-                child: CircularProgressIndicator(color: AppColors.brand),
-              ),
-            )
-          else if (view == ProfessorAgendaView.week)
-            CenterAgendaWeekView(
-              key: const Key('center-agenda-week'),
-              sessions: [
-                for (final s in mine)
-                  if (s.date.compareTo(period.fromKey) >= 0 &&
-                      s.date.compareTo(period.toKey) <= 0)
-                    s,
-              ],
-              date: day,
-              todayKey: today,
-              nowMin: professorParseMinutes(nowHm) ?? 0,
-              classColors: classColors,
-              onPickDay: onPickDay,
-              onOpen: (s) => openCoachSession(context, centerId, s.id),
-            )
-          else if (view == ProfessorAgendaView.month)
-            CenterAgendaMonthView(
-              key: const Key('center-agenda-month'),
-              sessions: [
-                for (final s in mine)
-                  if (s.date.startsWith(day.substring(0, 7))) s,
-              ],
-              date: day,
-              todayKey: today,
-              classColors: classColors,
-              onPickDay: onPickDay,
-            )
-          else ...[
-            if (day == today && next != null) ...[
-              CenterCoachNextCard(
-                key: const Key('center-coach-next'),
-                session: next,
-                now: now,
-                canCall: coachCanTakeAttendance(
-                  member: member,
-                  center: center,
-                  session: next,
-                  uid: uid,
-                  todayKey: today,
-                ),
-                onOpen: () => openCoachSession(context, centerId, next!.id),
-              ),
+            if (staff && !tab) ...[
               const SizedBox(height: 12),
+              ProfessorLinksCard(
+                key: const Key('center-coach-today-entry'),
+                onTap: () => context.pushNamed(
+                  AppRouteNames.centerCoachToday,
+                  pathParameters: {'centerId': centerId},
+                ),
+                padding: const EdgeInsets.all(13),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.space_dashboard_outlined,
+                      size: 20,
+                      color: colors.brandText,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Hoje no centro · números e pendências',
+                        style: ProfessorLinksStyle.display(
+                          13.5,
+                          weight: FontWeight.w600,
+                          color: colors.onSurface,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: ProfessorLinksStyle.dim(colors),
+                    ),
+                  ],
+                ),
+              ),
             ],
-            if (places.length > 1) ...[
-              ProfessorLinksNote(
-                'Dia em ${places.length} locais: ${places.join(', ')}. '
-                'Confira o deslocamento entre as aulas.',
-                tone: ProfessorLinksNoteTone.blue,
+            if (staff && !tab) ...[
+              const SizedBox(height: 8),
+              ProfessorLinksPrimaryButton(
+                key: const Key('center-coach-checkin-entry'),
+                label: 'Fazer check-in',
+                height: 46,
+                onPressed: () => context.pushNamed(
+                  AppRouteNames.centerCoachCheckin,
+                  pathParameters: {'centerId': centerId},
+                ),
+              ),
+            ],
+            if (!tab) ...[
+              const SizedBox(height: 8),
+              ProfessorLinksCard(
+                key: const Key('center-coach-students-entry'),
+                onTap: () => context.pushNamed(
+                  AppRouteNames.centerCoachStudents,
+                  pathParameters: {'centerId': centerId},
+                ),
+                padding: const EdgeInsets.all(13),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.people_alt_outlined,
+                      size: 20,
+                      color: colors.brandText,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        member.seesAllStudents
+                            ? 'Alunos do centro'
+                            : 'Meus alunos no centro',
+                        style: ProfessorLinksStyle.display(
+                          13.5,
+                          weight: FontWeight.w600,
+                          color: colors.onSurface,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: ProfessorLinksStyle.dim(colors),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            if (staff || coaches.isNotEmpty && member.isManager) ...[
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final (k, l) in [
+                      ('all', 'Todos'),
+                      ('mine', 'Minhas'),
+                      for (final e in coaches.entries)
+                        (e.key, e.value.split(' ').first),
+                    ]) ...[
+                      AvailabilityChoiceChip(
+                        key: Key('center-coach-filter-$k'),
+                        label: l,
+                        selected: filter == k,
+                        onTap: () => onCoach(k),
+                      ),
+                      const SizedBox(width: 6),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+            if (center?.isSuspended ?? false) ...[
+              const SizedBox(height: 10),
+              const ProfessorLinksNote(
+                'Centro suspenso: a agenda fica só para consulta até a '
+                'assinatura ser regularizada.',
+                tone: ProfessorLinksNoteTone.yellow,
+              ),
+            ],
+            const SizedBox(height: 12),
+            ArenaClassSegmented<ProfessorAgendaView>(
+              items: const [
+                (ProfessorAgendaView.day, 'Dia'),
+                (ProfessorAgendaView.week, 'Semana'),
+                (ProfessorAgendaView.month, 'Mês'),
+              ],
+              selected: view,
+              onChanged: onView,
+            ),
+            const SizedBox(height: 8),
+            NexaAgendaPeriodNav(
+              keyPrefix: kCenterAgendaKeys,
+              label: view == ProfessorAgendaView.month
+                  ? centerMonthTitle(day)
+                  : '${centerDayLabel(days.first)} – ${centerDayLabel(days.last)}',
+              isCurrent: today.compareTo(period.fromKey) >= 0 &&
+                  today.compareTo(period.toKey) <= 0,
+              onPrev: () => onDay(
+                view == ProfessorAgendaView.month
+                    ? professorShiftMonth(day, -1)
+                    : professorShiftDay(day, -7),
+              ),
+              onNext: () => onDay(
+                view == ProfessorAgendaView.month
+                    ? professorShiftMonth(day, 1)
+                    : professorShiftDay(day, 7),
+              ),
+              onToday: () => onDay(today),
+            ),
+            const SizedBox(height: 8),
+            if (view == ProfessorAgendaView.day)
+              NexaAgendaDayStrip(
+                keyPrefix: kCenterAgendaKeys,
+                days: days,
+                selected: day,
+                todayKey: today,
+                countOf: (d) => centerSessionCountOn(mine, d),
+                onPick: onDay,
+              ),
+            const SizedBox(height: 14),
+            if (sessionsAsync.isLoading && sessionsAsync.valueOrNull == null)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 30),
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.brand),
+                ),
+              )
+            else if (view == ProfessorAgendaView.week)
+              CenterAgendaWeekView(
+                key: const Key('center-agenda-week'),
+                sessions: [
+                  for (final s in mine)
+                    if (s.date.compareTo(period.fromKey) >= 0 &&
+                        s.date.compareTo(period.toKey) <= 0)
+                      s,
+                ],
+                date: day,
+                todayKey: today,
+                nowMin: professorParseMinutes(nowHm) ?? 0,
+                classColors: classColors,
+                onPickDay: onPickDay,
+                onOpen: (s) => openCoachSession(context, centerId, s.id),
+              )
+            else if (view == ProfessorAgendaView.month)
+              CenterAgendaMonthView(
+                key: const Key('center-agenda-month'),
+                sessions: [
+                  for (final s in mine)
+                    if (s.date.startsWith(day.substring(0, 7))) s,
+                ],
+                date: day,
+                todayKey: today,
+                classColors: classColors,
+                onPickDay: onPickDay,
+              )
+            else ...[
+              if (day == today && next != null) ...[
+                CenterCoachNextCard(
+                  key: const Key('center-coach-next'),
+                  session: next,
+                  now: now,
+                  canCall: coachCanTakeAttendance(
+                    member: member,
+                    center: center,
+                    session: next,
+                    uid: uid,
+                    todayKey: today,
+                  ),
+                  onOpen: () => openCoachSession(context, centerId, next!.id),
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (places.length > 1) ...[
+                ProfessorLinksNote(
+                  'Dia em ${places.length} locais: ${places.join(', ')}. '
+                  'Confira o deslocamento entre as aulas.',
+                  tone: ProfessorLinksNoteTone.blue,
+                ),
+                const SizedBox(height: 10),
+              ],
+              Text(
+                '${trainingWeekdayDay(day)} · '
+                '${ofDay.where((s) => !s.isCancelled).length} '
+                '${ofDay.where((s) => !s.isCancelled).length == 1 ? 'AULA' : 'AULAS'} NESTE CENTRO',
+                style: ProfessorLinksStyle.mono(
+                  10,
+                  color: ProfessorLinksStyle.dim(colors),
+                ).copyWith(letterSpacing: 0.6),
               ),
               const SizedBox(height: 10),
+              if (ofDay.isEmpty)
+                const ProfessorLinksCard(
+                  key: Key('center-coach-day-empty'),
+                  child: ProfessorMutedText('Nenhuma aula neste dia.'),
+                ),
+              for (final s in ofDay) ...[
+                CenterCoachSessionRow(
+                  key: Key('center-coach-row-${s.id}'),
+                  session: s,
+                  showPlace: places.length > 1,
+                  showCoach: filter != 'mine',
+                  isPast: s.date.compareTo(today) < 0 ||
+                      (s.date == today &&
+                          s.endTime.isNotEmpty &&
+                          s.endTime.compareTo(nowHm) < 0),
+                  onTap: () => openCoachSession(context, centerId, s.id),
+                ),
+                const SizedBox(height: 8),
+              ],
             ],
-            Text(
-              '${trainingWeekdayDay(day)} · '
-              '${ofDay.where((s) => !s.isCancelled).length} '
-              '${ofDay.where((s) => !s.isCancelled).length == 1 ? 'AULA' : 'AULAS'} NESTE CENTRO',
-              style: ProfessorLinksStyle.mono(
-                10,
-                color: ProfessorLinksStyle.dim(colors),
-              ).copyWith(letterSpacing: 0.6),
-            ),
-            const SizedBox(height: 10),
-            if (ofDay.isEmpty)
-              const ProfessorLinksCard(
-                key: Key('center-coach-day-empty'),
-                child: ProfessorMutedText('Nenhuma aula neste dia.'),
+            if (classes.isNotEmpty && !tab) ...[
+              const SizedBox(height: 10),
+              Text(
+                'MINHAS TURMAS',
+                style: ProfessorLinksStyle.mono(
+                  10,
+                  color: ProfessorLinksStyle.dim(colors),
+                ).copyWith(letterSpacing: 0.6),
               ),
-            for (final s in ofDay) ...[
-              CenterCoachSessionRow(
-                key: Key('center-coach-row-${s.id}'),
-                session: s,
-                showPlace: places.length > 1,
-                showCoach: filter != 'mine',
-                isPast: s.date.compareTo(today) < 0 ||
-                    (s.date == today &&
-                        s.endTime.isNotEmpty &&
-                        s.endTime.compareTo(nowHm) < 0),
-                onTap: () => openCoachSession(context, centerId, s.id),
-              ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
+              for (final c in classes) ...[
+                CenterCoachClassRow(
+                  key: Key('center-coach-class-${c.id}'),
+                  cls: c,
+                  onTap: () => context.pushNamed(
+                    AppRouteNames.centerCoachClass,
+                    pathParameters: {'centerId': centerId, 'classId': c.id},
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
             ],
-          ],
-          if (classes.isNotEmpty && !tab) ...[
-            const SizedBox(height: 10),
-            Text(
-              'MINHAS TURMAS',
-              style: ProfessorLinksStyle.mono(
-                10,
-                color: ProfessorLinksStyle.dim(colors),
-              ).copyWith(letterSpacing: 0.6),
-            ),
-            const SizedBox(height: 10),
-            for (final c in classes) ...[
-              CenterCoachClassRow(
-                key: Key('center-coach-class-${c.id}'),
-                cls: c,
-                onTap: () => context.pushNamed(
-                  AppRouteNames.centerCoachClass,
-                  pathParameters: {'centerId': centerId, 'classId': c.id},
+            if (others.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Você também dá aula ${others.length == 1 ? 'no ${others.first.centerName}' : 'em mais ${others.length} centros'} — troque o centro no topo.',
+                textAlign: TextAlign.center,
+                style: AppTypography.bodyS.copyWith(
+                  fontSize: 11.5,
+                  color: ProfessorLinksStyle.dim(colors),
                 ),
               ),
-              const SizedBox(height: 8),
             ],
           ],
-          if (others.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              'Você também dá aula ${others.length == 1 ? 'no ${others.first.centerName}' : 'em mais ${others.length} centros'} — troque o centro no topo.',
-              textAlign: TextAlign.center,
-              style: AppTypography.bodyS.copyWith(
-                fontSize: 11.5,
-                color: ProfessorLinksStyle.dim(colors),
-              ),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }

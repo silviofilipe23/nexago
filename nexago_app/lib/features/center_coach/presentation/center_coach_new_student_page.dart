@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/profiles/app_user_profile.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
@@ -240,8 +241,8 @@ class _CenterCoachNewStudentPageState
                 ),
               ),
             )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+          : NexaReadableInset(builder: (context, inset) => ListView(
+              padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
               children: [
                 CenterSegmented<String>(
                   options: const [
@@ -511,7 +512,7 @@ class _CenterCoachNewStudentPageState
                   onPressed: () => _save(existing),
                 ),
               ],
-            ),
+            )),
     );
   }
 }

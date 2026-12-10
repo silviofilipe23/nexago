@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/formatting/app_currency_format.dart';
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../arena/presentation/aulas/widgets/arena_class_form_atoms.dart';
@@ -71,8 +72,8 @@ class _ProfessorWalletAddStudentPageState
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            child: NexaReadableInset(builder: (context, inset) => ListView(
+              padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
               children: [
                 const ProfessorLinksNote(
                   'O atleta recebe um convite no app. Quando aceitar, entra '
@@ -126,9 +127,9 @@ class _ProfessorWalletAddStudentPageState
                   ),
                 ],
               ],
-            ),
+            )),
           ),
-          SafeArea(
+          NexaContentWidth(child: SafeArea(
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
@@ -141,7 +142,7 @@ class _ProfessorWalletAddStudentPageState
                 onPressed: _uid == null ? null : _submit,
               ),
             ),
-          ),
+          ),),
         ],
       ),
     );

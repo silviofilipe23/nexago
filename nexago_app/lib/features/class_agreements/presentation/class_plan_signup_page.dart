@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/errors/friendly_error_message.dart';
 import '../../../core/formatting/app_currency_format.dart';
 import '../../../core/layout/nexa_app_bar.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -463,9 +464,9 @@ class _ClassPlanSignupPageState extends ConsumerState<ClassPlanSignupPage> {
             'contratar pelo app. Fale com a recepção.',
       );
     }
-    return ListView(
+    return NexaReadableInset(builder: (context, inset) => ListView(
       key: const Key('class-signup-plans'),
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
       children: [
         const _Steps(current: 1),
         const SizedBox(height: 14),
@@ -527,7 +528,7 @@ class _ClassPlanSignupPageState extends ConsumerState<ClassPlanSignupPage> {
             style: AppTypography.bodyS.copyWith(color: colors.onSurfaceMuted),
           ),
       ],
-    );
+    ));
   }
 
   // ── 02 · professor ──────────────────────────────────────────────────────
@@ -547,9 +548,9 @@ class _ClassPlanSignupPageState extends ConsumerState<ClassPlanSignupPage> {
         .where((s) => s.selectable)
         .fold<int>(0, (sum, s) => sum + s.vacancies);
 
-    return ListView(
+    return NexaReadableInset(builder: (context, inset) => ListView(
       key: const Key('class-signup-teachers'),
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
       children: [
         const _Steps(current: 2),
         const SizedBox(height: 14),
@@ -644,7 +645,7 @@ class _ClassPlanSignupPageState extends ConsumerState<ClassPlanSignupPage> {
           ),
         ),
       ],
-    );
+    ));
   }
 
   // ── 03 · dias ───────────────────────────────────────────────────────────
@@ -655,9 +656,9 @@ class _ClassPlanSignupPageState extends ConsumerState<ClassPlanSignupPage> {
     final n = requiredSlotCount(plan);
     final days = <int>{for (final s in slots) s.choice.weekday};
     final picked = <int>{for (final s in _slots) s.weekday};
-    return ListView(
+    return NexaReadableInset(builder: (context, inset) => ListView(
       key: const Key('class-signup-days'),
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
       children: [
         const _Steps(current: 3),
         const SizedBox(height: 14),
@@ -729,7 +730,7 @@ class _ClassPlanSignupPageState extends ConsumerState<ClassPlanSignupPage> {
               : 'Faltas avisadas pelo app seguem as regras de reposição da arena.',
         ),
       ],
-    );
+    ));
   }
 
   // ── 04 · contrato ───────────────────────────────────────────────────────
@@ -776,10 +777,10 @@ class _ClassPlanSignupPageState extends ConsumerState<ClassPlanSignupPage> {
               });
               return false;
             },
-            child: ListView(
+            child: NexaReadableInset(builder: (context, inset) => ListView(
               key: const Key('class-contract-scroll'),
               controller: _scroll,
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
+              padding: EdgeInsets.fromLTRB(20 + inset, 10, 20 + inset, 32),
               children: [
                 if (preview.essentials.isNotEmpty)
                   ContractEssentialsCard(rows: preview.essentials),
@@ -811,7 +812,7 @@ class _ClassPlanSignupPageState extends ConsumerState<ClassPlanSignupPage> {
                   style: AppTypography.mono(fontSize: 9.5, color: colors.onSurfaceMuted),
                 ),
               ],
-            ),
+            )),
           ),
         ),
       ],
@@ -830,9 +831,9 @@ class _ClassPlanSignupPageState extends ConsumerState<ClassPlanSignupPage> {
     final klass = firstSlot == null ? null : options.classById(firstSlot.classId);
     final teacher = klass == null ? null : options.teacher(klass.teacherId);
     final firstCharge = result.charges.isEmpty ? null : result.charges.first;
-    return ListView(
+    return NexaReadableInset(builder: (context, inset) => ListView(
       key: const Key('class-signup-done'),
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+      padding: EdgeInsets.fromLTRB(20 + inset, 24, 20 + inset, 32),
       children: [
         Center(
           child: Container(
@@ -928,7 +929,7 @@ class _ClassPlanSignupPageState extends ConsumerState<ClassPlanSignupPage> {
           child: const Text('Concluir'),
         ),
       ],
-    );
+    ));
   }
 }
 

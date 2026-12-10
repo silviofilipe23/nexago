@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../../core/layout/nexa_content_width.dart';
 import '../../../../../core/theme/app_spacing.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../tournament_registration/tournament_registration_header.dart';
@@ -49,14 +50,18 @@ class RegistrationWizardScaffold extends StatelessWidget {
               closeIcon: closeIcon,
             ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.screenH,
-                  AppSpacing.lg,
-                  AppSpacing.screenH,
-                  AppSpacing.xxl,
+              // No tablet o formulário fica numa coluna de leitura; a
+              // lateral vazia continua rolando a lista.
+              child: NexaReadableInset(
+                builder: (context, inset) => ListView(
+                  padding: EdgeInsets.fromLTRB(
+                    AppSpacing.screenH + inset,
+                    AppSpacing.lg,
+                    AppSpacing.screenH + inset,
+                    AppSpacing.xxl,
+                  ),
+                  children: children,
                 ),
-                children: children,
               ),
             ),
           ],

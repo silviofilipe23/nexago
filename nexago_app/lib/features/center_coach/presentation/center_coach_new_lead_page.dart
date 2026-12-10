@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/theme/app_theme_colors.dart';
 import '../../../core/theme/app_typography.dart';
@@ -157,119 +158,123 @@ class _CenterCoachNewLeadPageState
                 ),
               ),
             )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-              children: [
-                const CenterKicker('Nome'),
-                const SizedBox(height: 6),
-                CenterTextField(
-                  key: const Key('center-new-lead-name'),
-                  controller: _name,
-                  hint: 'Nome do interessado',
-                  icon: Icons.person_outline_rounded,
-                  onChanged: (_) => setState(() {}),
-                ),
-                const SizedBox(height: 14),
-                const CenterKicker('WhatsApp'),
-                const SizedBox(height: 6),
-                CenterTextField(
-                  key: const Key('center-new-lead-phone'),
-                  controller: _phone,
-                  hint: '(21) 9 0000-0000',
-                  icon: Icons.phone_outlined,
-                  keyboardType: TextInputType.phone,
-                  onChanged: (_) => setState(() {}),
-                ),
-                const SizedBox(height: 16),
-                const CenterKicker('Modalidade'),
-                const SizedBox(height: 8),
-                if (sorted.isEmpty)
-                  Text(
-                    'O centro ainda não tem modalidades cadastradas.',
-                    style: AppTypography.bodyS.copyWith(
-                      fontSize: 11.5,
-                      color: ProfessorLinksStyle.dim(colors),
-                    ),
-                  )
-                else
-                  chips(
-                    'program',
-                    [for (final p in sorted) (p.id, p.name)],
-                    _programId,
-                    (id) {
-                      _programId = id;
-                      _programName = id.isEmpty
-                          ? ''
-                          : sorted.firstWhere((p) => p.id == id).name;
-                    },
+          : NexaReadableInset(
+              builder: (context, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+                children: [
+                  const CenterKicker('Nome'),
+                  const SizedBox(height: 6),
+                  CenterTextField(
+                    key: const Key('center-new-lead-name'),
+                    controller: _name,
+                    hint: 'Nome do interessado',
+                    icon: Icons.person_outline_rounded,
+                    onChanged: (_) => setState(() {}),
                   ),
-                const SizedBox(height: 16),
-                const CenterKicker('Experiência'),
-                const SizedBox(height: 8),
-                chips(
-                  'experience',
-                  kCenterLeadExperienceLabels.entries
-                      .map((e) => (e.key, e.value))
-                      .toList(),
-                  _experience,
-                  (v) => _experience = v,
-                ),
-                const SizedBox(height: 16),
-                const CenterKicker('Período'),
-                const SizedBox(height: 8),
-                chips(
-                  'period',
-                  kCenterLeadPeriodLabels.entries
-                      .map((e) => (e.key, e.value))
-                      .toList(),
-                  _period,
-                  (v) => _period = v,
-                ),
-                const SizedBox(height: 16),
-                const CenterKicker('Como conheceu'),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final (k, label) in kCenterLeadSourceChoices)
-                      AvailabilityChoiceChip(
-                        key: Key('center-new-lead-source-$k'),
-                        label: label,
-                        selected: _source == k,
-                        onTap: () => setState(() => _source = k),
+                  const SizedBox(height: 14),
+                  const CenterKicker('WhatsApp'),
+                  const SizedBox(height: 6),
+                  CenterTextField(
+                    key: const Key('center-new-lead-phone'),
+                    controller: _phone,
+                    hint: '(21) 9 0000-0000',
+                    icon: Icons.phone_outlined,
+                    keyboardType: TextInputType.phone,
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  const SizedBox(height: 16),
+                  const CenterKicker('Modalidade'),
+                  const SizedBox(height: 8),
+                  if (sorted.isEmpty)
+                    Text(
+                      'O centro ainda não tem modalidades cadastradas.',
+                      style: AppTypography.bodyS.copyWith(
+                        fontSize: 11.5,
+                        color: ProfessorLinksStyle.dim(colors),
                       ),
-                  ],
-                ),
-                const SizedBox(height: 22),
-                if (problems.isNotEmpty) ...[
-                  ProfessorLinksNote(
-                    problems.first,
-                    key: const Key('center-new-lead-problem'),
-                    tone: ProfessorLinksNoteTone.red,
+                    )
+                  else
+                    chips(
+                      'program',
+                      [for (final p in sorted) (p.id, p.name)],
+                      _programId,
+                      (id) {
+                        _programId = id;
+                        _programName = id.isEmpty
+                            ? ''
+                            : sorted.firstWhere((p) => p.id == id).name;
+                      },
+                    ),
+                  const SizedBox(height: 16),
+                  const CenterKicker('Experiência'),
+                  const SizedBox(height: 8),
+                  chips(
+                    'experience',
+                    kCenterLeadExperienceLabels.entries
+                        .map((e) => (e.key, e.value))
+                        .toList(),
+                    _experience,
+                    (v) => _experience = v,
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 16),
+                  const CenterKicker('Período'),
+                  const SizedBox(height: 8),
+                  chips(
+                    'period',
+                    kCenterLeadPeriodLabels.entries
+                        .map((e) => (e.key, e.value))
+                        .toList(),
+                    _period,
+                    (v) => _period = v,
+                  ),
+                  const SizedBox(height: 16),
+                  const CenterKicker('Como conheceu'),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final (k, label) in kCenterLeadSourceChoices)
+                        AvailabilityChoiceChip(
+                          key: Key('center-new-lead-source-$k'),
+                          label: label,
+                          selected: _source == k,
+                          onTap: () => setState(() => _source = k),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 22),
+                  if (problems.isNotEmpty) ...[
+                    ProfessorLinksNote(
+                      problems.first,
+                      key: const Key('center-new-lead-problem'),
+                      tone: ProfessorLinksNoteTone.red,
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  if (_error != null) ...[
+                    ProfessorLinksNote(_error!,
+                        tone: ProfessorLinksNoteTone.red),
+                    const SizedBox(height: 10),
+                  ],
+                  ProfessorLinksPrimaryButton(
+                    key: const Key('center-new-lead-save-schedule'),
+                    label: 'Salvar e agendar experimental',
+                    loading: _busy == 'schedule',
+                    onPressed:
+                        _busy != null ? null : () => _save(schedule: true),
+                  ),
+                  const SizedBox(height: 8),
+                  ProfessorLinksGhostButton(
+                    key: const Key('center-new-lead-save'),
+                    label: 'Só salvar',
+                    height: 44,
+                    loading: _busy == 'save',
+                    onPressed:
+                        _busy != null ? null : () => _save(schedule: false),
+                  ),
                 ],
-                if (_error != null) ...[
-                  ProfessorLinksNote(_error!, tone: ProfessorLinksNoteTone.red),
-                  const SizedBox(height: 10),
-                ],
-                ProfessorLinksPrimaryButton(
-                  key: const Key('center-new-lead-save-schedule'),
-                  label: 'Salvar e agendar experimental',
-                  loading: _busy == 'schedule',
-                  onPressed: _busy != null ? null : () => _save(schedule: true),
-                ),
-                const SizedBox(height: 8),
-                ProfessorLinksGhostButton(
-                  key: const Key('center-new-lead-save'),
-                  label: 'Só salvar',
-                  height: 44,
-                  loading: _busy == 'save',
-                  onPressed:
-                      _busy != null ? null : () => _save(schedule: false),
-                ),
-              ],
+              ),
             ),
     );
   }

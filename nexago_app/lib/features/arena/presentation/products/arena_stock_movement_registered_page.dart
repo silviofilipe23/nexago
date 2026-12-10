@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -104,132 +105,139 @@ class _ArenaStockMovementRegisteredPageState
                 ),
               ),
               Expanded(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(24, 32, 24, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _SuccessHeroIcon(
-                        controller: _pulseController,
-                        accentColor: actionColors.hero,
-                        iconColor: actionColors.heroIcon,
-                        icon: Icons.check_rounded,
-                      ),
-                      const SizedBox(height: 24),
-                      Text(
-                        stockMovementSuccessHeadline(args.type),
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: context.themeColors.onSurface,
-                          letterSpacing: -0.3,
+                child: NexaReadableInset(
+                  builder: (_, inset) => SingleChildScrollView(
+                    padding:
+                        EdgeInsets.fromLTRB(24 + inset, 32, 24 + inset, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _SuccessHeroIcon(
+                          controller: _pulseController,
+                          accentColor: actionColors.hero,
+                          iconColor: actionColors.heroIcon,
+                          icon: Icons.check_rounded,
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      RichText(
-                        textAlign: TextAlign.center,
-                        text: TextSpan(
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            color: context.themeColors.onSurfaceMuted,
-                            fontWeight: FontWeight.w500,
-                            height: 1.45,
+                        const SizedBox(height: 24),
+                        Text(
+                          stockMovementSuccessHeadline(args.type),
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: context.themeColors.onSurface,
+                            letterSpacing: -0.3,
                           ),
-                          children: [
-                            const TextSpan(text: 'O estoque do '),
-                            TextSpan(
-                              text: args.productName,
-                              style: TextStyle(
-                                color: context.themeColors.onSurface,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            TextSpan(
-                              text: ' ${stockMovementSuccessMessage(args.type)}',
-                            ),
-                          ],
                         ),
-                      ),
-                      const SizedBox(height: 32),
-                      _StockChangeCard(
-                        emoji: args.productEmoji,
-                        imageUrl: args.productImageUrl,
-                        quantityBefore: args.quantityBefore,
-                        quantityAfter: args.quantityAfter,
-                        accentColor: actionColors.hero,
-                      ),
-                      const SizedBox(height: 16),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 4,
-                        ),
-                        decoration: ArenaDashboardTokens.cardDecoration(context),
-                        child: Column(
-                          children: [
-                            _DetailRow(
-                              label: 'Produto',
-                              value: args.productName,
+                        const SizedBox(height: 12),
+                        RichText(
+                          textAlign: TextAlign.center,
+                          text: TextSpan(
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              color: context.themeColors.onSurfaceMuted,
+                              fontWeight: FontWeight.w500,
+                              height: 1.45,
                             ),
-                            _DetailDivider(),
-                            _DetailRow(
-                              label: 'Tipo',
-                              value: stockMovementTypeDetailLabel(
-                                args.type,
-                                quantityDelta: args.quantityDelta,
+                            children: [
+                              const TextSpan(text: 'O estoque do '),
+                              TextSpan(
+                                text: args.productName,
+                                style: TextStyle(
+                                  color: context.themeColors.onSurface,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
-                              valueColor: actionColors.hero,
-                            ),
-                            _DetailDivider(),
-                            _DetailRow(
-                              label: 'Quantidade',
-                              value: '$quantityLabel un',
-                              valueColor: actionColors.hero,
-                            ),
-                            if (showCost) ...[
-                              _DetailDivider(),
-                              _DetailRow(
-                                label: 'Custo unitário',
-                                value: formatPriceReais(args.priceCents),
-                              ),
-                              _DetailDivider(),
-                              _DetailRow(
-                                label: 'Total da nota',
-                                value: formatPriceReais(args.totalNoteCents),
+                              TextSpan(
+                                text:
+                                    ' ${stockMovementSuccessMessage(args.type)}',
                               ),
                             ],
-                            _DetailDivider(),
-                            _DetailRow(
-                              label: 'Registrado por',
-                              value: formatStockMovementRegisteredAt(
-                                args.registeredAt,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 32),
+                        _StockChangeCard(
+                          emoji: args.productEmoji,
+                          imageUrl: args.productImageUrl,
+                          quantityBefore: args.quantityBefore,
+                          quantityAfter: args.quantityAfter,
+                          accentColor: actionColors.hero,
+                        ),
+                        const SizedBox(height: 16),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 4,
+                          ),
+                          decoration:
+                              ArenaDashboardTokens.cardDecoration(context),
+                          child: Column(
+                            children: [
+                              _DetailRow(
+                                label: 'Produto',
+                                value: args.productName,
+                              ),
+                              _DetailDivider(),
+                              _DetailRow(
+                                label: 'Tipo',
+                                value: stockMovementTypeDetailLabel(
+                                  args.type,
+                                  quantityDelta: args.quantityDelta,
+                                ),
+                                valueColor: actionColors.hero,
+                              ),
+                              _DetailDivider(),
+                              _DetailRow(
+                                label: 'Quantidade',
+                                value: '$quantityLabel un',
+                                valueColor: actionColors.hero,
+                              ),
+                              if (showCost) ...[
+                                _DetailDivider(),
+                                _DetailRow(
+                                  label: 'Custo unitário',
+                                  value: formatPriceReais(args.priceCents),
+                                ),
+                                _DetailDivider(),
+                                _DetailRow(
+                                  label: 'Total da nota',
+                                  value: formatPriceReais(args.totalNoteCents),
+                                ),
+                              ],
+                              _DetailDivider(),
+                              _DetailRow(
+                                label: 'Registrado por',
+                                value: formatStockMovementRegisteredAt(
+                                  args.registeredAt,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: FilledButton(
-                    onPressed: _finish,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: actionColors.background,
-                      foregroundColor: actionColors.foreground,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+              NexaContentWidth(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: FilledButton(
+                      onPressed: _finish,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: actionColors.background,
+                        foregroundColor: actionColors.foreground,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                       ),
-                    ),
-                    child: const Text(
-                      'Concluir',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15,
+                      child: const Text(
+                        'Concluir',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                        ),
                       ),
                     ),
                   ),

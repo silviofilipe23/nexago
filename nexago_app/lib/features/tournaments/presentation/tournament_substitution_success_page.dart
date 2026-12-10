@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -77,97 +78,102 @@ class TournamentSubstitutionSuccessPage extends StatelessWidget {
           ],
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.screenH,
-          AppSpacing.lg,
-          AppSpacing.screenH,
-          AppSpacing.xxl,
-        ),
-        children: [
-          _SuccessHeroCard(
-            invite: invite,
-            registration: registration,
-            inName: inName,
-            inFirst: inFirst,
-            unitWord: _unitWord,
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screenH,
+              AppSpacing.lg,
+              AppSpacing.screenH,
+              AppSpacing.xxl,
+            ),
             children: [
-              Expanded(
-                child: _MiniCard(label: 'INSCRIÇÃO', value: inscriptionLabel),
+              _SuccessHeroCard(
+                invite: invite,
+                registration: registration,
+                inName: inName,
+                inFirst: inFirst,
+                unitWord: _unitWord,
               ),
-              if (isPaid) ...[
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: _MiniCard(
-                    label: 'PAGAMENTO',
-                    value: formatBRL(entryFee ?? 0),
+              const SizedBox(height: AppSpacing.lg),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _MiniCard(label: 'INSCRIÇÃO', value: inscriptionLabel),
+                  ),
+                  if (isPaid) ...[
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: _MiniCard(
+                        label: 'PAGAMENTO',
+                        value: formatBRL(entryFee ?? 0),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              NexaCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _SummaryRow(
+                      icon: Icons.person_outline_rounded,
+                      iconColor: colors.onSurfaceMuted,
+                      title: '$outName saiu da $_unitWord',
+                      subtitle: reasonLabel != null
+                          ? 'Motivo: $reasonLabel · registrado com o organizador'
+                          : null,
+                    ),
+                    Divider(
+                      height: AppSpacing.xl,
+                      color: colors.onSurfaceMuted.withValues(alpha: 0.12),
+                    ),
+                    _SummaryRow(
+                      icon: Icons.check_rounded,
+                      iconColor: colors.win,
+                      title: '$inName entrou',
+                      subtitle: inSubtitle,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              _TournamentCard(
+                tournamentName: tournamentName,
+                categoryName: categoryName,
+                dateLabel: registration?.dateLabel,
+                locationLine: registration?.locationLine,
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              SizedBox(
+                height: 52,
+                child: FilledButton(
+                  onPressed: () => context.pushReplacementNamed(
+                    AppRouteNames.tournamentRegistrationDetail,
+                    pathParameters: {
+                      'tournamentId': invite.tournamentId,
+                      'registrationId': invite.attachRegistrationId ??
+                          registration?.registrationId ??
+                          '',
+                    },
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.brand,
+                    foregroundColor: AppColors.black,
+                    shape: RoundedRectangleBorder(borderRadius: AppRadii.lgAll),
+                  ),
+                  child: const Text(
+                    'Ver inscrição →',
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
                   ),
                 ),
-              ],
+              ),
             ],
           ),
-          const SizedBox(height: AppSpacing.xl),
-          NexaCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _SummaryRow(
-                  icon: Icons.person_outline_rounded,
-                  iconColor: colors.onSurfaceMuted,
-                  title: '$outName saiu da $_unitWord',
-                  subtitle: reasonLabel != null
-                      ? 'Motivo: $reasonLabel · registrado com o organizador'
-                      : null,
-                ),
-                Divider(
-                  height: AppSpacing.xl,
-                  color: colors.onSurfaceMuted.withValues(alpha: 0.12),
-                ),
-                _SummaryRow(
-                  icon: Icons.check_rounded,
-                  iconColor: colors.win,
-                  title: '$inName entrou',
-                  subtitle: inSubtitle,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          _TournamentCard(
-            tournamentName: tournamentName,
-            categoryName: categoryName,
-            dateLabel: registration?.dateLabel,
-            locationLine: registration?.locationLine,
-          ),
-          const SizedBox(height: AppSpacing.xl),
-          SizedBox(
-            height: 52,
-            child: FilledButton(
-              onPressed: () => context.pushReplacementNamed(
-                AppRouteNames.tournamentRegistrationDetail,
-                pathParameters: {
-                  'tournamentId': invite.tournamentId,
-                  'registrationId': invite.attachRegistrationId ??
-                      registration?.registrationId ??
-                      '',
-                },
-              ),
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.brand,
-                foregroundColor: AppColors.black,
-                shape: RoundedRectangleBorder(borderRadius: AppRadii.lgAll),
-              ),
-              child: const Text(
-                'Ver inscrição →',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

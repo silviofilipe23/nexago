@@ -15,6 +15,7 @@ import '../onboarding/domain/athlete_onboarding_options.dart';
 import '../onboarding/presentation/widgets/onboarding_goal_tile.dart';
 import 'widgets/gamification_feedback_sheet.dart';
 import '../domain/gamification_models.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Edição de objetivos (passo de completar perfil).
 class AthleteProfileGoalsPage extends ConsumerStatefulWidget {
@@ -112,8 +113,8 @@ class _AthleteProfileGoalsPageState extends ConsumerState<AthleteProfileGoalsPag
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: NexaReadableInset(builder: (_, inset) => ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0).add(EdgeInsets.symmetric(horizontal: inset)),
                   children: [
                     ...AthleteOnboardingOptions.goals.map((option) {
                       return Padding(
@@ -134,7 +135,7 @@ class _AthleteProfileGoalsPageState extends ConsumerState<AthleteProfileGoalsPag
                       );
                     }),
                   ],
-                ),
+                )),
               ),
               SafeArea(
                 top: false,

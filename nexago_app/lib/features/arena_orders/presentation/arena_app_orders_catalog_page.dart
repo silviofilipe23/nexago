@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme_colors.dart';
 import '../../../core/ui/app_snackbar.dart';
@@ -140,18 +141,21 @@ class _ArenaAppOrdersCatalogPageState
                         subtitle: 'Esta arena ainda não cadastrou produtos.',
                       );
                     }
-                    return ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-                      itemCount: active.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 10),
-                      itemBuilder: (context, index) {
-                        final product = active[index];
-                        return _ProductTile(
-                          product: product,
-                          adding: _addingProductId == product.id,
-                          onAdd: () => _addProduct(product),
-                        );
-                      },
+                    return NexaReadableInset(
+                      builder: (_, inset) => ListView.separated(
+                        padding:
+                            EdgeInsets.fromLTRB(16 + inset, 16, 16 + inset, 96),
+                        itemCount: active.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 10),
+                        itemBuilder: (context, index) {
+                          final product = active[index];
+                          return _ProductTile(
+                            product: product,
+                            adding: _addingProductId == product.id,
+                            onAdd: () => _addProduct(product),
+                          );
+                        },
+                      ),
                     );
                   },
                 ),
@@ -271,46 +275,48 @@ class _ComandaTotalBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
-      decoration: BoxDecoration(
-        color: context.themeColors.surfaceCard,
-        border: Border(
-          top: BorderSide(
-            color: context.themeColors.onSurfaceMuted.withValues(alpha: 0.12),
-          ),
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Comanda ${formatComandaNumber(comanda.displayNumber)}',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: context.themeColors.onSurfaceMuted,
-                      ),
-                ),
-                Text(
-                  'Total até agora',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: context.themeColors.onSurface,
-                      ),
-                ),
-              ],
+    return NexaReadableInset(
+      builder: (_, inset) => Container(
+        padding: EdgeInsets.fromLTRB(20 + inset, 14, 20 + inset, 18),
+        decoration: BoxDecoration(
+          color: context.themeColors.surfaceCard,
+          border: Border(
+            top: BorderSide(
+              color: context.themeColors.onSurfaceMuted.withValues(alpha: 0.12),
             ),
           ),
-          Text(
-            formatComandaReais(comanda.totalCents),
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.brand,
-                ),
-          ),
-        ],
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Comanda ${formatComandaNumber(comanda.displayNumber)}',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: context.themeColors.onSurfaceMuted,
+                        ),
+                  ),
+                  Text(
+                    'Total até agora',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: context.themeColors.onSurface,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              formatComandaReais(comanda.totalCents),
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.brand,
+                  ),
+            ),
+          ],
+        ),
       ),
     );
   }

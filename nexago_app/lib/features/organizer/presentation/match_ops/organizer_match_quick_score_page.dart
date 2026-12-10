@@ -19,6 +19,7 @@ import 'widgets/organizer_match_live_table_widgets.dart';
 import '../../presentation/category_ops/widgets/organizer_team_dual_avatars.dart';
 import '../../../../core/sports/sport_catalog.dart' show QuickSetKind, ScoringRules;
 import '../../domain/match_ops/quick_score_rows.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 /// I2 — Lançamento rápido de placar.
 class OrganizerMatchQuickScorePage extends ConsumerStatefulWidget {
@@ -339,8 +340,8 @@ class _OrganizerMatchQuickScorePageState
                 ),
               ),
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                child: NexaReadableInset(builder: (context, inset) => ListView(
+                  padding: EdgeInsets.fromLTRB(16 + inset, 0, 16 + inset, 24),
                   children: [
                     _MatchSummaryCard(
                       match: match,
@@ -438,7 +439,7 @@ class _OrganizerMatchQuickScorePageState
                               ),
                     ),
                   ],
-                ),
+                )),
               ),
               _ConfirmBottomBar(
                 saving: _saving,

@@ -6,6 +6,7 @@ import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import 'package:nexago_app/core/theme/app_typography.dart';
 
 import '../../../../core/formatting/app_currency_format.dart';
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/routes.dart';
 import '../../domain/aulas/arena_class_billing_logic.dart';
 import '../../domain/aulas/arena_class_enrollment_providers.dart';
@@ -120,117 +121,116 @@ class _Body extends ConsumerWidget {
       color: AppColors.brand,
       onRefresh: () =>
           ref.refresh(arenaClassPayoutPreviewProvider(month).future),
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.fromLTRB(
-          16,
-          8,
-          16,
-          MediaQuery.paddingOf(context).bottom + 32,
-        ),
-        children: [
-          ArenaClassPanel(
-            highlight: true,
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ArenaClassKicker('Repasse · $short',
-                    color: AppColors.brandHover),
-                const SizedBox(height: 6),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    formatBRL(totals.totalReais),
-                    style: AppTypography.soraRegular(
-                      fontSize: 34,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -1.2,
-                      color: colors.onSurface,
+      child: NexaReadableInset(
+        builder: (_, inset) => ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(16 + inset, 8, 16 + inset,
+              MediaQuery.paddingOf(context).bottom + 32),
+          children: [
+            ArenaClassPanel(
+              highlight: true,
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ArenaClassKicker('Repasse · $short',
+                      color: AppColors.brandHover),
+                  const SizedBox(height: 6),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      formatBRL(totals.totalReais),
+                      style: AppTypography.soraRegular(
+                        fontSize: 34,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -1.2,
+                        color: colors.onSurface,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${totals.teachers} professor'
-                  '${totals.teachers == 1 ? '' : 'es'}',
-                  style:
-                      TextStyle(fontSize: 11.5, color: colors.onSurfaceMuted),
-                ),
-                const SizedBox(height: 12),
-                ArenaClassPayoutStatRow(
-                  stats: [
-                    ArenaClassPayoutStat(
-                      label: 'Pago',
-                      value: formatBRL(totals.paidReais),
-                      color: AppColors.win,
-                      sub: '${totals.paidCount} de ${totals.teachers}',
-                    ),
-                    ArenaClassPayoutStat(
-                      label: 'A pagar',
-                      value: formatBRL(totals.toPayReais),
-                      sub: isCurrent
-                          ? 'fechamento em '
-                              '${arenaClassShortDate(arenaClassMonthLastDay(month))}'
-                          : 'mês encerrado',
-                    ),
-                    ArenaClassPayoutStat(
-                      label: 'Receita de aulas',
-                      value: formatBRL(preview.revenueReais),
-                      color: AppColors.win,
-                      sub: preview.feesReais > 0
-                          ? 'sem ${formatBRL(preview.feesReais)} de taxa'
-                          : 'mensalidades pagas',
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          if (isCurrent) ...[
-            const SizedBox(height: 12),
-            ArenaClassInfoBanner(
-              'Mês em andamento — valores parciais. O fechamento abre em 1º '
-              'de $nextMonth.',
-            ),
-          ],
-          const SizedBox(height: 16),
-          ArenaClassKicker('Professores · ${arenaClassMonthLongLabel(month)}'),
-          const SizedBox(height: 10),
-          if (view.rows.isEmpty)
-            ArenaEmptyState(
-              title: 'Nenhum professor no mês',
-              message: 'Nenhum professor com aula ou receita em '
-                  '${arenaClassMonthLongLabel(month)}.',
-              icon: Icons.receipt_long_outlined,
-            ),
-          for (final r in view.rows)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: _PayoutRowCard(
-                row: r,
-                onTap: () => context.pushNamed(
-                  AppRouteNames.arenaClassTeacherPayout,
-                  pathParameters: {'teacherId': r.teacherId},
-                  queryParameters: {'month': month},
-                ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${totals.teachers} professor'
+                    '${totals.teachers == 1 ? '' : 'es'}',
+                    style:
+                        TextStyle(fontSize: 11.5, color: colors.onSurfaceMuted),
+                  ),
+                  const SizedBox(height: 12),
+                  ArenaClassPayoutStatRow(
+                    stats: [
+                      ArenaClassPayoutStat(
+                        label: 'Pago',
+                        value: formatBRL(totals.paidReais),
+                        color: AppColors.win,
+                        sub: '${totals.paidCount} de ${totals.teachers}',
+                      ),
+                      ArenaClassPayoutStat(
+                        label: 'A pagar',
+                        value: formatBRL(totals.toPayReais),
+                        sub: isCurrent
+                            ? 'fechamento em '
+                                '${arenaClassShortDate(arenaClassMonthLastDay(month))}'
+                            : 'mês encerrado',
+                      ),
+                      ArenaClassPayoutStat(
+                        label: 'Receita de aulas',
+                        value: formatBRL(preview.revenueReais),
+                        color: AppColors.win,
+                        sub: preview.feesReais > 0
+                            ? 'sem ${formatBRL(preview.feesReais)} de taxa'
+                            : 'mensalidades pagas',
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
-          const SizedBox(height: 8),
-          Text(
-            'Receita = mensalidades e pacotes pagos no mês, rateados pelos '
-            'horários de cada aluno entre os professores. Aulas e presenças '
-            'contam só com a chamada fechada.'
-            '${preview.unassignedReais > 0 ? ' ${formatBRL(preview.unassignedReais)} de receita sem horário na matrícula não entram em repasse.' : ''}',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 11.5,
-              height: 1.45,
-              color: colors.onSurfaceMuted,
+            if (isCurrent) ...[
+              const SizedBox(height: 12),
+              ArenaClassInfoBanner(
+                'Mês em andamento — valores parciais. O fechamento abre em 1º '
+                'de $nextMonth.',
+              ),
+            ],
+            const SizedBox(height: 16),
+            ArenaClassKicker(
+                'Professores · ${arenaClassMonthLongLabel(month)}'),
+            const SizedBox(height: 10),
+            if (view.rows.isEmpty)
+              ArenaEmptyState(
+                title: 'Nenhum professor no mês',
+                message: 'Nenhum professor com aula ou receita em '
+                    '${arenaClassMonthLongLabel(month)}.',
+                icon: Icons.receipt_long_outlined,
+              ),
+            for (final r in view.rows)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _PayoutRowCard(
+                  row: r,
+                  onTap: () => context.pushNamed(
+                    AppRouteNames.arenaClassTeacherPayout,
+                    pathParameters: {'teacherId': r.teacherId},
+                    queryParameters: {'month': month},
+                  ),
+                ),
+              ),
+            const SizedBox(height: 8),
+            Text(
+              'Receita = mensalidades e pacotes pagos no mês, rateados pelos '
+              'horários de cada aluno entre os professores. Aulas e presenças '
+              'contam só com a chamada fechada.'
+              '${preview.unassignedReais > 0 ? ' ${formatBRL(preview.unassignedReais)} de receita sem horário na matrícula não entram em repasse.' : ''}',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.45,
+                color: colors.onSurfaceMuted,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

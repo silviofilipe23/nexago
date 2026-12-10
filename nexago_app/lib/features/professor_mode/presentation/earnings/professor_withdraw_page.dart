@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/formatting/app_currency_format.dart';
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -194,89 +195,93 @@ class _ProfessorWithdrawPageState extends ConsumerState<ProfessorWithdrawPage> {
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-              children: [
-                const Center(
-                  child: ProfessorLinksKicker('Quanto você quer sacar'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  key: const Key('professor-withdraw-amount'),
-                  controller: _amount,
-                  textAlign: TextAlign.center,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[\d.,]')),
-                  ],
-                  onChanged: (_) => setState(() => _error = null),
-                  style: ProfessorLinksStyle.display(
-                    40,
-                    color: colors.onSurface,
+            child: NexaReadableInset(
+              builder: (context, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 18, 20 + inset, 24),
+                children: [
+                  const Center(
+                    child: ProfessorLinksKicker('Quanto você quer sacar'),
                   ),
-                  decoration: InputDecoration(
-                    border: InputBorder.none,
-                    prefixText: 'R\$ ',
-                    hintText: '0,00',
-                    hintStyle: ProfessorLinksStyle.display(
+                  const SizedBox(height: 10),
+                  TextField(
+                    key: const Key('professor-withdraw-amount'),
+                    controller: _amount,
+                    textAlign: TextAlign.center,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[\d.,]')),
+                    ],
+                    onChanged: (_) => setState(() => _error = null),
+                    style: ProfessorLinksStyle.display(
                       40,
-                      color: ProfessorLinksStyle.dim(colors),
+                      color: colors.onSurface,
                     ),
-                  ),
-                ),
-                if (left != null && left >= 0)
-                  Center(
-                    child: Text(
-                      'Restam ${formatBRL(left)} no saldo',
-                      style: AppTypography.bodyS.copyWith(
+                    decoration: InputDecoration(
+                      border: InputBorder.none,
+                      prefixText: 'R\$ ',
+                      hintText: '0,00',
+                      hintStyle: ProfessorLinksStyle.display(
+                        40,
                         color: ProfessorLinksStyle.dim(colors),
                       ),
                     ),
                   ),
-                const SizedBox(height: 16),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final v in const [100.0, 500.0])
-                      if (v <= available)
-                        ArenaClassChip(
-                          key: Key('professor-withdraw-chip-${v.toInt()}'),
-                          label: formatBRL(v).replaceAll(',00', ''),
-                          selected: amount == v,
-                          onTap: () => _setAmount(v),
+                  if (left != null && left >= 0)
+                    Center(
+                      child: Text(
+                        'Restam ${formatBRL(left)} no saldo',
+                        style: AppTypography.bodyS.copyWith(
+                          color: ProfessorLinksStyle.dim(colors),
                         ),
-                    ArenaClassChip(
-                      key: const Key('professor-withdraw-chip-all'),
-                      label: 'Tudo · ${formatBRL(available)}',
-                      selected: amount == available && available > 0,
-                      onTap: () => _setAmount(available),
+                      ),
+                    ),
+                  const SizedBox(height: 16),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final v in const [100.0, 500.0])
+                        if (v <= available)
+                          ArenaClassChip(
+                            key: Key('professor-withdraw-chip-${v.toInt()}'),
+                            label: formatBRL(v).replaceAll(',00', ''),
+                            selected: amount == v,
+                            onTap: () => _setAmount(v),
+                          ),
+                      ArenaClassChip(
+                        key: const Key('professor-withdraw-chip-all'),
+                        label: 'Tudo · ${formatBRL(available)}',
+                        selected: amount == available && available > 0,
+                        onTap: () => _setAmount(available),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  _keyCard(key, keyLoaded),
+                  if (_error != null) ...[
+                    const SizedBox(height: 12),
+                    ProfessorLinksNote(
+                      _error!,
+                      key: const Key('professor-withdraw-error'),
+                      tone: ProfessorLinksNoteTone.red,
                     ),
                   ],
-                ),
-                const SizedBox(height: 18),
-                _keyCard(key, keyLoaded),
-                if (_error != null) ...[
-                  const SizedBox(height: 12),
-                  ProfessorLinksNote(
-                    _error!,
-                    key: const Key('professor-withdraw-error'),
-                    tone: ProfessorLinksNoteTone.red,
-                  ),
                 ],
-              ],
+              ),
             ),
           ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-              child: ProfessorLinksPrimaryButton(
-                key: const Key('professor-withdraw-continue'),
-                label: 'Continuar',
-                onPressed: () => _continue(available, key),
+          NexaContentWidth(
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: ProfessorLinksPrimaryButton(
+                  key: const Key('professor-withdraw-continue'),
+                  label: 'Continuar',
+                  onPressed: () => _continue(available, key),
+                ),
               ),
             ),
           ),
@@ -295,67 +300,71 @@ class _ProfessorWithdrawPageState extends ConsumerState<ProfessorWithdrawPage> {
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              children: [
-                const Center(child: ProfessorLinksKicker('Você recebe')),
-                const SizedBox(height: 8),
-                Center(
-                  child: Text(
-                    formatBRL(amount),
-                    key: const Key('professor-withdraw-review-amount'),
-                    style: ProfessorLinksStyle.display(
-                      40,
-                      color: colors.onSurface,
+            child: NexaReadableInset(
+              builder: (context, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+                children: [
+                  const Center(child: ProfessorLinksKicker('Você recebe')),
+                  const SizedBox(height: 8),
+                  Center(
+                    child: Text(
+                      formatBRL(amount),
+                      key: const Key('professor-withdraw-review-amount'),
+                      style: ProfessorLinksStyle.display(
+                        40,
+                        color: colors.onSurface,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                ProfessorRowsBlock(
-                  children: [
-                    ProfessorInfoRow(
-                      label: 'Valor do saque',
-                      value: formatBRL(amount),
-                    ),
-                    const ProfessorInfoRow(
-                      label: 'Tarifa',
-                      value: 'Grátis',
-                      valueColor: AppColors.win,
-                    ),
-                    ProfessorInfoRow(
-                      label: 'Destino',
-                      value: professorMaskedPixKey(key.pixKey, key.type),
-                      sub: 'Pix',
-                    ),
-                    ProfessorInfoRow(
-                      key: const Key('professor-withdraw-deadline'),
-                      label: 'Prazo',
-                      value: professorWithdrawalDeadline(amount),
-                      sub: amount <= kProfessorWithdrawalAutoMaxReais
-                          ? 'Até ${formatBRL(kProfessorWithdrawalAutoMaxReais)}'
-                          : 'Acima de '
-                              '${formatBRL(kProfessorWithdrawalAutoMaxReais)} '
-                              'a plataforma aprova antes',
-                    ),
-                    ProfessorInfoRow(
-                      label: 'Saldo após o saque',
-                      value: formatBRL(available - amount),
-                      last: true,
-                    ),
-                  ],
-                ),
-              ],
+                  const SizedBox(height: 16),
+                  ProfessorRowsBlock(
+                    children: [
+                      ProfessorInfoRow(
+                        label: 'Valor do saque',
+                        value: formatBRL(amount),
+                      ),
+                      const ProfessorInfoRow(
+                        label: 'Tarifa',
+                        value: 'Grátis',
+                        valueColor: AppColors.win,
+                      ),
+                      ProfessorInfoRow(
+                        label: 'Destino',
+                        value: professorMaskedPixKey(key.pixKey, key.type),
+                        sub: 'Pix',
+                      ),
+                      ProfessorInfoRow(
+                        key: const Key('professor-withdraw-deadline'),
+                        label: 'Prazo',
+                        value: professorWithdrawalDeadline(amount),
+                        sub: amount <= kProfessorWithdrawalAutoMaxReais
+                            ? 'Até ${formatBRL(kProfessorWithdrawalAutoMaxReais)}'
+                            : 'Acima de '
+                                '${formatBRL(kProfessorWithdrawalAutoMaxReais)} '
+                                'a plataforma aprova antes',
+                      ),
+                      ProfessorInfoRow(
+                        label: 'Saldo após o saque',
+                        value: formatBRL(available - amount),
+                        last: true,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-              child: ProfessorLinksPrimaryButton(
-                key: const Key('professor-withdraw-confirm'),
-                label: 'Confirmar saque',
-                loading: _sending,
-                onPressed: () => _confirm(amount, key),
+          NexaContentWidth(
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: ProfessorLinksPrimaryButton(
+                  key: const Key('professor-withdraw-confirm'),
+                  label: 'Confirmar saque',
+                  loading: _sending,
+                  onPressed: () => _confirm(amount, key),
+                ),
               ),
             ),
           ),
@@ -375,81 +384,86 @@ class _ProfessorWithdrawPageState extends ConsumerState<ProfessorWithdrawPage> {
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(24, 30, 24, 24),
-              children: [
-                Center(
-                  child: Container(
-                    width: 76,
-                    height: 76,
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: color.withValues(alpha: 0.4)),
-                    ),
-                    child: Icon(
-                      sent ? Icons.check_rounded : Icons.schedule_rounded,
-                      size: 34,
-                      color: color,
+            child: NexaReadableInset(
+              builder: (context, inset) => ListView(
+                padding: EdgeInsets.fromLTRB(24 + inset, 30, 24 + inset, 24),
+                children: [
+                  Center(
+                    child: Container(
+                      width: 76,
+                      height: 76,
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: color.withValues(alpha: 0.4)),
+                      ),
+                      child: Icon(
+                        sent ? Icons.check_rounded : Icons.schedule_rounded,
+                        size: 34,
+                        color: color,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  sent ? 'Saque enviado' : 'Saque em análise',
-                  key: const Key('professor-withdraw-done-title'),
-                  textAlign: TextAlign.center,
-                  style: ProfessorLinksStyle.display(
-                    24,
-                    color: colors.onSurface,
+                  const SizedBox(height: 20),
+                  Text(
+                    sent ? 'Saque enviado' : 'Saque em análise',
+                    key: const Key('professor-withdraw-done-title'),
+                    textAlign: TextAlign.center,
+                    style: ProfessorLinksStyle.display(
+                      24,
+                      color: colors.onSurface,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  r.message ??
-                      (sent
-                          ? '${formatBRL(_sentAmount ?? 0)} a caminho da sua '
-                              'conta.'
-                          : 'Avisamos quando o PIX sair.'),
-                  key: const Key('professor-withdraw-done-message'),
-                  textAlign: TextAlign.center,
-                  style: AppTypography.bodyM.copyWith(
-                    color: ProfessorLinksStyle.mute(colors),
-                    height: 1.5,
+                  const SizedBox(height: 8),
+                  Text(
+                    r.message ??
+                        (sent
+                            ? '${formatBRL(_sentAmount ?? 0)} a caminho da sua '
+                                'conta.'
+                            : 'Avisamos quando o PIX sair.'),
+                    key: const Key('professor-withdraw-done-message'),
+                    textAlign: TextAlign.center,
+                    style: AppTypography.bodyM.copyWith(
+                      color: ProfessorLinksStyle.mute(colors),
+                      height: 1.5,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 24),
-                ProfessorRowsBlock(
-                  children: [
-                    ProfessorInfoRow(
-                      label: 'Valor',
-                      value: formatBRL(_sentAmount ?? 0),
-                    ),
-                    ProfessorInfoRow(
-                      label: 'Status',
-                      value: sent ? 'Enviado' : 'Pendente',
-                      valueColor: color,
-                    ),
-                    ProfessorInfoRow(
-                      label: 'Destino',
-                      value: key == null
-                          ? 'Pix'
-                          : professorMaskedPixKey(key.pixKey, key.type),
-                      last: true,
-                    ),
-                  ],
-                ),
-              ],
+                  const SizedBox(height: 24),
+                  ProfessorRowsBlock(
+                    children: [
+                      ProfessorInfoRow(
+                        label: 'Valor',
+                        value: formatBRL(_sentAmount ?? 0),
+                      ),
+                      ProfessorInfoRow(
+                        label: 'Status',
+                        value: sent ? 'Enviado' : 'Pendente',
+                        valueColor: color,
+                      ),
+                      ProfessorInfoRow(
+                        label: 'Destino',
+                        value: key == null
+                            ? 'Pix'
+                            : professorMaskedPixKey(key.pixKey, key.type),
+                        last: true,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-              child: ProfessorLinksPrimaryButton(
-                key: const Key('professor-withdraw-back'),
-                label: 'Voltar para ganhos',
-                onPressed: () => popOrGo(context, AppRoutes.professorEarnings),
+          NexaContentWidth(
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: ProfessorLinksPrimaryButton(
+                  key: const Key('professor-withdraw-back'),
+                  label: 'Voltar para ganhos',
+                  onPressed: () =>
+                      popOrGo(context, AppRoutes.professorEarnings),
+                ),
               ),
             ),
           ),
@@ -520,58 +534,64 @@ class _ProfessorPixKeyPageState extends ConsumerState<ProfessorPixKeyPage> {
           : Column(
               children: [
                 Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                    children: [
-                      const ProfessorLinksKicker('Tipo de chave'),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final t in PayoutPixKeyType.values)
-                            ArenaClassChip(
-                              key: Key('professor-pix-type-${t.name}'),
-                              label: t.label,
-                              selected: _type == t,
-                              onTap: () => setState(() {
-                                _type = t;
-                                _error = null;
-                              }),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      ProfessorWalletField(
-                        key: const Key('professor-pix-key'),
-                        label: 'Chave',
-                        hint: _type!.hintForField(),
-                        controller: _key,
-                        error: _error,
-                        keyboardType: switch (_type!) {
-                          PayoutPixKeyType.email => TextInputType.emailAddress,
-                          PayoutPixKeyType.evp => TextInputType.text,
-                          _ => TextInputType.number,
-                        },
-                      ),
-                      const SizedBox(height: 14),
-                      const ProfessorLinksNote(
-                        'Use uma chave no seu CPF. É a mesma chave do seu '
-                        'perfil de recebimento no nexaGO (vale também se '
-                        'você organiza torneios).',
-                      ),
-                    ],
+                  child: NexaReadableInset(
+                    builder: (context, inset) => ListView(
+                      padding:
+                          EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+                      children: [
+                        const ProfessorLinksKicker('Tipo de chave'),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final t in PayoutPixKeyType.values)
+                              ArenaClassChip(
+                                key: Key('professor-pix-type-${t.name}'),
+                                label: t.label,
+                                selected: _type == t,
+                                onTap: () => setState(() {
+                                  _type = t;
+                                  _error = null;
+                                }),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        ProfessorWalletField(
+                          key: const Key('professor-pix-key'),
+                          label: 'Chave',
+                          hint: _type!.hintForField(),
+                          controller: _key,
+                          error: _error,
+                          keyboardType: switch (_type!) {
+                            PayoutPixKeyType.email =>
+                              TextInputType.emailAddress,
+                            PayoutPixKeyType.evp => TextInputType.text,
+                            _ => TextInputType.number,
+                          },
+                        ),
+                        const SizedBox(height: 14),
+                        const ProfessorLinksNote(
+                          'Use uma chave no seu CPF. É a mesma chave do seu '
+                          'perfil de recebimento no nexaGO (vale também se '
+                          'você organiza torneios).',
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                    child: ProfessorLinksPrimaryButton(
-                      key: const Key('professor-pix-save'),
-                      label: 'Salvar chave',
-                      loading: _saving,
-                      onPressed: _save,
+                NexaContentWidth(
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                      child: ProfessorLinksPrimaryButton(
+                        key: const Key('professor-pix-save'),
+                        label: 'Salvar chave',
+                        loading: _saving,
+                        onPressed: _save,
+                      ),
                     ),
                   ),
                 ),

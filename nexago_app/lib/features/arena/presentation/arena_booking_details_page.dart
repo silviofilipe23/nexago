@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -288,20 +289,27 @@ class ArenaBookingDetailsPage extends ConsumerWidget {
           child: CustomScrollView(
             physics: ArenaDashboardTokens.shellScrollPhysics,
             slivers: [
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  ArenaDashboardTokens.horizontalPadding,
-                  16,
-                  ArenaDashboardTokens.horizontalPadding,
-                  bottomPadding,
-                ),
-                sliver: SliverToBoxAdapter(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: minContentHeight.clamp(0, double.infinity),
+              SliverNexaContentWidth(
+                sliver: SliverMainAxisGroup(
+                  slivers: [
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                        ArenaDashboardTokens.horizontalPadding,
+                        16,
+                        ArenaDashboardTokens.horizontalPadding,
+                        bottomPadding,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight:
+                                minContentHeight.clamp(0, double.infinity),
+                          ),
+                          child: body,
+                        ),
+                      ),
                     ),
-                    child: body,
-                  ),
+                  ],
                 ),
               ),
             ],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -112,67 +113,72 @@ class _AthleteTrainingMakeupPageState
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-              children: [
-                if (credits == null)
-                  const _Loading()
-                else if (credit == null)
-                  const ProfessorLinksCard(
-                    key: Key('training-makeup-no-credit'),
-                    child: ProfessorMutedText(
-                      'Você não tem crédito de reposição. Avisando que não vai '
-                      'com antecedência, a aula perdida vira um crédito.',
-                    ),
-                  )
-                else ...[
-                  if (credits.length > 1) ...[
-                    _CreditChips(
-                      credits: credits,
-                      selected: credit.creditId,
-                      onChanged: (id) => setState(() {
-                        _creditId = id;
-                        _selected = null;
-                      }),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  _Intro(credit: credit),
-                  const SizedBox(height: 12),
-                  if (options == null || options.isLoading && list == null)
-                    const _Loading()
-                  else if (options.hasError && list == null)
-                    ProfessorLinksNote(
-                      options.error is ClassPresenceException
-                          ? (options.error! as ClassPresenceException).message
-                          : 'Não foi possível carregar as turmas.',
-                      tone: ProfessorLinksNoteTone.red,
-                    )
-                  else if (list!.isEmpty)
-                    const ProfessorLinksCard(
-                      key: Key('training-makeup-empty'),
-                      child: ProfessorMutedText(
-                        'Nenhuma turma do seu nível com aula até o crédito '
-                        'vencer. Fale com a arena.',
-                      ),
-                    )
-                  else
-                    for (final o in list) ...[
-                      _OptionRow(
-                        option: o,
-                        selected: picked?.sessionId == o.sessionId,
-                        onTap: () => setState(() => _selected = o.sessionId),
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                  if (_error != null) ...[
-                    const SizedBox(height: 4),
-                    ProfessorLinksNote(_error!,
-                        tone: ProfessorLinksNoteTone.red),
-                  ],
-                ],
-              ],
-            ),
+            child: NexaReadableInset(
+                builder: (_, inset) => ListView(
+                      padding:
+                          EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
+                      children: [
+                        if (credits == null)
+                          const _Loading()
+                        else if (credit == null)
+                          const ProfessorLinksCard(
+                            key: Key('training-makeup-no-credit'),
+                            child: ProfessorMutedText(
+                              'Você não tem crédito de reposição. Avisando que não vai '
+                              'com antecedência, a aula perdida vira um crédito.',
+                            ),
+                          )
+                        else ...[
+                          if (credits.length > 1) ...[
+                            _CreditChips(
+                              credits: credits,
+                              selected: credit.creditId,
+                              onChanged: (id) => setState(() {
+                                _creditId = id;
+                                _selected = null;
+                              }),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          _Intro(credit: credit),
+                          const SizedBox(height: 12),
+                          if (options == null ||
+                              options.isLoading && list == null)
+                            const _Loading()
+                          else if (options.hasError && list == null)
+                            ProfessorLinksNote(
+                              options.error is ClassPresenceException
+                                  ? (options.error! as ClassPresenceException)
+                                      .message
+                                  : 'Não foi possível carregar as turmas.',
+                              tone: ProfessorLinksNoteTone.red,
+                            )
+                          else if (list!.isEmpty)
+                            const ProfessorLinksCard(
+                              key: Key('training-makeup-empty'),
+                              child: ProfessorMutedText(
+                                'Nenhuma turma do seu nível com aula até o crédito '
+                                'vencer. Fale com a arena.',
+                              ),
+                            )
+                          else
+                            for (final o in list) ...[
+                              _OptionRow(
+                                option: o,
+                                selected: picked?.sessionId == o.sessionId,
+                                onTap: () =>
+                                    setState(() => _selected = o.sessionId),
+                              ),
+                              const SizedBox(height: 8),
+                            ],
+                          if (_error != null) ...[
+                            const SizedBox(height: 4),
+                            ProfessorLinksNote(_error!,
+                                tone: ProfessorLinksNoteTone.red),
+                          ],
+                        ],
+                      ],
+                    )),
           ),
           if (credit != null && list != null && list.isNotEmpty)
             SafeArea(

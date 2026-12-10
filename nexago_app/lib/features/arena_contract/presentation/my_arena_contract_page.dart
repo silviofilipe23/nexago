@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/layout/nexa_app_bar.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/links/open_external_url.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
@@ -87,49 +88,51 @@ class _MyArenaContractPageState extends ConsumerState<MyArenaContractPage> {
 
   Widget _content(MyArenaContracts data) {
     final contract = data.byId(_selectedId)!;
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-      children: [
-        if (data.contracts.length > 1) ...[
-          _ContractSelector(
-            contracts: data.contracts,
-            selectedId: contract.id,
-            onSelect: (id) => setState(() => _selectedId = id),
-          ),
+    return NexaReadableInset(
+      builder: (_, inset) => ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
+        children: [
+          if (data.contracts.length > 1) ...[
+            _ContractSelector(
+              contracts: data.contracts,
+              selectedId: contract.id,
+              onSelect: (id) => setState(() => _selectedId = id),
+            ),
+            const SizedBox(height: 12),
+          ],
+          _Hero(contract: contract),
           const SizedBox(height: 12),
+          if (contract.isOverdue)
+            _DebtCard(contract: contract)
+          else if (contract.nextDueDate != null)
+            _NextDueCard(contract: contract),
+          const SizedBox(height: 12),
+          _HoursCard(contract: contract),
+          if (contract.installments.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            _SectionTitle(
+              title: 'Parcelas',
+              trailing: arenaContractPaidLine(contract),
+            ),
+            const SizedBox(height: 10),
+            _Installments(items: contract.installments),
+          ],
+          if (contract.payments.isNotEmpty) ...[
+            const SizedBox(height: 20),
+            _SectionTitle(
+              title: 'Pagamentos',
+              trailing: '${contract.payments.length}',
+            ),
+            const SizedBox(height: 10),
+            _Payments(items: contract.payments),
+          ],
+          if (contract.arenaWhatsapp != null) ...[
+            const SizedBox(height: 20),
+            _WhatsappButton(contract: contract),
+          ],
         ],
-        _Hero(contract: contract),
-        const SizedBox(height: 12),
-        if (contract.isOverdue)
-          _DebtCard(contract: contract)
-        else if (contract.nextDueDate != null)
-          _NextDueCard(contract: contract),
-        const SizedBox(height: 12),
-        _HoursCard(contract: contract),
-        if (contract.installments.isNotEmpty) ...[
-          const SizedBox(height: 20),
-          _SectionTitle(
-            title: 'Parcelas',
-            trailing: arenaContractPaidLine(contract),
-          ),
-          const SizedBox(height: 10),
-          _Installments(items: contract.installments),
-        ],
-        if (contract.payments.isNotEmpty) ...[
-          const SizedBox(height: 20),
-          _SectionTitle(
-            title: 'Pagamentos',
-            trailing: '${contract.payments.length}',
-          ),
-          const SizedBox(height: 10),
-          _Payments(items: contract.payments),
-        ],
-        if (contract.arenaWhatsapp != null) ...[
-          const SizedBox(height: 20),
-          _WhatsappButton(contract: contract),
-        ],
-      ],
+      ),
     );
   }
 }

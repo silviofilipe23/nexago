@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -282,7 +283,12 @@ class _BlogPostPageState extends ConsumerState<BlogPostPage> {
 
     return BlogBackScope(
       fallback: AppRoutes.blog,
-      child: Scaffold(backgroundColor: colors.canvas, body: body),
+      child: Scaffold(backgroundColor: colors.canvas, body: NexaReadableInset(
+        builder: (_, inset) => Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: body,
+        ),
+      )),
     );
   }
 

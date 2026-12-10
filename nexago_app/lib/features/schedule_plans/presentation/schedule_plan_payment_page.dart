@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/errors/friendly_error_message.dart';
 import '../../../core/formatting/app_currency_format.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_theme_colors.dart';
 import '../../../core/ui/app_snackbar.dart';
@@ -309,160 +310,164 @@ class _SchedulePlanPaymentPageState
     return Column(
       children: [
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (deadline != null) ...[
-                  BookingPixExpiryCard(
-                    key: const Key('schedule-payment-deadline'),
-                    expiresAt: deadline,
-                    amountReais: pixReais,
-                    statusLabel: 'horário reservado',
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Pague até ${scheduleClock(deadline)} para confirmar o '
-                    'plano. Sem pagamento, o horário é liberado.',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: context.themeColors.onSurfaceMuted,
+          child: NexaReadableInset(
+            builder: (_, inset) => SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (deadline != null) ...[
+                    BookingPixExpiryCard(
+                      key: const Key('schedule-payment-deadline'),
+                      expiresAt: deadline,
+                      amountReais: pixReais,
+                      statusLabel: 'horário reservado',
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-                _ChargeSummary(charge: charge, label: _chargeLabel(charge)),
-                const SizedBox(height: 20),
-                if (checkout == null || live == null) ...[
-                  if (savedCard != null) ...[
-                    OutlinedButton.icon(
-                      key: const Key('schedule-pay-saved-card'),
-                      // Sem a taxa do cartão o total na tela não seria o
-                      // cobrado: trava até ela carregar.
-                      onPressed: _payingSaved || _loading || cardFee.isZero
-                          ? null
-                          : () => _paySavedCard(charge),
-                      icon: _payingSaved
-                          ? const SizedBox.square(
-                              dimension: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.credit_card_rounded),
-                      label: Text(
-                        'Pagar ${formatBRL(quote.cardTotalCents / 100)} no '
-                        'cartão salvo (${savedCard.label})',
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                  ],
-                  RegistrationPaymentMethodPicker(
-                    value: _method,
-                    amountReais: pixReais,
-                    cardBaseReais: pixReais < amount ? amount : null,
-                    cardFeeReais: quote.cardFeeCents / 100,
-                    enabled: !_loading,
-                    onChanged: (m) => setState(() {
-                      _method = m;
-                      _error = null;
-                    }),
-                  ),
-                  const SizedBox(height: 20),
-                  BookingPixCpfField(
-                    controller: _cpf,
-                    errorText: _cpfError,
-                    onSubmitted: _hasValidCpf ? () => _generate(charge) : null,
-                    helperText: _method == RegistrationPaymentMethod.card
-                        ? 'Exigido pelo emissor da cobrança no cartão.'
-                        : 'Necessário pela legislação brasileira para '
-                            'emissão do PIX.',
-                  ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      _error!,
-                      key: const Key('schedule-payment-error'),
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ] else if (live == RegistrationPaymentMethod.pix) ...[
-                  if (checkout.pixAmountReais != null) ...[
-                    Text(
-                      'Pix com ${checkout.pixDiscountPercent}% de desconto: '
-                      '${formatBRL(checkout.pixReais)}.',
-                      key: const Key('schedule-payment-pix-discount'),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: context.themeColors.win,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  BookingPixQrCard(
-                    base64: checkout.qrCodeBase64 ?? '',
-                    payload: checkout.qrCode ?? '',
-                  ),
-                  const SizedBox(height: 16),
-                  BookingPixCopyButton(
-                    onPressed: () async {
-                      await Clipboard.setData(
-                        ClipboardData(text: checkout.qrCode ?? ''),
-                      );
-                      if (!mounted) return;
-                      showAppSnackBar(context, 'Código PIX copiado.');
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  const BookingPixWaitingCard(),
-                  const SizedBox(height: 12),
-                  TextButton(
-                    key: const Key('schedule-payment-change'),
-                    onPressed: _changeMethod,
-                    child: const Text('Pagar com cartão'),
-                  ),
-                ] else ...[
-                  RegistrationCardCheckoutPanel(
-                    amountReais: checkout.chargedReais ?? amount,
-                    onOpen: _openCard,
-                  ),
-                  if (checkout.cardFeeReais > 0) ...[
                     const SizedBox(height: 8),
                     Text(
-                      'Inclui ${formatBRL(checkout.cardFeeReais)} de taxas '
-                      'do cartão.',
-                      key: const Key('schedule-payment-card-fee'),
+                      'Pague até ${scheduleClock(deadline)} para confirmar o '
+                      'plano. Sem pagamento, o horário é liberado.',
                       style: TextStyle(
                         fontSize: 12.5,
                         color: context.themeColors.onSurfaceMuted,
                       ),
                     ),
+                    const SizedBox(height: 16),
                   ],
-                  const SizedBox(height: 16),
-                  const BookingPixWaitingCard(),
-                  const SizedBox(height: 12),
-                  TextButton(
-                    key: const Key('schedule-payment-change'),
-                    onPressed: _changeMethod,
-                    child: const Text('Pagar com PIX'),
-                  ),
+                  _ChargeSummary(charge: charge, label: _chargeLabel(charge)),
+                  const SizedBox(height: 20),
+                  if (checkout == null || live == null) ...[
+                    if (savedCard != null) ...[
+                      OutlinedButton.icon(
+                        key: const Key('schedule-pay-saved-card'),
+                        // Sem a taxa do cartão o total na tela não seria o
+                        // cobrado: trava até ela carregar.
+                        onPressed: _payingSaved || _loading || cardFee.isZero
+                            ? null
+                            : () => _paySavedCard(charge),
+                        icon: _payingSaved
+                            ? const SizedBox.square(
+                                dimension: 16,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.credit_card_rounded),
+                        label: Text(
+                          'Pagar ${formatBRL(quote.cardTotalCents / 100)} no '
+                          'cartão salvo (${savedCard.label})',
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                    ],
+                    RegistrationPaymentMethodPicker(
+                      value: _method,
+                      amountReais: pixReais,
+                      cardBaseReais: pixReais < amount ? amount : null,
+                      cardFeeReais: quote.cardFeeCents / 100,
+                      enabled: !_loading,
+                      onChanged: (m) => setState(() {
+                        _method = m;
+                        _error = null;
+                      }),
+                    ),
+                    const SizedBox(height: 20),
+                    BookingPixCpfField(
+                      controller: _cpf,
+                      errorText: _cpfError,
+                      onSubmitted:
+                          _hasValidCpf ? () => _generate(charge) : null,
+                      helperText: _method == RegistrationPaymentMethod.card
+                          ? 'Exigido pelo emissor da cobrança no cartão.'
+                          : 'Necessário pela legislação brasileira para '
+                              'emissão do PIX.',
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        _error!,
+                        key: const Key('schedule-payment-error'),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ] else if (live == RegistrationPaymentMethod.pix) ...[
+                    if (checkout.pixAmountReais != null) ...[
+                      Text(
+                        'Pix com ${checkout.pixDiscountPercent}% de desconto: '
+                        '${formatBRL(checkout.pixReais)}.',
+                        key: const Key('schedule-payment-pix-discount'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: context.themeColors.win,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    BookingPixQrCard(
+                      base64: checkout.qrCodeBase64 ?? '',
+                      payload: checkout.qrCode ?? '',
+                    ),
+                    const SizedBox(height: 16),
+                    BookingPixCopyButton(
+                      onPressed: () async {
+                        await Clipboard.setData(
+                          ClipboardData(text: checkout.qrCode ?? ''),
+                        );
+                        if (!mounted) return;
+                        showAppSnackBar(context, 'Código PIX copiado.');
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    const BookingPixWaitingCard(),
+                    const SizedBox(height: 12),
+                    TextButton(
+                      key: const Key('schedule-payment-change'),
+                      onPressed: _changeMethod,
+                      child: const Text('Pagar com cartão'),
+                    ),
+                  ] else ...[
+                    RegistrationCardCheckoutPanel(
+                      amountReais: checkout.chargedReais ?? amount,
+                      onOpen: _openCard,
+                    ),
+                    if (checkout.cardFeeReais > 0) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'Inclui ${formatBRL(checkout.cardFeeReais)} de taxas '
+                        'do cartão.',
+                        key: const Key('schedule-payment-card-fee'),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: context.themeColors.onSurfaceMuted,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    const BookingPixWaitingCard(),
+                    const SizedBox(height: 12),
+                    TextButton(
+                      key: const Key('schedule-payment-change'),
+                      onPressed: _changeMethod,
+                      child: const Text('Pagar com PIX'),
+                    ),
+                  ],
+                  if (pending)
+                    TextButton(
+                      key: const Key('schedule-payment-give-up'),
+                      onPressed: () => _giveUp(charge),
+                      child: const Text('Desistir da assinatura'),
+                    )
+                  else
+                    TextButton(
+                      onPressed: _goToMyPlan,
+                      child: const Text('Pagar depois'),
+                    ),
                 ],
-                if (pending)
-                  TextButton(
-                    key: const Key('schedule-payment-give-up'),
-                    onPressed: () => _giveUp(charge),
-                    child: const Text('Desistir da assinatura'),
-                  )
-                else
-                  TextButton(
-                    onPressed: _goToMyPlan,
-                    child: const Text('Pagar depois'),
-                  ),
-              ],
+              ),
             ),
           ),
         ),

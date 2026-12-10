@@ -14,6 +14,7 @@ import 'widgets/organizer_court_schedule_grid_widgets.dart';
 import 'widgets/organizer_match_live_table_widgets.dart';
 import 'widgets/organizer_schedule_pick_widgets.dart';
 import 'widgets/organizer_schedule_time_widgets.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 
 /// H2 — Selecionar quadra e horário para agendar partida.
 class OrganizerScheduleTimePage extends ConsumerStatefulWidget {
@@ -225,7 +226,7 @@ class _OrganizerScheduleTimePageState
             ),
           ),
           Expanded(
-            child: SingleChildScrollView(
+            child: NexaReadableInset(builder: (context, inset) => SingleChildScrollView(padding: EdgeInsets.symmetric(horizontal: inset),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -271,7 +272,7 @@ class _OrganizerScheduleTimePageState
                   const SizedBox(height: 16),
                 ],
               ),
-            ),
+            )),
           ),
           ScheduleTimeActionBar(
             saving: _saving,

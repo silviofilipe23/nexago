@@ -13,6 +13,7 @@ import '../../../core/ui/feedback/feedback_published_share_row.dart';
 import '../../../core/ui/nexa_share.dart';
 import '../data/athlete_referral_service.dart';
 import '../domain/athlete_referral_providers.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// "Convide um amigo": código/link de indicação do próprio atleta + share.
 ///
@@ -32,72 +33,75 @@ class AthleteReferralPage extends ConsumerWidget {
       backgroundColor: context.themeColors.canvas,
       appBar: _appBar(context, theme),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-          children: [
-            Center(
-              child: Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  color: AppColors.brand.withValues(alpha: 0.15),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.card_giftcard_rounded,
-                  color: AppColors.brand,
-                  size: 34,
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Indique amigos, ganhe XP',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: context.themeColors.onSurface,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Compartilhe seu código. Quando seu amigo se cadastrar e jogar a '
-              'primeira partida, você ganha +${AthleteReferralService.xpReferralBonus} XP.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: context.themeColors.onSurfaceMuted,
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 28),
-            if (code.isEmpty)
-              Center(
-                child: Text(
-                  'Faça login para ver seu código de indicação.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: context.themeColors.onSurfaceMuted,
-                  ),
-                ),
-              )
-            else ...[
-              _ReferralCodeCard(code: code),
-              const SizedBox(height: 24),
-              Center(
-                child: FeedbackPublishedShareRow(
-                  onShare: () => nexaShareText(context, _shareText(code)),
-                  onCopyLink: () async {
-                    await Clipboard.setData(ClipboardData(text: code));
-                    if (context.mounted) {
-                      showAppSnackBar(context, 'Código copiado.');
-                    }
-                  },
-                ),
-              ),
-            ],
-            const SizedBox(height: 32),
-            _HowItWorksSection(theme: theme),
-          ],
-        ),
+        child: NexaReadableInset(
+            builder: (_, inset) => ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 32)
+                      .add(EdgeInsets.symmetric(horizontal: inset)),
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 72,
+                        height: 72,
+                        decoration: BoxDecoration(
+                          color: AppColors.brand.withValues(alpha: 0.15),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.card_giftcard_rounded,
+                          color: AppColors.brand,
+                          size: 34,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      'Indique amigos, ganhe XP',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: context.themeColors.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Compartilhe seu código. Quando seu amigo se cadastrar e jogar a '
+                      'primeira partida, você ganha +${AthleteReferralService.xpReferralBonus} XP.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: context.themeColors.onSurfaceMuted,
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+                    if (code.isEmpty)
+                      Center(
+                        child: Text(
+                          'Faça login para ver seu código de indicação.',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: context.themeColors.onSurfaceMuted,
+                          ),
+                        ),
+                      )
+                    else ...[
+                      _ReferralCodeCard(code: code),
+                      const SizedBox(height: 24),
+                      Center(
+                        child: FeedbackPublishedShareRow(
+                          onShare: () =>
+                              nexaShareText(context, _shareText(code)),
+                          onCopyLink: () async {
+                            await Clipboard.setData(ClipboardData(text: code));
+                            if (context.mounted) {
+                              showAppSnackBar(context, 'Código copiado.');
+                            }
+                          },
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 32),
+                    _HowItWorksSection(theme: theme),
+                  ],
+                )),
       ),
     );
   }

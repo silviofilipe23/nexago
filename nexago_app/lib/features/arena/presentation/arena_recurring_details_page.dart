@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/formatting/app_currency_format.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import 'package:nexago_app/core/theme/app_typography.dart';
@@ -162,123 +163,124 @@ class _SeriesDetails extends ConsumerWidget {
     // indisponível: esconder (collection-if), não desabilitar.
     final canWrite = ref.watch(arenaCanWriteProvider(ArenaArea.agenda));
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-      children: [
-        FadeSlideIn(
-          child: _SeriesHeroCard(series: series),
-        ),
-        const SizedBox(height: 24),
-        FadeSlideIn(
-          child: DecoratedBox(
-            decoration: ArenaDashboardTokens.cardDecoration(context),
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _LabeledRow(
-                    label: 'Mensalista',
-                    value: series.customerName ?? '—',
-                  ),
-                  SizedBox(height: 12),
-                  _LabeledRow(
-                    label: 'Começou em',
-                    value: _formatDateKey(series.startDate),
-                  ),
-                  if (series.endDate != null) ...[
+    return NexaReadableInset(
+      builder: (_, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(20 + inset, 16, 20 + inset, 32),
+        children: [
+          FadeSlideIn(
+            child: _SeriesHeroCard(series: series),
+          ),
+          const SizedBox(height: 24),
+          FadeSlideIn(
+            child: DecoratedBox(
+              decoration: ArenaDashboardTokens.cardDecoration(context),
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _LabeledRow(
+                      label: 'Mensalista',
+                      value: series.customerName ?? '—',
+                    ),
                     SizedBox(height: 12),
                     _LabeledRow(
-                      label: 'Termina em',
-                      value: _formatDateKey(series.endDate!),
+                      label: 'Começou em',
+                      value: _formatDateKey(series.startDate),
                     ),
+                    if (series.endDate != null) ...[
+                      SizedBox(height: 12),
+                      _LabeledRow(
+                        label: 'Termina em',
+                        value: _formatDateKey(series.endDate!),
+                      ),
+                    ],
+                    if (series.skippedDates.isNotEmpty) ...[
+                      SizedBox(height: 12),
+                      _LabeledRow(
+                        label: 'Datas fora da série (conflito ou canceladas)',
+                        value:
+                            series.skippedDates.map(_formatDateKey).join(', '),
+                      ),
+                    ],
                   ],
-                  if (series.skippedDates.isNotEmpty) ...[
-                    SizedBox(height: 12),
-                    _LabeledRow(
-                      label: 'Datas fora da série (conflito ou canceladas)',
-                      value: series.skippedDates
-                          .map(_formatDateKey)
-                          .join(', '),
-                    ),
-                  ],
-                ],
+                ),
               ),
             ),
           ),
-        ),
-        SizedBox(height: 28),
-        Text(
-          'PRÓXIMAS RESERVAS',
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: context.themeColors.onSurfaceMuted,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.6,
+          SizedBox(height: 28),
+          Text(
+            'PRÓXIMAS RESERVAS',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: context.themeColors.onSurfaceMuted,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.6,
+            ),
           ),
-        ),
-        SizedBox(height: 12),
-        occurrencesAsync.when(
-          data: (occurrences) {
-            final visible = occurrences
-                .where((o) => _statusOf(o) != 'cancelled')
-                .toList();
-            if (visible.isEmpty) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  'Nenhuma reserva futura desta série.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: context.themeColors.onSurfaceMuted,
-                  ),
-                ),
-              );
-            }
-            return Column(
-              children: [
-                for (final occurrence in visible)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _OccurrenceTile(
-                      occurrence: occurrence,
-                      canCancel: canWrite && series.isActive,
+          SizedBox(height: 12),
+          occurrencesAsync.when(
+            data: (occurrences) {
+              final visible = occurrences
+                  .where((o) => _statusOf(o) != 'cancelled')
+                  .toList();
+              if (visible.isEmpty) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    'Nenhuma reserva futura desta série.',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: context.themeColors.onSurfaceMuted,
                     ),
                   ),
-              ],
-            );
-          },
-          loading: () => const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-          ),
-          error: (e, _) => ArenaErrorState(message: '$e'),
-        ),
-        if (canWrite && !series.isCanceled) ...[
-          SizedBox(height: 24),
-          OutlinedButton.icon(
-            onPressed: () => _confirmCancelSeries(context, ref),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: context.themeColors.live,
-              side: BorderSide(color: AppColors.live.withValues(alpha: 0.5)),
-              padding: const EdgeInsets.symmetric(vertical: 14),
+                );
+              }
+              return Column(
+                children: [
+                  for (final occurrence in visible)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _OccurrenceTile(
+                        occurrence: occurrence,
+                        canCancel: canWrite && series.isActive,
+                      ),
+                    ),
+                ],
+              );
+            },
+            loading: () => const Padding(
+              padding: EdgeInsets.symmetric(vertical: 24),
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
             ),
-            icon: Icon(Icons.event_busy_rounded),
-            label: Text(
-              'Encerrar horário fixo',
-              style: TextStyle(fontWeight: FontWeight.w800),
-            ),
+            error: (e, _) => ArenaErrorState(message: '$e'),
           ),
-          SizedBox(height: 8),
-          Text(
-            'As reservas futuras são canceladas e os horários voltam a ficar '
-            'disponíveis. As reservas passadas são preservadas.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: context.themeColors.onSurfaceMuted,
-              height: 1.4,
+          if (canWrite && !series.isCanceled) ...[
+            SizedBox(height: 24),
+            OutlinedButton.icon(
+              onPressed: () => _confirmCancelSeries(context, ref),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: context.themeColors.live,
+                side: BorderSide(color: AppColors.live.withValues(alpha: 0.5)),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              icon: Icon(Icons.event_busy_rounded),
+              label: Text(
+                'Encerrar horário fixo',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
             ),
-          ),
+            SizedBox(height: 8),
+            Text(
+              'As reservas futuras são canceladas e os horários voltam a ficar '
+              'disponíveis. As reservas passadas são preservadas.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: context.themeColors.onSurfaceMuted,
+                height: 1.4,
+              ),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 

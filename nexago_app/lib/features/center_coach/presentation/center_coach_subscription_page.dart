@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -179,8 +180,8 @@ class _CenterCoachSubscriptionPageState
     final repo = ref.read(centerManagementRepositoryProvider);
     final actor = ref.read(centerActorProvider(centerId));
 
-    final list = ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
+    final list = NexaReadableInset(builder: (context, inset) => ListView(
+      padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
       children: [
         if (sub == null)
           subsAsync.isLoading
@@ -272,7 +273,7 @@ class _CenterCoachSubscriptionPageState
           ),
         ],
       ],
-    );
+    ));
 
     final actions = sub == null || !manager
         ? const <Widget>[]

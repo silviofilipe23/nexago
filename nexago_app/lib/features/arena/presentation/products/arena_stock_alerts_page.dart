@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:nexago_app/core/router/routes.dart';
 import 'package:nexago_app/core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -76,101 +77,107 @@ class _StockBody extends ConsumerWidget {
 
     return CustomScrollView(
       slivers: [
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              ArenaDashboardTokens.horizontalPadding,
-              8,
-              ArenaDashboardTokens.horizontalPadding,
-              0,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _StockHeader(
-                  arenaName: arenaName,
-                  onBack: () {
-                    if (context.canPop()) {
-                      context.pop();
-                    } else {
-                      context.goNamed(AppRouteNames.arenaProducts);
-                    }
-                  },
-                  onRefresh: () => _refresh(ref),
-                ),
-                const SizedBox(height: 20),
-                _StockSummaryCard(
-                  inventoryValue: formatInventoryValueReais(
-                    summary.inventoryValueCents,
+        SliverNexaContentWidth(
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    ArenaDashboardTokens.horizontalPadding,
+                    8,
+                    ArenaDashboardTokens.horizontalPadding,
+                    0,
                   ),
-                  turnoverAsync: turnoverAsync,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _StockHeader(
+                        arenaName: arenaName,
+                        onBack: () {
+                          if (context.canPop()) {
+                            context.pop();
+                          } else {
+                            context.goNamed(AppRouteNames.arenaProducts);
+                          }
+                        },
+                        onRefresh: () => _refresh(ref),
+                      ),
+                      const SizedBox(height: 20),
+                      _StockSummaryCard(
+                        inventoryValue: formatInventoryValueReais(
+                          summary.inventoryValueCents,
+                        ),
+                        turnoverAsync: turnoverAsync,
+                      ),
+                      const SizedBox(height: 24),
+                      const _OutSectionTitle(),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 24),
-                const _OutSectionTitle(),
-              ],
-            ),
+              ),
+              if (alerts.out.isEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                    child: Text(
+                      'Nenhum produto esgotado.',
+                      style: TextStyle(
+                        color: context.themeColors.onSurfaceMuted,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                  sliver: SliverList.separated(
+                    itemCount: alerts.out.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) => _AlertRow(
+                      product: alerts.out[index],
+                      onRestock: !canWrite
+                          ? null
+                          : () => _openRestock(context, alerts.out[index].id),
+                    ),
+                  ),
+                ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                  child: _LowSectionTitle(count: alerts.low.length),
+                ),
+              ),
+              if (alerts.low.isEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
+                    child: Text(
+                      'Nenhum alerta de estoque baixo.',
+                      style: TextStyle(
+                        color: context.themeColors.onSurfaceMuted,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
+                  sliver: SliverList.separated(
+                    itemCount: alerts.low.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) => _AlertRow(
+                      product: alerts.low[index],
+                      onRestock: !canWrite
+                          ? null
+                          : () => _openRestock(context, alerts.low[index].id),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
-        if (alerts.out.isEmpty)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-              child: Text(
-                'Nenhum produto esgotado.',
-                style: TextStyle(
-                  color: context.themeColors.onSurfaceMuted,
-                  fontSize: 13,
-                ),
-              ),
-            ),
-          )
-        else
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-            sliver: SliverList.separated(
-              itemCount: alerts.out.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
-              itemBuilder: (context, index) => _AlertRow(
-                product: alerts.out[index],
-                onRestock: !canWrite
-                    ? null
-                    : () => _openRestock(context, alerts.out[index].id),
-              ),
-            ),
-          ),
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-            child: _LowSectionTitle(count: alerts.low.length),
-          ),
-        ),
-        if (alerts.low.isEmpty)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
-              child: Text(
-                'Nenhum alerta de estoque baixo.',
-                style: TextStyle(
-                  color: context.themeColors.onSurfaceMuted,
-                  fontSize: 13,
-                ),
-              ),
-            ),
-          )
-        else
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
-            sliver: SliverList.separated(
-              itemCount: alerts.low.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
-              itemBuilder: (context, index) => _AlertRow(
-                product: alerts.low[index],
-                onRestock: !canWrite
-                    ? null
-                    : () => _openRestock(context, alerts.low[index].id),
-              ),
-            ),
-          ),
       ],
     );
   }

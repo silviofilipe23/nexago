@@ -18,6 +18,7 @@ import '../domain/arena_review.dart';
 import '../domain/arena_review_providers.dart';
 import 'package:nexago_app/core/ui/nexa_skeleton.dart';
 import '../../../core/errors/friendly_error_message.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 enum _ReviewSortMode { recent, useful }
 
@@ -981,8 +982,8 @@ class _ArenaReviewsPageState extends ConsumerState<ArenaReviewsPage> {
             )
           : _reviews.isEmpty
           ? Center(child: Text('Ainda não há avaliações.'))
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+          : NexaReadableInset(builder: (_, inset) => ListView(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 24).add(EdgeInsets.symmetric(horizontal: inset)),
               children: [
                 _buildTopSummaryCard(arena, reputation),
                 SizedBox(height: 12),
@@ -1031,7 +1032,7 @@ class _ArenaReviewsPageState extends ConsumerState<ArenaReviewsPage> {
                 ),
                 _buildPaginationFooter(),
               ],
-            ),
+            )),
     );
   }
 }

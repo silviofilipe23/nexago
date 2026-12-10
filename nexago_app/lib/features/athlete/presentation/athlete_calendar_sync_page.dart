@@ -13,6 +13,7 @@ import '../../professor_mode/domain/professor_agenda.dart'
         professorOutlookCalendarUrl,
         professorWebcalUrl;
 import '../data/athlete_calendar_feed_repository.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Abre a URL do app de calendário. Injetável para teste.
 typedef AthleteCalendarOpener = Future<bool> Function(Uri uri);
@@ -158,81 +159,83 @@ class _AthleteCalendarSyncPageState
         professorOutlookCalendarUrl(url, name: kAthleteCalendarName),
       ),
     ];
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
-      children: [
-        const ProfessorLinksNote(
-          'Seu calendário assina este link e atualiza sozinho (o Google pode '
-          'levar algumas horas). Entram suas reservas, aulas e torneios. É só '
-          'leitura: mudar lá não muda o nexaGO.',
-          tone: ProfessorLinksNoteTone.blue,
-        ),
-        const SizedBox(height: 16),
-        const ProfessorLinksKicker('Seu link'),
-        const SizedBox(height: 8),
-        ProfessorLinksCard(
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  url,
-                  key: const Key('athlete-calendar-url'),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: ProfessorLinksStyle.mono(
-                    10.5,
-                    weight: FontWeight.w500,
-                    color: ProfessorLinksStyle.mute(colors),
+    return NexaReadableInset(
+        builder: (_, inset) => ListView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 40)
+                  .add(EdgeInsets.symmetric(horizontal: inset)),
+              children: [
+                const ProfessorLinksNote(
+                  'Seu calendário assina este link e atualiza sozinho (o Google pode '
+                  'levar algumas horas). Entram suas reservas, aulas e torneios. É só '
+                  'leitura: mudar lá não muda o nexaGO.',
+                  tone: ProfessorLinksNoteTone.blue,
+                ),
+                const SizedBox(height: 16),
+                const ProfessorLinksKicker('Seu link'),
+                const SizedBox(height: 8),
+                ProfessorLinksCard(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          url,
+                          key: const Key('athlete-calendar-url'),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: ProfessorLinksStyle.mono(
+                            10.5,
+                            weight: FontWeight.w500,
+                            color: ProfessorLinksStyle.mute(colors),
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        key: const Key('athlete-calendar-copy'),
+                        onPressed: () => _copy(url),
+                        child: const Text('Copiar'),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-              TextButton(
-                key: const Key('athlete-calendar-copy'),
-                onPressed: () => _copy(url),
-                child: const Text('Copiar'),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Quem tiver este link vê sua agenda. Não compartilhe.',
-          style: ProfessorLinksStyle.mono(
-            10,
-            weight: FontWeight.w500,
-            color: ProfessorLinksStyle.dim(colors),
-          ),
-        ),
-        const SizedBox(height: 14),
-        for (final (key, label, sub, target) in options) ...[
-          _CalendarOption(
-            key: Key('athlete-calendar-open-$key'),
-            label: label,
-            subtitle: sub,
-            onTap: () => _open(target),
-          ),
-          const SizedBox(height: 8),
-        ],
-        const SizedBox(height: 18),
-        ProfessorLinksGhostButton(
-          key: const Key('athlete-calendar-rotate'),
-          label: 'Gerar novo link',
-          color: AppColors.live,
-          loading: _busy,
-          onPressed: _rotate,
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Use se o link vazou: os calendários atuais param de atualizar.',
-          textAlign: TextAlign.center,
-          style: ProfessorLinksStyle.mono(
-            10,
-            weight: FontWeight.w500,
-            color: ProfessorLinksStyle.dim(colors),
-          ),
-        ),
-      ],
-    );
+                const SizedBox(height: 6),
+                Text(
+                  'Quem tiver este link vê sua agenda. Não compartilhe.',
+                  style: ProfessorLinksStyle.mono(
+                    10,
+                    weight: FontWeight.w500,
+                    color: ProfessorLinksStyle.dim(colors),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                for (final (key, label, sub, target) in options) ...[
+                  _CalendarOption(
+                    key: Key('athlete-calendar-open-$key'),
+                    label: label,
+                    subtitle: sub,
+                    onTap: () => _open(target),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                const SizedBox(height: 18),
+                ProfessorLinksGhostButton(
+                  key: const Key('athlete-calendar-rotate'),
+                  label: 'Gerar novo link',
+                  color: AppColors.live,
+                  loading: _busy,
+                  onPressed: _rotate,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Use se o link vazou: os calendários atuais param de atualizar.',
+                  textAlign: TextAlign.center,
+                  style: ProfessorLinksStyle.mono(
+                    10,
+                    weight: FontWeight.w500,
+                    color: ProfessorLinksStyle.dim(colors),
+                  ),
+                ),
+              ],
+            ));
   }
 }
 

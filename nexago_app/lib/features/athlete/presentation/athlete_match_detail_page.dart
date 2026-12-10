@@ -26,6 +26,7 @@ import 'widgets/match_detail/match_detail_share_section.dart';
 import 'widgets/match_detail/match_detail_where_when_section.dart';
 import 'widgets/match_detail/match_detail_win_probability_section.dart';
 import 'widgets/match_detail/match_detail_xp_card.dart';
+import '../../../core/layout/nexa_content_width.dart';
 
 /// Arte de fundo das telas de detalhe da partida — cobre a tela inteira.
 const kMatchDetailLiveBackgroundAsset =
@@ -200,13 +201,13 @@ class _MatchDetailTabbedBodyState extends ConsumerState<_MatchDetailTabbedBody> 
         .watch(matchDetailTournamentMatchProvider(detail.id))
         .valueOrNull;
 
-    return ListView(
+    return NexaReadableInset(builder: (_, inset) => ListView(
       padding: EdgeInsets.fromLTRB(
         10,
         8,
         20,
         10 + MediaQuery.paddingOf(context).bottom,
-      ),
+      ).add(EdgeInsets.symmetric(horizontal: inset)),
       children: [
         MatchDetailHeroCard(detail: detail),
         const SizedBox(height: 12),
@@ -229,7 +230,7 @@ class _MatchDetailTabbedBodyState extends ConsumerState<_MatchDetailTabbedBody> 
         const SizedBox(height: 28),
         const _BrandFooter(),
       ],
-    );
+    ));
   }
 
   MatchDetailFooterKind get _footerKind {

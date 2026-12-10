@@ -7,6 +7,7 @@ import 'package:nexago_app/core/theme/app_typography.dart';
 
 import '../../../../core/formatting/app_currency_format.dart';
 import '../../../../core/formatting/br_phone_format.dart';
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/profiles/app_user_profile.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/validation/cpf_cnpj.dart';
@@ -414,74 +415,78 @@ class _ArenaClassEnrollPageState extends ConsumerState<ArenaClassEnrollPage> {
                 onBack: _back,
               ),
               Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                  children: [
-                    ArenaClassStepBar(step: _step),
-                    const SizedBox(height: 16),
-                    Text(
-                      title,
-                      style: AppTypography.soraRegular(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.6,
-                        color: colors.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    body,
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                decoration: BoxDecoration(
-                  color: colors.canvas,
-                  border: Border(
-                    top: BorderSide(
-                      color: colors.onSurface.withValues(alpha: 0.06),
-                    ),
-                  ),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (_error != null) ...[
+                child: NexaReadableInset(
+                  builder: (_, inset) => ListView(
+                    padding: EdgeInsets.fromLTRB(16 + inset, 8, 16 + inset, 24),
+                    children: [
+                      ArenaClassStepBar(step: _step),
+                      const SizedBox(height: 16),
                       Text(
-                        _error!,
-                        style: TextStyle(
-                          color: colors.live,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 12.5,
+                        title,
+                        style: AppTypography.soraRegular(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.6,
+                          color: colors.onSurface,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 14),
+                      body,
                     ],
-                    ArenaClassPrimaryButton(
-                      label: _step == 4 ? 'Matricular' : 'Continuar',
-                      busy: _submitting,
-                      onPressed: !canContinue
-                          ? null
-                          : () {
-                              if (_step < 4) {
-                                setState(() {
-                                  _step += 1;
-                                  _error = null;
-                                });
-                                if (_step == 4) {
-                                  final r = _request(
-                                    arenaId: arenaId,
-                                    rules: rules,
-                                  );
-                                  if (r != null) _loadPreview(r);
-                                }
-                              } else if (request != null) {
-                                _submit(request);
-                              }
-                            },
+                  ),
+                ),
+              ),
+              NexaReadableInset(
+                builder: (_, inset) => Container(
+                  padding: EdgeInsets.fromLTRB(16 + inset, 10, 16 + inset, 12),
+                  decoration: BoxDecoration(
+                    color: colors.canvas,
+                    border: Border(
+                      top: BorderSide(
+                        color: colors.onSurface.withValues(alpha: 0.06),
+                      ),
                     ),
-                  ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_error != null) ...[
+                        Text(
+                          _error!,
+                          style: TextStyle(
+                            color: colors.live,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      ArenaClassPrimaryButton(
+                        label: _step == 4 ? 'Matricular' : 'Continuar',
+                        busy: _submitting,
+                        onPressed: !canContinue
+                            ? null
+                            : () {
+                                if (_step < 4) {
+                                  setState(() {
+                                    _step += 1;
+                                    _error = null;
+                                  });
+                                  if (_step == 4) {
+                                    final r = _request(
+                                      arenaId: arenaId,
+                                      rules: rules,
+                                    );
+                                    if (r != null) _loadPreview(r);
+                                  }
+                                } else if (request != null) {
+                                  _submit(request);
+                                }
+                              },
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -1255,159 +1260,162 @@ class _ConfirmationView extends ConsumerWidget {
     return Scaffold(
       backgroundColor: colors.canvas,
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 56, 24, 24),
-          children: [
-            Center(
-              child: Container(
-                width: 84,
-                height: 84,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.win.withValues(alpha: 0.12),
-                  border: Border.all(
-                    color: AppColors.win.withValues(alpha: 0.35),
-                  ),
-                ),
-                child: Icon(
-                  Icons.check_rounded,
-                  size: 40,
-                  color: colors.win,
-                ),
-              ),
-            ),
-            const SizedBox(height: 22),
-            Text(
-              'Matrícula feita',
-              textAlign: TextAlign.center,
-              style: AppTypography.soraRegular(
-                fontSize: 26,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.8,
-                color: colors.onSurface,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              total <= 0
-                  ? '$who já entra na chamada dos dias escolhidos.'
-                  : online
-                      ? '$who já entra na chamada dos dias escolhidos. A '
-                          'cobrança de hoje vai por link: o aluno paga com PIX '
-                          'ou cartão e a baixa é automática.'
-                      : '$who já entra na chamada dos dias escolhidos. A '
-                          'cobrança de hoje ficou em aberto em Mensalidades — '
-                          'registre quando receber.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.5,
-                color: colors.onSurfaceMuted,
-              ),
-            ),
-            const SizedBox(height: 26),
-            ArenaClassPanel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  ArenaClassInfoRow(label: 'Aluno', value: studentName),
-                  if (plan != null)
-                    ArenaClassInfoRow(label: 'Plano', value: plan!.name),
-                  ArenaClassInfoRow(
-                    label: 'Turma${named.length > 1 ? 's' : ''}',
-                    value: classNames,
-                  ),
-                  ArenaClassInfoRow(
-                    label: 'Horários',
-                    value: arenaClassSlotsLabel(named),
-                  ),
-                  if (teachers.isNotEmpty)
-                    ArenaClassInfoRow(label: 'Professor', value: teachers),
-                  if (first != null)
-                    ArenaClassInfoRow(
-                      label: '1ª aula',
-                      value: '${arenaClassWeekdayDate(first.date)}'
-                          '${first.slot.startTime.isEmpty ? '' : ' · ${first.slot.startTime}'}',
+        child: NexaReadableInset(
+          builder: (_, inset) => ListView(
+            padding: EdgeInsets.fromLTRB(24 + inset, 56, 24 + inset, 24),
+            children: [
+              Center(
+                child: Container(
+                  width: 84,
+                  height: 84,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: AppColors.win.withValues(alpha: 0.12),
+                    border: Border.all(
+                      color: AppColors.win.withValues(alpha: 0.35),
                     ),
-                  ArenaClassInfoRow(
-                    label: 'Pagamento',
-                    value: total <= 0
-                        ? 'Nada a cobrar hoje'
-                        : paidOnline
-                            ? '${onlineStatus?.label ?? 'Pago online'} · '
-                                '${formatBRL(total)}'
-                            : online
-                                ? 'Online · ${formatBRL(total)}'
-                                : 'Em aberto · ${formatBRL(total)}',
-                    valueColor: total > 0 && !paidOnline
-                        ? AppColors.pending
-                        : AppColors.win,
                   ),
-                ],
+                  child: Icon(
+                    Icons.check_rounded,
+                    size: 40,
+                    color: colors.win,
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: 26),
-            if (online && invoiceUrl == null && !paidOnline) ...[
-              _InvoicePending(
-                label: generating
-                    ? 'Gerando o link de pagamento…'
-                    : onlineStatus?.label ?? 'Cobrança manual',
-                busy: generating,
+              const SizedBox(height: 22),
+              Text(
+                'Matrícula feita',
+                textAlign: TextAlign.center,
+                style: AppTypography.soraRegular(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.8,
+                  color: colors.onSurface,
+                ),
               ),
-              const SizedBox(height: 12),
-            ],
-            if (canCharge) ...[
-              ArenaClassPrimaryButton(
-                key: const Key('arena-class-enroll-charge'),
-                label: hasChat ? 'Cobrar por mensagem' : 'Cobrar no WhatsApp',
-                icon: hasChat
-                    ? Icons.forum_outlined
-                    : Icons.chat_bubble_outline_rounded,
-                onPressed: () => contactArenaClassStudent(
-                  context,
-                  ref,
-                  arenaId: arenaId,
-                  athleteId: athleteId,
-                  phone: phone,
-                  message: arenaClassEnrollmentChargeMessage(
-                    studentName: studentName,
-                    planName: plan!.name,
-                    totalReais: total,
-                    method: method,
-                    arenaName: arenaName,
-                    invoiceUrl: invoiceUrl,
+              const SizedBox(height: 8),
+              Text(
+                total <= 0
+                    ? '$who já entra na chamada dos dias escolhidos.'
+                    : online
+                        ? '$who já entra na chamada dos dias escolhidos. A '
+                            'cobrança de hoje vai por link: o aluno paga com PIX '
+                            'ou cartão e a baixa é automática.'
+                        : '$who já entra na chamada dos dias escolhidos. A '
+                            'cobrança de hoje ficou em aberto em Mensalidades — '
+                            'registre quando receber.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.5,
+                  color: colors.onSurfaceMuted,
+                ),
+              ),
+              const SizedBox(height: 26),
+              ArenaClassPanel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ArenaClassInfoRow(label: 'Aluno', value: studentName),
+                    if (plan != null)
+                      ArenaClassInfoRow(label: 'Plano', value: plan!.name),
+                    ArenaClassInfoRow(
+                      label: 'Turma${named.length > 1 ? 's' : ''}',
+                      value: classNames,
+                    ),
+                    ArenaClassInfoRow(
+                      label: 'Horários',
+                      value: arenaClassSlotsLabel(named),
+                    ),
+                    if (teachers.isNotEmpty)
+                      ArenaClassInfoRow(label: 'Professor', value: teachers),
+                    if (first != null)
+                      ArenaClassInfoRow(
+                        label: '1ª aula',
+                        value: '${arenaClassWeekdayDate(first.date)}'
+                            '${first.slot.startTime.isEmpty ? '' : ' · ${first.slot.startTime}'}',
+                      ),
+                    ArenaClassInfoRow(
+                      label: 'Pagamento',
+                      value: total <= 0
+                          ? 'Nada a cobrar hoje'
+                          : paidOnline
+                              ? '${onlineStatus?.label ?? 'Pago online'} · '
+                                  '${formatBRL(total)}'
+                              : online
+                                  ? 'Online · ${formatBRL(total)}'
+                                  : 'Em aberto · ${formatBRL(total)}',
+                      valueColor: total > 0 && !paidOnline
+                          ? AppColors.pending
+                          : AppColors.win,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 26),
+              if (online && invoiceUrl == null && !paidOnline) ...[
+                _InvoicePending(
+                  label: generating
+                      ? 'Gerando o link de pagamento…'
+                      : onlineStatus?.label ?? 'Cobrança manual',
+                  busy: generating,
+                ),
+                const SizedBox(height: 12),
+              ],
+              if (canCharge) ...[
+                ArenaClassPrimaryButton(
+                  key: const Key('arena-class-enroll-charge'),
+                  label: hasChat ? 'Cobrar por mensagem' : 'Cobrar no WhatsApp',
+                  icon: hasChat
+                      ? Icons.forum_outlined
+                      : Icons.chat_bubble_outline_rounded,
+                  onPressed: () => contactArenaClassStudent(
+                    context,
+                    ref,
+                    arenaId: arenaId,
+                    athleteId: athleteId,
+                    phone: phone,
+                    message: arenaClassEnrollmentChargeMessage(
+                      studentName: studentName,
+                      planName: plan!.name,
+                      totalReais: total,
+                      method: method,
+                      arenaName: arenaName,
+                      invoiceUrl: invoiceUrl,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+              if (invoiceUrl != null) ...[
+                ArenaClassGhostButton(
+                  label: 'Copiar link',
+                  icon: Icons.link_rounded,
+                  height: 50,
+                  onPressed: () =>
+                      copyArenaClassInvoiceLink(context, invoiceUrl),
+                ),
+                const SizedBox(height: 8),
+              ],
+              SizedBox(
+                height: 50,
+                child: ArenaClassGhostButton(
+                  label: 'Ver aluno',
+                  height: 50,
+                  onPressed: () => context.pushReplacementNamed(
+                    AppRouteNames.arenaClassStudent,
+                    pathParameters: {'studentId': created.studentId},
                   ),
                 ),
               ),
               const SizedBox(height: 8),
-            ],
-            if (invoiceUrl != null) ...[
               ArenaClassGhostButton(
-                label: 'Copiar link',
-                icon: Icons.link_rounded,
+                label: 'Nova matrícula',
                 height: 50,
-                onPressed: () => copyArenaClassInvoiceLink(context, invoiceUrl),
+                onPressed: onNew,
               ),
-              const SizedBox(height: 8),
             ],
-            SizedBox(
-              height: 50,
-              child: ArenaClassGhostButton(
-                label: 'Ver aluno',
-                height: 50,
-                onPressed: () => context.pushReplacementNamed(
-                  AppRouteNames.arenaClassStudent,
-                  pathParameters: {'studentId': created.studentId},
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            ArenaClassGhostButton(
-              label: 'Nova matrícula',
-              height: 50,
-              onPressed: onNew,
-            ),
-          ],
+          ),
         ),
       ),
     );

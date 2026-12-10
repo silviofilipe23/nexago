@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 
+import '../../../../core/layout/nexa_content_width.dart';
 import '../../../../core/router/navigation_helpers.dart';
 import '../../../../core/router/routes.dart';
 import '../../../messages/application/messages_providers.dart';
@@ -78,21 +79,23 @@ class ArenaClassMessagesPage extends ConsumerWidget {
         ),
       );
     } else {
-      body = ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
-          for (final c in list)
-            ConversationTile(
-              key: Key('arena-class-conversation-${c.id}'),
-              conversation: c,
-              viewerUid: uid,
-              now: now,
-              onTap: () => context.pushNamed(
-                AppRouteNames.arenaClassConversation,
-                pathParameters: {'conversationId': c.id},
+      body = NexaReadableInset(
+        builder: (_, inset) => ListView(
+          padding: EdgeInsets.fromLTRB(16 + inset, 8, 16 + inset, 24),
+          children: [
+            for (final c in list)
+              ConversationTile(
+                key: Key('arena-class-conversation-${c.id}'),
+                conversation: c,
+                viewerUid: uid,
+                now: now,
+                onTap: () => context.pushNamed(
+                  AppRouteNames.arenaClassConversation,
+                  pathParameters: {'conversationId': c.id},
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       );
     }
 

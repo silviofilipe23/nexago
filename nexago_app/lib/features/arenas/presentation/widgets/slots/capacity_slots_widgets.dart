@@ -285,47 +285,68 @@ class CapacityTimesGrid extends StatelessWidget {
             for (final t in times)
               SizedBox(
                 width: width,
-                child: _TimeChip(
-                  time: t,
-                  selected:
-                      t.startTime == (t.isFull ? watchedStart : selectedStart),
-                  alerted: t.isFull && alertedStarts.contains(t.startTime),
-                  onTap: () => onTimeTapped(t),
-                ),
+                child: _capacityChip(t),
               ),
           ],
         );
       },
     );
   }
+
+  Widget _capacityChip(CapacityTime t) {
+    final selected = t.startTime == (t.isFull ? watchedStart : selectedStart);
+    return SlotTimeChip(
+      startTime: t.startTime,
+      subtitle: capacityTimeChipSubtitle(t, selected: selected),
+      full: t.isFull,
+      selected: selected,
+      highlighted: t.isLastSpots,
+      alerted: t.isFull && alertedStarts.contains(t.startTime),
+      onTap: () => onTimeTapped(t),
+    );
+  }
 }
 
-class _TimeChip extends StatelessWidget {
-  const _TimeChip({
-    required this.time,
+/// Um horário da grade: o início em cima e uma linha curta embaixo. Livre:
+/// cartão (laranja quando escolhido). Lotado: riscado, com borda tracejada
+/// (laranja quando é o horário em foco).
+class SlotTimeChip extends StatelessWidget {
+  const SlotTimeChip({
+    super.key,
+    required this.startTime,
+    required this.subtitle,
+    required this.full,
     required this.selected,
-    required this.alerted,
     required this.onTap,
+    this.highlighted = false,
+    this.alerted = false,
   });
 
   static const double height = 56;
   static const double radius = 14;
   static const double bellSize = 11;
 
-  final CapacityTime time;
+  final String startTime;
+  final String subtitle;
+
+  /// Sem vaga: riscado e tracejado.
+  final bool full;
   final bool selected;
+
+  /// Linha de baixo em destaque (poucas vagas, mínimo do horário de pico).
+  final bool highlighted;
+
+  /// Aviso de vaga ativado: sino ao lado da linha de baixo.
   final bool alerted;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
-    final full = time.isFull;
-    final subtitle = capacityTimeChipSubtitle(time, selected: selected);
     final ink = full
         ? colors.onSurfaceMuted
         : (selected ? AppColors.black : colors.onSurface);
-    final lastSpots = time.isLastSpots && !selected;
+    final lastSpots = highlighted && !selected;
     final subtitleText = Text(
       subtitle,
       maxLines: 1,
@@ -350,7 +371,7 @@ class _TimeChip extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                time.startTime,
+                startTime,
                 maxLines: 1,
                 style: TextStyle(
                   fontSize: 15,
@@ -386,7 +407,7 @@ class _TimeChip extends StatelessWidget {
       button: true,
       selected: selected,
       label: [
-        time.startTime,
+        startTime,
         subtitle,
         if (alerted) 'aviso ativado',
       ].join(', '),

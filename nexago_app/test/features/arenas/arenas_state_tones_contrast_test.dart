@@ -13,10 +13,10 @@ import 'package:nexago_app/features/arenas/domain/booking_social_unlock.dart';
 import 'package:nexago_app/features/arenas/domain/arena_club_providers.dart';
 import 'package:nexago_app/features/arenas/domain/arena_club_session.dart';
 import 'package:nexago_app/features/arenas/domain/arena_court.dart';
+import 'package:nexago_app/features/arenas/domain/court_slots_logic.dart';
 import 'package:nexago_app/features/arenas/domain/arena_detail_logic.dart';
 import 'package:nexago_app/features/arenas/domain/arena_list_item.dart';
 import 'package:nexago_app/features/arenas/domain/arena_search_providers.dart';
-import 'package:nexago_app/features/arenas/domain/arena_slot.dart';
 import 'package:nexago_app/features/arenas/domain/booking_result_record_providers.dart';
 import 'package:nexago_app/features/arenas/domain/booking_story.dart';
 import 'package:nexago_app/features/arenas/domain/booking_story_providers.dart';
@@ -24,8 +24,6 @@ import 'package:nexago_app/features/arenas/domain/my_booking_confirmed_athlete.d
 import 'package:nexago_app/features/arenas/domain/my_booking_guests_providers.dart';
 import 'package:nexago_app/features/arenas/domain/my_booking_item.dart';
 import 'package:nexago_app/features/arenas/domain/my_booking_payment.dart';
-import 'package:nexago_app/features/arenas/domain/slots_page_logic.dart';
-import 'package:nexago_app/features/arenas/domain/slots_page_providers.dart';
 import 'package:nexago_app/features/arenas/presentation/booking_result_page.dart';
 import 'package:nexago_app/features/arenas/domain/booking_result.dart';
 import 'package:nexago_app/features/arenas/presentation/lancar_placar/placar_enviado_page.dart';
@@ -39,10 +37,9 @@ import 'package:nexago_app/features/arenas/presentation/widgets/booking_confirm/
 import 'package:nexago_app/features/arenas/presentation/widgets/booking_pix/booking_pix_method_card.dart';
 import 'package:nexago_app/features/arenas/presentation/widgets/booking_pix/booking_pix_waiting_card.dart';
 import 'package:nexago_app/features/arenas/presentation/widgets/booking_success/booking_success_header.dart';
-import 'package:nexago_app/features/arenas/presentation/widgets/slots/slots_day_strip.dart';
+import 'package:nexago_app/features/arenas/presentation/widgets/slots/court_slots_widgets.dart';
 import 'package:nexago_app/features/arenas/presentation/widgets/slots/slots_fully_booked_banner.dart';
 import 'package:nexago_app/features/arenas/presentation/widgets/slots/slots_notify_when_available_card.dart';
-import 'package:nexago_app/features/arenas/presentation/widgets/slots/slots_slot_tile.dart';
 import 'package:nexago_app/features/athlete/domain/athlete_profile.dart';
 import 'package:nexago_app/features/athlete/domain/athlete_profile_providers.dart';
 import 'package:nexago_app/features/cashback/application/cashback_providers.dart';
@@ -151,14 +148,27 @@ const _arena = ArenaListItem(
   pricePerHourReais: 120,
 );
 
-final _freeSlot = ArenaSlot(
-  id: 'sl1',
-  arenaId: 'a1',
-  courtId: 'q1',
-  date: _today,
-  startTime: '18:00',
+const _freeCourtRow = CourtTimeRow(
+  court: ArenaCourt(id: 'q1', name: 'Quadra 1'),
+  state: CourtTimeState.free,
   endTime: '19:00',
-  rawStatus: 'available',
+  slotStartTimes: ['18:00'],
+);
+
+const _queuedCourtRow = CourtTimeRow(
+  court: ArenaCourt(id: 'q2', name: 'Quadra 2'),
+  state: CourtTimeState.occupied,
+  endTime: '19:00',
+  slotStartTimes: ['18:00'],
+  canJoinWaitlist: true,
+);
+
+const _peakCourtRow = CourtTimeRow(
+  court: ArenaCourt(id: 'q1', name: 'Quadra 1'),
+  state: CourtTimeState.peakMinimum,
+  endTime: '20:00',
+  slotStartTimes: ['19:00'],
+  peakMinMinutes: 120,
 );
 
 final _bookingItem = MyBookingItem(
@@ -356,53 +366,56 @@ final _screens = <_Screen>[
     [Icons.pix_rounded],
   ),
   _Screen(
-    'Horários: dias com e sem vaga',
+    'Horários: última quadra e mínimo do pico',
     (tester, theme) => _pumpPiece(
       tester,
       theme,
-      SlotsDayStrip(
-        startDay: DateTime(2026, 10, 20),
-        selectedDay: DateTime(2026, 10, 20),
-        daysCount: 3,
-        calendarDays: [
-          SlotsCalendarDayStatus(
-            date: DateTime(2026, 10, 21),
-            availability: const SlotDayAvailability(
-              hasAnyFree: true,
-              allPastOrFull: false,
-            ),
+      CourtTimesGrid(
+        times: const [
+          CourtTime(
+            startTime: '18:00',
+            endTime: '19:00',
+            rows: [_freeCourtRow, _queuedCourtRow],
           ),
-          SlotsCalendarDayStatus(
-            date: DateTime(2026, 10, 22),
-            availability: const SlotDayAvailability(
-              hasAnyFree: false,
-              allPastOrFull: true,
-            ),
+          CourtTime(
+            startTime: '19:00',
+            endTime: '20:00',
+            rows: [_peakCourtRow],
           ),
         ],
-        onSelect: (_) {},
-        sameDay: DateUtils.isSameDay,
-        dateOnly: DateUtils.dateOnly,
+        selectedStart: null,
+        onTimeTapped: (_) {},
       ),
     ),
-    find.byType(SlotsDayStrip),
-    ['marca', 'marca'],
+    find.byType(CourtTimesGrid),
+    ['1 quadra', 'mín. 2h'],
   ),
   _Screen(
-    'Horários: último slot livre',
+    'Horários: quadra na fila e horário de pico',
     (tester, theme) => _pumpPiece(
       tester,
       theme,
-      SlotsSlotTile(
-        slot: _freeSlot,
-        selected: false,
-        onTap: () {},
-        isLastSlot: true,
-        priceLabel: 'R\$ 120',
+      Column(
+        children: [
+          CourtSlotRow(
+            row: _queuedCourtRow,
+            subtitle: courtRowSubtitle(_queuedCourtRow),
+            onWaitlist: true,
+          ),
+          const SizedBox(height: 8),
+          CourtSlotRow(
+            row: _peakCourtRow,
+            subtitle: courtRowSubtitle(_peakCourtRow),
+          ),
+        ],
       ),
     ),
-    find.byType(SlotsSlotTile),
-    ['ÚLTIMO SLOT', Icons.schedule_rounded],
+    _pieceFinder,
+    [
+      'Você está na fila',
+      Icons.check_circle_rounded,
+      'Horário concorrido · mínimo de 2h',
+    ],
   ),
   _Screen(
     'Horários: dia lotado',

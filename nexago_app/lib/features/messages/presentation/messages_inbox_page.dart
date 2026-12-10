@@ -6,6 +6,7 @@ import '../../athlete_training/application/athlete_training_providers.dart'
     show athleteTrainingCentersProvider;
 import '../../athlete_training/domain/training_center.dart'
     show TrainingCenterLink;
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/layout/nexa_list_detail_layout.dart';
 import '../../../core/layout/nexa_page_header.dart';
 import '../../../core/router/navigation_helpers.dart';
@@ -174,12 +175,13 @@ class _MessagesInboxPageState extends ConsumerState<MessagesInboxPage> {
       ],
     );
 
-    final list = ListView(
+    final list = NexaReadableInset(
+      builder: (context, inset) => ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(
-        20,
+        20 + inset,
         8,
-        20,
+        20 + inset,
         widget.professorMode ? professorShellBottomPadding(context) : 40,
       ),
       children: [
@@ -299,6 +301,7 @@ class _MessagesInboxPageState extends ConsumerState<MessagesInboxPage> {
           ),
         ],
       ],
+      ),
     );
 
     if (!widget.professorMode) {

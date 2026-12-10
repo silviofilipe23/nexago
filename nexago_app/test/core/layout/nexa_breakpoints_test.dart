@@ -86,6 +86,26 @@ void main() {
     });
   });
 
+  testWidgets('NexaContentWidth repassa as restrições do pai sem afrouxar', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    late BoxConstraints seen;
+    await tester.pumpWidget(
+      NexaContentWidth(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            seen = constraints;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    expect(seen, BoxConstraints.tight(const Size(390, 844)));
+  });
+
   group('NexaContentWidth.insetFor', () {
     test('zero quando a coluna cabe (celular)', () {
       expect(NexaContentWidth.insetFor(390), 0);

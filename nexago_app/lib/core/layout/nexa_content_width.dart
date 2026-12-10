@@ -34,10 +34,14 @@ class NexaContentWidth extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: maxWidth),
+    // Padding (e não Align): as restrições chegam ao filho como vieram, só
+    // estreitadas na horizontal. No celular a folga é zero e nada muda —
+    // nem um Column centralizado na vertical, nem um filho que estica.
+    return LayoutBuilder(
+      builder: (context, constraints) => Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: insetFor(constraints.maxWidth, maxWidth: maxWidth),
+        ),
         child: child,
       ),
     );

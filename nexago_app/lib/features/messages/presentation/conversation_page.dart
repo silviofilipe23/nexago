@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
@@ -404,7 +405,8 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
       subtitle: subtitle.toUpperCase(),
       onBack: back,
       showBack: !widget.embedded,
-      body: Column(
+      body: NexaContentWidth(
+        child: Column(
         children: [
           Expanded(
             child: messages == null && !msgsAsync.hasError
@@ -456,6 +458,7 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
               onChanged: () => setState(() {}),
             ),
         ],
+      ),
       ),
     );
   }

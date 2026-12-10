@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 import { Title } from '@angular/platform-browser';
 import { TournamentBrowser } from './tournament-browser';
 import { getPublicTournaments } from '../../../lib/firestore/tournaments';
@@ -16,39 +15,39 @@ import type { TournamentSummary } from '../../../lib/firestore/types';
 @Component({
   selector: 'app-torneios-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, TournamentBrowser],
+  imports: [TournamentBrowser],
   template: `
-    <main class="mx-auto max-w-7xl px-5 pb-28 pt-28 sm:px-8 sm:pt-32">
-      <ng-template #intro>
-        <header>
-          <h1 class="tn-index-title nx-title text-fg">Torneios na areia</h1>
-          <p class="mt-6 max-w-xl text-lg text-text-mute sm:text-xl">
-            Etapas de beach tennis e vôlei de praia abertas para inscrição. Acompanhe chaves,
-            resultados e ranking em tempo real.
-          </p>
-        </header>
-      </ng-template>
+    <main class="mx-auto max-w-6xl px-5 pb-24 pt-28 sm:px-6 sm:pt-32">
+      <header class="max-w-2xl">
+        <p class="mb-3 font-mono text-sm font-600 uppercase tracking-[0.2em] text-brand">Hub público</p>
+        <h1 class="font-display text-[clamp(2rem,6vw,3.5rem)] font-800 leading-tight tracking-tight text-fg">
+          Torneios na areia
+        </h1>
+        <p class="mt-4 text-balance text-base text-text-mute sm:text-lg">
+          Etapas de beach tennis e vôlei de praia abertas para inscrição. Acompanhe chaves,
+          resultados e ranking em tempo real.
+        </p>
+      </header>
 
       @if (loading()) {
-        <ng-container *ngTemplateOutlet="intro" />
-        <ul class="mt-12 flex flex-col gap-3 lg:w-7/12">
+        <div class="mt-12 rounded-4 border border-line bg-surface-1 p-4 sm:p-5">
+          <div class="h-11 w-full animate-pulse rounded-pill bg-surface-2"></div>
+        </div>
+        <ul class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           @for (i of skeletonSlots; track i) {
-            <li class="h-28 animate-pulse rounded-4 bg-surface-1"></li>
+            <li class="h-[360px] animate-pulse rounded-5 bg-surface-1"></li>
           }
         </ul>
       } @else if (tournaments().length === 0) {
-        <ng-container *ngTemplateOutlet="intro" />
-        <div class="mt-16 max-w-xl border-t border-line-strong pt-10">
-          <p class="nx-title text-3xl text-fg">Nenhum torneio público no momento</p>
-          <p class="mt-3 max-w-sm text-base text-text-mute">
+        <div class="mt-16 rounded-5 border border-line bg-surface-1 p-12 text-center">
+          <p class="font-display text-lg font-700 text-fg">Nenhum torneio público no momento</p>
+          <p class="mx-auto mt-2 max-w-sm text-sm text-text-mute">
             Assim que novas etapas forem publicadas, elas aparecem aqui. Baixe o app para ser
             avisado.
           </p>
         </div>
       } @else {
-        <app-tournament-browser [tournaments]="tournaments()">
-          <ng-container *ngTemplateOutlet="intro" />
-        </app-tournament-browser>
+        <app-tournament-browser [tournaments]="tournaments()" />
       }
     </main>
   `,
@@ -56,7 +55,7 @@ import type { TournamentSummary } from '../../../lib/firestore/types';
 export class TorneiosPage {
   protected readonly tournaments = signal<TournamentSummary[]>([]);
   protected readonly loading = signal(true);
-  protected readonly skeletonSlots = [0, 1, 2, 3];
+  protected readonly skeletonSlots = [0, 1, 2, 3, 4, 5];
 
   private readonly itemListJsonLd = computed(() => ({
     '@context': 'https://schema.org',

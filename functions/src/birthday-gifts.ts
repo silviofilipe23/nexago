@@ -351,7 +351,9 @@ async function notifyGrant(notify: Notify, grant: GrantDoc): Promise<void> {
       title: grant.title,
       body: grant.body,
       type: BIRTHDAY_NOTIFICATION_TYPE,
-      data: {url: `/aniversario/${grant.year}`, year: String(grant.year)},
+      data: {url: `/athlete/aniversario/${grant.year}`, year: String(grant.year)},
+      // O presente só existe no app; o portal não tem a tela.
+      skipWebPush: true,
     });
   } catch (err) {
     logger.error("Aniversário: push não saiu", {uid: grant.uid, error: String(err)});
@@ -431,7 +433,8 @@ export async function sendRemindersCore(db: Firestore, now: Date, notify: Notify
         title: "Seu presente de aniversário vence em 3 dias",
         body: `Use ${giftLabel({percent: Number(gift?.["percent"] ?? 0)})} até ${dayMonthLabel(target)}.`,
         type: BIRTHDAY_NOTIFICATION_TYPE,
-        data: {url: `/aniversario/${g["year"]}`, year: String(g["year"])},
+        data: {url: `/athlete/aniversario/${g["year"]}`, year: String(g["year"])},
+        skipWebPush: true,
       });
       sent++;
     } catch (err) {
@@ -797,6 +800,7 @@ export const notifyMissingBirthDate = onCall({...CALLABLE, timeoutSeconds: 300, 
         body: "Complete a sua data de nascimento no perfil para ganhar o presente da nexaGO no seu dia.",
         type: "profile_birth_date_missing",
         data: {url: "/athlete/profile/edit"},
+        skipWebPush: true,
       });
       notified++;
     } catch (err) {

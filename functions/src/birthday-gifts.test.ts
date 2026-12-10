@@ -50,7 +50,7 @@ function athlete(over: Partial<BirthdayCandidate> = {}): BirthdayCandidate {
   };
 }
 
-type Sent = {userId: string; title: string; body: string; type: string; data: Record<string, string>};
+type Sent = {userId: string; title: string; body: string; type: string; data: Record<string, string>; skipWebPush?: boolean};
 
 function recorder(): {sent: Sent[]; notify: (p: Sent) => Promise<{sent: number; failed: number}>} {
   const sent: Sent[] = [];
@@ -135,7 +135,9 @@ describe("runBirthdayDayCore", () => {
     assert.equal(sent.length, 1);
     assert.equal(sent[0].userId, "a1");
     assert.equal(sent[0].type, "birthday_gift");
-    assert.equal(sent[0].data.url, "/aniversario/2026");
+    assert.equal(sent[0].data.url, "/athlete/aniversario/2026");
+    // O portal não tem a tela do presente.
+    assert.equal(sent[0].skipWebPush, true);
   });
 
   it("rodar de novo no mesmo dia não duplica", async () => {

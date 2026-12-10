@@ -71,6 +71,12 @@ test('o dono lê o presente e consulta os seus; outro atleta não', async () => 
   await assertSucceeds(getDoc(doc(admin(), GRANT)));
 });
 
+test('o dono escuta o ano antes do presente existir; o de outro, não', async () => {
+  await assertSucceeds(getDoc(doc(owner(), 'birthdayGiftGrants/2027_athlete-uid')));
+  await assertFails(getDoc(doc(other(), 'birthdayGiftGrants/2027_athlete-uid')));
+  await assertFails(getDoc(doc(owner(), 'birthdayGiftGrants/2027_athlete-uid-2')));
+});
+
 test('cliente não cria presente nem mexe no brinde', async () => {
   await assertFails(setDoc(doc(owner(), 'birthdayGiftGrants/2027_athlete-uid'), { uid: OWNER, status: 'sent' }));
   await assertFails(updateDoc(doc(owner(), GRANT), { status: 'sent', 'gift.percent': 50 }));

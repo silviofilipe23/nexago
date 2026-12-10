@@ -4403,7 +4403,11 @@ service cloud.firestore {
     // `uid`) e marca uma vez que abriu (`openedAt` de null para a hora do pedido).
     // Spec: docs/superpowers/specs/2026-12-10-brindes-de-aniversario-design.md.
     match /birthdayGiftGrants/{grantId} {
-      allow read: if isAdmin() || isSuperAdmin() ||
+      // `get` pelo id (`{ano}_{meu uid}`) vale também com o doc ainda inexistente: o app
+      // escuta o ano antes do presente chegar.
+      allow get: if isAdmin() || isSuperAdmin() ||
+        (request.auth != null && grantId.matches('[0-9]{4}_' + request.auth.uid));
+      allow list: if isAdmin() || isSuperAdmin() ||
         (request.auth != null && resource.data.uid == request.auth.uid);
       allow update: if request.auth != null &&
         resource.data.uid == request.auth.uid &&

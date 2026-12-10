@@ -82,9 +82,9 @@ sem data de nascimento com "Avisar". Leitura pela callable `getBirthdayGiftsOver
 ## App
 
 - Card "Feliz aniversário" na Início enquanto o presente vale (só parabéns: 3 dias).
-- Tela `/aniversario/:ano`: o desconto, o código com "Copiar", validade, "Usar na Loja". Abrir
+- Tela `/athlete/aniversario/:ano`: o desconto, o código com "Copiar", validade, "Usar na Loja". Abrir
   grava `openedAt`.
-- Push `birthday_gift` com `url: /aniversario/{ano}`.
+- Push `birthday_gift` com `url: /athlete/aniversario/{ano}` (só app: sem web push).
 
 ## Abordagens consideradas
 

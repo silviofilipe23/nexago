@@ -8,24 +8,28 @@ import { publicAspectRows, reviewTurnoutLabel, type PublicReviewSummary } from '
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (rows().length) {
-      <section class="mt-12">
-        <h2 class="font-display text-xl font-700 tracking-tight text-fg">Como os atletas avaliaram</h2>
-        @if (turnout(); as turnout) {
-          <p data-turnout class="mt-1 text-sm text-text-mute">{{ turnout }}</p>
-        }
-        <ul class="mt-5 flex flex-col gap-4 rounded-5 border border-line bg-surface-1 p-6">
-          @for (row of rows(); track row.key) {
-            <li>
-              <div class="flex items-baseline justify-between gap-4 text-sm">
-                <span data-label class="font-600 text-fg">{{ row.label }}</span>
-                <span data-value class="font-mono text-text-mute">{{ row.value }}</span>
-              </div>
-              <div class="mt-2 h-2 overflow-hidden rounded-pill bg-surface-2">
-                <span data-bar class="block h-full rounded-pill bg-brand" [style.width.%]="row.pct"></span>
-              </div>
-            </li>
-          }
-        </ul>
+      <section class="mx-auto max-w-6xl px-5 pt-20 sm:px-8 sm:pt-28">
+        <div class="grid gap-10 lg:grid-cols-12">
+          <div class="lg:col-span-4">
+            <h2 class="tn-section nx-title text-fg">Como os atletas avaliaram</h2>
+            @if (turnout(); as turnout) {
+              <p data-turnout class="mt-4 text-base text-text-mute">{{ turnout }}</p>
+            }
+          </div>
+          <ul class="flex flex-col gap-7 lg:col-span-8">
+            @for (row of rows(); track row.key) {
+              <li>
+                <div class="flex items-baseline justify-between gap-4">
+                  <span data-label class="text-lg font-600 text-fg">{{ row.label }}</span>
+                  <span data-value class="nx-score text-3xl text-fg">{{ row.value }}</span>
+                </div>
+                <div class="mt-3 h-1.5 overflow-hidden rounded-pill bg-surface-2">
+                  <span data-bar class="block h-full rounded-pill bg-brand" [style.width.%]="row.pct"></span>
+                </div>
+              </li>
+            }
+          </ul>
+        </div>
       </section>
     }
   `,

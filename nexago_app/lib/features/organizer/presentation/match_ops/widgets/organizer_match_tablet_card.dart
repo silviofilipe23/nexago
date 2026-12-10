@@ -422,10 +422,14 @@ class _VersusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.themeColors;
     final label = score == null ? 'VS' : '${score!.$1} – ${score!.$2}';
+    // Sem `alignment`: um Container alinhado ocupa todo o espaço que recebe
+    // (o Center da capa), e o VS virava uma faixa do tamanho da capa. Altura
+    // fixa e largura do texto, com mínimo de um círculo.
     return Container(
-      constraints: const BoxConstraints(minWidth: size, minHeight: size),
+      key: const ValueKey('match-versus-badge'),
+      height: size,
+      constraints: const BoxConstraints(minWidth: size),
       padding: EdgeInsets.symmetric(horizontal: score == null ? 0 : 12),
-      alignment: Alignment.center,
       decoration: ShapeDecoration(
         color: AppColors.brand,
         shape: StadiumBorder(
@@ -443,22 +447,25 @@ class _VersusBadge extends StatelessWidget {
           ),
         ],
       ),
-      child: Text(
-        label,
-        style: (score == null
-                ? AppTypography.soraRegular(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    height: 20 / 14,
-                    color: AppColors.black,
-                  )
-                : AppTypography.mono(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    height: 20 / 14,
-                    color: AppColors.black,
-                  ))
-            .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+      child: Center(
+        widthFactor: 1,
+        child: Text(
+          label,
+          style: (score == null
+                  ? AppTypography.soraRegular(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      height: 20 / 14,
+                      color: AppColors.black,
+                    )
+                  : AppTypography.mono(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      height: 20 / 14,
+                      color: AppColors.black,
+                    ))
+              .copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+        ),
       ),
     );
   }

@@ -219,6 +219,11 @@ void main() {
       expect(find.text('Gustavo & Rodrigo'), findsOneWidget);
       expect(find.text('Henrique & Caio'), findsOneWidget);
       expect(find.text('VS'), findsOneWidget);
+      // O VS é um círculo de 40, não uma faixa do tamanho da capa.
+      expect(
+        tester.getSize(find.byKey(const ValueKey('match-versus-badge'))),
+        const Size(40, 40),
+      );
       expect(find.text('Sem quadra'), findsOneWidget);
       expect(find.text('A programar'), findsOneWidget);
 
@@ -303,6 +308,10 @@ void main() {
       );
 
       expect(find.text('12 – 10'), findsOneWidget);
+      final badge =
+          tester.getSize(find.byKey(const ValueKey('match-versus-badge')));
+      expect(badge.height, 40);
+      expect(badge.width, lessThan(200));
       expect(find.text('VS'), findsNothing);
       expect(find.text('AO VIVO'), findsOneWidget);
     });

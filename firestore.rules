@@ -4398,6 +4398,30 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Brindes de aniversário (`functions/src/birthday-gifts.ts`): o presente do ano
+    // (`{ano}_{uid}`) é criado só pelo servidor. O dono lê (a consulta do app filtra por
+    // `uid`) e marca uma vez que abriu (`openedAt` de null para a hora do pedido).
+    // Spec: docs/superpowers/specs/2026-12-10-brindes-de-aniversario-design.md.
+    match /birthdayGiftGrants/{grantId} {
+      // `get` pelo id (`{ano}_{meu uid}`) vale também com o doc ainda inexistente: o app
+      // escuta o ano antes do presente chegar.
+      allow get: if isAdmin() || isSuperAdmin() ||
+        (request.auth != null && grantId.matches('[0-9]{4}_' + request.auth.uid));
+      allow list: if isAdmin() || isSuperAdmin() ||
+        (request.auth != null && resource.data.uid == request.auth.uid);
+      allow update: if request.auth != null &&
+        resource.data.uid == request.auth.uid &&
+        resource.data.openedAt == null &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['openedAt']) &&
+        request.resource.data.openedAt == request.time;
+      allow create, delete: if false;
+    }
+
+    // Data de nascimento vista pela varredura diária dos aniversários. Só o Admin SDK toca.
+    match /birthdayGiftBirthdays/{uid} {
+      allow read, write: if false;
+    }
+
     // Personalizados da Loja: config por produto, fila de arte e lotes da estamparia.
     // Só o backoffice lê; escrita só pelas callables de store-custom.
     match /storeProductCustomization/{productId} {

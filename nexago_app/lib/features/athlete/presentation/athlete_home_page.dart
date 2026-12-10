@@ -70,6 +70,7 @@ import 'widgets/athlete_home/athlete_home_shortcuts_grid.dart';
 import '../../arenas/presentation/arena_booking_navigation.dart';
 import '../../year_recap/presentation/widgets/year_recap_home_card.dart';
 import '../../../core/layout/nexa_content_width.dart';
+import '../../birthday_gift/presentation/widgets/birthday_gift_home_card.dart';
 
 /// Aba Início do atleta — convites de dupla recebidos aparecem primeiro,
 /// logo após o header (pedido do dono, 27/08); em seguida convites enviados
@@ -381,6 +382,9 @@ class AthleteHomePage extends ConsumerWidget {
                               _goToTab(ref, athleteShellReservarTabIndex),
                         ),
                       ),
+                      // Aniversário: o presente da nexaGO enquanto vale.
+                      // Sem presente, some.
+                      const BirthdayGiftHomeCard(),
                       // Novidades do app (backoffice): segundo assunto da
                       // Home, logo abaixo dos atalhos. Sem novidade, some.
                       const HomeNewsSection(),

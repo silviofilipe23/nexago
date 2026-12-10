@@ -172,6 +172,7 @@ import '../../features/athlete/presentation/athlete_referral_page.dart';
 import '../../features/app_guide/presentation/app_guide_page.dart';
 import '../../features/app_guide/presentation/app_guide_topic_page.dart';
 import '../../features/year_recap/presentation/year_recap_page.dart';
+import '../../features/birthday_gift/presentation/birthday_gift_page.dart';
 import '../../features/app_news/domain/app_news.dart';
 import '../../features/app_news/domain/app_news_logic.dart';
 import '../../features/app_news/presentation/app_news_detail_page.dart';
@@ -1640,6 +1641,14 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.appNews,
         name: AppRouteNames.appNews,
         builder: (context, state) => const AppNewsPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.birthdayGift,
+        name: AppRouteNames.birthdayGift,
+        builder: (context, state) => BirthdayGiftPage(
+          year: int.tryParse(state.pathParameters['year'] ?? '') ??
+              DateTime.now().year,
+        ),
       ),
       GoRoute(
         path: AppRoutes.yearRecap,

@@ -120,6 +120,16 @@ describe("checkout · preço", () => {
     assert.equal(priceCoupon("c", held, lines, "web", null, NOW).problem, "reservado");
   });
 
+  it("cupom pessoal (aniversário): só o dono usa", () => {
+    const lines = [line()];
+    const personal = coupon({ownerUid: "ana"});
+    assert.equal(priceCoupon("c", personal, lines, "web", null, NOW, "ana").problem, null);
+    assert.equal(priceCoupon("c", personal, lines, "web", null, NOW, "bia").problem, "de_outro_atleta");
+    assert.equal(priceCoupon("c", personal, lines, "web", null, NOW).problem, "de_outro_atleta");
+    // Cupom sem dono continua valendo para qualquer conta.
+    assert.equal(priceCoupon("c", coupon({}), lines, "web", null, NOW, "bia").problem, null);
+  });
+
   it("cupom: % sobre os itens do escopo com teto; fixo até o elegível; arena só na retirada dela", () => {
     const lines = [line(), line({key: "b", productId: "b", category: "bolas", totalCents: 30000})];
     assert.equal(priceCoupon("c", coupon({scope: {type: "category", ids: ["bolas"]}}), lines, "web", null, NOW).discountCents, 3000);

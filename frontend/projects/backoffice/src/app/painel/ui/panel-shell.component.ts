@@ -213,6 +213,8 @@ const NAV_ITEMS: readonly PanelNavItem[] = [
   { kind: 'link', id: 'financeiro', label: 'Financeiro', icon: 'cash', route: '/painel/financeiro' },
   // Sorteio nexaGO aberto à base de atletas (não é o sorteio de brindes do torneio).
   { kind: 'link', id: 'sorteios', label: 'Sorteios', icon: 'ticket', route: '/painel/sorteios' },
+  // Brindes de aniversário (regra automática; agendada das 09:00).
+  { kind: 'link', id: 'aniversarios', label: 'Aniversários', icon: 'gift', route: '/painel/aniversarios' },
   LOJA_GROUP,
   { kind: 'soon', id: 'moderacao', label: 'Moderação', icon: 'shield' },
   // Badge real: minhas tarefas atrasadas ou vencendo hoje (TaskBadgesService).
@@ -773,6 +775,9 @@ export class PanelShellComponent {
     }
     if (path.startsWith('/painel/sorteios')) {
       return 'sorteios';
+    }
+    if (path.startsWith('/painel/aniversarios')) {
+      return 'aniversarios';
     }
     if (path.startsWith('/painel/tarefas')) {
       return 'tarefas';

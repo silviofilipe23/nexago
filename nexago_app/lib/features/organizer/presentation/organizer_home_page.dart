@@ -498,7 +498,9 @@ class _OrganizerHomePageState extends ConsumerState<OrganizerHomePage> {
                                 ),
                               )
                             else
-                              for (final event in filtered) ...[
+                              _OrganizerEventGrid(
+                                cards: [
+                                for (final event in filtered)
                                 _OrganizerEventCard(
                                   data: event,
                                   revenueLabel: _formatRevenue(
@@ -574,8 +576,8 @@ class _OrganizerHomePageState extends ConsumerState<OrganizerHomePage> {
                                     );
                                   },
                                 ),
-                                const SizedBox(height: 14),
-                              ],
+                                ],
+                              ),
                             const MyStaffTournamentsSection(
                               horizontalPadding: 0,
                             ),
@@ -961,6 +963,56 @@ class _FilterTab extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Lista de eventos do organizador. No celular é uma coluna; quando a
+/// largura cabe dois cards da largura do celular (tablet), vira grade de 2
+/// colunas, para a capa de altura fixa não ficar esticada e cortada.
+class _OrganizerEventGrid extends StatelessWidget {
+  const _OrganizerEventGrid({required this.cards});
+
+  final List<Widget> cards;
+
+  static const _gap = 14.0;
+
+  /// Dois cards de ~300 de largura mais o espaço entre eles.
+  static const _twoColumnMinWidth = 614.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < _twoColumnMinWidth) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final card in cards) ...[card, const SizedBox(height: _gap)],
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < cards.length; i += 2) ...[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: cards[i]),
+                  const SizedBox(width: _gap),
+                  Expanded(
+                    child: i + 1 < cards.length
+                        ? cards[i + 1]
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: _gap),
+            ],
+          ],
+        );
+      },
     );
   }
 }

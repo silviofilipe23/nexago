@@ -168,7 +168,7 @@ class _OrganizerCategoryGenerateDePageState
           ));
         },
       ),
-      bottomNavigationBar: SafeArea(
+      bottomNavigationBar: NexaContentWidth(child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: FilledButton(
@@ -186,7 +186,7 @@ class _OrganizerCategoryGenerateDePageState
                 : const Text('Publicar chave'),
           ),
         ),
-      ),
+      )),
     );
   }
 }

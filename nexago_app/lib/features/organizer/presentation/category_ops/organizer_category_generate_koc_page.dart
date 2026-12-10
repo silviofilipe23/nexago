@@ -217,7 +217,7 @@ class _OrganizerCategoryGenerateKocPageState
           ));
         },
       ),
-      bottomNavigationBar: SafeArea(
+      bottomNavigationBar: NexaContentWidth(child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: FilledButton(
@@ -235,7 +235,7 @@ class _OrganizerCategoryGenerateKocPageState
                 : const Text('Publicar rodadas'),
           ),
         ),
-      ),
+      )),
     );
   }
 }

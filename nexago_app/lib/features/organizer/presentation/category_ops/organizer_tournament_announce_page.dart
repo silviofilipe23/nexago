@@ -136,7 +136,7 @@ class _OrganizerTournamentAnnouncePageState
           ),
         ],
       )),
-      bottomNavigationBar: SafeArea(
+      bottomNavigationBar: NexaContentWidth(child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: FilledButton(
@@ -149,7 +149,7 @@ class _OrganizerTournamentAnnouncePageState
                 : const Text('Publicar'),
           ),
         ),
-      ),
+      )),
     );
   }
 }

@@ -137,47 +137,79 @@ class OrganizerTournamentKpiRow extends StatelessWidget {
     ];
     return SizedBox(
       height: 60,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: items.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
-        itemBuilder: (context, index) {
-          final item = items[index];
-          return Container(
-            width: 100,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: context.themeColors.surfaceCard,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: context.themeColors.onSurfaceMuted.withValues(
-                  alpha: 0.12,
-                ),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final fitsAll =
+              items.length * _minCardWidth + (items.length - 1) * _gap <=
+                  constraints.maxWidth;
+          // Tablet: os cards dividem a largura toda. Celular: rolam na
+          // horizontal com largura fixa, como antes.
+          if (fitsAll) {
+            return Row(
               children: [
-                Text(
-                  item.label,
-                  style: AppTypography.mono(
-                    fontSize: 8,
-                    color: context.themeColors.onSurfaceMuted,
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  item.value,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: item.accent ? context.themeColors.win : null,
-                    fontSize: 12,
-                  ),
-                ),
+                for (var i = 0; i < items.length; i++) ...[
+                  if (i > 0) const SizedBox(width: _gap),
+                  Expanded(child: _KpiCard(item: items[i])),
+                ],
               ],
+            );
+          }
+          return ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: items.length,
+            separatorBuilder: (_, __) => const SizedBox(width: _gap),
+            itemBuilder: (context, index) => SizedBox(
+              width: _minCardWidth,
+              child: _KpiCard(item: items[index]),
             ),
           );
         },
+      ),
+    );
+  }
+
+  static const _minCardWidth = 100.0;
+  static const _gap = 10.0;
+}
+
+class _KpiCard extends StatelessWidget {
+  const _KpiCard({required this.item});
+
+  final _KpiItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: context.themeColors.surfaceCard,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: context.themeColors.onSurfaceMuted.withValues(
+            alpha: 0.12,
+          ),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            item.label,
+            style: AppTypography.mono(
+              fontSize: 8,
+              color: context.themeColors.onSurfaceMuted,
+            ),
+          ),
+          const Spacer(),
+          Text(
+            item.value,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: item.accent ? context.themeColors.win : null,
+                  fontSize: 12,
+                ),
+          ),
+        ],
       ),
     );
   }

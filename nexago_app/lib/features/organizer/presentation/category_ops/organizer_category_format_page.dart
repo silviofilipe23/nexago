@@ -113,7 +113,7 @@ class _OrganizerCategoryFormatPageState
           ),
         ],
       )),
-      bottomNavigationBar: SafeArea(
+      bottomNavigationBar: NexaContentWidth(child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: FilledButton(
@@ -125,7 +125,7 @@ class _OrganizerCategoryFormatPageState
             child: const Text('Continuar para gerar chave'),
           ),
         ),
-      ),
+      )),
     );
   }
 }

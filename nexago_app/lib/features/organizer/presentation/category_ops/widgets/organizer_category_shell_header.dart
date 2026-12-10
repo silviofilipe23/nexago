@@ -162,50 +162,87 @@ class OrganizerCategoryKpiRow extends StatelessWidget {
 
     return SizedBox(
       height: 76,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: items.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
-        itemBuilder: (context, index) {
-          final item = items[index];
-          return Container(
-            width: 96,
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: context.themeColors.surfaceCard,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: context.themeColors.onSurfaceMuted.withValues(
-                  alpha: 0.12,
-                ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final fitsAll = items.length * _minCardWidth +
+                  (items.length - 1) * _gap +
+                  2 * _sidePadding <=
+              constraints.maxWidth;
+          // Tablet: os cards dividem a largura toda. Celular: rolam na
+          // horizontal com largura fixa, como antes.
+          if (fitsAll) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: _sidePadding),
+              child: Row(
+                children: [
+                  for (var i = 0; i < items.length; i++) ...[
+                    if (i > 0) const SizedBox(width: _gap),
+                    Expanded(child: _CategoryKpiCard(item: items[i])),
+                  ],
+                ],
               ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.mono(
-                    fontSize: 10,
-                    color: context.themeColors.onSurfaceMuted,
-                    height: 1.2,
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  item.value,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: item.accent,
-                  ),
-                ),
-              ],
+            );
+          }
+          return ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: _sidePadding),
+            itemCount: items.length,
+            separatorBuilder: (_, __) => const SizedBox(width: _gap),
+            itemBuilder: (context, index) => SizedBox(
+              width: _minCardWidth,
+              child: _CategoryKpiCard(item: items[index]),
             ),
           );
         },
+      ),
+    );
+  }
+
+  static const _minCardWidth = 96.0;
+  static const _gap = 10.0;
+  static const _sidePadding = 16.0;
+}
+
+class _CategoryKpiCard extends StatelessWidget {
+  const _CategoryKpiCard({required this.item});
+
+  final _KpiItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: context.themeColors.surfaceCard,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: context.themeColors.onSurfaceMuted.withValues(
+            alpha: 0.12,
+          ),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            item.label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.mono(
+              fontSize: 10,
+              color: context.themeColors.onSurfaceMuted,
+              height: 1.2,
+            ),
+          ),
+          const Spacer(),
+          Text(
+            item.value,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: item.accent,
+                ),
+          ),
+        ],
       ),
     );
   }

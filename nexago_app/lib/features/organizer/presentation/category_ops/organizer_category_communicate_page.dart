@@ -148,7 +148,7 @@ class _OrganizerCategoryCommunicatePageState
           ),
         ],
       )),
-      bottomNavigationBar: SafeArea(
+      bottomNavigationBar: NexaContentWidth(child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: FilledButton(
@@ -159,7 +159,7 @@ class _OrganizerCategoryCommunicatePageState
                 : const Text('Enviar'),
           ),
         ),
-      ),
+      )),
     );
   }
 }

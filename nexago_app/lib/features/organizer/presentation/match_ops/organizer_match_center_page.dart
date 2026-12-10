@@ -192,7 +192,8 @@ class _OrganizerMatchCenterPageState
           ),
         ),
       ),
-      bottomNavigationBar: SafeArea(
+      bottomNavigationBar: NexaContentWidth(
+          child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           child: Row(
@@ -248,7 +249,7 @@ class _OrganizerMatchCenterPageState
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 }

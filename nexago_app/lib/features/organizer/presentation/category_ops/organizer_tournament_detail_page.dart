@@ -107,11 +107,11 @@ class _OrganizerTournamentDetailPageState
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: context.themeColors.onSurface,
-                letterSpacing: -0.3,
-                height: 1.1,
-              ),
+                    fontWeight: FontWeight.w800,
+                    color: context.themeColors.onSurface,
+                    letterSpacing: -0.3,
+                    height: 1.1,
+                  ),
             ),
           ],
         ),
@@ -127,12 +127,12 @@ class _OrganizerTournamentDetailPageState
               onPressed: detailAsync.valueOrNull?.tournament == null
                   ? null
                   : () => showOrganizerTournamentActionsSheet(
-                      context,
-                      tournamentId: tournamentId,
-                      tournament: detailAsync.value!.tournament!,
-                      summary: detailAsync.value!.summary,
-                      categories: detailAsync.value!.categories,
-                    ),
+                        context,
+                        tournamentId: tournamentId,
+                        tournament: detailAsync.value!.tournament!,
+                        summary: detailAsync.value!.summary,
+                        categories: detailAsync.value!.categories,
+                      ),
             ),
         ],
       ),
@@ -210,7 +210,8 @@ class _OrganizerTournamentDetailPageState
                             ),
                             label: const Text('Dia do jogo'),
                             style: FilledButton.styleFrom(
-                              backgroundColor: context.themeColors.surfaceRaised,
+                              backgroundColor:
+                                  context.themeColors.surfaceRaised,
                               foregroundColor: context.themeColors.onSurface,
                               minimumSize: const Size.fromHeight(44),
                             ),
@@ -232,35 +233,36 @@ class _OrganizerTournamentDetailPageState
                 ),
               ),
               const SliverToBoxAdapter(child: SizedBox(height: 100)),
-            ]
-                .map((sliver) => SliverNexaContentWidth(sliver: sliver))
-                .toList(),
+            ].map((sliver) => SliverNexaContentWidth(sliver: sliver)).toList(),
           );
         },
       ),
       bottomNavigationBar: detailAsync.valueOrNull?.summary == null || isScorer
           ? null
           : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: FilledButton.icon(
-                  onPressed: organizerTournamentDayScheduleEnabled(
-                    detailAsync.valueOrNull?.categories ?? const [],
-                  )
-                      ? () => context.push(
-                            organizerMatchSchedulePath(tournamentId),
-                          )
-                      : null,
-                  icon: const Icon(Icons.calendar_month_rounded, size: 18),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.brand,
-                    foregroundColor: AppColors.black,
-                    disabledBackgroundColor: context.themeColors.surfaceRaised,
-                    disabledForegroundColor:
-                        context.themeColors.onSurfaceMuted,
-                    minimumSize: const Size.fromHeight(48),
+              child: NexaContentWidth(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: FilledButton.icon(
+                    onPressed: organizerTournamentDayScheduleEnabled(
+                      detailAsync.valueOrNull?.categories ?? const [],
+                    )
+                        ? () => context.push(
+                              organizerMatchSchedulePath(tournamentId),
+                            )
+                        : null,
+                    icon: const Icon(Icons.calendar_month_rounded, size: 18),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.brand,
+                      foregroundColor: AppColors.black,
+                      disabledBackgroundColor:
+                          context.themeColors.surfaceRaised,
+                      disabledForegroundColor:
+                          context.themeColors.onSurfaceMuted,
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    label: const Text('Programação do dia'),
                   ),
-                  label: const Text('Programação do dia'),
                 ),
               ),
             ),

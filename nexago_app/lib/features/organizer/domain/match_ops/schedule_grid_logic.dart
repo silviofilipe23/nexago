@@ -23,6 +23,24 @@ abstract final class ScheduleGridLogic {
   static const double courtColumnWidth = 152;
   static const double timeColumnWidth = 44;
 
+  /// Teto da coluna de quadra quando ela estica para ocupar a tela (tablet).
+  static const double maxCourtColumnWidth = 320;
+
+  /// Largura da coluna de quadra para a largura disponível. No celular fica
+  /// em [courtColumnWidth] e a grade rola na horizontal; no tablet as quadras
+  /// dividem a largura toda (até [maxCourtColumnWidth]), sem sobrar faixa
+  /// vazia à direita.
+  static double fittedCourtColumnWidth({
+    required double availableWidth,
+    required int courtCount,
+    double horizontalPadding = 16,
+  }) {
+    if (courtCount <= 0 || !availableWidth.isFinite) return courtColumnWidth;
+    final fitted =
+        (availableWidth - horizontalPadding - timeColumnWidth) / courtCount;
+    return fitted.clamp(courtColumnWidth, maxCourtColumnWidth).toDouble();
+  }
+
   /// Paleta para diferenciar categorias na grade (ordem estável por `categoryId`).
   static const List<Color> categoryAccentPalette = [
     AppColors.brand,

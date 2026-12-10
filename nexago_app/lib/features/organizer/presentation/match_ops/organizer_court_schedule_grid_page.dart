@@ -174,7 +174,14 @@ class _OrganizerCourtScheduleGridPageState
       backgroundColor: context.themeColors.canvas,
       body: courts.isEmpty
           ? const Center(child: Text('Configure quadras no torneio.'))
-          : Column(
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                final courtColumnWidth =
+                    ScheduleGridLogic.fittedCourtColumnWidth(
+                  availableWidth: constraints.maxWidth,
+                  courtCount: courts.length,
+                );
+                return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SafeArea(
@@ -203,7 +210,7 @@ class _OrganizerCourtScheduleGridPageState
                 ScheduleGridCourtHeaders(
                   courts: courts,
                   timeColumnWidth: ScheduleGridLogic.timeColumnWidth,
-                  courtColumnWidth: ScheduleGridLogic.courtColumnWidth,
+                  courtColumnWidth: courtColumnWidth,
                   horizontalScrollController: _headerHorizontalScrollController,
                 ),
                 Expanded(
@@ -223,6 +230,7 @@ class _OrganizerCourtScheduleGridPageState
                         selectedDayKey: dayKey,
                         horizontalScrollController:
                             _gridHorizontalScrollController,
+                        courtColumnWidth: courtColumnWidth,
                         onMatchTap: (match) => showOrganizerScheduleMatchSheet(
                           context,
                           tournamentId: widget.tournamentId,
@@ -253,6 +261,8 @@ class _OrganizerCourtScheduleGridPageState
                   ),
                 ),
               ],
+            );
+              },
             ),
     );
   }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:nexago_app/core/time/nexago_event_timezone.dart';
 import 'package:nexago_app/core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -324,6 +325,7 @@ class ScheduleGridBody extends StatefulWidget {
     required this.onMatchTap,
     required this.onDropMatch,
     this.horizontalScrollController,
+    this.courtColumnWidth = ScheduleGridLogic.courtColumnWidth,
   });
 
   final List<TournamentCourt> courts;
@@ -344,6 +346,10 @@ class ScheduleGridBody extends StatefulWidget {
   )
   onDropMatch;
   final ScrollController? horizontalScrollController;
+
+  /// Largura de cada coluna de quadra (ver
+  /// [ScheduleGridLogic.fittedCourtColumnWidth]).
+  final double courtColumnWidth;
 
   @override
   State<ScheduleGridBody> createState() => _ScheduleGridBodyState();
@@ -564,6 +570,7 @@ class _ScheduleGridBodyState extends State<ScheduleGridBody> {
                       _ScheduleGridTimeColumn(slots: slots),
                       for (final court in widget.courts)
                         _ScheduleGridCourtColumn(
+                          width: widget.courtColumnWidth,
                           court: court,
                           slots: slots,
                           gridStart: gridStart,
@@ -748,7 +755,8 @@ class ScheduleGridActionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shadow = AppColors.black.withValues(alpha: 0.14);
-    return SafeArea(
+    return NexaContentWidth(
+      child: SafeArea(
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
@@ -813,6 +821,7 @@ class ScheduleGridActionBar extends StatelessWidget {
           ],
         ),
       ),
+      ),
     );
   }
 }
@@ -854,6 +863,7 @@ class _ScheduleGridTimeColumn extends StatelessWidget {
 
 class _ScheduleGridCourtColumn extends StatelessWidget {
   const _ScheduleGridCourtColumn({
+    required this.width,
     required this.court,
     required this.slots,
     required this.gridStart,
@@ -872,6 +882,7 @@ class _ScheduleGridCourtColumn extends StatelessWidget {
     required this.onDragEnded,
   });
 
+  final double width;
   final TournamentCourt court;
   final List<DateTime> slots;
   final DateTime gridStart;
@@ -899,7 +910,7 @@ class _ScheduleGridCourtColumn extends StatelessWidget {
     final gridHeight = ScheduleGridLogic.gridTotalHeight(slots);
 
     return SizedBox(
-      width: ScheduleGridLogic.courtColumnWidth,
+      width: width,
       height: gridHeight,
       child: Stack(
         children: [
@@ -942,6 +953,7 @@ class _ScheduleGridCourtColumn extends StatelessWidget {
                     );
                     final matchPhase = ScheduleGridLogic.matchPhase(match);
                     return _ScheduleGridMatchCard(
+                      columnWidth: width,
                       match: match,
                       eyebrowLabel: header.eyebrow,
                       phaseLabel: header.phaseLabel,
@@ -1076,6 +1088,7 @@ class _ScheduleGridDropSlot extends StatelessWidget {
 
 class _ScheduleGridMatchCard extends StatelessWidget {
   const _ScheduleGridMatchCard({
+    this.columnWidth = ScheduleGridLogic.courtColumnWidth,
     required this.match,
     required this.eyebrowLabel,
     required this.phaseLabel,
@@ -1092,6 +1105,7 @@ class _ScheduleGridMatchCard extends StatelessWidget {
     required this.onDragEnded,
   });
 
+  final double columnWidth;
   final TournamentMatch match;
   final String eyebrowLabel;
   final String phaseLabel;
@@ -1276,12 +1290,13 @@ class _ScheduleGridMatchCard extends StatelessWidget {
         child: Opacity(
           opacity: 0.92,
           child: SizedBox(
-            width: ScheduleGridLogic.courtColumnWidth - 8,
+            width: columnWidth - 8,
             height: ScheduleGridLogic.matchBlockHeight(
               match: match,
               defaultDurationMin: 30,
             ),
             child: _ScheduleGridMatchCard(
+              columnWidth: columnWidth,
               match: match,
               eyebrowLabel: eyebrowLabel,
               phaseLabel: phaseLabel,

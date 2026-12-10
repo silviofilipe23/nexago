@@ -373,7 +373,8 @@ void main() {
       );
 
       expect(find.text('Copa Goiás'), findsOneWidget);
-      expect(find.text('Torneio · 1 etapa · Arena ErreJota'), findsOneWidget);
+      // O tipo fica no selo: o subtítulo começa pelas etapas.
+      expect(find.text('1 etapa · Arena ErreJota'), findsOneWidget);
       expect(find.text('TORNEIO'), findsOneWidget);
       expect(find.text('Publicado'), findsOneWidget);
       expect(find.text(r'R$ 6,12 mil'), findsOneWidget);
@@ -426,7 +427,7 @@ void main() {
 
       expect(find.text('LIGA'), findsOneWidget);
       expect(find.text('Ver circuito'), findsOneWidget);
-      expect(find.text('Liga · 4 etapas · Goiânia'), findsOneWidget);
+      expect(find.text('4 etapas · Goiânia'), findsOneWidget);
       await tester.tap(find.text('Adicionar etapa'));
       expect(addStage, 1);
     });

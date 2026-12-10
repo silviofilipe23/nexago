@@ -16,18 +16,20 @@ String? organizerEventImageUrl(Map<String, dynamic> event) {
   return null;
 }
 
-/// "Torneio · 1 etapa · Arena · 16/08".
+/// "Torneio · 1 etapa · Arena · 16/08". Sem [includeType] começa pelas
+/// etapas, para quando o tipo já aparece num selo.
 String organizerEventSubtitle({
   required bool isLeague,
   required String locationName,
   required String dateLabel,
   int? stageOrder,
+  bool includeType = true,
 }) {
   final stageLabel = stageOrder != null && stageOrder > 0
       ? '$stageOrder etapa${stageOrder == 1 ? '' : 's'}'
       : '1 etapa';
   return [
-    isLeague ? 'Liga' : 'Torneio',
+    if (includeType) isLeague ? 'Liga' : 'Torneio',
     stageLabel,
     if (locationName.isNotEmpty) locationName,
     if (dateLabel.isNotEmpty) dateLabel,

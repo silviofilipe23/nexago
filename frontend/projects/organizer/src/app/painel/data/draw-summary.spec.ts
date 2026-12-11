@@ -71,6 +71,24 @@ describe('formatSummaryOf — fase de grupos', () => {
     });
   });
 
+  it('melhores campanhas: o resumo leva o total geral, e o por grupo fica só de compatibilidade', () => {
+    const s = session(16, { config: { ...session(16).config, overallQualifiers: 8 } });
+    expect(formatSummaryOf(s)).toEqual({
+      kind: 'groups',
+      teams: 16,
+      groups: 4,
+      perGroup: 4,
+      qualifiers: 2,
+      overallQualifiers: 8,
+      exact: true,
+    });
+  });
+
+  it('overallQualifiers 0 é o modo por grupo: resumo igual ao de antes', () => {
+    const s = session(16, { config: { ...session(16).config, overallQualifiers: 0 } });
+    expect(formatSummaryOf(s)).toEqual(formatSummaryOf(session(16)));
+  });
+
   it('14 duplas não fecham exatamente — grupos ficam desiguais', () => {
     const summary = formatSummaryOf(session(14));
     expect(summary.kind === 'groups' && summary.groups).toBe(4);

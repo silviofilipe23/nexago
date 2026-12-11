@@ -9,7 +9,9 @@ import {
 /** Resolve a vaga pelo próprio rótulo: campanha → "p{colocação}r{rank}", fixa → "{grupo}{colocação}". */
 function resolverOf(overrides: Record<string, string> = {}) {
   return (slot: KnockoutQualifierSlot): string | null => {
-    const key = "rank" in slot ? `p${slot.place}r${slot.rank}` : `${slot.poolId}${slot.place}`;
+    const key =
+      "overall" in slot ? `o${slot.overall}` :
+        "rank" in slot ? `p${slot.place}r${slot.rank}` : `${slot.poolId}${slot.place}`;
     return overrides[key] ?? key;
   };
 }

@@ -107,6 +107,10 @@ export interface DrawSessionConfig {
   lockedSeedCount: number;
   teamsPerGroup: number;
   qualifiersPerGroup: number;
+  /** Modo "melhores campanhas": total da classificação geral que vai ao
+   *  mata-mata, copiado da categoria quando a sessão nasce. 0/ausente = por
+   *  grupo. Com valor > 0, `qualifiersPerGroup` não é o que se mostra. */
+  overallQualifiers?: number;
   constraints: DrawConstraints;
 }
 

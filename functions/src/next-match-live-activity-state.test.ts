@@ -1,6 +1,6 @@
 import {describe, it} from "node:test";
 import assert from "node:assert/strict";
-import {rankedQualifierDescription} from "./category-bracket-builders";
+import {overallQualifierDescription, rankedQualifierDescription} from "./category-bracket-builders";
 import {
   NEXT_MATCH_DAY_OVER_DISMISS_MS,
   NEXT_MATCH_SCORE_STALE_MS,
@@ -334,6 +334,15 @@ describe("buildNextMatchState", () => {
       const slot = quartas({
         teamADescription: rankedQualifierDescription({place: 2, rank: 1}),
         teamBDescription: rankedQualifierDescription({place: 2, rank: 2}),
+      });
+      const state = buildNextMatchState({...input([groupWin]), categoryMatches: [groupWin, slot]});
+      assert.equal(state?.phase, "waiting");
+    });
+
+    it("vaga por campanha GERAL (melhores campanhas) também segura o card", () => {
+      const slot = quartas({
+        teamADescription: overallQualifierDescription({overall: 1}),
+        teamBDescription: overallQualifierDescription({overall: 16}),
       });
       const state = buildNextMatchState({...input([groupWin]), categoryMatches: [groupWin, slot]});
       assert.equal(state?.phase, "waiting");

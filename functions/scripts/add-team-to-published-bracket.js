@@ -94,11 +94,17 @@ async function teamLabel(id) {
     (ops.bracketConfig && ops.bracketConfig.qualifiersPerGroup) ??
     category.qualifiersPerGroup ??
     2;
+  // Modo "melhores campanhas": o total da chave publicada manda, e as regras
+  // "por grupo" deixam de valer (o `qualifiersPerGroup` gravado é só compatibilidade).
+  const overallQualifiers = Number((ops.bracketConfig && ops.bracketConfig.overallQualifiers) || 0);
   const bestOf = category.bestOf === "singleSet" ? 1 : category.bestOf === "bestOf5" ? 5 : 3;
 
   console.log(`Torneio:   ${tournament.name}`);
   console.log(`Categoria: ${category.categoryName} (${categoryId})`);
-  console.log(`Formato:   ${format} | classificados/grupo: ${qualifiersPerGroup} | bestOf: ${bestOf}`);
+  const qualifiersLabel = overallQualifiers > 0 ?
+    `melhores campanhas: ${overallQualifiers}` :
+    `classificados/grupo: ${qualifiersPerGroup}`;
+  console.log(`Formato:   ${format} | ${qualifiersLabel} | bestOf: ${bestOf}`);
   console.log(`bracketStatus atual: ${ops.bracketStatus || "(não publicada)"}\n`);
 
   // --- inscrições confirmadas ---
@@ -152,7 +158,7 @@ async function teamLabel(id) {
       `  nos grupos sem confirmação:  ${extra.join(", ") || "-"}`,
     );
   }
-  const small = groups.find((g) => g.teamIds.length < qualifiersPerGroup);
+  const small = overallQualifiers > 0 ? null : groups.find((g) => g.teamIds.length < qualifiersPerGroup);
   if (small) throw new Error(`Grupo ${small.id} tem menos duplas (${small.teamIds.length}) que os ${qualifiersPerGroup} classificados.`);
 
   // --- partidas existentes: nenhuma pode ter sido jogada ---
@@ -180,7 +186,7 @@ async function teamLabel(id) {
   const seeds = [...(ops.seeds || []).filter((id) => confirmed.has(id))];
   for (const id of previewIds) if (!seeds.includes(id)) seeds.push(id);
 
-  const drafts = buildGroupsKnockoutMatches(seeds, groups, qualifiersPerGroup);
+  const drafts = buildGroupsKnockoutMatches(seeds, groups, qualifiersPerGroup, overallQualifiers);
 
   console.log("--- GRUPOS FINAIS ---");
   for (const g of groups) {

@@ -15,6 +15,8 @@ import {
   buildGroupsKnockoutMatches,
   buildRoundRobinMatches,
   buildSingleEliminationMatches,
+  overallCompatQualifiersPerGroup,
+  overallQualifiersIssue,
   type MatchDraft,
 } from "./category-bracket-builders";
 import {
@@ -519,12 +521,64 @@ export function buildBracketMatchDrafts(input: {
   teamIds: string[];
   groups: Array<{id: string; teamIds: string[]}>;
   qualifiersPerGroup: number;
+  /** Modo "melhores campanhas" do grupos + mata-mata; 0/ausente = por grupo. */
+  overallQualifiers?: number;
 }): MatchDraft[] {
   const {format, teamIds, groups, qualifiersPerGroup} = input;
   if (format === "round_robin") return buildRoundRobinMatches(teamIds);
   if (format === "double_elimination") return buildDoubleEliminationMatches(teamIds);
   if (format === "single_elimination") return buildSingleEliminationMatches(teamIds);
-  return buildGroupsKnockoutMatches(teamIds, groups, qualifiersPerGroup);
+  return buildGroupsKnockoutMatches(teamIds, groups, qualifiersPerGroup, input.overallQualifiers ?? 0);
+}
+
+/**
+ * Quantas "melhores campanhas" passam ao mata-mata nesta geração; 0 = a
+ * classificação é por grupo (`qualifiersPerGroup`).
+ *
+ * Quando o cliente manda `bracketConfig`, só ele decide: a tela de Gerar chave
+ * e o app antigo mandam `{qualifiersPerGroup}` sem o campo, e isso tem de
+ * continuar significando "por grupo" mesmo que a categoria esteja salva no modo
+ * novo. Sem `bracketConfig`, vale o que a categoria guarda.
+ */
+export function resolveOverallQualifiers(
+  format: string,
+  bracketConfig: Record<string, unknown> | null | undefined,
+  categoryMeta: Record<string, unknown> | null | undefined,
+): number {
+  if (format !== "groups_knockout") return 0;
+  if (!bracketConfig) {
+    // Valor guardado na categoria: lido com a mesma tolerância dos portais
+    // (qualquer coisa que não seja um total positivo é "por grupo").
+    const stored = categoryMeta?.overallQualifiers;
+    return typeof stored === "number" && stored > 0 ? stored : 0;
+  }
+  // Valor mandado pelo cliente: um total malformado não pode virar "por grupo"
+  // em silêncio — a chave publicada sairia num formato que ninguém escolheu.
+  const sent = bracketConfig.overallQualifiers;
+  if (sent === undefined || sent === null || sent === 0) return 0;
+  if (typeof sent !== "number" || !Number.isInteger(sent) || sent < 0) {
+    throw new HttpsError("invalid-argument", "O total de melhores campanhas é inválido.", {
+      reason: "invalid_overall_qualifiers",
+    });
+  }
+  return sent;
+}
+
+/** Recusa um total de "melhores campanhas" que não fecha a chave ou não cabe
+ *  no número de duplas confirmadas. Usada na geração e na criação do sorteio. */
+export function assertOverallQualifiers(overallQualifiers: number, teamCount: number): void {
+  const issue = overallQualifiersIssue(overallQualifiers, teamCount);
+  if (!issue) return;
+  const message = issue === "overall_qualifiers_exceed_teams" ?
+    `Há ${teamCount} duplas confirmadas — não dá para classificar as ` +
+      `${overallQualifiers} melhores campanhas. Diminua o total de classificados.` :
+    "O total de melhores campanhas precisa ser 2, 4, 8, 16 ou 32 para o " +
+      "mata-mata fechar sem folgas.";
+  throw new HttpsError("failed-precondition", message, {
+    reason: issue,
+    overallQualifiers,
+    teamCount,
+  });
 }
 
 /** Payload da geração de chave, igual ao que a callable recebe. */
@@ -587,6 +641,7 @@ export async function runGenerateCategoryBracket(
     (bracketConfig?.qualifiersPerGroup as number | undefined) ??
     (categoryMeta?.qualifiersPerGroup as number | undefined) ??
     2;
+  const overallQualifiers = resolveOverallQualifiers(format, bracketConfig, categoryMeta);
   // Formato de placar escolhido na categoria. Gravar na partida é o que faz a
   // escolha do organizador chegar na mesa/telão/app — antes o campo nunca era
   // escrito na criação e TODA partida caía no fallback histórico (MD3).
@@ -751,6 +806,11 @@ export async function runGenerateCategoryBracket(
         );
       }
     }
+    // Melhores campanhas: a vaga não depende da colocação no grupo, então as
+    // regras "por grupo" abaixo não se aplicam — só o total precisa fechar.
+    if (overallQualifiers > 0) assertOverallQualifiers(overallQualifiers, teamIds.length);
+  }
+  if (format === "groups_knockout" && overallQualifiers === 0) {
     // O teste antigo de potência de 2 barrava de tabela um `qualifiersPerGroup`
     // quebrado (1.5 × 4 = 6). Sem ele a checagem precisa ser explícita.
     if (!Number.isInteger(qualifiersPerGroup) || qualifiersPerGroup < 1) {
@@ -824,6 +884,7 @@ export async function runGenerateCategoryBracket(
         teamIds,
         groups: resolvedGroups,
         qualifiersPerGroup,
+        overallQualifiers,
       });
 
   const batch = db.batch();
@@ -878,7 +939,17 @@ export async function runGenerateCategoryBracket(
                 // Config EFETIVA da geração, não o que o cliente mandou: é o que
                 // a mesa e o app leem para explicar a rodada.
                 {...koc.config, phaseCount: koc.drafts[koc.drafts.length - 1]?.phase ?? 1} :
-                {qualifiersPerGroup}),
+                {
+                  // Melhores campanhas: o número por grupo vira valor de
+                  // compatibilidade para o app antigo; quem manda é `overallQualifiers`.
+                  qualifiersPerGroup: overallQualifiers > 0 ?
+                    overallCompatQualifiersPerGroup(overallQualifiers, resolvedGroups) :
+                    qualifiersPerGroup,
+                }),
+              // `merge: true`: sem apagar, regerar "por grupo" (ou em outro
+              // formato) herdaria o total da publicação anterior e os portais
+              // leriam o modo errado.
+              overallQualifiers: overallQualifiers > 0 ? overallQualifiers : FieldValue.delete(),
             },
           // Rodada KOTC não tem grupo: o elenco vive em `kocTeamIds`, na rodada.
           groupsPreview: isKingOfCourt ? [] : resolvedGroups,

@@ -81,6 +81,8 @@ export interface OrganizerEventDefaults {
   spots: number;
   teamsPerGroup: number;
   qualifiersPerGroup: number;
+  /** Modo "melhores campanhas" (total da classificação geral); 0 = por grupo. */
+  overallQualifiers: number;
   maxRegistrationsPerAthlete: number;
 }
 
@@ -133,6 +135,7 @@ export const DEFAULT_ORGANIZER_EVENT_DEFAULTS: OrganizerEventDefaults = {
   spots: BASE_CATEGORY.spots,
   teamsPerGroup: BASE_CATEGORY.teamsPerGroup,
   qualifiersPerGroup: BASE_CATEGORY.qualifiersPerGroup,
+  overallQualifiers: BASE_CATEGORY.overallQualifiers,
   maxRegistrationsPerAthlete: BASE_CATEGORY.maxRegistrationsPerAthlete,
 };
 
@@ -241,6 +244,7 @@ function parseDefaults(raw: Record<string, unknown>): OrganizerEventDefaults {
     spots: clampOrganizerDefault('spots', int(raw['spots'], d.spots)),
     teamsPerGroup: clampOrganizerDefault('teamsPerGroup', int(raw['teamsPerGroup'], d.teamsPerGroup)),
     qualifiersPerGroup: clampOrganizerDefault('qualifiersPerGroup', int(raw['qualifiersPerGroup'], d.qualifiersPerGroup)),
+    overallQualifiers: Math.max(0, int(raw['overallQualifiers'], d.overallQualifiers)),
     maxRegistrationsPerAthlete: clampOrganizerDefault(
       'maxRegistrationsPerAthlete',
       int(raw['maxRegistrationsPerAthlete'], d.maxRegistrationsPerAthlete),
@@ -323,6 +327,7 @@ export function applyOrganizerCategoryDefaults(
     spots: defaults.spots,
     teamsPerGroup: defaults.teamsPerGroup,
     qualifiersPerGroup: defaults.qualifiersPerGroup,
+    overallQualifiers: defaults.overallQualifiers,
     maxRegistrationsPerAthlete: defaults.maxRegistrationsPerAthlete,
   };
 }

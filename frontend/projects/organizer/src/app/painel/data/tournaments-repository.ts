@@ -99,6 +99,11 @@ function startOfDay(d: Date): number {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 }
 
+/** `overallQualifiers` cru → inteiro ≥ 0. Qualquer coisa fora disso é 0, o modo por grupo. */
+function overallQualifiersOf(v: unknown): number {
+  return Math.max(0, Math.floor(numberOf(v) ?? 0));
+}
+
 /** Exportada para teste: é aqui que o que o WIZARD gravou vira a categoria que
  *  a tela de gerar chave lê. Um campo que o wizard grava e esta função não lê
  *  não dá erro em lugar nenhum — a chave só nasce com outra forma. */
@@ -119,6 +124,7 @@ export function categoryFromRaw(raw: unknown): OrganizerTournamentCategory | nul
     bracketFormat: optionalStr(o['bracketFormat']),
     teamsPerGroup: numberOf(o['teamsPerGroup']) ?? 4,
     qualifiersPerGroup: numberOf(o['qualifiersPerGroup']) ?? 2,
+    overallQualifiers: overallQualifiersOf(o['overallQualifiers']),
     kocTeamsPerCourt: numberOf(o['teamsPerCourt']) ?? 4,
     kocRoundsPerBracket: numberOf(o['roundsPerBracket']) ?? 1,
     kocQualifiersPerRound: numberOf(o['qualifiersPerRound']) ?? 2,
@@ -221,6 +227,15 @@ function bracketQualifiersPerGroupOf(categoryOps: unknown, categoryId: string): 
   return numberOf((config as Record<string, unknown>)['qualifiersPerGroup']);
 }
 
+/** Modo "melhores campanhas" gravado na geração da chave. Com `bracketConfig` presente, a chave
+ *  ausente vale 0 (chave gerada por grupo) — é o que impede uma categoria que mudou de modo
+ *  depois de publicada de desmentir a chave. Null = ainda não há `bracketConfig`. */
+function bracketOverallQualifiersOf(categoryOps: unknown, categoryId: string): number | null {
+  const config = categoryOpsEntry(categoryOps, categoryId)?.['bracketConfig'];
+  if (!config || typeof config !== 'object') return null;
+  return overallQualifiersOf((config as Record<string, unknown>)['overallQualifiers']);
+}
+
 /** `categoryOps[cat].bracketStatus` cru; null = categoria sem chave publicada. */
 function bracketStatusOf(categoryOps: unknown, categoryId: string): string | null {
   if (!categoryOps || typeof categoryOps !== 'object') return null;
@@ -255,13 +270,21 @@ export function effectiveQualifiersPerGroup(category: OrganizerTournamentCategor
   return Math.min(Math.max(1, value), 99);
 }
 
+/** Quantas duplas da classificação geral vão ao mata-mata no modo "melhores campanhas"; 0 = a
+ *  categoria classifica por grupo. Mesma ordem do servidor: `bracketConfig` da chave publicada →
+ *  categoria → 0. Com valor > 0 as telas IGNORAM `effectiveQualifiersPerGroup`: nesse modo o
+ *  servidor só grava o número por grupo como compatibilidade para o app antigo. */
+export function effectiveOverallQualifiers(category: OrganizerTournamentCategory): number {
+  return category.bracketOverallQualifiers ?? category.overallQualifiers ?? 0;
+}
+
 /** Exportada para teste: é aqui que o doc do torneio vira o modelo que as telas leem. */
 export function tournamentFromDoc(id: string, data: Record<string, unknown>, myRole: TournamentRole | null): OrganizerTournament {
   const categories = Array.isArray(data['categories'])
     ? data['categories']
         .map(categoryFromRaw)
         .filter((c): c is OrganizerTournamentCategory => c != null)
-        .map((c) => ({ ...c, bracketQualifiersPerGroup: bracketQualifiersPerGroupOf(data['categoryOps'], c.id), bracketStatus: bracketStatusOf(data['categoryOps'], c.id), ...qualifyOpsOf(data['categoryOps'], c.id) }))
+        .map((c) => ({ ...c, bracketQualifiersPerGroup: bracketQualifiersPerGroupOf(data['categoryOps'], c.id), bracketOverallQualifiers: bracketOverallQualifiersOf(data['categoryOps'], c.id), bracketStatus: bracketStatusOf(data['categoryOps'], c.id), ...qualifyOpsOf(data['categoryOps'], c.id) }))
     : [];
   const capacityFallback = categories.reduce((sum, c) => sum + (c.maxTeams ?? 0), 0);
   const statusRaw = optionalStr(data['listingStatus']) ?? optionalStr(data['status']) ?? '';

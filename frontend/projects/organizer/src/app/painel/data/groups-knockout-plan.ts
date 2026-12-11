@@ -7,8 +7,14 @@
  * nascendo no servidor (`buildGroupsKnockoutMatches`); aqui mora só a prévia.
  */
 
-/** Por que o formato escolhido não pode ser publicado. */
-export type GroupsKnockoutIssue = 'too_few_teams' | 'group_too_small' | 'too_few_qualifiers';
+/** Por que o formato escolhido não pode ser publicado. Os dois últimos são do
+ *  modo "melhores campanhas" e levam o nome da recusa do servidor. */
+export type GroupsKnockoutIssue =
+  | 'too_few_teams'
+  | 'group_too_small'
+  | 'too_few_qualifiers'
+  | 'invalid_overall_qualifiers'
+  | 'overall_qualifiers_exceed_teams';
 
 /** Uma fase do mata-mata: quantos jogos de verdade e quantas duplas folgam nela. */
 export interface KnockoutPhase {
@@ -24,7 +30,7 @@ export interface GroupsKnockoutPlan {
   /** Do maior para o menor; a diferença entre grupos nunca passa de 1. */
   groupSizes: number[];
   groupMatches: number;
-  /** `grupos × classificados`. */
+  /** `grupos × classificados`; no modo "melhores campanhas", o total escolhido. */
   qualifiers: number;
   bracketSize: number;
   byes: number;
@@ -32,9 +38,10 @@ export interface GroupsKnockoutPlan {
    * Como as vagas do mata-mata são distribuídas. `crossover` = total em
    * potência de 2, cruzamento fixo entre grupos (1º A × 2º B). `ranked` = total
    * fora disso, eliminatória semeada pela classificação entre grupos, com folga
-   * para os melhores.
+   * para os melhores. `overall` = modo "melhores campanhas": as K melhores de
+   * UMA classificação geral, 1ª × Kª, sem olhar a colocação no grupo.
    */
-  seeding: 'crossover' | 'ranked';
+  seeding: 'crossover' | 'ranked' | 'overall';
   phases: KnockoutPhase[];
   thirdPlace: boolean;
   knockoutMatches: number;
@@ -76,6 +83,38 @@ const DEFAULT_SUGGESTION_LIMIT = 6;
 
 /** Teto do stepper de classificados — o mesmo do wizard de criação. */
 const MAX_QUALIFIERS_PER_GROUP = 4;
+
+/** Rótulos da escolha "Classificação para o mata-mata" — os mesmos no wizard,
+ *  nas regras padrão e na tela de Gerar chave. */
+export const QUALIFY_MODE_PER_GROUP = 'Por grupo';
+export const QUALIFY_MODE_OVERALL = 'Melhores campanhas';
+
+/** Totais oferecidos no modo "melhores campanhas": potências de 2, então a
+ *  chave nasce cheia, sem folga. */
+export const OVERALL_QUALIFIER_OPTIONS: readonly number[] = [4, 8, 16, 32];
+
+/** Texto da vaga pela campanha geral — o MESMO que o servidor grava na chave. */
+export function overallSlotLabel(rank: number): string {
+  return rank === 1 ? 'Melhor campanha' : `${rank}ª melhor campanha`;
+}
+
+/** "16 melhores campanhas". */
+export function overallQualifiersLabel(overallQualifiers: number): string {
+  return `${overallQualifiers} melhores campanhas`;
+}
+
+/** A explicação do modo, mostrada ao lado da escolha do total. */
+export function overallQualifiersNote(overallQualifiers: number): string {
+  return `As ${overallQualifiersLabel(overallQualifiers)} entre todos os grupos avançam; os confrontos seguem a ordem da campanha (1ª × ${overallQualifiers}ª…).`;
+}
+
+/** Total de largada ao trocar para "melhores campanhas": o maior que ainda
+ *  elimina metade das duplas. Sem nenhum que caiba, o menor da lista — a tela
+ *  avisa que faltam duplas. */
+export function defaultOverallQualifiers(teams: number): number {
+  const fitting = OVERALL_QUALIFIER_OPTIONS.filter((option) => option * 2 <= teams);
+  return fitting[fitting.length - 1] ?? OVERALL_QUALIFIER_OPTIONS[0]!;
+}
 
 function isPowerOfTwo(n: number): boolean {
   return n >= 2 && (n & (n - 1)) === 0;
@@ -173,22 +212,38 @@ function knockoutPhases(bracketSize: number, byes: number): KnockoutPhase[] {
   return phases;
 }
 
-export function planGroupsKnockout(teams: number, groupCount: number, qualifiersPerGroup: number): GroupsKnockoutPlan {
+/** Recusas do modo "melhores campanhas" — as mesmas do servidor: K potência de
+ *  2 e no máximo o número de duplas. As regras por grupo não se aplicam. */
+function overallIssue(overallQualifiers: number, teams: number): GroupsKnockoutIssue | null {
+  if (!isPowerOfTwo(overallQualifiers)) return 'invalid_overall_qualifiers';
+  return overallQualifiers > teams ? 'overall_qualifiers_exceed_teams' : null;
+}
+
+function perGroupIssue(smallestGroup: number, perGroup: number, qualifiers: number): GroupsKnockoutIssue | null {
+  if (smallestGroup < perGroup) return 'group_too_small';
+  return qualifiers < MIN_QUALIFIERS ? 'too_few_qualifiers' : null;
+}
+
+/**
+ * `overallQualifiers` > 0 liga o modo "melhores campanhas": passam as K
+ * melhores de uma classificação geral e `qualifiersPerGroup` deixa de contar.
+ * 0 (ou ausente) é o modo por grupo, como sempre foi.
+ */
+export function planGroupsKnockout(teams: number, groupCount: number, qualifiersPerGroup: number, overallQualifiers = 0): GroupsKnockoutPlan {
   const groupSizes = groupSizesFor(teams, groupCount);
   const groups = groupSizes.length;
   const perGroup = Math.max(1, Math.floor(qualifiersPerGroup));
-  const qualifiers = groups * perGroup;
+  const overall = overallQualifiers > 0 ? Math.floor(overallQualifiers) : 0;
+  const qualifiers = overall > 0 ? overall : groups * perGroup;
   const smallest = groupSizes[groupSizes.length - 1] ?? 0;
   const largest = groupSizes[0] ?? 0;
 
   const issue: GroupsKnockoutIssue | null =
     teams < MIN_TEAMS_PER_GROUP || groups === 0
       ? 'too_few_teams'
-      : smallest < perGroup
-        ? 'group_too_small'
-        : qualifiers < MIN_QUALIFIERS
-          ? 'too_few_qualifiers'
-          : null;
+      : overall > 0
+        ? overallIssue(overall, teams)
+        : perGroupIssue(smallest, perGroup, qualifiers);
 
   const bracketSize = qualifiers >= MIN_QUALIFIERS ? nextPowerOfTwo(qualifiers) : 0;
   const byes = Math.max(0, bracketSize - qualifiers);
@@ -206,7 +261,7 @@ export function planGroupsKnockout(teams: number, groupCount: number, qualifiers
     qualifiers,
     bracketSize,
     byes,
-    seeding: isPowerOfTwo(qualifiers) ? 'crossover' : 'ranked',
+    seeding: overall > 0 ? 'overall' : isPowerOfTwo(qualifiers) ? 'crossover' : 'ranked',
     phases,
     thirdPlace,
     knockoutMatches,
@@ -338,6 +393,17 @@ function rankedPairings(groupCount: number, qualifiersPerGroup: number): FirstRo
   return pairs;
 }
 
+/** Modo "melhores campanhas": cabeças padrão sobre a classificação geral —
+ *  1ª × Kª, 2ª × (K−1)ª… K é potência de 2, então ninguém folga. */
+function overallPairings(overallQualifiers: number): FirstRoundPairing[] {
+  const slots = standardSeedSlots(overallQualifiers);
+  const pairs: FirstRoundPairing[] = [];
+  for (let i = 0; i < slots.length; i += 2) {
+    pairs.push({ a: overallSlotLabel(slots[i]!), b: overallSlotLabel(slots[i + 1]!) });
+  }
+  return pairs;
+}
+
 /**
  * Confrontos da 1ª rodada do mata-mata, na ordem em que entram na chave.
  *
@@ -346,8 +412,12 @@ function rankedPairings(groupCount: number, qualifiersPerGroup: number): FirstRo
  * só para a prévia. Os dois lados têm teste com o MESMO gabarito; se a regra
  * mudar lá, a prévia daqui passa a prometer um cruzamento que a chave publicada
  * não entrega.
+ *
+ * Com `overallQualifiers` > 0 (modo "melhores campanhas") os grupos não entram
+ * na conta: a chave é semeada pela classificação geral.
  */
-export function firstRoundPairings(groupCount: number, qualifiersPerGroup: number): FirstRoundPairing[] {
+export function firstRoundPairings(groupCount: number, qualifiersPerGroup: number, overallQualifiers = 0): FirstRoundPairing[] {
+  if (overallQualifiers > 0) return isPowerOfTwo(overallQualifiers) ? overallPairings(overallQualifiers) : [];
   const qualifiers = groupCount * qualifiersPerGroup;
   if (groupCount < 1 || qualifiersPerGroup < 1 || qualifiers < MIN_QUALIFIERS) return [];
   return isPowerOfTwo(qualifiers)

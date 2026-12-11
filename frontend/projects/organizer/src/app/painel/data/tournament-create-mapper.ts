@@ -101,6 +101,9 @@ export function categoryToMap(category: TournamentCategoryDraft, draft: Tourname
     bracketFormat: BRACKET_FORMAT_FIRESTORE[category.bracketSystem],
     teamsPerGroup: category.teamsPerGroup,
     qualifiersPerGroup: category.qualifiersPerGroup,
+    // Modo "melhores campanhas": 0 = por grupo. Gravado sempre, para voltar a
+    // "por grupo" de fato zerar o que estava no doc.
+    overallQualifiers: category.overallQualifiers,
     // Config do King of the Court — mesmos nomes que `resolveKocConfig` lê no
     // backend. Gravada sempre, para o roundtrip de edição não perder a escolha.
     teamsPerCourt: category.kocTeamsPerCourt,
@@ -420,6 +423,7 @@ export function categoryFromMap(map: Record<string, unknown>): TournamentCategor
     bracketSystem: (bracketRaw ? bracketSystemFromRaw(bracketRaw) : null) ?? 'groupsThenKnockout',
     teamsPerGroup: num(map['teamsPerGroup']) ?? 4,
     qualifiersPerGroup: num(map['qualifiersPerGroup']) ?? 2,
+    overallQualifiers: Math.max(0, Math.floor(num(map['overallQualifiers']) ?? 0)),
     kocTeamsPerCourt: num(map['teamsPerCourt']) ?? KOC_DEFAULT_TEAMS_PER_COURT,
     kocRoundsPerBracket: num(map['roundsPerBracket']) ?? 1,
     kocQualifiersPerRound: num(map['qualifiersPerRound']) ?? KOC_DEFAULT_QUALIFIERS_PER_ROUND,

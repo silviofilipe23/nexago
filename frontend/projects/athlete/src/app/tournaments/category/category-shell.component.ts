@@ -63,7 +63,8 @@ export class CategoryShellComponent {
 
   protected readonly hasOtherCategories = computed(() => (this.store.tournament()?.categories.length ?? 0) > 1);
 
-  /** "4 grupos · 11 duplas · top 2 avançam" — a linha de contexto do modelo da Copa VH. */
+  /** "4 grupos · 11 duplas · top 2 avançam" — a linha de contexto do modelo da Copa VH. No modo
+   *  "melhores campanhas" o fecho vira "16 melhores campanhas avançam". */
   protected readonly metaLine = computed(() => {
     const category = this.category();
     if (!category) return '';
@@ -73,7 +74,8 @@ export class CategoryShellComponent {
     else parts.push(bracketFormatLabelOf(category.bracketFormat));
     const duos = this.duoCount();
     if (duos > 0) parts.push(duos === 1 ? '1 dupla' : `${duos} duplas`);
-    if (groups > 0) parts.push(`top ${category.qualifiersPerGroup} avançam`);
+    const overall = category.overallQualifiers ?? 0;
+    if (groups > 0) parts.push(overall > 0 ? `${overall} melhores campanhas avançam` : `top ${category.qualifiersPerGroup} avançam`);
     return parts.join(' · ');
   });
 

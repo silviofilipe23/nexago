@@ -97,7 +97,13 @@ export class FocusGroupComponent {
   private readonly categoryMatches = computed(() => this.store.matchesOfCategory(this.store.focusCategoryId() ?? ''));
 
   protected readonly standings = computed(() =>
-    standingsViewOf(this.ctx(), this.store.focusPoolId() ?? '', this.store.focusCategory()?.qualifiersPerGroup ?? 2, this.store.myTeamIdInFocus()),
+    standingsViewOf(
+      this.ctx(),
+      this.store.focusPoolId() ?? '',
+      this.store.focusCategory()?.qualifiersPerGroup ?? 2,
+      this.store.myTeamIdInFocus(),
+      this.store.focusCategory()?.overallQualifiers ?? 0,
+    ),
   );
 
   protected readonly qualificationNote = computed(() =>
@@ -115,9 +121,16 @@ export class FocusGroupComponent {
   protected readonly scenarios = computed(() => {
     const poolId = this.store.focusPoolId();
     const myMatch = this.store.nextMatch();
-    const qualifiers = this.store.focusCategory()?.qualifiersPerGroup ?? 2;
+    const category = this.store.focusCategory();
     if (!poolId || !myMatch || myMatch.poolId !== poolId) return [];
-    return roundScenariosOf(this.categoryMatches(), poolId, this.store.myTeamIdInFocus(), myMatch.id, qualifiers);
+    return roundScenariosOf(
+      this.categoryMatches(),
+      poolId,
+      this.store.myTeamIdInFocus(),
+      myMatch.id,
+      category?.qualifiersPerGroup ?? 2,
+      category?.overallQualifiers ?? 0,
+    );
   });
 
   protected readonly crossing = computed(() => crossingRowsOf(this.store.matches(), this.store.focusCategoryId()));

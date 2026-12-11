@@ -81,6 +81,14 @@ import {
   onlinePaymentMethodsForLabel,
   paymentSummaryLabel,
 } from '../../data/tournament-create.model';
+import {
+  OVERALL_QUALIFIER_OPTIONS,
+  QUALIFY_MODE_OVERALL,
+  QUALIFY_MODE_PER_GROUP,
+  defaultOverallQualifiers,
+  overallQualifiersLabel,
+  overallQualifiersNote,
+} from '../../data/groups-knockout-plan';
 import { dateToInput, datetimeToInput, inputToDate, inputToDatetime } from './datetime-input';
 import { OgQualifyCardComponent } from './qualify-card.component';
 import { OgCardComponent } from '../../ui/card.component';
@@ -338,9 +346,24 @@ function sameDay(a: Date, b: Date): boolean {
               }
               @if (cat().bracketSystem === 'groupsThenKnockout') {
                 <div class="og-field-grid" style="margin-top:14px">
+                  <og-form-field class="span-2" label="Classificação para o mata-mata">
+                    <og-select-chips [options]="qualifyModes" [active]="cat().overallQualifiers > 0 ? qualifyModeOverall : qualifyModePerGroup" (changed)="setCatQualifyMode($event)" />
+                  </og-form-field>
                   <og-stepper-static [label]="catGroupUnitLabel() + ' por grupo'" [value]="'' + cat().teamsPerGroup" (bump)="bumpCat('teamsPerGroup', $event, 2, 8)" />
-                  <og-stepper-static label="Classificam" [value]="'' + cat().qualifiersPerGroup" (bump)="bumpCat('qualifiersPerGroup', $event, 1, 4)" />
+                  @if (cat().overallQualifiers > 0) {
+                    <og-form-field label="Classificam no total">
+                      <og-select-chips [options]="overallOptions" [active]="'' + cat().overallQualifiers" (changed)="setCatOverallQualifiers($event)" />
+                    </og-form-field>
+                  } @else {
+                    <og-stepper-static label="Classificam" [value]="'' + cat().qualifiersPerGroup" (bump)="bumpCat('qualifiersPerGroup', $event, 1, 4)" />
+                  }
                 </div>
+                @if (cat().overallQualifiers > 0) {
+                  <p class="og-wizard-hint">{{ overallNote(cat().overallQualifiers) }}</p>
+                  @if (cat().overallQualifiers > cat().spots) {
+                    <p class="og-wizard-hint">A categoria tem {{ cat().spots }} vagas, menos que as {{ overallLabel(cat().overallQualifiers) }}: aumente as vagas ou escolha um total menor.</p>
+                  }
+                }
               }
               @if (cat().bracketSystem === 'kingOfCourt') {
                 <div class="og-field-grid" style="margin-top:14px">
@@ -903,6 +926,14 @@ export class CriarTorneioComponent {
   protected readonly ageBandLabel = AGE_BAND_LABEL;
   protected readonly skillLabel = SKILL_LEVEL_LABEL;
   protected readonly bestOfLabel = BEST_OF_LABEL;
+  /** "Classificação para o mata-mata" do grupos + mata-mata: por grupo ou as K
+   *  melhores campanhas da classificação geral (`overallQualifiers`). */
+  protected readonly qualifyModePerGroup = QUALIFY_MODE_PER_GROUP;
+  protected readonly qualifyModeOverall = QUALIFY_MODE_OVERALL;
+  protected readonly qualifyModes = [QUALIFY_MODE_PER_GROUP, QUALIFY_MODE_OVERALL];
+  protected readonly overallOptions = OVERALL_QUALIFIER_OPTIONS.map(String);
+  protected readonly overallNote = overallQualifiersNote;
+  protected readonly overallLabel = overallQualifiersLabel;
   protected readonly bracketLabel = BRACKET_SYSTEM_LABEL;
   protected readonly bracketShortLabel = BRACKET_SYSTEM_SHORT_LABEL;
   protected readonly bracketDesc = BRACKET_SYSTEM_DESCRIPTION;
@@ -1284,6 +1315,19 @@ export class CriarTorneioComponent {
   protected setCatBestOf(label: string): void {
     const bestOf = (Object.keys(BEST_OF_LABEL) as TournamentBestOf[]).find((b) => BEST_OF_LABEL[b] === label);
     if (bestOf) this.patchCat({ bestOf });
+  }
+
+  /** Ao ligar "Melhores campanhas" o total parte da metade das vagas; ligar de
+   *  novo não desfaz o total já escolhido. */
+  protected setCatQualifyMode(label: string): void {
+    const overall = label === QUALIFY_MODE_OVERALL;
+    if (overall === (this.cat().overallQualifiers > 0)) return;
+    this.patchCat({ overallQualifiers: overall ? defaultOverallQualifiers(this.cat().spots) : 0 });
+  }
+
+  protected setCatOverallQualifiers(label: string): void {
+    const total = Number(label);
+    if (OVERALL_QUALIFIER_OPTIONS.includes(total)) this.patchCat({ overallQualifiers: total });
   }
 
   protected bumpCatSpots(delta: number): void {

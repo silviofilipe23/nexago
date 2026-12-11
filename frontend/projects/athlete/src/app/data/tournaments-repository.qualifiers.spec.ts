@@ -46,3 +46,49 @@ describe('torneio do atleta · classificados por grupo efetivos', () => {
     expect(qualifiersOf(data)).toBe(2);
   });
 });
+
+/** Modo "melhores campanhas": `categoryOps[cat].bracketConfig.overallQualifiers` quando há
+ *  `bracketConfig` (chave ausente ali = por grupo) → `categories[].overallQualifiers` → 0. */
+describe('torneio do atleta · melhores campanhas efetivas', () => {
+  function overallOf(data: Record<string, unknown>): number | undefined {
+    return tournamentSummaryFromDoc('t1', { name: 'Copa Teste', ...data }).categories[0]!.overallQualifiers;
+  }
+
+  const category = (overallQualifiers?: number) => ({
+    id: 'cat-1',
+    categoryName: 'Dupla Masculina',
+    ...(overallQualifiers !== undefined ? { overallQualifiers } : {}),
+  });
+
+  it('sem nada configurado: 0, classificação por grupo', () => {
+    expect(overallOf({ categories: [category()] })).toBe(0);
+  });
+
+  it('sem chave gerada: vale o da categoria', () => {
+    expect(overallOf({ categories: [category(16)] })).toBe(16);
+  });
+
+  it('chave gerada: o bracketConfig vence o da categoria', () => {
+    const data = {
+      categories: [category(16)],
+      categoryOps: { 'cat-1': { bracketConfig: { overallQualifiers: 8, qualifiersPerGroup: 2 } } },
+    };
+    expect(overallOf(data)).toBe(8);
+  });
+
+  it('chave gerada sem overallQualifiers: por grupo, mesmo com a categoria em melhores campanhas', () => {
+    const data = {
+      categories: [category(16)],
+      categoryOps: { 'cat-1': { bracketConfig: { qualifiersPerGroup: 2 } } },
+    };
+    expect(overallOf(data)).toBe(0);
+  });
+
+  it('bracketConfig de outra categoria não vaza', () => {
+    const data = {
+      categories: [category()],
+      categoryOps: { 'cat-2': { bracketConfig: { overallQualifiers: 8 } } },
+    };
+    expect(overallOf(data)).toBe(0);
+  });
+});

@@ -195,6 +195,55 @@ describe('standingsViewOf', () => {
   });
 });
 
+/** Modo "melhores campanhas": o destaque e a nota nunca saem da colocação no grupo — só de quem
+ *  o servidor já escalou no mata-mata (ver `qualificationOf`). */
+describe('melhores campanhas — standingsViewOf / qualificationNoteOf', () => {
+  const standings: GroupStanding[] = [
+    { teamId: 'teamRival', wins: 2, losses: 0, setsWon: 4, setsLost: 0, gamesWon: 0, gamesLost: 0, points: 6 },
+    { teamId: 'teamMine', wins: 0, losses: 2, setsWon: 0, setsLost: 4, gamesWon: 0, gamesLost: 0, points: 0 },
+  ];
+  const groupDone = match({ id: 'g1', poolId: 'pool-a', status: 'completed', teamAId: 'teamMine', teamBId: 'teamRival', winnerId: 'teamRival' });
+  const groupPending = match({ id: 'g2', poolId: 'pool-a', status: 'Scheduled', teamAId: 'teamMine', teamBId: 'teamRival' });
+  const bracket = (id: string, teamAId: string, teamBId: string) =>
+    match({ id, poolId: '', isGroupMatch: false, matchType: 'knockout', round: 2, teamAId, teamBId });
+  const category = { qualifiersPerGroup: 1, overallQualifiers: 4 };
+  const noteOf = (matches: TournamentMatch[]) =>
+    qualificationNoteOf(ctxOf({ matches, standingsOf: () => standings }), 'pool-a', category, 'teamMine');
+
+  it('melhores campanhas: grupo em andamento não destaca ninguém pela posição', () => {
+    const rows = standingsViewOf(ctxOf({ matches: [groupPending], standingsOf: () => standings }), 'pool-a', 1, 'teamMine', 4);
+    expect(rows.map((r) => r.qualifies)).toEqual([false, false]);
+  });
+
+  it('melhores campanhas: destaca quem já está no mata-mata, seja qual for a posição no grupo', () => {
+    const matches = [groupDone, bracket('semi-1', 'teamMine', 'x'), bracket('semi-2', 'y', 'z')];
+    const rows = standingsViewOf(ctxOf({ matches, standingsOf: () => standings }), 'pool-a', 1, 'teamMine', 4);
+    expect(rows.map((r) => r.qualifies)).toEqual([false, true]);
+  });
+
+  it('melhores campanhas: grupo em andamento fala das K melhores campanhas, não dos N primeiros', () => {
+    expect(noteOf([groupPending])).toEqual({
+      tone: 'neutral',
+      text: 'Você está em 2º. Falta 1 partida no grupo — avançam as 4 melhores campanhas entre todos os grupos.',
+    });
+  });
+
+  it('melhores campanhas: 2º do grupo já no mata-mata avançou, em tom de vitória', () => {
+    const note = noteOf([groupDone, bracket('semi-1', 'teamMine', 'x'), bracket('semi-2', 'y', 'z')]);
+    expect(note).toEqual({ tone: 'win', text: 'Grupo encerrado em 2º. Você avançou para o mata-mata.' });
+  });
+
+  it('melhores campanhas: mata-mata cheio sem a dupla diz quantas campanhas passaram', () => {
+    const note = noteOf([groupDone, bracket('semi-1', 'teamRival', 'x'), bracket('semi-2', 'y', 'z')]);
+    expect(note).toEqual({ tone: 'neutral', text: 'Grupo encerrado em 2º. Passavam as 4 melhores campanhas entre todos os grupos.' });
+  });
+
+  it('melhores campanhas: grupo encerrado com mata-mata ainda vazio não afirma nem nega a vaga', () => {
+    const note = noteOf([groupDone, bracket('semi-1', '', ''), bracket('semi-2', '', '')]);
+    expect(note).toEqual({ tone: 'neutral', text: 'Grupo encerrado em 2º. A vaga sai da classificação geral entre os grupos.' });
+  });
+});
+
 describe('qualificationNoteOf', () => {
   it('sem grupo ou categoria em foco devolve null', () => {
     expect(qualificationNoteOf(ctxOf({ matches: [] }), '', null, null)).toBeNull();

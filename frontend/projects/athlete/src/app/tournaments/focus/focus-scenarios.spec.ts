@@ -52,6 +52,20 @@ describe('roundScenariosOf', () => {
     expect(win?.qualifies).toBe(true);
   });
 
+  it('melhores campanhas: afirma a posição no grupo, nunca que avança', () => {
+    const scenarios = roundScenariosOf(groupWithOnlyMyMatchPending(), 'p1', 'mine', 'mine-vs-rival', 2, 8);
+    const win = scenarios.find((s) => s.outcome === 'win');
+    expect(win?.rank).toBe(1);
+    expect(win?.qualifies).toBeNull();
+    expect(win?.text).toBe('Vencendo, você termina em 1º do grupo. A vaga depende da classificação geral.');
+    expect(scenarios.every((s) => s.qualifies === null && !s.text.includes('avança'))).toBe(true);
+  });
+
+  it('por grupo: o cenário classificado segue dizendo "e avança"', () => {
+    const win = roundScenariosOf(groupWithOnlyMyMatchPending(), 'p1', 'mine', 'mine-vs-rival', 2).find((s) => s.outcome === 'win');
+    expect(win?.text).toBe('Vencendo, você termina em 1º do grupo e avança.');
+  });
+
   it('não afirma nada quando há outra partida pendente no grupo', () => {
     const matches = [
       ...groupWithOnlyMyMatchPending(),

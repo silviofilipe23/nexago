@@ -180,3 +180,36 @@ describe("tryFillKnockoutFromGroupStandings · vagas fixas (formato antigo, 2 gr
     assert.ok(knockout(store).every((data) => data.qualifierDrift === undefined));
   });
 });
+
+describe("tryFillKnockoutFromGroupStandings · melhores campanhas (3 grupos, 4 melhores)", () => {
+  const bracket = (): Doc[] =>
+    buildGroupsKnockoutMatches(GROUPS.flatMap((g) => g.teamIds), GROUPS, 2, 4)
+      .map((draft) => ({tournamentId: "t1", categoryId: "c1", status: "Scheduled", ...draft}));
+
+  it("preenche 1×4 e 2×3 pela classificação geral — o 2º do C passa, os 2ºs do A e do B não", async () => {
+    const {db, store} = fakeDb(bracket());
+    playGroup(store, "A", 10);
+    playGroup(store, "B", 15);
+    assert.deepEqual(await fill(db), {filled: false, slotsFilled: 0});
+
+    playGroup(store, "C", 18);
+    const result = await fill(db);
+    assert.deepEqual(result, {filled: true, slotsFilled: 4});
+    // Geral: A1 (+22), B1 (+12), C1 (+6), C2 (+3), B2 (0), A2 (−5)…
+    assert.deepEqual(lineup(store), ["A1×C2", "B1×C1"]);
+  });
+
+  it("correção de placar antes de o mata-mata começar refaz a ordem geral", async () => {
+    const {db, store} = fakeDb(bracket());
+    playGroup(store, "A", 10);
+    playGroup(store, "B", 15);
+    playGroup(store, "C", 18);
+    await fill(db);
+
+    // O líder do B passa a vencer por 21×0: vira a melhor campanha, e o B2 cai.
+    playGroup(store, "B", 0);
+    await fill(db);
+    assert.deepEqual(lineup(store), ["B1×C2", "A1×C1"]);
+    assert.ok(knockout(store).every((data) => data.qualifierDrift === undefined));
+  });
+});

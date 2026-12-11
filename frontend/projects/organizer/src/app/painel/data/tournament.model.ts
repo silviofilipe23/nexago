@@ -40,6 +40,13 @@ export interface OrganizerTournamentCategory {
   /** Classificados por grupo gravados ao gerar a chave/sorteio
    *  (`categoryOps[cat].bracketConfig.qualifiersPerGroup`); ausente = chave sem esse valor. */
   bracketQualifiersPerGroup?: number | null;
+  /** Modo "melhores campanhas" DECLARADO na categoria: quantas duplas da classificação geral
+   *  (todos os grupos juntos) vão ao mata-mata. 0 ou ausente = por grupo. Para exibir, usar
+   *  `effectiveOverallQualifiers`. */
+  overallQualifiers?: number;
+  /** `categoryOps[cat].bracketConfig.overallQualifiers` da chave publicada: 0 quando ela foi
+   *  gerada por grupo, null/ausente quando ainda não há `bracketConfig`. */
+  bracketOverallQualifiers?: number | null;
   /** `categoryOps[cat].bracketStatus` (published/completed/…); ausente = sem chave. Só o qualify
    *  precisa dele: o sorteio da principal espera esse status chegar a `completed`. */
   bracketStatus?: string | null;

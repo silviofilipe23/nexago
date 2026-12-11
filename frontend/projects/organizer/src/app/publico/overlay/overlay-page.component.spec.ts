@@ -1231,4 +1231,24 @@ describe('OverlayPageComponent — tabela do grupo', () => {
     expect(host.querySelectorAll('.lin--lider').length).toBe(1);
     expect(host.querySelectorAll('.lin--classifica').length).toBe(0);
   });
+
+  it('melhores campanhas: ignora o número por grupo de compatibilidade — sem corte, zona nem "Eliminada"', async () => {
+    const { fixture, fake } = await mount({ tournamentId: 't1' });
+    fake.tournament.set({
+      ...TOURNAMENT,
+      categories: [{ id: 'cat1', name: 'Feminina B', qualifiersPerGroup: 2, bracketQualifiersPerGroup: 2, bracketOverallQualifiers: 16 }],
+    } as unknown as OrganizerTournament);
+    fake.tournamentMatches.set(grupoEncerrado());
+    fake.control.set(controle({ grupo: { on: true, categoryId: 'cat1', mode: 'um', group: 'A' } }));
+    await fixture.whenStable();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.selo--vagas')?.textContent?.trim()).toBe('16 melhores campanhas · Oitavas');
+    expect(host.querySelectorAll('.lin--lider').length).toBe(1);
+    expect(host.querySelectorAll('.lin--classifica').length).toBe(0);
+    expect(host.querySelectorAll('.lin--fora').length).toBe(0);
+    expect(host.querySelector('.corte')).toBeNull();
+    expect(host.querySelector('og-overlay-grupo')?.textContent).not.toContain('Eliminada');
+    expect(host.querySelector('og-overlay-grupo')?.textContent).not.toContain('Classificada');
+  });
 });

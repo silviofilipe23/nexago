@@ -1,6 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { NxSkeletonComponent } from '../../shared/loading/nx-skeleton.component';
 import { NxSpinnerComponent } from '../../shared/loading/nx-spinner.component';
+import {
+  OVERALL_QUALIFIER_OPTIONS,
+  QUALIFY_MODE_OVERALL,
+  QUALIFY_MODE_PER_GROUP,
+  defaultOverallQualifiers,
+  overallQualifiersNote,
+} from '../data/groups-knockout-plan';
 import { OrganizerSettingsError, saveOrganizerDefaults } from '../data/organizer-settings-repository';
 import {
   DEFAULT_ORGANIZER_EVENT_DEFAULTS,
@@ -113,11 +120,23 @@ const BEST_OFS: readonly TournamentBestOf[] = ['singleSet', 'bestOf3', 'bestOf5'
             </select>
           </og-form-field>
           @if (draft().bracketSystem === 'groupsThenKnockout') {
+            <og-form-field class="span-2" label="Classificação para o mata-mata">
+              <og-select-chips [options]="qualifyModes" [active]="draft().overallQualifiers > 0 ? qualifyModeOverall : qualifyModePerGroup" (changed)="setQualifyMode($event)" />
+            </og-form-field>
             <og-stepper-static label="Duplas por grupo" [value]="'' + draft().teamsPerGroup" (bump)="bump('teamsPerGroup', $event)" />
-            <og-stepper-static label="Classificam" [value]="'' + draft().qualifiersPerGroup" (bump)="bump('qualifiersPerGroup', $event)" />
+            @if (draft().overallQualifiers > 0) {
+              <og-form-field label="Classificam no total">
+                <og-select-chips [options]="overallOptions" [active]="'' + draft().overallQualifiers" (changed)="setOverallQualifiers($event)" />
+              </og-form-field>
+            } @else {
+              <og-stepper-static label="Classificam" [value]="'' + draft().qualifiersPerGroup" (bump)="bump('qualifiersPerGroup', $event)" />
+            }
           }
           <og-stepper-static label="Limite de inscrições por atleta" [value]="'' + draft().maxRegistrationsPerAthlete" suffix="categorias" (bump)="bump('maxRegistrationsPerAthlete', $event)" />
         </div>
+        @if (draft().bracketSystem === 'groupsThenKnockout' && draft().overallQualifiers > 0) {
+          <p class="og-cfg-hint" style="margin-top:12px">{{ overallNote(draft().overallQualifiers) }}</p>
+        }
         <og-toggle-row title="Final em MD5" desc="A decisão do título é melhor de 5 sets." [on]="draft().finalBestOf5" (toggled)="patch({ finalBestOf5: $event })" />
 
         <div class="og-cfg-section">Inscrições</div>
@@ -214,6 +233,13 @@ export class OgConfigRegrasCardComponent {
   protected readonly sportLabel = SPORT_LABEL;
   protected readonly bracketLabel = BRACKET_SYSTEM_LABEL;
   protected readonly bestOfLabel = BEST_OF_LABEL;
+  /** "Classificação para o mata-mata" do grupos + mata-mata: por grupo ou as K melhores
+   *  campanhas da classificação geral (`overallQualifiers`). Mesmos rótulos e totais do wizard. */
+  protected readonly qualifyModePerGroup = QUALIFY_MODE_PER_GROUP;
+  protected readonly qualifyModeOverall = QUALIFY_MODE_OVERALL;
+  protected readonly qualifyModes = [QUALIFY_MODE_PER_GROUP, QUALIFY_MODE_OVERALL];
+  protected readonly overallOptions = OVERALL_QUALIFIER_OPTIONS.map(String);
+  protected readonly overallNote = overallQualifiersNote;
 
   protected readonly editing = signal(false);
   protected readonly saving = signal(false);
@@ -258,6 +284,19 @@ export class OgConfigRegrasCardComponent {
     const step = ORGANIZER_DEFAULTS_RANGE[field].step;
     const next = clampOrganizerDefault(field, this.draft()[field] + delta * step);
     this.draft.update((d) => ({ ...d, [field]: next }));
+  }
+
+  /** Ao ligar "Melhores campanhas" o total parte da metade das vagas padrão; ligar de novo não
+   *  desfaz o total já escolhido. */
+  protected setQualifyMode(label: string): void {
+    const overall = label === QUALIFY_MODE_OVERALL;
+    if (overall === (this.draft().overallQualifiers > 0)) return;
+    this.patch({ overallQualifiers: overall ? defaultOverallQualifiers(this.draft().spots) : 0 });
+  }
+
+  protected setOverallQualifiers(label: string): void {
+    const total = Number(label);
+    if (OVERALL_QUALIFIER_OPTIONS.includes(total)) this.patch({ overallQualifiers: total });
   }
 
   /** Mesma conversão do wizard (`toCents`): o input mostra reais, o doc guarda centavos. */

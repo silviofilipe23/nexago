@@ -480,9 +480,11 @@ function summaryOf(items: NextMatchDayItem[]): string | null {
 const WINNER_OF = /vencedor\s+(?:do\s+)?jogo\s*#?\s*(\d+)/i;
 const LOSER_OF = /perdedor\s+(?:do\s+)?jogo\s*#?\s*(\d+)/i;
 const PLACE_IN_GROUP = /º\s*(?:lugar\s+)?(?:do\s+)?grupo\s+(\S+)/i;
-/** Vaga por classificação ENTRE grupos ("1º · 2ª melhor campanha") — o texto de
- *  `rankedQualifierDescription`, em `category-bracket-builders.ts`. */
-const PLACE_BY_CAMPAIGN = /º\s*·\s*(?:\d+ª\s+)?melhor\s+campanha/i;
+/** Vaga por classificação ENTRE grupos ("1º · 2ª melhor campanha") ou pela
+ *  classificação GERAL ("5ª melhor campanha") — os textos de
+ *  `rankedQualifierDescription` e `overallQualifierDescription`, em
+ *  `category-bracket-builders.ts`. */
+const PLACE_BY_CAMPAIGN = /melhor\s+campanha/i;
 
 function groupKey(poolId: string): string {
   return poolId.trim().toLowerCase().replace(/^grupo\s+/, "");

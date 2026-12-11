@@ -103,6 +103,47 @@ abstract final class ScheduleGridQueueLogic {
     ].where((part) => part.isNotEmpty).join(' · ');
   }
 
+  /// Dá pra escolher só a quadra (sem horário)? Mesmas regras da callable
+  /// `assignMatchCourt`: nem encerrada nem cancelada, ainda sem horário — e,
+  /// em andamento, só quando ainda não tem quadra (dizer onde ela está).
+  static bool canAssignCourtOnly(TournamentMatch match) {
+    if (TournamentMatchStatus.isCompleted(match.status) || match.isCanceled) {
+      return false;
+    }
+    if (match.scheduleTime != null) return false;
+    final live =
+        TournamentMatchStatus.isInProgress(match.status) || match.isOnCourt;
+    return !(live && match.courtId.trim().isNotEmpty);
+  }
+
+  /// Dá pra remover o horário? Só de partida marcada que ainda não começou —
+  /// a callable `unscheduleMatch` recusa encerrada e em andamento.
+  static bool canUnschedule(TournamentMatch match) {
+    if (match.scheduleTime == null) return false;
+    if (TournamentMatchStatus.isCompleted(match.status) || match.isCanceled) {
+      return false;
+    }
+    return !TournamentMatchStatus.isInProgress(match.status) &&
+        !match.isOnCourt;
+  }
+
+  /// Aviso depois de remover o horário (o do portal).
+  static const unscheduleFeedback =
+      'Horário removido — partida de volta à fila.';
+
+  /// Texto abaixo das quadras na partida selecionada.
+  static String courtOnlyHint({required bool hasCourt}) => hasCourt
+      ? 'As atletas já veem a quadra. O horário pode vir depois.'
+      : 'Dá pra definir a quadra agora e o horário depois.';
+
+  /// Aviso depois de gravar: a quadra escolhida ou a quadra removida.
+  static String courtOnlyFeedback(String? courtName) {
+    final name = courtName?.trim() ?? '';
+    return name.isNotEmpty
+        ? '$name definida — as atletas já veem a quadra. Falta o horário.'
+        : 'Quadra removida da partida.';
+  }
+
   /// Dica no pé da fila: como agendar e a duração que o bloco vai ter.
   static String hint({
     required TournamentMatch? selected,

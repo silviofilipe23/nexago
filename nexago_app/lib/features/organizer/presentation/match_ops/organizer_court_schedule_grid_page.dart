@@ -44,6 +44,9 @@ class _OrganizerCourtScheduleGridPageState
   /// Uma partida da fila está sendo arrastada até a grade.
   bool _queueDragging = false;
 
+  /// Gravando só a quadra ou removendo o horário da partida selecionada.
+  bool _selectionBusy = false;
+
   /// Onde está o dedo no arraste da fila — a grade rola perto da borda.
   final ValueNotifier<Offset?> _queueDragPosition = ValueNotifier(null);
 
@@ -166,6 +169,60 @@ class _OrganizerCourtScheduleGridPageState
     }
   }
 
+  /// Só a quadra, sem horário (`assignMatchCourt`). A seleção fica: o passo
+  /// seguinte natural é tocar no horário, como no portal.
+  Future<void> _assignCourt(
+    TournamentMatch match,
+    String? courtId,
+    List<TournamentCourt> courts,
+  ) async {
+    if (_selectionBusy) return;
+    setState(() => _selectionBusy = true);
+    try {
+      await ref
+          .read(organizerMatchScheduleServiceProvider)
+          .assignMatchCourt(matchId: match.id, courtId: courtId);
+      if (!mounted) return;
+      String? courtName;
+      for (final court in courts) {
+        if (court.id == courtId) courtName = court.name;
+      }
+      showAppSnackBar(
+        context,
+        ScheduleGridQueueLogic.courtOnlyFeedback(courtName),
+      );
+    } catch (e) {
+      if (mounted) {
+        showAppSnackBar(context, friendlyScheduleError(e), isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _selectionBusy = false);
+    }
+  }
+
+  /// Tira quadra e horário (`unscheduleMatch`) e a partida volta à fila sem
+  /// horário. A seleção sai, como no portal.
+  Future<void> _unschedule(TournamentMatch match) async {
+    if (_selectionBusy) return;
+    setState(() => _selectionBusy = true);
+    try {
+      await ref
+          .read(organizerMatchScheduleServiceProvider)
+          .unscheduleMatch(matchId: match.id);
+      if (!mounted) return;
+      setState(() {
+        if (_selectedQueueMatchId == match.id) _selectedQueueMatchId = null;
+      });
+      showAppSnackBar(context, ScheduleGridQueueLogic.unscheduleFeedback);
+    } catch (e) {
+      if (mounted) {
+        showAppSnackBar(context, friendlyScheduleError(e), isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => _selectionBusy = false);
+    }
+  }
+
   void _toggleQueueSelection(TournamentMatch match) {
     setState(() {
       _selectedQueueMatchId =
@@ -269,6 +326,7 @@ class _OrganizerCourtScheduleGridPageState
     for (final match in queue) {
       if (match.id == _selectedQueueMatchId) selectedQueueMatch = match;
     }
+    final selectedForActions = selectedQueueMatch;
     final queuePanel = tablet && courts.isNotEmpty
         ? ScheduleGridQueuePanel(
             matches: queue,
@@ -286,6 +344,14 @@ class _OrganizerCourtScheduleGridPageState
             onOnlyReadyChanged: (value) => setState(() => _onlyReady = value),
             onDragStarted: (_) => setState(() => _queueDragging = true),
             onDragUpdate: (position) => _queueDragPosition.value = position,
+            busy: _selectionBusy,
+            onUnschedule: selectedForActions == null
+                ? null
+                : () => _unschedule(selectedForActions),
+            onCourtChange: selectedForActions == null
+                ? null
+                : (courtId) =>
+                    _assignCourt(selectedForActions, courtId, courts),
             onDragEnded: () {
               _queueDragPosition.value = null;
               setState(() => _queueDragging = false);

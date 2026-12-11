@@ -1,5 +1,6 @@
 import 'arena_club_session.dart';
 import 'arena_detail_play_logic.dart';
+import 'club_discovery_filters.dart';
 
 /// Regras e rótulos da tela "Clubinhos abertos" (`/clubinhos`).
 
@@ -74,16 +75,17 @@ List<ClubDayOption> buildClubDayOptions(
   ];
 }
 
-/// Aplica os filtros da tela. Nulo em cada filtro é "todos".
+/// Aplica o dia e os demais filtros da tela. [dayKey] nulo é "Todos".
 List<ArenaClubSession> filterClubSessions(
   Iterable<ArenaClubSession> sessions, {
   String? dayKey,
-  String? arenaId,
+  ClubDiscoveryFilters filters = ClubDiscoveryFilters.none,
+  Map<String, double>? distancesKm,
 }) =>
     [
       for (final s in sessions)
         if ((dayKey == null || clubSessionDayKey(s) == dayKey) &&
-            (arenaId == null || s.arenaId == arenaId))
+            filters.matches(s, distancesKm: distancesKm))
           s,
     ];
 

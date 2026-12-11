@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexago_app/features/arenas/domain/arena_club_session.dart';
+import 'package:nexago_app/features/arenas/domain/club_discovery_filters.dart';
 import 'package:nexago_app/features/arenas/domain/club_sessions_discovery_logic.dart';
 
 ArenaClubSession _session(
@@ -110,8 +111,11 @@ void main() {
         ['a', 'c'],
       );
       expect(
-        filterClubSessions(sessions, dayKey: '2026-12-12', arenaId: 'goyaz')
-            .map((s) => s.id),
+        filterClubSessions(
+          sessions,
+          dayKey: '2026-12-12',
+          filters: const ClubDiscoveryFilters(arenaId: 'goyaz'),
+        ).map((s) => s.id),
         ['c'],
       );
     });

@@ -8,6 +8,7 @@ import 'package:nexago_app/features/arenas/domain/arena_club_providers.dart';
 import 'package:nexago_app/features/arenas/domain/arena_club_session.dart';
 import 'package:nexago_app/features/arenas/domain/arena_list_item.dart';
 import 'package:nexago_app/features/arenas/domain/arenas_providers.dart';
+import 'package:nexago_app/features/arenas/domain/club_discovery_providers.dart';
 import 'package:nexago_app/features/arenas/presentation/club_sessions_discovery_page.dart';
 import 'package:nexago_app/features/athlete/domain/athlete_profile.dart';
 import 'package:nexago_app/features/athlete/domain/athlete_profile_providers.dart';
@@ -41,6 +42,10 @@ ArenaClubSession _session(
   String arenaName = 'Vegeton Beach Club',
   int capacity = 24,
   int confirmed = 12,
+  String startTime = '09:00',
+  String endTime = '13:00',
+  double price = 5,
+  bool onsite = true,
 }) {
   return ArenaClubSession(
     id: id,
@@ -49,14 +54,14 @@ ArenaClubSession _session(
     arenaName: arenaName,
     clubName: 'Clubinho nexaGO',
     date: _dayKey(dayOffset),
-    startTime: '09:00',
-    endTime: '13:00',
+    startTime: startTime,
+    endTime: endTime,
     courtIds: const ['c1', 'c2', 'c3', 'c4'],
     courtNames: const [],
     capacity: capacity,
-    priceReais: 5,
+    priceReais: price,
     cancelWindowHours: 2,
-    allowOnsitePayment: true,
+    allowOnsitePayment: onsite,
     confirmedCount: confirmed,
     pendingCount: 0,
     status: 'scheduled',
@@ -92,9 +97,12 @@ final _defaultSessions = [
     arenaName: 'Arena Goyaz',
     capacity: 20,
     confirmed: 16,
+    startTime: '19:00',
+    endTime: '22:00',
+    price: 15,
   ),
   _session('manha', dayOffset: 1),
-  _session('domingo', dayOffset: 2, capacity: 16, confirmed: 8),
+  _session('domingo', dayOffset: 2, capacity: 16, confirmed: 8, price: 10),
 ];
 
 Future<GoRouter> _pumpPage(
@@ -104,6 +112,7 @@ Future<GoRouter> _pumpPage(
   List<ClubParticipant> listOfEach = const [],
   AthleteProfile? profile = _goiania,
   Size size = _phone,
+  Map<String, double>? distances,
 }) async {
   await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -140,6 +149,7 @@ Future<GoRouter> _pumpPage(
           (ref) => Stream.value(const <ArenaListItem>[]),
         ),
         myClubParticipationsProvider.overrideWith((ref) => Stream.value(mine)),
+        clubArenaDistancesProvider.overrideWithValue(distances),
         clubSessionParticipantsProvider.overrideWith(
           (ref, sessionId) => Stream.value(listOfEach),
         ),
@@ -153,6 +163,24 @@ Future<GoRouter> _pumpPage(
 }
 
 Finder _card(String id) => find.byKey(Key('club-card-$id'));
+
+Future<void> _openFilters(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('clubs-filters')));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _tapSheet(WidgetTester tester, String id) async {
+  final target = find.byKey(Key('clubs-sheet-$id'));
+  await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
+  await tester.tap(target);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _apply(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('clubs-sheet-apply')));
+  await tester.pumpAndSettle();
+}
 
 /// Os chips rolam na horizontal: traz o chip para a tela antes de tocar.
 Future<void> _tapDay(WidgetTester tester, String key) async {
@@ -180,7 +208,7 @@ void main() {
     expect(find.text('12 vagas'), findsOneWidget);
     expect(find.text('4 quadras · 12/24 inscritos'), findsOneWidget);
     expect(find.text('/ atleta'), findsNWidgets(3));
-    expect(find.textContaining('5,00'), findsNWidgets(3));
+    expect(find.textContaining(RegExp(r'(^|\s)5,00')), findsOneWidget);
     expect(find.text('Entrar na lista'), findsNWidgets(3));
     expect(find.text('CLUBINHO NEXAGO · ARENA GOYAZ'), findsOneWidget);
 
@@ -198,7 +226,7 @@ void main() {
   testWidgets('o card do dia de hoje diz "Hoje"', (tester) async {
     await _pumpPage(tester);
 
-    expect(find.text('Hoje · 9h às 13h'), findsOneWidget);
+    expect(find.text('Hoje · 19h às 22h'), findsOneWidget);
   });
 
   testWidgets('sem cidade no perfil, o selo diz só "JOGO ABERTO"', (
@@ -222,41 +250,149 @@ void main() {
     expect(_card('manha'), findsOneWidget);
   });
 
-  testWidgets('filtro de arenas: escolhe a arena e volta para todas', (
+  testWidgets('filtro de arena: escolhe no painel e tira pela pílula', (
     tester,
   ) async {
     await _pumpPage(tester);
 
-    await tester.tap(find.byKey(const Key('clubs-filter-arenas')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('clubs-arena-goyaz')));
-    await tester.pumpAndSettle();
+    await _openFilters(tester);
+    await _tapSheet(tester, 'arena-goyaz');
+    await _apply(tester);
 
     expect(_card('noite'), findsOneWidget);
     expect(_card('manha'), findsNothing);
+    expect(find.byKey(const Key('clubs-active-arena')), findsOneWidget);
+    expect(find.text('1'), findsOneWidget); // selo do botão no celular
 
-    await tester.tap(find.byKey(const Key('clubs-filter-arenas')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('clubs-arena-all')));
+    await tester.tap(find.byKey(const Key('clubs-active-arena')));
     await tester.pumpAndSettle();
 
     expect(_card('manha'), findsOneWidget);
     expect(_card('domingo'), findsOneWidget);
+    expect(find.byKey(const Key('clubs-active-arena')), findsNothing);
   });
 
-  testWidgets('com uma arena só, não há filtro de arenas', (tester) async {
+  testWidgets('com uma arena só, o painel não mostra a seção de arena', (
+    tester,
+  ) async {
     await _pumpPage(tester, sessions: [_session('a'), _session('b')]);
 
-    expect(find.byKey(const Key('clubs-filter-arenas')), findsNothing);
+    await _openFilters(tester);
+
+    expect(find.byKey(const Key('clubs-sheet-arena-all')), findsNothing);
+    expect(find.byKey(const Key('clubs-sheet-period-any')), findsOneWidget);
+  });
+
+  testWidgets('sem localização, a distância fica travada e oferece ativar', (
+    tester,
+  ) async {
+    await _pumpPage(tester);
+
+    await _openFilters(tester);
+
+    expect(find.byKey(const Key('clubs-sheet-use-location')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('clubs-sheet-km-10')));
+    await tester.pumpAndSettle();
+    await _apply(tester);
+
+    expect(find.byKey(const Key('clubs-active-km')), findsNothing);
+    expect(_card('manha'), findsOneWidget);
+  });
+
+  testWidgets('distância: só as arenas dentro do raio', (tester) async {
+    await _pumpPage(tester, distances: {'vegeton': 3.2, 'goyaz': 18});
+
+    await _openFilters(tester);
+    expect(find.byKey(const Key('clubs-sheet-use-location')), findsNothing);
+    await _tapSheet(tester, 'km-10');
+    await _apply(tester);
+
+    expect(_card('manha'), findsOneWidget);
+    expect(_card('domingo'), findsOneWidget);
+    expect(_card('noite'), findsNothing);
+    expect(find.text('Até 10 km'), findsOneWidget);
+  });
+
+  testWidgets('horário: noite deixa só o clubinho que começa depois das 18h',
+      (tester) async {
+    await _pumpPage(tester);
+
+    await _openFilters(tester);
+    await _tapSheet(tester, 'period-evening');
+    expect(find.text('Ver 1 clubinho'), findsOneWidget);
+    await _apply(tester);
+
+    expect(_card('noite'), findsOneWidget);
+    expect(_card('manha'), findsNothing);
+    expect(find.byKey(const Key('clubs-active-period')), findsOneWidget);
+  });
+
+  testWidgets('preço, vagas e pagar na arena se somam', (tester) async {
+    await _pumpPage(
+      tester,
+      sessions: [
+        _session('barato'),
+        _session('caro', price: 40),
+        _session('cheio', confirmed: 24),
+        _session('so-pix', onsite: false),
+      ],
+    );
+
+    await _openFilters(tester);
+    await _tapSheet(tester, 'price-20');
+    await _tapSheet(tester, 'spots');
+    await _tapSheet(tester, 'onsite');
+    await _apply(tester);
+
+    expect(_card('barato'), findsOneWidget);
+    expect(_card('caro'), findsNothing);
+    expect(_card('cheio'), findsNothing);
+    expect(_card('so-pix'), findsNothing);
+    expect(find.text('3'), findsOneWidget); // selo do botão no celular
+
+    await tester.ensureVisible(find.byKey(const Key('clubs-active-clear')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('clubs-active-clear')));
+    await tester.pumpAndSettle();
+
+    expect(_card('caro'), findsOneWidget);
+    expect(_card('cheio'), findsOneWidget);
+    expect(_card('so-pix'), findsOneWidget);
+  });
+
+  testWidgets('limpar no painel desliga tudo', (tester) async {
+    await _pumpPage(tester);
+
+    await _openFilters(tester);
+    await _tapSheet(tester, 'period-evening');
+    await _apply(tester);
+    await _openFilters(tester);
+    await _tapSheet(tester, 'clear');
+    expect(find.text('Ver 3 clubinhos'), findsOneWidget);
+    await _apply(tester);
+
+    expect(_card('manha'), findsOneWidget);
+    expect(find.byKey(const Key('clubs-active-clear')), findsNothing);
+  });
+
+  testWidgets('fechar o painel sem aplicar não muda nada', (tester) async {
+    await _pumpPage(tester);
+
+    await _openFilters(tester);
+    await _tapSheet(tester, 'period-evening');
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+
+    expect(_card('manha'), findsOneWidget);
+    expect(find.byKey(const Key('clubs-active-period')), findsNothing);
   });
 
   testWidgets('filtro sem resultado oferece ver todos de novo', (tester) async {
     await _pumpPage(tester);
 
-    await tester.tap(find.byKey(const Key('clubs-filter-arenas')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('clubs-arena-goyaz')));
-    await tester.pumpAndSettle();
+    await _openFilters(tester);
+    await _tapSheet(tester, 'arena-goyaz');
+    await _apply(tester);
     await _tapDay(tester, _dayKey(2));
 
     expect(find.text('Nenhum clubinho com esse filtro'), findsOneWidget);
@@ -320,11 +456,12 @@ void main() {
       listOfEach: [_participant('x', 'ana'), _participant('x', 'bia')],
     );
 
-    expect(find.text('Filtrar arenas'), findsOneWidget);
+    expect(find.text('Filtros'), findsOneWidget);
     expect(find.text('3 sessões disponíveis'), findsOneWidget);
     expect(find.textContaining('Hoje · '), findsWidgets);
     expect(find.text('12/24 atletas na lista'), findsOneWidget);
-    expect(find.text('4h de jogo'), findsNWidgets(3));
+    expect(find.text('4h de jogo'), findsNWidgets(2));
+    expect(find.text('3h de jogo'), findsOneWidget);
     expect(find.text('por atleta'), findsNWidgets(3));
     expect(find.text('A'), findsWidgets);
 
@@ -335,6 +472,20 @@ void main() {
     expect(second.left, greaterThan(first.right));
     expect(second.height, first.height);
     expect(third.top, greaterThan(first.bottom));
+  });
+
+  testWidgets('tablet: a pílula mostra quantos filtros estão ligados', (
+    tester,
+  ) async {
+    await _pumpPage(tester, size: _tablet);
+
+    await _openFilters(tester);
+    await _tapSheet(tester, 'period-evening');
+    await _tapSheet(tester, 'spots');
+    await _apply(tester);
+
+    expect(find.text('Filtros · 2'), findsOneWidget);
+    expect(find.text('1 sessão disponível'), findsOneWidget);
   });
 
   testWidgets('tablet: a contagem acompanha o filtro de dia', (tester) async {

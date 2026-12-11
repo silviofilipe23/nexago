@@ -7,21 +7,22 @@ import '../../../../../core/theme/app_typography.dart';
 import '../../../domain/club_sessions_discovery_logic.dart';
 
 /// Topo da tela "Clubinhos abertos": voltar, "JOGO ABERTO · CIDADE", o título
-/// e o filtro de arenas (pílula no tablet, ícone no celular). Sem
-/// [onFilterArenas] (uma arena só), o filtro some.
+/// e o botão de filtros (pílula no tablet, ícone no celular), com quantos
+/// filtros estão ligados. Sem [onOpenFilters] (nada para filtrar), o botão
+/// some.
 class ClubDiscoveryHeader extends StatelessWidget {
   const ClubDiscoveryHeader({
     super.key,
     required this.city,
     required this.wide,
-    required this.arenaFilterActive,
-    this.onFilterArenas,
+    this.activeFilters = 0,
+    this.onOpenFilters,
   });
 
   final String city;
   final bool wide;
-  final bool arenaFilterActive;
-  final VoidCallback? onFilterArenas;
+  final int activeFilters;
+  final VoidCallback? onOpenFilters;
 
   @override
   Widget build(BuildContext context) {
@@ -30,6 +31,7 @@ class ClubDiscoveryHeader extends StatelessWidget {
     final eyebrow =
         city.isEmpty ? 'JOGO ABERTO' : 'JOGO ABERTO · ${city.toUpperCase()}';
     final buttonSize = wide ? 44.0 : 40.0;
+    final onFilters = onOpenFilters;
 
     return Row(
       children: [
@@ -76,25 +78,44 @@ class ClubDiscoveryHeader extends StatelessWidget {
             ],
           ),
         ),
-        if (onFilterArenas != null) ...[
+        if (onFilters != null) ...[
           const SizedBox(width: 12),
-          wide
-              ? _FilterPill(
-                  active: arenaFilterActive, onPressed: onFilterArenas!)
-              : _RoundButton(
-                  key: const Key('clubs-filter-arenas'),
-                  size: buttonSize,
-                  tooltip: 'Filtrar arenas',
-                  active: arenaFilterActive,
-                  onPressed: onFilterArenas!,
-                  child: Icon(Icons.tune_rounded,
-                      size: 20, color: colors.brandText),
+          if (wide)
+            _FilterPill(count: activeFilters, onPressed: onFilters)
+          else
+            Badge(
+              isLabelVisible: activeFilters > 0,
+              label: Text('$activeFilters'),
+              backgroundColor: AppColors.brand,
+              textColor: AppColors.black,
+              child: _RoundButton(
+                key: const Key('clubs-filters'),
+                size: buttonSize,
+                tooltip: 'Filtros',
+                active: activeFilters > 0,
+                onPressed: onFilters,
+                child: Icon(
+                  Icons.tune_rounded,
+                  size: 20,
+                  color: colors.brandText,
                 ),
+              ),
+            ),
         ],
       ],
     );
   }
 }
+
+BorderSide _activeSide(BuildContext context, bool active) => BorderSide(
+      color: active
+          ? AppColors.brand.withValues(alpha: 0.5)
+          : context.themeColors.onSurface.withValues(alpha: 0.1),
+    );
+
+Color _activeFill(BuildContext context, bool active) => active
+    ? AppColors.brand.withValues(alpha: 0.16)
+    : context.themeColors.surfaceCard;
 
 class _RoundButton extends StatelessWidget {
   const _RoundButton({
@@ -114,20 +135,11 @@ class _RoundButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.themeColors;
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: active
-            ? AppColors.brand.withValues(alpha: 0.16)
-            : colors.surfaceCard,
-        shape: CircleBorder(
-          side: BorderSide(
-            color: active
-                ? AppColors.brand.withValues(alpha: 0.5)
-                : colors.onSurface.withValues(alpha: 0.1),
-          ),
-        ),
+        color: _activeFill(context, active),
+        shape: CircleBorder(side: _activeSide(context, active)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onPressed,
@@ -139,25 +151,19 @@ class _RoundButton extends StatelessWidget {
 }
 
 class _FilterPill extends StatelessWidget {
-  const _FilterPill({required this.active, required this.onPressed});
+  const _FilterPill({required this.count, required this.onPressed});
 
-  final bool active;
+  final int count;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
+    final active = count > 0;
     return Material(
-      key: const Key('clubs-filter-arenas'),
-      color:
-          active ? AppColors.brand.withValues(alpha: 0.16) : colors.surfaceCard,
-      shape: StadiumBorder(
-        side: BorderSide(
-          color: active
-              ? AppColors.brand.withValues(alpha: 0.5)
-              : colors.onSurface.withValues(alpha: 0.1),
-        ),
-      ),
+      key: const Key('clubs-filters'),
+      color: _activeFill(context, active),
+      shape: StadiumBorder(side: _activeSide(context, active)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onPressed,
@@ -169,7 +175,7 @@ class _FilterPill extends StatelessWidget {
               Icon(Icons.tune_rounded, size: 18, color: colors.brandText),
               const SizedBox(width: 6),
               Text(
-                'Filtrar arenas',
+                active ? 'Filtros · $count' : 'Filtros',
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
@@ -208,7 +214,7 @@ class ClubDayFilterBar extends StatelessWidget {
     List<Widget> chips({required bool boxed}) => [
           for (var i = 0; i < days.length; i++) ...[
             if (i > 0) const SizedBox(width: 4),
-            _DayChip(
+            ClubFilterChip(
               key: Key('clubs-day-${days[i].dayKey ?? 'all'}'),
               label: wide ? days[i].wideLabel : days[i].label,
               selected: days[i].dayKey == selectedDayKey,
@@ -259,25 +265,31 @@ class ClubDayFilterBar extends StatelessWidget {
   }
 }
 
-class _DayChip extends StatelessWidget {
-  const _DayChip({
+/// Chip de escolha da tela (dia e painel de filtros): laranja quando
+/// escolhido.
+class ClubFilterChip extends StatelessWidget {
+  const ClubFilterChip({
     super.key,
     required this.label,
     required this.selected,
-    required this.boxed,
     required this.onTap,
+    this.boxed = true,
   });
 
   final String label;
   final bool selected;
 
-  /// Chip solto (celular): fundo próprio mesmo sem seleção.
+  /// Chip solto: fundo próprio mesmo sem seleção. Dentro do seletor do
+  /// tablet, sem fundo.
   final bool boxed;
-  final VoidCallback onTap;
+
+  /// Nulo desabilita o chip.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
+    final enabled = onTap != null;
     final background = selected
         ? AppColors.brand
         : boxed
@@ -286,23 +298,27 @@ class _DayChip extends StatelessWidget {
     return Semantics(
       selected: selected,
       button: true,
-      child: Material(
-        color: background,
-        shape: const StadiumBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: selected && !boxed ? 16 : 12,
-              vertical: 6,
-            ),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w600,
-                color: selected ? AppColors.black : colors.onSurfaceMuted,
+      enabled: enabled,
+      child: Opacity(
+        opacity: enabled ? 1 : 0.45,
+        child: Material(
+          color: background,
+          shape: const StadiumBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: selected && !boxed ? 16 : 12,
+                vertical: 6,
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? AppColors.black : colors.onSurfaceMuted,
+                ),
               ),
             ),
           ),
@@ -312,59 +328,87 @@ class _DayChip extends StatelessWidget {
   }
 }
 
-/// Escolha do bottom sheet de arenas. `arenaId` nulo é "Todas as arenas".
-typedef ClubArenaPick = ({String? arenaId});
+/// Um filtro ligado, como pílula que se desliga no "x".
+class ClubActiveFilter {
+  const ClubActiveFilter({
+    required this.id,
+    required this.label,
+    required this.onClear,
+  });
 
-/// Lista as arenas com clubinho; devolve a escolhida, ou nulo se fechar.
-Future<ClubArenaPick?> showClubArenaFilterSheet(
-  BuildContext context, {
-  required List<({String id, String name})> arenas,
-  required String? selectedArenaId,
-}) {
-  return showModalBottomSheet<ClubArenaPick>(
-    context: context,
-    showDragHandle: true,
-    backgroundColor: context.themeColors.surfaceSheet,
-    builder: (sheetContext) {
-      final colors = sheetContext.themeColors;
-      Widget option(String? id, String name) {
-        final selected = id == selectedArenaId;
-        return ListTile(
-          key: Key('clubs-arena-${id ?? 'all'}'),
-          title: Text(
-            name,
-            style: TextStyle(
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: colors.onSurface,
-            ),
-          ),
-          trailing: selected
-              ? Icon(Icons.check_rounded, color: colors.brandText)
-              : null,
-          onTap: () => Navigator.of(sheetContext).pop((arenaId: id)),
-        );
-      }
+  final String id;
+  final String label;
+  final VoidCallback onClear;
+}
 
-      return SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(
-                'Filtrar arenas',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: colors.onSurface,
+/// Filtros ligados embaixo dos dias, com "Limpar" no fim.
+class ClubActiveFiltersRow extends StatelessWidget {
+  const ClubActiveFiltersRow({
+    super.key,
+    required this.filters,
+    required this.onClearAll,
+  });
+
+  final List<ClubActiveFilter> filters;
+  final VoidCallback onClearAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final f in filters) ...[
+            Material(
+              key: Key('clubs-active-${f.id}'),
+              color: _activeFill(context, true),
+              shape: StadiumBorder(side: _activeSide(context, true)),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: f.onClear,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 5, 8, 5),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        f.label,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: colors.onSurface,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.close_rounded,
+                        size: 14,
+                        semanticLabel: 'Tirar filtro',
+                        color: colors.brandText,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-            option(null, 'Todas as arenas'),
-            for (final a in arenas) option(a.id, a.name),
+            const SizedBox(width: 6),
           ],
-        ),
-      );
-    },
-  );
+          TextButton(
+            key: const Key('clubs-active-clear'),
+            onPressed: onClearAll,
+            style: TextButton.styleFrom(
+              foregroundColor: colors.brandText,
+              visualDensity: VisualDensity.compact,
+              textStyle: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            child: const Text('Limpar'),
+          ),
+        ],
+      ),
+    );
+  }
 }

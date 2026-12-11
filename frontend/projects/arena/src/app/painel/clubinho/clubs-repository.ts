@@ -280,6 +280,27 @@ export async function removeClubParticipant(
   }
 }
 
+export type ConfirmOnsitePaymentOutcome = 'marked_paid' | 'converted' | 'unmarked' | 'unchanged';
+
+/** Confirma (ou desfaz, com `paid: false`) o pagamento feito na arena. PIX pendente vira
+ *  vaga paga na arena e a cobrança online é cancelada. */
+export async function confirmClubParticipantPayment(
+  functions: Functions,
+  sessionId: string,
+  participantId: string,
+  paid = true,
+): Promise<{ outcome: ConfirmOnsitePaymentOutcome }> {
+  try {
+    const result = await httpsCallable<
+      { sessionId: string; participantId: string; paid: boolean },
+      { outcome: ConfirmOnsitePaymentOutcome }
+    >(functions, 'confirmArenaClubParticipantPayment')({ sessionId, participantId, paid });
+    return result.data;
+  } catch (err) {
+    throw mapFunctionsError(err);
+  }
+}
+
 export async function cancelClubSession(
   functions: Functions,
   sessionId: string,

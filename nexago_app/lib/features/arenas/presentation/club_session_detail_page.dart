@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../../core/auth/auth_providers.dart';
 import '../../../core/formatting/app_currency_format.dart';
 import '../../../core/layout/nexa_content_width.dart';
+import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -48,7 +49,7 @@ class _ClubSessionDetailPageState extends ConsumerState<ClubSessionDetailPage> {
                 title: 'Sessão não encontrada',
                 subtitle: 'Este clubinho pode ter sido removido.',
                 actionLabel: 'Voltar',
-                onAction: () => context.pop(),
+                onAction: () => popOrGo(context, AppRoutes.home),
               );
             }
             return _buildBody(context, session);
@@ -84,7 +85,9 @@ class _ClubSessionDetailPageState extends ConsumerState<ClubSessionDetailPage> {
         _Header(
           eyebrow: session.arenaName.toUpperCase(),
           title: session.clubName,
-          onBack: () => context.pop(),
+          // Aberta pelo toque no push, a sessão é a única tela da pilha:
+          // sem o fallback o voltar não tinha para onde ir.
+          onBack: () => popOrGo(context, AppRoutes.home),
         ),
         Expanded(
           child: NexaReadableInset(

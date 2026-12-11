@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:nexago_app/core/layout/nexa_app_bar.dart';
 
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
+import 'package:nexago_app/core/router/navigation_helpers.dart';
+import 'package:nexago_app/core/router/routes.dart';
 
 class BookingDetailsAppBar extends StatelessWidget
     implements PreferredSizeWidget {
@@ -32,7 +34,7 @@ class BookingDetailsAppBar extends StatelessWidget
         padding: const EdgeInsets.only(left: 8),
         child: _IconSquareButton(
           icon: Icons.arrow_back_ios_new_rounded,
-          onTap: () => Navigator.of(context).maybePop(),
+          onTap: () => popOrGo(context, AppRoutes.home),
         ),
       ),
       title: Text(

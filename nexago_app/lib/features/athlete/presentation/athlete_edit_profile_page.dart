@@ -33,6 +33,7 @@ import 'widgets/edit_profile/edit_profile_section_header.dart';
 import 'widgets/edit_profile/edit_profile_text_field.dart';
 import '../../../core/errors/friendly_error_message.dart';
 import '../../../core/layout/nexa_content_width.dart';
+import 'package:nexago_app/core/router/navigation_helpers.dart';
 
 /// Assinatura dos uploads de imagem de perfil do repositório
 /// (`uploadAvatar` / `uploadCoverPhoto`).
@@ -458,7 +459,7 @@ class _AthleteEditProfilePageState
 
       if (!mounted) return;
       if (widget.initialFocus != null && widget.initialFocus!.isNotEmpty) {
-        context.pop();
+        popOrGo(context, AppRoutes.home);
       } else {
         context.go(AppRoutes.athleteProfileUpdateSuccess);
       }

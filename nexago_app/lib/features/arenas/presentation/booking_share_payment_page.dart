@@ -15,6 +15,8 @@ import '../domain/booking_split_providers.dart';
 import '../domain/my_booking_item.dart';
 import 'widgets/booking_pix/booking_pix_copy_button.dart';
 import 'widgets/booking_pix/booking_pix_qr_card.dart';
+import 'package:nexago_app/core/router/navigation_helpers.dart';
+import 'package:nexago_app/core/router/routes.dart';
 
 /// `/reservas/:bookingId/parcela/:shareId` — o CONVIDADO de uma reserva
 /// dividida paga a sua fatia. É onde cai o toque no push
@@ -46,7 +48,10 @@ class BookingSharePaymentPage extends ConsumerWidget {
         : null;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Sua parte da quadra')),
+      appBar: AppBar(
+        leading: rootBackButton(context, AppRoutes.home),
+        title: const Text('Sua parte da quadra'),
+      ),
       body: SafeArea(
         child: shareAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),

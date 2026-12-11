@@ -16,6 +16,7 @@ import '../domain/profile_completion_providers.dart';
 import 'widgets/gamification_feedback_sheet.dart';
 import 'widgets/profile_completion/profile_completion_widgets.dart';
 import '../../../core/layout/nexa_content_width.dart';
+import 'package:nexago_app/core/router/navigation_helpers.dart';
 
 /// Tela "Complete seu perfil" (design 02).
 class AthleteCompleteProfilePage extends ConsumerStatefulWidget {
@@ -110,7 +111,7 @@ class _AthleteCompleteProfilePageState
         centerTitle: true,
         leading: IconButton(
           tooltip: 'Voltar',
-          onPressed: () => context.pop(),
+          onPressed: () => popOrGo(context, AppRoutes.home),
           icon: Container(
             width: 40,
             height: 40,

@@ -7,6 +7,8 @@ import '../../arenas/domain/booking_providers.dart';
 import '../../arenas/domain/my_booking_item.dart';
 import '../domain/agenda/athlete_agenda_logic.dart';
 import 'booking_details_page.dart';
+import 'package:nexago_app/core/router/navigation_helpers.dart';
+import 'package:nexago_app/core/router/routes.dart';
 
 /// Detalhe da reserva aberto só pelo id (`/booking/:bookingId/details`), para quem chega
 /// sem os dados na mão — o push "Como foi jogar na arena?" (`arena_review_request`). Lê a reserva
@@ -61,7 +63,10 @@ class BookingDetailsByIdPage extends ConsumerWidget {
     }
     return Scaffold(
       backgroundColor: context.themeColors.canvas,
-      appBar: AppBar(backgroundColor: context.themeColors.canvas),
+      appBar: AppBar(
+        backgroundColor: context.themeColors.canvas,
+        leading: rootBackButton(context, AppRoutes.home),
+      ),
       body: body,
     );
   }

@@ -102,8 +102,7 @@ class AthleteHomePage extends ConsumerWidget {
           onRetry: () => ref.invalidate(gamificationSummaryProvider),
           skeleton: const _AthleteHomeSkeleton(),
           data: (summary) {
-            final bottomClearance =
-                nexaBottomNavBarHeight(context) +
+            final bottomClearance = nexaBottomNavBarHeight(context) +
                 MediaQuery.viewPaddingOf(context).bottom +
                 16;
 
@@ -119,9 +118,8 @@ class AthleteHomePage extends ConsumerWidget {
                 SliverToBoxAdapter(
                   child: Consumer(
                     builder: (context, ref, _) {
-                      final profile = ref
-                          .watch(athleteProfileProvider)
-                          .valueOrNull;
+                      final profile =
+                          ref.watch(athleteProfileProvider).valueOrNull;
                       final unreadNotifications = ref.watch(
                         athleteUnreadNotificationsCountProvider,
                       );
@@ -148,24 +146,26 @@ class AthleteHomePage extends ConsumerWidget {
                         leading: AthleteHomeTourAnchor(
                           target: AthleteHomeTourTarget.account,
                           child: _HeroAvatar(
-                          initials: profile != null
-                              ? athleteInitials(profile)
-                              : '?',
-                          imageUrl: profile?.avatarUrl,
-                          sandRankEnabled:
-                              ref.watch(sandRankEnabledProvider).valueOrNull ??
-                              false,
-                          sandRankFrameId: ref
-                              .watch(sandRankCosmeticsProvider)
-                              .valueOrNull
-                              ?.frameId,
+                            initials: profile != null
+                                ? athleteInitials(profile)
+                                : '?',
+                            imageUrl: profile?.avatarUrl,
+                            sandRankEnabled: ref
+                                    .watch(sandRankEnabledProvider)
+                                    .valueOrNull ??
+                                false,
+                            sandRankFrameId: ref
+                                .watch(sandRankCosmeticsProvider)
+                                .valueOrNull
+                                ?.frameId,
                           ),
                         ),
                         // Menu da conta: perfil, configurações e trocar papel
                         // (igual ao avatar do Professor). Avatar e saudação
                         // são um alvo só, com a seta ⌄ dizendo que abre menu.
-                        onIdentityTap: () =>
-                            openAthleteAccountMenu(context, ref, origin: 'inicio'),
+                        onIdentityTap: () => openAthleteAccountMenu(
+                            context, ref,
+                            origin: 'inicio'),
                         identitySemanticLabel: athleteAccountMenuSemanticLabel,
                         // A primeira seção sobe para cima da arte: a caixa do
                         // hero encolhe, a pintura não.
@@ -191,7 +191,8 @@ class AthleteHomePage extends ConsumerWidget {
                     },
                   ),
                 ),
-                SliverNexaContentWidth(sliver: SliverPadding(
+                SliverNexaContentWidth(
+                    sliver: SliverPadding(
                   padding: EdgeInsets.only(bottom: bottomClearance),
                   sliver: SliverList.list(
                     children: [
@@ -204,168 +205,170 @@ class AthleteHomePage extends ConsumerWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                              // Dia do evento: o card do Modo Focus vem antes de tudo.
-                              // Fora do dia (ou eliminado), some sem deixar vão.
-                              const AthleteHomeFocusCard(
-                                bottomGap: _dynamicCardGap,
-                              ),
-                              // Cobrança vencida (aula, horário fixo…): vem logo
-                              // depois do Focus — é dinheiro atrasado com quem
-                              // recebe. Sem nada vencido, some.
-                              const AthleteBillingHomeAlert(
-                                bottomGap: _dynamicCardGap,
-                              ),
-                              // Convites para jogar numa reserva (recebidos e sem
-                              // resposta): o jogo tem hora marcada, então vêm antes
-                              // dos convites de dupla.
-                              Consumer(
-                                builder: (context, ref, _) {
-                                  final hasBookingInvites =
-                                      (ref
-                                                  .watch(pendingBookingInvitesProvider)
-                                                  .valueOrNull ??
-                                              const [])
-                                          .isNotEmpty;
-                                  if (!hasBookingInvites) {
-                                    return const SizedBox.shrink();
-                                  }
-                                  return const Padding(
-                                    padding: EdgeInsets.fromLTRB(
-                                      AppSpacing.screenH,
-                                      0,
-                                      AppSpacing.screenH,
-                                      _dynamicCardGap,
-                                    ),
-                                    child: PendingBookingInvitesSection(),
-                                  );
-                                },
-                              ),
-                              // Convites recebidos ainda pendentes — o atleta precisa
-                              // responder. Aparecem primeiro na home, logo após o
-                              // header, à frente até de "meus torneios".
-                              Consumer(
-                                builder: (context, ref, _) {
-                                  final hasReceivedInvites =
-                                      (ref
-                                                  .watch(
-                                                    pendingTournamentPartnerInvitesProvider,
-                                                  )
-                                                  .valueOrNull ??
-                                              const [])
-                                          .isNotEmpty;
-                                  if (!hasReceivedInvites) {
-                                    return const SizedBox.shrink();
-                                  }
-                                  return const Padding(
-                                    padding: EdgeInsets.fromLTRB(
-                                      AppSpacing.screenH,
-                                      0,
-                                      AppSpacing.screenH,
-                                      _dynamicCardGap,
-                                    ),
-                                    child: PendingTournamentInviteeInvitesSection(),
-                                  );
-                                },
-                              ),
-                              // Torneios esperando avaliação — perto dos convites recebidos: é a
-                              // outra coisa que só o atleta pode responder.
-                              Consumer(
-                                builder: (context, ref, _) {
-                                  final hasPendingReviews =
-                                      (ref
-                                                  .watch(
-                                                    pendingTournamentReviewsProvider,
-                                                  )
-                                                  .valueOrNull ??
-                                              const [])
-                                          .isNotEmpty;
-                                  if (!hasPendingReviews)
-                                    return const SizedBox.shrink();
-                                  return const Padding(
-                                    padding: EdgeInsets.fromLTRB(
-                                      AppSpacing.screenH,
-                                      0,
-                                      AppSpacing.screenH,
-                                      _dynamicCardGap,
-                                    ),
-                                    child: PendingTournamentReviewsSection(),
-                                  );
-                                },
-                              ),
-                              // Convites enviados por mim (aguardando parceiro ou
-                              // pagamento pendente) — logo abaixo dos recebidos,
-                              // sempre no topo quando existem.
-                              Consumer(
-                                builder: (context, ref, _) {
-                                  final hasInvites =
-                                      (ref
-                                                  .watch(
-                                                    ongoingTournamentPartnerInvitesHomeProvider,
-                                                  )
-                                                  .valueOrNull ??
-                                              const [])
-                                          .isNotEmpty;
-                                  if (!hasInvites) return const SizedBox.shrink();
-                                  return const Padding(
-                                    padding: EdgeInsets.fromLTRB(
-                                      AppSpacing.screenH,
-                                      0,
-                                      AppSpacing.screenH,
-                                      _dynamicCardGap,
-                                    ),
-                                    child: PendingTournamentInviterInvitesSection(),
-                                  );
-                                },
-                              ),
-                              // Próximo treino com o professor (aula da turma ou
-                              // particular): hora marcada, como os convites acima.
-                              // Some para quem não treina com professor.
-                              const AthleteTrainingHomeEntry(bottomGap: _dynamicCardGap),
-                              // Próxima reserva: sem reserva (ou carregando) não
-                              // aparece nem deixa vão — o atalho Reservar já cobre.
-                              Consumer(
-                                builder: (context, ref, _) {
-                                  final bookings =
-                                      ref.watch(myBookingsStreamProvider).valueOrNull ??
-                                      [];
-                                  final now = DateTime.now();
-                                  final nextBooking = findNextAthleteBooking(
-                                    bookings,
-                                    now: now,
-                                  );
-                                  if (nextBooking == null) {
-                                    return const SizedBox.shrink();
-                                  }
-                                  return Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      AppSpacing.screenH,
-                                      0,
-                                      AppSpacing.screenH,
-                                      _dynamicCardGap,
-                                    ),
-                                    child: AthleteHomeNextReservationCard(
-                                      key: const Key('home-next-booking'),
-                                      booking: nextBooking,
-                                      now: now,
-                                      // Compacto na Início; a seta expande.
-                                      initiallyExpanded: false,
-                                      onDetailsTap: () => _openBookingDetails(
-                                        context,
-                                        nextBooking,
-                                      ),
-                                      onReserveTap: () =>
-                                          openCourtBookingTab(ref.read),
-                                      onStoryTap:
-                                          isBookingStoryShareable(nextBooking.rawStatus)
-                                          ? () => openBookingStory(
-                                              context,
-                                              BookingStoryArgs.fromBooking(nextBooking),
+                            // Dia do evento: o card do Modo Focus vem antes de tudo.
+                            // Fora do dia (ou eliminado), some sem deixar vão.
+                            const AthleteHomeFocusCard(
+                              bottomGap: _dynamicCardGap,
+                            ),
+                            // Cobrança vencida (aula, horário fixo…): vem logo
+                            // depois do Focus — é dinheiro atrasado com quem
+                            // recebe. Sem nada vencido, some.
+                            const AthleteBillingHomeAlert(
+                              bottomGap: _dynamicCardGap,
+                            ),
+                            // Convites para jogar numa reserva (recebidos e sem
+                            // resposta): o jogo tem hora marcada, então vêm antes
+                            // dos convites de dupla.
+                            Consumer(
+                              builder: (context, ref, _) {
+                                final hasBookingInvites = (ref
+                                            .watch(
+                                                pendingBookingInvitesProvider)
+                                            .valueOrNull ??
+                                        const [])
+                                    .isNotEmpty;
+                                if (!hasBookingInvites) {
+                                  return const SizedBox.shrink();
+                                }
+                                return const Padding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    AppSpacing.screenH,
+                                    0,
+                                    AppSpacing.screenH,
+                                    _dynamicCardGap,
+                                  ),
+                                  child: PendingBookingInvitesSection(),
+                                );
+                              },
+                            ),
+                            // Convites recebidos ainda pendentes — o atleta precisa
+                            // responder. Aparecem primeiro na home, logo após o
+                            // header, à frente até de "meus torneios".
+                            Consumer(
+                              builder: (context, ref, _) {
+                                final hasReceivedInvites = (ref
+                                            .watch(
+                                              pendingTournamentPartnerInvitesProvider,
                                             )
-                                          : null,
+                                            .valueOrNull ??
+                                        const [])
+                                    .isNotEmpty;
+                                if (!hasReceivedInvites) {
+                                  return const SizedBox.shrink();
+                                }
+                                return const Padding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    AppSpacing.screenH,
+                                    0,
+                                    AppSpacing.screenH,
+                                    _dynamicCardGap,
+                                  ),
+                                  child:
+                                      PendingTournamentInviteeInvitesSection(),
+                                );
+                              },
+                            ),
+                            // Torneios esperando avaliação — perto dos convites recebidos: é a
+                            // outra coisa que só o atleta pode responder.
+                            Consumer(
+                              builder: (context, ref, _) {
+                                final hasPendingReviews = (ref
+                                            .watch(
+                                              pendingTournamentReviewsProvider,
+                                            )
+                                            .valueOrNull ??
+                                        const [])
+                                    .isNotEmpty;
+                                if (!hasPendingReviews)
+                                  return const SizedBox.shrink();
+                                return const Padding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    AppSpacing.screenH,
+                                    0,
+                                    AppSpacing.screenH,
+                                    _dynamicCardGap,
+                                  ),
+                                  child: PendingTournamentReviewsSection(),
+                                );
+                              },
+                            ),
+                            // Convites enviados por mim (aguardando parceiro ou
+                            // pagamento pendente) — logo abaixo dos recebidos,
+                            // sempre no topo quando existem.
+                            Consumer(
+                              builder: (context, ref, _) {
+                                final hasInvites = (ref
+                                            .watch(
+                                              ongoingTournamentPartnerInvitesHomeProvider,
+                                            )
+                                            .valueOrNull ??
+                                        const [])
+                                    .isNotEmpty;
+                                if (!hasInvites) return const SizedBox.shrink();
+                                return const Padding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    AppSpacing.screenH,
+                                    0,
+                                    AppSpacing.screenH,
+                                    _dynamicCardGap,
+                                  ),
+                                  child:
+                                      PendingTournamentInviterInvitesSection(),
+                                );
+                              },
+                            ),
+                            // Próximo treino com o professor (aula da turma ou
+                            // particular): hora marcada, como os convites acima.
+                            // Some para quem não treina com professor.
+                            const AthleteTrainingHomeEntry(
+                                bottomGap: _dynamicCardGap),
+                            // Próxima reserva: sem reserva (ou carregando) não
+                            // aparece nem deixa vão — o atalho Reservar já cobre.
+                            Consumer(
+                              builder: (context, ref, _) {
+                                final bookings = ref
+                                        .watch(myBookingsStreamProvider)
+                                        .valueOrNull ??
+                                    [];
+                                final now = DateTime.now();
+                                final nextBooking = findNextAthleteBooking(
+                                  bookings,
+                                  now: now,
+                                );
+                                if (nextBooking == null) {
+                                  return const SizedBox.shrink();
+                                }
+                                return Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    AppSpacing.screenH,
+                                    0,
+                                    AppSpacing.screenH,
+                                    _dynamicCardGap,
+                                  ),
+                                  child: AthleteHomeNextReservationCard(
+                                    key: const Key('home-next-booking'),
+                                    booking: nextBooking,
+                                    now: now,
+                                    // Compacto na Início; a seta expande.
+                                    initiallyExpanded: false,
+                                    onDetailsTap: () => _openBookingDetails(
+                                      context,
+                                      nextBooking,
                                     ),
-                                  );
-                                },
-                              ),
+                                    onReserveTap: () =>
+                                        openCourtBookingTab(ref.read),
+                                    onStoryTap: isBookingStoryShareable(
+                                            nextBooking.rawStatus)
+                                        ? () => openBookingStory(
+                                              context,
+                                              BookingStoryArgs.fromBooking(
+                                                  nextBooking),
+                                            )
+                                        : null,
+                                  ),
+                                );
+                              },
+                            ),
                           ],
                         ),
                       ),
@@ -378,8 +381,7 @@ class AthleteHomePage extends ConsumerWidget {
                           AppSpacing.sectionGap,
                         ),
                         child: AthleteHomeShortcutsGrid(
-                          onReserveTap: () =>
-                              openCourtBookingTab(ref.read),
+                          onReserveTap: () => openCourtBookingTab(ref.read),
                         ),
                       ),
                       // Aniversário: o presente da nexaGO enquanto vale.
@@ -411,8 +413,7 @@ class AthleteHomePage extends ConsumerWidget {
                       // card vazio para quem ainda não jogou.
                       Consumer(
                         builder: (context, ref, _) {
-                          final matches =
-                              ref
+                          final matches = ref
                                   .watch(
                                     currentAthleteMatchHistoryBundleProvider,
                                   )
@@ -610,7 +611,7 @@ class _HomeRegistrationTrackerSectionState
   Widget build(BuildContext context) {
     final items =
         ref.watch(athleteHomeInProgressRegistrationsProvider).valueOrNull ??
-        const <RegistrationProgress>[];
+            const <RegistrationProgress>[];
     if (items.isEmpty) return const SizedBox.shrink();
 
     return Padding(
@@ -956,4 +957,3 @@ class _HeroAvatar extends StatelessWidget {
     );
   }
 }
-

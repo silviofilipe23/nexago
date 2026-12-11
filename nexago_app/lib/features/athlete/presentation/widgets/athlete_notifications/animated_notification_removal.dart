@@ -18,7 +18,8 @@ class AnimatedNotificationRemoval extends StatefulWidget {
       _AnimatedNotificationRemovalState();
 }
 
-class _AnimatedNotificationRemovalState extends State<AnimatedNotificationRemoval>
+class _AnimatedNotificationRemovalState
+    extends State<AnimatedNotificationRemoval>
     with SingleTickerProviderStateMixin {
   static const _duration = Duration(milliseconds: 320);
 

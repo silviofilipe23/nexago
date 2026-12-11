@@ -80,8 +80,7 @@ class AthleteSettingsViewData {
     }
 
     if (extraCount <= 0) return base;
-    final suffix =
-        extraCount == 1 ? '(+1 esporte)' : '(+$extraCount esportes)';
+    final suffix = extraCount == 1 ? '(+1 esporte)' : '(+$extraCount esportes)';
     return '$base $suffix';
   }
 

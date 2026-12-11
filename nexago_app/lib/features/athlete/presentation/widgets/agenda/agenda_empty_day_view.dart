@@ -30,8 +30,7 @@ class AgendaEmptyDayView extends ConsumerWidget {
     final snapshot = nearbyAsync.valueOrNull;
     final nearbyCount = snapshot?.totalAvailableToday ?? 0;
     final proximityPhrase = snapshot?.proximityPhrase ?? 'perto de você';
-    final dayLabel =
-        label ?? formatAgendaEmptyDayLabel(selectedDay, now: now);
+    final dayLabel = label ?? formatAgendaEmptyDayLabel(selectedDay, now: now);
     final description = formatAgendaEmptyHeroDescription(
       nearbyCount,
       proximityPhrase,

@@ -183,7 +183,8 @@ class _SegmentedBar extends StatelessWidget {
                 borderRadius: BorderRadius.circular(4),
                 border: done
                     ? null
-                    : Border.all(color: context.themeColors.surfaceRaised, width: 2),
+                    : Border.all(
+                        color: context.themeColors.surfaceRaised, width: 2),
               ),
             ),
           ),

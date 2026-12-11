@@ -49,12 +49,15 @@ class FirestoreAthleteMatchHistoryDataSource
       return _emptyBundle(DateTime.now().year);
     }
 
-    final tournamentIds =
-        completed.map((m) => m.tournamentId).where((id) => id.isNotEmpty).toSet();
+    final tournamentIds = completed
+        .map((m) => m.tournamentId)
+        .where((id) => id.isNotEmpty)
+        .toSet();
     final tournamentDetails =
         await _tournamentsRepository.getTournamentDetails(tournamentIds);
     final tournamentNames = {
-      for (final entry in tournamentDetails.entries) entry.key: entry.value.name,
+      for (final entry in tournamentDetails.entries)
+        entry.key: entry.value.name,
     };
     final tournamentMeta = {
       for (final entry in tournamentDetails.entries)

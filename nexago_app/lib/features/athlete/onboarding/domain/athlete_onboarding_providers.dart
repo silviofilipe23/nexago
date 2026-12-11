@@ -17,14 +17,19 @@ import '../data/generic_account_avatar.dart';
 import 'athlete_onboarding_draft.dart';
 
 /// Etapas de rede do "Concluir cadastro", na ordem em que rodam.
-enum AthleteOnboardingSubmitStage { uploadAvatar, grantAthleteRole, saveProfile }
+enum AthleteOnboardingSubmitStage {
+  uploadAvatar,
+  grantAthleteRole,
+  saveProfile
+}
 
 /// Falha numa etapa do "Concluir cadastro". Carrega a etapa e a causa: a tela
 /// diz o que falhou (foto, rede, permissão) e o Crashlytics recebe
 /// `onboarding:<etapa>` — sem isso o atleta refaz o formulário inteiro atrás
 /// de um problema que era só de rede, e ninguém fica sabendo.
 class AthleteOnboardingSubmitException implements Exception {
-  const AthleteOnboardingSubmitException(this.stage, this.cause, [this.stackTrace]);
+  const AthleteOnboardingSubmitException(this.stage, this.cause,
+      [this.stackTrace]);
 
   final AthleteOnboardingSubmitStage stage;
   final Object cause;
@@ -118,6 +123,7 @@ class AthleteOnboardingDraftNotifier extends Notifier<AthleteOnboardingDraft> {
 
   void setName(String v) => state = state.copyWith(name: v);
   void setNickname(String v) => state = state.copyWith(nickname: v);
+
   /// WhatsApp digitado pelo atleta. Digitar um número novo derruba o selo:
   /// o SMS confirmou o número anterior, não este.
   void setPhoneNumber(String v) =>

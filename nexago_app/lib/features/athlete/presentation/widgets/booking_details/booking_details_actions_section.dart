@@ -29,6 +29,7 @@ class BookingDetailsActionsSection extends StatelessWidget {
 
   /// Por que não dá para remarcar pelo app (prazo ou já remarcou) — sem botão.
   final String? rescheduleHint;
+
   /// Peça na quadra — `null` quando a reserva não tem `arenaId` conhecido.
   final VoidCallback? onOrderAtCourt;
   final bool shareLoading;

@@ -102,7 +102,7 @@ class AgendaTimelineRow extends ConsumerWidget {
   final AthleteAgendaTimelineRow row;
   final String? highlightNextId;
   final Future<void> Function(AthleteAgendaRentalPayload rental)
-  onCancelBooking;
+      onCancelBooking;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -132,8 +132,7 @@ class AgendaTimelineRow extends ConsumerWidget {
                     style: AppTypography.mono(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
-                      color:
-                          item.rental?.stage ==
+                      color: item.rental?.stage ==
                               AthleteAgendaBookingStage.current
                           ? accent
                           : context.themeColors.onSurface,
@@ -142,8 +141,8 @@ class AgendaTimelineRow extends ConsumerWidget {
                   Text(
                     dateLabel,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: context.themeColors.onSurfaceMuted,
-                    ),
+                          color: context.themeColors.onSurfaceMuted,
+                        ),
                   ),
                 ],
               ),
@@ -168,13 +167,13 @@ class AgendaTimelineRow extends ConsumerWidget {
                     color: accent,
                     boxShadow:
                         item.rental?.stage == AthleteAgendaBookingStage.current
-                        ? [
-                            BoxShadow(
-                              color: accent.withValues(alpha: 0.35),
-                              blurRadius: 10,
-                            ),
-                          ]
-                        : null,
+                            ? [
+                                BoxShadow(
+                                  color: accent.withValues(alpha: 0.35),
+                                  blurRadius: 10,
+                                ),
+                              ]
+                            : null,
                   ),
                 ),
                 Container(
@@ -210,15 +209,15 @@ class _AgendaTimelineCard extends ConsumerWidget {
   final AthleteAgendaItem item;
   final bool highlighted;
   final Future<void> Function(AthleteAgendaRentalPayload rental)
-  onCancelBooking;
+      onCancelBooking;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return switch (item.kind) {
       AthleteAgendaItemKind.rental => _RentalCard(
-        item: item,
-        highlighted: highlighted,
-      ),
+          item: item,
+          highlighted: highlighted,
+        ),
       AthleteAgendaItemKind.tournament => _TournamentCard(item: item),
       AthleteAgendaItemKind.challenge => _ChallengeCard(item: item),
       AthleteAgendaItemKind.friendlyMatch => _FriendlyMatchCard(item: item),
@@ -407,10 +406,10 @@ class _RentalCard extends ConsumerWidget {
     final managedArenaName = arenaAsync?.valueOrNull?.name.trim();
     final displayArenaName =
         rental.arenaName.trim().isNotEmpty && rental.arenaName.trim() != 'Arena'
-        ? rental.arenaName.trim()
-        : (managedArenaName != null && managedArenaName.isNotEmpty
-              ? managedArenaName
-              : 'Arena');
+            ? rental.arenaName.trim()
+            : (managedArenaName != null && managedArenaName.isNotEmpty
+                ? managedArenaName
+                : 'Arena');
 
     final partnerName = rental.partnerName;
     final partnerInitials = rental.partnerInitials ?? '??';
@@ -419,8 +418,7 @@ class _RentalCard extends ConsumerWidget {
     final showStory =
         !rental.needsPayment && isBookingStoryShareable(rental.rawStatus);
     // Pós-jogo: a partida já começou (ou acabou) numa reserva garantida.
-    final showResult =
-        (stage == AthleteAgendaBookingStage.current ||
+    final showResult = (stage == AthleteAgendaBookingStage.current ||
             stage == AthleteAgendaBookingStage.past) &&
         isBookingStoryShareable(rental.rawStatus);
     final storyArgs = BookingStoryArgs(
@@ -758,9 +756,9 @@ class _ShareActionButton extends StatelessWidget {
       label: Text(
         label,
         style: Theme.of(context).textTheme.labelLarge?.copyWith(
-          fontWeight: FontWeight.w700,
-          color: context.themeColors.onSurface,
-        ),
+              fontWeight: FontWeight.w700,
+              color: context.themeColors.onSurface,
+            ),
       ),
       style: OutlinedButton.styleFrom(
         minimumSize: const Size.fromHeight(44),
@@ -784,7 +782,8 @@ void _openAgendaTournamentBracket(
     return;
   }
   if (categoryId.isEmpty) {
-    showAppSnackBar(context, 'Categoria indisponível. Abrindo detalhes do torneio.');
+    showAppSnackBar(
+        context, 'Categoria indisponível. Abrindo detalhes do torneio.');
     _openAgendaTournamentDetail(context, tournamentId);
     return;
   }
@@ -821,9 +820,8 @@ class _TournamentCard extends StatelessWidget {
     final isLive = tournament.isLive;
     final isDark = context.themeColors.isDark;
     final live = agendaCardAccent(AppColors.live, isDark: isDark);
-    final accent = isLive
-        ? live
-        : agendaCardAccent(item.accentColor, isDark: isDark);
+    final accent =
+        isLive ? live : agendaCardAccent(item.accentColor, isDark: isDark);
 
     return Material(
       color: Colors.transparent,
@@ -842,8 +840,8 @@ class _TournamentCard extends StatelessWidget {
             Material(
               color: Colors.transparent,
               child: InkWell(
-                onTap: () =>
-                    _openAgendaTournamentDetail(context, tournament.tournamentId),
+                onTap: () => _openAgendaTournamentDetail(
+                    context, tournament.tournamentId),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
                   child: Column(
@@ -853,8 +851,7 @@ class _TournamentCard extends StatelessWidget {
                         children: [
                           _KindBadge(label: 'TORNEIO', color: accent),
                           const SizedBox(width: 6),
-                          if (isLive)
-                            _MiniPill(label: 'AO VIVO', color: live),
+                          if (isLive) _MiniPill(label: 'AO VIVO', color: live),
                           const Spacer(),
                           Text(
                             item.statusLabel.toUpperCase(),
@@ -1033,9 +1030,8 @@ class _FriendlyMatchCard extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: matchId == null
-            ? null
-            : () => context.push('/bora-jogar/$matchId'),
+        onTap:
+            matchId == null ? null : () => context.push('/bora-jogar/$matchId'),
         borderRadius: BorderRadius.circular(agendaTimelineCardRadius),
         child: Container(
           padding: const EdgeInsets.all(14),
@@ -1109,11 +1105,11 @@ class _OutlinedKindBadge extends StatelessWidget {
           Text(
             label,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: color,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.4,
-              fontSize: 10,
-            ),
+                  color: color,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.4,
+                  fontSize: 10,
+                ),
           ),
         ],
       ),
@@ -1180,10 +1176,10 @@ class _KindBadge extends StatelessWidget {
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: color,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.3,
-        ),
+              color: color,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.3,
+            ),
       ),
     );
   }
@@ -1206,9 +1202,9 @@ class _MiniPill extends StatelessWidget {
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: color,
-          fontWeight: FontWeight.w700,
-        ),
+              color: color,
+              fontWeight: FontWeight.w700,
+            ),
       ),
     );
   }
@@ -1238,12 +1234,13 @@ Future<void> cancelAgendaBooking(
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(
-          friendlyErrorMessage(
-            e,
-            action: 'Não foi possível cancelar',
-            logReason: 'agenda:cancelar',
-          ),
-        )));
+      ..showSnackBar(SnackBar(
+          content: Text(
+        friendlyErrorMessage(
+          e,
+          action: 'Não foi possível cancelar',
+          logReason: 'agenda:cancelar',
+        ),
+      )));
   }
 }

@@ -74,7 +74,8 @@ class ProfileCompletionHeroCard extends StatelessWidget {
                       children: [
                         TextSpan(
                           text: 'Ganhe ',
-                          style: TextStyle(color: context.themeColors.onSurface),
+                          style:
+                              TextStyle(color: context.themeColors.onSurface),
                         ),
                         TextSpan(
                           text: '+$remainingXp XP',
@@ -89,7 +90,8 @@ class ProfileCompletionHeroCard extends StatelessWidget {
                       ? 'Torneios oficiais desbloqueados.'
                       : 'E destrave a categoria torneios.',
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: context.themeColors.onSurfaceMuted.withValues(alpha: 0.95),
+                    color: context.themeColors.onSurfaceMuted
+                        .withValues(alpha: 0.95),
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
                     height: 1.35,
@@ -222,7 +224,8 @@ class ProfileCompletionStepTile extends StatelessWidget {
         child: Ink(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: context.themeColors.surfaceRaised.withValues(alpha: done ? 0.5 : 0.85),
+            color: context.themeColors.surfaceRaised
+                .withValues(alpha: done ? 0.5 : 0.85),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: done

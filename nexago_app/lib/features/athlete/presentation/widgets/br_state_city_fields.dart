@@ -155,76 +155,88 @@ class _BrStateCityFieldsState extends ConsumerState<BrStateCityFields> {
         final stateItem = data.stateBySigla(uf);
 
         final stateField = DropdownButtonFormField<String>(
-              key: ValueKey<String>('uf_$uf'),
-              initialValue: stateItem?.sigla,
-              isExpanded: true,
-              style: widget.useOrganizerFormStyle
-                  ? _organizerFieldTextStyle(context)
-                  : null,
-              decoration: widget.useEditProfileStyle
-                  ? editProfileInputDecoration(
-                      context: context,
-                      label: 'ESTADO',
-                      required: true,
-                    )
-                  : widget.useOrganizerFormStyle
-                      ? _organizerFormDecoration(context)
-                      : const InputDecoration(
-                          labelText: 'Estado',
-                          border: OutlineInputBorder(),
-                        ),
-              hint: widget.useOrganizerFormStyle
-                  ? Text(
-                      'Selecione o estado',
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: context.themeColors.onSurfaceMuted,
-                          ),
-                    )
-                  : null,
-              items: BrLocationsData.states
-                  .map(
-                    (s) => DropdownMenuItem(
-                      value: s.sigla,
-                      child: Text(s.label),
+          key: ValueKey<String>('uf_$uf'),
+          initialValue: stateItem?.sigla,
+          isExpanded: true,
+          style: widget.useOrganizerFormStyle
+              ? _organizerFieldTextStyle(context)
+              : null,
+          decoration: widget.useEditProfileStyle
+              ? editProfileInputDecoration(
+                  context: context,
+                  label: 'ESTADO',
+                  required: true,
+                )
+              : widget.useOrganizerFormStyle
+                  ? _organizerFormDecoration(context)
+                  : const InputDecoration(
+                      labelText: 'Estado',
+                      border: OutlineInputBorder(),
                     ),
-                  )
-                  .toList(),
-              onChanged: (value) {
-                widget.onStateChanged(value);
-                _cityCtrl.clear();
-                widget.onCityChanged(null);
-                setState(() {});
+          hint: widget.useOrganizerFormStyle
+              ? Text(
+                  'Selecione o estado',
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: context.themeColors.onSurfaceMuted,
+                      ),
+                )
+              : null,
+          items: BrLocationsData.states
+              .map(
+                (s) => DropdownMenuItem(
+                  value: s.sigla,
+                  child: Text(s.label),
+                ),
+              )
+              .toList(),
+          onChanged: (value) {
+            widget.onStateChanged(value);
+            _cityCtrl.clear();
+            widget.onCityChanged(null);
+            setState(() {});
+          },
+          validator: widget.stateValidator ??
+              (v) {
+                if (v == null || v.isEmpty) return 'Selecione o estado';
+                return null;
               },
-              validator: widget.stateValidator ??
-                  (v) {
-                    if (v == null || v.isEmpty) return 'Selecione o estado';
-                    return null;
-                  },
-            );
+        );
 
         final cityField = TextFormField(
-              controller: _cityCtrl,
-              readOnly: true,
-              style: widget.useOrganizerFormStyle
-                  ? _organizerFieldTextStyle(context)
-                  : null,
-              onTap: () => _openCitySearch(data),
-              decoration: widget.useEditProfileStyle
-                  ? editProfileInputDecoration(
-                      context: context,
-                      label: 'CIDADE',
-                      required: true,
+          controller: _cityCtrl,
+          readOnly: true,
+          style: widget.useOrganizerFormStyle
+              ? _organizerFieldTextStyle(context)
+              : null,
+          onTap: () => _openCitySearch(data),
+          decoration: widget.useEditProfileStyle
+              ? editProfileInputDecoration(
+                  context: context,
+                  label: 'CIDADE',
+                  required: true,
+                  hintText: uf == null ? 'Selecione o estado' : 'Buscar cidade',
+                  prefixIcon: Icon(
+                    Icons.location_on_outlined,
+                    size: 20,
+                    color: uf == null
+                        ? context.themeColors.onSurfaceMuted
+                            .withValues(alpha: 0.4)
+                        : context.themeColors.onSurfaceMuted,
+                  ),
+                  suffixIcon: Icon(
+                    Icons.search_rounded,
+                    color: uf == null
+                        ? context.themeColors.onSurfaceMuted
+                            .withValues(alpha: 0.4)
+                        : AppColors.brand,
+                  ),
+                )
+              : widget.useOrganizerFormStyle
+                  ? _organizerFormDecoration(
+                      context,
                       hintText:
                           uf == null ? 'Selecione o estado' : 'Buscar cidade',
-                      prefixIcon: Icon(
-                        Icons.location_on_outlined,
-                        size: 20,
-                        color: uf == null
-                            ? context.themeColors.onSurfaceMuted
-                                .withValues(alpha: 0.4)
-                            : context.themeColors.onSurfaceMuted,
-                      ),
                       suffixIcon: Icon(
                         Icons.search_rounded,
                         color: uf == null
@@ -233,42 +245,27 @@ class _BrStateCityFieldsState extends ConsumerState<BrStateCityFields> {
                             : AppColors.brand,
                       ),
                     )
-                  : widget.useOrganizerFormStyle
-                      ? _organizerFormDecoration(
-                          context,
-                          hintText: uf == null
-                              ? 'Selecione o estado'
-                              : 'Buscar cidade',
-                          suffixIcon: Icon(
-                            Icons.search_rounded,
-                            color: uf == null
-                                ? context.themeColors.onSurfaceMuted
-                                    .withValues(alpha: 0.4)
-                                : AppColors.brand,
-                          ),
-                        )
-                      : InputDecoration(
-                          labelText: 'Cidade',
-                          hintText: uf == null
-                              ? 'Selecione o estado'
-                              : 'Buscar cidade',
-                          border: const OutlineInputBorder(),
-                          suffixIcon: Icon(
-                            Icons.search_rounded,
-                            color: uf == null
-                                ? context.themeColors.onSurfaceMuted
-                                    .withValues(alpha: 0.4)
-                                : AppColors.brand,
-                          ),
-                        ),
-              validator: widget.cityValidator ??
-                  (v) {
-                    if (v == null || v.trim().isEmpty) {
-                      return 'Selecione a cidade';
-                    }
-                    return null;
-                  },
-            );
+                  : InputDecoration(
+                      labelText: 'Cidade',
+                      hintText:
+                          uf == null ? 'Selecione o estado' : 'Buscar cidade',
+                      border: const OutlineInputBorder(),
+                      suffixIcon: Icon(
+                        Icons.search_rounded,
+                        color: uf == null
+                            ? context.themeColors.onSurfaceMuted
+                                .withValues(alpha: 0.4)
+                            : AppColors.brand,
+                      ),
+                    ),
+          validator: widget.cityValidator ??
+              (v) {
+                if (v == null || v.trim().isEmpty) {
+                  return 'Selecione a cidade';
+                }
+                return null;
+              },
+        );
 
         if (widget.horizontalLayout) {
           return Row(
@@ -356,7 +353,8 @@ class _CitySearchSheetState extends State<_CitySearchSheet> {
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: context.themeColors.onSurfaceMuted.withValues(alpha: 0.35),
+                color:
+                    context.themeColors.onSurfaceMuted.withValues(alpha: 0.35),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),

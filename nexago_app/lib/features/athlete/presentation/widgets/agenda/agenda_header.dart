@@ -200,9 +200,8 @@ class _HeaderIconButton extends StatelessWidget {
       tooltip: tooltip,
       onPressed: onTap,
       style: IconButton.styleFrom(
-        foregroundColor: active
-            ? AppColors.brand
-            : context.themeColors.onSurfaceMuted,
+        foregroundColor:
+            active ? AppColors.brand : context.themeColors.onSurfaceMuted,
         side: active
             ? const BorderSide(color: AppColors.brand, width: 1.5)
             : BorderSide(color: context.themeColors.surfaceRaised),

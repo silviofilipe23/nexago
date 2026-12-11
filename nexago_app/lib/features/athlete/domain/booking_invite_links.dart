@@ -6,7 +6,15 @@ import '../../../core/links/nexago_links.dart';
 String bookingInviteUrl(String inviteId) =>
     '$kAthletePortalBaseUrl/convite/${Uri.encodeComponent(inviteId)}';
 
-const _weekdays = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
+const _weekdays = [
+  'segunda',
+  'terça',
+  'quarta',
+  'quinta',
+  'sexta',
+  'sábado',
+  'domingo'
+];
 
 /// "sábado, 24/10 às 19:00" (horário de parede da reserva).
 String bookingInviteWhenLabel(DateTime startAt) {
@@ -24,7 +32,8 @@ String bookingInviteShareMessage({
   required String inviteId,
   int openSlots = 0,
 }) {
-  final arena = arenaName.trim().isEmpty ? 'na arena' : 'na ${arenaName.trim()}';
+  final arena =
+      arenaName.trim().isEmpty ? 'na arena' : 'na ${arenaName.trim()}';
   final slots = switch (openSlots) {
     <= 0 => '',
     1 => ' Falta 1 pra fechar o jogo.',

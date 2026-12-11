@@ -110,7 +110,8 @@ class AthleteFollowService {
   Future<Map<String, Set<String>>> fetchFollowerIdsForAthletes(
     Iterable<String> athleteIds,
   ) async {
-    final unique = athleteIds.map((id) => id.trim()).where((id) => id.isNotEmpty).toSet();
+    final unique =
+        athleteIds.map((id) => id.trim()).where((id) => id.isNotEmpty).toSet();
     final result = <String, Set<String>>{};
     await Future.wait(
       unique.map((athleteId) async {

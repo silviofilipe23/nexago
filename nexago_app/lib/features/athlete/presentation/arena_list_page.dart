@@ -501,7 +501,8 @@ class _ArenaListPageState extends ConsumerState<ArenaListPage>
     required bool isFavorite,
   }) async {
     if (userId == null || userId.isEmpty) {
-      showAppSnackBar(context, 'Faça login para favoritar arenas.', isError: true);
+      showAppSnackBar(context, 'Faça login para favoritar arenas.',
+          isError: true);
       return;
     }
     if (_favoritePendingArenaIds.contains(arenaId)) return;

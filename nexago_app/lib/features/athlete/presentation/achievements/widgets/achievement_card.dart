@@ -173,7 +173,8 @@ class _LockedOrProgressContent extends StatelessWidget {
             child: LinearProgressIndicator(
               value: (status as AchievementInProgress).progress,
               minHeight: 5,
-              backgroundColor: context.themeColors.onSurfaceMuted.withValues(alpha: 0.15),
+              backgroundColor:
+                  context.themeColors.onSurfaceMuted.withValues(alpha: 0.15),
               color: AppColors.brand,
             ),
           ),
@@ -253,13 +254,15 @@ class _IconBox extends StatelessWidget {
                 color: context.themeColors.surfaceRaised,
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: context.themeColors.onSurfaceMuted.withValues(alpha: 0.2),
+                  color:
+                      context.themeColors.onSurfaceMuted.withValues(alpha: 0.2),
                 ),
               ),
               child: Icon(
                 Icons.lock_rounded,
                 size: 12,
-                color: context.themeColors.onSurfaceMuted.withValues(alpha: 0.7),
+                color:
+                    context.themeColors.onSurfaceMuted.withValues(alpha: 0.7),
               ),
             ),
           ),

@@ -125,8 +125,9 @@ class _MissionRow extends StatelessWidget {
             missionTitle(status.mission),
             style: theme.textTheme.bodyMedium?.copyWith(
               fontWeight: FontWeight.w700,
-              color:
-                  status.completed ? context.themeColors.win : context.themeColors.onSurface,
+              color: status.completed
+                  ? context.themeColors.win
+                  : context.themeColors.onSurface,
             ),
           ),
         ),

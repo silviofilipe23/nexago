@@ -95,7 +95,8 @@ class _FormRow extends StatelessWidget {
               spacing: 6,
               runSpacing: 6,
               children: [
-                for (final won in row.results) _FormChip(isWin: won, theme: theme),
+                for (final won in row.results)
+                  _FormChip(isWin: won, theme: theme),
               ],
             ),
           ),

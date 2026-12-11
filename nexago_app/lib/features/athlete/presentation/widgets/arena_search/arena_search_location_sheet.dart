@@ -31,7 +31,8 @@ Future<void> showArenaSearchLocationSheet({
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: context.themeColors.onSurfaceMuted.withValues(alpha: 0.35),
+                    color: context.themeColors.onSurfaceMuted
+                        .withValues(alpha: 0.35),
                     borderRadius: BorderRadius.circular(999),
                   ),
                 ),

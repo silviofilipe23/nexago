@@ -110,7 +110,8 @@ class MatchHistorySeasonCard extends StatelessWidget {
                                     child: Container(
                                       decoration: BoxDecoration(
                                         color: AppColors.win,
-                                        borderRadius: const BorderRadius.vertical(
+                                        borderRadius:
+                                            const BorderRadius.vertical(
                                           top: Radius.circular(3),
                                         ),
                                       ),
@@ -122,7 +123,8 @@ class MatchHistorySeasonCard extends StatelessWidget {
                                     child: Container(
                                       decoration: BoxDecoration(
                                         color: AppColors.live,
-                                        borderRadius: const BorderRadius.vertical(
+                                        borderRadius:
+                                            const BorderRadius.vertical(
                                           top: Radius.circular(3),
                                         ),
                                       ),

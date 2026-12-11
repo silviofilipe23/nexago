@@ -24,10 +24,10 @@ abstract final class AthleteSettingsTokens {
       );
 
   static BoxDecoration dangerDecoration(BuildContext context) => BoxDecoration(
-    color: context.themeColors.surfaceRaised,
-    borderRadius: BorderRadius.circular(cardRadius),
-    border: Border.all(color: AppColors.live.withValues(alpha: 0.35)),
-  );
+        color: context.themeColors.surfaceRaised,
+        borderRadius: BorderRadius.circular(cardRadius),
+        border: Border.all(color: AppColors.live.withValues(alpha: 0.35)),
+      );
 }
 
 class AthleteSettingsGroup extends StatelessWidget {
@@ -165,8 +165,7 @@ class AthleteSettingsTile extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   fontWeight: FontWeight.w800,
-                                  color:
-                                      titleColor ??
+                                  color: titleColor ??
                                       context.themeColors.onSurface,
                                 ),
                               ),
@@ -336,9 +335,9 @@ class AthleteSettingsMutedTrailing extends StatelessWidget {
       child: Text(
         label,
         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: context.themeColors.onSurfaceMuted,
-          fontWeight: FontWeight.w600,
-        ),
+              color: context.themeColors.onSurfaceMuted,
+              fontWeight: FontWeight.w600,
+            ),
       ),
     );
   }

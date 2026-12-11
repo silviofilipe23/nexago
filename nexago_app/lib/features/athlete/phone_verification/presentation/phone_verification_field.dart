@@ -125,7 +125,8 @@ class PhoneVerificationField extends StatelessWidget {
           SizedBox(height: 6),
           Text(
             errorText!,
-            style: theme.textTheme.bodySmall?.copyWith(color: context.themeColors.live),
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: context.themeColors.live),
           ),
         ],
       ],

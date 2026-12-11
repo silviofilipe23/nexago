@@ -69,7 +69,8 @@ class _FirebaseAuthUid implements FirebaseAuthProviderLike {
       _read.read(firebaseAuthProvider).currentUser?.uid.trim();
 }
 
-final athleteRatingRepositoryProvider = Provider<AthleteRatingRepository>((ref) {
+final athleteRatingRepositoryProvider =
+    Provider<AthleteRatingRepository>((ref) {
   return AthleteRatingRepository(
     ref.watch(firestoreProvider),
     _FirebaseAuthUid(ref),

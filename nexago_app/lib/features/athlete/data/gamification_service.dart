@@ -123,7 +123,9 @@ class GamificationService {
     final mid = matchId.trim();
     if (uid.isEmpty || mid.isEmpty) return Stream.value(null);
 
-    return _eventRef(uid, tournamentMatchXpEventId(mid)).snapshots().map((snap) {
+    return _eventRef(uid, tournamentMatchXpEventId(mid))
+        .snapshots()
+        .map((snap) {
       if (!snap.exists) return null;
       final data = snap.data();
       if (data == null) return null;
@@ -162,14 +164,12 @@ class GamificationService {
       final data = doc.data() ?? <String, dynamic>{};
       final missionMap =
           (data['missions'] as Map<String, dynamic>?) ?? <String, dynamic>{};
-      final items = GamificationMission.values
-          .map((mission) {
-            return DailyMissionStatus(
-              mission: mission,
-              completed: missionMap[mission.id] == true,
-            );
-          })
-          .toList(growable: false);
+      final items = GamificationMission.values.map((mission) {
+        return DailyMissionStatus(
+          mission: mission,
+          completed: missionMap[mission.id] == true,
+        );
+      }).toList(growable: false);
       return DailyMissionBundle(dayKey: dayKey, missions: items);
     });
   }
@@ -180,9 +180,10 @@ class GamificationService {
     Map<String, dynamic> data, {
     String? title,
   }) {
-    final completedMissionIds = ((data['completedMissionIds'] as List?) ?? const [])
-        .map((e) => e.toString())
-        .toList(growable: false);
+    final completedMissionIds =
+        ((data['completedMissionIds'] as List?) ?? const [])
+            .map((e) => e.toString())
+            .toList(growable: false);
     final unlockedAchievementIds =
         ((data['unlockedAchievementIds'] as List?) ?? const [])
             .map((e) => e.toString())
@@ -201,7 +202,8 @@ class GamificationService {
   /// Registra compartilhamento de perfil (contador + missão diária + conquistas).
   /// Server-side via Cloud Function `recordProfileShare` (rules bloqueiam escrita
   /// do client em `gamification*`).
-  Future<GamificationFeedback?> onProfileShared({required String userId}) async {
+  Future<GamificationFeedback?> onProfileShared(
+      {required String userId}) async {
     final uid = userId.trim();
     if (uid.isEmpty) return null;
 

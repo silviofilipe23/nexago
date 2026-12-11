@@ -39,7 +39,8 @@ class AthleteSportsInviteBanner extends StatelessWidget {
                   ),
                   children: [
                     const TextSpan(
-                      text: 'Adicionar um segundo esporte aumenta seus convites em ',
+                      text:
+                          'Adicionar um segundo esporte aumenta seus convites em ',
                     ),
                     TextSpan(
                       text: '3x',

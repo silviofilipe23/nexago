@@ -72,7 +72,8 @@ class _SlotCard extends StatelessWidget {
             children: [
               if (slot.isPopular)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
                     color: AppColors.live.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(6),
@@ -120,7 +121,8 @@ class _SlotCard extends StatelessWidget {
             child: Center(
               child: Icon(
                 Icons.sports_tennis_rounded,
-                color: context.themeColors.onSurfaceMuted.withValues(alpha: 0.4),
+                color:
+                    context.themeColors.onSurfaceMuted.withValues(alpha: 0.4),
                 size: 20,
               ),
             ),

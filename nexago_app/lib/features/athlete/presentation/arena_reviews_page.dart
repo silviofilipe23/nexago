@@ -74,13 +74,14 @@ class _ArenaReviewsPageState extends ConsumerState<ArenaReviewsPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(
-            friendlyErrorMessage(
-              e,
-              action: 'Não foi possível atualizar a curtida',
-              logReason: 'avaliacao:curtir',
-            ),
-          )),
+        SnackBar(
+            content: Text(
+          friendlyErrorMessage(
+            e,
+            action: 'Não foi possível atualizar a curtida',
+            logReason: 'avaliacao:curtir',
+          ),
+        )),
       );
     } finally {
       if (mounted) setState(() => _busyLikes.remove(review.id));
@@ -133,13 +134,14 @@ class _ArenaReviewsPageState extends ConsumerState<ArenaReviewsPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(
-          friendlyErrorMessage(
-            e,
-            action: 'Não foi possível denunciar',
-            logReason: 'avaliacao:denunciar',
-          ),
-        )));
+      ).showSnackBar(SnackBar(
+          content: Text(
+        friendlyErrorMessage(
+          e,
+          action: 'Não foi possível denunciar',
+          logReason: 'avaliacao:denunciar',
+        ),
+      )));
     } finally {
       if (mounted) setState(() => _busyReports.remove(review.id));
     }
@@ -217,9 +219,8 @@ class _ArenaReviewsPageState extends ConsumerState<ArenaReviewsPage> {
       }
 
       final snap = await query.get();
-      final page = snap.docs
-          .map(ArenaReview.fromFirestore)
-          .toList(growable: false);
+      final page =
+          snap.docs.map(ArenaReview.fromFirestore).toList(growable: false);
       final enriched = await _enrichAthleteNames(firestore, page);
 
       if (!mounted) return;
@@ -249,20 +250,18 @@ class _ArenaReviewsPageState extends ConsumerState<ArenaReviewsPage> {
   }
 
   List<ArenaReview> _filteredReviews() {
-    final list = _reviews
-        .where((review) {
-          switch (_ratingFilter) {
-            case _ReviewRatingFilter.all:
-              return true;
-            case _ReviewRatingFilter.five:
-              return review.rating >= 5;
-            case _ReviewRatingFilter.four:
-              return review.rating >= 4;
-            case _ReviewRatingFilter.threeOrLess:
-              return review.rating <= 3;
-          }
-        })
-        .toList(growable: false);
+    final list = _reviews.where((review) {
+      switch (_ratingFilter) {
+        case _ReviewRatingFilter.all:
+          return true;
+        case _ReviewRatingFilter.five:
+          return review.rating >= 5;
+        case _ReviewRatingFilter.four:
+          return review.rating >= 4;
+        case _ReviewRatingFilter.threeOrLess:
+          return review.rating <= 3;
+      }
+    }).toList(growable: false);
 
     final sorted = [...list];
     sorted.sort((a, b) {
@@ -354,8 +353,8 @@ class _ArenaReviewsPageState extends ConsumerState<ArenaReviewsPage> {
     final name = widget.arenaName?.trim().isNotEmpty == true
         ? widget.arenaName!.trim()
         : (arena?.name.trim().isNotEmpty == true
-              ? arena!.name.trim()
-              : 'Arena');
+            ? arena!.name.trim()
+            : 'Arena');
     final city = widget.arenaCity?.trim().isNotEmpty == true
         ? widget.arenaCity!.trim()
         : (arena?.city?.trim() ?? '');
@@ -372,14 +371,12 @@ class _ArenaReviewsPageState extends ConsumerState<ArenaReviewsPage> {
     final avg = _summaryAverageRating(arena, reputation);
     final distribution = _summaryRatingDistribution(reputation);
     final maxCount = distribution.values.fold<int>(1, (a, b) => a > b ? a : b);
-    final replied = _reviews
-        .where((r) => r.reply != null)
-        .toList(growable: false);
+    final replied =
+        _reviews.where((r) => r.reply != null).toList(growable: false);
     final withComment = _reviews
         .where((r) => (r.comment?.isNotEmpty ?? false))
         .toList(growable: false);
-    final recent = [..._reviews]
-      ..sort((a, b) {
+    final recent = [..._reviews]..sort((a, b) {
         final aMs = a.createdAt?.millisecondsSinceEpoch ?? 0;
         final bMs = b.createdAt?.millisecondsSinceEpoch ?? 0;
         return bMs.compareTo(aMs);
@@ -387,9 +384,8 @@ class _ArenaReviewsPageState extends ConsumerState<ArenaReviewsPage> {
     final recentSlice = recent.take(5);
     final metricQuadra = avg;
     final metricAtendimento = replied.isEmpty ? avg : _averageRating(replied);
-    final metricEstrutura = withComment.isEmpty
-        ? avg
-        : _averageRating(withComment);
+    final metricEstrutura =
+        withComment.isEmpty ? avg : _averageRating(withComment);
     final metricLocalizacao = _averageRating(recentSlice);
 
     return Container(
@@ -428,9 +424,8 @@ class _ArenaReviewsPageState extends ConsumerState<ArenaReviewsPage> {
                               ? Icons.star_rounded
                               : Icons.star_outline_rounded,
                           size: 16,
-                          color: filled
-                              ? const Color(0xFFFF7A1B)
-                              : Colors.white24,
+                          color:
+                              filled ? const Color(0xFFFF7A1B) : Colors.white24,
                         );
                       }),
                     ),
@@ -594,8 +589,7 @@ class _ArenaReviewsPageState extends ConsumerState<ArenaReviewsPage> {
           _FilterChip(
             label: 'Todas',
             count: allCount,
-            selected:
-                _sortMode == _ReviewSortMode.recent &&
+            selected: _sortMode == _ReviewSortMode.recent &&
                 _ratingFilter == _ReviewRatingFilter.all,
             onTap: () {
               setState(() {
@@ -607,8 +601,7 @@ class _ArenaReviewsPageState extends ConsumerState<ArenaReviewsPage> {
           SizedBox(width: 8),
           _FilterChip(
             label: 'Recentes',
-            selected:
-                _sortMode == _ReviewSortMode.recent &&
+            selected: _sortMode == _ReviewSortMode.recent &&
                 _ratingFilter != _ReviewRatingFilter.all,
             onTap: () => setState(() => _sortMode = _ReviewSortMode.recent),
           ),
@@ -657,8 +650,7 @@ class _ArenaReviewsPageState extends ConsumerState<ArenaReviewsPage> {
     final avatarUrl = isMine
         ? (review.athleteAvatarUrl ?? profile?.avatarUrl)
         : review.athleteAvatarUrl;
-    final likes =
-        ref.watch(reviewLikesProvider(review.id)).valueOrNull ??
+    final likes = ref.watch(reviewLikesProvider(review.id)).valueOrNull ??
         review.likesCount;
     final likedByMe =
         ref.watch(reviewLikedByMeProvider(review.id)).valueOrNull ?? false;
@@ -679,9 +671,8 @@ class _ArenaReviewsPageState extends ConsumerState<ArenaReviewsPage> {
                 size: 50,
                 initials: _initials(athleteName),
                 imageUrl: avatarUrl,
-                backgroundColor: isMine
-                    ? const Color(0xFF7E78FF)
-                    : const Color(0xFF3DB7FF),
+                backgroundColor:
+                    isMine ? const Color(0xFF7E78FF) : const Color(0xFF3DB7FF),
               ),
               SizedBox(width: 10),
               Expanded(
@@ -749,9 +740,8 @@ class _ArenaReviewsPageState extends ConsumerState<ArenaReviewsPage> {
                             ? Icons.star_rounded
                             : Icons.star_outline_rounded,
                         size: 18,
-                        color: filled
-                            ? const Color(0xFFFF7A1B)
-                            : Colors.white24,
+                        color:
+                            filled ? const Color(0xFFFF7A1B) : Colors.white24,
                       );
                     }),
                   ),
@@ -964,75 +954,84 @@ class _ArenaReviewsPageState extends ConsumerState<ArenaReviewsPage> {
       body: _loadingInitial
           ? const NexaListSkeleton(count: 5, lines: 3)
           : _errorMessage != null && _reviews.isEmpty
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(_errorMessage!, textAlign: TextAlign.center),
-                    SizedBox(height: 12),
-                    FilledButton(
-                      onPressed: () => _loadPage(reset: true),
-                      child: Text('Tentar novamente'),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          : _reviews.isEmpty
-          ? Center(child: Text('Ainda não há avaliações.'))
-          : NexaReadableInset(builder: (_, inset) => ListView(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 24).add(EdgeInsets.symmetric(horizontal: inset)),
-              children: [
-                _buildTopSummaryCard(arena, reputation),
-                SizedBox(height: 12),
-                // _buildReviewPromptCard(pendingReview),
-                if (socialProof != null) ...[
-                  SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF112616),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: const Color(0xFF2E7D32).withValues(alpha: 0.5),
-                      ),
-                    ),
-                    child: Text(
-                      socialProof,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: const Color(0xFF81C784),
-                        fontWeight: FontWeight.w700,
-                      ),
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(_errorMessage!, textAlign: TextAlign.center),
+                        SizedBox(height: 12),
+                        FilledButton(
+                          onPressed: () => _loadPage(reset: true),
+                          child: Text('Tentar novamente'),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-                SizedBox(height: 12),
-                _buildFiltersBar(),
-                SizedBox(height: 14),
-                if (filtered.isEmpty)
-                  Padding(
-                    padding: EdgeInsets.symmetric(vertical: 16),
-                    child: Center(
-                      child: Text(
-                        'Nenhuma avaliação encontrada para este filtro.',
-                        style: TextStyle(color: context.themeColors.onSurfaceMuted),
-                      ),
-                    ),
-                  ),
-                ...filtered.map(
-                  (review) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _buildReviewCard(review, currentUserId),
-                  ),
-                ),
-                _buildPaginationFooter(),
-              ],
-            )),
+                )
+              : _reviews.isEmpty
+                  ? Center(child: Text('Ainda não há avaliações.'))
+                  : NexaReadableInset(
+                      builder: (_, inset) => ListView(
+                            padding: const EdgeInsets.fromLTRB(16, 10, 16, 24)
+                                .add(EdgeInsets.symmetric(horizontal: inset)),
+                            children: [
+                              _buildTopSummaryCard(arena, reputation),
+                              SizedBox(height: 12),
+                              // _buildReviewPromptCard(pendingReview),
+                              if (socialProof != null) ...[
+                                SizedBox(height: 12),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 10,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF112616),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: const Color(0xFF2E7D32)
+                                          .withValues(alpha: 0.5),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    socialProof,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                          color: const Color(0xFF81C784),
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                  ),
+                                ),
+                              ],
+                              SizedBox(height: 12),
+                              _buildFiltersBar(),
+                              SizedBox(height: 14),
+                              if (filtered.isEmpty)
+                                Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 16),
+                                  child: Center(
+                                    child: Text(
+                                      'Nenhuma avaliação encontrada para este filtro.',
+                                      style: TextStyle(
+                                          color: context
+                                              .themeColors.onSurfaceMuted),
+                                    ),
+                                  ),
+                                ),
+                              ...filtered.map(
+                                (review) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child:
+                                      _buildReviewCard(review, currentUserId),
+                                ),
+                              ),
+                              _buildPaginationFooter(),
+                            ],
+                          )),
     );
   }
 }

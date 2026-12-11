@@ -446,8 +446,10 @@ class _AthleteRow extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           switch (state) {
-            _RowState.playing => _Tag(label: 'No jogo', color: colors.onSurfaceMuted),
-            _RowState.invited => const _Tag(label: 'Convidado', color: Color(0xFF2E7D32)),
+            _RowState.playing =>
+              _Tag(label: 'No jogo', color: colors.onSurfaceMuted),
+            _RowState.invited =>
+              const _Tag(label: 'Convidado', color: Color(0xFF2E7D32)),
             _RowState.sending => const SizedBox(
                 width: 20,
                 height: 20,

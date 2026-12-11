@@ -35,7 +35,8 @@ class _AthleteFavoriteArenasPageState
     required String arenaId,
   }) async {
     if (userId == null || userId.isEmpty) {
-      showAppSnackBar(context, 'Faça login para favoritar arenas.', isError: true);
+      showAppSnackBar(context, 'Faça login para favoritar arenas.',
+          isError: true);
       return;
     }
     if (_favoritePendingArenaIds.contains(arenaId)) return;
@@ -159,62 +160,67 @@ class _AthleteFavoriteArenasPageState
                     );
                   }
 
-                  return NexaReadableInset(builder: (_, inset) => ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 28).add(EdgeInsets.symmetric(horizontal: inset)),
-                    physics: const BouncingScrollPhysics(),
-                    itemCount: arenas.length + 1,
-                    separatorBuilder: (_, index) {
-                      if (index == 0) return const SizedBox(height: 12);
-                      return const SizedBox(height: 12);
-                    },
-                    itemBuilder: (context, index) {
-                      if (index == 0) {
-                        return Text(
-                          '${arenas.length} arena${arenas.length == 1 ? '' : 's'}',
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: context.themeColors.onSurfaceMuted,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        );
-                      }
-
-                      final arena = arenas[index - 1];
-                      final searchResult = searchByArenaId[arena.id];
-                      final slot = searchResult?.selectedSlot;
-                      final nextLabel = slot?.startTime.trim();
-
-                      return FavoriteArenaCard(
-                        arena: arena,
-                        height: nextLabel != null && nextLabel.isNotEmpty
-                            ? 168
-                            : 140,
-                        isFavoritePending:
-                            _favoritePendingArenaIds.contains(arena.id),
-                        onTap: () => openArenaDetail(context, arena),
-                        onToggleFavorite: _favoritePendingArenaIds
-                                .contains(arena.id)
-                            ? null
-                            : () => _toggleFavorite(
-                                  userId: userId,
-                                  arenaId: arena.id,
-                                ),
-                        nextSlotLabel: searchResult?.hasAvailability == true
-                            ? nextLabel
-                            : null,
-                        onReserve: searchResult?.hasAvailability == true &&
-                                slot != null
-                            ? () => openArenaBookingSlots(
-                                  context,
-                                  arena: arena,
-                                  slot: slot,
-                                  date: slotDayOnly(
-                                    slotFilters?.date ?? slot.date,
+                  return NexaReadableInset(
+                      builder: (_, inset) => ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(20, 20, 20, 28)
+                                .add(EdgeInsets.symmetric(horizontal: inset)),
+                            physics: const BouncingScrollPhysics(),
+                            itemCount: arenas.length + 1,
+                            separatorBuilder: (_, index) {
+                              if (index == 0) return const SizedBox(height: 12);
+                              return const SizedBox(height: 12);
+                            },
+                            itemBuilder: (context, index) {
+                              if (index == 0) {
+                                return Text(
+                                  '${arenas.length} arena${arenas.length == 1 ? '' : 's'}',
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    color: context.themeColors.onSurfaceMuted,
+                                    fontWeight: FontWeight.w700,
                                   ),
-                                )
-                            : null,
-                      );
-                    },
-                  ));
+                                );
+                              }
+
+                              final arena = arenas[index - 1];
+                              final searchResult = searchByArenaId[arena.id];
+                              final slot = searchResult?.selectedSlot;
+                              final nextLabel = slot?.startTime.trim();
+
+                              return FavoriteArenaCard(
+                                arena: arena,
+                                height:
+                                    nextLabel != null && nextLabel.isNotEmpty
+                                        ? 168
+                                        : 140,
+                                isFavoritePending:
+                                    _favoritePendingArenaIds.contains(arena.id),
+                                onTap: () => openArenaDetail(context, arena),
+                                onToggleFavorite:
+                                    _favoritePendingArenaIds.contains(arena.id)
+                                        ? null
+                                        : () => _toggleFavorite(
+                                              userId: userId,
+                                              arenaId: arena.id,
+                                            ),
+                                nextSlotLabel:
+                                    searchResult?.hasAvailability == true
+                                        ? nextLabel
+                                        : null,
+                                onReserve:
+                                    searchResult?.hasAvailability == true &&
+                                            slot != null
+                                        ? () => openArenaBookingSlots(
+                                              context,
+                                              arena: arena,
+                                              slot: slot,
+                                              date: slotDayOnly(
+                                                slotFilters?.date ?? slot.date,
+                                              ),
+                                            )
+                                        : null,
+                              );
+                            },
+                          ));
                 },
               ),
             ),

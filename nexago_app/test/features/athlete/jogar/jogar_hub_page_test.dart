@@ -6,9 +6,13 @@ import 'package:nexago_app/core/auth/active_role_providers.dart';
 import 'package:nexago_app/core/observability/analytics_service.dart';
 import 'package:nexago_app/core/router/routes.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
+import 'package:nexago_app/features/arenas/domain/arena_list_item.dart';
 import 'package:nexago_app/features/athlete/domain/agenda/agenda_widget_snapshot.dart';
+import 'package:nexago_app/features/athlete/domain/athlete_profile.dart';
 import 'package:nexago_app/features/athlete/domain/athlete_profile_providers.dart';
 import 'package:nexago_app/features/athlete/domain/athlete_shell_providers.dart';
+import 'package:nexago_app/features/athlete/domain/favorites_providers.dart';
+import 'package:nexago_app/features/athlete/domain/jogar/jogar_hub_badges_provider.dart';
 import 'package:nexago_app/features/athlete/domain/jogar/jogar_next_game_provider.dart';
 import 'package:nexago_app/features/athlete/presentation/jogar/jogar_hub_page.dart';
 import 'package:nexago_app/features/friendly_match/domain/friendly_match_models.dart';
@@ -21,6 +25,9 @@ Future<ProviderContainer> _pumpHub(
   bool friendlyMatchEnabled = true,
   int pendingCount = 0,
   AgendaWidgetEntry? nextGame,
+  JogarHubBadges badges = const JogarHubBadges(),
+  List<ArenaListItem> favorites = const [],
+  AthleteProfile? profile,
   Size surfaceSize = const Size(430, 1600),
 }) async {
   await tester.binding.setSurfaceSize(surfaceSize);
@@ -33,6 +40,11 @@ Future<ProviderContainer> _pumpHub(
         builder: (_, __) => const Scaffold(body: JogarHubPage()),
       ),
       GoRoute(
+        path: AppRoutes.favoriteArenas,
+        name: AppRouteNames.favoriteArenas,
+        builder: (_, __) => const Scaffold(body: Text('todas as favoritas')),
+      ),
+      GoRoute(
         path: AppRoutes.clubSessionsDiscovery,
         name: AppRouteNames.clubSessionsDiscovery,
         builder: (_, __) => const Scaffold(body: Text('lista de clubinhos')),
@@ -43,7 +55,7 @@ Future<ProviderContainer> _pumpHub(
 
   final container = ProviderContainer(
     overrides: [
-      athleteProfileProvider.overrideWith((ref) => Stream.value(null)),
+      athleteProfileProvider.overrideWith((ref) => Stream.value(profile)),
       hasMultipleMobileRolesProvider.overrideWithValue(false),
       analyticsServiceProvider.overrideWithValue(RecordingAnalytics()),
       friendlyMatchConfigProvider.overrideWith(
@@ -52,6 +64,8 @@ Future<ProviderContainer> _pumpHub(
         ),
       ),
       friendlyMatchPendingCountProvider.overrideWithValue(pendingCount),
+      jogarHubBadgesProvider.overrideWithValue(badges),
+      favoriteArenasProvider.overrideWithValue(AsyncValue.data(favorites)),
       jogarNextGameProvider.overrideWithValue(nextGame),
     ],
   );
@@ -67,10 +81,26 @@ Future<ProviderContainer> _pumpHub(
   return container;
 }
 
+const _goiania = AthleteProfile(
+  id: 'me',
+  name: 'Atleta',
+  sport: '',
+  level: '',
+  city: 'Goiânia',
+);
+
 void main() {
-  testWidgets('mostra as quatro portas e a lista de mais jeitos de jogar',
+  testWidgets('mostra os quatro jeitos principais, a lista e as favoritas',
       (tester) async {
-    await _pumpHub(tester, pendingCount: 2);
+    await _pumpHub(
+      tester,
+      badges: const JogarHubBadges(
+        courts: '12 arenas',
+        tournaments: '2 inscrições abertas',
+        clubinho: '3 abertos',
+        boraJogar: '2 pendentes',
+      ),
+    );
 
     expect(find.text('Jogar'), findsOneWidget);
     for (final key in [
@@ -81,14 +111,72 @@ void main() {
     ]) {
       expect(find.byKey(Key(key)), findsOneWidget, reason: key);
     }
-    expect(find.text('2 pendentes'), findsOneWidget);
-    expect(find.text('Mais jeitos de jogar'), findsOneWidget);
+    for (final badge in [
+      '12 arenas',
+      '2 inscrições abertas',
+      '3 abertos',
+      '2 pendentes',
+    ]) {
+      expect(find.text(badge), findsOneWidget, reason: badge);
+    }
+    expect(find.text('MAIS JEITOS DE JOGAR'), findsOneWidget);
     expect(find.byKey(const Key('jogar-more-classes')), findsOneWidget);
+    expect(find.byKey(const Key('jogar-more-favoriteArenas')), findsNothing);
+    expect(find.byKey(const Key('jogar-favorites')), findsOneWidget);
     // Sem nada marcado, o card do próximo jogo some.
     expect(find.byKey(const Key('jogar-next-game')), findsNothing);
   });
 
-  testWidgets('com Bora Jogar desligado, Aulas e treinos vira porta',
+  testWidgets('sem dado ao vivo, os cards ficam sem selo', (tester) async {
+    await _pumpHub(tester);
+
+    // Todo selo começa pelo número ("12 arenas", "2 pendentes").
+    expect(find.textContaining(RegExp(r'^\d')), findsNothing);
+  });
+
+  testWidgets('favoritas viram atalhos e o cabeçalho abre a lista toda',
+      (tester) async {
+    await _pumpHub(
+      tester,
+      favorites: const [
+        ArenaListItem(
+          id: 'goyaz',
+          name: 'Arena Goyaz',
+          locationLabel: 'Goiânia',
+          pricePerHourReais: 80,
+        ),
+      ],
+    );
+
+    expect(find.byKey(const Key('jogar-favorite-goyaz')), findsOneWidget);
+    expect(find.text('Arena Goyaz'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const Key('jogar-favorites-all')));
+    await tester.tap(find.byKey(const Key('jogar-favorites-all')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('todas as favoritas'), findsOneWidget);
+  });
+
+  testWidgets('sem favoritas, explica como salvar', (tester) async {
+    await _pumpHub(tester);
+
+    expect(
+      find.text('Toque no coração de uma arena para salvar aqui'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a lupa abre o mapa de quadras', (tester) async {
+    final container = await _pumpHub(tester);
+
+    await tester.tap(find.byKey(const Key('jogar-search')));
+    await tester.pump();
+
+    expect(container.read(jogarTabViewProvider), JogarTabView.courts);
+  });
+
+  testWidgets('com Bora Jogar desligado, Aulas e treinos vira card compacto',
       (tester) async {
     await _pumpHub(tester, friendlyMatchEnabled: false);
 
@@ -144,26 +232,75 @@ void main() {
     );
   });
 
-  testWidgets('no tablet as quatro portas ficam numa linha só', (tester) async {
-    await _pumpHub(tester, surfaceSize: const Size(900, 1200));
+  testWidgets('no celular usa os textos curtos e a cidade em cima do título',
+      (tester) async {
+    await _pumpHub(tester, profile: _goiania);
 
-    final rows = {
-      for (final name in ['courts', 'clubinho', 'boraJogar', 'tournaments'])
-        tester.getTopLeft(find.byKey(Key('jogar-door-$name'))).dy,
-    };
-    expect(rows, hasLength(1));
+    expect(find.text('GOIÂNIA'), findsOneWidget);
+    expect(find.byKey(const Key('jogar-city')), findsNothing);
+    expect(find.text('Entre na lista'), findsOneWidget);
+    expect(find.text('Chame atletas'), findsOneWidget);
+    expect(find.text('Chaves e competições ativas'), findsOneWidget);
+    expect(find.text('Turmas e particulares'), findsOneWidget);
   });
 
-  testWidgets('no celular as portas ficam em duas linhas', (tester) async {
+  testWidgets('no tablet usa os textos longos e a cidade numa pílula',
+      (tester) async {
+    await _pumpHub(
+      tester,
+      profile: _goiania,
+      surfaceSize: const Size(900, 1400),
+    );
+
+    expect(find.text('ESCOLHA COMO VOCÊ QUER JOGAR'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('jogar-city')),
+        matching: find.text('Goiânia'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Jogo aberto: entre na lista e jogue'), findsOneWidget);
+    expect(find.text('Chame atletas para uma partida'), findsOneWidget);
+    expect(find.text('Chaves e suas competições ativas'), findsOneWidget);
+    expect(find.text('Turmas e particulares nas arenas'), findsOneWidget);
+  });
+
+  testWidgets('sem cidade no perfil, o título leva o convite', (tester) async {
     await _pumpHub(tester);
 
-    final courts =
-        tester.getTopLeft(find.byKey(const Key('jogar-door-courts')));
-    final clubinho =
-        tester.getTopLeft(find.byKey(const Key('jogar-door-clubinho')));
-    final tournaments =
-        tester.getTopLeft(find.byKey(const Key('jogar-door-tournaments')));
-    expect(clubinho.dy, courts.dy);
-    expect(tournaments.dy, greaterThan(courts.dy));
+    expect(find.text('ESCOLHA COMO VOCÊ QUER JOGAR'), findsOneWidget);
+  });
+
+  testWidgets('no tablet os cards formam uma grade 2×2', (tester) async {
+    await _pumpHub(tester, surfaceSize: const Size(900, 1400));
+
+    double top(String name) =>
+        tester.getTopLeft(find.byKey(Key('jogar-door-$name'))).dy;
+    expect(top('courts'), top('tournaments'));
+    expect(top('clubinho'), top('boraJogar'));
+    expect(top('clubinho'), greaterThan(top('courts')));
+    // Mais jeitos de jogar em duas colunas.
+    expect(
+      tester.getTopLeft(find.byKey(const Key('jogar-more-classes'))).dy,
+      tester.getTopLeft(find.byKey(const Key('jogar-more-peladas'))).dy,
+    );
+  });
+
+  testWidgets('no celular as fotos empilham e os compactos ficam lado a lado',
+      (tester) async {
+    await _pumpHub(tester);
+
+    double top(String name) =>
+        tester.getTopLeft(find.byKey(Key('jogar-door-$name'))).dy;
+    expect(top('tournaments'), greaterThan(top('courts')));
+    expect(top('clubinho'), greaterThan(top('tournaments')));
+    expect(top('clubinho'), top('boraJogar'));
+    expect(
+      tester.getTopLeft(find.byKey(const Key('jogar-more-peladas'))).dy,
+      greaterThan(
+        tester.getTopLeft(find.byKey(const Key('jogar-more-classes'))).dy,
+      ),
+    );
   });
 }

@@ -44,6 +44,7 @@ class AthleteOnboardingDraft {
   final Set<String> goalIds;
   final String name;
   final String nickname;
+
   /// WhatsApp de contato, digitado pelo atleta. Obrigatório para concluir o
   /// cadastro — é por ele que o organizador fala com o atleta inscrito.
   final String phoneNumber;
@@ -182,17 +183,15 @@ class AthleteOnboardingDraft {
     String? avatarUrl,
   }) {
     final primary = primarySportLabel ?? '';
-    final primaryFs =
-        AthleteFirestoreCodes.sportAppToFirestore(primarySportId);
+    final primaryFs = AthleteFirestoreCodes.sportAppToFirestore(primarySportId);
     final secondaryFs = otherSportIds
         .where((id) => id != primarySportId)
         .map(AthleteFirestoreCodes.sportAppToFirestore)
         .whereType<String>()
         .toList();
     final goalsFs = AthleteFirestoreCodes.goalsAppToFirestore(goalIds);
-    final birthIso =
-        AthleteFirestoreCodes.birthDateBrToIso(birthDate.trim()) ??
-            birthDate.trim();
+    final birthIso = AthleteFirestoreCodes.birthDateBrToIso(birthDate.trim()) ??
+        birthDate.trim();
 
     return AthleteProfile(
       id: uid,
@@ -217,5 +216,4 @@ class AthleteOnboardingDraft {
       onboardingCompleted: true,
     );
   }
-
 }

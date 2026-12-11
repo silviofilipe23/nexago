@@ -73,9 +73,9 @@ class _AthleteDiscoverLevelChipsState extends State<AthleteDiscoverLevelChips> {
 
   void _updateIndicatorPosition() {
     final rowBox = _rowKey.currentContext?.findRenderObject() as RenderBox?;
-    final segmentBox =
-        _segmentKeys[_selectedIndex].currentContext?.findRenderObject()
-            as RenderBox?;
+    final segmentBox = _segmentKeys[_selectedIndex]
+        .currentContext
+        ?.findRenderObject() as RenderBox?;
     if (rowBox == null || segmentBox == null || !segmentBox.hasSize) return;
 
     final rowOrigin = rowBox.localToGlobal(Offset.zero);

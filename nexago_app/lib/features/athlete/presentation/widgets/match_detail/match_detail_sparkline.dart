@@ -87,7 +87,8 @@ class _SparklinePainter extends CustomPainter {
     for (var i = 0; i < points.length; i++) {
       final x = i / (points.length - 1) * size.width;
       final normalized = (points[i] - minY) / range;
-      final y = size.height - (normalized * size.height * 0.85 + size.height * 0.05);
+      final y =
+          size.height - (normalized * size.height * 0.85 + size.height * 0.05);
 
       if (i == 0) {
         path.moveTo(x, y);

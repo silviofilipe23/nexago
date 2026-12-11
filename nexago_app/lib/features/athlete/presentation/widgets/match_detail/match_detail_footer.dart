@@ -26,17 +26,17 @@ class MatchDetailFooter extends StatelessWidget {
   Widget build(BuildContext context) {
     return switch (kind) {
       MatchDetailFooterKind.completed => _CompletedFooter(
-        hideTournament: hideTournamentAction,
-        onTournament: onTournament,
-        onRematch: onRematch,
-        onOpponentProfile: onOpponentProfile,
-      ),
+          hideTournament: hideTournamentAction,
+          onTournament: onTournament,
+          onRematch: onRematch,
+          onOpponentProfile: onOpponentProfile,
+        ),
       MatchDetailFooterKind.live => const _LiveFooter(),
       MatchDetailFooterKind.scheduled => const SizedBox.shrink(),
       MatchDetailFooterKind.spectator => _SpectatorFooter(
-        hideTournament: hideTournamentAction,
-        onTournament: onTournament,
-      ),
+          hideTournament: hideTournamentAction,
+          onTournament: onTournament,
+        ),
     };
   }
 }
@@ -119,9 +119,9 @@ class _LiveFooter extends StatelessWidget {
                   Text(
                     'Avisar no fim',
                     style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.black,
-                    ),
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.black,
+                        ),
                   ),
                 ],
               ),

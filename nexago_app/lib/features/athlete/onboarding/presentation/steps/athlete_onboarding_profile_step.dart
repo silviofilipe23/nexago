@@ -54,6 +54,7 @@ class _AthleteOnboardingProfileStepState
   final _phoneCtrl = TextEditingController();
   final _birthCtrl = TextEditingController();
   final _referralCodeCtrl = TextEditingController();
+
   /// Só o par UF/cidade vive num Form: `BrStateCityFields` traz os próprios
   /// validators e, sem um Form em volta, eles nunca rodariam — o erro apareceria
   /// solto embaixo do bloco em vez de no campo que falta.
@@ -65,6 +66,7 @@ class _AthleteOnboardingProfileStepState
   String? _birthError;
   bool _genderMissing = false;
   bool _photoMissing = false;
+
   /// Número para o qual o atleta já respondeu "não é minha": não pergunta de novo.
   String? _twinAcknowledgedPhone;
 
@@ -133,12 +135,10 @@ class _AthleteOnboardingProfileStepState
       // um botão desabilitado mudo ou um aviso genérico.
       setState(() {
         _nameError = draft.isNameValid ? null : 'Informe seu nome';
-        _phoneError = draft.isPhoneValid
-            ? null
-            : 'Informe um WhatsApp válido com DDD';
-        _birthError = draft.isBirthDateValid
-            ? null
-            : 'Data inválida (dd/mm/aaaa)';
+        _phoneError =
+            draft.isPhoneValid ? null : 'Informe um WhatsApp válido com DDD';
+        _birthError =
+            draft.isBirthDateValid ? null : 'Data inválida (dd/mm/aaaa)';
         _genderMissing = !draft.isGenderValid;
         _photoMissing = !draft.isPhotoValid;
       });
@@ -222,12 +222,11 @@ class _AthleteOnboardingProfileStepState
   /// atleta foi entrar com a outra conta ou fechou o aviso).
   Future<bool> _confirmNoTwinAccount(AthleteOnboardingDraft draft) async {
     if (_twinAcknowledgedPhone == draft.phoneNumber) return true;
-    final other = await ref
-        .read(twinAccountCheckServiceProvider)
-        .findOtherAccount(
-          phoneNumber: draft.phoneNumber,
-          birthDate: draft.birthDate,
-        );
+    final other =
+        await ref.read(twinAccountCheckServiceProvider).findOtherAccount(
+              phoneNumber: draft.phoneNumber,
+              birthDate: draft.birthDate,
+            );
     if (other == null || !mounted) return true;
     final choice = await showTwinAccountDialog(context, other);
     if (choice == TwinAccountChoice.useOtherAccount) {
@@ -407,7 +406,8 @@ class _AthleteOnboardingProfileStepState
             const SizedBox(height: 8),
             Text(
               'Selecione o gênero',
-              style: theme.textTheme.bodySmall?.copyWith(color: context.themeColors.live),
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: context.themeColors.live),
             ),
           ],
           SizedBox(height: 16),
@@ -514,8 +514,8 @@ class _PhotoPickerCard extends StatelessWidget {
                         : hasPhoto && fromAccount
                             ? 'Foto da sua conta Google · pode trocar'
                             : hasPhoto
-                            ? 'Toque em ajustar para recortar de novo'
-                            : 'JPG ou PNG · recorte circular',
+                                ? 'Toque em ajustar para recortar de novo'
+                                : 'JPG ou PNG · recorte circular',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: missing
                           ? context.themeColors.live

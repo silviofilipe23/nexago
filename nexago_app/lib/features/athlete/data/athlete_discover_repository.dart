@@ -259,9 +259,7 @@ class AthleteDiscoverRepository {
         .where('keywords', arrayContains: anchor)
         .limit(_searchFetchLimit)
         .get();
-    return snap.docs
-        .map((d) => {'__id': d.id, ...d.data()})
-        .toList();
+    return snap.docs.map((d) => {'__id': d.id, ...d.data()}).toList();
   }
 
   /// Busca por nome/apelido. Delega o `AND` dos tokens e o ranqueamento ao

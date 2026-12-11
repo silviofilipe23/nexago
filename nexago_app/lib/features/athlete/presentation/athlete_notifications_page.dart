@@ -197,9 +197,9 @@ class _AthleteNotificationsPageState
         title: Text(
           'Notificações',
           style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w800,
-            color: context.themeColors.onSurface,
-          ),
+                fontWeight: FontWeight.w800,
+                color: context.themeColors.onSurface,
+              ),
         ),
         centerTitle: false,
         actions: [
@@ -248,52 +248,57 @@ class _AthleteNotificationsPageState
                             ? 'Nenhuma notificação não lida.'
                             : 'Você não tem notificações.',
                       )
-                    : NexaReadableInset(builder: (_, inset) => ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24).add(EdgeInsets.symmetric(horizontal: inset)),
-                        itemCount: _sectionItemCount(sections),
-                        itemBuilder: (context, index) {
-                          final item = _resolveSectionItem(sections, index);
-                          if (item.isHeader) {
-                            return AthleteNotificationsSectionHeader(
-                              label: item.header!,
-                            );
-                          }
-                          final n = item.notification!;
-                          final presentation = notificationPresentation(n);
-                          final isRemoving = _removingIds.contains(n.id);
-                          return AnimatedNotificationRemoval(
-                            isRemoving: isRemoving,
-                            onRemoved: () => _commitRemoval(n),
-                            child: AbsorbPointer(
-                              absorbing: isRemoving,
-                              child: AthleteNotificationCard(
-                                notification: n,
-                                presentation: presentation,
-                                timeLabel: notificationRelativeTimeLabel(
-                                  n.createdAt,
-                                  now,
-                                ),
-                                onDismiss: isRemoving
-                                    ? () {}
-                                    : () => _animateRemoval(n),
-                                onPrimaryAction: isRemoving
-                                    ? () {}
-                                    : () => _handlePrimaryAction(n),
-                                onSecondaryAction:
-                                    presentation.actions.length > 1 &&
-                                        !isRemoving
-                                    ? () => _handleSecondaryAction(n)
-                                    : null,
-                                onTap: isRemoving ||
-                                        (presentation.routePath == null &&
-                                            presentation.externalUrl == null)
-                                    ? null
-                                    : () => _navigateForNotification(n),
-                              ),
-                            ),
-                          );
-                        },
-                      )),
+                    : NexaReadableInset(
+                        builder: (_, inset) => ListView.builder(
+                              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24)
+                                  .add(EdgeInsets.symmetric(horizontal: inset)),
+                              itemCount: _sectionItemCount(sections),
+                              itemBuilder: (context, index) {
+                                final item =
+                                    _resolveSectionItem(sections, index);
+                                if (item.isHeader) {
+                                  return AthleteNotificationsSectionHeader(
+                                    label: item.header!,
+                                  );
+                                }
+                                final n = item.notification!;
+                                final presentation =
+                                    notificationPresentation(n);
+                                final isRemoving = _removingIds.contains(n.id);
+                                return AnimatedNotificationRemoval(
+                                  isRemoving: isRemoving,
+                                  onRemoved: () => _commitRemoval(n),
+                                  child: AbsorbPointer(
+                                    absorbing: isRemoving,
+                                    child: AthleteNotificationCard(
+                                      notification: n,
+                                      presentation: presentation,
+                                      timeLabel: notificationRelativeTimeLabel(
+                                        n.createdAt,
+                                        now,
+                                      ),
+                                      onDismiss: isRemoving
+                                          ? () {}
+                                          : () => _animateRemoval(n),
+                                      onPrimaryAction: isRemoving
+                                          ? () {}
+                                          : () => _handlePrimaryAction(n),
+                                      onSecondaryAction:
+                                          presentation.actions.length > 1 &&
+                                                  !isRemoving
+                                              ? () => _handleSecondaryAction(n)
+                                              : null,
+                                      onTap: isRemoving ||
+                                              (presentation.routePath == null &&
+                                                  presentation.externalUrl ==
+                                                      null)
+                                          ? null
+                                          : () => _navigateForNotification(n),
+                                    ),
+                                  ),
+                                );
+                              },
+                            )),
               ),
             ],
           );
@@ -333,7 +338,7 @@ class _AthleteNotificationsPageState
 
 class _SectionListItem {
   _SectionListItem({this.header, this.notification})
-    : assert(header != null || notification != null);
+      : assert(header != null || notification != null);
 
   final String? header;
   final AthleteInboxNotification? notification;

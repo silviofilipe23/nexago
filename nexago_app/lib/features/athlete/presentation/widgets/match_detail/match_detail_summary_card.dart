@@ -72,7 +72,7 @@ class MatchDetailSummaryCard extends StatelessWidget {
                     highlight: detail.isParticipantView
                         ? detail.sets[i].isWin
                         : detail.sets[i].ourScore >
-                              detail.sets[i].opponentScore,
+                            detail.sets[i].opponentScore,
                   ),
                 ),
               ],
@@ -154,8 +154,8 @@ class _TeamColumn extends StatelessWidget {
     final roleColor = side.isCurrentUser
         ? AppColors.brand
         : isWinner
-        ? AppColors.win
-        : AppColors.onSurfaceMuted;
+            ? AppColors.win
+            : AppColors.onSurfaceMuted;
 
     return Column(
       children: [

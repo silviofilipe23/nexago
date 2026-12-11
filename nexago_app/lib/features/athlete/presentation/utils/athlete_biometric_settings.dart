@@ -33,8 +33,8 @@ Future<bool> setAthleteBiometricEnabled({
   }
 
   try {
-    final base =
-        ref.read(athleteProfileProvider).valueOrNull ?? AthleteProfile.draft(user);
+    final base = ref.read(athleteProfileProvider).valueOrNull ??
+        AthleteProfile.draft(user);
     await ref.read(athleteProfileRepositoryProvider).saveProfile(
           base.copyWith(useBiometric: value),
         );

@@ -16,9 +16,8 @@ InputDecoration editProfileInputDecoration({
 }) {
   final colors = context.themeColors;
   final labelText = required ? '$label *' : label;
-  final borderColor = focused
-      ? AppColors.brand
-      : colors.onSurfaceMuted.withValues(alpha: 0.25);
+  final borderColor =
+      focused ? AppColors.brand : colors.onSurfaceMuted.withValues(alpha: 0.25);
 
   return InputDecoration(
     labelText: labelText,

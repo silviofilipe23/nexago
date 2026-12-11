@@ -182,12 +182,10 @@ class AthleteSportLevelCard extends StatelessWidget {
                     // calibração) — o tap segue ativo para a página explicar
                     // a regra.
                     locked: levelLocked &&
-                        (AthleteProfileOptions.levelRank(levelLabels[i]) ??
-                                0) <
+                        (AthleteProfileOptions.levelRank(levelLabels[i]) ?? 0) <
                             lockedLevelRank,
-                    onTap: enabled
-                        ? () => onLevelSelected(levelLabels[i])
-                        : null,
+                    onTap:
+                        enabled ? () => onLevelSelected(levelLabels[i]) : null,
                   ),
               ],
             ),

@@ -83,7 +83,9 @@ class OnboardingScaffold extends StatelessWidget {
                             Text(
                               statusLabel!,
                               textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.bodySmall
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
                                   ?.copyWith(
                                     color: context.themeColors.onSurfaceMuted,
                                   ),
@@ -96,7 +98,9 @@ class OnboardingScaffold extends StatelessWidget {
                               onPressed: primaryLoading ? null : onSecondary,
                               child: Text(
                                 secondaryLabel!,
-                                style: Theme.of(context).textTheme.titleSmall
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleSmall
                                     ?.copyWith(
                                       color: context.themeColors.onSurfaceMuted,
                                       fontWeight: FontWeight.w600,

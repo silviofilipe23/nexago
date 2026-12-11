@@ -4,11 +4,9 @@ import '../../domain/match_history/athlete_match_detail_models.dart';
 import '../../domain/match_history/athlete_match_history_models.dart';
 import 'mock_athlete_match_history_data.dart';
 
-int _setsWon(List<MatchSetScore> sets) =>
-    sets.where((s) => s.isWin).length;
+int _setsWon(List<MatchSetScore> sets) => sets.where((s) => s.isWin).length;
 
-int _setsLost(List<MatchSetScore> sets) =>
-    sets.where((s) => !s.isWin).length;
+int _setsLost(List<MatchSetScore> sets) => sets.where((s) => !s.isWin).length;
 
 /// Detalhe mockado da partida (protótipo 09).
 AthleteMatchDetail? mockAthleteMatchDetail(String matchId) {
@@ -116,17 +114,18 @@ AthleteMatchDetail _campaignDetail({
     venueLabel: 'Arena ErreJota · Quadra 2',
     categoryLabel: 'Sub 19 · Masculino · $stage',
     durationLabel: '58min',
-    mvpSummary: stage == 'FINAL' ? 'Você • 16 ataques • 4 aces · 5 blocks' : null,
+    mvpSummary:
+        stage == 'FINAL' ? 'Você • 16 ataques • 4 aces · 5 blocks' : null,
     isParticipantView: true,
   );
 }
 
 AthleteMatchDetail _detailM1(AthleteMatchHistoryItem summary) {
   const sets = [
-      MatchSetScore(label: 'SET 1', ourScore: 21, opponentScore: 17),
-      MatchSetScore(label: 'SET 2', ourScore: 18, opponentScore: 21),
-      MatchSetScore(label: 'TIE', ourScore: 15, opponentScore: 12),
-    ];
+    MatchSetScore(label: 'SET 1', ourScore: 21, opponentScore: 17),
+    MatchSetScore(label: 'SET 2', ourScore: 18, opponentScore: 21),
+    MatchSetScore(label: 'TIE', ourScore: 15, opponentScore: 12),
+  ];
   return AthleteMatchDetail(
     id: summary.id,
     phase: MatchDetailPhase.completed,
@@ -223,9 +222,7 @@ AthleteMatchDetail _detailFromSummary(AthleteMatchHistoryItem summary) {
     venueLabel: 'Arena NexaGO · Quadra 1',
     categoryLabel: 'Dupla mista · Livre',
     durationLabel: _mockDuration(summary.id),
-    mvpSummary: summary.isMvp
-        ? 'Você • 14 ataques • 2 aces • 4 blocks'
-        : null,
+    mvpSummary: summary.isMvp ? 'Você • 14 ataques • 2 aces • 4 blocks' : null,
     isParticipantView: true,
   );
 }
@@ -246,9 +243,7 @@ String _initials(String name) {
   if (parts.isEmpty || parts.first.isEmpty) return '?';
   if (parts.length == 1) {
     final p = parts.first;
-    return p.length >= 2
-        ? p.substring(0, 2).toUpperCase()
-        : p[0].toUpperCase();
+    return p.length >= 2 ? p.substring(0, 2).toUpperCase() : p[0].toUpperCase();
   }
   return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
 }
@@ -285,8 +280,9 @@ List<MatchSetScore> _parseSets(String? setsDisplay) {
 
 String _formatDateTimeLabel(DateTime playedAt) {
   final weekday = DateFormat('EEEE', 'pt_BR').format(playedAt);
-  final capitalized =
-      weekday.isEmpty ? weekday : '${weekday[0].toUpperCase()}${weekday.substring(1)}';
+  final capitalized = weekday.isEmpty
+      ? weekday
+      : '${weekday[0].toUpperCase()}${weekday.substring(1)}';
   final date = DateFormat("d 'de' MMMM", 'pt_BR').format(playedAt);
   final time = DateFormat('HH:mm', 'pt_BR').format(playedAt);
   return '$capitalized · $date · $time';

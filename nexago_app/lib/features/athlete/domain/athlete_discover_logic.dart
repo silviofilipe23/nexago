@@ -55,8 +55,7 @@ bool _matchesSport(AthleteProfile profile, String? sportFirestoreId) {
 bool _profileHasDefinedLevel(AthleteProfile profile) {
   final sportId = profile.primarySportFirestoreId;
   if (sportId != null && sportId.isNotEmpty) {
-    final code =
-        profile.levelsBySportFirestore[sportId] ??
+    final code = profile.levelsBySportFirestore[sportId] ??
         profile.levelsBySportFirestore[sportId.toUpperCase()];
     if (code != null && code.trim().isNotEmpty) return true;
   }
@@ -169,18 +168,17 @@ List<AthleteDiscoverEntry> sortDiscoverEntries({
   switch (sort) {
     case AthleteDiscoverSort.compatibility:
       sorted.sort((a, b) {
-        final cmp =
-            computeDiscoverCompatibilityScore(
-              viewer: viewerProfile,
-              target: b.profile,
-              sportFirestoreId: sportFirestoreId,
-            ).compareTo(
-              computeDiscoverCompatibilityScore(
-                viewer: viewerProfile,
-                target: a.profile,
-                sportFirestoreId: sportFirestoreId,
-              ),
-            );
+        final cmp = computeDiscoverCompatibilityScore(
+          viewer: viewerProfile,
+          target: b.profile,
+          sportFirestoreId: sportFirestoreId,
+        ).compareTo(
+          computeDiscoverCompatibilityScore(
+            viewer: viewerProfile,
+            target: a.profile,
+            sportFirestoreId: sportFirestoreId,
+          ),
+        );
         if (cmp != 0) return cmp;
         return a.displayName.compareTo(b.displayName);
       });
@@ -291,12 +289,10 @@ int computeDiscoverCompatibilityScore({
   String? sportFirestoreId,
 }) {
   if (viewer == null) return 0;
-  final sport =
-      (sportFirestoreId?.trim().isNotEmpty == true
-              ? sportFirestoreId
-              : viewer.primarySportFirestoreId ??
-                    target.primarySportFirestoreId)
-          ?.trim();
+  final sport = (sportFirestoreId?.trim().isNotEmpty == true
+          ? sportFirestoreId
+          : viewer.primarySportFirestoreId ?? target.primarySportFirestoreId)
+      ?.trim();
   if (sport == null || sport.isEmpty) {
     return _compatibilityLocationPoints(viewer, target) + 34;
   }
@@ -320,8 +316,7 @@ String discoverLevelDisplayLabel(
   final sportId = sportFirestoreId ?? profile.primarySportFirestoreId;
   String? code;
   if (sportId != null && sportId.isNotEmpty) {
-    code =
-        profile.levelsBySportFirestore[sportId] ??
+    code = profile.levelsBySportFirestore[sportId] ??
         profile.levelsBySportFirestore[sportId.toUpperCase()];
   }
   final rank = AthleteProfileOptions.levelRank(code ?? profile.level);

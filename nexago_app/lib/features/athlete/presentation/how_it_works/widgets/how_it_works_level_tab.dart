@@ -53,11 +53,10 @@ class _HowItWorksLevelTabState extends ConsumerState<HowItWorksLevelTab> {
     // Pontos de nível só existem nos esportes com rating (vôlei).
     final ladder = sportCode.isNotEmpty && isRatedSport(sportCode)
         ? ref.watch(ratingLadderProvider(sportCode)).valueOrNull ??
-              kDefaultRatingLadder
+            kDefaultRatingLadder
         : null;
     // Os passos falam do vôlei mesmo com outro esporte selecionado.
-    final volleyLadder =
-        ladder ??
+    final volleyLadder = ladder ??
         ref.watch(ratingLadderProvider('VOLEI_PRAIA')).valueOrNull ??
         kDefaultRatingLadder;
 
@@ -115,10 +114,10 @@ class _HowItWorksLevelTabState extends ConsumerState<HowItWorksLevelTab> {
                 Text(
                   _pointsRulesText(ladder),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    fontSize: 11.5,
-                    height: 1.45,
-                    color: context.themeColors.onSurfaceMuted,
-                  ),
+                        fontSize: 11.5,
+                        height: 1.45,
+                        color: context.themeColors.onSurfaceMuted,
+                      ),
                 ),
               ],
             ],
@@ -157,8 +156,7 @@ class _HowItWorksLevelTabState extends ConsumerState<HowItWorksLevelTab> {
                     : const HowItWorksStep(
                         number: 3,
                         title: 'Subir é com você',
-                        subtitle:
-                            'Em Esportes e níveis, quando quiser. O '
+                        subtitle: 'Em Esportes e níveis, quando quiser. O '
                             'organizador também pode te promover nos torneios '
                             'dele.',
                       ),
@@ -166,8 +164,7 @@ class _HowItWorksLevelTabState extends ConsumerState<HowItWorksLevelTab> {
                     ? HowItWorksStep(
                         number: 4,
                         title: 'Abaixo da faixa, você pode descer',
-                        subtitle:
-                            'No vôlei, depois de '
+                        subtitle: 'No vôlei, depois de '
                             '${volleyLadder.relegationObservationDays} dias '
                             'abaixo da marca e com '
                             '${volleyLadder.relegationObservationMinMatches} '
@@ -226,14 +223,14 @@ RatingLadderLevel? _ladderLevelFor(RatingLadder ladder, String label) {
 String _pointsRulesText(RatingLadder ladder) {
   final arrival = ladder.autoPromotes
       ? 'Passou da marca do seu nível, com ${ladder.minRatedMatches} partidas '
-            'rateadas e o rating confiável, você sobe sozinho.'
+          'rateadas e o rating confiável, você sobe sozinho.'
       : 'Passou da marca do seu nível? Seu jogo já é do nível de cima: suba '
-            'em Esportes e níveis.';
+          'em Esportes e níveis.';
   final descent = ladder.autoRelegates
       ? ' Ficou abaixo da marca de descida? São '
-            '${ladder.relegationObservationDays} dias de observação: se '
-            'terminar com ${ladder.relegationObservationMinMatches} partidas ou '
-            'mais e ainda abaixo, desce um degrau. Sem jogar, ninguém desce.'
+          '${ladder.relegationObservationDays} dias de observação: se '
+          'terminar com ${ladder.relegationObservationMinMatches} partidas ou '
+          'mais e ainda abaixo, desce um degrau. Sem jogar, ninguém desce.'
       : '';
   return 'Você começa com os pontos do nível que declarou. Vitória soma, '
       'derrota tira, e ganhar de quem tem mais pontos vale mais (W.O. não '

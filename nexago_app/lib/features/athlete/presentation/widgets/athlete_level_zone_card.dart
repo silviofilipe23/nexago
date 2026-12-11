@@ -24,8 +24,7 @@ class AthleteLevelZoneCard extends ConsumerWidget {
 
     final (icon, color, text) = _zoneVisual(context, rating);
     // "Alta" = a escada já pode decidir: mesmo limite de RD da subida.
-    final ladder =
-        ref.watch(ratingLadderProvider(sportCode)).valueOrNull ??
+    final ladder = ref.watch(ratingLadderProvider(sportCode)).valueOrNull ??
         kDefaultRatingLadder;
     final reliability = ratingReliabilityFor(
       rating.rd,
@@ -86,7 +85,8 @@ class AthleteLevelZoneCard extends ConsumerWidget {
     AthleteRating rating,
   ) {
     final games = rating.ratedMatches;
-    final gamesLabel = games == 1 ? '1 partida rateada' : '$games partidas rateadas';
+    final gamesLabel =
+        games == 1 ? '1 partida rateada' : '$games partidas rateadas';
 
     if (rating.isProvisional) {
       return (

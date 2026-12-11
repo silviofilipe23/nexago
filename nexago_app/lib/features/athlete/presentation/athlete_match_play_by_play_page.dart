@@ -38,21 +38,21 @@ class _AthleteMatchPlayByPlayPageState
             message: 'Não foi possível carregar o histórico de pontos.',
           ),
           data: (detail) {
-          if (detail == null) {
-            return const _EmptyState(message: 'Partida não encontrada.');
-          }
-          if (detail.playByPlayGroups.isEmpty) {
-            return const _EmptyState(
-              message: 'Ainda não há pontos registrados nesta partida.',
-            );
-          }
+            if (detail == null) {
+              return const _EmptyState(message: 'Partida não encontrada.');
+            }
+            if (detail.playByPlayGroups.isEmpty) {
+              return const _EmptyState(
+                message: 'Ainda não há pontos registrados nesta partida.',
+              );
+            }
 
-          final selectedSetIndex =
-              _selectedSetIndex ?? defaultPlayByPlaySetIndex(detail);
-          final group = playByPlayGroupForSet(detail, selectedSetIndex);
-          final timeline = group == null
-              ? null
-              : buildPlayByPlaySetTimeline(group: group, detail: detail);
+            final selectedSetIndex =
+                _selectedSetIndex ?? defaultPlayByPlaySetIndex(detail);
+            final group = playByPlayGroupForSet(detail, selectedSetIndex);
+            final timeline = group == null
+                ? null
+                : buildPlayByPlaySetTimeline(group: group, detail: detail);
 
             return Column(
               children: [
@@ -61,9 +61,9 @@ class _AthleteMatchPlayByPlayPageState
                   onBack: () => context.pop(),
                   onShare: detail.sharePoster != null
                       ? () => showMatchDetailShareSheet(
-                          context,
-                          detail.sharePoster!,
-                        )
+                            context,
+                            detail.sharePoster!,
+                          )
                       : null,
                 ),
                 PlayByPlayScoreboard(detail: detail),
@@ -79,22 +79,23 @@ class _AthleteMatchPlayByPlayPageState
                   opponentTeamLabel: detail.opponentTeam.label,
                 ),
                 Expanded(
-                  child: NexaReadableInset(builder: (_, inset) => SingleChildScrollView(
- padding: EdgeInsets.symmetric(horizontal: inset),
-                    child: timeline == null
-                        ? const Padding(
-                            padding: EdgeInsets.all(24),
-                            child: Center(
-                              child: Text(
-                                'Sem pontos registrados neste set.',
-                                style: TextStyle(
-                                  color: AppColors.onSurfaceMuted,
-                                ),
-                              ),
-                            ),
-                          )
-                        : PlayByPlayStreakTimeline(timeline: timeline),
-                  )),
+                  child: NexaReadableInset(
+                      builder: (_, inset) => SingleChildScrollView(
+                            padding: EdgeInsets.symmetric(horizontal: inset),
+                            child: timeline == null
+                                ? const Padding(
+                                    padding: EdgeInsets.all(24),
+                                    child: Center(
+                                      child: Text(
+                                        'Sem pontos registrados neste set.',
+                                        style: TextStyle(
+                                          color: AppColors.onSurfaceMuted,
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                : PlayByPlayStreakTimeline(timeline: timeline),
+                          )),
                 ),
               ],
             );
@@ -119,8 +120,8 @@ class _EmptyState extends StatelessWidget {
           message,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-            color: AppColors.onSurfaceMuted,
-          ),
+                color: AppColors.onSurfaceMuted,
+              ),
         ),
       ),
     );

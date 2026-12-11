@@ -102,7 +102,9 @@ class _LeagueRow extends StatelessWidget {
                   entry.name,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w800,
-                    color: isUser ? AppColors.brand : context.themeColors.onSurface,
+                    color: isUser
+                        ? AppColors.brand
+                        : context.themeColors.onSurface,
                   ),
                 ),
                 if (entry.rank == 1) ...[
@@ -120,7 +122,8 @@ class _LeagueRow extends StatelessWidget {
             '${entry.xp} XP',
             style: theme.textTheme.labelSmall?.copyWith(
               fontWeight: FontWeight.w800,
-              color: isUser ? AppColors.brand : context.themeColors.onSurfaceMuted,
+              color:
+                  isUser ? AppColors.brand : context.themeColors.onSurfaceMuted,
             ),
           ),
         ],

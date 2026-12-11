@@ -81,7 +81,8 @@ class BookingDetailsLocationSection extends ConsumerWidget {
     );
   }
 
-  String? _distanceLabel(ArenaListItem? arena, double? userLat, double? userLng) {
+  String? _distanceLabel(
+      ArenaListItem? arena, double? userLat, double? userLng) {
     final lat = arena?.latitude;
     final lng = arena?.longitude;
     if (lat == null || lng == null || userLat == null || userLng == null) {
@@ -135,7 +136,8 @@ class _MapPlaceholder extends StatelessWidget {
               top: 12,
               left: 12,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.65),
                   borderRadius: BorderRadius.circular(8),

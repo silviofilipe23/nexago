@@ -25,11 +25,11 @@ class MatchDetailSetTimelineSection extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         ...items.asMap().entries.map(
-          (entry) => _TimelineRow(
-            item: entry.value,
-            isLast: entry.key == items.length - 1,
-          ),
-        ),
+              (entry) => _TimelineRow(
+                item: entry.value,
+                isLast: entry.key == items.length - 1,
+              ),
+            ),
       ],
     );
   }

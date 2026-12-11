@@ -24,9 +24,8 @@ class ArenaSearchDateTimeRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final dateLabel = DateFormat('EEE, d MMM', 'pt_BR')
-        .format(date)
-        .replaceAll('.', '');
+    final dateLabel =
+        DateFormat('EEE, d MMM', 'pt_BR').format(date).replaceAll('.', '');
     final isToday = isSearchDateToday(date);
 
     return Row(

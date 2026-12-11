@@ -23,9 +23,8 @@ Future<void> showSandRankPromotionSheet(
   required List<UserSandRankReward> unseenRewards,
 }) async {
   if (unseenRewards.isEmpty) return;
-  final highestIndex = unseenRewards
-      .map((r) => r.trackIndex)
-      .reduce((a, b) => a > b ? a : b);
+  final highestIndex =
+      unseenRewards.map((r) => r.trackIndex).reduce((a, b) => a > b ? a : b);
   final step = sandRankStepByTrackIndex(highestIndex);
   if (step == null) return;
   final snackBarMessenger = ScaffoldMessenger.maybeOf(context);

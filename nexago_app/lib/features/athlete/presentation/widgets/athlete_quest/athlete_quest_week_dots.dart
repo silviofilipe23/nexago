@@ -38,7 +38,8 @@ class AthleteQuestWeekDots extends StatelessWidget {
                   color: isToday
                       ? AppColors.brand
                       : isFuture
-                          ? context.themeColors.onSurfaceMuted.withValues(alpha: 0.45)
+                          ? context.themeColors.onSurfaceMuted
+                              .withValues(alpha: 0.45)
                           : context.themeColors.onSurfaceMuted,
                   fontSize: 10,
                   letterSpacing: 0.2,

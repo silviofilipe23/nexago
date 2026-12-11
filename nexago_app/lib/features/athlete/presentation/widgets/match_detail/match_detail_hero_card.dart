@@ -69,8 +69,7 @@ class _LiveHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final setNum =
-        (detail.currentSetIndex ??
+    final setNum = (detail.currentSetIndex ??
             (detail.sets.isEmpty ? 0 : detail.sets.length - 1)) +
         1;
     final ourPoints = detail.currentSetOurPoints ?? 0;
@@ -116,8 +115,8 @@ class _ScheduledHero extends StatelessWidget {
         subtitle: isCanceled
             ? 'Partida cancelada'
             : (detail.scheduleSubtitle?.trim().isNotEmpty == true
-                  ? detail.scheduleSubtitle!.trim()
-                  : detail.dateTimeLabel),
+                ? detail.scheduleSubtitle!.trim()
+                : detail.dateTimeLabel),
       ),
     );
   }
@@ -209,8 +208,8 @@ class _HorizontalMatchHero extends StatelessWidget {
             Expanded(
               child: _HorizontalTeamBlock(
                 side: detail.ourTeam,
-                highlight: detail.isParticipantView ||
-                    detail.ourTeam.isCurrentUser,
+                highlight:
+                    detail.isParticipantView || detail.ourTeam.isCurrentUser,
               ),
             ),
             Padding(
@@ -261,9 +260,8 @@ class _HorizontalTeamBlock extends StatelessWidget {
             textAlign: TextAlign.center,
             style: theme.textTheme.labelSmall?.copyWith(
               fontWeight: FontWeight.w600,
-              color: highlight
-                  ? AppColors.brand
-                  : context.themeColors.onSurface,
+              color:
+                  highlight ? AppColors.brand : context.themeColors.onSurface,
               fontSize: 11,
             ),
             maxLines: 1,
@@ -273,7 +271,6 @@ class _HorizontalTeamBlock extends StatelessWidget {
     );
   }
 }
-
 
 int _bestOfSlots(AthleteMatchDetail detail) {
   final needed = detail.ourSetsWon + detail.opponentSetsWon + 1;
@@ -480,9 +477,8 @@ class _SetsWonDots extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Row(
-          mainAxisAlignment: alignEnd
-              ? MainAxisAlignment.end
-              : MainAxisAlignment.start,
+          mainAxisAlignment:
+              alignEnd ? MainAxisAlignment.end : MainAxisAlignment.start,
           children: [
             for (var i = 0; i < slots; i++) ...[
               if (i > 0) const SizedBox(width: 6),
@@ -509,5 +505,3 @@ class _SetsWonDots extends StatelessWidget {
     );
   }
 }
-
-

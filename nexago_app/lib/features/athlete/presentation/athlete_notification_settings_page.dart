@@ -140,15 +140,16 @@ class AthleteNotificationSettingsPage extends ConsumerWidget {
 
     if (enabled) {
       await notifications.initialize();
-      final settings = await ref.read(firebaseMessagingProvider).requestPermission(
-            alert: true,
-            badge: true,
-            sound: true,
-            provisional: false,
-          );
-      final authorized = settings.authorizationStatus ==
-              AuthorizationStatus.authorized ||
-          settings.authorizationStatus == AuthorizationStatus.provisional;
+      final settings =
+          await ref.read(firebaseMessagingProvider).requestPermission(
+                alert: true,
+                badge: true,
+                sound: true,
+                provisional: false,
+              );
+      final authorized =
+          settings.authorizationStatus == AuthorizationStatus.authorized ||
+              settings.authorizationStatus == AuthorizationStatus.provisional;
       if (!authorized) {
         if (!context.mounted) return;
         showAppSnackBar(
@@ -186,7 +187,8 @@ class _ReadyBody extends ConsumerWidget {
   final AthleteNotificationPreferencesUiState ui;
   final String? authEmail;
   final Future<void> Function(bool) onPushChanged;
-  final void Function({bool? push, bool? whatsapp, bool? email}) onChannelChanged;
+  final void Function({bool? push, bool? whatsapp, bool? email})
+      onChannelChanged;
   final void Function({
     bool? bookingsAndGames,
     bool? athleteInvites,
@@ -213,120 +215,122 @@ class _ReadyBody extends ConsumerWidget {
 
     return Stack(
       children: [
-        NexaReadableInset(builder: (_, inset) => ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32).add(EdgeInsets.symmetric(horizontal: inset)),
-          children: [
-        AthleteSettingsGroup(
-          sectionLabel: 'CANAIS',
-          children: [
-            AthleteNotificationToggleTile(
-              icon: Icons.notifications_active_rounded,
-              title: 'Push',
-              subtitle: 'Notificações do app',
-              variant: AthleteSettingsIconVariant.orange,
-              value: prefs.channels.push,
-              enabled: canEdit,
-              onChanged: (v) => onPushChanged(v),
-            ),
-            AthleteNotificationToggleTile(
-              icon: Icons.chat_rounded,
-              title: 'WhatsApp',
-              subtitle: phoneDisplay,
-              variant: AthleteSettingsIconVariant.green,
-              value: prefs.channels.whatsapp,
-              enabled: canEdit && hasValidPhone,
-              onChanged: (v) {
-                if (v && !hasValidPhone) {
-                  showAppSnackBar(
-                    context,
-                    'Cadastre seu WhatsApp no perfil.',
-                    isError: true,
-                  );
-                  return;
-                }
-                onChannelChanged(whatsapp: v);
-              },
-            ),
-            AthleteNotificationToggleTile(
-              icon: Icons.mail_outline_rounded,
-              title: 'E-mail',
-              subtitle: emailDisplay,
-              value: prefs.channels.email,
-              enabled: canEdit,
-              onChanged: (v) => onChannelChanged(email: v),
-              showDivider: false,
-            ),
-          ],
-        ),
-        SizedBox(height: AthleteSettingsTokens.sectionGap),
-        AthleteSettingsGroup(
-          sectionLabel: 'O QUE VOCÊ RECEBE',
-          children: [
-            AthleteNotificationToggleTile(
-              icon: Icons.calendar_month_outlined,
-              title: 'Reservas e jogos',
-              subtitle: 'Lembretes 2h antes · confirmação',
-              value: prefs.topics.bookingsAndGames,
-              enabled: canEdit,
-              onChanged: (v) => onTopicChanged(bookingsAndGames: v),
-            ),
-            AthleteNotificationToggleTile(
-              icon: Icons.person_add_alt_1_rounded,
-              title: 'Convites de outros atletas',
-              subtitle: 'Convites pra jogar e times',
-              value: prefs.topics.athleteInvites,
-              enabled: canEdit,
-              onChanged: (v) => onTopicChanged(athleteInvites: v),
-            ),
-            AthleteNotificationToggleTile(
-              icon: Icons.emoji_events_outlined,
-              title: 'Conquistas e XP',
-              subtitle: 'Quando ganhar badges ou subir nível',
-              value: prefs.topics.achievementsXp,
-              enabled: canEdit,
-              onChanged: (v) => onTopicChanged(achievementsXp: v),
-            ),
-            AthleteNotificationToggleTile(
-              icon: Icons.bolt_rounded,
-              title: 'Slots disponíveis',
-              subtitle: 'Quadras livres no horário que você joga',
-              value: prefs.topics.availableSlots,
-              enabled: canEdit,
-              onChanged: (v) => onTopicChanged(availableSlots: v),
-            ),
-            AthleteNotificationToggleTile(
-              icon: Icons.star_outline_rounded,
-              title: 'Promoções e novidades',
-              subtitle: 'Eventos, parcerias, descontos',
-              value: prefs.topics.promotions,
-              enabled: canEdit,
-              onChanged: (v) => onTopicChanged(promotions: v),
-              showDivider: false,
-            ),
-          ],
-        ),
-        SizedBox(height: AthleteSettingsTokens.sectionGap),
-        AthleteSettingsGroup(
-          sectionLabel: 'JANELA DE SILÊNCIO',
-          children: [
-            AthleteNotificationToggleTile(
-              icon: Icons.bedtime_rounded,
-              title: 'Não perturbe',
-              subtitle: prefs.quietHours.enabled
-                  ? prefs.quietHours.label
-                  : 'Desativado',
-              value: prefs.quietHours.enabled,
-              enabled: canEdit,
-              onChanged: onQuietHoursEnabled,
-              onSubtitleTap: prefs.quietHours.enabled && canEdit
-                  ? () => _openQuietHoursSheet(context)
-                  : null,
-              showDivider: false,
-            ),
-          ],
-        ),
-          ],
-        )),
+        NexaReadableInset(
+            builder: (_, inset) => ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 32)
+                      .add(EdgeInsets.symmetric(horizontal: inset)),
+                  children: [
+                    AthleteSettingsGroup(
+                      sectionLabel: 'CANAIS',
+                      children: [
+                        AthleteNotificationToggleTile(
+                          icon: Icons.notifications_active_rounded,
+                          title: 'Push',
+                          subtitle: 'Notificações do app',
+                          variant: AthleteSettingsIconVariant.orange,
+                          value: prefs.channels.push,
+                          enabled: canEdit,
+                          onChanged: (v) => onPushChanged(v),
+                        ),
+                        AthleteNotificationToggleTile(
+                          icon: Icons.chat_rounded,
+                          title: 'WhatsApp',
+                          subtitle: phoneDisplay,
+                          variant: AthleteSettingsIconVariant.green,
+                          value: prefs.channels.whatsapp,
+                          enabled: canEdit && hasValidPhone,
+                          onChanged: (v) {
+                            if (v && !hasValidPhone) {
+                              showAppSnackBar(
+                                context,
+                                'Cadastre seu WhatsApp no perfil.',
+                                isError: true,
+                              );
+                              return;
+                            }
+                            onChannelChanged(whatsapp: v);
+                          },
+                        ),
+                        AthleteNotificationToggleTile(
+                          icon: Icons.mail_outline_rounded,
+                          title: 'E-mail',
+                          subtitle: emailDisplay,
+                          value: prefs.channels.email,
+                          enabled: canEdit,
+                          onChanged: (v) => onChannelChanged(email: v),
+                          showDivider: false,
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: AthleteSettingsTokens.sectionGap),
+                    AthleteSettingsGroup(
+                      sectionLabel: 'O QUE VOCÊ RECEBE',
+                      children: [
+                        AthleteNotificationToggleTile(
+                          icon: Icons.calendar_month_outlined,
+                          title: 'Reservas e jogos',
+                          subtitle: 'Lembretes 2h antes · confirmação',
+                          value: prefs.topics.bookingsAndGames,
+                          enabled: canEdit,
+                          onChanged: (v) => onTopicChanged(bookingsAndGames: v),
+                        ),
+                        AthleteNotificationToggleTile(
+                          icon: Icons.person_add_alt_1_rounded,
+                          title: 'Convites de outros atletas',
+                          subtitle: 'Convites pra jogar e times',
+                          value: prefs.topics.athleteInvites,
+                          enabled: canEdit,
+                          onChanged: (v) => onTopicChanged(athleteInvites: v),
+                        ),
+                        AthleteNotificationToggleTile(
+                          icon: Icons.emoji_events_outlined,
+                          title: 'Conquistas e XP',
+                          subtitle: 'Quando ganhar badges ou subir nível',
+                          value: prefs.topics.achievementsXp,
+                          enabled: canEdit,
+                          onChanged: (v) => onTopicChanged(achievementsXp: v),
+                        ),
+                        AthleteNotificationToggleTile(
+                          icon: Icons.bolt_rounded,
+                          title: 'Slots disponíveis',
+                          subtitle: 'Quadras livres no horário que você joga',
+                          value: prefs.topics.availableSlots,
+                          enabled: canEdit,
+                          onChanged: (v) => onTopicChanged(availableSlots: v),
+                        ),
+                        AthleteNotificationToggleTile(
+                          icon: Icons.star_outline_rounded,
+                          title: 'Promoções e novidades',
+                          subtitle: 'Eventos, parcerias, descontos',
+                          value: prefs.topics.promotions,
+                          enabled: canEdit,
+                          onChanged: (v) => onTopicChanged(promotions: v),
+                          showDivider: false,
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: AthleteSettingsTokens.sectionGap),
+                    AthleteSettingsGroup(
+                      sectionLabel: 'JANELA DE SILÊNCIO',
+                      children: [
+                        AthleteNotificationToggleTile(
+                          icon: Icons.bedtime_rounded,
+                          title: 'Não perturbe',
+                          subtitle: prefs.quietHours.enabled
+                              ? prefs.quietHours.label
+                              : 'Desativado',
+                          value: prefs.quietHours.enabled,
+                          enabled: canEdit,
+                          onChanged: onQuietHoursEnabled,
+                          onSubtitleTap: prefs.quietHours.enabled && canEdit
+                              ? () => _openQuietHoursSheet(context)
+                              : null,
+                          showDivider: false,
+                        ),
+                      ],
+                    ),
+                  ],
+                )),
         if (ui.isSaving)
           Positioned(
             top: 0,

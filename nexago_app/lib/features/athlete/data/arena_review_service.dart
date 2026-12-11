@@ -76,7 +76,8 @@ class ArenaReviewService {
       throw Exception('Esta reserva já foi avaliada.');
     }
 
-    final bookingDoc = await _firestore.collection('arenaBookings').doc(bid).get();
+    final bookingDoc =
+        await _firestore.collection('arenaBookings').doc(bid).get();
     if (!bookingDoc.exists) {
       throw Exception('Reserva não encontrada para avaliação.');
     }
@@ -93,7 +94,8 @@ class ArenaReviewService {
     if (bookingUserId.isNotEmpty && bookingUserId != uid) {
       throw Exception('Avaliação permitida apenas após a reserva concluída.');
     }
-    final bookingStatus = (bookingData['status'] as String?)?.trim().toLowerCase() ?? '';
+    final bookingStatus =
+        (bookingData['status'] as String?)?.trim().toLowerCase() ?? '';
     final explicitlyCompleted =
         bookingStatus == 'completed' || bookingStatus == 'finalizado';
     final isCanceled =
@@ -181,7 +183,8 @@ class ArenaReviewService {
       final currentLikes =
           (reviewSnap.data()?['likesCount'] as num?)?.toInt() ?? 0;
       tx.delete(likeRef);
-      tx.update(reviewRef, {'likesCount': currentLikes > 0 ? currentLikes - 1 : 0});
+      tx.update(
+          reviewRef, {'likesCount': currentLikes > 0 ? currentLikes - 1 : 0});
     });
   }
 
@@ -204,11 +207,14 @@ class ArenaReviewService {
     await _firestore.runTransaction((tx) async {
       final reviewSnap = await tx.get(reviewRef);
       if (!reviewSnap.exists) throw Exception('Avaliação não encontrada.');
-      tx.set(reportRef, {
-        'userId': uid,
-        'reason': cleanReason,
-        'reportedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      tx.set(
+          reportRef,
+          {
+            'userId': uid,
+            'reason': cleanReason,
+            'reportedAt': FieldValue.serverTimestamp(),
+          },
+          SetOptions(merge: true));
       tx.update(reviewRef, {'reported': true});
     });
   }

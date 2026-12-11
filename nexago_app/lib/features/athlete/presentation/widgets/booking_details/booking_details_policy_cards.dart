@@ -39,9 +39,9 @@ class BookingDetailsAttendanceCard extends StatelessWidget {
                 Text(
                   'Confirmação de presença',
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: context.themeColors.onSurface,
-                  ),
+                        fontWeight: FontWeight.w800,
+                        color: context.themeColors.onSurface,
+                      ),
                 ),
                 const SizedBox(height: 6),
                 child,
@@ -152,19 +152,16 @@ class BookingDetailsAttendanceContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final deadline =
-        attendance?.confirmationDeadline ??
+    final deadline = attendance?.confirmationDeadline ??
         startAt.subtract(const Duration(hours: 2));
     final now = DateTime.now();
     final isBeforeWindow = now.isBefore(deadline);
     final status = attendance?.attendanceStatus ?? 'pending';
-    final confirmed =
-        attendance?.attendanceConfirmed == true ||
+    final confirmed = attendance?.attendanceConfirmed == true ||
         status == 'confirmed' ||
         status == 'checked_in';
     final isCheckedIn = status == 'checked_in';
-    final isFinished =
-        bookingStatus == BookingDetailsStatus.past ||
+    final isFinished = bookingStatus == BookingDetailsStatus.past ||
         bookingStatus == BookingDetailsStatus.canceled;
     final confirmedPlayers =
         attendance?.confirmedPlayers ?? confirmedParticipantsFallback;

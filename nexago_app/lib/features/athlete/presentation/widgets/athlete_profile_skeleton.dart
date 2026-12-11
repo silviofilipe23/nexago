@@ -14,7 +14,8 @@ class AthleteProfileSkeletonPulse extends StatefulWidget {
       _AthleteProfileSkeletonPulseState();
 }
 
-class _AthleteProfileSkeletonPulseState extends State<AthleteProfileSkeletonPulse>
+class _AthleteProfileSkeletonPulseState
+    extends State<AthleteProfileSkeletonPulse>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
 

@@ -12,9 +12,8 @@ class EditProfileAccountPrefsGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final emailValue = email?.trim().isNotEmpty == true
-        ? email!.trim()
-        : 'Não informado';
+    final emailValue =
+        email?.trim().isNotEmpty == true ? email!.trim() : 'Não informado';
 
     return DecoratedBox(
       decoration: AthleteSettingsTokens.cardDecoration(context),

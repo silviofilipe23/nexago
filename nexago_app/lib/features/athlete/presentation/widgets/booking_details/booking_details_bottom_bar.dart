@@ -37,7 +37,9 @@ class BookingDetailsBottomBar extends StatelessWidget {
                 width: double.infinity,
                 height: 52,
                 child: FilledButton(
-                  onPressed: inviteEnabled ? () => _showInviteComingSoon(context) : null,
+                  onPressed: inviteEnabled
+                      ? () => _showInviteComingSoon(context)
+                      : null,
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.brand,
                     foregroundColor: AppColors.black,

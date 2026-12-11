@@ -118,8 +118,7 @@ class _CommunityFeedRow extends StatelessWidget {
     final colors = context.themeColors;
     final badge = _badgeOf(item);
     final message = _messageOf(item);
-    final isAnnouncement =
-        item.type == CommunityFeedType.organizerAnnouncement;
+    final isAnnouncement = item.type == CommunityFeedType.organizerAnnouncement;
     final champions = item.type == CommunityFeedType.tournamentChampions
         ? item.champions
         : const <CommunityFeedChampion>[];
@@ -142,7 +141,8 @@ class _CommunityFeedRow extends StatelessWidget {
               color: badge.color.withValues(alpha: 0.13),
               borderRadius: AppRadii.mdAll,
             ),
-            child: Icon(badge.icon, size: 18, color: colors.readableTone(badge.color)),
+            child: Icon(badge.icon,
+                size: 18, color: colors.readableTone(badge.color)),
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
@@ -202,8 +202,7 @@ class _CommunityFeedRow extends StatelessWidget {
                 ],
                 if (champions.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.sm),
-                  for (final champion
-                      in champions.take(_championsPreviewLimit))
+                  for (final champion in champions.take(_championsPreviewLimit))
                     Padding(
                       padding: const EdgeInsets.only(bottom: 3),
                       child: Text.rich(

@@ -33,7 +33,8 @@ final arenaReviewServiceProvider = Provider<ArenaReviewService>((ref) {
 /// Reservas cujo convite o atleta dispensou ("Agora não") nesta sessão: some na hora,
 /// sem esperar o aparelho gravar. O que vale entre aberturas do app é
 /// [persistedDismissedArenaReviewsProvider].
-final dismissedArenaReviewsProvider = StateProvider<Set<String>>((ref) => const {});
+final dismissedArenaReviewsProvider =
+    StateProvider<Set<String>>((ref) => const {});
 
 final arenaReviewPromptStoreProvider = Provider<ArenaReviewPromptStore>(
   (ref) => SharedPrefsArenaReviewPromptStore(),
@@ -152,7 +153,8 @@ final arenaBookingReviewStatusProvider = FutureProvider.autoDispose
     return ArenaBookingReviewStatus.reviewed;
   }
   final userId = ref.watch(authProvider).valueOrNull?.uid ?? '';
-  if (bid.isEmpty || userId.isEmpty) return ArenaBookingReviewStatus.notReviewed;
+  if (bid.isEmpty || userId.isEmpty)
+    return ArenaBookingReviewStatus.notReviewed;
   final reviewed = await _reviewedBookingIds(
     ref.watch(firestoreProvider),
     userId,
@@ -179,23 +181,27 @@ Future<PendingArenaReview?> _loadReviewTarget(
     return value.isNotEmpty ? value : fallbackValue.trim();
   }
 
-  final arenaId = pick(['arenaId', 'arena_id', 'idArena'], fallback?.arenaId ?? '');
+  final arenaId =
+      pick(['arenaId', 'arena_id', 'idArena'], fallback?.arenaId ?? '');
   if (arenaId.isEmpty) return null;
-  var arenaName = pick(['arenaName', 'arena', 'nomeArena'], fallback?.arenaName ?? '');
-  var courtName = pick(['courtName', 'court', 'nomeQuadra'], fallback?.courtName ?? '');
+  var arenaName =
+      pick(['arenaName', 'arena', 'nomeArena'], fallback?.arenaName ?? '');
+  var courtName =
+      pick(['courtName', 'court', 'nomeQuadra'], fallback?.courtName ?? '');
   final courtId = _readString(data, ['courtId', 'court_id', 'idQuadra']);
   final rawDate = data['date'];
   final dateRaw = rawDate is Timestamp
       ? calendarDateKey(rawDate.toDate())
       : pick(['date', 'bookingDate', 'data'], fallback?.dateRaw ?? '');
-  final startTime = pick(['startTime', 'start', 'horaInicio'], fallback?.startTime ?? '');
+  final startTime =
+      pick(['startTime', 'start', 'horaInicio'], fallback?.startTime ?? '');
   final endTime = pick(['endTime', 'end', 'horaFim'], fallback?.endTime ?? '');
   final status = pick(['status'], fallback?.rawStatus ?? '');
 
   if (_isPlaceholderLabel(arenaName, ['Arena'])) {
     final arenaDoc = await firestore.collection('arenas').doc(arenaId).get();
-    final resolved =
-        _readString(arenaDoc.data() ?? {}, ['name', 'arenaName', 'title', 'nome']);
+    final resolved = _readString(
+        arenaDoc.data() ?? {}, ['name', 'arenaName', 'title', 'nome']);
     arenaName = resolved.isNotEmpty ? resolved : 'Arena';
   }
   if (_isPlaceholderLabel(courtName, ['Quadra']) && courtId.isNotEmpty) {
@@ -205,8 +211,8 @@ Future<PendingArenaReview?> _loadReviewTarget(
         .collection('courts')
         .doc(courtId)
         .get();
-    final resolved =
-        _readString(courtDoc.data() ?? {}, ['name', 'courtName', 'title', 'nome']);
+    final resolved = _readString(
+        courtDoc.data() ?? {}, ['name', 'courtName', 'title', 'nome']);
     if (resolved.isNotEmpty) courtName = resolved;
   }
 

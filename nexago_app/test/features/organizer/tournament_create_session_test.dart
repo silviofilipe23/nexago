@@ -49,6 +49,30 @@ void main() {
       expect(restored.draft.categories.first.prizes.first.valueCents, 50000);
     });
 
+    test('overallQualifiers (melhores campanhas) sobrevive ao rascunho local',
+        () {
+      final base = _session();
+      final session = TournamentCreateSession(
+        managerUid: base.managerUid,
+        currentStep: base.currentStep,
+        updatedAt: base.updatedAt,
+        draft: base.draft.copyWith(
+          categories: [
+            base.draft.categories.first.copyWith(
+              bracketSystem: TournamentBracketSystem.groupsThenKnockout,
+              overallQualifiers: 8,
+            ),
+            const TournamentCategoryDraft(id: 'c2'),
+          ],
+        ),
+      );
+
+      final restored = TournamentCreateSession.fromJson(session.toJson())!;
+
+      expect(restored.draft.categories[0].overallQualifiers, 8);
+      expect(restored.draft.categories[1].overallQualifiers, 0);
+    });
+
     test('toJson writes version 2', () {
       expect(_session().toJson()['version'], 2);
     });

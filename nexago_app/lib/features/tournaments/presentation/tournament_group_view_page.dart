@@ -11,6 +11,7 @@ import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import 'package:nexago_app/core/ui/nexa_async_view.dart';
 import 'package:nexago_app/core/ui/nexa_icon_square_button.dart';
 import '../data/tournament_inscriptions_repository.dart';
+import '../domain/overall_qualifiers_logic.dart';
 import '../domain/tournament_detail_model.dart';
 import '../domain/tournament_group_standings_logic.dart';
 import '../domain/tournament_match_sequence_logic.dart';
@@ -94,12 +95,21 @@ class TournamentGroupViewPage extends ConsumerWidget {
                   .where((m) => m.poolId.trim() == poolId)
                   .toList();
               final qualifiersPerGroup = offer?.qualifiersPerGroup ?? 2;
+              final overallQualifiers = offer?.overallQualifiers ?? 0;
               final group = buildPoolStandingsGroups(
                 poolMatches: pool,
                 cardsById: cardsById,
                 qualifiersPerGroup: qualifiersPerGroup,
                 athleteTeamIds: athleteTeamIds,
                 resolvedTeamNamesById: resolvedTeamNames,
+                overallQualifiers: overallQualifiers,
+                knockoutTeamIds: overallQualifiers > 0
+                    ? knockoutTeamIdsOf(
+                        matches
+                            .where((m) => m.categoryId == categoryId)
+                            .toList(),
+                      )
+                    : const {},
               ).where((g) => g.poolId == poolId).firstOrNull;
 
               final poolCards = [
@@ -159,6 +169,7 @@ class TournamentGroupViewPage extends ConsumerWidget {
                               TournamentPoolStandingsCard(
                                 group: group,
                                 qualifiersPerGroup: qualifiersPerGroup,
+                                overallQualifiers: overallQualifiers,
                               ),
                               Padding(
                                 padding: const EdgeInsets.fromLTRB(

@@ -161,11 +161,13 @@ final focusAgoraEliminatedProvider =
   final detail = ref.watch(tournamentDetailProvider(tournamentId)).valueOrNull;
   var isDouble = false;
   var qualifiers = 2;
+  var overallQualifiers = 0;
   if (detail != null) {
     for (final o in detail.categoryOffers) {
       if (o.id == categoryId) {
         isDouble = isDoubleEliminationBracketFormat(o.bracketFormat);
         qualifiers = o.qualifiersPerGroup;
+        overallQualifiers = o.overallQualifiers;
         break;
       }
     }
@@ -179,6 +181,7 @@ final focusAgoraEliminatedProvider =
     myTeamIds: athleteTeamIds,
     isDoubleElimination: isDouble,
     qualifiersPerGroup: qualifiers,
+    overallQualifiers: overallQualifiers,
   );
 });
 

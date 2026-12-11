@@ -425,5 +425,114 @@ void main() {
       final ctx = _ctx(matches: const [], standings: const {'A': []});
       expect(qualificationNoteOf(ctx, 'A', 2, 'meu'), isNull);
     });
+
+    group('melhores campanhas', () {
+      final standings = {
+        'A': [_row(1, 'rival'), _row(2, 'outro'), _row(3, 'meu')],
+      };
+      final grupoEncerrado = _match(
+        id: 'jogada',
+        status: TournamentMatchStatus.completed,
+        winnerId: 'rival',
+      );
+
+      test('grupo em aberto cita a classificação geral, não os N primeiros',
+          () {
+        final ctx = _ctx(
+          matches: [grupoEncerrado, _match(id: 'pendente', matchNumber: 2)],
+          standings: standings,
+        );
+
+        final note = qualificationNoteOf(
+          ctx,
+          'A',
+          2,
+          'meu',
+          overallQualifiers: 8,
+        );
+
+        expect(
+          note!.text,
+          contains('avançam as 8 melhores campanhas entre todos os grupos'),
+        );
+        expect(note.text, isNot(contains('primeiros')));
+      });
+
+      test('grupo encerrado no topo NÃO afirma avanço antes de a chave fechar',
+          () {
+        final ctx = _ctx(
+          matches: [
+            _match(
+              id: 'jogada',
+              status: TournamentMatchStatus.completed,
+              winnerId: 'meu',
+            ),
+          ],
+          standings: {
+            'A': [_row(1, 'meu', wins: 1), _row(2, 'rival')],
+          },
+        );
+
+        final note = qualificationNoteOf(
+          ctx,
+          'A',
+          2,
+          'meu',
+          overallQualifiers: 8,
+        );
+
+        expect(note!.tone, QualificationTone.neutral);
+        expect(note.text, isNot(contains('avançou')));
+        expect(
+          note.text,
+          contains('A vaga sai da classificação geral entre os grupos.'),
+        );
+      });
+
+      test('3º do grupo que já está no mata-mata avançou', () {
+        final ctx = _ctx(
+          matches: [
+            grupoEncerrado,
+            _match(id: 'quartas', poolId: '', teamAId: 'x', teamBId: 'meu'),
+          ],
+          standings: standings,
+        );
+
+        final note = qualificationNoteOf(
+          ctx,
+          'A',
+          2,
+          'meu',
+          overallQualifiers: 8,
+        );
+
+        expect(note!.tone, QualificationTone.win);
+        expect(note.text, contains('Você avançou para o mata-mata.'));
+      });
+
+      test('chave fechada sem a dupla diz quantas passavam', () {
+        final ctx = _ctx(
+          matches: [
+            grupoEncerrado,
+            _match(id: 'quartas', poolId: '', teamAId: 'x', teamBId: 'y'),
+          ],
+          standings: standings,
+        );
+
+        final note = qualificationNoteOf(
+          ctx,
+          'A',
+          2,
+          'meu',
+          overallQualifiers: 8,
+        );
+
+        expect(note!.tone, QualificationTone.neutral);
+        expect(
+          note.text,
+          contains('Passavam as 8 melhores campanhas entre todos os grupos.'),
+        );
+      });
+    });
   });
 }

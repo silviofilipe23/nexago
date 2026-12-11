@@ -1,3 +1,4 @@
+import '../overall_qualifiers_logic.dart';
 import '../tournament_group_standings_logic.dart';
 import '../tournament_match.dart';
 import '../tournament_match_status.dart';
@@ -101,16 +102,29 @@ int _maxReachableWins(
 /// Grupo em andamento: se já existem [qualifiersPerGroup] equipes com MAIS
 /// vitórias do que o teto do atleta (vitórias atuais + jogos que ainda pode
 /// ganhar), está matematicamente fora — sem simular placar de sets.
+///
+/// Modo "melhores campanhas" ([overallQualifiers] > 0): a colocação no grupo
+/// não decide nada — a vaga sai de uma classificação geral entre todos os
+/// grupos. Só está fora quem terminou o grupo e viu a 1ª rodada do mata-mata
+/// fechar sem a dupla; [qualifiersPerGroup] é ignorado (ali ele é só o valor
+/// de compatibilidade que o servidor grava para o app antigo).
 bool eliminatedFromGroupPhase({
   required List<TournamentMatch> matches,
   required String categoryId,
   required Set<String> myTeamIds,
   required int qualifiersPerGroup,
+  int overallQualifiers = 0,
 }) {
-  if (categoryId.isEmpty || myTeamIds.isEmpty || qualifiersPerGroup < 1) {
-    return false;
-  }
+  if (categoryId.isEmpty || myTeamIds.isEmpty) return false;
   final category = matches.where((m) => m.categoryId == categoryId).toList();
+  if (overallQualifiers > 0) {
+    return overallQualificationOf(
+          categoryMatches: category,
+          myTeamIds: myTeamIds,
+        ) ==
+        OverallQualification.eliminated;
+  }
+  if (qualifiersPerGroup < 1) return false;
   final poolId = _myPoolId(category, myTeamIds);
   if (poolId == null) return false;
 
@@ -148,6 +162,7 @@ bool athleteFocusCampaignEnded({
   required Set<String> myTeamIds,
   required bool isDoubleElimination,
   int qualifiersPerGroup = 2,
+  int overallQualifiers = 0,
 }) {
   if (categoryId.isEmpty || myTeamIds.isEmpty) return false;
 
@@ -169,6 +184,7 @@ bool athleteFocusCampaignEnded({
     categoryId: categoryId,
     myTeamIds: myTeamIds,
     qualifiersPerGroup: qualifiersPerGroup,
+    overallQualifiers: overallQualifiers,
   );
 }
 

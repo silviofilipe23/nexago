@@ -152,6 +152,7 @@ class FocusAgoraSection extends ConsumerWidget {
           myTeamIds: athleteTeamIds,
           isDoubleElimination: isDouble,
           qualifiersPerGroup: qualifiers,
+          overallQualifiers: offer?.overallQualifiers ?? 0,
         );
     final state = focusNowStateWithCampaignOf(
       next,

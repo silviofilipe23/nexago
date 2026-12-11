@@ -6,6 +6,7 @@ import 'package:nexago_app/core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import 'package:nexago_app/core/theme/app_typography.dart';
 
+import '../../../domain/overall_qualifiers_logic.dart';
 import '../../../domain/tournament_group_standings_logic.dart';
 
 class TournamentGroupStandingsHeader extends StatelessWidget {
@@ -13,10 +14,14 @@ class TournamentGroupStandingsHeader extends StatelessWidget {
     super.key,
     required this.isComplete,
     required this.qualifiersPerGroup,
+    this.overallQualifiers = 0,
   });
 
   final bool isComplete;
   final int qualifiersPerGroup;
+
+  /// K do modo "melhores campanhas"; 0 = por grupo.
+  final int overallQualifiers;
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +44,9 @@ class TournamentGroupStandingsHeader extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Classificam $qualifiersPerGroup por grupo',
+            overallQualifiers > 0
+                ? 'Classificam as $overallQualifiers melhores campanhas'
+                : 'Classificam $qualifiersPerGroup por grupo',
             style: AppTypography.soraRegular(
               fontSize: 22,
               fontWeight: FontWeight.w800,
@@ -57,12 +64,17 @@ class TournamentPoolStandingsCard extends StatelessWidget {
     super.key,
     required this.group,
     required this.qualifiersPerGroup,
+    this.overallQualifiers = 0,
     this.showFooter = true,
     this.padding = const EdgeInsets.fromLTRB(20, 8, 20, 0),
   });
 
   final TournamentPoolStandingsGroup group;
   final int qualifiersPerGroup;
+
+  /// K do modo "melhores campanhas"; 0 = por grupo. Só muda a legenda: quem
+  /// ganha o destaque verde já vem decidido em `group.rows[].qualifies`.
+  final int overallQualifiers;
 
   /// Legenda (regra + siglas) no rodapé interno do card. Na aba com vários
   /// grupos, só o último card liga — evita repetir a mesma linha N vezes.
@@ -226,6 +238,7 @@ class TournamentPoolStandingsCard extends StatelessWidget {
                   const SizedBox(height: 10),
                   _StandingsCardFooter(
                     qualifiersPerGroup: qualifiersPerGroup,
+                    overallQualifiers: overallQualifiers,
                     isGames: group.isGames,
                   ),
                 ],
@@ -489,17 +502,20 @@ class _StandingsTableRow extends StatelessWidget {
 class _StandingsCardFooter extends StatelessWidget {
   const _StandingsCardFooter({
     required this.qualifiersPerGroup,
+    this.overallQualifiers = 0,
     this.isGames = false,
   });
 
   final int qualifiersPerGroup;
+  final int overallQualifiers;
   final bool isGames;
 
   @override
   Widget build(BuildContext context) {
-    final rule = qualifiersPerGroup == 1
-        ? 'Top 1 de cada grupo avança.'
-        : 'Top $qualifiersPerGroup de cada grupo avançam.';
+    final rule = groupQualificationRuleText(
+      qualifiersPerGroup: qualifiersPerGroup,
+      overallQualifiers: overallQualifiers,
+    );
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,

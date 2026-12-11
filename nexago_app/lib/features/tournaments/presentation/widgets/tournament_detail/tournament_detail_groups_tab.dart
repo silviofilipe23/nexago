@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../../core/router/routes.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../data/tournament_inscriptions_repository.dart';
+import '../../../domain/overall_qualifiers_logic.dart';
 import '../../../domain/tournament_detail_model.dart';
 import '../../../domain/tournament_discovery_models.dart';
 import '../../../domain/tournament_group_standings_logic.dart';
@@ -91,6 +92,7 @@ class TournamentDetailGroupsTab extends ConsumerWidget {
         final pool = poolMatchesForCategory(matches, categoryId);
         final selectedOffer = _selectedOffer(offers);
         final qualifiersPerGroup = selectedOffer?.qualifiersPerGroup ?? 2;
+        final overallQualifiers = selectedOffer?.overallQualifiers ?? 0;
         final teamNamesAsync = ref.watch(
           tournamentCategoryPoolTeamDisplayNamesProvider((
             tournamentId: tournament.id,
@@ -105,6 +107,12 @@ class TournamentDetailGroupsTab extends ConsumerWidget {
           qualifiersPerGroup: qualifiersPerGroup,
           athleteTeamIds: athleteTeamIds,
           resolvedTeamNamesById: resolvedTeamNames,
+          overallQualifiers: overallQualifiers,
+          knockoutTeamIds: overallQualifiers > 0
+              ? knockoutTeamIdsOf(
+                  matches.where((m) => m.categoryId == categoryId).toList(),
+                )
+              : const {},
         );
 
         final isPhaseComplete =
@@ -159,6 +167,7 @@ class TournamentDetailGroupsTab extends ConsumerWidget {
               TournamentGroupStandingsHeader(
                 isComplete: isPhaseComplete,
                 qualifiersPerGroup: qualifiersPerGroup,
+                overallQualifiers: overallQualifiers,
               ),
               // Cascata Torneio → Categoria → Grupo: o card abre a visão do
               // grupo (classificação + partidas dele).
@@ -175,6 +184,7 @@ class TournamentDetailGroupsTab extends ConsumerWidget {
                   child: TournamentPoolStandingsCard(
                     group: standingsGroups[i],
                     qualifiersPerGroup: qualifiersPerGroup,
+                    overallQualifiers: overallQualifiers,
                     // Legenda só no último card — evita repetir N vezes.
                     showFooter: i == standingsGroups.length - 1,
                   ),

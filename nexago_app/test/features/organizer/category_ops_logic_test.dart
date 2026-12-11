@@ -1062,4 +1062,37 @@ void main() {
       expect(team.participantUids, const ['u2']);
     });
   });
+  group('melhores campanhas (overallQualifiers)', () {
+    test('categoryOverallQualifiers lê só total positivo', () {
+      expect(categoryOverallQualifiers({'overallQualifiers': 8}), 8);
+      expect(categoryOverallQualifiers({'overallQualifiers': 0}), 0);
+      expect(categoryOverallQualifiers({'overallQualifiers': -4}), 0);
+      expect(categoryOverallQualifiers({'overallQualifiers': '8'}), 0);
+      expect(categoryOverallQualifiers({'qualifiersPerGroup': 2}), 0);
+      expect(categoryOverallQualifiers(null), 0);
+    });
+
+    test(
+        'overallQualifiersFitKnockout exige potência de 2 que caiba nas '
+        'duplas', () {
+      expect(
+        overallQualifiersFitKnockout(overallQualifiers: 8, teamCount: 12),
+        isTrue,
+      );
+      expect(
+        overallQualifiersFitKnockout(overallQualifiers: 8, teamCount: 8),
+        isTrue,
+      );
+      // Não cabe: mais vagas que duplas.
+      expect(
+        overallQualifiersFitKnockout(overallQualifiers: 16, teamCount: 12),
+        isFalse,
+      );
+      // Não fecha a chave sem folga.
+      expect(
+        overallQualifiersFitKnockout(overallQualifiers: 6, teamCount: 12),
+        isFalse,
+      );
+    });
+  });
 }

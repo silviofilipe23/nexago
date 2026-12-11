@@ -252,6 +252,7 @@ abstract final class TournamentCreateMapper {
       qualifiersPerGroup:
           (map['qualifiersPerGroup'] as num?)?.toInt() ??
           fallbackQualifiersPerGroup,
+      overallQualifiers: _overallQualifiersOf(map['overallQualifiers']),
       kocTeamsPerCourt:
           (map['teamsPerCourt'] as num?)?.toInt() ?? kocDefaultTeamsPerCourt,
       kocQualifiersPerRound:
@@ -468,6 +469,13 @@ abstract final class TournamentCreateMapper {
     };
   }
 
+  /// Qualquer coisa que não seja um total positivo é "por grupo" (0) — mesma
+  /// tolerância do servidor e dos portais.
+  static int _overallQualifiersOf(dynamic raw) {
+    final value = raw is num ? raw.toInt() : 0;
+    return value > 0 ? value : 0;
+  }
+
   static Map<String, dynamic> _categoryToMap(
     TournamentCategoryDraft category, {
     required TournamentCreateDraft draft,
@@ -508,6 +516,10 @@ abstract final class TournamentCreateMapper {
       'bracketFormat': bracketFormatFirestoreValue(category.bracketSystem),
       'teamsPerGroup': category.teamsPerGroup,
       'qualifiersPerGroup': category.qualifiersPerGroup,
+      // Modo "melhores campanhas", escolhido no portal — o app só preserva.
+      // Ausente = por grupo, que é como o servidor e os portais leem.
+      if (category.overallQualifiers > 0)
+        'overallQualifiers': category.overallQualifiers,
       // Config do King of the Court. Gravada sempre, e não só quando o formato
       // é KOTC, para o roundtrip de edição não perder a escolha de quem troca
       // de formato e volta. `resolveKocConfig` no backend lê estes nomes.

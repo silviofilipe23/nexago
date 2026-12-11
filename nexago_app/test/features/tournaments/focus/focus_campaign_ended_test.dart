@@ -300,4 +300,154 @@ void main() {
       expect(summary.groupRank, isNotNull);
     });
   });
+  group('modo melhores campanhas (overallQualifiers > 0)', () {
+    // Grupo A encerrado: meu perdeu os dois jogos → 3º de 3.
+    List<TournamentMatch> grupoEncerradoEmTerceiro() => [
+          _group(id: 'g1', poolId: 'A', teamBId: 'a', winnerId: 'a'),
+          _group(id: 'g2', poolId: 'A', teamBId: 'b', winnerId: 'b'),
+          _group(
+              id: 'g3', poolId: 'A', teamAId: 'a', teamBId: 'b', winnerId: 'a'),
+        ];
+
+    test(
+        'grupo encerrado em colocação baixa NÃO encerra a campanha enquanto '
+        'a chave não fecha', () {
+      final matches = [
+        ...grupoEncerradoEmTerceiro(),
+        // 1ª rodada ainda com vaga em aberto: outros grupos seguem jogando.
+        _ko(
+          id: 'q1',
+          teamAId: '',
+          teamBId: '',
+          status: TournamentMatchStatus.scheduled,
+        ),
+      ];
+
+      expect(
+        athleteFocusCampaignEnded(
+          matches: matches,
+          categoryId: 'c1',
+          myTeamIds: const {'meu'},
+          isDoubleElimination: false,
+          // Valor de compatibilidade do servidor: sozinho, eliminaria o 3º.
+          qualifiersPerGroup: 1,
+          overallQualifiers: 4,
+        ),
+        isFalse,
+      );
+      // O mesmo cenário no modo por grupo continua eliminando.
+      expect(
+        athleteFocusCampaignEnded(
+          matches: matches,
+          categoryId: 'c1',
+          myTeamIds: const {'meu'},
+          isDoubleElimination: false,
+          qualifiersPerGroup: 1,
+        ),
+        isTrue,
+      );
+    });
+
+    test('dupla que passou em 3º e já está no mata-mata não é eliminada', () {
+      final matches = [
+        ...grupoEncerradoEmTerceiro(),
+        _ko(
+          id: 'q1',
+          teamAId: 'a',
+          teamBId: 'meu',
+          status: TournamentMatchStatus.scheduled,
+        ),
+      ];
+
+      expect(
+        eliminatedFromGroupPhase(
+          matches: matches,
+          categoryId: 'c1',
+          myTeamIds: const {'meu'},
+          qualifiersPerGroup: 1,
+          overallQualifiers: 4,
+        ),
+        isFalse,
+      );
+    });
+
+    test('grupo encerrado E 1ª rodada cheia sem a dupla encerra a campanha',
+        () {
+      final matches = [
+        ...grupoEncerradoEmTerceiro(),
+        _ko(
+          id: 'q1',
+          teamAId: 'a',
+          teamBId: 'b',
+          status: TournamentMatchStatus.scheduled,
+        ),
+      ];
+
+      expect(
+        athleteFocusCampaignEnded(
+          matches: matches,
+          categoryId: 'c1',
+          myTeamIds: const {'meu'},
+          isDoubleElimination: false,
+          qualifiersPerGroup: 1,
+          overallQualifiers: 2,
+        ),
+        isTrue,
+      );
+    });
+
+    test('grupo em andamento nunca elimina pela matemática do grupo', () {
+      // Por grupo (1 vaga): 'a' já tem 2 vitórias e meu só alcança 1 → fora.
+      final matches = [
+        _group(id: 'g1', poolId: 'A', teamBId: 'a', winnerId: 'a'),
+        _group(
+            id: 'g3', poolId: 'A', teamAId: 'a', teamBId: 'b', winnerId: 'a'),
+        _group(
+          id: 'g2',
+          poolId: 'A',
+          teamBId: 'b',
+          status: TournamentMatchStatus.scheduled,
+        ),
+      ];
+
+      expect(
+        eliminatedFromGroupPhase(
+          matches: matches,
+          categoryId: 'c1',
+          myTeamIds: const {'meu'},
+          qualifiersPerGroup: 1,
+        ),
+        isTrue,
+      );
+      expect(
+        eliminatedFromGroupPhase(
+          matches: matches,
+          categoryId: 'c1',
+          myTeamIds: const {'meu'},
+          qualifiersPerGroup: 1,
+          overallQualifiers: 4,
+        ),
+        isFalse,
+      );
+    });
+
+    test('derrota no mata-mata continua encerrando a campanha', () {
+      final matches = [
+        ...grupoEncerradoEmTerceiro(),
+        _ko(id: 'q1', teamAId: 'a', teamBId: 'meu', winnerId: 'a'),
+      ];
+
+      expect(
+        athleteFocusCampaignEnded(
+          matches: matches,
+          categoryId: 'c1',
+          myTeamIds: const {'meu'},
+          isDoubleElimination: false,
+          qualifiersPerGroup: 1,
+          overallQualifiers: 4,
+        ),
+        isTrue,
+      );
+    });
+  });
 }

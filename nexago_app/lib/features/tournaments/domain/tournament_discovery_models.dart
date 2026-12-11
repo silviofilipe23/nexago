@@ -188,6 +188,7 @@ class TournamentCategoryOffer {
     this.uniformSizeOptionsShorts = const [],
     this.waitlistEnabled = true,
     this.qualifiersPerGroup = 2,
+    this.overallQualifiers = 0,
     this.teamSize,
     this.genderFree = false,
     this.genderCompositionMen,
@@ -235,6 +236,12 @@ class TournamentCategoryOffer {
 
   /// Duplas que avançam por grupo (`categories[].qualifiersPerGroup`).
   final int qualifiersPerGroup;
+
+  /// Modo "melhores campanhas" do grupos + mata-mata: quantas duplas passam
+  /// pela classificação GERAL entre todos os grupos. 0 = por grupo
+  /// ([qualifiersPerGroup]). Quando > 0, [qualifiersPerGroup] é só um valor de
+  /// compatibilidade gravado pelo servidor e NÃO representa a regra.
+  final int overallQualifiers;
 
   /// Categoria de EQUIPE nomeada (trio/quarteto/quinteto): 3–5.
   /// `null` = dupla clássica. Gravado pelo portal do organizador.

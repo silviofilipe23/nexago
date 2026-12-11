@@ -233,6 +233,8 @@ Map<String, dynamic> _categoryToJson(TournamentCategoryDraft category) => {
   'bracketSystem': category.bracketSystem.name,
   'teamsPerGroup': category.teamsPerGroup,
   'qualifiersPerGroup': category.qualifiersPerGroup,
+  if (category.overallQualifiers > 0)
+    'overallQualifiers': category.overallQualifiers,
   'bestOf': category.bestOf.name,
   'finalBestOf5': category.finalBestOf5,
   'knockoutBestOf3': category.knockoutBestOf3,
@@ -338,6 +340,7 @@ TournamentCategoryDraft? _categoryFromJson(
       teamsPerGroup: json['teamsPerGroup'] as int? ?? fallbackTeamsPerGroup,
       qualifiersPerGroup:
           json['qualifiersPerGroup'] as int? ?? fallbackQualifiersPerGroup,
+      overallQualifiers: json['overallQualifiers'] as int? ?? 0,
       bestOf: json['bestOf'] != null
           ? _enumByName(
               TournamentBestOf.values,

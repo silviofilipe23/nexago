@@ -41,11 +41,25 @@ class _OrganizerCategoryGenerateGroupsPageState
   int _teamsPerGroup = 4;
   int _qualifiersPerGroup = 2;
 
+  /// K do modo "melhores campanhas" (`categories[].overallQualifiers`); 0 = por
+  /// grupo. A publicação daqui NÃO manda `bracketConfig`, então o servidor gera
+  /// a chave no modo que a categoria guarda — a tela só precisa mostrar o mesmo
+  /// modo que vai sair. O total é escolhido no portal; o app não o edita.
+  int _overallQualifiers = 0;
+
   /// Mata-mata equilibrado (grupos × classificados = potência de 2 de cruzamentos).
   /// Só se aplica ao formato grupos+mata-mata; outros formatos não dependem disto.
   /// O servidor rejeita publicar quando desbalanceado — aqui só evita o toque inútil.
-  bool get _knockoutBalanced {
+  /// No modo "melhores campanhas" quem precisa fechar é o total K, não
+  /// grupos × classificados.
+  bool _knockoutBalancedFor(int teamCount) {
     if (widget.format != 'groups_knockout') return true;
+    if (_overallQualifiers > 0) {
+      return overallQualifiersFitKnockout(
+        overallQualifiers: _overallQualifiers,
+        teamCount: teamCount,
+      );
+    }
     final groupCount = _groupCount;
     if (groupCount == null) return false;
     return isBalancedKnockoutQualifierCount(
@@ -93,10 +107,16 @@ class _OrganizerCategoryGenerateGroupsPageState
     final teamsPerGroup = (category?['teamsPerGroup'] as num?)?.toInt() ?? 4;
     final qualifiersPerGroup =
         (category?['qualifiersPerGroup'] as num?)?.toInt() ?? 2;
+    // Só o grupos + mata-mata tem o modo: nos outros formatos o servidor
+    // ignora o campo (`resolveOverallQualifiers`).
+    final overallQualifiers = widget.format == 'groups_knockout'
+        ? categoryOverallQualifiers(category)
+        : 0;
 
     setState(() {
       _teamsPerGroup = teamsPerGroup;
       _qualifiersPerGroup = qualifiersPerGroup;
+      _overallQualifiers = overallQualifiers;
       _groupCount = defaultGroupCountForCategory(
         teamCount: teamIds.length,
         teamsPerGroup: teamsPerGroup,
@@ -230,14 +250,22 @@ class _OrganizerCategoryGenerateGroupsPageState
           }
 
           final groupCount = _groupCount;
-          final totalQualifiers = groupCount != null
-              ? totalKnockoutQualifiers(
-                  groupCount: groupCount,
-                  qualifiersPerGroup: _qualifiersPerGroup,
+          final isOverall = _overallQualifiers > 0;
+          final totalQualifiers = groupCount == null
+              ? null
+              : isOverall
+                  ? _overallQualifiers
+                  : totalKnockoutQualifiers(
+                      groupCount: groupCount,
+                      qualifiersPerGroup: _qualifiersPerGroup,
+                    );
+          final knockoutBalanced = isOverall
+              ? overallQualifiersFitKnockout(
+                  overallQualifiers: _overallQualifiers,
+                  teamCount: teamIds.length,
                 )
-              : null;
-          final knockoutBalanced = totalQualifiers != null &&
-              isBalancedKnockoutQualifierCount(totalQualifiers);
+              : totalQualifiers != null &&
+                  isBalancedKnockoutQualifierCount(totalQualifiers);
           final ready = groupCount != null;
 
           void redraw() => _assignGroups(
@@ -288,6 +316,7 @@ class _OrganizerCategoryGenerateGroupsPageState
                         teamCount: teamIds.length,
                         qualifiersPerGroup: _qualifiersPerGroup,
                         totalQualifiers: totalQualifiers!,
+                        overallQualifiers: _overallQualifiers,
                       ),
                       if (excludedCount > 0) ...[
                         const SizedBox(height: 12),
@@ -315,6 +344,8 @@ class _OrganizerCategoryGenerateGroupsPageState
                           totalQualifiers: totalQualifiers,
                           groupCount: groupCount,
                           qualifiersPerGroup: _qualifiersPerGroup,
+                          overallQualifiers: _overallQualifiers,
+                          teamCount: teamIds.length,
                         ),
                       ],
                       const SizedBox(height: 20),
@@ -327,11 +358,13 @@ class _OrganizerCategoryGenerateGroupsPageState
                           qualifiersPerGroup: _qualifiersPerGroup,
                           primaryHeadCount: groupCount,
                           overallRankByTeamId: overallRankByTeamId,
+                          overallQualifiers: _overallQualifiers,
                         ),
                       ),
                       const SizedBox(height: 8),
                       OrganizerGroupDrawInfoBanner(
                         qualifiersPerGroup: _qualifiersPerGroup,
+                        overallQualifiers: _overallQualifiers,
                       ),
                       const SizedBox(height: 140),
                     ],
@@ -343,7 +376,7 @@ class _OrganizerCategoryGenerateGroupsPageState
         },
       ),
       bottomNavigationBar: teamsAsync.maybeWhen(
-        data: (_) => OrganizerGroupDrawBottomActions(
+        data: (teams) => OrganizerGroupDrawBottomActions(
           onRedraw: () {
             final teams = teamsAsync.valueOrNull ?? const [];
             final ops = opsAsync.valueOrNull;
@@ -359,7 +392,8 @@ class _OrganizerCategoryGenerateGroupsPageState
           },
           onPublish: _publish,
           publishing: _publishing,
-          enabled: _groupCount != null && _knockoutBalanced,
+          enabled: _groupCount != null &&
+              _knockoutBalancedFor(teamsEligibleForBracketDraw(teams).length),
         ),
         orElse: () => null,
       ),

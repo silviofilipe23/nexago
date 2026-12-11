@@ -573,18 +573,12 @@ void main() {
     ) async {
       await pumpLiveTable(tester, initialMatch: buildMatch(servingTeamId: ''));
 
-      await tester.tap(
-        find
-            .descendant(
-              of: find.byType(LiveTableStartServeScreen),
-              matching: labelText(teamBLabel),
-            )
-            .first,
-      );
+      // 800×1200 é tablet: a dupla que saca sai do "Escolher saque".
+      await tester.tap(find.byKey(const ValueKey('start-serve-pick-B')));
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.textContaining('Começar set ·'), findsOneWidget);
+      expect(find.text('Iniciar Set 1'), findsOneWidget);
 
-      await tester.tap(find.textContaining('Começar set ·'));
+      await tester.tap(find.text('Iniciar Set 1'));
       await tester.pump();
       await tester.pump();
 
@@ -899,7 +893,8 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('com a opção do torneio, o ponto que leva a 21 abre o minuto '
+    testWidgets(
+        'com a opção do torneio, o ponto que leva a 21 abre o minuto '
         'sozinho, sem gastar a cota', (tester) async {
       await scoreTo21(tester, enabled: true);
 

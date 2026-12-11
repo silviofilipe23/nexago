@@ -22,7 +22,9 @@ import 'organizer_match_navigation.dart';
 import 'widgets/organizer_match_live_table_widgets.dart';
 import 'widgets/organizer_schedule_time_widgets.dart';
 import '../../presentation/category_ops/widgets/organizer_team_dual_avatars.dart';
+import 'package:nexago_app/core/layout/nexa_breakpoints.dart';
 import 'package:nexago_app/core/layout/nexa_content_width.dart';
+import 'widgets/organizer_match_check_in_tablet.dart';
 
 /// J1 — Check-in & W.O.
 class OrganizerMatchCheckInPage extends ConsumerStatefulWidget {
@@ -63,8 +65,9 @@ class _OrganizerMatchCheckInPageState
     )));
     final enrichedMap =
         ref.watch(organizerMatchCardsByIdProvider(widget.tournamentId));
-    final config =
-        ref.watch(organizerMatchOpsConfigProvider(widget.tournamentId)).valueOrNull;
+    final config = ref
+        .watch(organizerMatchOpsConfigProvider(widget.tournamentId))
+        .valueOrNull;
     final categories = ref
             .watch(organizerTournamentDetailProvider(widget.tournamentId))
             .valueOrNull
@@ -95,12 +98,10 @@ class _OrganizerMatchCheckInPageState
             enrichedTeam: enriched?.teamB,
           );
 
-          final checkInA =
-              MatchCheckInStatus.parse(match.checkInTeamAStatus) ??
-                  MatchCheckInStatus.pending;
-          final checkInB =
-              MatchCheckInStatus.parse(match.checkInTeamBStatus) ??
-                  MatchCheckInStatus.pending;
+          final checkInA = MatchCheckInStatus.parse(match.checkInTeamAStatus) ??
+              MatchCheckInStatus.pending;
+          final checkInB = MatchCheckInStatus.parse(match.checkInTeamBStatus) ??
+              MatchCheckInStatus.pending;
           final presentCount = [checkInA, checkInB]
               .where((s) => s == MatchCheckInStatus.present)
               .length;
@@ -114,8 +115,7 @@ class _OrganizerMatchCheckInPageState
               .toList();
 
           final courts = matchOpsState.courts;
-          final opsConfig =
-              config ?? matchOpsState.config;
+          final opsConfig = config ?? matchOpsState.config;
           final effectiveCourtId = _effectiveCourtId(match);
           final hasCourt = _hasCourt(match);
           final checkInComplete =
@@ -131,6 +131,67 @@ class _OrganizerMatchCheckInPageState
             match: match,
           );
 
+          final categoryMeta = MatchOpsLogic.matchCardCategoryMeta(
+            match: match,
+            categoryId: match.categoryId,
+            categories: categories,
+          );
+          final upcomingWidgets = [
+            for (final row in upcomingRows)
+              _UpcomingCallRow(
+                match: row.match,
+                enriched: enrichedMap.valueOrNull?[row.match.id],
+                checkInA: row.checkInA,
+                checkInB: row.checkInB,
+              ),
+          ];
+
+          if (NexaBreakpoints.usesNavigationRail(MediaQuery.sizeOf(context))) {
+            return CheckInTabletLayout(
+              kicker: _tabletKicker(match, categoryMeta),
+              onBack: () => context.pop(),
+              toleranceMin: opsConfig.checkInToleranceMin,
+              scheduleTime: match.scheduleTime,
+              courts: courts,
+              busyCourtIds: {
+                for (final summary in matchOpsState.courtSummaries)
+                  if (summary.currentMatch != null &&
+                      summary.currentMatch?.id != match.id)
+                    summary.court.id,
+              },
+              selectedCourtId: effectiveCourtId,
+              courtLabel: courtLabel,
+              assigningCourt: _assigningCourt,
+              onCourtSelected: (courtId) => _assignCourt(
+                match: match,
+                courtId: courtId,
+                config: opsConfig,
+              ),
+              sideA: _tabletSide(
+                match,
+                key: 'teamA',
+                letter: 'A',
+                team: teamA,
+                status: checkInA,
+                winnerTeamId: match.teamBId,
+              ),
+              sideB: _tabletSide(
+                match,
+                key: 'teamB',
+                letter: 'B',
+                team: teamB,
+                status: checkInB,
+                winnerTeamId: match.teamAId,
+              ),
+              upcoming: upcomingWidgets,
+              checkInComplete: checkInComplete,
+              hasCourt: hasCourt,
+              canRelease: canRelease,
+              releasing: _releasingMatch,
+              onRelease: () => _releaseMatch(match),
+            );
+          }
+
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -138,84 +199,81 @@ class _OrganizerMatchCheckInPageState
                 bottom: false,
                 child: _CheckInHeader(
                   match: match,
-                  categoryMeta: MatchOpsLogic.matchCardCategoryMeta(
-                    match: match,
-                    categoryId: match.categoryId,
-                    categories: categories,
-                  ),
+                  categoryMeta: categoryMeta,
                   courtLabel: courtLabel,
                   onBack: () => context.pop(),
-              ),
+                ),
               ),
               Expanded(
-                child: NexaReadableInset(builder: (context, inset) => ListView(
-                  padding: EdgeInsets.fromLTRB(16 + inset, 0, 16 + inset, 24),
-                  children: [
-                    _ToleranceCard(
-                      toleranceMin: opsConfig.checkInToleranceMin,
-                      scheduleTime: match.scheduleTime,
-                    ),
-                    const SizedBox(height: 20),
-                    _CourtAssignmentSection(
-                      courts: courts,
-                      selectedCourtId: effectiveCourtId,
-                      assigning: _assigningCourt,
-                      onCourtSelected: (courtId) => _assignCourt(
-                        match: match,
-                        courtId: courtId,
-                        config: opsConfig,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    _SectionHeader(
-                      title: 'DUPLAS DA PARTIDA',
-                      trailing: '$presentCount / 2 prontas',
-                    ),
-                    const SizedBox(height: 12),
-                    _TeamCheckInCard(
-                      team: teamA,
-                      seed: liveTableTeamSeed(match, sideA: true),
-                      checkInStatus: checkInA,
-                      isUpdating: _updatingTeam == 'teamA',
-                      onCheckIn: () => _setCheckIn(match.id, team: 'teamA'),
-                      onUndo: () => _undoCheckIn(match.id, team: 'teamA'),
-                      onWo: () => _declareWo(
-                        match.id,
-                        losingTeamKey: 'teamA',
-                        winnerTeamId: match.teamBId,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    _TeamCheckInCard(
-                      team: teamB,
-                      seed: liveTableTeamSeed(match, sideA: false),
-                      checkInStatus: checkInB,
-                      isUpdating: _updatingTeam == 'teamB',
-                      onCheckIn: () => _setCheckIn(match.id, team: 'teamB'),
-                      onUndo: () => _undoCheckIn(match.id, team: 'teamB'),
-                      onWo: () => _declareWo(
-                        match.id,
-                        losingTeamKey: 'teamB',
-                        winnerTeamId: match.teamAId,
-                      ),
-                    ),
-                    if (upcomingRows.isNotEmpty) ...[
-                      const SizedBox(height: 28),
-                      const _SectionHeader(title: 'PRÓXIMAS CHAMADAS'),
-                      const SizedBox(height: 12),
-                      for (final row in upcomingRows)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: _UpcomingCallRow(
-                            match: row.match,
-                            enriched: enrichedMap.valueOrNull?[row.match.id],
-                            checkInA: row.checkInA,
-                            checkInB: row.checkInB,
-                          ),
-                        ),
-                    ],
-                  ],
-                )),
+                child: NexaReadableInset(
+                    builder: (context, inset) => ListView(
+                          padding: EdgeInsets.fromLTRB(
+                              16 + inset, 0, 16 + inset, 24),
+                          children: [
+                            _ToleranceCard(
+                              toleranceMin: opsConfig.checkInToleranceMin,
+                              scheduleTime: match.scheduleTime,
+                            ),
+                            const SizedBox(height: 20),
+                            _CourtAssignmentSection(
+                              courts: courts,
+                              selectedCourtId: effectiveCourtId,
+                              assigning: _assigningCourt,
+                              onCourtSelected: (courtId) => _assignCourt(
+                                match: match,
+                                courtId: courtId,
+                                config: opsConfig,
+                              ),
+                            ),
+                            const SizedBox(height: 24),
+                            _SectionHeader(
+                              title: 'DUPLAS DA PARTIDA',
+                              trailing: '$presentCount / 2 prontas',
+                            ),
+                            const SizedBox(height: 12),
+                            _TeamCheckInCard(
+                              team: teamA,
+                              seed: liveTableTeamSeed(match, sideA: true),
+                              checkInStatus: checkInA,
+                              isUpdating: _updatingTeam == 'teamA',
+                              onCheckIn: () =>
+                                  _setCheckIn(match.id, team: 'teamA'),
+                              onUndo: () =>
+                                  _undoCheckIn(match.id, team: 'teamA'),
+                              onWo: () => _declareWo(
+                                match.id,
+                                losingTeamKey: 'teamA',
+                                winnerTeamId: match.teamBId,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            _TeamCheckInCard(
+                              team: teamB,
+                              seed: liveTableTeamSeed(match, sideA: false),
+                              checkInStatus: checkInB,
+                              isUpdating: _updatingTeam == 'teamB',
+                              onCheckIn: () =>
+                                  _setCheckIn(match.id, team: 'teamB'),
+                              onUndo: () =>
+                                  _undoCheckIn(match.id, team: 'teamB'),
+                              onWo: () => _declareWo(
+                                match.id,
+                                losingTeamKey: 'teamB',
+                                winnerTeamId: match.teamAId,
+                              ),
+                            ),
+                            if (upcomingRows.isNotEmpty) ...[
+                              const SizedBox(height: 28),
+                              const _SectionHeader(title: 'PRÓXIMAS CHAMADAS'),
+                              const SizedBox(height: 12),
+                              for (final row in upcomingWidgets)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: row,
+                                ),
+                            ],
+                          ],
+                        )),
               ),
               _CheckInBottomBar(
                 releasing: _releasingMatch,
@@ -227,6 +285,48 @@ class _OrganizerMatchCheckInPageState
             ],
           );
         },
+      ),
+    );
+  }
+
+  /// "JOGO #12 · MASC OPEN · FASE DE GRUPOS" — o cabeçalho do tablet.
+  String _tabletKicker(TournamentMatch match, String categoryMeta) {
+    final parts = <String>[
+      if (match.matchNumber > 0) 'JOGO #${match.matchNumber}',
+      if (categoryMeta.trim().isNotEmpty) categoryMeta.trim(),
+    ];
+    final schedule = match.scheduleTime;
+    if (schedule != null) {
+      final t = toNexagoEventLocal(schedule);
+      parts.add(
+        '${t.hour.toString().padLeft(2, '0')}:'
+        '${t.minute.toString().padLeft(2, '0')}',
+      );
+    }
+    return parts.join(' · ').toUpperCase();
+  }
+
+  CheckInTabletSide _tabletSide(
+    TournamentMatch match, {
+    required String key,
+    required String letter,
+    required LiveTableTeamData team,
+    required MatchCheckInStatus status,
+    required String winnerTeamId,
+  }) {
+    return CheckInTabletSide(
+      key: key,
+      letter: letter,
+      team: team,
+      status: status,
+      seed: liveTableTeamSeed(match, sideA: letter == 'A'),
+      updating: _updatingTeam == key,
+      onCheckIn: () => _setCheckIn(match.id, team: key),
+      onUndo: () => _undoCheckIn(match.id, team: key),
+      onWo: () => _declareWo(
+        match.id,
+        losingTeamKey: key,
+        winnerTeamId: winnerTeamId,
       ),
     );
   }
@@ -387,7 +487,6 @@ class _OrganizerMatchCheckInPageState
       if (mounted) setState(() => _releasingMatch = false);
     }
   }
-
 }
 
 // ── Header ────────────────────────────────────────────────────────────────────
@@ -848,8 +947,8 @@ class _UpcomingCallRow extends StatelessWidget {
       enrichedTeam: enriched?.teamB,
     );
 
-    final anyWo = checkInA == MatchCheckInStatus.wo ||
-        checkInB == MatchCheckInStatus.wo;
+    final anyWo =
+        checkInA == MatchCheckInStatus.wo || checkInB == MatchCheckInStatus.wo;
     final bothPresent = checkInA == MatchCheckInStatus.present &&
         checkInB == MatchCheckInStatus.present;
     final presentCount = [checkInA, checkInB]

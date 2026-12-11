@@ -8,8 +8,10 @@ import 'package:nexago_app/core/ui/app_snackbar.dart';
 import '../../domain/match_ops/match_ops_providers.dart';
 import '../../domain/match_ops/schedule_grid_logic.dart';
 import '../../domain/match_ops/schedule_grid_queue_logic.dart';
+import '../../domain/match_ops/schedule_grid_related_logic.dart';
 import '../../domain/tournament_ops/tournament_ops_providers.dart';
 import '../../../tournaments/domain/tournament_match.dart';
+import '../../../tournaments/domain/tournament_match_card_view_model.dart';
 import 'organizer_match_error.dart';
 import 'organizer_match_navigation.dart';
 import 'sheets/organizer_schedule_match_sheet.dart';
@@ -223,6 +225,22 @@ class _OrganizerCourtScheduleGridPageState
     }
   }
 
+  /// "Também jogam" da partida selecionada (`relatedMatches` do portal).
+  List<ScheduleGridRelatedMatch> _relatedMatches(
+    TournamentMatch selected,
+    List<TournamentMatch> allMatches,
+    Map<String, TournamentMatchCardViewModel> enrichedByMatchId,
+  ) {
+    final labelById = scheduleGridTeamLabelById(enrichedByMatchId);
+    return ScheduleGridRelatedLogic.related(
+      target: selected,
+      allMatches: allMatches,
+      rosterByTeamId: scheduleGridRosterByTeamId(enrichedByMatchId),
+      teamLabel: (match, teamId) =>
+          scheduleGridTeamLabel(match, teamId, labelById),
+    );
+  }
+
   void _toggleQueueSelection(TournamentMatch match) {
     setState(() {
       _selectedQueueMatchId =
@@ -327,6 +345,9 @@ class _OrganizerCourtScheduleGridPageState
       if (match.id == _selectedQueueMatchId) selectedQueueMatch = match;
     }
     final selectedForActions = selectedQueueMatch;
+    final related = tablet && selectedForActions != null
+        ? _relatedMatches(selectedForActions, allMatches, enrichedByMatchId)
+        : const <ScheduleGridRelatedMatch>[];
     final queuePanel = tablet && courts.isNotEmpty
         ? ScheduleGridQueuePanel(
             matches: queue,
@@ -345,6 +366,7 @@ class _OrganizerCourtScheduleGridPageState
             onDragStarted: (_) => setState(() => _queueDragging = true),
             onDragUpdate: (position) => _queueDragPosition.value = position,
             busy: _selectionBusy,
+            related: related,
             onUnschedule: selectedForActions == null
                 ? null
                 : () => _unschedule(selectedForActions),

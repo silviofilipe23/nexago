@@ -174,6 +174,7 @@ class TournamentMatchEnrichmentService {
             for (final uid in team.memberIds)
               playerDisplayNameFor(profiles[uid], uid),
           ],
+          rosterUids: team.memberIds,
         );
       }
     }
@@ -216,5 +217,4 @@ class TournamentMatchEnrichmentService {
     if (p2.isNotEmpty) return p2;
     return '';
   }
-
 }

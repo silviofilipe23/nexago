@@ -9,6 +9,7 @@ import '../../../../tournaments/domain/tournament_match_display.dart';
 import '../../../../tournaments/domain/tournament_match_status.dart';
 import '../../../domain/match_ops/match_ops_models.dart';
 import '../../../domain/match_ops/schedule_grid_queue_logic.dart';
+import '../../../domain/match_ops/schedule_grid_related_logic.dart';
 import 'organizer_court_schedule_grid_card.dart';
 import 'organizer_court_schedule_grid_chrome.dart';
 import 'organizer_schedule_pick_widgets.dart';
@@ -42,6 +43,7 @@ class ScheduleGridQueuePanel extends StatelessWidget {
     this.onCourtChange,
     this.busy = false,
     this.onUnschedule,
+    this.related = const [],
   });
 
   final List<TournamentMatch> matches;
@@ -69,6 +71,9 @@ class ScheduleGridQueuePanel extends StatelessWidget {
   /// Remover o horário da partida selecionada.
   final VoidCallback? onUnschedule;
 
+  /// "Também jogam": outros jogos de quem joga a partida selecionada.
+  final List<ScheduleGridRelatedMatch> related;
+
   ScheduleGridQueueEntry _entry(TournamentMatch match) {
     final enriched = enrichedByMatchId[match.id];
     return ScheduleGridQueueEntry(
@@ -89,6 +94,25 @@ class ScheduleGridQueuePanel extends StatelessWidget {
       categoryName: categoryNamesByMatchId[match.id] ?? '',
       categoryTone: categoryTones[match.categoryId.trim()],
       courtName: ScheduleGridQueueLogic.courtName(match, courts),
+    );
+  }
+
+  ScheduleGridRelatedRow _relatedRow(ScheduleGridRelatedMatch item) {
+    final entry = _entry(item.match);
+    return ScheduleGridRelatedRow(
+      matchId: item.match.id,
+      when: ScheduleGridQueueLogic.scheduleLabel(item.match, courts),
+      title: ScheduleGridRelatedLogic.title(
+        item.match,
+        labelA: entry.sideA.label,
+        labelB: entry.sideB.label,
+      ),
+      meta: ScheduleGridRelatedLogic.meta(
+        sharedNames: item.sharedNames,
+        numberLabel: matchNumberLabelForCard(item.match),
+        phaseLabel: entry.phaseLabel,
+        categoryName: entry.categoryName,
+      ),
     );
   }
 
@@ -141,6 +165,7 @@ class ScheduleGridQueuePanel extends StatelessWidget {
                     onCourtChange: onCourtChange,
                     busy: busy,
                     onUnschedule: onUnschedule,
+                    related: [for (final item in related) _relatedRow(item)],
                   ),
                   const SizedBox(height: 10),
                 ],
@@ -395,6 +420,7 @@ class ScheduleGridQueueSelection extends StatelessWidget {
     this.onCourtChange,
     this.busy = false,
     this.onUnschedule,
+    this.related = const [],
   });
 
   final ScheduleGridQueueEntry entry;
@@ -410,6 +436,9 @@ class ScheduleGridQueueSelection extends StatelessWidget {
 
   /// "Remover horário" (só aparece em partida marcada que ainda não começou).
   final VoidCallback? onUnschedule;
+
+  /// "Também jogam" (`.rel` do portal); vazio esconde a seção.
+  final List<ScheduleGridRelatedRow> related;
 
   @override
   Widget build(BuildContext context) {
@@ -511,6 +540,10 @@ class ScheduleGridQueueSelection extends StatelessWidget {
               busy: busy,
               onChanged: courtChange,
             ),
+          ],
+          if (related.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _RelatedMatches(rows: related),
           ],
           const SizedBox(height: 8),
           Text(
@@ -740,4 +773,160 @@ class _CourtChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Linha de "Também jogam", já pronta para a tela.
+class ScheduleGridRelatedRow {
+  const ScheduleGridRelatedRow({
+    required this.matchId,
+    required this.when,
+    required this.title,
+    required this.meta,
+  });
+
+  final String matchId;
+
+  /// `16/06 · 09:30 · Quadra 1`; vazio sem horário.
+  final String when;
+  final String title;
+  final String meta;
+
+  bool get scheduled => when.isNotEmpty;
+}
+
+/// "Também jogam" (`.rel` do portal): onde quem joga a partida selecionada já
+/// está — com horário primeiro, em ordem de relógio.
+class _RelatedMatches extends StatelessWidget {
+  const _RelatedMatches({required this.rows});
+
+  final List<ScheduleGridRelatedRow> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    final small = AppTypography.soraRegular(
+      fontSize: 11,
+      fontWeight: FontWeight.w400,
+      color: colors.onSurfaceMuted,
+      height: 1.4,
+    );
+    return Container(
+      key: const ValueKey('schedule-grid-queue-related'),
+      padding: const EdgeInsets.only(top: 10, right: 6),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: _brandTint(0.22))),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'TAMBÉM JOGAM',
+            style: AppTypography.soraRegular(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              color: colors.onSurfaceMuted,
+              letterSpacing: 0.6,
+            ),
+          ),
+          for (final row in rows) ...[
+            const SizedBox(height: 7),
+            Column(
+              key: ValueKey('schedule-grid-queue-related-${row.matchId}'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  row.scheduled ? row.when : 'Sem horário',
+                  style: AppTypography.mono(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: row.scheduled
+                        ? colors.onSurface
+                        : colors.onSurfaceMuted,
+                  ),
+                ),
+                Text(
+                  row.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: small.copyWith(
+                    color: colors.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  row.meta,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: small,
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Elenco (uid + nome) de cada equipe, tirado dos cards enriquecidos — é o
+/// que deixa "Também jogam" achar o mesmo atleta em outra categoria.
+Map<String, List<ScheduleGridRosterMember>> scheduleGridRosterByTeamId(
+  Map<String, TournamentMatchCardViewModel> enrichedByMatchId,
+) {
+  final out = <String, List<ScheduleGridRosterMember>>{};
+  void add(String rawTeamId, TournamentMatchCardTeamViewModel team) {
+    final teamId = rawTeamId.trim();
+    if (teamId.isEmpty || team.rosterUids.isEmpty) return;
+    if (out.containsKey(teamId)) return;
+    out[teamId] = [
+      for (var i = 0; i < team.rosterUids.length; i++)
+        ScheduleGridRosterMember(
+          uid: team.rosterUids[i],
+          name: i < team.rosterNames.length ? team.rosterNames[i] : '',
+        ),
+    ];
+  }
+
+  for (final card in enrichedByMatchId.values) {
+    add(card.match.teamAId, card.teamA);
+    add(card.match.teamBId, card.teamB);
+  }
+  return out;
+}
+
+/// Nome de cada equipe nos cards enriquecidos, para "Também jogam" dizer quem
+/// está nas duas partidas quando o elenco não é conhecido.
+Map<String, String> scheduleGridTeamLabelById(
+  Map<String, TournamentMatchCardViewModel> enrichedByMatchId,
+) {
+  final out = <String, String>{};
+  void add(String rawTeamId, TournamentMatchCardTeamViewModel team) {
+    final teamId = rawTeamId.trim();
+    final label = team.displayName.trim();
+    if (teamId.isEmpty || label.isEmpty || label == teamId) return;
+    out.putIfAbsent(teamId, () => label);
+  }
+
+  for (final card in enrichedByMatchId.values) {
+    add(card.match.teamAId, card.teamA);
+    add(card.match.teamBId, card.teamB);
+  }
+  return out;
+}
+
+/// Nome da equipe numa partida: o dos cards, senão a descrição gravada.
+String scheduleGridTeamLabel(
+  TournamentMatch match,
+  String teamId,
+  Map<String, String> labelById,
+) {
+  final known = labelById[teamId];
+  if (known != null) return known;
+  final description = teamId == match.teamAId.trim()
+      ? match.teamADescription
+      : teamId == match.teamBId.trim()
+          ? match.teamBDescription
+          : null;
+  final text = description?.trim() ?? '';
+  return text.isNotEmpty ? text : 'Equipe';
 }

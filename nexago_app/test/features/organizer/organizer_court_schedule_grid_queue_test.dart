@@ -8,6 +8,7 @@ import 'package:nexago_app/core/time/nexago_event_timezone.dart';
 import 'package:nexago_app/features/organizer/domain/match_ops/match_ops_models.dart';
 import 'package:nexago_app/features/organizer/domain/match_ops/schedule_grid_logic.dart';
 import 'package:nexago_app/features/organizer/domain/match_ops/schedule_grid_queue_logic.dart';
+import 'package:nexago_app/features/organizer/domain/match_ops/schedule_grid_related_logic.dart';
 import 'package:nexago_app/features/organizer/presentation/match_ops/widgets/organizer_court_schedule_grid_queue.dart';
 import 'package:nexago_app/features/organizer/presentation/match_ops/widgets/organizer_court_schedule_grid_widgets.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_match.dart';
@@ -88,6 +89,7 @@ Widget _panel({
   ValueChanged<String?>? onCourtChange,
   bool busy = false,
   VoidCallback? onUnschedule,
+  List<ScheduleGridRelatedMatch> related = const [],
 }) {
   return SizedBox(
     width: ScheduleGridQueueLogic.panelWidth,
@@ -104,6 +106,7 @@ Widget _panel({
       onCourtChange: onCourtChange,
       busy: busy,
       onUnschedule: onUnschedule,
+      related: related,
     ),
   );
 }
@@ -704,6 +707,188 @@ void main() {
         find.byKey(const ValueKey('schedule-grid-queue-court-Q1')),
       );
       expect(changes, ['Q1']);
+    });
+  });
+
+  group('Partida selecionada — também jogam', () {
+    const section = ValueKey('schedule-grid-queue-related');
+
+    testWidgets('lista os outros jogos com horário, título e quem está', (
+      tester,
+    ) async {
+      final match = _match(id: 'm1', matchNumber: 3);
+      final scheduled = _match(
+        id: 'm7',
+        matchNumber: 7,
+        courtId: 'Q2',
+        scheduleTime: _at(16, 10),
+        dayKey: _day,
+      );
+      final open = _match(id: 'm9', matchNumber: 9, teamBId: '');
+      await _pump(
+        tester,
+        _panel(
+          matches: [match],
+          selected: match,
+          related: [
+            ScheduleGridRelatedMatch(
+              match: scheduled,
+              sharedNames: const ['Igor', 'João'],
+            ),
+            ScheduleGridRelatedMatch(
+              match: open,
+              sharedNames: const ['Igor Souza / João Reis'],
+            ),
+          ],
+        ),
+      );
+
+      expect(find.byKey(section), findsOneWidget);
+      expect(find.text('TAMBÉM JOGAM'), findsOneWidget);
+
+      final first =
+          find.byKey(const ValueKey('schedule-grid-queue-related-m7'));
+      expect(
+        find.descendant(
+            of: first, matching: find.text('16/06 · 10:00 · Quadra 2')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: first,
+          matching:
+              find.text('Igor Souza / João Reis vs Bruno Lima / Carlos Melo'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: first,
+          matching: find.textContaining('Igor, João · #7'),
+        ),
+        findsOneWidget,
+      );
+
+      final second = find.byKey(
+        const ValueKey('schedule-grid-queue-related-m9'),
+      );
+      expect(
+        find.descendant(of: second, matching: find.text('Sem horário')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: second,
+          matching: find.textContaining('vs Vencedor do jogo 3'),
+        ),
+        findsOneWidget,
+      );
+
+      // A ordem que veio da lógica é a da tela.
+      expect(
+        tester.getTopLeft(first).dy,
+        lessThan(tester.getTopLeft(second).dy),
+      );
+    });
+
+    testWidgets('sem outros jogos a seção não aparece', (tester) async {
+      final match = _match(id: 'm1');
+      await _pump(tester, _panel(matches: [match], selected: match));
+      expect(find.byKey(section), findsNothing);
+      expect(find.text('TAMBÉM JOGAM'), findsNothing);
+    });
+
+    testWidgets('sem horário o texto fica apagado; com horário, normal', (
+      tester,
+    ) async {
+      final match = _match(id: 'm1');
+      await _pump(
+        tester,
+        _panel(
+          matches: [match],
+          selected: match,
+          related: [
+            ScheduleGridRelatedMatch(
+              match: _match(
+                id: 'm7',
+                courtId: 'Q1',
+                scheduleTime: _at(16, 9),
+                dayKey: _day,
+              ),
+              sharedNames: const ['Igor'],
+            ),
+            ScheduleGridRelatedMatch(
+              match: _match(id: 'm9'),
+              sharedNames: const ['Igor'],
+            ),
+          ],
+        ),
+      );
+      final scheduledColor = tester
+          .widget<Text>(find.text('16/06 · 09:00 · Quadra 1'))
+          .style
+          ?.color;
+      final openColor = tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byKey(const ValueKey('schedule-grid-queue-related-m9')),
+              matching: find.text('Sem horário'),
+            ),
+          )
+          .style
+          ?.color;
+      expect(scheduledColor, isNot(openColor));
+    });
+
+    testWidgets('convive com quadra e "Remover horário" sem mudar nada', (
+      tester,
+    ) async {
+      final changes = <String?>[];
+      final match = _match(id: 'm1');
+      await _pump(
+        tester,
+        _panel(
+          matches: [match],
+          selected: match,
+          onCourtChange: changes.add,
+          onUnschedule: () {},
+          related: [
+            ScheduleGridRelatedMatch(
+              match: _match(id: 'm7', matchNumber: 7),
+              sharedNames: const ['Igor'],
+            ),
+          ],
+        ),
+      );
+
+      expect(find.byKey(section), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('schedule-grid-queue-court-picker')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('schedule-grid-queue-unschedule')),
+        findsNothing,
+      );
+      await tester
+          .tap(find.byKey(const ValueKey('schedule-grid-queue-court-Q2')));
+      expect(changes, ['Q2']);
+    });
+
+    testWidgets('a seção não aparece sem partida selecionada', (tester) async {
+      await _pump(
+        tester,
+        _panel(
+          matches: [_match(id: 'm1')],
+          related: [
+            ScheduleGridRelatedMatch(
+              match: _match(id: 'm7'),
+              sharedNames: const ['Igor'],
+            ),
+          ],
+        ),
+      );
+      expect(find.byKey(section), findsNothing);
     });
   });
 

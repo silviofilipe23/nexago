@@ -25,6 +25,7 @@ class TournamentMatchCardTeamViewModel {
     required this.players,
     this.rosterSize = 2,
     this.rosterNames = const [],
+    this.rosterUids = const [],
   });
 
   final String displayName;
@@ -37,6 +38,11 @@ class TournamentMatchCardTeamViewModel {
   /// Nomes na ORDEM do elenco (`memberUids`; na dupla legada, player1/player2) — a posição
   /// que o doc da partida grava no saque e no tempo médico. Vazio sem a equipe resolvida.
   final List<String> rosterNames;
+
+  /// Uids do elenco na mesma ordem de [rosterNames]. É o que reconhece a mesma
+  /// pessoa jogando em duas categorias ("Também jogam" da grade). Vazio sem a
+  /// equipe resolvida.
+  final List<String> rosterUids;
 }
 
 class TournamentMatchCardViewModel {

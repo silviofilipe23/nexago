@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:nexago_app/core/time/nexago_event_timezone.dart';
 import 'package:nexago_app/core/theme/app_colors.dart';
@@ -213,6 +214,7 @@ class ScheduleGridBody extends StatefulWidget {
     this.courtColumnWidth = ScheduleGridLogic.courtColumnWidth,
     this.armedMatch,
     this.externalDragging = false,
+    this.externalDragPosition,
   });
 
   final List<TournamentCourt> courts;
@@ -225,6 +227,10 @@ class ScheduleGridBody extends StatefulWidget {
 
   /// Uma partida da fila está sendo arrastada sobre a grade.
   final bool externalDragging;
+
+  /// Posição global do dedo no arraste que vem da fila (nula fora dele). A
+  /// grade rola sozinha perto da borda, como no arraste de um card dela.
+  final ValueListenable<Offset?>? externalDragPosition;
 
   /// Nome da categoria de cada partida. Vazio quando o torneio tem uma
   /// categoria só — repetiria em todo card, e o portal também omite.
@@ -272,12 +278,17 @@ class _ScheduleGridBodyState extends State<ScheduleGridBody> {
   void initState() {
     super.initState();
     _verticalScrollController = ScrollController();
+    widget.externalDragPosition?.addListener(_onExternalDragMoved);
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToInitial());
   }
 
   @override
   void didUpdateWidget(covariant ScheduleGridBody oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.externalDragPosition != widget.externalDragPosition) {
+      oldWidget.externalDragPosition?.removeListener(_onExternalDragMoved);
+      widget.externalDragPosition?.addListener(_onExternalDragMoved);
+    }
     if (oldWidget.selectedDayKey != widget.selectedDayKey) {
       _scrolledForDayKey = null;
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToInitial());
@@ -303,7 +314,21 @@ class _ScheduleGridBodyState extends State<ScheduleGridBody> {
 
   void _onDragUpdate(DragUpdateDetails details) {
     if (_draggingMatchId == null) return;
-    _autoScrollDelta = _autoScrollDeltaForGlobalY(details.globalPosition.dy);
+    _autoScrollToward(details.globalPosition.dy);
+  }
+
+  /// Arraste vindo da fila: mesma rolagem pela borda do arraste interno.
+  void _onExternalDragMoved() {
+    final position = widget.externalDragPosition?.value;
+    if (position == null) {
+      _stopAutoScroll();
+      return;
+    }
+    _autoScrollToward(position.dy);
+  }
+
+  void _autoScrollToward(double globalY) {
+    _autoScrollDelta = _autoScrollDeltaForGlobalY(globalY);
     if (_autoScrollDelta != 0) {
       _ensureAutoScrollTimer();
     } else {
@@ -384,6 +409,7 @@ class _ScheduleGridBodyState extends State<ScheduleGridBody> {
 
   @override
   void dispose() {
+    widget.externalDragPosition?.removeListener(_onExternalDragMoved);
     _stopAutoScroll();
     _verticalScrollController.dispose();
     super.dispose();

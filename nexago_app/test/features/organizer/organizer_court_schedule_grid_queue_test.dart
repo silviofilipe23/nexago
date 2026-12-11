@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -103,6 +104,8 @@ Widget _panel({
 Widget _body({
   TournamentMatch? armed,
   bool externalDragging = false,
+  ValueListenable<Offset?>? externalDragPosition,
+  Map<String, List<TournamentMatch>> matchesByCourt = const {},
   required Future<void> Function(TournamentMatch, String, DateTime) onDrop,
 }) {
   final slots = ScheduleGridLogic.gridTimeSlotsForDay(dayKey: _day);
@@ -110,7 +113,7 @@ Widget _body({
     courts: _courts,
     slots: slots,
     gridStart: slots.first,
-    matchesByCourt: const {},
+    matchesByCourt: matchesByCourt,
     categoryLabelsByMatchId: const {},
     categoryAccentByCategoryId: const {},
     categoryMatchesByCategoryId: const {},
@@ -120,9 +123,30 @@ Widget _body({
     courtColumnWidth: 200,
     armedMatch: armed,
     externalDragging: externalDragging,
+    externalDragPosition: externalDragPosition,
     onMatchTap: (_) {},
     onDropMatch: onDrop,
   );
+}
+
+/// Deslocamento da rolagem vertical da grade.
+double _gridScrollOffset(WidgetTester tester) {
+  final scrollable = tester.state<ScrollableState>(
+    find.byWidgetPredicate(
+      (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+    ),
+  );
+  return scrollable.position.pixels;
+}
+
+/// Ponto global perto da borda de baixo da grade (dentro da faixa de 88).
+Offset _nearBottomEdge(WidgetTester tester) {
+  final rect = tester.getRect(
+    find.byWidgetPredicate(
+      (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+    ),
+  );
+  return Offset(rect.left + 150, rect.bottom - 10);
 }
 
 void main() {
@@ -303,6 +327,96 @@ void main() {
   });
 
   group('ScheduleGridBody com a fila', () {
+    testWidgets('arrastar da fila até a borda de baixo rola a grade', (
+      tester,
+    ) async {
+      final position = ValueNotifier<Offset?>(null);
+      addTearDown(position.dispose);
+      await _pump(
+        tester,
+        SizedBox(
+          height: 500,
+          child: _body(
+            externalDragging: true,
+            externalDragPosition: position,
+            onDrop: (_, __, ___) async {},
+          ),
+        ),
+      );
+      final before = _gridScrollOffset(tester);
+
+      position.value = _nearBottomEdge(tester);
+      await tester.pump(const Duration(milliseconds: 200));
+      final during = _gridScrollOffset(tester);
+      expect(during, greaterThan(before));
+
+      // Soltou (ou cancelou): a rolagem para na hora.
+      position.value = null;
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(_gridScrollOffset(tester), during);
+    });
+
+    testWidgets('arrastar da fila no meio da grade não rola', (tester) async {
+      final position = ValueNotifier<Offset?>(null);
+      addTearDown(position.dispose);
+      await _pump(
+        tester,
+        SizedBox(
+          height: 500,
+          child: _body(
+            externalDragging: true,
+            externalDragPosition: position,
+            onDrop: (_, __, ___) async {},
+          ),
+        ),
+      );
+      final before = _gridScrollOffset(tester);
+      final rect = tester.getRect(
+        find.byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+        ),
+      );
+      position.value = rect.center;
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(_gridScrollOffset(tester), before);
+      position.value = null;
+    });
+
+    testWidgets('arrastar um card da grade até a borda continua rolando', (
+      tester,
+    ) async {
+      final card = _match(
+        id: 'g1',
+        courtId: 'Q1',
+        scheduleTime: _at(16, 7, 30),
+        dayKey: _day,
+      );
+      await _pump(
+        tester,
+        SizedBox(
+          height: 500,
+          child: _body(
+            matchesByCourt: {
+              'Q1': [card],
+            },
+            onDrop: (_, __, ___) async {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final before = _gridScrollOffset(tester);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byKey(const ValueKey('schedule-grid-card-g1'))),
+      );
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+      await gesture.moveTo(_nearBottomEdge(tester));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(_gridScrollOffset(tester), greaterThan(before));
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
     testWidgets('sem partida escolhida, o horário da grade não agenda', (
       tester,
     ) async {

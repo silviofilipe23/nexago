@@ -44,6 +44,9 @@ class _OrganizerCourtScheduleGridPageState
   /// Uma partida da fila está sendo arrastada até a grade.
   bool _queueDragging = false;
 
+  /// Onde está o dedo no arraste da fila — a grade rola perto da borda.
+  final ValueNotifier<Offset?> _queueDragPosition = ValueNotifier(null);
+
   @override
   void initState() {
     super.initState();
@@ -71,6 +74,7 @@ class _OrganizerCourtScheduleGridPageState
     _gridHorizontalScrollController.removeListener(_syncHeaderHorizontalScroll);
     _gridHorizontalScrollController.dispose();
     _headerHorizontalScrollController.dispose();
+    _queueDragPosition.dispose();
     super.dispose();
   }
 
@@ -281,7 +285,11 @@ class _OrganizerCourtScheduleGridPageState
                 setState(() => _selectedQueueMatchId = null),
             onOnlyReadyChanged: (value) => setState(() => _onlyReady = value),
             onDragStarted: (_) => setState(() => _queueDragging = true),
-            onDragEnded: () => setState(() => _queueDragging = false),
+            onDragUpdate: (position) => _queueDragPosition.value = position,
+            onDragEnded: () {
+              _queueDragPosition.value = null;
+              setState(() => _queueDragging = false);
+            },
           )
         : null;
 
@@ -395,6 +403,8 @@ class _OrganizerCourtScheduleGridPageState
                                             courtColumnWidth: courtColumnWidth,
                                             armedMatch: selectedQueueMatch,
                                             externalDragging: _queueDragging,
+                                            externalDragPosition:
+                                                _queueDragPosition,
                                             onMatchTap: (match) =>
                                                 showOrganizerScheduleMatchSheet(
                                               context,

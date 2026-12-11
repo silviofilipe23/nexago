@@ -37,6 +37,7 @@ class ScheduleGridQueuePanel extends StatelessWidget {
     this.categoryMatchesByCategoryId = const {},
     this.enrichedByMatchId = const {},
     this.onDragStarted,
+    this.onDragUpdate,
     this.onDragEnded,
   });
 
@@ -53,6 +54,7 @@ class ScheduleGridQueuePanel extends StatelessWidget {
   final Map<String, List<TournamentMatch>> categoryMatchesByCategoryId;
   final Map<String, TournamentMatchCardViewModel> enrichedByMatchId;
   final ValueChanged<TournamentMatch>? onDragStarted;
+  final ValueChanged<Offset>? onDragUpdate;
   final VoidCallback? onDragEnded;
 
   ScheduleGridQueueEntry _entry(TournamentMatch match) {
@@ -144,6 +146,7 @@ class ScheduleGridQueuePanel extends StatelessWidget {
                     onDragStarted: onDragStarted == null
                         ? null
                         : () => onDragStarted!(matches[i]),
+                    onDragUpdate: onDragUpdate,
                     onDragEnded: onDragEnded,
                   ),
                 ],
@@ -267,6 +270,7 @@ class ScheduleGridQueueItem extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.onDragStarted,
+    this.onDragUpdate,
     this.onDragEnded,
   });
 
@@ -274,6 +278,7 @@ class ScheduleGridQueueItem extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback? onDragStarted;
+  final ValueChanged<Offset>? onDragUpdate;
   final VoidCallback? onDragEnded;
 
   Widget _body(BuildContext context, {bool feedback = false}) {
@@ -354,6 +359,7 @@ class ScheduleGridQueueItem extends StatelessWidget {
         ),
         childWhenDragging: Opacity(opacity: 0.4, child: body),
         onDragStarted: onDragStarted,
+        onDragUpdate: (details) => onDragUpdate?.call(details.globalPosition),
         onDragEnd: (_) => onDragEnded?.call(),
         onDraggableCanceled: (_, __) => onDragEnded?.call(),
         child: body,

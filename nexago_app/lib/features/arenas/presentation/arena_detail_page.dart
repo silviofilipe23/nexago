@@ -46,6 +46,7 @@ import 'widgets/arena_detail/arena_detail_other_offers.dart';
 import 'widgets/arena_detail/arena_detail_play_tab.dart';
 import 'widgets/arena_detail/arena_detail_reviews_tab.dart';
 import 'widgets/arena_detail/arena_detail_tabs.dart';
+import 'package:nexago_app/core/router/navigation_helpers.dart';
 
 /// Detalhe da arena (protótipo NexaGO — dark-first).
 class ArenaDetailPage extends ConsumerWidget {
@@ -79,7 +80,7 @@ class ArenaDetailPage extends ConsumerWidget {
               subtitle:
                   'Este link pode estar desatualizado ou a arena foi removida.',
               actionLabel: 'Voltar',
-              onAction: () => context.pop(),
+              onAction: () => popOrGo(context, AppRoutes.home),
             ),
           );
         }
@@ -96,7 +97,7 @@ class ArenaDetailPage extends ConsumerWidget {
                   'Esta arena está na busca para você encontrar e falar com ela, '
                   'mas ainda não aceita reserva pelo app.',
               actionLabel: 'Voltar',
-              onAction: () => context.pop(),
+              onAction: () => popOrGo(context, AppRoutes.home),
             ),
           );
         }
@@ -504,7 +505,7 @@ class _ArenaDetailBodyState extends ConsumerState<_ArenaDetailBody>
       isBestPrice: widget.isBestPrice,
       isFavorite: isFavorite,
       isFavoritePending: _favoritePending,
-      onBack: () => context.pop(),
+      onBack: () => popOrGo(context, AppRoutes.home),
       onToggleFavorite: _toggleFavorite,
       height: _heroHeight,
     );
@@ -512,7 +513,7 @@ class _ArenaDetailBodyState extends ConsumerState<_ArenaDetailBody>
       name: arena.name,
       openStatus: openStatus,
       showTitle: _showCompactTitle,
-      onBack: () => context.pop(),
+      onBack: () => popOrGo(context, AppRoutes.home),
       isFavorite: isFavorite,
       isFavoritePending: _favoritePending,
       onToggleFavorite: _toggleFavorite,

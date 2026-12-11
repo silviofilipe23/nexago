@@ -7,6 +7,7 @@ import 'package:nexago_app/core/theme/app_theme_colors.dart';
 
 import '../../../../core/auth/auth_providers.dart';
 import '../../../../core/router/routes.dart';
+import '../../domain/friendly_match_logic.dart';
 import '../../domain/friendly_match_models.dart';
 import '../../domain/friendly_match_providers.dart';
 
@@ -26,12 +27,17 @@ class FriendlyMatchSummaryCard extends ConsumerWidget {
     if (config == null || !config.enabled) return const SizedBox.shrink();
 
     final uid = ref.watch(authProvider).value?.uid ?? '';
-    final inbox = ref.watch(friendlyMatchInboxProvider).value ?? const [];
-    final active = ref.watch(friendlyMatchActiveProvider).value ?? const [];
+    final inbox = ref.watch(friendlyMatchInboxProvider).valueOrNull ?? const [];
+    final outbox =
+        ref.watch(friendlyMatchOutboxProvider).valueOrNull ?? const [];
+    final active =
+        ref.watch(friendlyMatchActiveProvider).valueOrNull ?? const [];
+    final submitted = ref.watch(friendlyMatchSubmittedReviewsProvider);
     final colors = context.themeColors;
     final theme = Theme.of(context);
 
-    final (title, subtitle, targetRoute) = _liveState(uid, inbox, active);
+    final (title, subtitle, targetRoute) =
+        _liveState(uid, inbox, outbox, active, submitted);
 
     return Padding(
       padding: margin,
@@ -89,10 +95,15 @@ class FriendlyMatchSummaryCard extends ConsumerWidget {
   (String, String, String) _liveState(
     String uid,
     List<FriendlyMatch> inbox,
+    List<FriendlyMatch> outbox,
     List<FriendlyMatch> active,
+    Map<String, Set<String>> submitted,
   ) {
+    String detailOf(FriendlyMatch match) =>
+        AppRoutes.friendlyMatchDetail.replaceFirst(':matchId', match.id);
+
     if (inbox.isNotEmpty) {
-      final other = inbox.first.otherName(uid);
+      final other = inbox.first.othersLabel(uid);
       return (
         'Bora Jogar',
         inbox.length == 1
@@ -103,32 +114,47 @@ class FriendlyMatchSummaryCard extends ConsumerWidget {
     }
 
     final now = DateTime.now();
+    for (final match in outbox) {
+      if (nextActionFor(uid, match, now) ==
+          FriendlyMatchNextAction.fillOpenSlot) {
+        return (
+          'Bora Jogar',
+          'Uma vaga do seu jogo ficou aberta — convide outra pessoa.',
+          detailOf(match),
+        );
+      }
+    }
+
     for (final match in active) {
       if (match.status == FriendlyMatchStatus.confirmed) {
         final openAt = match.checkInOpenAt;
-        if (openAt != null &&
-            now.isAfter(openAt) &&
-            !match.hasCheckedIn(uid)) {
+        if (openAt != null && now.isAfter(openAt) && !match.hasCheckedIn(uid)) {
           return (
             'Bora Jogar',
-            'Check-in aberto para o jogo com ${match.otherName(uid)}!',
-            AppRoutes.friendlyMatchDetail.replaceFirst(':matchId', match.id),
+            'Check-in aberto para o jogo com ${match.othersLabel(uid)}!',
+            detailOf(match),
           );
         }
-        final when =
-            DateFormat("EEE d/MM 'às' HH:mm", 'pt_BR').format(match.scheduledAt.toLocal());
+        final when = DateFormat("EEE d/MM 'às' HH:mm", 'pt_BR')
+            .format(match.scheduledAt.toLocal());
         return (
           'Bora Jogar',
-          'Jogo com ${match.otherName(uid)} $when',
-          AppRoutes.friendlyMatchDetail.replaceFirst(':matchId', match.id),
+          'Jogo com ${match.othersLabel(uid)} $when',
+          detailOf(match),
         );
       }
-      if (match.status == FriendlyMatchStatus.completed &&
-          !match.hasReviewed(uid)) {
+      final toReview = pendingReviewTargets(
+        match,
+        uid,
+        submittedReviewees: submitted[match.id] ?? const {},
+      );
+      if (toReview.isNotEmpty) {
         return (
           'Bora Jogar',
-          'Avalie seu jogo com ${match.otherName(uid)}',
-          AppRoutes.friendlyMatchDetail.replaceFirst(':matchId', match.id),
+          toReview.length == 1
+              ? 'Avalie ${match.nameOf(toReview.first)} no seu último jogo'
+              : 'Avalie as ${toReview.length} pessoas do seu último jogo',
+          detailOf(match),
         );
       }
     }

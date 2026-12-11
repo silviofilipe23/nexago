@@ -14,8 +14,10 @@ import '../../../core/observability/analytics_service.dart';
 import '../domain/friendly_match_logic.dart';
 import '../domain/friendly_match_models.dart';
 import '../domain/friendly_match_providers.dart';
+import 'widgets/friendly_match_athlete_picker_sheet.dart';
 import 'widgets/friendly_match_counter_sheet.dart';
 import 'widgets/friendly_match_detail_sections.dart';
+import 'widgets/friendly_match_people_sections.dart';
 import 'widgets/friendly_match_review_sheet.dart';
 
 /// Detalhe do jogo — uma tela única que se adapta por status e papel:
@@ -59,13 +61,16 @@ class _FriendlyMatchDetailPageState
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(match.status == FriendlyMatchStatus.confirmed
-            ? 'Cancelar jogo?'
-            : 'Retirar convite?'),
+        title: Text(
+            match.status == FriendlyMatchStatus.confirmed || !match.isOneOnOne
+                ? 'Cancelar jogo?'
+                : 'Retirar convite?'),
         content: Text(penalized
             ? 'Faltam menos de ${config.cancellationPenaltyWindowHours}h para o '
                 'jogo — cancelar agora afeta sua reputação.'
-            : 'O outro atleta será avisado.'),
+            : match.isOneOnOne
+                ? 'O outro atleta será avisado.'
+                : 'Todo mundo do jogo será avisado.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -85,10 +90,73 @@ class _FriendlyMatchDetailPageState
     );
   }
 
+  Future<void> _fillSlot(FriendlyMatch match, FriendlyMatchSlot slot) async {
+    final pick = await showFriendlyMatchAthletePickerSheet(
+      context,
+      title: 'Convidar para a vaga',
+      excludedUids: {
+        match.organizerUid,
+        for (final s in match.slots)
+          if (s.index != slot.index) s.uid,
+      },
+    );
+    if (pick == null || !mounted) return;
+    await _run(
+      () => ref.read(friendlyMatchServiceProvider).fillOpenSlot(
+            matchId: match.id,
+            slotIndex: slot.index,
+            toUid: pick.uid,
+          ),
+      success: 'Convite enviado para ${pick.name}.',
+    );
+  }
+
+  void _markReviewed(String matchId, String revieweeUid) {
+    final notifier = ref.read(friendlyMatchSubmittedReviewsProvider.notifier);
+    final current = notifier.state;
+    notifier.state = {
+      ...current,
+      matchId: {...?current[matchId], revieweeUid},
+    };
+  }
+
+  Future<void> _review(FriendlyMatch match, String revieweeUid) async {
+    final result = await showFriendlyMatchReviewSheet(
+      context,
+      otherName: match.nameOf(revieweeUid),
+    );
+    if (result == null || !mounted) return;
+    await _run(
+      () async {
+        try {
+          await ref.read(friendlyMatchServiceProvider).submitReview(
+                matchId: match.id,
+                revieweeUid: revieweeUid,
+                stars: result.stars,
+                tags: result.tags,
+                comment: result.comment,
+              );
+        } on FriendlyMatchActionException catch (e) {
+          // Nota já enviada antes (o app não lê as privadas): só some o botão.
+          if (e.message.contains('já avaliou')) {
+            _markReviewed(match.id, revieweeUid);
+          }
+          rethrow;
+        }
+        _markReviewed(match.id, revieweeUid);
+        await ref
+            .read(analyticsServiceProvider)
+            .logFriendlyMatchReviewSubmitted(stars: result.stars);
+      },
+      success: 'Avaliação enviada. Fica oculta até a outra pessoa avaliar.',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final matchAsync = ref.watch(friendlyMatchProvider(widget.matchId));
     final uid = ref.watch(authProvider).value?.uid ?? '';
+    final submittedReviews = ref.watch(friendlyMatchSubmittedReviewsProvider);
 
     return Scaffold(
       backgroundColor: context.themeColors.canvas,
@@ -134,10 +202,10 @@ class _FriendlyMatchDetailPageState
           padding: EdgeInsets.symmetric(horizontal: inset),
           child: matchAsync.when(
             loading: () => const AppLoadingView(),
-            error: (_, __) =>
-                const AppInlineErrorView(message: 'Não foi possível carregar o jogo.'),
+            error: (_, __) => const AppInlineErrorView(
+                message: 'Não foi possível carregar o jogo.'),
             data: (match) {
-              if (match == null || !match.isParticipant(uid)) {
+              if (match == null || !match.involves(uid)) {
                 return const AppInlineErrorView(
                     message: 'Jogo não encontrado ou você não participa dele.');
               }
@@ -145,6 +213,7 @@ class _FriendlyMatchDetailPageState
                 match: match,
                 uid: uid,
                 busy: _busy,
+                submittedReviewees: submittedReviews[match.id] ?? const {},
                 onAccept: (chosenTime) => _run(
                   () async {
                     await ref
@@ -153,15 +222,15 @@ class _FriendlyMatchDetailPageState
                     await ref
                         .read(analyticsServiceProvider)
                         .logFriendlyMatchInviteAccepted(
-                          wasCounter:
-                              match.status == FriendlyMatchStatus.countered,
+                          wasCounter: match.isCountered,
                         );
                   },
-                  success: 'Deu match! Jogo confirmado 🎉',
+                  success: friendlyMatchAcceptSuccessMessage(match),
                 ),
                 onDecline: () => _run(
-                  () =>
-                      ref.read(friendlyMatchServiceProvider).declineInvite(match.id),
+                  () => ref
+                      .read(friendlyMatchServiceProvider)
+                      .declineInvite(match.id),
                   success: 'Convite recusado.',
                 ),
                 onCounter: () async {
@@ -182,38 +251,20 @@ class _FriendlyMatchDetailPageState
                 onCancel: () => _confirmCancel(match),
                 onCheckIn: () => _run(
                   () async {
-                    final completed =
-                        await ref.read(friendlyMatchServiceProvider).checkIn(match.id);
+                    final completed = await ref
+                        .read(friendlyMatchServiceProvider)
+                        .checkIn(match.id);
                     await ref
                         .read(analyticsServiceProvider)
                         .logFriendlyMatchCheckedIn();
                     if (mounted && completed) {
-                      showAppSnackBar(context, 'Jogo confirmado pelos dois! 🙌');
+                      showAppSnackBar(context, 'Todo mundo fez check-in! 🙌');
                     }
                   },
                   success: null,
                 ),
-                onReview: () async {
-                  final result = await showFriendlyMatchReviewSheet(
-                    context,
-                    otherName: match.otherName(uid),
-                  );
-                  if (result == null) return;
-                  await _run(
-                    () async {
-                      await ref.read(friendlyMatchServiceProvider).submitReview(
-                            matchId: match.id,
-                            stars: result.stars,
-                            tags: result.tags,
-                            comment: result.comment,
-                          );
-                      await ref
-                          .read(analyticsServiceProvider)
-                          .logFriendlyMatchReviewSubmitted(stars: result.stars);
-                    },
-                    success: 'Avaliação enviada. Fica oculta até o outro avaliar.',
-                  );
-                },
+                onReview: (revieweeUid) => _review(match, revieweeUid),
+                onFillSlot: (slot) => _fillSlot(match, slot),
               );
             },
           ),
@@ -228,41 +279,45 @@ class _MatchBody extends StatelessWidget {
     required this.match,
     required this.uid,
     required this.busy,
+    required this.submittedReviewees,
     required this.onAccept,
     required this.onDecline,
     required this.onCounter,
     required this.onCancel,
     required this.onCheckIn,
     required this.onReview,
+    required this.onFillSlot,
   });
 
   final FriendlyMatch match;
   final String uid;
   final bool busy;
+  final Set<String> submittedReviewees;
   final void Function(DateTime? chosenTime) onAccept;
   final VoidCallback onDecline;
   final VoidCallback onCounter;
   final VoidCallback onCancel;
   final VoidCallback onCheckIn;
-  final VoidCallback onReview;
+  final ValueChanged<String> onReview;
+  final ValueChanged<FriendlyMatchSlot> onFillSlot;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
     final now = DateTime.now();
-    final action = nextActionFor(uid, match, now);
+    final action = nextActionFor(
+      uid,
+      match,
+      now,
+      submittedReviewees: submittedReviewees,
+    );
     final dateFormat = DateFormat("EEEE, d 'de' MMMM · HH:mm", 'pt_BR');
 
     // Proposta vigente (contraproposta substitui a original na exibição).
     final counter = match.counterProposal;
-    final effectiveTime =
-        match.status == FriendlyMatchStatus.countered && counter != null
-            ? counter.scheduledAt
-            : match.scheduledAt;
-    final effectiveLocation = (match.status == FriendlyMatchStatus.countered &&
-            counter?.location != null)
-        ? counter!.location!.displayLabel
-        : match.location.displayLabel;
+    final effectiveTime = counter?.scheduledAt ?? match.scheduledAt;
+    final effectiveLocation =
+        (counter?.location ?? match.location).displayLabel;
 
     final whenLabel = friendlyMatchDetailWhenLabel(effectiveTime);
     final alternativeWhenLabels = match.status.isPendingResponse &&
@@ -289,13 +344,11 @@ class _MatchBody extends StatelessWidget {
           whenLabel: whenLabel,
           locationLabel: effectiveLocation,
           alternativeWhenLabels: alternativeWhenLabels,
-          counterMessage: match.status == FriendlyMatchStatus.countered
-              ? counter?.message
-              : null,
+          counterMessage: counter?.message,
         ),
         if (match.message != null &&
             match.message!.isNotEmpty &&
-            match.status != FriendlyMatchStatus.countered) ...[
+            counter == null) ...[
           const SizedBox(height: 12),
           Container(
             width: double.infinity,
@@ -316,6 +369,17 @@ class _MatchBody extends StatelessWidget {
             ),
           ),
         ],
+        if (!match.isOneOnOne ||
+            action == FriendlyMatchNextAction.fillOpenSlot) ...[
+          const SizedBox(height: 12),
+          FriendlyMatchSlotsSection(
+            match: match,
+            uid: uid,
+            now: now,
+            busy: busy,
+            onFillSlot: onFillSlot,
+          ),
+        ],
         if (timelineSteps.isNotEmpty) ...[
           const SizedBox(height: 12),
           FriendlyMatchDetailTimeline(steps: timelineSteps),
@@ -324,10 +388,11 @@ class _MatchBody extends StatelessWidget {
         ..._actionArea(context, action, counter, effectiveTime),
 
         // Avaliações reveladas.
-        if (match.status == FriendlyMatchStatus.reviewed &&
+        if ((match.status == FriendlyMatchStatus.completed ||
+                match.status == FriendlyMatchStatus.reviewed) &&
             match.reviews.isNotEmpty) ...[
           const SizedBox(height: 16),
-          _RevealedReviews(match: match, uid: uid),
+          FriendlyMatchRevealedReviews(match: match, uid: uid),
         ],
       ],
     );
@@ -346,8 +411,7 @@ class _MatchBody extends StatelessWidget {
       case FriendlyMatchNextAction.respond:
         final choices = [
           effectiveTime,
-          if (match.status == FriendlyMatchStatus.sent)
-            ...match.alternativeTimes,
+          if (counter == null) ...match.alternativeTimes,
         ];
         return [
           if (choices.length > 1)
@@ -372,7 +436,7 @@ class _MatchBody extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          if (match.status == FriendlyMatchStatus.sent) ...[
+          if (match.isOneOnOne && counter == null) ...[
             OutlinedButton(
               onPressed: busy ? null : onCounter,
               style: OutlinedButton.styleFrom(
@@ -401,11 +465,12 @@ class _MatchBody extends StatelessWidget {
         ];
 
       case FriendlyMatchNextAction.waitingResponse:
+      case FriendlyMatchNextAction.fillOpenSlot:
+        // Enquanto o grupo monta, só o organizador cancela (regra do backend).
+        if (!match.isOrganizer(uid)) return const [];
         return [
           FriendlyMatchDetailOutlineButton(
-            label: match.status == FriendlyMatchStatus.countered
-                ? 'Retirar contraproposta'
-                : 'Retirar convite',
+            label: match.isOneOnOne ? 'Retirar convite' : 'Cancelar jogo',
             onPressed: onCancel,
             busy: busy,
             destructive: true,
@@ -414,7 +479,8 @@ class _MatchBody extends StatelessWidget {
 
       case FriendlyMatchNextAction.expired:
         return [
-          _Hint(text: 'Este convite expirou sem resposta. Bora tentar de novo?'),
+          _Hint(
+              text: 'Este convite expirou sem resposta. Bora tentar de novo?'),
         ];
 
       case FriendlyMatchNextAction.waitingCheckInWindow:
@@ -466,43 +532,43 @@ class _MatchBody extends StatelessWidget {
         return const [];
 
       case FriendlyMatchNextAction.review:
+        final targets = pendingReviewTargets(
+          match,
+          uid,
+          submittedReviewees: submittedReviewees,
+        );
         return [
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.brand,
-              foregroundColor: AppColors.black,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+          if (targets.length > 1)
+            _Hint(
+              text: 'Avalie cada pessoa do jogo. A nota de cada um só aparece '
+                  'quando ele também avaliar você (ou o prazo acabar).',
+            ),
+          for (final target in targets) ...[
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.brand,
+                foregroundColor: AppColors.black,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onPressed: busy ? null : () => onReview(target),
+              icon: const Icon(Icons.star_rounded),
+              label: Text(
+                'Avaliar ${match.nameOf(target)}',
+                style: const TextStyle(fontWeight: FontWeight.w800),
               ),
             ),
-            onPressed: busy ? null : onReview,
-            icon: const Icon(Icons.star_rounded),
-            label: Text(
-              'Avaliar ${match.otherName(uid)}',
-              style: const TextStyle(fontWeight: FontWeight.w800),
-            ),
-          ),
+          ],
         ];
 
       case FriendlyMatchNextAction.reviewWaitingOther:
         return const [];
 
       case FriendlyMatchNextAction.finished:
-        final text = switch (match.status) {
-          FriendlyMatchStatus.declined => 'Convite recusado.',
-          FriendlyMatchStatus.cancelled => match.cancelledByUid == uid
-              ? 'Você cancelou este jogo.'
-              : '${match.nameOf(match.cancelledByUid ?? '')} cancelou este jogo.',
-          FriendlyMatchStatus.noShow => match.noShowUids.contains(uid)
-              ? 'Jogo encerrado sem o seu check-in — isso afeta sua reputação.'
-              : match.noShowUids.isEmpty
-                  ? 'Jogo encerrado sem check-in dos dois lados.'
-                  : '${match.otherName(uid)} não fez check-in. Bora buscar outro jogo?'
-          ,
-          FriendlyMatchStatus.reviewed => 'Jogo concluído. Boa! 🙌',
-          _ => 'Este jogo foi encerrado.',
-        };
+        final text = _finishedText();
         return [
           Container(
             padding: const EdgeInsets.all(14),
@@ -519,6 +585,42 @@ class _MatchBody extends StatelessWidget {
             ),
           ),
         ];
+    }
+  }
+}
+
+extension on _MatchBody {
+  String _finishedText() {
+    final ownSlot = match.slotOf(uid);
+    switch (match.status) {
+      case FriendlyMatchStatus.filling:
+        return ownSlot?.status == FriendlySlotStatus.declined
+            ? 'Você recusou este convite.'
+            : 'Este convite foi encerrado.';
+      case FriendlyMatchStatus.cancelled:
+        return match.cancelledByUid == uid
+            ? 'Você cancelou este jogo.'
+            : '${match.nameOf(match.cancelledByUid ?? '')} cancelou este jogo.';
+      case FriendlyMatchStatus.noShow:
+        if (match.noShowUids.contains(uid)) {
+          return 'Jogo encerrado sem o seu check-in — isso afeta sua reputação.';
+        }
+        if (match.noShowUids.isEmpty) {
+          return 'Jogo encerrado sem check-in de ninguém.';
+        }
+        if (match.noShowUids.length == 1) {
+          return '${match.nameOf(match.noShowUids.first)} não fez check-in. '
+              'Bora buscar outro jogo?';
+        }
+        return '${match.noShowUids.length} pessoas não fizeram check-in. '
+            'Bora buscar outro jogo?';
+      case FriendlyMatchStatus.unfilled:
+        return 'As vagas não fecharam até o horário do jogo.';
+      case FriendlyMatchStatus.reviewed:
+        return 'Jogo concluído. Boa! 🙌';
+      case FriendlyMatchStatus.confirmed:
+      case FriendlyMatchStatus.completed:
+        return 'Este jogo foi encerrado.';
     }
   }
 }
@@ -543,83 +645,6 @@ class _Hint extends StatelessWidget {
             .textTheme
             .bodySmall
             ?.copyWith(color: colors.onSurface),
-      ),
-    );
-  }
-}
-
-class _RevealedReviews extends StatelessWidget {
-  const _RevealedReviews({required this.match, required this.uid});
-
-  final FriendlyMatch match;
-  final String uid;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    final theme = Theme.of(context);
-    final received = match.reviews[match.otherUid(uid)];
-    final sent = match.reviews[uid];
-
-    Widget stars(int count) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (var i = 1; i <= 5; i++)
-              Icon(
-                i <= count ? Icons.star_rounded : Icons.star_outline_rounded,
-                size: 18,
-                color: const Color(0xFFB98900),
-              ),
-          ],
-        );
-
-    Widget reviewTile(String title, FriendlyMatchReview? review) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title,
-                style: theme.textTheme.labelMedium
-                    ?.copyWith(color: colors.onSurfaceMuted)),
-            const SizedBox(height: 4),
-            if (review == null)
-              Text('Sem avaliação.',
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(color: colors.onSurfaceMuted))
-            else ...[
-              stars(review.stars),
-              if (review.comment != null && review.comment!.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text('“${review.comment}”',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontStyle: FontStyle.italic,
-                        color: colors.onSurfaceMuted,
-                      )),
-                ),
-            ],
-          ],
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.surfaceCard,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Avaliações',
-              style: theme.textTheme.titleSmall
-                  ?.copyWith(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          reviewTile('Você recebeu', received),
-          reviewTile('Você enviou', sent),
-        ],
       ),
     );
   }

@@ -36,14 +36,16 @@ class FriendlyMatchCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.themeColors;
-    final otherName = match.otherName(currentUid);
-    final otherPhoto = match.otherPhotoUrl(currentUid);
+    final otherName = match.othersLabel(currentUid);
+    final primaryOther = match.primaryOtherUid(currentUid);
+    final otherPhoto =
+        primaryOther != null ? match.photoUrlOf(primaryOther) : null;
     final sandRankEnabled =
         ref.watch(sandRankEnabledProvider).valueOrNull ?? false;
-    final otherRank = sandRankEnabled
+    final otherRank = sandRankEnabled && primaryOther != null
         ? ref
             .watch(
-              publicSandRankByUserIdProvider(match.otherUid(currentUid)),
+              publicSandRankByUserIdProvider(primaryOther),
             )
             .valueOrNull
             ?.rank
@@ -51,13 +53,19 @@ class FriendlyMatchCard extends ConsumerWidget {
     final otherRankStep = otherRank != null
         ? sandRankStepByTrackIndex(otherRank.trackIndex)
         : null;
-    final initials = initialsFromDisplayName(otherName);
+    final initials = initialsFromDisplayName(
+      primaryOther != null ? match.nameOf(primaryOther) : otherName,
+    );
     final now = DateTime.now();
-    final needsMyAction =
-        nextActionFor(currentUid, match, now) == FriendlyMatchNextAction.respond;
-    final showActions =
-        needsMyAction && onAccept != null && onDecline != null;
-    final score = match.scoreAtSend;
+    final needsMyAction = nextActionFor(currentUid, match, now) ==
+        FriendlyMatchNextAction.respond;
+    final showActions = needsMyAction && onAccept != null && onDecline != null;
+    final score = match.scoreFor(currentUid);
+    final slotsLine =
+        match.status == FriendlyMatchStatus.filling && !match.isOneOnOne
+            ? '${friendlyMatchMissingSlotsLabel(match)} · '
+                '${match.acceptedCount}/${match.slotsTotal} confirmados'
+            : null;
 
     return Container(
       decoration: BoxDecoration(
@@ -138,6 +146,19 @@ class FriendlyMatchCard extends ConsumerWidget {
                             ),
                           ),
                           const SizedBox(height: 4),
+                          if (slotsLine != null) ...[
+                            Text(
+                              slotsLine,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTypography.mono(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.brand,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                          ],
                           Text(
                             match.location.displayLabel,
                             maxLines: 1,

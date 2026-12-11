@@ -5,15 +5,24 @@ import '../domain/friendly_match_models.dart';
 
 /// Bora Jogar — leitura de `friendlyMatches` e da config do recurso.
 ///
-/// IMPORTANTE: as rules só liberam leitura quando a query contém um
-/// constraint do próprio uid (fromUid ==, toUid == ou participantUids
-/// array-contains). Toda query nova aqui DEVE seguir isso, senão o app
-/// toma permission-denied em produção.
+/// IMPORTANTE: as rules só liberam leitura de quem é organizador
+/// (`organizerUid`), participante (`participantUids`) ou convidado com vaga
+/// pendente (`pendingSlotUids`). Toda query daqui DEVE filtrar por um desses
+/// campos com o próprio uid, senão o app toma permission-denied.
+/// Cobertura: functions/test/friendly-matches-app-queries.rules.test.mjs.
 class FriendlyMatchRepository {
   FriendlyMatchRepository({FirebaseFirestore? firestore})
       : _db = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _db;
+
+  static const activeStatuses = ['confirmed', 'completed'];
+  static const historyStatuses = [
+    'reviewed',
+    'no_show',
+    'cancelled',
+    'unfilled'
+  ];
 
   CollectionReference<Map<String, dynamic>> get _matches =>
       _db.collection('friendlyMatches');
@@ -25,42 +34,30 @@ class FriendlyMatchRepository {
         .toList();
   }
 
-  /// Convites que chegaram para mim e aguardam minha resposta.
-  Stream<List<FriendlyMatch>> incomingInvites(String uid) => _matches
-      .where('toUid', isEqualTo: uid)
-      .where('status', isEqualTo: 'sent')
-      .orderBy('createdAt', descending: true)
+  /// Jogos em que tenho vaga pendente (convidado, `invited`/`countered`).
+  ///
+  /// Sem filtro de status na query: só o índice automático do array, sem
+  /// composto a publicar. O backend só tira o uid de `pendingSlotUids` quando
+  /// a vaga é respondida/vence — um convite cancelado continua aqui, e é
+  /// assim que o convidado vê "convite retirado" no histórico.
+  Stream<List<FriendlyMatch>> invitedMatches(String uid) => _matches
+      .where('pendingSlotUids', arrayContains: uid)
       .snapshots()
       .map(_parse);
 
-  /// Contrapropostas que voltaram para mim (fui eu quem convidou).
-  Stream<List<FriendlyMatch>> countersToRespond(String uid) => _matches
-      .where('fromUid', isEqualTo: uid)
-      .where('status', isEqualTo: 'countered')
-      .orderBy('createdAt', descending: true)
-      .snapshots()
-      .map(_parse);
-
-  /// Convites que enviei e aguardam o outro lado.
-  Stream<List<FriendlyMatch>> sentWaiting(String uid) => _matches
-      .where('fromUid', isEqualTo: uid)
-      .where('status', isEqualTo: 'sent')
-      .orderBy('createdAt', descending: true)
-      .snapshots()
-      .map(_parse);
-
-  /// Contrapropostas que fiz e aguardam o remetente original.
-  Stream<List<FriendlyMatch>> countersWaiting(String uid) => _matches
-      .where('toUid', isEqualTo: uid)
-      .where('status', isEqualTo: 'countered')
-      .orderBy('createdAt', descending: true)
+  /// Jogos que organizo ou em que já aceitei a vaga, ainda montando o grupo.
+  /// O organizador entra em `participantUids` desde a criação do jogo.
+  Stream<List<FriendlyMatch>> fillingMatches(String uid) => _matches
+      .where('participantUids', arrayContains: uid)
+      .where('status', isEqualTo: 'filling')
+      .orderBy('scheduledAt')
       .snapshots()
       .map(_parse);
 
   /// Jogos vivos: confirmados e realizados aguardando avaliação.
   Stream<List<FriendlyMatch>> activeMatches(String uid) => _matches
       .where('participantUids', arrayContains: uid)
-      .where('status', whereIn: ['confirmed', 'completed'])
+      .where('status', whereIn: activeStatuses)
       .orderBy('scheduledAt')
       .snapshots()
       .map(_parse);
@@ -69,8 +66,7 @@ class FriendlyMatchRepository {
   /// antigo em memória (o índice composto existente é ascendente).
   Stream<List<FriendlyMatch>> historyMatches(String uid) => _matches
       .where('participantUids', arrayContains: uid)
-      .where('status',
-          whereIn: ['reviewed', 'no_show', 'cancelled', 'declined', 'expired'])
+      .where('status', whereIn: historyStatuses)
       .orderBy('scheduledAt')
       .snapshots()
       .map((snap) => _parse(snap).reversed.toList());
@@ -86,6 +82,7 @@ class FriendlyMatchRepository {
       .map((doc) => FriendlyMatchConfig.fromMap(doc.data()));
 }
 
-final friendlyMatchRepositoryProvider = Provider<FriendlyMatchRepository>((ref) {
+final friendlyMatchRepositoryProvider =
+    Provider<FriendlyMatchRepository>((ref) {
   return FriendlyMatchRepository();
 });

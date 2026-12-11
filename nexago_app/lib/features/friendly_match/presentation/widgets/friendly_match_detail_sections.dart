@@ -21,10 +21,14 @@ class FriendlyMatchDetailProfileCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
-    final otherName = match.otherName(uid);
-    final otherPhoto = match.otherPhotoUrl(uid);
-    final initials = initialsFromDisplayName(otherName);
-    final score = match.scoreAtSend;
+    final otherName = match.othersLabel(uid);
+    final primaryOther = match.primaryOtherUid(uid);
+    final otherPhoto =
+        primaryOther != null ? match.photoUrlOf(primaryOther) : null;
+    final initials = initialsFromDisplayName(
+      primaryOther != null ? match.nameOf(primaryOther) : otherName,
+    );
+    final score = match.scoreFor(uid);
 
     return Container(
       decoration: BoxDecoration(
@@ -345,7 +349,8 @@ class _TimelineRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.themeColors;
     final done = step.state == FriendlyMatchTimelineStepState.done;
-    final lineColor = done ? AppColors.win : colors.outline.withValues(alpha: 0.2);
+    final lineColor =
+        done ? AppColors.win : colors.outline.withValues(alpha: 0.2);
     final dotColor = done ? AppColors.win : AppColors.brand;
 
     return IntrinsicHeight(

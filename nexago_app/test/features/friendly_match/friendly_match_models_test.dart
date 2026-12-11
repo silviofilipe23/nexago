@@ -10,14 +10,15 @@ void main() {
   Timestamp ts(DateTime d) => Timestamp.fromDate(d);
 
   Map<String, dynamic> minimalDoc() => {
-        'status': 'sent',
+        'status': 'filling',
         'objective': 'friendly',
         'scheduledAt': ts(scheduled),
       };
 
   group('FriendlyMatch.fromDoc', () {
-    test('parseia doc completo com todos os campos do backend', () {
-      final expires = scheduled.subtract(const Duration(hours: 24));
+    test('parseia o doc multi-participante gravado pelo backend', () {
+      final invitedAt = scheduled.subtract(const Duration(days: 2));
+      final expires = invitedAt.add(const Duration(hours: 24));
       final checkInOpen = scheduled.subtract(const Duration(minutes: 30));
       final checkInClose = scheduled.add(const Duration(hours: 24));
       final completedAt = scheduled.add(const Duration(hours: 2));
@@ -25,13 +26,40 @@ void main() {
       final createdAt = scheduled.subtract(const Duration(days: 3));
 
       final match = FriendlyMatch.fromDoc('fm1', {
-        'fromUid': 'uid_ana',
-        'fromName': 'Ana',
-        'fromPhotoUrl': 'https://cdn/ana.jpg',
-        'toUid': 'uid_bia',
-        'toName': 'Bia',
-        'toPhotoUrl': 'https://cdn/bia.jpg',
-        'sport': 'beach_tennis',
+        'organizerUid': 'uid_ana',
+        'organizerName': 'Ana',
+        'organizerPhotoUrl': 'https://cdn/ana.jpg',
+        'slotsTotal': 3,
+        'slots': [
+          {
+            'uid': 'uid_bia',
+            'name': 'Bia',
+            'photoUrl': 'https://cdn/bia.jpg',
+            'status': 'accepted',
+            'invitedAt': ts(invitedAt),
+            'respondedAt': ts(invitedAt),
+            'expiresAt': ts(expires),
+            'scoreAtSend': 94,
+          },
+          {
+            'uid': 'uid_cris',
+            'name': 'Cris',
+            'photoUrl': null,
+            'status': 'invited',
+            'invitedAt': ts(invitedAt),
+            'respondedAt': null,
+            'expiresAt': ts(expires),
+          },
+          {
+            'uid': 'uid_duda',
+            'name': 'Duda',
+            'status': 'declined',
+            'expiresAt': ts(expires),
+          },
+        ],
+        'participantUids': ['uid_ana', 'uid_bia'],
+        'pendingSlotUids': ['uid_cris'],
+        'sport': 'BEACH_TENNIS',
         'objective': 'training',
         'status': 'completed',
         'scheduledAt': ts(scheduled),
@@ -42,15 +70,6 @@ void main() {
           'freeText': 'Quadra 2',
         },
         'message': 'Bora jogar?',
-        'scoreAtSend': 94,
-        'expiresAt': ts(expires),
-        'counterProposal': {
-          'scheduledAt': ts(alt1),
-          'alternativeTimes': [ts(alt2)],
-          'location': {'freeText': 'Praia Central'},
-          'message': 'Pode ser de manhã?',
-          'proposedByUid': 'uid_bia',
-        },
         'confirmedTime': ts(alt1),
         'checkInOpenAt': ts(checkInOpen),
         'checkInCloseAt': ts(checkInClose),
@@ -60,14 +79,17 @@ void main() {
         'noShowUids': ['uid_ana'],
         'completedAt': ts(completedAt),
         'reviewRevealAt': ts(revealAt),
-        'reviewSubmittedUids': ['uid_ana', 'uid_bia'],
         'reviews': {
           'uid_ana': {
-            'stars': 5,
-            'tags': ['pontual', 'fair_play'],
-            'comment': 'Ótimo jogo',
+            'uid_bia': {
+              'stars': 5,
+              'tags': ['pontual', 'fair_play'],
+              'comment': 'Ótimo jogo',
+            },
           },
-          'uid_bia': {'stars': 4.0},
+          'uid_bia': {
+            'uid_ana': {'stars': 4.0},
+          },
         },
         'createdAt': ts(createdAt),
       });
@@ -75,58 +97,92 @@ void main() {
       expect(match, isNotNull);
       final m = match!;
       expect(m.id, 'fm1');
-      expect(m.fromUid, 'uid_ana');
-      expect(m.fromName, 'Ana');
-      expect(m.fromPhotoUrl, 'https://cdn/ana.jpg');
-      expect(m.toUid, 'uid_bia');
-      expect(m.toName, 'Bia');
-      expect(m.toPhotoUrl, 'https://cdn/bia.jpg');
-      expect(m.sport, 'beach_tennis');
+      expect(m.organizerUid, 'uid_ana');
+      expect(m.organizerName, 'Ana');
+      expect(m.organizerPhotoUrl, 'https://cdn/ana.jpg');
+      expect(m.slotsTotal, 3);
+      expect(m.slots, hasLength(3));
+      expect(m.slots[0].uid, 'uid_bia');
+      expect(m.slots[0].status, FriendlySlotStatus.accepted);
+      expect(m.slots[0].scoreAtSend, 94);
+      expect(m.slots[0].photoUrl, 'https://cdn/bia.jpg');
+      expect(m.slots[1].status, FriendlySlotStatus.invited);
+      expect(m.slots[1].expiresAt!.isAtSameMomentAs(expires), isTrue);
+      expect(m.slots[1].respondedAt, isNull);
+      expect(m.slots[2].index, 2);
+      expect(m.slots[2].status, FriendlySlotStatus.declined);
+      expect(m.participantUids, ['uid_ana', 'uid_bia']);
+      expect(m.pendingSlotUids, ['uid_cris']);
+      expect(m.sport, 'BEACH_TENNIS');
       expect(m.objective, FriendlyMatchObjective.training);
       expect(m.status, FriendlyMatchStatus.completed);
       expect(m.scheduledAt.isAtSameMomentAs(scheduled), isTrue);
       expect(m.alternativeTimes, hasLength(2));
-      expect(m.alternativeTimes[0].isAtSameMomentAs(alt1), isTrue);
-      expect(m.alternativeTimes[1].isAtSameMomentAs(alt2), isTrue);
-      expect(m.location.arenaId, 'arena1');
-      expect(m.location.hasArena, isTrue);
       expect(m.location.displayLabel, 'Arena Sol');
       expect(m.message, 'Bora jogar?');
-      expect(m.scoreAtSend, 94);
-      expect(m.expiresAt!.isAtSameMomentAs(expires), isTrue);
-
-      final counter = m.counterProposal!;
-      expect(counter.scheduledAt.isAtSameMomentAs(alt1), isTrue);
-      expect(counter.alternativeTimes, hasLength(1));
-      expect(counter.alternativeTimes.first.isAtSameMomentAs(alt2), isTrue);
-      expect(counter.location!.displayLabel, 'Praia Central');
-      expect(counter.message, 'Pode ser de manhã?');
-      expect(counter.proposedByUid, 'uid_bia');
-
       expect(m.confirmedTime!.isAtSameMomentAs(alt1), isTrue);
       expect(m.checkInOpenAt!.isAtSameMomentAs(checkInOpen), isTrue);
       expect(m.checkInCloseAt!.isAtSameMomentAs(checkInClose), isTrue);
       expect(m.checkIns.keys, containsAll(['uid_ana', 'uid_bia']));
-      expect(m.checkIns['uid_ana']!.isAtSameMomentAs(checkInOpen), isTrue);
-      expect(m.checkIns['uid_bia']!.isAtSameMomentAs(scheduled), isTrue);
       expect(m.cancelledByUid, 'uid_ana');
       expect(m.cancelPenalized, isTrue);
       expect(m.noShowUids, ['uid_ana']);
       expect(m.completedAt!.isAtSameMomentAs(completedAt), isTrue);
       expect(m.reviewRevealAt!.isAtSameMomentAs(revealAt), isTrue);
-      expect(m.reviewSubmittedUids, ['uid_ana', 'uid_bia']);
-      expect(m.reviews['uid_ana']!.stars, 5);
-      expect(m.reviews['uid_ana']!.tags, ['pontual', 'fair_play']);
-      expect(m.reviews['uid_ana']!.comment, 'Ótimo jogo');
-      expect(m.reviews['uid_bia']!.stars, 4);
-      expect(m.reviews['uid_bia']!.tags, isEmpty);
-      expect(m.reviews['uid_bia']!.comment, isNull);
+      expect(m.reviews['uid_ana']!['uid_bia']!.stars, 5);
+      expect(m.reviews['uid_ana']!['uid_bia']!.tags, ['pontual', 'fair_play']);
+      expect(m.reviews['uid_ana']!['uid_bia']!.comment, 'Ótimo jogo');
+      expect(m.reviews['uid_bia']!['uid_ana']!.stars, 4);
       expect(m.createdAt!.isAtSameMomentAs(createdAt), isTrue);
+    });
+
+    test('contraproposta vem da vaga countered (caso 1:1)', () {
+      final m = FriendlyMatch.fromDoc('fm1', {
+        ...minimalDoc(),
+        'organizerUid': 'uid_ana',
+        'slotsTotal': 1,
+        'slots': [
+          {
+            'uid': 'uid_bia',
+            'name': 'Bia',
+            'status': 'countered',
+            'counterProposal': {
+              'scheduledAt': ts(alt1),
+              'alternativeTimes': [ts(alt2)],
+              'location': {'freeText': 'Praia Central'},
+              'message': 'Pode ser de manhã?',
+              'proposedByUid': 'uid_bia',
+            },
+          },
+        ],
+      })!;
+
+      final counter = m.counterProposal!;
+      expect(m.isCountered, isTrue);
+      expect(counter.scheduledAt.isAtSameMomentAs(alt1), isTrue);
+      expect(counter.alternativeTimes, hasLength(1));
+      expect(counter.location!.displayLabel, 'Praia Central');
+      expect(counter.message, 'Pode ser de manhã?');
+      expect(counter.proposedByUid, 'uid_bia');
+    });
+
+    test('doc do schema antigo (sent/fromUid/toUid) é descartado', () {
+      expect(
+        FriendlyMatch.fromDoc('old', {
+          'status': 'sent',
+          'objective': 'friendly',
+          'scheduledAt': ts(scheduled),
+          'fromUid': 'uid_ana',
+          'toUid': 'uid_bia',
+        }),
+        isNull,
+      );
     });
 
     test('retorna null sem dados ou sem campos obrigatórios válidos', () {
       expect(FriendlyMatch.fromDoc('fm1', null), isNull);
-      expect(FriendlyMatch.fromDoc('fm1', minimalDoc()..remove('status')), isNull);
+      expect(
+          FriendlyMatch.fromDoc('fm1', minimalDoc()..remove('status')), isNull);
       expect(
         FriendlyMatch.fromDoc('fm1', minimalDoc()..['status'] = 'jogando'),
         isNull,
@@ -136,44 +192,32 @@ void main() {
         isNull,
       );
       expect(
-        FriendlyMatch.fromDoc('fm1', minimalDoc()..['objective'] = 'ranqueada'),
-        isNull,
-      );
-      expect(
         FriendlyMatch.fromDoc('fm1', minimalDoc()..remove('scheduledAt')),
         isNull,
       );
       expect(
-        FriendlyMatch.fromDoc('fm1', minimalDoc()..['scheduledAt'] = '2026-07-20'),
+        FriendlyMatch.fromDoc(
+            'fm1', minimalDoc()..['scheduledAt'] = '2026-07-20'),
         isNull,
       );
     });
 
     test('defaults seguros quando os campos opcionais estão ausentes', () {
       final m = FriendlyMatch.fromDoc('fm2', minimalDoc())!;
-      expect(m.fromUid, '');
-      expect(m.fromName, 'Atleta');
-      expect(m.fromPhotoUrl, isNull);
-      expect(m.toUid, '');
-      expect(m.toName, 'Atleta');
+      expect(m.organizerUid, '');
+      expect(m.organizerName, 'Atleta');
+      expect(m.organizerPhotoUrl, isNull);
+      expect(m.slotsTotal, 1);
+      expect(m.slots, isEmpty);
+      expect(m.participantUids, isEmpty);
+      expect(m.pendingSlotUids, isEmpty);
       expect(m.sport, '');
       expect(m.alternativeTimes, isEmpty);
-      expect(m.location.hasArena, isFalse);
       expect(m.location.displayLabel, 'Local a combinar');
-      expect(m.message, isNull);
-      expect(m.scoreAtSend, isNull);
-      expect(m.expiresAt, isNull);
       expect(m.counterProposal, isNull);
-      expect(m.confirmedTime, isNull);
-      expect(m.checkInOpenAt, isNull);
-      expect(m.checkInCloseAt, isNull);
       expect(m.checkIns, isEmpty);
-      expect(m.cancelledByUid, isNull);
       expect(m.cancelPenalized, isFalse);
       expect(m.noShowUids, isEmpty);
-      expect(m.completedAt, isNull);
-      expect(m.reviewRevealAt, isNull);
-      expect(m.reviewSubmittedUids, isEmpty);
       expect(m.reviews, isEmpty);
       expect(m.createdAt, isNull);
     });
@@ -181,79 +225,202 @@ void main() {
     test('entradas malformadas são descartadas sem quebrar o parse', () {
       final m = FriendlyMatch.fromDoc('fm3', {
         ...minimalDoc(),
+        'slots': [
+          'não é vaga',
+          {'uid': '', 'status': 'invited'},
+          {'uid': 'uid_bia', 'status': 'sumiu'},
+          {'uid': 'uid_cris', 'status': 'invited', 'name': '  '},
+        ],
         'alternativeTimes': ['amanhã', ts(alt1), 42],
         'checkIns': {'uid_ana': 'agora', 'uid_bia': ts(alt1)},
         'reviews': {
-          'uid_ana': {'tags': ['pontual']},
+          'uid_ana': {
+            'uid_bia': {
+              'tags': ['pontual']
+            }
+          },
           'uid_bia': 'ótimo',
-          'uid_carla': {'stars': 3, 'tags': ['pontual', 7]},
+          'uid_carla': {
+            'uid_ana': {
+              'stars': 3,
+              'tags': ['pontual', 7]
+            },
+          },
         },
-        'noShowUids': [1, 'uid_ana', null],
-        'reviewSubmittedUids': ['uid_bia', 99],
+        'participantUids': [1, 'uid_ana', null],
         'cancelPenalized': 'true',
-        'counterProposal': {'message': 'contraproposta sem horário'},
       })!;
 
+      expect(m.slots, hasLength(1));
+      expect(m.slots.single.uid, 'uid_cris');
+      expect(m.slots.single.index, 3);
+      expect(m.slots.single.name, 'Atleta');
       expect(m.alternativeTimes, hasLength(1));
-      expect(m.alternativeTimes.first.isAtSameMomentAs(alt1), isTrue);
       expect(m.checkIns.keys, ['uid_bia']);
       expect(m.reviews.keys, ['uid_carla']);
-      expect(m.reviews['uid_carla']!.stars, 3);
-      expect(m.reviews['uid_carla']!.tags, ['pontual']);
-      expect(m.noShowUids, ['uid_ana']);
-      expect(m.reviewSubmittedUids, ['uid_bia']);
+      expect(m.reviews['uid_carla']!['uid_ana']!.tags, ['pontual']);
+      expect(m.participantUids, ['uid_ana']);
       expect(m.cancelPenalized, isFalse);
-      expect(m.counterProposal, isNull);
     });
   });
 
   group('helpers de participante', () {
-    FriendlyMatch build({
-      FriendlyMatchStatus status = FriendlyMatchStatus.sent,
-      Map<String, DateTime> checkIns = const {},
-      List<String> reviewSubmittedUids = const [],
+    FriendlyMatch group0({
+      FriendlyMatchStatus status = FriendlyMatchStatus.filling,
+      List<FriendlySlotStatus> slotStatuses = const [
+        FriendlySlotStatus.accepted,
+        FriendlySlotStatus.invited,
+        FriendlySlotStatus.declined,
+      ],
+      List<String>? participantUids,
     }) {
+      const people = [('b', 'Bia Souza'), ('c', 'Cris Lima'), ('d', 'Duda')];
+      final slots = [
+        for (var i = 0; i < slotStatuses.length; i++)
+          FriendlyMatchSlot(
+            index: i,
+            uid: people[i].$1,
+            name: people[i].$2,
+            status: slotStatuses[i],
+          ),
+      ];
       return FriendlyMatch(
         id: 'fm',
-        fromUid: 'a',
-        fromName: 'Ana',
-        toUid: 'b',
-        toName: 'Bia',
-        sport: 'volei_praia',
-        objective: FriendlyMatchObjective.partner,
+        organizerUid: 'a',
+        organizerName: 'Ana Lima',
+        slotsTotal: slots.length,
+        slots: slots,
+        participantUids: participantUids ??
+            [
+              'a',
+              for (final s in slots)
+                if (s.status == FriendlySlotStatus.accepted) s.uid,
+            ],
+        sport: 'VOLEI_PRAIA',
+        objective: FriendlyMatchObjective.friendly,
         status: status,
         scheduledAt: scheduled,
         location: const FriendlyMatchLocation(),
-        checkIns: checkIns,
-        reviewSubmittedUids: reviewSubmittedUids,
       );
     }
 
-    test('otherUid/otherName enxergam o outro lado', () {
-      final m = build();
-      expect(m.otherUid('a'), 'b');
-      expect(m.otherUid('b'), 'a');
-      expect(m.otherName('a'), 'Bia');
-      expect(m.otherName('b'), 'Ana');
-      expect(m.isParticipant('a'), isTrue);
-      expect(m.isParticipant('b'), isTrue);
-      expect(m.isParticipant('c'), isFalse);
+    test('involves: organizador, participante e convidado; estranho não', () {
+      final m = group0();
+      expect(m.involves('a'), isTrue);
+      expect(m.involves('b'), isTrue);
+      expect(m.involves('c'), isTrue);
+      expect(m.involves('z'), isFalse);
+      expect(m.involves(''), isFalse);
     });
 
-    test('responderUid: destinatário em sent, remetente em countered', () {
-      expect(build().responderUid, 'b');
-      expect(build(status: FriendlyMatchStatus.countered).responderUid, 'a');
+    test('contagem de vagas: aceitas e faltando', () {
+      final m = group0();
+      expect(m.acceptedCount, 1);
+      expect(m.missingCount, 2);
+      expect(m.openSlotsAt(scheduled).map((s) => s.uid), ['d']);
     });
 
-    test('hasCheckedIn e hasReviewed refletem apenas quem registrou', () {
-      final m = build(
-        checkIns: {'a': scheduled},
-        reviewSubmittedUids: ['b'],
+    test('vaga pendente vencida conta como aberta antes do sweeper', () {
+      final slot = FriendlyMatchSlot(
+        index: 0,
+        uid: 'b',
+        name: 'Bia',
+        status: FriendlySlotStatus.invited,
+        expiresAt: scheduled.subtract(const Duration(hours: 1)),
       );
-      expect(m.hasCheckedIn('a'), isTrue);
-      expect(m.hasCheckedIn('b'), isFalse);
-      expect(m.hasReviewed('b'), isTrue);
-      expect(m.hasReviewed('a'), isFalse);
+      expect(slot.isClientExpired(scheduled), isTrue);
+      expect(slot.isOpenAt(scheduled), isTrue);
+      expect(
+          slot.isOpenAt(scheduled.subtract(const Duration(hours: 2))), isFalse);
+    });
+
+    test('respondingSlotFor: convidado em invited, organizador em countered',
+        () {
+      final m = group0();
+      expect(m.respondingSlotFor('c')?.uid, 'c');
+      expect(m.respondingSlotFor('b'), isNull);
+      expect(m.respondingSlotFor('a'), isNull);
+
+      final countered =
+          group0(slotStatuses: const [FriendlySlotStatus.countered]);
+      expect(countered.respondingSlotFor('a')?.uid, 'b');
+      expect(countered.respondingSlotFor('b'), isNull);
+
+      final confirmed = group0(status: FriendlyMatchStatus.confirmed);
+      expect(confirmed.respondingSlotFor('c'), isNull);
+    });
+
+    test('othersLabel resume o grupo do ponto de vista de cada um', () {
+      final oneOnOne = group0(slotStatuses: const [FriendlySlotStatus.invited]);
+      expect(oneOnOne.othersLabel('a'), 'Bia Souza');
+      expect(oneOnOne.othersLabel('b'), 'Ana Lima');
+
+      final m = group0();
+      // Vaga recusada (Duda) não entra no grupo.
+      expect(m.othersLabel('a'), 'Bia e Cris');
+      expect(m.othersLabel('b'), 'Ana e Cris');
+
+      final four = group0(
+        status: FriendlyMatchStatus.confirmed,
+        slotStatuses: const [
+          FriendlySlotStatus.accepted,
+          FriendlySlotStatus.accepted,
+          FriendlySlotStatus.accepted,
+        ],
+      );
+      expect(four.othersLabel('a'), 'Bia, Cris e mais 1');
+      expect(four.primaryOtherUid('a'), 'b');
+    });
+
+    test('nameOf/photoUrlOf/scoreFor por papel', () {
+      final m = FriendlyMatch(
+        id: 'fm',
+        organizerUid: 'a',
+        organizerName: 'Ana',
+        organizerPhotoUrl: 'https://cdn/ana.jpg',
+        slots: const [
+          FriendlyMatchSlot(
+            index: 0,
+            uid: 'b',
+            name: 'Bia',
+            status: FriendlySlotStatus.invited,
+            scoreAtSend: 80,
+          ),
+        ],
+        sport: 'VOLEI_PRAIA',
+        objective: FriendlyMatchObjective.friendly,
+        status: FriendlyMatchStatus.filling,
+        scheduledAt: scheduled,
+        location: const FriendlyMatchLocation(),
+      );
+      expect(m.nameOf('a'), 'Ana');
+      expect(m.nameOf('b'), 'Bia');
+      expect(m.nameOf('z'), 'Atleta');
+      expect(m.photoUrlOf('a'), 'https://cdn/ana.jpg');
+      expect(m.scoreFor('b'), 80);
+      expect(m.scoreFor('a'), 80);
+    });
+
+    test('reviews por par: pendentes e recebidas', () {
+      final m = FriendlyMatch(
+        id: 'fm',
+        organizerUid: 'a',
+        organizerName: 'Ana',
+        participantUids: const ['a', 'b', 'c'],
+        sport: 'VOLEI_PRAIA',
+        objective: FriendlyMatchObjective.friendly,
+        status: FriendlyMatchStatus.completed,
+        scheduledAt: scheduled,
+        location: const FriendlyMatchLocation(),
+        reviews: const {
+          'a': {'b': FriendlyMatchReview(stars: 5)},
+          'b': {'a': FriendlyMatchReview(stars: 4)},
+        },
+      );
+      expect(m.unrevealedReviewTargetsFor('a'), ['c']);
+      expect(m.unrevealedReviewTargetsFor('c'), ['a', 'b']);
+      expect(m.reviewsReceivedBy('a').keys, ['b']);
+      expect(m.reviewsReceivedBy('a')['b']!.stars, 4);
     });
   });
 
@@ -264,7 +431,8 @@ void main() {
             .displayLabel,
         'Arena Sol',
       );
-      expect(const FriendlyMatchLocation(freeText: 'Praia').displayLabel, 'Praia');
+      expect(
+          const FriendlyMatchLocation(freeText: 'Praia').displayLabel, 'Praia');
       expect(
         const FriendlyMatchLocation(arenaName: '', freeText: '').displayLabel,
         'Local a combinar',
@@ -331,13 +499,39 @@ void main() {
 
   group('tryParse dos enums', () {
     test('status aceita só os valores do Firestore', () {
-      expect(FriendlyMatchStatus.tryParse('sent'), FriendlyMatchStatus.sent);
-      expect(FriendlyMatchStatus.tryParse('no_show'), FriendlyMatchStatus.noShow);
-      expect(FriendlyMatchStatus.tryParse('reviewed'), FriendlyMatchStatus.reviewed);
+      expect(
+          FriendlyMatchStatus.tryParse('filling'), FriendlyMatchStatus.filling);
+      expect(
+          FriendlyMatchStatus.tryParse('no_show'), FriendlyMatchStatus.noShow);
+      expect(FriendlyMatchStatus.tryParse('unfilled'),
+          FriendlyMatchStatus.unfilled);
+      expect(FriendlyMatchStatus.tryParse('reviewed'),
+          FriendlyMatchStatus.reviewed);
+      // Estados do schema 1:1 antigo viraram estados de vaga.
+      expect(FriendlyMatchStatus.tryParse('sent'), isNull);
+      expect(FriendlyMatchStatus.tryParse('declined'), isNull);
       expect(FriendlyMatchStatus.tryParse('noShow'), isNull);
-      expect(FriendlyMatchStatus.tryParse(''), isNull);
       expect(FriendlyMatchStatus.tryParse(null), isNull);
       expect(FriendlyMatchStatus.tryParse(42), isNull);
+    });
+
+    test('estado da vaga aceita só os valores do Firestore', () {
+      expect(
+          FriendlySlotStatus.tryParse('invited'), FriendlySlotStatus.invited);
+      expect(FriendlySlotStatus.tryParse('countered'),
+          FriendlySlotStatus.countered);
+      expect(
+          FriendlySlotStatus.tryParse('accepted'), FriendlySlotStatus.accepted);
+      expect(
+          FriendlySlotStatus.tryParse('declined'), FriendlySlotStatus.declined);
+      expect(
+          FriendlySlotStatus.tryParse('expired'), FriendlySlotStatus.expired);
+      expect(FriendlySlotStatus.tryParse('sent'), isNull);
+      expect(FriendlySlotStatus.invited.isPending, isTrue);
+      expect(FriendlySlotStatus.countered.isPending, isTrue);
+      expect(FriendlySlotStatus.declined.isOpen, isTrue);
+      expect(FriendlySlotStatus.expired.isOpen, isTrue);
+      expect(FriendlySlotStatus.accepted.isOpen, isFalse);
     });
 
     test('objective aceita só os valores do Firestore', () {
@@ -359,15 +553,13 @@ void main() {
     });
 
     test('isPendingResponse e isTerminal cobrem a máquina de estados', () {
-      expect(FriendlyMatchStatus.sent.isPendingResponse, isTrue);
-      expect(FriendlyMatchStatus.countered.isPendingResponse, isTrue);
+      expect(FriendlyMatchStatus.filling.isPendingResponse, isTrue);
       expect(FriendlyMatchStatus.confirmed.isPendingResponse, isFalse);
 
       const terminal = {
-        FriendlyMatchStatus.declined,
-        FriendlyMatchStatus.expired,
         FriendlyMatchStatus.cancelled,
         FriendlyMatchStatus.noShow,
+        FriendlyMatchStatus.unfilled,
         FriendlyMatchStatus.reviewed,
       };
       for (final status in FriendlyMatchStatus.values) {

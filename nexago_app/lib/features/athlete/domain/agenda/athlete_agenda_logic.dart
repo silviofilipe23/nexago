@@ -302,7 +302,7 @@ AthleteAgendaItem mapFriendlyMatchToAgendaItem(
   FriendlyMatch match, {
   required String currentUid,
 }) {
-  final other = match.otherName(currentUid);
+  final other = match.othersLabel(currentUid);
   final awaitingReview = match.status == FriendlyMatchStatus.completed;
   return AthleteAgendaItem(
     id: 'friendly-${match.id}',

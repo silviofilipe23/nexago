@@ -18,18 +18,26 @@ class FriendlyMatchStatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effective = clientExpired ? FriendlyMatchStatus.expired : status;
-    final (color, label) = switch (effective) {
-      FriendlyMatchStatus.sent => (const Color(0xFFB98900), effective.label),
-      FriendlyMatchStatus.countered => (const Color(0xFFB98900), effective.label),
-      FriendlyMatchStatus.confirmed => (const Color(0xFF2E7D32), effective.label),
-      FriendlyMatchStatus.completed => (const Color(0xFF1565C0), effective.label),
-      FriendlyMatchStatus.reviewed => (const Color(0xFF2E7D32), effective.label),
-      FriendlyMatchStatus.declined => (const Color(0xFF9E9E9E), effective.label),
-      FriendlyMatchStatus.expired => (const Color(0xFF9E9E9E), effective.label),
-      FriendlyMatchStatus.cancelled => (const Color(0xFF9E9E9E), effective.label),
-      FriendlyMatchStatus.noShow => (const Color(0xFFC62828), effective.label),
-    };
+    const pending = Color(0xFFB98900);
+    const done = Color(0xFF2E7D32);
+    const muted = Color(0xFF9E9E9E);
+    final (color, label) = clientExpired
+        ? (muted, 'Expirado')
+        : switch (status) {
+            FriendlyMatchStatus.filling => (pending, status.label),
+            FriendlyMatchStatus.confirmed => (done, status.label),
+            FriendlyMatchStatus.completed => (
+                const Color(0xFF1565C0),
+                status.label
+              ),
+            FriendlyMatchStatus.reviewed => (done, status.label),
+            FriendlyMatchStatus.cancelled => (muted, status.label),
+            FriendlyMatchStatus.unfilled => (muted, status.label),
+            FriendlyMatchStatus.noShow => (
+                const Color(0xFFC62828),
+                status.label
+              ),
+          };
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

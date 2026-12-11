@@ -11,10 +11,13 @@ enum FriendlyMatchNextAction {
   /// É a vez deste atleta responder (aceitar/recusar/contrapor).
   respond,
 
-  /// Aguardando a resposta do outro atleta.
+  /// Aguardando a resposta de outra pessoa (convidado ou organizador).
   waitingResponse,
 
-  /// Convite pendente venceu (a UI mostra antes do sweeper rodar).
+  /// Organizador com vaga aberta (recusada/expirada) para repor.
+  fillOpenSlot,
+
+  /// O convite deste atleta venceu (a UI mostra antes do sweeper rodar).
   expired,
 
   /// Jogo confirmado, mas a janela de check-in ainda não abriu.
@@ -23,31 +26,41 @@ enum FriendlyMatchNextAction {
   /// Janela aberta e este atleta ainda não fez check-in.
   checkInAvailable,
 
-  /// Este atleta já fez check-in; falta o outro.
+  /// Este atleta já fez check-in; falta alguém.
   checkInWaitingOther,
 
-  /// Jogo realizado e este atleta ainda não avaliou.
+  /// Jogo realizado e há alguém que este atleta ainda não avaliou.
   review,
 
-  /// Já avaliou; aguardando a avaliação do outro (ou o prazo do reveal).
+  /// Já avaliou todo mundo; aguardando o reveal (avaliação dos outros ou prazo).
   reviewWaitingOther,
 
   /// Nada a fazer (estados terminais ou janela encerrada).
   finished,
 }
 
-/// Convite pendente vencido — a UI usa isto para renderizar "Expirado"
-/// imediatamente; o sweeper (a cada 5 min) persiste a transição depois.
-bool isClientExpired(FriendlyMatch match, DateTime now) {
+/// Convite pendente vencido do ponto de vista de [uid]: a própria vaga, para
+/// o convidado; a única vaga, para o organizador de um convite 1:1. A UI usa
+/// isto para mostrar "Expirado" já; o sweeper (a cada 5 min) persiste depois.
+bool isClientExpired(FriendlyMatch match, String uid, DateTime now) {
   if (!match.status.isPendingResponse) return false;
-  final expiresAt = match.expiresAt;
-  return expiresAt != null && now.isAfter(expiresAt);
+  final own = match.isOrganizer(uid) ? null : match.slotOf(uid);
+  if (own != null) {
+    return own.status == FriendlySlotStatus.expired || own.isClientExpired(now);
+  }
+  if (!match.isOrganizer(uid) || !match.isOneOnOne || match.slots.isEmpty) {
+    return false;
+  }
+  final only = match.slots.first;
+  return only.status == FriendlySlotStatus.expired || only.isClientExpired(now);
 }
 
-FriendlyMatchCheckInWindow checkInWindowState(FriendlyMatch match, DateTime now) {
+FriendlyMatchCheckInWindow checkInWindowState(
+    FriendlyMatch match, DateTime now) {
   final openAt = match.checkInOpenAt;
   final closeAt = match.checkInCloseAt;
-  if (openAt == null || closeAt == null) return FriendlyMatchCheckInWindow.notOpen;
+  if (openAt == null || closeAt == null)
+    return FriendlyMatchCheckInWindow.notOpen;
   if (now.isBefore(openAt)) return FriendlyMatchCheckInWindow.notOpen;
   if (now.isAfter(closeAt)) return FriendlyMatchCheckInWindow.closed;
   return FriendlyMatchCheckInWindow.open;
@@ -64,14 +77,30 @@ bool cancellationIsPenalized(
   return match.scheduledAt.difference(now) < window;
 }
 
-FriendlyMatchNextAction nextActionFor(String uid, FriendlyMatch match, DateTime now) {
+/// Quem [uid] ainda precisa avaliar. O app não lê as notas privadas, então
+/// [submittedReviewees] (avaliações enviadas nesta sessão) completa o que o
+/// doc só mostra depois do reveal do par.
+List<String> pendingReviewTargets(
+  FriendlyMatch match,
+  String uid, {
+  Set<String> submittedReviewees = const {},
+}) {
+  if (match.status != FriendlyMatchStatus.completed) return const [];
+  return match
+      .unrevealedReviewTargetsFor(uid)
+      .where((other) => !submittedReviewees.contains(other))
+      .toList();
+}
+
+FriendlyMatchNextAction nextActionFor(
+  String uid,
+  FriendlyMatch match,
+  DateTime now, {
+  Set<String> submittedReviewees = const {},
+}) {
   switch (match.status) {
-    case FriendlyMatchStatus.sent:
-    case FriendlyMatchStatus.countered:
-      if (isClientExpired(match, now)) return FriendlyMatchNextAction.expired;
-      return match.responderUid == uid
-          ? FriendlyMatchNextAction.respond
-          : FriendlyMatchNextAction.waitingResponse;
+    case FriendlyMatchStatus.filling:
+      return _fillingActionFor(uid, match, now);
     case FriendlyMatchStatus.confirmed:
       switch (checkInWindowState(match, now)) {
         case FriendlyMatchCheckInWindow.notOpen:
@@ -84,16 +113,68 @@ FriendlyMatchNextAction nextActionFor(String uid, FriendlyMatch match, DateTime 
           return FriendlyMatchNextAction.finished;
       }
     case FriendlyMatchStatus.completed:
-      return match.hasReviewed(uid)
+      return pendingReviewTargets(
+        match,
+        uid,
+        submittedReviewees: submittedReviewees,
+      ).isEmpty
           ? FriendlyMatchNextAction.reviewWaitingOther
           : FriendlyMatchNextAction.review;
-    case FriendlyMatchStatus.declined:
-    case FriendlyMatchStatus.expired:
     case FriendlyMatchStatus.cancelled:
     case FriendlyMatchStatus.noShow:
+    case FriendlyMatchStatus.unfilled:
     case FriendlyMatchStatus.reviewed:
       return FriendlyMatchNextAction.finished;
   }
+}
+
+FriendlyMatchNextAction _fillingActionFor(
+  String uid,
+  FriendlyMatch match,
+  DateTime now,
+) {
+  if (isClientExpired(match, uid, now)) {
+    return match.isOrganizer(uid)
+        ? FriendlyMatchNextAction.fillOpenSlot
+        : FriendlyMatchNextAction.expired;
+  }
+  if (match.respondingSlotFor(uid) != null) {
+    return FriendlyMatchNextAction.respond;
+  }
+  if (match.isOrganizer(uid) && match.openSlotsAt(now).isNotEmpty) {
+    return FriendlyMatchNextAction.fillOpenSlot;
+  }
+  final own = match.slotOf(uid);
+  if (own != null && own.status.isOpen) {
+    return FriendlyMatchNextAction.finished;
+  }
+  return FriendlyMatchNextAction.waitingResponse;
+}
+
+/// Feedback de "Aceitar": a última vaga fecha o jogo; antes disso, só a
+/// presença de quem aceitou fica confirmada.
+String friendlyMatchAcceptSuccessMessage(FriendlyMatch match) {
+  final missingAfter = match.missingCount - 1;
+  if (missingAfter <= 0) return 'Deu match! Jogo confirmado 🎉';
+  return missingAfter == 1
+      ? 'Presença confirmada! Falta 1 vaga para fechar o jogo.'
+      : 'Presença confirmada! Faltam $missingAfter vagas para fechar o jogo.';
+}
+
+/// Esportes jogados em dupla contra dupla: o jogo fecha com 3 convidados.
+const _doublesSports = {'VOLEI_PRAIA', 'BEACH_TENNIS', 'FUTEVOLEI', 'PADEL'};
+
+/// Quantos convidados sugerir no construtor (o organizador pode mudar).
+/// "Formar dupla" é sempre 1:1.
+int suggestedInviteeCount(String sport, FriendlyMatchObjective objective) {
+  if (objective == FriendlyMatchObjective.partner) return 1;
+  return _doublesSports.contains(sport.trim().toUpperCase()) ? 3 : 1;
+}
+
+/// "Falta 1 vaga" / "Faltam 3 vagas".
+String friendlyMatchMissingSlotsLabel(FriendlyMatch match) {
+  final missing = match.missingCount;
+  return missing == 1 ? 'Falta 1 vaga' : 'Faltam $missing vagas';
 }
 
 String? compatibilityLabel(int? scoreAtSend) {
@@ -143,8 +224,9 @@ String friendlyMatchEventTimeLabel(DateTime at, DateTime now) {
   if (eventDay == today.subtract(const Duration(days: 1))) {
     return 'ontem às $time';
   }
-  final date =
-      DateFormat("d 'de' MMM · HH:mm", 'pt_BR').format(local).replaceAll('.', '');
+  final date = DateFormat("d 'de' MMM · HH:mm", 'pt_BR')
+      .format(local)
+      .replaceAll('.', '');
   return date;
 }
 
@@ -180,16 +262,17 @@ List<FriendlyMatchTimelineStep> friendlyMatchTimelineSteps({
   required FriendlyMatchNextAction action,
   required DateTime now,
 }) {
-  final otherName = match.otherName(uid);
+  final others = match.othersLabel(uid);
   final created = match.createdAt ?? match.scheduledAt;
+  final createdLabel = friendlyMatchEventTimeLabel(created, now);
 
   switch (action) {
     case FriendlyMatchNextAction.waitingResponse:
-      if (match.status == FriendlyMatchStatus.countered) {
+      if (match.isCountered) {
         return [
           FriendlyMatchTimelineStep(
             title: 'Contraproposta enviada',
-            subtitle: friendlyMatchEventTimeLabel(created, now),
+            subtitle: createdLabel,
             state: FriendlyMatchTimelineStepState.done,
           ),
           const FriendlyMatchTimelineStep(
@@ -198,38 +281,51 @@ List<FriendlyMatchTimelineStep> friendlyMatchTimelineSteps({
           ),
         ];
       }
-      final steps = <FriendlyMatchTimelineStep>[
+      final ownSlot = match.slotOf(uid);
+      return [
         FriendlyMatchTimelineStep(
-          title: 'Convite enviado',
-          subtitle: friendlyMatchEventTimeLabel(created, now),
+          title: ownSlot != null ? 'Convite recebido' : 'Convite enviado',
+          subtitle: createdLabel,
           state: FriendlyMatchTimelineStepState.done,
         ),
-      ];
-      final viewedAt = match.viewedByRecipientAt;
-      if (viewedAt != null) {
-        steps.add(
+        if (ownSlot?.status == FriendlySlotStatus.accepted)
           FriendlyMatchTimelineStep(
-            title: 'Visualizado por $otherName',
-            subtitle: friendlyMatchRelativeTimeLabel(viewedAt, now),
+            title: 'Você confirmou presença',
+            subtitle: ownSlot?.respondedAt != null
+                ? friendlyMatchRelativeTimeLabel(ownSlot!.respondedAt!, now)
+                : null,
             state: FriendlyMatchTimelineStepState.done,
           ),
-        );
-      }
-      steps.add(
-        const FriendlyMatchTimelineStep(
-          title: 'Aguardando resposta',
+        FriendlyMatchTimelineStep(
+          title: match.isOneOnOne
+              ? 'Aguardando resposta'
+              : 'Aguardando resposta · ${friendlyMatchMissingSlotsLabel(match)}',
           state: FriendlyMatchTimelineStepState.current,
         ),
-      );
-      return steps;
+      ];
+
+    case FriendlyMatchNextAction.fillOpenSlot:
+      return [
+        FriendlyMatchTimelineStep(
+          title: 'Convite enviado',
+          subtitle: createdLabel,
+          state: FriendlyMatchTimelineStepState.done,
+        ),
+        FriendlyMatchTimelineStep(
+          title: match.openSlotsAt(now).length == 1
+              ? 'Uma vaga ficou aberta — convide outra pessoa'
+              : 'Vagas abertas — convide outras pessoas',
+          state: FriendlyMatchTimelineStepState.current,
+        ),
+      ];
 
     case FriendlyMatchNextAction.respond:
       return [
         FriendlyMatchTimelineStep(
-          title: match.status == FriendlyMatchStatus.countered
+          title: match.isCountered
               ? 'Contraproposta recebida'
               : 'Convite recebido',
-          subtitle: friendlyMatchEventTimeLabel(created, now),
+          subtitle: createdLabel,
           state: FriendlyMatchTimelineStepState.done,
         ),
         const FriendlyMatchTimelineStep(
@@ -241,8 +337,8 @@ List<FriendlyMatchTimelineStep> friendlyMatchTimelineSteps({
     case FriendlyMatchNextAction.expired:
       return [
         FriendlyMatchTimelineStep(
-          title: 'Convite enviado',
-          subtitle: friendlyMatchEventTimeLabel(created, now),
+          title: 'Convite recebido',
+          subtitle: createdLabel,
           state: FriendlyMatchTimelineStepState.done,
         ),
         const FriendlyMatchTimelineStep(
@@ -276,6 +372,10 @@ List<FriendlyMatchTimelineStep> friendlyMatchTimelineSteps({
       ];
 
     case FriendlyMatchNextAction.checkInWaitingOther:
+      final missing = [
+        for (final p in match.otherUids(uid))
+          if (!match.hasCheckedIn(p)) p,
+      ];
       return [
         FriendlyMatchTimelineStep(
           title: 'Check-in feito',
@@ -286,7 +386,9 @@ List<FriendlyMatchTimelineStep> friendlyMatchTimelineSteps({
           state: FriendlyMatchTimelineStepState.done,
         ),
         FriendlyMatchTimelineStep(
-          title: 'Aguardando check-in de $otherName',
+          title: missing.length == 1
+              ? 'Aguardando check-in de ${match.nameOf(missing.first)}'
+              : 'Aguardando check-in de ${missing.length} pessoas',
           state: FriendlyMatchTimelineStepState.current,
         ),
       ];
@@ -310,17 +412,21 @@ List<FriendlyMatchTimelineStep> friendlyMatchTimelineSteps({
           state: FriendlyMatchTimelineStepState.done,
         ),
         FriendlyMatchTimelineStep(
-          title: 'Aguardando avaliação de $otherName',
+          title: 'Aguardando avaliação de $others',
           state: FriendlyMatchTimelineStepState.current,
         ),
       ];
 
     case FriendlyMatchNextAction.finished:
+      final ownSlot = match.slotOf(uid);
       final title = switch (match.status) {
-        FriendlyMatchStatus.declined => 'Convite recusado',
-        FriendlyMatchStatus.expired => 'Convite expirado',
+        FriendlyMatchStatus.filling
+            when ownSlot?.status == FriendlySlotStatus.declined =>
+          'Convite recusado',
+        FriendlyMatchStatus.filling => 'Convite encerrado',
         FriendlyMatchStatus.cancelled => 'Jogo cancelado',
         FriendlyMatchStatus.noShow => 'Jogo não realizado',
+        FriendlyMatchStatus.unfilled => 'As vagas não fecharam a tempo',
         FriendlyMatchStatus.reviewed => 'Jogo concluído',
         _ => 'Encerrado',
       };

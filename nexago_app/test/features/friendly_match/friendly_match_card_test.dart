@@ -16,7 +16,6 @@ void main() {
   final scheduledAt = DateTime.now().add(const Duration(days: 2));
 
   FriendlyMatch buildMatch({
-    FriendlyMatchStatus status = FriendlyMatchStatus.sent,
     FriendlyMatchLocation location =
         const FriendlyMatchLocation(arenaName: 'Arena Beira-Mar'),
     int? scoreAtSend,
@@ -24,16 +23,23 @@ void main() {
   }) {
     return FriendlyMatch(
       id: 'fm1',
-      fromUid: 'uid_ana',
-      fromName: 'Ana Lima',
-      toUid: 'uid_bia',
-      toName: 'Bia Souza',
+      organizerUid: 'uid_ana',
+      organizerName: 'Ana Lima',
+      slots: [
+        FriendlyMatchSlot(
+          index: 0,
+          uid: 'uid_bia',
+          name: 'Bia Souza',
+          status: FriendlySlotStatus.invited,
+          scoreAtSend: scoreAtSend,
+        ),
+      ],
+      participantUids: const ['uid_ana'],
       sport: sport,
       objective: FriendlyMatchObjective.friendly,
-      status: status,
+      status: FriendlyMatchStatus.filling,
       scheduledAt: scheduledAt,
       location: location,
-      scoreAtSend: scoreAtSend,
     );
   }
 
@@ -143,6 +149,51 @@ void main() {
 
     await tester.tap(find.text('Bia Souza'));
     expect(tapped, isTrue);
+  });
+
+  testWidgets('jogo em grupo mostra os nomes e as vagas faltando',
+      (tester) async {
+    final match = FriendlyMatch(
+      id: 'fm2',
+      organizerUid: 'uid_ana',
+      organizerName: 'Ana Lima',
+      slotsTotal: 3,
+      slots: const [
+        FriendlyMatchSlot(
+          index: 0,
+          uid: 'uid_bia',
+          name: 'Bia Souza',
+          status: FriendlySlotStatus.accepted,
+        ),
+        FriendlyMatchSlot(
+          index: 1,
+          uid: 'uid_cris',
+          name: 'Cris Melo',
+          status: FriendlySlotStatus.invited,
+        ),
+        FriendlyMatchSlot(
+          index: 2,
+          uid: 'uid_duda',
+          name: 'Duda Reis',
+          status: FriendlySlotStatus.invited,
+        ),
+      ],
+      participantUids: const ['uid_ana', 'uid_bia'],
+      sport: 'VOLEI_PRAIA',
+      objective: FriendlyMatchObjective.friendly,
+      status: FriendlyMatchStatus.filling,
+      scheduledAt: scheduledAt,
+      location: const FriendlyMatchLocation(arenaName: 'Arena Beira-Mar'),
+    );
+
+    await tester.pumpWidget(wrap(FriendlyMatchCard(
+      match: match,
+      currentUid: 'uid_ana',
+      onTap: () {},
+    )));
+
+    expect(find.text('Bia, Cris e mais 1'), findsOneWidget);
+    expect(find.text('Faltam 2 vagas · 1/3 confirmados'), findsOneWidget);
   });
 
   test('friendlyMatchSummaryLine inclui objetivo, esporte e horário', () {

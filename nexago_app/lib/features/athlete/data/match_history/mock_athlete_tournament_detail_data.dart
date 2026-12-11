@@ -8,8 +8,7 @@ AthleteTournamentDetail? mockAthleteTournamentDetail(String tournamentId) {
       .where((t) => t.tournamentId == tournamentId)
       .firstOrNull;
   if (summary == null) {
-    final byId =
-        bundle.tournaments.where((t) => t.id == tournamentId).firstOrNull;
+    final byId = bundle.tournaments.where((t) => t.id == tournamentId).firstOrNull;
     if (byId == null) return null;
     return _detailFromSummary(byId, tournamentId: byId.tournamentId ?? byId.id);
   }
@@ -21,8 +20,7 @@ AthleteTournamentDetail? mockAthleteTournamentDetail(String tournamentId) {
   return _detailFromSummary(summary, tournamentId: tournamentId);
 }
 
-AthleteTournamentDetail _detailCopaGoias2026(
-    AthleteTournamentHistoryItem summary) {
+AthleteTournamentDetail _detailCopaGoias2026(AthleteTournamentHistoryItem summary) {
   return AthleteTournamentDetail(
     tournamentId: 'tour-copa-goias-2026',
     name: 'Copa Goiás Beach Open',
@@ -94,12 +92,10 @@ AthleteTournamentDetail _detailFromSummary(
     _ => '${summary.placement}º LUGAR',
   };
 
-  final meta =
-      '${summary.categoryLabel} · ${summary.genderLabel} · ${summary.periodLabel}';
+  final meta = '${summary.categoryLabel} · ${summary.genderLabel} · ${summary.periodLabel}';
   final venueParts = summary.venue.split('·').map((s) => s.trim()).toList();
   final venueName = venueParts.isNotEmpty ? venueParts.first : summary.venue;
-  final venueCity =
-      venueParts.length > 1 ? venueParts.sublist(1).join(' · ') : '—';
+  final venueCity = venueParts.length > 1 ? venueParts.sublist(1).join(' · ') : '—';
 
   final games = summary.wins + summary.losses;
   final xp = summary.wins * 40 + (summary.placement == 1 ? 40 : 0);

@@ -36,16 +36,17 @@ class AthleteCommunityPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.themeColors;
-    final bottomClearance = (standalone ? 0 : nexaBottomNavBarHeight(context)) +
+    final bottomClearance =
+        (standalone ? 0 : nexaBottomNavBarHeight(context)) +
         MediaQuery.viewPaddingOf(context).bottom +
         16;
     final title = Text(
       'Comunidade',
       style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.5,
-            color: colors.onSurface,
-          ),
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.5,
+        color: colors.onSurface,
+      ),
     );
 
     final page = NexaPageHeader(
@@ -104,26 +105,23 @@ class AthleteCommunityPage extends ConsumerWidget {
             : ref
                 .watch(athleteShellScrollRegistryProvider)
                 .controllerFor(athleteShellCommunityTabIndex),
-        slivers: [
-          for (final sliver in [
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                AppSpacing.screenH,
-                AppSpacing.sm,
-                AppSpacing.screenH,
-                bottomClearance,
-              ),
-              sliver: SliverList.list(
-                children: const [
-                  CommunityFeedSection(),
-                  SizedBox(height: AppSpacing.sectionGap),
-                  _CommunityRankingCard(),
-                ],
-              ),
+        slivers: [for (final sliver in [
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              AppSpacing.screenH,
+              AppSpacing.sm,
+              AppSpacing.screenH,
+              bottomClearance,
             ),
-          ])
-            SliverNexaContentWidth(sliver: sliver)
-        ],
+            sliver: SliverList.list(
+              children: const [
+                CommunityFeedSection(),
+                SizedBox(height: AppSpacing.sectionGap),
+                _CommunityRankingCard(),
+              ],
+            ),
+          ),
+        ]) SliverNexaContentWidth(sliver: sliver)],
       ),
     );
     if (!standalone) return page;
@@ -205,8 +203,8 @@ class _CommunityRankingCard extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
               child: Text(
                 'Não foi possível carregar o ranking.',
-                style:
-                    AppTypography.bodyS.copyWith(color: colors.onSurfaceMuted),
+                style: AppTypography.bodyS
+                    .copyWith(color: colors.onSurfaceMuted),
               ),
             ),
             data: (entries) {

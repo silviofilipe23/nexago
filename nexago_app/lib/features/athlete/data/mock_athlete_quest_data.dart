@@ -27,8 +27,7 @@ AthleteBigQuest mockAthleteBigQuest() {
   );
 }
 
-List<AthleteLeagueEntry> mockAthleteLeagueEntries(
-    {required int currentUserXp}) {
+List<AthleteLeagueEntry> mockAthleteLeagueEntries({required int currentUserXp}) {
   return [
     const AthleteLeagueEntry(
       rank: 1,

@@ -20,8 +20,7 @@ class PhoneVerificationSession {
   /// (a web não tem equivalente — lá cada tentativa cria um reCAPTCHA novo).
   final int? resendToken;
 
-  PhoneVerificationSession copyWith(
-      {String? verificationId, int? resendToken}) {
+  PhoneVerificationSession copyWith({String? verificationId, int? resendToken}) {
     return PhoneVerificationSession(
       verificationId: verificationId ?? this.verificationId,
       resendToken: resendToken ?? this.resendToken,

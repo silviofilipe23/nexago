@@ -7,8 +7,7 @@ import '../../../../../core/theme/app_colors.dart';
 import '../../../../arenas/data/booking_service.dart';
 import '../../../../arenas/domain/booking_court_qr.dart';
 import '../../../../arenas/domain/booking_providers.dart';
-import '../../../../athlete_training/domain/class_presence.dart'
-    show isCourtCheckinQr;
+import '../../../../athlete_training/domain/class_presence.dart' show isCourtCheckinQr;
 import '../../../../athlete_training/presentation/widgets/court_qr_scanner.dart';
 
 /// Faz o check-in da reserva com o texto lido do QR; devolve a quadra.
@@ -57,8 +56,7 @@ class _BookingDetailsCourtQrCardState
     setState(() => _busy = true);
     (String, String)? problem;
     try {
-      final court =
-          await ref.read(bookingQrCheckInProvider)(widget.bookingId, raw);
+      final court = await ref.read(bookingQrCheckInProvider)(widget.bookingId, raw);
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -174,8 +172,7 @@ class _BookingDetailsCourtQrCardState
         const SizedBox(height: 6),
         Text(
           'Bom jogo! Se precisar trocar, fale com a recepção.',
-          style:
-              theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceMuted),
+          style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceMuted),
         ),
       ];
     } else {
@@ -232,8 +229,7 @@ class _BookingDetailsCourtQrCardState
               ? 'Disponível até o fim do horário.'
               : 'O check-in pelo QR abre às $hh:$mm.',
           textAlign: TextAlign.center,
-          style:
-              theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceMuted),
+          style: theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceMuted),
         ),
       ];
     }
@@ -281,24 +277,20 @@ class _ProblemSheet extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: AppColors.brand.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                      color: AppColors.brand.withValues(alpha: 0.35)),
+                  border: Border.all(color: AppColors.brand.withValues(alpha: 0.35)),
                 ),
-                child:
-                    Icon(Icons.warning_amber_rounded, color: colors.brandText),
+                child: Icon(Icons.warning_amber_rounded, color: colors.brandText),
               ),
             ),
             const SizedBox(height: 12),
             Text(
               title,
-              style: theme.textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w800),
+              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 6),
             Text(
               message,
-              style: theme.textTheme.bodyMedium
-                  ?.copyWith(color: colors.onSurfaceMuted),
+              style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSurfaceMuted),
             ),
             const SizedBox(height: 16),
             FilledButton.icon(
@@ -315,8 +307,7 @@ class _ProblemSheet extends StatelessWidget {
             const SizedBox(height: 8),
             OutlinedButton(
               onPressed: () => Navigator.of(context).pop(false),
-              style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(50)),
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
               child: const Text('Fechar'),
             ),
           ],

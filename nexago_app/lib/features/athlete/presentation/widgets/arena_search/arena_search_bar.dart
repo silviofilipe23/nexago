@@ -62,8 +62,7 @@ class _ArenaSearchBarState extends State<ArenaSearchBar> {
         ),
         filled: true,
         fillColor: context.themeColors.surfaceCard,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: context.themeColors.surfaceRaised),

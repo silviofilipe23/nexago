@@ -37,16 +37,17 @@ import 'package:nexago_app/core/router/navigation_helpers.dart';
 
 /// Assinatura dos uploads de imagem de perfil do repositório
 /// (`uploadAvatar` / `uploadCoverPhoto`).
-typedef _ProfileImageUpload = Future<String> Function({
-  required String uid,
-  required Uint8List bytes,
-  required String contentType,
-});
+typedef _ProfileImageUpload =
+    Future<String> Function({
+      required String uid,
+      required Uint8List bytes,
+      required String contentType,
+    });
 
 /// Assinatura das gravações de URL de imagem no perfil
 /// (`saveAvatarPhotoUrl` / `saveCoverPhotoUrl`).
-typedef _ProfileImageSave = Future<void> Function(
-    {required String uid, required String photoUrl});
+typedef _ProfileImageSave =
+    Future<void> Function({required String uid, required String photoUrl});
 
 /// Edição do perfil do atleta (Firestore `athletes` + Storage para avatar).
 class AthleteEditProfilePage extends ConsumerStatefulWidget {
@@ -137,8 +138,7 @@ class _AthleteEditProfilePageState
     _phoneVerified = p.phoneVerified;
     // Número legado que a máscara não entende aparece cru: melhor mostrar o
     // que está salvo do que um campo vazio que o atleta não pediu.
-    _phoneCtrl.text =
-        formatPhoneBrDisplay(p.phoneNumber) ?? (p.phoneNumber ?? '');
+    _phoneCtrl.text = formatPhoneBrDisplay(p.phoneNumber) ?? (p.phoneNumber ?? '');
     _selectedState = p.state;
     _selectedCity = p.city.trim().isEmpty ? null : p.city.trim();
     _bioCtrl.text = p.bio ?? '';
@@ -283,11 +283,9 @@ class _AthleteEditProfilePageState
       if (!mounted) return false;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(
-          content: Text(
-        friendlyErrorMessage(e,
-            action: errorPrefix, logReason: 'perfil:imagem'),
-      )));
+      ).showSnackBar(SnackBar(content: Text(
+          friendlyErrorMessage(e, action: errorPrefix, logReason: 'perfil:imagem'),
+        )));
       return false;
     } finally {
       if (mounted) setState(() => onSaving(false));
@@ -380,8 +378,9 @@ class _AthleteEditProfilePageState
         _avatarPersisted = true;
       }
 
-      String? coverPhotoUrl =
-          _removeCoverRequested ? null : _existingCoverPhotoUrl;
+      String? coverPhotoUrl = _removeCoverRequested
+          ? null
+          : _existingCoverPhotoUrl;
       // `_coverPersisted`: a capa já subiu e foi gravada em
       // [_persistCoverPhoto] — `_existingCoverPhotoUrl` acima já é a URL nova.
       if (!_coverPersisted &&
@@ -412,7 +411,8 @@ class _AthleteEditProfilePageState
       }
       _pendingHighlights.clear();
 
-      final base = ref.read(athleteProfileProvider).valueOrNull ??
+      final base =
+          ref.read(athleteProfileProvider).valueOrNull ??
           AthleteProfile.draft(user);
       final city = _selectedCity?.trim() ?? '';
       final stateRaw = _selectedState?.trim();
@@ -480,14 +480,13 @@ class _AthleteEditProfilePageState
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(
-          content: Text(
-        friendlyErrorMessage(
-          e,
-          action: 'Não foi possível salvar',
-          logReason: 'perfil:salvar',
-        ),
-      )));
+      ).showSnackBar(SnackBar(content: Text(
+          friendlyErrorMessage(
+            e,
+            action: 'Não foi possível salvar',
+            logReason: 'perfil:salvar',
+          ),
+        )));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -577,208 +576,202 @@ class _AthleteEditProfilePageState
 
     return AbsorbPointer(
       absorbing: _saving,
-      child: NexaReadableInset(
-          builder: (_, inset) => SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24)
-                    .add(EdgeInsets.symmetric(horizontal: inset)),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 420),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const EditProfileCompletionBanner(),
-                          KeyedSubtree(
-                            key: _avatarSectionKey,
-                            child: EditProfileMediaHeader(
-                              name: _nameCtrl.text,
-                              coverRemovedPending: _removeCoverRequested,
-                              existingCoverUrl: _pickedCoverBytes == null
-                                  ? _existingCoverPhotoUrl
-                                  : null,
-                              pickedCoverBytes: _pickedCoverBytes,
-                              onEditCover: _pickCoverPhoto,
-                              coverSaving: _savingCover,
-                              existingAvatarUrl: _pickedBytes == null
-                                  ? _existingAvatarUrl
-                                  : null,
-                              pickedAvatarBytes: _pickedBytes,
-                              onEditAvatar: _pickAvatar,
-                              avatarSaving: _savingAvatar,
-                            ),
-                          ),
-                          SizedBox(height: 52),
-                          const EditProfileSectionHeader(
-                            icon: Icons.badge_outlined,
-                            title: 'IDENTIDADE',
-                          ),
-                          EditProfileTextField(
-                            controller: _nameCtrl,
-                            label: 'NOME',
-                            required: true,
-                            textCapitalization: TextCapitalization.words,
-                            validator: (v) {
-                              if (v == null || v.trim().isEmpty) {
-                                return 'Informe seu nome';
-                              }
-                              return null;
-                            },
-                            onChanged: (_) => setState(() {}),
-                          ),
-                          SizedBox(height: 12),
-                          EditProfileTextField(
-                            controller: _nicknameCtrl,
-                            label: 'APELIDO',
-                            helperText: 'Como prefere ser chamado',
-                            textCapitalization: TextCapitalization.words,
-                          ),
-                          SizedBox(height: 12),
-                          KeyedSubtree(
-                            key: _sportSectionKey,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                EditProfileDropdownField<String>(
-                                  value: _sport,
-                                  label: 'ESPORTE',
-                                  required: true,
-                                  items: AthleteProfileOptions.sports
-                                      .map(
-                                        (e) => DropdownMenuItem(
-                                          value: e,
-                                          child: Text(e),
-                                        ),
-                                      )
-                                      .toList(),
-                                  onChanged: (v) {
-                                    if (v == null) return;
-                                    setState(() => _sport = v);
-                                  },
-                                ),
-                                SizedBox(height: 12),
-                                InkWell(
-                                  borderRadius: BorderRadius.circular(14),
-                                  onTap: () => context.pushNamed(
-                                    AppRouteNames.athleteSportsLevels,
-                                  ),
-                                  child: InputDecorator(
-                                    decoration: editProfileInputDecoration(
-                                      context: context,
-                                      label: 'NÍVEL',
-                                      suffixIcon: Icon(
-                                        Icons.lock_outline_rounded,
-                                        size: 18,
-                                        color:
-                                            context.themeColors.onSurfaceMuted,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      _level,
-                                      style:
-                                          theme.textTheme.bodyLarge?.copyWith(
-                                        color: context.themeColors.onSurface,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          SizedBox(height: 28),
-                          const EditProfileSectionHeader(
-                            icon: Icons.forum_outlined,
-                            title: 'CONTATO',
-                          ),
-                          KeyedSubtree(
-                            key: _phoneSectionKey,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
-                                  child: Text(
-                                    'WHATSAPP *',
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      color: context.themeColors.onSurfaceMuted,
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: 0.6,
-                                    ),
-                                  ),
-                                ),
-                                PhoneVerificationField(
-                                  controller: _phoneCtrl,
-                                  verified: _phoneVerified,
-                                  onChanged: (v) => _phoneNumber = v,
-                                  onVerified: (phoneNumber) => setState(() {
-                                    _phoneNumber = phoneNumber;
-                                    _phoneVerified = true;
-                                    _phoneCtrl.text =
-                                        formatPhoneBrDisplay(phoneNumber) ?? '';
-                                  }),
-                                ),
-                              ],
-                            ),
-                          ),
-                          SizedBox(height: 12),
-                          KeyedSubtree(
-                            key: _citySectionKey,
-                            child: BrStateCityFields(
-                              selectedState: _selectedState,
-                              selectedCity: _selectedCity,
-                              useEditProfileStyle: true,
-                              onStateChanged: (v) =>
-                                  setState(() => _selectedState = v),
-                              onCityChanged: (v) =>
-                                  setState(() => _selectedCity = v),
-                            ),
-                          ),
-                          SizedBox(height: 28),
-                          const EditProfileSectionHeader(
-                            icon: Icons.person_outline_rounded,
-                            title: 'SOBRE VOCÊ',
-                          ),
-                          EditProfileTextField(
-                            controller: _bioCtrl,
-                            label: 'BIO',
-                            maxLines: 4,
-                            maxLength: 160,
-                            showCounter: true,
-                            helperText: 'Aparece no seu perfil público.',
-                          ),
-                          SizedBox(height: 28),
-                          const EditProfileSectionHeader(
-                            icon: Icons.photo_library_outlined,
-                            title: 'FOTOS DE DESTAQUE',
-                          ),
-                          EditProfileHighlightsGrid(
-                            existingUrls: _highlightUrls,
-                            pendingBytes: [
-                              for (final p in _pendingHighlights) p.bytes,
-                            ],
-                            maxPhotos: maxHighlightPhotos,
-                            onAdd: _addHighlightPhoto,
-                            onRemoveExisting: _removeExistingHighlight,
-                            onRemovePending: _removePendingHighlight,
-                          ),
-                          SizedBox(height: 28),
-                          const EditProfileSectionHeader(
-                            icon: Icons.settings_outlined,
-                            title: 'E-MAIL E CONTA',
-                          ),
-                          EditProfileAccountPrefsGroup(
-                            email: _emailCtrl.text.trim().isEmpty
-                                ? user.email
-                                : _emailCtrl.text.trim(),
-                          ),
-                        ],
-                      ),
+      child: NexaReadableInset(builder: (_, inset) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24).add(EdgeInsets.symmetric(horizontal: inset)),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const EditProfileCompletionBanner(),
+                  KeyedSubtree(
+                    key: _avatarSectionKey,
+                    child: EditProfileMediaHeader(
+                      name: _nameCtrl.text,
+                      coverRemovedPending: _removeCoverRequested,
+                      existingCoverUrl: _pickedCoverBytes == null
+                          ? _existingCoverPhotoUrl
+                          : null,
+                      pickedCoverBytes: _pickedCoverBytes,
+                      onEditCover: _pickCoverPhoto,
+                      coverSaving: _savingCover,
+                      existingAvatarUrl: _pickedBytes == null
+                          ? _existingAvatarUrl
+                          : null,
+                      pickedAvatarBytes: _pickedBytes,
+                      onEditAvatar: _pickAvatar,
+                      avatarSaving: _savingAvatar,
                     ),
                   ),
-                ),
-              )),
+                  SizedBox(height: 52),
+                  const EditProfileSectionHeader(
+                    icon: Icons.badge_outlined,
+                    title: 'IDENTIDADE',
+                  ),
+                  EditProfileTextField(
+                    controller: _nameCtrl,
+                    label: 'NOME',
+                    required: true,
+                    textCapitalization: TextCapitalization.words,
+                    validator: (v) {
+                      if (v == null || v.trim().isEmpty) {
+                        return 'Informe seu nome';
+                      }
+                      return null;
+                    },
+                    onChanged: (_) => setState(() {}),
+                  ),
+                  SizedBox(height: 12),
+                  EditProfileTextField(
+                    controller: _nicknameCtrl,
+                    label: 'APELIDO',
+                    helperText: 'Como prefere ser chamado',
+                    textCapitalization: TextCapitalization.words,
+                  ),
+                  SizedBox(height: 12),
+                  KeyedSubtree(
+                    key: _sportSectionKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        EditProfileDropdownField<String>(
+                          value: _sport,
+                          label: 'ESPORTE',
+                          required: true,
+                          items: AthleteProfileOptions.sports
+                              .map(
+                                (e) => DropdownMenuItem(
+                                  value: e,
+                                  child: Text(e),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (v) {
+                            if (v == null) return;
+                            setState(() => _sport = v);
+                          },
+                        ),
+                        SizedBox(height: 12),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => context.pushNamed(
+                            AppRouteNames.athleteSportsLevels,
+                          ),
+                          child: InputDecorator(
+                            decoration: editProfileInputDecoration(
+                              context: context,
+                              label: 'NÍVEL',
+                              suffixIcon: Icon(
+                                Icons.lock_outline_rounded,
+                                size: 18,
+                                color: context.themeColors.onSurfaceMuted,
+                              ),
+                            ),
+                            child: Text(
+                              _level,
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                color: context.themeColors.onSurface,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: 28),
+                  const EditProfileSectionHeader(
+                    icon: Icons.forum_outlined,
+                    title: 'CONTATO',
+                  ),
+                  KeyedSubtree(
+                    key: _phoneSectionKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            'WHATSAPP *',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: context.themeColors.onSurfaceMuted,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.6,
+                            ),
+                          ),
+                        ),
+                        PhoneVerificationField(
+                          controller: _phoneCtrl,
+                          verified: _phoneVerified,
+                          onChanged: (v) => _phoneNumber = v,
+                          onVerified: (phoneNumber) => setState(() {
+                            _phoneNumber = phoneNumber;
+                            _phoneVerified = true;
+                            _phoneCtrl.text =
+                                formatPhoneBrDisplay(phoneNumber) ?? '';
+                          }),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: 12),
+                  KeyedSubtree(
+                    key: _citySectionKey,
+                    child: BrStateCityFields(
+                      selectedState: _selectedState,
+                      selectedCity: _selectedCity,
+                      useEditProfileStyle: true,
+                      onStateChanged: (v) => setState(() => _selectedState = v),
+                      onCityChanged: (v) => setState(() => _selectedCity = v),
+                    ),
+                  ),
+                  SizedBox(height: 28),
+                  const EditProfileSectionHeader(
+                    icon: Icons.person_outline_rounded,
+                    title: 'SOBRE VOCÊ',
+                  ),
+                  EditProfileTextField(
+                    controller: _bioCtrl,
+                    label: 'BIO',
+                    maxLines: 4,
+                    maxLength: 160,
+                    showCounter: true,
+                    helperText: 'Aparece no seu perfil público.',
+                  ),
+                  SizedBox(height: 28),
+                  const EditProfileSectionHeader(
+                    icon: Icons.photo_library_outlined,
+                    title: 'FOTOS DE DESTAQUE',
+                  ),
+                  EditProfileHighlightsGrid(
+                    existingUrls: _highlightUrls,
+                    pendingBytes: [
+                      for (final p in _pendingHighlights) p.bytes,
+                    ],
+                    maxPhotos: maxHighlightPhotos,
+                    onAdd: _addHighlightPhoto,
+                    onRemoveExisting: _removeExistingHighlight,
+                    onRemovePending: _removePendingHighlight,
+                  ),
+                  SizedBox(height: 28),
+                  const EditProfileSectionHeader(
+                    icon: Icons.settings_outlined,
+                    title: 'E-MAIL E CONTA',
+                  ),
+                  EditProfileAccountPrefsGroup(
+                    email: _emailCtrl.text.trim().isEmpty
+                        ? user.email
+                        : _emailCtrl.text.trim(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      )),
     );
   }
 

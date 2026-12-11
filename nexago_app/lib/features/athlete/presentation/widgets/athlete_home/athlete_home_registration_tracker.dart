@@ -95,8 +95,8 @@ class _TrackerBlock extends StatelessWidget {
                     const SizedBox(height: AppSpacing.xs),
                     Text(
                       item.pendingLabel,
-                      style: AppTypography.titleS
-                          .copyWith(color: colors.onSurface),
+                      style:
+                          AppTypography.titleS.copyWith(color: colors.onSurface),
                     ),
                   ],
                 ),
@@ -124,8 +124,7 @@ class _TrackerBlock extends StatelessWidget {
             const SizedBox(height: AppSpacing.xs),
             Text(
               'Lista de espera',
-              style: AppTypography.labelS
-                  .copyWith(color: context.themeColors.pending),
+              style: AppTypography.labelS.copyWith(color: context.themeColors.pending),
             ),
           ],
           const SizedBox(height: AppSpacing.md),
@@ -192,8 +191,7 @@ class _TrackerStepRow extends StatelessWidget {
         : isCurrent
             ? AppColors.brand
             : colors.surfaceRaised;
-    final bulletFg =
-        isDone || isCurrent ? AppColors.black : colors.onSurfaceMuted;
+    final bulletFg = isDone || isCurrent ? AppColors.black : colors.onSurfaceMuted;
 
     return IntrinsicHeight(
       child: Row(

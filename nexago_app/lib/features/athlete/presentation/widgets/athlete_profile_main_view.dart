@@ -183,9 +183,9 @@ class AthleteProfileMainView extends StatelessWidget {
                         onTap: readOnly
                             ? null
                             : () => context.pushNamed(
-                                  AppRouteNames.athleteHowItWorks,
-                                  queryParameters: const {'aba': 'elo'},
-                                ),
+                                AppRouteNames.athleteHowItWorks,
+                                queryParameters: const {'aba': 'elo'},
+                              ),
                       ),
                       if (!readOnly) ...[
                         SizedBox(height: AppSpacing.md),
@@ -253,7 +253,8 @@ class AthleteProfileMainView extends StatelessWidget {
     List<UserBadgeProgress> badges,
   ) {
     if (state != null && state.items.isNotEmpty) {
-      final sorted = [...state.items]..sort((a, b) {
+      final sorted = [...state.items]
+        ..sort((a, b) {
           if (a.isUnlocked != b.isUnlocked) {
             return a.isUnlocked ? -1 : 1;
           }
@@ -350,8 +351,9 @@ class _ProfileHeaderSection extends StatelessWidget {
                   ],
                   // No escuro o marrom vai até 70% do topo: com a capa mais
                   // curta, os 55% de antes apagavam o marrom cedo demais.
-                  stops:
-                      isDark ? const [0.0, 0.7, 1.0] : const [0.0, 0.55, 1.0],
+                  stops: isDark
+                      ? const [0.0, 0.7, 1.0]
+                      : const [0.0, 0.55, 1.0],
                 ),
               ),
             ),
@@ -494,7 +496,8 @@ class _ProfileHeaderWavesPainter extends CustomPainter {
       final yBase = size.height * (0.12 + i * 0.1);
       path.moveTo(0, yBase);
       for (var x = 0.0; x <= size.width; x += 6) {
-        final y = yBase +
+        final y =
+            yBase +
             math.sin((x / size.width) * math.pi * 2.4 + i * 0.9) * (6 + i);
         path.lineTo(x, y);
       }
@@ -553,12 +556,12 @@ class _ProfileIdentityRow extends StatelessWidget {
                       builder: (context, ref, _) {
                         final enabled =
                             ref.watch(sandRankEnabledProvider).valueOrNull ??
-                                false;
+                            false;
                         final frameId = enabled
                             ? ref
-                                .watch(sandRankCosmeticsProvider)
-                                .valueOrNull
-                                ?.frameId
+                                  .watch(sandRankCosmeticsProvider)
+                                  .valueOrNull
+                                  ?.frameId
                             : null;
                         return SandRankAvatarFrame(
                           frameId: frameId,
@@ -579,7 +582,7 @@ class _ProfileIdentityRow extends StatelessWidget {
                       builder: (context, ref, _) {
                         final enabled =
                             ref.watch(sandRankEnabledProvider).valueOrNull ??
-                                false;
+                            false;
                         if (!enabled) return const SizedBox.shrink();
 
                         final progress = ref.watch(sandRankProgressProvider);
@@ -681,8 +684,9 @@ class _SportTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color:
-            isDark ? const Color(0xFF2E1A0C) : context.themeColors.surfaceCard,
+        color: isDark
+            ? const Color(0xFF2E1A0C)
+            : context.themeColors.surfaceCard,
         borderRadius: BorderRadius.circular(20),
         border: isDark
             ? null
@@ -696,9 +700,9 @@ class _SportTag extends StatelessWidget {
           Text(
             label,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: accent,
-                ),
+              fontWeight: FontWeight.w800,
+              color: accent,
+            ),
           ),
         ],
       ),
@@ -725,11 +729,11 @@ class _MutedTag extends StatelessWidget {
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: context.themeColors.onSurfaceMuted,
-              letterSpacing: 0.6,
-              fontFamily: 'monospace',
-            ),
+          fontWeight: FontWeight.w700,
+          color: context.themeColors.onSurfaceMuted,
+          letterSpacing: 0.6,
+          fontFamily: 'monospace',
+        ),
       ),
     );
   }
@@ -956,8 +960,8 @@ class _EloXpSection extends ConsumerWidget {
                   !eloEnabled
                       ? '${NumberFormat.decimalPattern('pt_BR').format(xp)} XP'
                       : next == null
-                          ? 'Topo da trilha'
-                          : '${progress.xpToNext} XP pra ${sandRankLabel(next)}',
+                      ? 'Topo da trilha'
+                      : '${progress.xpToNext} XP pra ${sandRankLabel(next)}',
                   style: muted,
                 ),
                 if (onTap != null) ...[
@@ -1006,7 +1010,7 @@ class _AthleteProfilePlaysWithSection extends ConsumerWidget {
     final partnersAsync = ref.watch(currentAthletePlayPartnersProvider);
     final matchCounts =
         ref.watch(athleteProfilePartnerMatchCountsProvider).valueOrNull ??
-            const <String, int>{};
+        const <String, int>{};
 
     return partnersAsync.when(
       loading: () => const AthleteProfilePlaysWithSkeleton(),
@@ -1442,10 +1446,10 @@ class _StatusPill extends StatelessWidget {
           Text(
             label,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: dot ? tone : context.themeColors.onSurface,
-                  fontSize: 10,
-                ),
+              fontWeight: FontWeight.w800,
+              color: dot ? tone : context.themeColors.onSurface,
+              fontSize: 10,
+            ),
           ),
         ],
       ),

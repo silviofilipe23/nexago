@@ -121,8 +121,9 @@ class PlayByPlayScoreboard extends StatelessWidget {
                       isLive ? 'SETS · AO VIVO' : 'SETS · ENCERRADA',
                       style: theme.textTheme.labelSmall?.copyWith(
                         fontWeight: FontWeight.w800,
-                        color:
-                            isLive ? AppColors.live : AppColors.onSurfaceMuted,
+                        color: isLive
+                            ? AppColors.live
+                            : AppColors.onSurfaceMuted,
                         letterSpacing: 0.4,
                         fontSize: 10,
                       ),
@@ -198,8 +199,9 @@ class _TeamColumn extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Column(
-      crossAxisAlignment:
-          alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      crossAxisAlignment: alignEnd
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
       children: [
         MatchDetailTeamAvatarStack(players: side.players),
         const SizedBox(height: 8),
@@ -292,10 +294,12 @@ class _SetTabChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final borderColor =
-        isSelected ? AppColors.brand : context.themeColors.surfaceRaised;
-    final labelColor =
-        isSelected ? AppColors.brand : context.themeColors.onSurfaceMuted;
+    final borderColor = isSelected
+        ? AppColors.brand
+        : context.themeColors.surfaceRaised;
+    final labelColor = isSelected
+        ? AppColors.brand
+        : context.themeColors.onSurfaceMuted;
 
     return Material(
       color: context.themeColors.surfaceCard,
@@ -546,8 +550,9 @@ class _StreakCard extends StatelessWidget {
         border: Border.all(color: AppColors.surfaceRaised),
       ),
       child: Column(
-        crossAxisAlignment:
-            alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        crossAxisAlignment: alignEnd
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisSize: MainAxisSize.min,
@@ -625,8 +630,9 @@ class _PointScoreRow extends StatelessWidget {
 
     return Row(
       mainAxisSize: MainAxisSize.min,
-      mainAxisAlignment:
-          alignEnd ? MainAxisAlignment.end : MainAxisAlignment.start,
+      mainAxisAlignment: alignEnd
+          ? MainAxisAlignment.end
+          : MainAxisAlignment.start,
       children: [
         Text(
           point.scoreLabel,

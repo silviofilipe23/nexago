@@ -69,16 +69,13 @@ class _FilterChip extends StatelessWidget {
                 label,
                 style: theme.textTheme.labelLarge?.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: selected
-                      ? AppColors.black
-                      : context.themeColors.onSurface,
+                  color: selected ? AppColors.black : context.themeColors.onSurface,
                 ),
               ),
               if (badgeCount != null && badgeCount! > 0) ...[
                 SizedBox(width: 6),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
                     color: selected
                         ? AppColors.black.withValues(alpha: 0.2)

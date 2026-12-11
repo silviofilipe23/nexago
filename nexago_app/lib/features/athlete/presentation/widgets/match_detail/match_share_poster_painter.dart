@@ -218,14 +218,13 @@ TextStyle _style(
   double size,
   Color? color,
   Paint? foreground,
-) =>
-    posterStyle(
-      family,
-      weight,
-      size,
-      color: foreground == null ? (color ?? _ink) : null,
-      foreground: foreground,
-    );
+) => posterStyle(
+  family,
+  weight,
+  size,
+  color: foreground == null ? (color ?? _ink) : null,
+  foreground: foreground,
+);
 
 /// Emoji sem família definida: quem desenha é a fonte de emoji do sistema.
 TextStyle _emoji(double size) => TextStyle(fontSize: size, height: 1);
@@ -243,8 +242,7 @@ void _fillText(
   double x,
   double baselineY, {
   _Align align = PosterAlign.left,
-}) =>
-    posterFillText(canvas, text, style, x, baselineY, align: align);
+}) => posterFillText(canvas, text, style, x, baselineY, align: align);
 
 void _fillTextMiddle(
   Canvas canvas,
@@ -252,8 +250,7 @@ void _fillTextMiddle(
   TextStyle style,
   double cx,
   double cy,
-) =>
-    posterFillTextMiddle(canvas, text, style, cx, cy);
+) => posterFillTextMiddle(canvas, text, style, cx, cy);
 
 void _tracked(
   Canvas canvas,
@@ -263,8 +260,7 @@ void _tracked(
   double baselineY,
   double spacing, {
   _Align align = PosterAlign.center,
-}) =>
-    posterTracked(canvas, text, style, x, baselineY, spacing, align: align);
+}) => posterTracked(canvas, text, style, x, baselineY, spacing, align: align);
 
 TextStyle _fitFont(
   String text,
@@ -272,8 +268,7 @@ TextStyle _fitFont(
   double start,
   double min,
   TextStyle Function(double size) font,
-) =>
-    posterFitFont(text, maxWidth, start, min, font);
+) => posterFitFont(text, maxWidth, start, min, font);
 
 String _truncate(String text, TextStyle style, double maxWidth) =>
     posterTruncate(text, style, maxWidth);

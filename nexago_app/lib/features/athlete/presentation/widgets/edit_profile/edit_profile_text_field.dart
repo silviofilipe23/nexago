@@ -84,11 +84,12 @@ class _EditProfileTextFieldState extends State<EditProfileTextField> {
           enabled: widget.enabled,
           maxLines: widget.maxLines,
           maxLength: widget.showCounter ? widget.maxLength : widget.maxLength,
-          maxLengthEnforcement:
-              widget.maxLength != null ? MaxLengthEnforcement.enforced : null,
+          maxLengthEnforcement: widget.maxLength != null
+              ? MaxLengthEnforcement.enforced
+              : null,
           buildCounter: widget.showCounter
               ? (_, {required currentLength, required isFocused, maxLength}) =>
-                  null
+                    null
               : null,
           keyboardType: widget.keyboardType,
           textCapitalization: widget.textCapitalization,

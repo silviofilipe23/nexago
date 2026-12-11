@@ -40,8 +40,7 @@ class OnboardingProgressHeader extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: filled
                           ? AppColors.brand
-                          : context.themeColors.onSurfaceMuted
-                              .withValues(alpha: 0.25),
+                          : context.themeColors.onSurfaceMuted.withValues(alpha: 0.25),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),

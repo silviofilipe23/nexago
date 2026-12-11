@@ -171,7 +171,8 @@ class _DotRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dotColors = <Color>[];
-    final rentalColor = selected ? AppColors.black : athleteAgendaRentalAccent;
+    final rentalColor =
+        selected ? AppColors.black : athleteAgendaRentalAccent;
     final trainingColor =
         selected ? AppColors.black : athleteAgendaClassSessionAccent;
     final tournamentColor =

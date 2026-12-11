@@ -24,8 +24,9 @@ class TournamentAccessBanner extends StatelessWidget {
     if (message == null) return const SizedBox.shrink();
 
     final theme = Theme.of(context);
-    final ctaLabel =
-        !onboardingCompleted ? 'Continuar cadastro' : 'Completar perfil';
+    final ctaLabel = !onboardingCompleted
+        ? 'Continuar cadastro'
+        : 'Completar perfil';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),

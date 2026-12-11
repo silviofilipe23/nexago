@@ -50,17 +50,14 @@ class OnboardingGoalTile extends StatelessWidget {
                   border: Border.all(
                     color: selected
                         ? AppColors.brand
-                        : context.themeColors.onSurfaceMuted
-                            .withValues(alpha: 0.25),
+                        : context.themeColors.onSurfaceMuted.withValues(alpha: 0.25),
                   ),
                 ),
                 alignment: Alignment.center,
                 child: Icon(
                   option.icon,
                   size: 22,
-                  color: selected
-                      ? AppColors.black
-                      : context.themeColors.onSurface,
+                  color: selected ? AppColors.black : context.themeColors.onSurface,
                 ),
               ),
               SizedBox(width: 12),
@@ -91,9 +88,7 @@ class OnboardingGoalTile extends StatelessWidget {
                 selected
                     ? Icons.check_box_rounded
                     : Icons.check_box_outline_blank_rounded,
-                color: selected
-                    ? AppColors.brand
-                    : context.themeColors.onSurfaceMuted,
+                color: selected ? AppColors.brand : context.themeColors.onSurfaceMuted,
                 size: 22,
               ),
             ],

@@ -190,49 +190,47 @@ class _MatchDetailTabbedBody extends ConsumerStatefulWidget {
 
 enum _MatchDetailTab { placar, estatisticas, historico }
 
-class _MatchDetailTabbedBodyState
-    extends ConsumerState<_MatchDetailTabbedBody> {
+class _MatchDetailTabbedBodyState extends ConsumerState<_MatchDetailTabbedBody> {
   _MatchDetailTab _tab = _MatchDetailTab.placar;
 
   AthleteMatchDetail get detail => widget.detail;
 
   @override
   Widget build(BuildContext context) {
-    final match =
-        ref.watch(matchDetailTournamentMatchProvider(detail.id)).valueOrNull;
+    final match = ref
+        .watch(matchDetailTournamentMatchProvider(detail.id))
+        .valueOrNull;
 
-    return NexaReadableInset(
-        builder: (_, inset) => ListView(
-              padding: EdgeInsets.fromLTRB(
-                10,
-                8,
-                20,
-                10 + MediaQuery.paddingOf(context).bottom,
-              ).add(EdgeInsets.symmetric(horizontal: inset)),
-              children: [
-                MatchDetailHeroCard(detail: detail),
-                const SizedBox(height: 12),
-                _MatchDetailTabs(
-                  selected: _tab,
-                  onSelected: (tab) => setState(() => _tab = tab),
-                ),
-                const SizedBox(height: 12),
-                ..._tabContent(match),
-                if (!widget.hideTournamentAction) ...[
-                  const SizedBox(height: 20),
-                  MatchDetailFooter(
-                    kind: _footerKind,
-                    hideTournamentAction: false,
-                    onTournament: _onTournament,
-                    onRematch: () => showAppSnackBar(context, 'Em breve.'),
-                    onOpponentProfile: () =>
-                        showAppSnackBar(context, 'Em breve.'),
-                  ),
-                ],
-                const SizedBox(height: 28),
-                const _BrandFooter(),
-              ],
-            ));
+    return NexaReadableInset(builder: (_, inset) => ListView(
+      padding: EdgeInsets.fromLTRB(
+        10,
+        8,
+        20,
+        10 + MediaQuery.paddingOf(context).bottom,
+      ).add(EdgeInsets.symmetric(horizontal: inset)),
+      children: [
+        MatchDetailHeroCard(detail: detail),
+        const SizedBox(height: 12),
+        _MatchDetailTabs(
+          selected: _tab,
+          onSelected: (tab) => setState(() => _tab = tab),
+        ),
+        const SizedBox(height: 12),
+        ..._tabContent(match),
+        if (!widget.hideTournamentAction) ...[
+          const SizedBox(height: 20),
+          MatchDetailFooter(
+            kind: _footerKind,
+            hideTournamentAction: false,
+            onTournament: _onTournament,
+            onRematch: () => showAppSnackBar(context, 'Em breve.'),
+            onOpponentProfile: () => showAppSnackBar(context, 'Em breve.'),
+          ),
+        ],
+        const SizedBox(height: 28),
+        const _BrandFooter(),
+      ],
+    ));
   }
 
   MatchDetailFooterKind get _footerKind {
@@ -258,44 +256,46 @@ class _MatchDetailTabbedBodyState
   List<Widget> _placarSections(TournamentMatch? match) {
     return switch (detail.phase) {
       MatchDetailPhase.live => [
-          MatchDetailLiveStatusCard(
-            detail: detail,
-            matchStartedAt: match?.matchStartedAt,
-            liveElapsedSec: match?.liveElapsedSec ?? 0,
-          ),
-          const SizedBox(height: 12),
-          MatchDetailLiveActionsRow(detail: detail),
-        ],
+        MatchDetailLiveStatusCard(
+          detail: detail,
+          matchStartedAt: match?.matchStartedAt,
+          liveElapsedSec: match?.liveElapsedSec ?? 0,
+        ),
+        const SizedBox(height: 12),
+        MatchDetailLiveActionsRow(detail: detail),
+      ],
       MatchDetailPhase.scheduled => [
-          MatchDetailCountdownCard(detail: detail),
-          const SizedBox(height: 12),
-          MatchDetailLiveActionsRow(detail: detail),
-        ],
+        MatchDetailCountdownCard(detail: detail),
+        const SizedBox(height: 12),
+        MatchDetailLiveActionsRow(detail: detail),
+      ],
       MatchDetailPhase.completed => [
-          if (detail.isParticipantView && detail.xpInfo != null) ...[
-            MatchDetailXpCard(xp: detail.xpInfo!),
-            const SizedBox(height: 12),
-          ],
-          // Encerrada: só compartilhar (seguir não faz sentido).
-          MatchDetailLiveActionsRow(detail: detail, showFollow: false),
+        if (detail.isParticipantView && detail.xpInfo != null) ...[
+          MatchDetailXpCard(xp: detail.xpInfo!),
+          const SizedBox(height: 12),
         ],
+        // Encerrada: só compartilhar (seguir não faz sentido).
+        MatchDetailLiveActionsRow(detail: detail, showFollow: false),
+      ],
       MatchDetailPhase.canceled => [
-          Text(
-            'Esta partida foi cancelada.',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: AppColors.onSurfaceMuted,
-                ),
+        Text(
+          'Esta partida foi cancelada.',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+            color: AppColors.onSurfaceMuted,
           ),
-        ],
+        ),
+      ],
     };
   }
 
   List<Widget> _statsSections() {
-    final ourHeader =
-        detail.isParticipantView ? 'Sua dupla' : detail.ourTeam.label;
-    final oppHeader =
-        detail.isParticipantView ? 'Adversário' : detail.opponentTeam.label;
+    final ourHeader = detail.isParticipantView
+        ? 'Sua dupla'
+        : detail.ourTeam.label;
+    final oppHeader = detail.isParticipantView
+        ? 'Adversário'
+        : detail.opponentTeam.label;
     final sections = <Widget>[];
 
     if (detail.phase == MatchDetailPhase.scheduled) {
@@ -311,8 +311,8 @@ class _MatchDetailTabbedBodyState
               Text(
                 'Estatísticas pré-jogo em breve.',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.onSurfaceMuted,
-                    ),
+                  color: AppColors.onSurfaceMuted,
+                ),
               ),
             ]
           : sections;
@@ -323,8 +323,9 @@ class _MatchDetailTabbedBodyState
         MatchDetailMomentumSection(
           momentum: detail.momentumInfo!,
           isLive: detail.phase == MatchDetailPhase.live,
-          onViewPlayByPlay:
-              detail.playByPlay.isNotEmpty ? _openPlayByPlay : null,
+          onViewPlayByPlay: detail.playByPlay.isNotEmpty
+              ? _openPlayByPlay
+              : null,
         ),
         const SizedBox(height: 20),
       ]);
@@ -338,8 +339,9 @@ class _MatchDetailTabbedBodyState
           ourTeamHeader: ourHeader,
           opponentTeamHeader: oppHeader,
           playByPlayGroups: detail.playByPlayGroups,
-          onViewFullAnalysis:
-              detail.playByPlayGroups.isEmpty ? _openPlayByPlay : null,
+          onViewFullAnalysis: detail.playByPlayGroups.isEmpty
+              ? _openPlayByPlay
+              : null,
         ),
         const SizedBox(height: 20),
       ]);
@@ -363,8 +365,8 @@ class _MatchDetailTabbedBodyState
               ? 'Sem estatísticas para partida cancelada.'
               : 'Estatísticas em breve quando houver pontos registrados.',
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.onSurfaceMuted,
-              ),
+            color: AppColors.onSurfaceMuted,
+          ),
         ),
       ];
     }
@@ -419,8 +421,8 @@ class _MatchDetailTabbedBodyState
         Text(
           'Histórico do confronto em breve.',
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: AppColors.onSurfaceMuted,
-              ),
+            color: AppColors.onSurfaceMuted,
+          ),
         ),
       ];
     }
@@ -503,11 +505,11 @@ class _TabChip extends StatelessWidget {
               label,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: selected
-                        ? AppColors.onSurface
-                        : AppColors.onSurfaceMuted,
-                  ),
+                fontWeight: FontWeight.w800,
+                color: selected
+                    ? AppColors.onSurface
+                    : AppColors.onSurfaceMuted,
+              ),
             ),
           ),
           AnimatedContainer(
@@ -659,21 +661,22 @@ class _BrandFooter extends StatelessWidget {
           errorBuilder: (_, __, ___) => Text(
             'nexaGO',
             style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.brand,
-                ),
+              fontWeight: FontWeight.w900,
+              color: AppColors.brand,
+            ),
           ),
         ),
         const Spacer(),
         Text(
           'VAMOS NEXA',
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: AppColors.onSurfaceMuted,
-                letterSpacing: 1.6,
-              ),
+            fontWeight: FontWeight.w800,
+            color: AppColors.onSurfaceMuted,
+            letterSpacing: 1.6,
+          ),
         ),
       ],
     );
   }
 }
+

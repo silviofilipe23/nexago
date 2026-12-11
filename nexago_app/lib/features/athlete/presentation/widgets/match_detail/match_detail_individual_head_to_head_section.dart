@@ -48,8 +48,8 @@ class MatchDetailIndividualHeadToHeadSection extends StatelessWidget {
     final semantics = names.isEmpty
         ? 'Confrontos diretos'
         : names.length == 1
-            ? 'Confrontos diretos com ${names.first}'
-            : 'Confrontos diretos com ${names.join(' e ')}';
+        ? 'Confrontos diretos com ${names.first}'
+        : 'Confrontos diretos com ${names.join(' e ')}';
 
     return Semantics(
       label: semantics,
@@ -184,8 +184,9 @@ class _StatInline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-      mainAxisAlignment:
-          alignEnd ? MainAxisAlignment.end : MainAxisAlignment.start,
+      mainAxisAlignment: alignEnd
+          ? MainAxisAlignment.end
+          : MainAxisAlignment.start,
       children: [
         Text(
           value,

@@ -78,7 +78,8 @@ class _CommunityRow extends StatelessWidget {
             ? ' · ${item.categoriesCount} '
                 'categoria${item.categoriesCount == 1 ? '' : 's'}'
             : '';
-        final place = item.city.isNotEmpty ? item.city : item.locationName;
+        final place =
+            item.city.isNotEmpty ? item.city : item.locationName;
         return 'abriu inscrições$cats${place.isNotEmpty ? ' — $place' : ''}.';
       case CommunityFeedType.tournamentChampions:
         final count = item.champions.length;
@@ -134,7 +135,8 @@ class _CommunityRow extends StatelessWidget {
                   end: Alignment.bottomRight,
                   colors: [
                     HSLColor.fromAHSL(1, hue, 0.6, 0.45).toColor(),
-                    HSLColor.fromAHSL(1, (hue + 30) % 360, 0.6, 0.28).toColor(),
+                    HSLColor.fromAHSL(1, (hue + 30) % 360, 0.6, 0.28)
+                        .toColor(),
                   ],
                 ),
               ),
@@ -173,8 +175,8 @@ class _CommunityRow extends StatelessWidget {
             const SizedBox(width: AppSpacing.sm),
             Text(
               _relativeTime(item.createdAt, DateTime.now()),
-              style:
-                  AppTypography.monoMeta.copyWith(color: colors.onSurfaceMuted),
+              style: AppTypography.monoMeta
+                  .copyWith(color: colors.onSurfaceMuted),
             ),
           ],
         ),

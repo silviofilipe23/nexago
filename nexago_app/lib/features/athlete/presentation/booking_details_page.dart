@@ -23,8 +23,7 @@ import '../../arenas/domain/booking_providers.dart';
 import '../../arenas/presentation/widgets/booking_cancellation_confirm_dialog.dart';
 import '../../arenas/domain/booking_reschedule.dart';
 import '../../arenas/presentation/booking_reschedule_page.dart';
-import '../../weather/domain/weather_booking_rules.dart'
-    show weatherBookingWindow;
+import '../../weather/domain/weather_booking_rules.dart' show weatherBookingWindow;
 import '../../weather/domain/weather_models.dart' show WeatherRelease;
 import '../../weather/presentation/widgets/booking_weather_section.dart';
 import '../domain/arena_review_eligibility.dart';
@@ -232,8 +231,7 @@ class _BookingDetailsPageState extends ConsumerState<BookingDetailsPage> {
             uid: viewerUid,
             now: _now,
           );
-    final canReschedule =
-        bookingData != null && !isGuest && rescheduleBlock == null;
+    final canReschedule = bookingData != null && !isGuest && rescheduleBlock == null;
     final actionsEnabled = bookingDetailsActionsEnabled(detailsStatus);
 
     return Scaffold(
@@ -257,114 +255,108 @@ class _BookingDetailsPageState extends ConsumerState<BookingDetailsPage> {
       //   inviteEnabled: actionsEnabled,
       //   actionsEnabled: actionsEnabled,
       // ),
-      body: NexaReadableInset(
-          builder: (_, inset) => ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24)
-                    .add(EdgeInsets.symmetric(horizontal: inset)),
-                children: [
-                  BookingDetailsHeroCard(model: hero),
-                  BookingWeatherSection(
-                    bookingId: widget.bookingId,
-                    booking: bookingData,
-                    arenaName: widget.arenaName,
-                    now: _now,
-                    fallbackArenaId: widget.arenaId,
-                  ),
-                  if (!isGuest &&
-                      (widget.arenaId ?? '').trim().isNotEmpty &&
-                      _canReview(rawStatus)) ...[
-                    const SizedBox(height: 14),
-                    ArenaReviewEntryCard(bookingId: widget.bookingId),
-                  ],
-                  if (courtQr.stage != BookingCourtQrStage.hidden) ...[
-                    const SizedBox(height: 14),
-                    BookingDetailsCourtQrCard(
-                      bookingId: widget.bookingId,
-                      state: courtQr,
-                      startAt: _startAt,
-                    ),
-                  ],
-                  const SizedBox(height: 14),
-                  BookingDetailsTeamSection(
-                    bookingId: widget.bookingId,
-                    arenaName: widget.arenaName,
-                    startAt: _startAt,
-                    inviteEnabled: actionsEnabled,
-                    onLeft: () => Navigator.of(context).maybePop(),
-                  ),
-                  const SizedBox(height: 14),
-                  BookingDetailsLocationSection(
-                    arena: arena,
-                    address: address,
-                    onOpenMaps:
-                        actionsEnabled ? () => _openMaps(address) : null,
-                  ),
-                  if (!isGuest) ...[
-                    const SizedBox(height: 14),
-                    BookingDetailsPaymentSection(
-                      startAt: _startAt,
-                      endAt: _endAt,
-                      amountLabel: paymentLabel,
-                      paymentMethodLabel: paymentMethod,
-                      showSplitCard: showSplit,
-                      splitPerPersonLabel: splitLabel,
-                    ),
-                    const SizedBox(height: 14),
-                    BookingDetailsAttendanceContent(
-                      attendance: attendance,
-                      bookingStatus: detailsStatus,
-                      startAt: _startAt,
-                      confirmedParticipantsFallback:
-                          widget.confirmedParticipants,
-                      confirmingAttendance: _confirmingAttendance,
-                      checkingIn: _checkingIn,
-                      attendancePulse: _attendancePulse,
-                      locationVerified: _locationVerified,
-                      onConfirmAttendance: _confirmAttendance,
-                      onLocationVerifiedChanged: (v) =>
-                          setState(() => _locationVerified = v),
-                      onCheckIn: _checkInNow,
-                      showCheckIn: !isCapacityBooking(bookingData),
-                    ),
-                    if (isRecurring || !weatherChoicePending)
-                      const SizedBox(height: 14),
-                    if (isRecurring)
-                      _RecurringBookingNoteCard(arenaName: widget.arenaName)
-                    else if (!weatherChoicePending)
-                      // Liberada por chuva: a regra de cancelamento não vale agora.
-                      BookingDetailsCancellationCard(
+      body: NexaReadableInset(builder: (_, inset) => ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24).add(EdgeInsets.symmetric(horizontal: inset)),
+        children: [
+          BookingDetailsHeroCard(model: hero),
+          BookingWeatherSection(
+            bookingId: widget.bookingId,
+            booking: bookingData,
+            arenaName: widget.arenaName,
+            now: _now,
+            fallbackArenaId: widget.arenaId,
+          ),
+          if (!isGuest &&
+              (widget.arenaId ?? '').trim().isNotEmpty &&
+              _canReview(rawStatus)) ...[
+            const SizedBox(height: 14),
+            ArenaReviewEntryCard(bookingId: widget.bookingId),
+          ],
+          if (courtQr.stage != BookingCourtQrStage.hidden) ...[
+            const SizedBox(height: 14),
+            BookingDetailsCourtQrCard(
+              bookingId: widget.bookingId,
+              state: courtQr,
+              startAt: _startAt,
+            ),
+          ],
+          const SizedBox(height: 14),
+          BookingDetailsTeamSection(
+            bookingId: widget.bookingId,
+            arenaName: widget.arenaName,
+            startAt: _startAt,
+            inviteEnabled: actionsEnabled,
+            onLeft: () => Navigator.of(context).maybePop(),
+          ),
+          const SizedBox(height: 14),
+          BookingDetailsLocationSection(
+            arena: arena,
+            address: address,
+            onOpenMaps: actionsEnabled ? () => _openMaps(address) : null,
+          ),
+          if (!isGuest) ...[
+            const SizedBox(height: 14),
+            BookingDetailsPaymentSection(
+              startAt: _startAt,
+              endAt: _endAt,
+              amountLabel: paymentLabel,
+              paymentMethodLabel: paymentMethod,
+              showSplitCard: showSplit,
+              splitPerPersonLabel: splitLabel,
+            ),
+            const SizedBox(height: 14),
+            BookingDetailsAttendanceContent(
+              attendance: attendance,
+              bookingStatus: detailsStatus,
+              startAt: _startAt,
+              confirmedParticipantsFallback: widget.confirmedParticipants,
+              confirmingAttendance: _confirmingAttendance,
+              checkingIn: _checkingIn,
+              attendancePulse: _attendancePulse,
+              locationVerified: _locationVerified,
+              onConfirmAttendance: _confirmAttendance,
+              onLocationVerifiedChanged: (v) =>
+                  setState(() => _locationVerified = v),
+              onCheckIn: _checkInNow,
+              showCheckIn: !isCapacityBooking(bookingData),
+            ),
+            if (isRecurring || !weatherChoicePending)
+              const SizedBox(height: 14),
+            if (isRecurring)
+              _RecurringBookingNoteCard(arenaName: widget.arenaName)
+            else if (!weatherChoicePending)
+              // Liberada por chuva: a regra de cancelamento não vale agora.
+              BookingDetailsCancellationCard(
+                arenaName: widget.arenaName,
+                policy: AthleteCancelPolicy.fromBooking(bookingData),
+              ),
+          ],
+          const SizedBox(height: 14),
+          BookingDetailsActionsSection(
+            onDirections: () => _openMaps(address),
+            onShare: _shareBooking,
+            onCancel: canCancel ? _cancelBooking : null,
+            onReschedule: canReschedule ? _reschedule : null,
+            rescheduleHint: rescheduleBlock != null &&
+                    bookingRescheduleHintWorthShowing(rescheduleBlock)
+                ? rescheduleBlock
+                : null,
+            onOrderAtCourt:
+                widget.arenaId == null || isGuest ? null : _openOrderAtCourt,
+            shareLoading: _sharing,
+            canCancel: canCancel,
+            actionsEnabled: actionsEnabled,
+            showCancel: !isGuest && !weatherChoicePending,
+            cancelHint:
+                cancellation == AthleteBookingCancellation.deadlinePassed
+                    ? ArenaBookingCancellationPolicy.blockedCancellationMessage(
                         arenaName: widget.arenaName,
-                        policy: AthleteCancelPolicy.fromBooking(bookingData),
-                      ),
-                  ],
-                  const SizedBox(height: 14),
-                  BookingDetailsActionsSection(
-                    onDirections: () => _openMaps(address),
-                    onShare: _shareBooking,
-                    onCancel: canCancel ? _cancelBooking : null,
-                    onReschedule: canReschedule ? _reschedule : null,
-                    rescheduleHint: rescheduleBlock != null &&
-                            bookingRescheduleHintWorthShowing(rescheduleBlock)
-                        ? rescheduleBlock
-                        : null,
-                    onOrderAtCourt: widget.arenaId == null || isGuest
-                        ? null
-                        : _openOrderAtCourt,
-                    shareLoading: _sharing,
-                    canCancel: canCancel,
-                    actionsEnabled: actionsEnabled,
-                    showCancel: !isGuest && !weatherChoicePending,
-                    cancelHint: cancellation ==
-                            AthleteBookingCancellation.deadlinePassed
-                        ? ArenaBookingCancellationPolicy
-                            .blockedCancellationMessage(
-                            arenaName: widget.arenaName,
-                          )
-                        : null,
-                  ),
-                  const SizedBox(height: 88),
-                ],
-              )),
+                      )
+                    : null,
+          ),
+          const SizedBox(height: 88),
+        ],
+      )),
     );
   }
 

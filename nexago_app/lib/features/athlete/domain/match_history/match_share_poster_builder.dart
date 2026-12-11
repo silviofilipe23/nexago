@@ -93,9 +93,9 @@ MatchSharePosterData buildMatchSharePosterData({
 /// Sets fechados, já normalizados (`sets[]` ou o formato legado `resultA/B`).
 /// O super tie-break (gravado 1×0) entra com os pontos dele.
 List<TournamentMatchSet> matchSharePosterClosedSets(TournamentMatch match) => [
-      for (final s in matchClosedDisplaySets(match))
-        TournamentMatchSet(a: s.a, b: s.b),
-    ];
+  for (final s in matchClosedDisplaySets(match))
+    TournamentMatchSet(a: s.a, b: s.b),
+];
 
 /// "1–0 · 2º set 14-11"; em games, com o ponto do game.
 String? _liveScoreLine(TournamentMatch match) =>

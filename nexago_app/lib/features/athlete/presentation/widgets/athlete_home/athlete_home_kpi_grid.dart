@@ -39,8 +39,9 @@ class _KpiCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
-    final toneColor =
-        kpi.tone == AthleteHomeKpiTone.green ? colors.win : AppColors.brand;
+    final toneColor = kpi.tone == AthleteHomeKpiTone.green
+        ? colors.win
+        : AppColors.brand;
 
     return NexaCard(
       padding: const EdgeInsets.symmetric(

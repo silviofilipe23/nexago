@@ -236,7 +236,9 @@ class _FollowActionCard extends ConsumerWidget {
         m == null ? false : ref.watch(isFollowingMatchProvider(m.id));
 
     return _ActionCard(
-      icon: following ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+      icon: following
+          ? Icons.bookmark_rounded
+          : Icons.bookmark_border_rounded,
       title: following ? 'Seguindo' : 'Seguir partida',
       subtitle: 'Receba notificações',
       accent: following ? AppColors.live : AppColors.brand,

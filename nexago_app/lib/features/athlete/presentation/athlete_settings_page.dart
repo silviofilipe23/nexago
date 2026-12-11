@@ -149,7 +149,8 @@ class _AthleteSettingsPageState extends ConsumerState<AthleteSettingsPage> {
     final theme = Theme.of(context);
     final user = ref.watch(authProvider).valueOrNull;
     final profileAsync = ref.watch(athleteProfileProvider);
-    final summary = ref.watch(gamificationSummaryProvider).valueOrNull ??
+    final summary =
+        ref.watch(gamificationSummaryProvider).valueOrNull ??
         GamificationSummary.initial();
     final achievements = ref.watch(achievementsScreenStateProvider);
     final bookings =
@@ -186,270 +187,261 @@ class _AthleteSettingsPageState extends ConsumerState<AthleteSettingsPage> {
       backgroundColor: context.themeColors.canvas,
       appBar: _settingsAppBar(theme, onBack: _popOrDiscover),
       body: SafeArea(
-        child: NexaReadableInset(
-            builder: (_, inset) => ListView(
-                  padding: const EdgeInsets.fromLTRB(
-                    AthleteSettingsTokens.horizontalPadding,
-                    8,
-                    AthleteSettingsTokens.horizontalPadding,
-                    32,
-                  ).add(EdgeInsets.symmetric(horizontal: inset)),
-                  children: [
-                    AthleteSettingsProfileCard(
-                      name: athleteDisplayName(profile),
-                      secondaryName: athleteSecondaryLine(profile),
-                      email: user.email,
-                      avatarUrl: profile.avatarUrl,
-                      isLoading:
-                          profileAsync.isLoading && profileAsync.value == null,
-                      onEdit: () =>
-                          context.pushNamed(AppRouteNames.athleteProfileEdit),
-                    ),
-                    SizedBox(height: AthleteSettingsTokens.sectionGap),
-                    AthleteSettingsGroup(
-                      sectionLabel: 'CONTA',
-                      children: [
-                        AthleteSettingsTile(
-                          icon: Icons.person_outline_rounded,
-                          title: 'Editar perfil',
-                          subtitle: viewData.profileSubtitle,
-                          onTap: () => context
-                              .pushNamed(AppRouteNames.athleteProfileEdit),
-                          showDivider: true,
-                        ),
-                        AthleteSettingsTile(
-                          icon: Icons.sports_volleyball_rounded,
-                          title: 'Esportes e níveis',
-                          subtitle: viewData.sportsLevelSubtitle,
-                          onTap: () => context
-                              .pushNamed(AppRouteNames.athleteSportsLevels),
-                          showDivider: true,
-                        ),
-                        AthleteSettingsTile(
-                          icon: Icons.emoji_events_outlined,
-                          title: 'Conquistas',
-                          subtitle: viewData.achievementsSubtitle,
-                          variant: AthleteSettingsIconVariant.yellow,
-                          trailingBadge: AthleteSettingsOrangeBadge(
-                            label: viewData.achievementsTrailing,
-                          ),
-                          onTap: () => context
-                              .pushNamed(AppRouteNames.athleteAchievements),
-                          showDivider: true,
-                        ),
-                        AthleteSettingsTile(
-                          icon: Icons.calendar_month_outlined,
-                          title: 'Minhas reservas',
-                          subtitle: viewData.bookingsSubtitle,
-                          variant: AthleteSettingsIconVariant.neutral,
-                          onTap: () => openDiscoverAgendaTab(context, ref: ref),
-                          showDivider: true,
-                        ),
-                        AthleteSettingsTile(
-                          icon: Icons.emoji_events_rounded,
-                          title: 'Histórico de partidas',
-                          subtitle: matchHistorySubtitle,
-                          onTap: () => context
-                              .pushNamed(AppRouteNames.athleteMatchHistory),
-                          showDivider: true,
-                        ),
-                        AthleteSettingsTile(
-                          key: const Key('athlete-settings-evaluations'),
-                          icon: Icons.insights_rounded,
-                          title: 'Avaliações dos professores',
-                          subtitle: 'Notas e comentários da sua evolução',
-                          variant: AthleteSettingsIconVariant.neutral,
-                          onTap: () => context
-                              .pushNamed(AppRouteNames.athleteEvaluations),
-                          showDivider: true,
-                        ),
-                        AthleteSettingsTile(
-                          key: const Key('athlete-settings-private-lessons'),
-                          icon: Icons.event_available_outlined,
-                          title: 'Aulas particulares',
-                          subtitle: 'Agende com seus professores',
-                          variant: AthleteSettingsIconVariant.neutral,
-                          onTap: () => context
-                              .pushNamed(AppRouteNames.athletePrivateLessons),
-                          showDivider: true,
-                        ),
-                        AthleteSettingsTile(
-                          key: const Key('athlete-settings-lesson-plans'),
-                          icon: Icons.edit_note_rounded,
-                          title: 'Planos das aulas',
-                          subtitle: 'O roteiro que o professor publicou',
-                          variant: AthleteSettingsIconVariant.neutral,
-                          onTap: () => context
-                              .pushNamed(AppRouteNames.athleteLessonPlans),
-                          showDivider: false,
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: AthleteSettingsTokens.sectionGap),
-                    // Vínculos professor ↔ arena (Minhas arenas) — só com vínculo;
-                    // traz o próprio espaçamento.
-                    const ProfessorLinksSettingsGroup(),
-                    const CenterCoachSettingsGroup(),
-                    if (canSwitchRole) ...[
-                      AthleteSettingsGroup(
-                        sectionLabel: 'ACESSO',
-                        children: [
-                          AthleteSettingsTile(
-                            icon: Icons.swap_horiz_rounded,
-                            title: 'Trocar papel',
-                            subtitle:
-                                'Entrar como gestor, organizador ou atleta',
-                            variant: AthleteSettingsIconVariant.orange,
-                            onTap: () => navigateToRoleSelection(context, ref),
-                            showDivider: false,
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: AthleteSettingsTokens.sectionGap),
-                    ],
-                    AthleteSettingsGroup(
-                      sectionLabel: 'PREFERÊNCIAS',
-                      children: [
-                        // TODO: Add back when implemented in the next version
-                        // AthleteSettingsTile(
-                        //   icon: Icons.notifications_outlined,
-                        //   title: 'Notificações',
-                        //   subtitle: viewData.notificationsSubtitle,
-                        //   variant: AthleteSettingsIconVariant.neutral,
-                        //   onTap: () => context.pushNamed(
-                        //     AppRouteNames.athleteNotificationSettings,
-                        //   ),
-                        //   showDivider: true,
-                        // ),
-                        AthleteSettingsTile(
-                          icon: Icons.visibility_outlined,
-                          title: 'Privacidade e segurança',
-                          subtitle: viewData.privacySubtitle,
-                          variant: AthleteSettingsIconVariant.neutral,
-                          onTap: () => context
-                              .pushNamed(AppRouteNames.athletePrivacySecurity),
-                          showDivider: true,
-                        ),
-                        AthleteSettingsTile(
-                          key: const Key('athlete-settings-appearance'),
-                          icon: Icons.brightness_6_outlined,
-                          title: 'Aparência',
-                          subtitle: themePreference.label,
-                          variant: AthleteSettingsIconVariant.neutral,
-                          onTap: () => showAthleteAppearanceSheet(context),
-                          showDivider: true,
-                        ),
-                        const FocusAutoOpenSettingsTile(),
-                        AthleteSettingsTile(
-                          icon: Icons.language_rounded,
-                          title: 'Idioma',
-                          subtitle: 'Idioma do app',
-                          variant: AthleteSettingsIconVariant.neutral,
-                          trailing:
-                              AthleteSettingsMutedTrailing(label: 'Português'),
-                          showChevron: false,
-                          onTap: () => showAthleteSettingsComingSoon(context),
-                          showDivider: true,
-                        ),
-                        const CashbackSettingsTile(),
-                        const WeatherCreditsSettingsTile(),
-                        AthleteSettingsTile(
-                          key: const Key('athlete-settings-billing'),
-                          icon: Icons.receipt_long_outlined,
-                          title: 'Cobranças',
-                          subtitle: 'Tudo o que você paga',
-                          variant: AthleteSettingsIconVariant.neutral,
-                          onTap: () =>
-                              context.pushNamed(AppRouteNames.athleteBilling),
-                          showDivider: false,
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: AthleteSettingsTokens.sectionGap),
-                    AthleteSettingsGroup(
-                      sectionLabel: 'SOBRE',
-                      children: [
-                        const AppNewsSettingsTile(),
-                        AthleteSettingsTile(
-                          key: const Key('athlete-settings-blog'),
-                          icon: Icons.article_outlined,
-                          title: 'Blog',
-                          subtitle:
-                              'Notícias, dicas de treino e regras do jogo',
-                          variant: AthleteSettingsIconVariant.neutral,
-                          onTap: () => context.pushNamed(AppRouteNames.blog),
-                          showDivider: true,
-                        ),
-                        AthleteSettingsTile(
-                          icon: Icons.help_outline_rounded,
-                          title: 'Ajuda e suporte',
-                          subtitle: 'Como usar cada função do app',
-                          variant: AthleteSettingsIconVariant.neutral,
-                          onTap: () =>
-                              context.pushNamed(AppRouteNames.appGuide),
-                          showDivider: true,
-                        ),
-                        AthleteSettingsTile(
-                          icon: Icons.ios_share_rounded,
-                          title: 'Convidar amigos',
-                          subtitle: 'Compartilhe o NexaGO',
-                          variant: AthleteSettingsIconVariant.neutral,
-                          trailingBadge: const AthleteSettingsOrangeBadge(
-                            label: '+50 XP',
-                          ),
-                          onTap: () =>
-                              context.pushNamed(AppRouteNames.athleteReferral),
-                          showDivider: true,
-                        ),
-                        AthleteSettingsTile(
-                          icon: Icons.shield_outlined,
-                          title: 'Termos e privacidade',
-                          subtitle: 'Documentos legais',
-                          variant: AthleteSettingsIconVariant.neutral,
-                          onTap: _openLegalSheet,
-                          showDivider: false,
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: AthleteSettingsTokens.sectionGap),
-                    AthleteSettingsDangerGroup(
-                      children: [
-                        AthleteSettingsTile(
-                          icon: Icons.logout_rounded,
-                          title: 'Sair da conta',
-                          subtitle: 'Encerrar sessão neste aparelho',
-                          titleColor: context.themeColors.live,
-                          iconColor: context.themeColors.live,
-                          variant: AthleteSettingsIconVariant.neutral,
-                          onTap: _signOut,
-                          showDivider: true,
-                        ),
-                        AthleteSettingsTile(
-                          icon: Icons.delete_outline_rounded,
-                          title: 'Excluir conta',
-                          subtitle: 'Apagar seus dados e a conta',
-                          variant: AthleteSettingsIconVariant.neutral,
-                          onTap: _deleteAccount,
-                          showDivider: false,
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 28),
-                    Center(
-                      child: Text(
-                        AthleteSettingsAppInfo.footerLabel,
-                        style: AppTypography.mono(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: context.themeColors.onSurfaceMuted.withValues(
-                            alpha: 0.75,
-                          ),
-                          letterSpacing: 0.3,
-                        ),
-                      ),
-                    ),
-                  ],
-                )),
+        child: NexaReadableInset(builder: (_, inset) => ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AthleteSettingsTokens.horizontalPadding,
+            8,
+            AthleteSettingsTokens.horizontalPadding,
+            32,
+          ).add(EdgeInsets.symmetric(horizontal: inset)),
+          children: [
+            AthleteSettingsProfileCard(
+              name: athleteDisplayName(profile),
+              secondaryName: athleteSecondaryLine(profile),
+              email: user.email,
+              avatarUrl: profile.avatarUrl,
+              isLoading: profileAsync.isLoading && profileAsync.value == null,
+              onEdit: () => context.pushNamed(AppRouteNames.athleteProfileEdit),
+            ),
+            SizedBox(height: AthleteSettingsTokens.sectionGap),
+            AthleteSettingsGroup(
+              sectionLabel: 'CONTA',
+              children: [
+                AthleteSettingsTile(
+                  icon: Icons.person_outline_rounded,
+                  title: 'Editar perfil',
+                  subtitle: viewData.profileSubtitle,
+                  onTap: () =>
+                      context.pushNamed(AppRouteNames.athleteProfileEdit),
+                  showDivider: true,
+                ),
+                AthleteSettingsTile(
+                  icon: Icons.sports_volleyball_rounded,
+                  title: 'Esportes e níveis',
+                  subtitle: viewData.sportsLevelSubtitle,
+                  onTap: () =>
+                      context.pushNamed(AppRouteNames.athleteSportsLevels),
+                  showDivider: true,
+                ),
+                AthleteSettingsTile(
+                  icon: Icons.emoji_events_outlined,
+                  title: 'Conquistas',
+                  subtitle: viewData.achievementsSubtitle,
+                  variant: AthleteSettingsIconVariant.yellow,
+                  trailingBadge: AthleteSettingsOrangeBadge(
+                    label: viewData.achievementsTrailing,
+                  ),
+                  onTap: () =>
+                      context.pushNamed(AppRouteNames.athleteAchievements),
+                  showDivider: true,
+                ),
+                AthleteSettingsTile(
+                  icon: Icons.calendar_month_outlined,
+                  title: 'Minhas reservas',
+                  subtitle: viewData.bookingsSubtitle,
+                  variant: AthleteSettingsIconVariant.neutral,
+                  onTap: () => openDiscoverAgendaTab(context, ref: ref),
+                  showDivider: true,
+                ),
+                AthleteSettingsTile(
+                  icon: Icons.emoji_events_rounded,
+                  title: 'Histórico de partidas',
+                  subtitle: matchHistorySubtitle,
+                  onTap: () =>
+                      context.pushNamed(AppRouteNames.athleteMatchHistory),
+                  showDivider: true,
+                ),
+                AthleteSettingsTile(
+                  key: const Key('athlete-settings-evaluations'),
+                  icon: Icons.insights_rounded,
+                  title: 'Avaliações dos professores',
+                  subtitle: 'Notas e comentários da sua evolução',
+                  variant: AthleteSettingsIconVariant.neutral,
+                  onTap: () =>
+                      context.pushNamed(AppRouteNames.athleteEvaluations),
+                  showDivider: true,
+                ),
+                AthleteSettingsTile(
+                  key: const Key('athlete-settings-private-lessons'),
+                  icon: Icons.event_available_outlined,
+                  title: 'Aulas particulares',
+                  subtitle: 'Agende com seus professores',
+                  variant: AthleteSettingsIconVariant.neutral,
+                  onTap: () =>
+                      context.pushNamed(AppRouteNames.athletePrivateLessons),
+                  showDivider: true,
+                ),
+                AthleteSettingsTile(
+                  key: const Key('athlete-settings-lesson-plans'),
+                  icon: Icons.edit_note_rounded,
+                  title: 'Planos das aulas',
+                  subtitle: 'O roteiro que o professor publicou',
+                  variant: AthleteSettingsIconVariant.neutral,
+                  onTap: () =>
+                      context.pushNamed(AppRouteNames.athleteLessonPlans),
+                  showDivider: false,
+                ),
+              ],
+            ),
+            SizedBox(height: AthleteSettingsTokens.sectionGap),
+            // Vínculos professor ↔ arena (Minhas arenas) — só com vínculo;
+            // traz o próprio espaçamento.
+            const ProfessorLinksSettingsGroup(),
+            const CenterCoachSettingsGroup(),
+            if (canSwitchRole) ...[
+              AthleteSettingsGroup(
+                sectionLabel: 'ACESSO',
+                children: [
+                  AthleteSettingsTile(
+                    icon: Icons.swap_horiz_rounded,
+                    title: 'Trocar papel',
+                    subtitle: 'Entrar como gestor, organizador ou atleta',
+                    variant: AthleteSettingsIconVariant.orange,
+                    onTap: () => navigateToRoleSelection(context, ref),
+                    showDivider: false,
+                  ),
+                ],
+              ),
+              SizedBox(height: AthleteSettingsTokens.sectionGap),
+            ],
+            AthleteSettingsGroup(
+              sectionLabel: 'PREFERÊNCIAS',
+              children: [
+                // TODO: Add back when implemented in the next version
+                // AthleteSettingsTile(
+                //   icon: Icons.notifications_outlined,
+                //   title: 'Notificações',
+                //   subtitle: viewData.notificationsSubtitle,
+                //   variant: AthleteSettingsIconVariant.neutral,
+                //   onTap: () => context.pushNamed(
+                //     AppRouteNames.athleteNotificationSettings,
+                //   ),
+                //   showDivider: true,
+                // ),
+                AthleteSettingsTile(
+                  icon: Icons.visibility_outlined,
+                  title: 'Privacidade e segurança',
+                  subtitle: viewData.privacySubtitle,
+                  variant: AthleteSettingsIconVariant.neutral,
+                  onTap: () =>
+                      context.pushNamed(AppRouteNames.athletePrivacySecurity),
+                  showDivider: true,
+                ),
+                AthleteSettingsTile(
+                  key: const Key('athlete-settings-appearance'),
+                  icon: Icons.brightness_6_outlined,
+                  title: 'Aparência',
+                  subtitle: themePreference.label,
+                  variant: AthleteSettingsIconVariant.neutral,
+                  onTap: () => showAthleteAppearanceSheet(context),
+                  showDivider: true,
+                ),
+                const FocusAutoOpenSettingsTile(),
+                AthleteSettingsTile(
+                  icon: Icons.language_rounded,
+                  title: 'Idioma',
+                  subtitle: 'Idioma do app',
+                  variant: AthleteSettingsIconVariant.neutral,
+                  trailing: AthleteSettingsMutedTrailing(label: 'Português'),
+                  showChevron: false,
+                  onTap: () => showAthleteSettingsComingSoon(context),
+                  showDivider: true,
+                ),
+                const CashbackSettingsTile(),
+                const WeatherCreditsSettingsTile(),
+                AthleteSettingsTile(
+                  key: const Key('athlete-settings-billing'),
+                  icon: Icons.receipt_long_outlined,
+                  title: 'Cobranças',
+                  subtitle: 'Tudo o que você paga',
+                  variant: AthleteSettingsIconVariant.neutral,
+                  onTap: () => context.pushNamed(AppRouteNames.athleteBilling),
+                  showDivider: false,
+                ),
+              ],
+            ),
+            SizedBox(height: AthleteSettingsTokens.sectionGap),
+            AthleteSettingsGroup(
+              sectionLabel: 'SOBRE',
+              children: [
+                const AppNewsSettingsTile(),
+                AthleteSettingsTile(
+                  key: const Key('athlete-settings-blog'),
+                  icon: Icons.article_outlined,
+                  title: 'Blog',
+                  subtitle: 'Notícias, dicas de treino e regras do jogo',
+                  variant: AthleteSettingsIconVariant.neutral,
+                  onTap: () => context.pushNamed(AppRouteNames.blog),
+                  showDivider: true,
+                ),
+                AthleteSettingsTile(
+                  icon: Icons.help_outline_rounded,
+                  title: 'Ajuda e suporte',
+                  subtitle: 'Como usar cada função do app',
+                  variant: AthleteSettingsIconVariant.neutral,
+                  onTap: () => context.pushNamed(AppRouteNames.appGuide),
+                  showDivider: true,
+                ),
+                AthleteSettingsTile(
+                  icon: Icons.ios_share_rounded,
+                  title: 'Convidar amigos',
+                  subtitle: 'Compartilhe o NexaGO',
+                  variant: AthleteSettingsIconVariant.neutral,
+                  trailingBadge: const AthleteSettingsOrangeBadge(
+                    label: '+50 XP',
+                  ),
+                  onTap: () => context.pushNamed(AppRouteNames.athleteReferral),
+                  showDivider: true,
+                ),
+                AthleteSettingsTile(
+                  icon: Icons.shield_outlined,
+                  title: 'Termos e privacidade',
+                  subtitle: 'Documentos legais',
+                  variant: AthleteSettingsIconVariant.neutral,
+                  onTap: _openLegalSheet,
+                  showDivider: false,
+                ),
+              ],
+            ),
+            SizedBox(height: AthleteSettingsTokens.sectionGap),
+            AthleteSettingsDangerGroup(
+              children: [
+                AthleteSettingsTile(
+                  icon: Icons.logout_rounded,
+                  title: 'Sair da conta',
+                  subtitle: 'Encerrar sessão neste aparelho',
+                  titleColor: context.themeColors.live,
+                  iconColor: context.themeColors.live,
+                  variant: AthleteSettingsIconVariant.neutral,
+                  onTap: _signOut,
+                  showDivider: true,
+                ),
+                AthleteSettingsTile(
+                  icon: Icons.delete_outline_rounded,
+                  title: 'Excluir conta',
+                  subtitle: 'Apagar seus dados e a conta',
+                  variant: AthleteSettingsIconVariant.neutral,
+                  onTap: _deleteAccount,
+                  showDivider: false,
+                ),
+              ],
+            ),
+            SizedBox(height: 28),
+            Center(
+              child: Text(
+                AthleteSettingsAppInfo.footerLabel,
+                style: AppTypography.mono(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: context.themeColors.onSurfaceMuted.withValues(
+                    alpha: 0.75,
+                  ),
+                  letterSpacing: 0.3,
+                ),
+              ),
+            ),
+          ],
+        )),
       ),
     );
   }

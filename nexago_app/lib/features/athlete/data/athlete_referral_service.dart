@@ -20,7 +20,7 @@ class ReferralRegistrationResult {
 /// Function `registerReferral` (idempotente, valida auto-indicação).
 class AthleteReferralService {
   AthleteReferralService({FirebaseFunctions? functions})
-      : _functions = functions ?? nexagoFunctions;
+    : _functions = functions ?? nexagoFunctions;
 
   final FirebaseFunctions _functions;
 

@@ -84,8 +84,7 @@ PlayByPlaySetTimeline buildPlayByPlaySetTimeline({
           detail: detail,
           finalScoreLabel: group.finalScoreLabel,
         ),
-        finalScore:
-            _displayScore(group.finalScoreLabel, isGames: group.isGames),
+        finalScore: _displayScore(group.finalScoreLabel, isGames: group.isGames),
         maxStreak: 0,
         comebackCount: 0,
         tieCount: 0,
@@ -101,8 +100,7 @@ PlayByPlaySetTimeline buildPlayByPlaySetTimeline({
       blocks: const [],
       summary: PlayByPlaySetSummary(
         closerLabel: '—',
-        finalScore:
-            _displayScore(group.finalScoreLabel, isGames: group.isGames),
+        finalScore: _displayScore(group.finalScoreLabel, isGames: group.isGames),
         maxStreak: 0,
         comebackCount: 0,
         tieCount: 0,
@@ -275,7 +273,8 @@ List<_RawStreakBlock> _buildStreakBlocks(
   return blocks;
 }
 
-({int our, int opp}) _parseScore(String raw) => parsePlayByPlayScore(raw);
+({int our, int opp}) _parseScore(String raw) =>
+    parsePlayByPlayScore(raw);
 
 /// O placar "x-y" no início de um rótulo do ponto a ponto: "21-15" → (21, 15);
 /// em games, "7-6 (7-3)" e "4-3 · 30-15" → os games (7, 6) e (4, 3).

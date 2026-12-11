@@ -5,8 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../../../../core/auth/firebase_auth_error_mapper.dart';
 
 /// Texto genérico para falhas sem tradução própria.
-const _fallbackMessage =
-    'Não foi possível concluir a verificação. Tente novamente.';
+const _fallbackMessage = 'Não foi possível concluir a verificação. Tente novamente.';
 
 /// Mensagem para o usuário a partir de qualquer falha do fluxo de SMS.
 ///

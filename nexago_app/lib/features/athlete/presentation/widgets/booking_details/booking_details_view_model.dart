@@ -212,8 +212,7 @@ bool bookingDetailsShowSplitCard({
   return paidOnline != null && paidOnline > 0.02;
 }
 
-String? formatSplitPerPersonLabel(double? amountReais,
-    {int slots = kBookingTeamSlots}) {
+String? formatSplitPerPersonLabel(double? amountReais, {int slots = kBookingTeamSlots}) {
   if (amountReais == null || amountReais <= 0 || slots < 1) return null;
   final perPerson = amountReais / slots;
   return formatBRL(perPerson);

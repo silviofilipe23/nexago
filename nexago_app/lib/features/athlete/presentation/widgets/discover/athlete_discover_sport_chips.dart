@@ -56,8 +56,9 @@ class AthleteDiscoverSportChips extends StatelessWidget {
               style: AppTypography.soraRegular(
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
-                color:
-                    selected ? AppColors.black : context.themeColors.onSurface,
+                color: selected
+                    ? AppColors.black
+                    : context.themeColors.onSurface,
               ),
             ),
             selectedColor: AppColors.brand,

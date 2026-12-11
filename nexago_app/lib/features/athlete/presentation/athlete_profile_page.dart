@@ -164,8 +164,7 @@ class _AthleteProfileBody extends ConsumerWidget {
     AthleteProfile profile,
   ) async {
     final name = athleteDisplayName(profile);
-    final sport =
-        profile.sport.trim().isNotEmpty ? profile.sport.trim() : 'esporte';
+    final sport = profile.sport.trim().isNotEmpty ? profile.sport.trim() : 'esporte';
     await nexaShareText(
       context,
       'Confira meu perfil no NexaGO: $name — $sport',
@@ -173,9 +172,8 @@ class _AthleteProfileBody extends ConsumerWidget {
     final uid = ref.read(authProvider).valueOrNull?.uid;
     if (uid == null || uid.isEmpty) return;
     try {
-      final feedback = await ref
-          .read(gamificationServiceProvider)
-          .onProfileShared(userId: uid);
+      final feedback =
+          await ref.read(gamificationServiceProvider).onProfileShared(userId: uid);
       ref.invalidate(achievementsScreenStateProvider);
       ref.invalidate(gamificationBadgesProvider);
       ref.invalidate(gamificationSummaryProvider);
@@ -298,3 +296,4 @@ class _AthleteProfileLoadingSkeleton extends StatelessWidget {
     );
   }
 }
+

@@ -103,8 +103,7 @@ class BookingDetailsHeroCard extends StatelessWidget {
                 _HeroLocationRow(locationLine: model.locationLine),
                 const SizedBox(height: 16),
                 _DashedDivider(
-                  color: context.themeColors.onSurfaceMuted
-                      .withValues(alpha: 0.35),
+                  color: context.themeColors.onSurfaceMuted.withValues(alpha: 0.35),
                 ),
                 const SizedBox(height: 14),
                 _HeroCountdownRow(

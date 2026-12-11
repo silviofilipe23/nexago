@@ -198,8 +198,8 @@ class _CompactReservation extends StatelessWidget {
             children: [
               Text(
                 'PRÓXIMA RESERVA',
-                style: AppTypography.eyebrow
-                    .copyWith(color: colors.onSurfaceMuted),
+                style:
+                    AppTypography.eyebrow.copyWith(color: colors.onSurfaceMuted),
               ),
               const SizedBox(height: 2),
               Text(
@@ -318,8 +318,7 @@ class _ReservationBody extends StatelessWidget {
   }
 
   static String _caption(MyBookingItem booking, String statusLabel) {
-    if (statusLabel == 'Pagar na arena' ||
-        statusLabel == 'Pagamento pendente') {
+    if (statusLabel == 'Pagar na arena' || statusLabel == 'Pagamento pendente') {
       return 'Leve um documento e chegue alguns minutos antes.';
     }
     if (booking.attendanceConfirmed) {

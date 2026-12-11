@@ -68,8 +68,7 @@ class EditProfileCompletionBanner extends ConsumerWidget {
                 ),
                 Icon(
                   Icons.chevron_right_rounded,
-                  color:
-                      context.themeColors.onSurfaceMuted.withValues(alpha: 0.7),
+                  color: context.themeColors.onSurfaceMuted.withValues(alpha: 0.7),
                 ),
               ],
             ),
@@ -154,5 +153,6 @@ class _RingPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _RingPainter old) => old.progress != progress;
+  bool shouldRepaint(covariant _RingPainter old) =>
+      old.progress != progress;
 }

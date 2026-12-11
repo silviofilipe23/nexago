@@ -14,12 +14,7 @@ import '../../../core/ui/app_snackbar.dart';
 import '../../../core/ui/feedback/feedback_page.dart';
 import '../../../core/ui/feedback/show_feedback_page.dart';
 import '../../auth/domain/auth_password_strength.dart';
-import '../../auth/widgets/auth_form_widgets.dart'
-    show
-        AuthFieldLabel,
-        AuthPasswordStrength,
-        AuthTextField,
-        authPasswordVisibilityIcon;
+import '../../auth/widgets/auth_form_widgets.dart' show AuthFieldLabel, AuthPasswordStrength, AuthTextField, authPasswordVisibilityIcon;
 import '../../../core/layout/nexa_content_width.dart';
 
 class AthleteChangePasswordPage extends ConsumerStatefulWidget {
@@ -174,109 +169,106 @@ class _AthleteChangePasswordPageState
           ),
         ),
       ),
-      body: NexaReadableInset(
-          builder: (_, inset) => ListView(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 32)
-                    .add(EdgeInsets.symmetric(horizontal: inset)),
-                children: [
-                  if (!hasPassword) ...[
-                    Text(
-                      'Sua conta usa login social (Google). Para definir uma senha, envie um link de redefinição ao seu e-mail.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: context.themeColors.onSurfaceMuted,
-                        height: 1.45,
-                      ),
+      body: NexaReadableInset(builder: (_, inset) => ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32).add(EdgeInsets.symmetric(horizontal: inset)),
+        children: [
+          if (!hasPassword) ...[
+            Text(
+              'Sua conta usa login social (Google). Para definir uma senha, envie um link de redefinição ao seu e-mail.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: context.themeColors.onSurfaceMuted,
+                height: 1.45,
+              ),
+            ),
+            SizedBox(height: 24),
+            FilledButton(
+              onPressed: _sendingReset ? null : _sendResetLink,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.brand,
+                foregroundColor: AppColors.black,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              child: _sendingReset
+                  ? SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(
+                      'Enviar link de redefinição',
+                      style: TextStyle(fontWeight: FontWeight.w800),
                     ),
-                    SizedBox(height: 24),
-                    FilledButton(
-                      onPressed: _sendingReset ? null : _sendResetLink,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.brand,
-                        foregroundColor: AppColors.black,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      child: _sendingReset
-                          ? SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Text(
-                              'Enviar link de redefinição',
-                              style: TextStyle(fontWeight: FontWeight.w800),
-                            ),
+            ),
+          ] else ...[
+            const AuthFieldLabel(label: 'SENHA ATUAL'),
+            AuthTextField(
+              controller: _currentCtrl,
+              hintText: '••••••••',
+              obscureText: _obscureCurrent,
+              textInputAction: TextInputAction.next,
+              borderless: true,
+              suffixIcon: authPasswordVisibilityIcon(
+                obscured: _obscureCurrent,
+                onToggle: () =>
+                    setState(() => _obscureCurrent = !_obscureCurrent),
+              ),
+            ),
+            SizedBox(height: 16),
+            const AuthFieldLabel(label: 'NOVA SENHA'),
+            AuthTextField(
+              controller: _newCtrl,
+              hintText: '••••••••',
+              obscureText: _obscureNew,
+              textInputAction: TextInputAction.next,
+              borderless: true,
+              onChanged: (_) => setState(() {}),
+              suffixIcon: authPasswordVisibilityIcon(
+                obscured: _obscureNew,
+                onToggle: () => setState(() => _obscureNew = !_obscureNew),
+              ),
+            ),
+            SizedBox(height: 10),
+            AuthPasswordStrength(
+              result: newStrength,
+              visible: _newCtrl.text.isNotEmpty,
+            ),
+            SizedBox(height: 16),
+            const AuthFieldLabel(label: 'CONFIRMAR NOVA SENHA'),
+            AuthTextField(
+              controller: _confirmCtrl,
+              hintText: '••••••••',
+              obscureText: _obscureConfirm,
+              textInputAction: TextInputAction.done,
+              borderless: true,
+              onSubmitted: (_) => _submitPassword(),
+              suffixIcon: authPasswordVisibilityIcon(
+                obscured: _obscureConfirm,
+                onToggle: () =>
+                    setState(() => _obscureConfirm = !_obscureConfirm),
+              ),
+            ),
+            SizedBox(height: 28),
+            FilledButton(
+              onPressed: _submitting ? null : _submitPassword,
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.brand,
+                foregroundColor: AppColors.black,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              child: _submitting
+                  ? SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Text(
+                      'Salvar nova senha',
+                      style: TextStyle(fontWeight: FontWeight.w800),
                     ),
-                  ] else ...[
-                    const AuthFieldLabel(label: 'SENHA ATUAL'),
-                    AuthTextField(
-                      controller: _currentCtrl,
-                      hintText: '••••••••',
-                      obscureText: _obscureCurrent,
-                      textInputAction: TextInputAction.next,
-                      borderless: true,
-                      suffixIcon: authPasswordVisibilityIcon(
-                        obscured: _obscureCurrent,
-                        onToggle: () =>
-                            setState(() => _obscureCurrent = !_obscureCurrent),
-                      ),
-                    ),
-                    SizedBox(height: 16),
-                    const AuthFieldLabel(label: 'NOVA SENHA'),
-                    AuthTextField(
-                      controller: _newCtrl,
-                      hintText: '••••••••',
-                      obscureText: _obscureNew,
-                      textInputAction: TextInputAction.next,
-                      borderless: true,
-                      onChanged: (_) => setState(() {}),
-                      suffixIcon: authPasswordVisibilityIcon(
-                        obscured: _obscureNew,
-                        onToggle: () =>
-                            setState(() => _obscureNew = !_obscureNew),
-                      ),
-                    ),
-                    SizedBox(height: 10),
-                    AuthPasswordStrength(
-                      result: newStrength,
-                      visible: _newCtrl.text.isNotEmpty,
-                    ),
-                    SizedBox(height: 16),
-                    const AuthFieldLabel(label: 'CONFIRMAR NOVA SENHA'),
-                    AuthTextField(
-                      controller: _confirmCtrl,
-                      hintText: '••••••••',
-                      obscureText: _obscureConfirm,
-                      textInputAction: TextInputAction.done,
-                      borderless: true,
-                      onSubmitted: (_) => _submitPassword(),
-                      suffixIcon: authPasswordVisibilityIcon(
-                        obscured: _obscureConfirm,
-                        onToggle: () =>
-                            setState(() => _obscureConfirm = !_obscureConfirm),
-                      ),
-                    ),
-                    SizedBox(height: 28),
-                    FilledButton(
-                      onPressed: _submitting ? null : _submitPassword,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.brand,
-                        foregroundColor: AppColors.black,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                      ),
-                      child: _submitting
-                          ? SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Text(
-                              'Salvar nova senha',
-                              style: TextStyle(fontWeight: FontWeight.w800),
-                            ),
-                    ),
-                  ],
-                ],
-              )),
+            ),
+          ],
+        ],
+      )),
     );
   }
 }

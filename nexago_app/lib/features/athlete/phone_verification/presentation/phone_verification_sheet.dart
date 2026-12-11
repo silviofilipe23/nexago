@@ -87,7 +87,9 @@ class _PhoneVerificationSheetState
       _sending = true;
     });
 
-    await ref.read(phoneVerificationServiceProvider).sendCode(
+    await ref
+        .read(phoneVerificationServiceProvider)
+        .sendCode(
           phoneNumberRaw: _phoneCtrl.text,
           resendToken: _session?.resendToken,
           onCodeSent: (session) {
@@ -199,8 +201,9 @@ class _PhoneVerificationSheetState
                   SizedBox(
                     width: 40,
                     child: IconButton(
-                      onPressed:
-                          busy ? null : () => Navigator.of(context).pop(),
+                      onPressed: busy
+                          ? null
+                          : () => Navigator.of(context).pop(),
                       icon: const Icon(Icons.close_rounded, size: 20),
                       color: context.themeColors.onSurfaceMuted,
                       tooltip: 'Fechar',

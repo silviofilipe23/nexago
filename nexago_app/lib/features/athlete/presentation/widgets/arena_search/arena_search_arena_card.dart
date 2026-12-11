@@ -56,8 +56,9 @@ class ArenaSearchArenaCard extends StatelessWidget {
         ? '${item.kmDistance!.toStringAsFixed(1)} km'
         : '—';
     final priceValue = formatBRLWhole(result.displayPricePerHourReais);
-    final rating =
-        arena.ratingAverage > 0 ? arena.ratingAverage.toStringAsFixed(1) : '—';
+    final rating = arena.ratingAverage > 0
+        ? arena.ratingAverage.toStringAsFixed(1)
+        : '—';
     final reviews = arena.reviewsCount;
     final score = arena.reputationScore;
     final slot = result.selectedSlot;
@@ -97,11 +98,11 @@ class ArenaSearchArenaCard extends StatelessWidget {
                                 context,
                                 arena.name,
                                 searchQuery,
-                                baseStyle:
-                                    theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w900,
-                                  color: context.themeColors.onSurface,
-                                ),
+                                baseStyle: theme.textTheme.titleMedium
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w900,
+                                      color: context.themeColors.onSurface,
+                                    ),
                               ),
                             ),
                             SizedBox(height: 4),
@@ -274,9 +275,7 @@ class _NextSlotRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  available
-                      ? 'Próximo: ${slot.startTime}'
-                      : 'Sem disponibilidade',
+                  available ? 'Próximo: ${slot.startTime}' : 'Sem disponibilidade',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                     color: available ? colors.brandText : colors.onSurfaceMuted,

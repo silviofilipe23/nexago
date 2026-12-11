@@ -44,9 +44,7 @@ class OnboardingLevelTile extends StatelessWidget {
                 selected
                     ? Icons.radio_button_checked_rounded
                     : Icons.radio_button_off_rounded,
-                color: selected
-                    ? AppColors.brand
-                    : context.themeColors.onSurfaceMuted,
+                color: selected ? AppColors.brand : context.themeColors.onSurfaceMuted,
                 size: 22,
               ),
               SizedBox(width: 12),

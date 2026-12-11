@@ -27,8 +27,7 @@ final mockAthleteMatchHistoryRepositoryProvider =
 });
 
 class AthleteMatchHistoryRepository {
-  AthleteMatchHistoryRepository(
-      {required AthleteMatchHistoryDataSource dataSource})
+  AthleteMatchHistoryRepository({required AthleteMatchHistoryDataSource dataSource})
       : _dataSource = dataSource;
 
   final AthleteMatchHistoryDataSource _dataSource;

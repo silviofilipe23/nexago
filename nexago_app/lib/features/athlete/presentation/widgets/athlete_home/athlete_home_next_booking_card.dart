@@ -126,17 +126,19 @@ class _FeaturedBookingCard extends ConsumerWidget {
     final theme = Theme.of(context);
     final now = DateTime.now();
     final start = parseBookingStart(booking);
-    final countdown =
-        start != null ? formatCountdownLabel(now, start) : 'EM BREVE';
+    final countdown = start != null
+        ? formatCountdownLabel(now, start)
+        : 'EM BREVE';
     final courtSuffix =
         booking.courtName != null && booking.courtName!.isNotEmpty
-            ? ' · ${booking.courtName}'
-            : '';
+        ? ' · ${booking.courtName}'
+        : '';
     final arenaLine = '${booking.arenaName}$courtSuffix';
     final partner = bookingPartnerLabel(booking);
     final scheduleLine = _scheduleLine(booking, start);
-    final subtitle =
-        partner != null ? '$scheduleLine · com $partner' : scheduleLine;
+    final subtitle = partner != null
+        ? '$scheduleLine · com $partner'
+        : scheduleLine;
 
     return Material(
       borderRadius: BorderRadius.circular(_featuredCardRadius),
@@ -292,7 +294,8 @@ class _FeaturedBookingCard extends ConsumerWidget {
       return 'Hoje · ${booking.startTime}';
     }
     final now = DateTime.now();
-    final isToday = start.year == now.year &&
+    final isToday =
+        start.year == now.year &&
         start.month == now.month &&
         start.day == now.day;
     if (isToday) {

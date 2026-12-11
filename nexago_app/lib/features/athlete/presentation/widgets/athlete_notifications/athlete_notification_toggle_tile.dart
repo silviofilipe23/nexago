@@ -84,8 +84,8 @@ class AthleteNotificationToggleTile extends StatelessWidget {
                           decoration: onSubtitleTap != null
                               ? TextDecoration.underline
                               : null,
-                          decorationColor: context.themeColors.onSurfaceMuted
-                              .withValues(alpha: 0.5),
+                          decorationColor:
+                              context.themeColors.onSurfaceMuted.withValues(alpha: 0.5),
                         ),
                       ),
                     ),

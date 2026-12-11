@@ -55,8 +55,7 @@ class _BookingInvitePageState extends ConsumerState<BookingInvitePage> {
         if (invite == null) {
           return const _MessageBody(message: 'Convite não encontrado.');
         }
-        final bookingAsync =
-            ref.watch(arenaBookingDocProvider(invite.bookingId));
+        final bookingAsync = ref.watch(arenaBookingDocProvider(invite.bookingId));
         if (bookingAsync.isLoading && !bookingAsync.hasValue) {
           return const Center(child: CircularProgressIndicator());
         }
@@ -77,8 +76,7 @@ class _BookingInvitePageState extends ConsumerState<BookingInvitePage> {
 
         switch (gate.gate) {
           case BookingInviteGate.blocked:
-            return _MessageBody(
-                message: gate.message ?? 'Convite indisponível.');
+            return _MessageBody(message: gate.message ?? 'Convite indisponível.');
           case BookingInviteGate.signIn:
             return _SignInBody(onSignIn: _signIn);
           case BookingInviteGate.owner:
@@ -202,113 +200,105 @@ class _InviteBody extends StatelessWidget {
     final playersLabel =
         '${players.clamp(1, kBookingMaxPlayers)}/$kBookingMaxPlayers jogadores confirmados';
 
-    return NexaReadableInset(
-        builder: (_, inset) => ListView(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 32)
-                  .add(EdgeInsets.symmetric(horizontal: inset)),
-              children: [
-                // Cabeçalho colorido
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: AppColors.brand.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                        color: AppColors.brand.withValues(alpha: 0.3)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.brand,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        subtitle,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurface
-                              .withValues(alpha: 0.75),
-                        ),
-                      ),
-                    ],
+    return NexaReadableInset(builder: (_, inset) => ListView(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 32).add(EdgeInsets.symmetric(horizontal: inset)),
+      children: [
+        // Cabeçalho colorido
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: AppColors.brand.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.brand.withValues(alpha: 0.3)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.brand,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                subtitle,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.75),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        // Detalhes da reserva
+        _Card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                invite.arenaName.isEmpty ? 'Arena' : invite.arenaName,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              if (invite.courtName.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  invite.courtName,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: context.themeColors.onSurfaceMuted,
                   ),
                 ),
-                const SizedBox(height: 20),
-                // Detalhes da reserva
-                _Card(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        invite.arenaName.isEmpty ? 'Arena' : invite.arenaName,
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      if (invite.courtName.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          invite.courtName,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            color: context.themeColors.onSurfaceMuted,
-                          ),
-                        ),
-                      ],
-                      Divider(
-                        height: 24,
-                        color:
-                            theme.colorScheme.outline.withValues(alpha: 0.15),
-                      ),
-                      _InfoRow(
-                          icon: Icons.calendar_today_outlined,
-                          label: dateLabel),
-                      const SizedBox(height: 10),
-                      _InfoRow(icon: Icons.schedule_outlined, label: hourLabel),
-                      const SizedBox(height: 10),
-                      _InfoRow(
-                          icon: Icons.groups_2_outlined, label: playersLabel),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 28),
-                FilledButton.icon(
-                  onPressed: onPrimary,
-                  icon: loading
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Icon(primaryIcon),
-                  label: Text(primaryLabel),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.brand,
-                    foregroundColor: AppColors.black,
-                    minimumSize: const Size.fromHeight(50),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                ),
-                if (secondaryLabel != null) ...[
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: onSecondary,
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(50),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: Text(secondaryLabel!),
-                  ),
-                ],
               ],
-            ));
+              Divider(
+                height: 24,
+                color: theme.colorScheme.outline.withValues(alpha: 0.15),
+              ),
+              _InfoRow(icon: Icons.calendar_today_outlined, label: dateLabel),
+              const SizedBox(height: 10),
+              _InfoRow(icon: Icons.schedule_outlined, label: hourLabel),
+              const SizedBox(height: 10),
+              _InfoRow(icon: Icons.groups_2_outlined, label: playersLabel),
+            ],
+          ),
+        ),
+        const SizedBox(height: 28),
+        FilledButton.icon(
+          onPressed: onPrimary,
+          icon: loading
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Icon(primaryIcon),
+          label: Text(primaryLabel),
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.brand,
+            foregroundColor: AppColors.black,
+            minimumSize: const Size.fromHeight(50),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+        ),
+        if (secondaryLabel != null) ...[
+          const SizedBox(height: 12),
+          OutlinedButton(
+            onPressed: onSecondary,
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(50),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            child: Text(secondaryLabel!),
+          ),
+        ],
+      ],
+    ));
   }
 
   String _formatDate(String dateKey) {

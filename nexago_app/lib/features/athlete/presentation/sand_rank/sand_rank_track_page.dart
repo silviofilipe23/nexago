@@ -158,60 +158,58 @@ class _SandRankTrackPageState extends ConsumerState<SandRankTrackPage> {
           const SizedBox(width: 8),
         ],
       ),
-      body: NexaReadableInset(
-          builder: (_, inset) => ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 40)
-                    .add(EdgeInsets.symmetric(horizontal: inset)),
-                children: [
-                  _TierProgressBar(current: progress.current),
-                  const SizedBox(height: 16),
-                  RepaintBoundary(
-                    key: _currentRankCaptureKey,
-                    child: ColoredBox(
-                      color: context.themeColors.canvas,
-                      child: _CurrentRankCard(progress: progress),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _ShareCurrentRankButton(
-                    sharing: _sharingCurrentRank,
-                    onPressed: _shareCurrentRank,
-                  ),
-                  if (conqueredSteps.isNotEmpty) ...[
-                    const SizedBox(height: 24),
-                    _SectionLabel(text: 'SUA TRILHA ATÉ AQUI'),
-                    const SizedBox(height: 12),
-                    for (var i = 0; i < conqueredSteps.length; i++)
-                      _TrackTimelineRow(
-                        step: conqueredSteps[i],
-                        nextStep: i < conqueredSteps.length - 1
-                            ? conqueredSteps[i + 1]
-                            : null,
-                        progress: progress,
-                        cosmetics: cosmetics,
-                        isLast: i == conqueredSteps.length - 1,
-                      ),
-                  ],
-                  if (upcomingSteps.isNotEmpty) ...[
-                    const SizedBox(height: 24),
-                    _SectionLabel(text: 'PRÓXIMOS ELOS'),
-                    const SizedBox(height: 12),
-                    for (var i = 0; i < upcomingSteps.length; i++)
-                      _TrackTimelineRow(
-                        key: upcomingSteps[i].trackIndex == currentIndex
-                            ? _currentStepKey
-                            : null,
-                        step: upcomingSteps[i],
-                        nextStep: i < upcomingSteps.length - 1
-                            ? upcomingSteps[i + 1]
-                            : null,
-                        progress: progress,
-                        cosmetics: cosmetics,
-                        isLast: i == upcomingSteps.length - 1,
-                      ),
-                  ],
-                ],
-              )),
+      body: NexaReadableInset(builder: (_, inset) => ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 40).add(EdgeInsets.symmetric(horizontal: inset)),
+        children: [
+          _TierProgressBar(current: progress.current),
+          const SizedBox(height: 16),
+          RepaintBoundary(
+            key: _currentRankCaptureKey,
+            child: ColoredBox(
+              color: context.themeColors.canvas,
+              child: _CurrentRankCard(progress: progress),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _ShareCurrentRankButton(
+            sharing: _sharingCurrentRank,
+            onPressed: _shareCurrentRank,
+          ),
+          if (conqueredSteps.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            _SectionLabel(text: 'SUA TRILHA ATÉ AQUI'),
+            const SizedBox(height: 12),
+            for (var i = 0; i < conqueredSteps.length; i++)
+              _TrackTimelineRow(
+                step: conqueredSteps[i],
+                nextStep: i < conqueredSteps.length - 1
+                    ? conqueredSteps[i + 1]
+                    : null,
+                progress: progress,
+                cosmetics: cosmetics,
+                isLast: i == conqueredSteps.length - 1,
+              ),
+          ],
+          if (upcomingSteps.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            _SectionLabel(text: 'PRÓXIMOS ELOS'),
+            const SizedBox(height: 12),
+            for (var i = 0; i < upcomingSteps.length; i++)
+              _TrackTimelineRow(
+                key: upcomingSteps[i].trackIndex == currentIndex
+                    ? _currentStepKey
+                    : null,
+                step: upcomingSteps[i],
+                nextStep: i < upcomingSteps.length - 1
+                    ? upcomingSteps[i + 1]
+                    : null,
+                progress: progress,
+                cosmetics: cosmetics,
+                isLast: i == upcomingSteps.length - 1,
+              ),
+          ],
+        ],
+      )),
     );
   }
 }
@@ -586,8 +584,9 @@ class _TrackStepCard extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color:
-            isCurrent ? tierColor.withValues(alpha: 0.08) : colors.surfaceCard,
+        color: isCurrent
+            ? tierColor.withValues(alpha: 0.08)
+            : colors.surfaceCard,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: isCurrent
@@ -800,16 +799,16 @@ class _RewardChip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.themeColors;
     final isVoucher = reward.type == SandRankRewardType.partnerVoucher;
-    final fg = unlocked
-        ? colors.onSurfaceMuted
-        : colors.onSurfaceMuted.withValues(alpha: 0.5);
+    final fg = unlocked ? colors.onSurfaceMuted : colors.onSurfaceMuted.withValues(alpha: 0.5);
 
     return Tooltip(
       message: reward.description,
       triggerMode: TooltipTriggerMode.longPress,
       child: InkWell(
         borderRadius: BorderRadius.circular(999),
-        onTap: _equippable && !equipped ? () => _equip(context, ref) : null,
+        onTap: _equippable && !equipped
+            ? () => _equip(context, ref)
+            : null,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(

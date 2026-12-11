@@ -49,9 +49,9 @@ class _MatchDetailMomentumChartState extends State<MatchDetailMomentumChart> {
     if (widget.chartPoints.length < 2 || chartWidth <= 0) return;
     final ratio = (dx / chartWidth).clamp(0.0, 1.0);
     final index = (ratio * (widget.chartPoints.length - 1)).round().clamp(
-          0,
-          widget.chartPoints.length - 1,
-        );
+      0,
+      widget.chartPoints.length - 1,
+    );
     if (index != _selectedIndex) {
       setState(() => _selectedIndex = index);
     }
@@ -439,15 +439,16 @@ class _MomentumChartPainter extends CustomPainter {
     String text,
     TextStyle style,
   ) {
-    final builder = ui.ParagraphBuilder(
-      ui.ParagraphStyle(
-        textAlign: TextAlign.right,
-        fontFamily: style.fontFamily,
-        fontSize: style.fontSize,
-      ),
-    )
-      ..pushStyle(style.getTextStyle())
-      ..addText(text);
+    final builder =
+        ui.ParagraphBuilder(
+            ui.ParagraphStyle(
+              textAlign: TextAlign.right,
+              fontFamily: style.fontFamily,
+              fontSize: style.fontSize,
+            ),
+          )
+          ..pushStyle(style.getTextStyle())
+          ..addText(text);
 
     final paragraph = builder.build()
       ..layout(ui.ParagraphConstraints(width: _yAxisWidth - 4));

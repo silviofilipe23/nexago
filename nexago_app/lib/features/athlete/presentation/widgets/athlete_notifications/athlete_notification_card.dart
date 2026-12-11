@@ -37,7 +37,8 @@ class AthleteNotificationCard extends StatelessWidget {
     final actions = presentation.actions;
     // O ícone e a linha de status pintam o tom de estado; o fundo do ícone
     // segue o translúcido cru.
-    final iconColor = context.themeColors.readableTone(presentation.iconColor);
+    final iconColor =
+        context.themeColors.readableTone(presentation.iconColor);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -51,8 +52,7 @@ class AthleteNotificationCard extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(_cardRadius),
               border: Border.all(
-                color:
-                    context.themeColors.onSurfaceMuted.withValues(alpha: 0.14),
+                color: context.themeColors.onSurfaceMuted.withValues(alpha: 0.14),
               ),
             ),
             child: IntrinsicHeight(
@@ -112,8 +112,7 @@ class AthleteNotificationCard extends StatelessWidget {
                                             style: theme.textTheme.titleSmall
                                                 ?.copyWith(
                                               fontWeight: FontWeight.w800,
-                                              color:
-                                                  context.themeColors.onSurface,
+                                              color: context.themeColors.onSurface,
                                               height: 1.25,
                                             ),
                                           ),
@@ -123,23 +122,19 @@ class AthleteNotificationCard extends StatelessWidget {
                                           timeLabel,
                                           style: AppTypography.mono(
                                             fontSize: 11,
-                                            color: context
-                                                .themeColors.onSurfaceMuted,
+                                            color: context.themeColors.onSurfaceMuted,
                                             fontWeight: FontWeight.w500,
                                           ),
                                         ),
                                       ],
                                     ),
-                                    if (notification.body
-                                        .trim()
-                                        .isNotEmpty) ...[
+                                    if (notification.body.trim().isNotEmpty) ...[
                                       SizedBox(height: 4),
                                       Text(
                                         notification.body,
                                         style:
                                             theme.textTheme.bodySmall?.copyWith(
-                                          color: context
-                                              .themeColors.onSurfaceMuted,
+                                          color: context.themeColors.onSurfaceMuted,
                                           fontWeight: FontWeight.w500,
                                           height: 1.35,
                                         ),

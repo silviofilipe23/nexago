@@ -26,8 +26,7 @@ class AthleteProfileGoalsPage extends ConsumerStatefulWidget {
       _AthleteProfileGoalsPageState();
 }
 
-class _AthleteProfileGoalsPageState
-    extends ConsumerState<AthleteProfileGoalsPage> {
+class _AthleteProfileGoalsPageState extends ConsumerState<AthleteProfileGoalsPage> {
   final Set<String> _selected = {};
   bool _initialized = false;
   bool _saving = false;
@@ -50,7 +49,8 @@ class _AthleteProfileGoalsPageState
 
     setState(() => _saving = true);
     try {
-      final goalsFs = AthleteFirestoreCodes.goalsAppToFirestore(_selected);
+      final goalsFs =
+          AthleteFirestoreCodes.goalsAppToFirestore(_selected);
       final updated = profile.copyWith(goals: goalsFs);
       await ref.read(athleteProfileRepositoryProvider).saveProfile(updated);
 
@@ -113,31 +113,29 @@ class _AthleteProfileGoalsPageState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: NexaReadableInset(
-                    builder: (_, inset) => ListView(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0)
-                              .add(EdgeInsets.symmetric(horizontal: inset)),
-                          children: [
-                            ...AthleteOnboardingOptions.goals.map((option) {
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 10),
-                                child: OnboardingGoalTile(
-                                  option: option,
-                                  selected: _selected.contains(option.id),
-                                  onTap: () {
-                                    setState(() {
-                                      if (_selected.contains(option.id)) {
-                                        _selected.remove(option.id);
-                                      } else {
-                                        _selected.add(option.id);
-                                      }
-                                    });
-                                  },
-                                ),
-                              );
-                            }),
-                          ],
-                        )),
+                child: NexaReadableInset(builder: (_, inset) => ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0).add(EdgeInsets.symmetric(horizontal: inset)),
+                  children: [
+                    ...AthleteOnboardingOptions.goals.map((option) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: OnboardingGoalTile(
+                          option: option,
+                          selected: _selected.contains(option.id),
+                          onTap: () {
+                            setState(() {
+                              if (_selected.contains(option.id)) {
+                                _selected.remove(option.id);
+                              } else {
+                                _selected.add(option.id);
+                              }
+                            });
+                          },
+                        ),
+                      );
+                    }),
+                  ],
+                )),
               ),
               SafeArea(
                 top: false,

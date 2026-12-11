@@ -44,8 +44,7 @@ class _QuietHoursTimeSheetBodyState extends State<_QuietHoursTimeSheetBody> {
   @override
   void initState() {
     super.initState();
-    _start =
-        _parseTime(widget.initialStart) ?? const TimeOfDay(hour: 22, minute: 0);
+    _start = _parseTime(widget.initialStart) ?? const TimeOfDay(hour: 22, minute: 0);
     _end = _parseTime(widget.initialEnd) ?? const TimeOfDay(hour: 7, minute: 0);
   }
 
@@ -215,8 +214,7 @@ class _TimeRow extends StatelessWidget {
               Icon(
                 Icons.schedule_rounded,
                 size: 20,
-                color:
-                    context.themeColors.onSurfaceMuted.withValues(alpha: 0.85),
+                color: context.themeColors.onSurfaceMuted.withValues(alpha: 0.85),
               ),
             ],
           ),

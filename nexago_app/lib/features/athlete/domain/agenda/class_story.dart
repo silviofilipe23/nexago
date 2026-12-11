@@ -167,8 +167,8 @@ String pickClassStoryHeadline({Random? random, String? avoid}) {
 
 /// Sorteia a frase do próximo story, sempre diferente da do anterior (vale
 /// para os três editores: aluno, professor e repost do marcado).
-String drawClassStoryHeadline({Random? random}) => _lastHeadline =
-    pickClassStoryHeadline(random: random, avoid: _lastHeadline);
+String drawClassStoryHeadline({Random? random}) =>
+    _lastHeadline = pickClassStoryHeadline(random: random, avoid: _lastHeadline);
 
 String? _lastHeadline;
 

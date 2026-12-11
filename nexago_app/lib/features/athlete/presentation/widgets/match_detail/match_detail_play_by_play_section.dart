@@ -146,7 +146,7 @@ class MatchDetailPlayByPlaySection extends StatelessWidget {
       // fechou, só com os games ("7-6") — compara o placar, não o texto.
       final closesSet = group.isGames
           ? parsePlayByPlayScore(closing.scoreLabel) ==
-              parsePlayByPlayScore(group.finalScoreLabel)
+                parsePlayByPlayScore(group.finalScoreLabel)
           : closing.scoreLabel == group.finalScoreLabel;
       if (!closesSet) continue;
       if (closing.scoreLabel == item.scoreLabel && closing.time == item.time) {
@@ -160,8 +160,9 @@ class MatchDetailPlayByPlaySection extends StatelessWidget {
     if (previewItems.isEmpty) return null;
 
     final setNumber = previewItems.first.setNumber;
-    final setItems =
-        previewItems.where((item) => item.setNumber == setNumber).toList();
+    final setItems = previewItems
+        .where((item) => item.setNumber == setNumber)
+        .toList();
     final times = setItems
         .map((item) => item.time)
         .where((time) => time.isNotEmpty && time != '—')
@@ -339,8 +340,8 @@ class _ScorePill extends StatelessWidget {
     final borderColor = isSetClosing
         ? AppColors.brand
         : (isOurTeam
-            ? AppColors.brand.withValues(alpha: 0.28)
-            : context.themeColors.surfaceSheet);
+              ? AppColors.brand.withValues(alpha: 0.28)
+              : context.themeColors.surfaceSheet);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),

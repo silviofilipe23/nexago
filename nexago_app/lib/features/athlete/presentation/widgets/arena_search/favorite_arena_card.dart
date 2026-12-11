@@ -35,8 +35,9 @@ class FavoriteArenaCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final rating = arena.ratingAverage;
-    final ratingLabel =
-        rating > 0 ? NumberFormat.decimalPattern('pt_BR').format(rating) : '—';
+    final ratingLabel = rating > 0
+        ? NumberFormat.decimalPattern('pt_BR').format(rating)
+        : '—';
     final cover = arena.coverUrl;
     final hasCover = cover != null && cover.isNotEmpty;
     final showReserve =

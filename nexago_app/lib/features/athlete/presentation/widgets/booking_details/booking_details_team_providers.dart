@@ -220,8 +220,7 @@ final bookingDetailsTeamProvider = FutureProvider.autoDispose
       BookingDetailsTeamMember(
         uid: guest.userId,
         displayName: isViewer ? 'Você' : name,
-        subtitle:
-            fromResult.contains(guest.userId) ? 'No placar' : 'Confirmado',
+        subtitle: fromResult.contains(guest.userId) ? 'No placar' : 'Confirmado',
         initials: _initialsFrom(name),
         avatarUrl: guest.avatarUrl,
         isConfirmed: true,

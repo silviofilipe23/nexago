@@ -37,9 +37,9 @@ Future<ArenaSearchSortBy?> showArenaSearchSortSheet({
               Text(
                 'Ordenar',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: context.themeColors.onSurface,
-                    ),
+                  fontWeight: FontWeight.w800,
+                  color: context.themeColors.onSurface,
+                ),
               ),
               SizedBox(height: 12),
               ...ArenaSearchSortBy.values.map(

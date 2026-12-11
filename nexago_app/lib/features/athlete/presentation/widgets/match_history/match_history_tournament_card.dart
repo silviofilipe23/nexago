@@ -242,24 +242,24 @@ _RankStyle _rankStyle(
 
   return switch (medal) {
     TournamentPlacement.gold => _RankStyle(
-        label: label,
-        background: const Color(0xFFE5B82E),
-        foreground: Colors.black,
-      ),
+      label: label,
+      background: const Color(0xFFE5B82E),
+      foreground: Colors.black,
+    ),
     TournamentPlacement.silver => _RankStyle(
-        label: label,
-        background: const Color(0xFFB8BEC8),
-        foreground: Colors.black,
-      ),
+      label: label,
+      background: const Color(0xFFB8BEC8),
+      foreground: Colors.black,
+    ),
     TournamentPlacement.bronze => _RankStyle(
-        label: label,
-        background: const Color(0xFFCD7F32),
-        foreground: Colors.black,
-      ),
+      label: label,
+      background: const Color(0xFFCD7F32),
+      foreground: Colors.black,
+    ),
     TournamentPlacement.other => _RankStyle(
-        label: label,
-        background: colors.surfaceRaised,
-        foreground: colors.onSurfaceMuted,
-      ),
+      label: label,
+      background: colors.surfaceRaised,
+      foreground: colors.onSurfaceMuted,
+    ),
   };
 }

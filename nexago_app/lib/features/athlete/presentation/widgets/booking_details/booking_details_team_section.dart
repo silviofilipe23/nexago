@@ -80,8 +80,9 @@ class _BookingDetailsTeamSectionState
                 )
                 .toList()
             : const <BookingInvite>[];
-        final canInvite =
-            team.viewerIsOwner && widget.inviteEnabled && team.openSlots > 0;
+        final canInvite = team.viewerIsOwner &&
+            widget.inviteEnabled &&
+            team.openSlots > 0;
 
         return BookingDetailsSectionCard(
           title: team.viewerIsOwner ? 'Sua equipe' : 'Quem vai jogar',
@@ -232,8 +233,7 @@ class _BookingDetailsTeamSectionState
       await ref
           .read(bookingInviteServiceProvider)
           .leave(widget.bookingId, participantUid: uid);
-      if (mounted)
-        showAppSnackBar(context, '${member.displayName} saiu do jogo.');
+      if (mounted) showAppSnackBar(context, '${member.displayName} saiu do jogo.');
     });
   }
 
@@ -436,8 +436,7 @@ class _TeamMemberRow extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: Border.all(
-                color:
-                    context.themeColors.onSurfaceMuted.withValues(alpha: 0.35),
+                color: context.themeColors.onSurfaceMuted.withValues(alpha: 0.35),
                 width: 1.5,
                 strokeAlign: BorderSide.strokeAlignInside,
               ),

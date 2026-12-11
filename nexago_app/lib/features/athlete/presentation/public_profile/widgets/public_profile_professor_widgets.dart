@@ -90,11 +90,8 @@ class PublicProfileProfessorSummary extends ConsumerWidget {
                 'Ranking',
                 colors.brandText,
               ),
-              (
-                history == null ? '—' : '${summary.tournaments}',
-                'Torneios',
-                null
-              ),
+              (history == null ? '—' : '${summary.tournaments}', 'Torneios',
+                  null),
             ],
           ),
           if (history != null) ...[
@@ -269,8 +266,7 @@ class PublicProfileHiddenSection extends StatelessWidget {
     final colors = context.themeColors;
     return Row(
       children: [
-        Icon(Icons.lock_outline_rounded,
-            size: 14, color: colors.onSurfaceMuted),
+        Icon(Icons.lock_outline_rounded, size: 14, color: colors.onSurfaceMuted),
         const SizedBox(width: 8),
         Expanded(
           child: Text(

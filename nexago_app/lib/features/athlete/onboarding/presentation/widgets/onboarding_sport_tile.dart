@@ -114,14 +114,15 @@ class _OnboardingSportTileState extends State<OnboardingSportTile> {
                           AnimatedDefaultTextStyle(
                             duration: _selectionDuration,
                             curve: Curves.easeOut,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                                  color: widget.selected
-                                      ? AppColors.brand
-                                      : context.themeColors.onSurface,
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.15,
-                                ) ??
-                                TextStyle(),
+                            style:
+                                theme.textTheme.labelSmall?.copyWith(
+                                      color: widget.selected
+                                          ? AppColors.brand
+                                          : context.themeColors.onSurface,
+                                      fontWeight: FontWeight.w700,
+                                      height: 1.15,
+                                    ) ??
+                                    TextStyle(),
                             child: Text(
                               widget.option.label,
                               textAlign: TextAlign.center,

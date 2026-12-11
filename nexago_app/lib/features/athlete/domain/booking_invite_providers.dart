@@ -14,8 +14,8 @@ final bookingInviteServiceProvider = Provider<BookingInviteService>((ref) {
 });
 
 /// Doc do convite em tempo real (a tela reage ao aceite/cancelamento).
-final bookingInviteStreamProvider =
-    StreamProvider.autoDispose.family<BookingInvite?, String>((ref, inviteId) {
+final bookingInviteStreamProvider = StreamProvider.autoDispose
+    .family<BookingInvite?, String>((ref, inviteId) {
   return ref.watch(bookingInviteServiceProvider).watchInvite(inviteId);
 });
 
@@ -46,8 +46,7 @@ List<BookingInvite> liveReceivedBookingInvites(
 }) {
   final clock = now ?? DateTime.now();
   final live = invites
-      .where(
-          (i) => i.isPending && !i.isShareLink && clock.isBefore(i.expiresAt))
+      .where((i) => i.isPending && !i.isShareLink && clock.isBefore(i.expiresAt))
       .toList()
     ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   return live;

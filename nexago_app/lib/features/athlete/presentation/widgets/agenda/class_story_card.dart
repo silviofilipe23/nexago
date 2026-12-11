@@ -36,8 +36,9 @@ class ClassStoryCard extends StatelessWidget {
     final ink = BookingStoryArtFrame.inkOf(theme);
     final sub = BookingStoryArtFrame.subOf(theme);
     final accent = light ? BookingStoryCard.lightInk : AppColors.brandHover;
-    final rule =
-        light ? const Color(0x2E140A03) : Colors.white.withValues(alpha: 0.16);
+    final rule = light
+        ? const Color(0x2E140A03)
+        : Colors.white.withValues(alpha: 0.16);
     final showPeople =
         infos.contains(ClassStoryInfo.people) && data.people.isNotEmpty;
 
@@ -284,8 +285,9 @@ class _Avatars extends StatelessWidget {
                 size: _size,
                 hue:
                     BookingStoryAvatar.hues[i % BookingStoryAvatar.hues.length],
-                borderColor:
-                    light ? const Color(0xFFD8B686) : const Color(0xFF0B0B0C),
+                borderColor: light
+                    ? const Color(0xFFD8B686)
+                    : const Color(0xFF0B0B0C),
               ),
             ),
         ],

@@ -25,7 +25,8 @@ class AthleteQuestDailyMissionsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final list = missions?.missions ?? const <DailyMissionStatus>[];
     final done = list.where((m) => m.completed).length;
-    final total = list.isEmpty ? DailyMissionCatalog.all.length : list.length;
+    final total =
+        list.isEmpty ? DailyMissionCatalog.all.length : list.length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -136,9 +137,7 @@ class _MissionCard extends StatelessWidget {
                   title,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w800,
-                    color: completed
-                        ? context.themeColors.win
-                        : context.themeColors.onSurface,
+                    color: completed ? context.themeColors.win : context.themeColors.onSurface,
                   ),
                 ),
                 SizedBox(height: 2),

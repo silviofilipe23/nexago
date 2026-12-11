@@ -39,40 +39,40 @@ class AthleteSportsLevelsPage extends ConsumerWidget {
       appBar: _appBar(context, theme),
       body: switch (ui.status) {
         AthleteSportsLevelsStatus.loading => Center(
-            child: CircularProgressIndicator(color: AppColors.brand),
-          ),
+          child: CircularProgressIndicator(color: AppColors.brand),
+        ),
         AthleteSportsLevelsStatus.error => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                ui.errorMessage ?? 'Erro ao carregar perfil.',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: context.themeColors.onSurfaceMuted,
-                ),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              ui.errorMessage ?? 'Erro ao carregar perfil.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: context.themeColors.onSurfaceMuted,
               ),
             ),
           ),
+        ),
         AthleteSportsLevelsStatus.ready => _ReadyBody(
+          ui: ui,
+          onLevelSelected: (appSportId, level) => _onLevelSelected(
+            context,
             ui: ui,
-            onLevelSelected: (appSportId, level) => _onLevelSelected(
-              context,
-              ui: ui,
-              appSportId: appSportId,
-              level: level,
-              onConfirm: () => notifier.updateLevel(appSportId, level),
-            ),
-            onAddSport: (option) => _onAddSport(
-              context,
-              option: option,
-              onConfirm: (level) => notifier.addSport(option.id, level),
-            ),
-            onMakePrimary: (appSportId) => _confirmMakePrimary(
-              context,
-              sportLabel: _labelForSport(ui, appSportId),
-              onConfirm: () => notifier.setPrimary(appSportId),
-            ),
+            appSportId: appSportId,
+            level: level,
+            onConfirm: () => notifier.updateLevel(appSportId, level),
           ),
+          onAddSport: (option) => _onAddSport(
+            context,
+            option: option,
+            onConfirm: (level) => notifier.addSport(option.id, level),
+          ),
+          onMakePrimary: (appSportId) => _confirmMakePrimary(
+            context,
+            sportLabel: _labelForSport(ui, appSportId),
+            onConfirm: () => notifier.setPrimary(appSportId),
+          ),
+        ),
       },
     );
   }
@@ -259,7 +259,8 @@ class AthleteSportsLevelsPage extends ConsumerWidget {
                         child: OnboardingLevelTile(
                           option: option,
                           selected: selected == option.label,
-                          onTap: () => setState(() => selected = option.label),
+                          onTap: () =>
+                              setState(() => selected = option.label),
                         ),
                       );
                     }),
@@ -446,134 +447,132 @@ class _ReadyBody extends StatelessWidget {
     final theme = Theme.of(context);
     final canEdit = ui.canEdit;
 
-    return NexaReadableInset(
-        builder: (_, inset) => ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32)
-                  .add(EdgeInsets.symmetric(horizontal: inset)),
+    return NexaReadableInset(builder: (_, inset) => ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32).add(EdgeInsets.symmetric(horizontal: inset)),
+      children: [
+        if (ui.isSaving)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(
               children: [
-                if (ui.isSaving)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: AppColors.brand,
-                          ),
-                        ),
-                        SizedBox(width: 10),
-                        Text(
-                          'Salvando…',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: context.themeColors.onSurfaceMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                Text(
-                  'SEUS ESPORTES',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: context.themeColors.onSurfaceMuted,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.8,
-                    fontSize: 10,
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.brand,
                   ),
                 ),
-                SizedBox(height: 6),
-                // Texto único, sem condicional em "algum esporte destravado": ratchet
-                // e janela de correção coexistem por design (Task 4), e um texto que
-                // vale pros dois estados não pode contradizer o aviso do card abaixo
-                // (que é, esse sim, condicional a `levelLocked`). Ver fix pós-review
-                // no report da Task 4. Não fala da subida automática: ela depende das
-                // flags de `ratingLadders/{esporte}`, que "Como funciona" lê ao vivo.
+                SizedBox(width: 10),
                 Text(
-                  'No vôlei, seus resultados em torneios viram pontos de nível: veja '
-                  'quanto falta pra subir no ícone de ajuda. Até a sua primeira '
-                  'inscrição em cada esporte, você pode ajustar o nível livremente — '
-                  'depois, por conta própria, você só sobe; para corrigir um nível já '
-                  'travado, fale com o suporte.',
-                  style: theme.textTheme.bodySmall?.copyWith(
+                  'Salvando…',
+                  style: theme.textTheme.labelMedium?.copyWith(
                     color: context.themeColors.onSurfaceMuted,
-                    height: 1.35,
-                    fontSize: 12,
                   ),
                 ),
-                SizedBox(height: 10),
-                if (ui.enrollments.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 24),
-                    child: Text(
-                      'Adicione um esporte abaixo para começar.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: context.themeColors.onSurfaceMuted,
-                      ),
-                    ),
-                  )
-                else
-                  ...ui.enrollments.map((e) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          AthleteSportLevelCard(
-                            enrollment: e,
-                            totalGames: ui.totalGames,
-                            selectedLevel:
-                                ui.draft.levelByAppSportId[e.appSportId] ??
-                                    e.levelLabel,
-                            lockedLevelRank:
-                                ui.lockedLevelRankFor(e.appSportId) ?? -1,
-                            enabled: canEdit,
-                            levelLocked: ui.isLevelLockedFor(e.appSportId),
-                            onLevelSelected: (level) =>
-                                onLevelSelected(e.appSportId, level),
-                            onMakePrimary: () => onMakePrimary(e.appSportId),
-                          ),
-                          // Zona da escada (engine de rating) — só aparece quando a
-                          // engine já processou partidas do atleta neste esporte.
-                          AthleteLevelZoneCard(sportCode: e.firestoreSportId),
-                        ],
-                      ),
-                    );
-                  }),
-                SizedBox(height: 20),
-                Text(
-                  'ADICIONAR ESPORTE',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: context.themeColors.onSurfaceMuted,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.8,
-                    fontSize: 10,
-                  ),
-                ),
-                SizedBox(height: 10),
-                if (ui.availableToAdd.isEmpty)
-                  Text(
-                    'Você já adicionou todos os esportes disponíveis.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: context.themeColors.onSurfaceMuted,
-                    ),
-                  )
-                else
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: ui.availableToAdd.map((option) {
-                      return AthleteSportAddChip(
-                        option: option,
-                        enabled: canEdit,
-                        onTap: () => onAddSport(option),
-                      );
-                    }).toList(),
-                  ),
-                SizedBox(height: 24),
-                const AthleteSportsInviteBanner(),
               ],
-            ));
+            ),
+          ),
+        Text(
+          'SEUS ESPORTES',
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: context.themeColors.onSurfaceMuted,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.8,
+            fontSize: 10,
+          ),
+        ),
+        SizedBox(height: 6),
+        // Texto único, sem condicional em "algum esporte destravado": ratchet
+        // e janela de correção coexistem por design (Task 4), e um texto que
+        // vale pros dois estados não pode contradizer o aviso do card abaixo
+        // (que é, esse sim, condicional a `levelLocked`). Ver fix pós-review
+        // no report da Task 4. Não fala da subida automática: ela depende das
+        // flags de `ratingLadders/{esporte}`, que "Como funciona" lê ao vivo.
+        Text(
+          'No vôlei, seus resultados em torneios viram pontos de nível: veja '
+          'quanto falta pra subir no ícone de ajuda. Até a sua primeira '
+          'inscrição em cada esporte, você pode ajustar o nível livremente — '
+          'depois, por conta própria, você só sobe; para corrigir um nível já '
+          'travado, fale com o suporte.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: context.themeColors.onSurfaceMuted,
+            height: 1.35,
+            fontSize: 12,
+          ),
+        ),
+        SizedBox(height: 10),
+        if (ui.enrollments.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: Text(
+              'Adicione um esporte abaixo para começar.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: context.themeColors.onSurfaceMuted,
+              ),
+            ),
+          )
+        else
+          ...ui.enrollments.map((e) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AthleteSportLevelCard(
+                    enrollment: e,
+                    totalGames: ui.totalGames,
+                    selectedLevel:
+                        ui.draft.levelByAppSportId[e.appSportId] ??
+                            e.levelLabel,
+                    lockedLevelRank: ui.lockedLevelRankFor(e.appSportId) ?? -1,
+                    enabled: canEdit,
+                    levelLocked: ui.isLevelLockedFor(e.appSportId),
+                    onLevelSelected: (level) =>
+                        onLevelSelected(e.appSportId, level),
+                    onMakePrimary: () => onMakePrimary(e.appSportId),
+                  ),
+                  // Zona da escada (engine de rating) — só aparece quando a
+                  // engine já processou partidas do atleta neste esporte.
+                  AthleteLevelZoneCard(sportCode: e.firestoreSportId),
+                ],
+              ),
+            );
+          }),
+        SizedBox(height: 20),
+        Text(
+          'ADICIONAR ESPORTE',
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: context.themeColors.onSurfaceMuted,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.8,
+            fontSize: 10,
+          ),
+        ),
+        SizedBox(height: 10),
+        if (ui.availableToAdd.isEmpty)
+          Text(
+            'Você já adicionou todos os esportes disponíveis.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: context.themeColors.onSurfaceMuted,
+            ),
+          )
+        else
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: ui.availableToAdd.map((option) {
+              return AthleteSportAddChip(
+                option: option,
+                enabled: canEdit,
+                onTap: () => onAddSport(option),
+              );
+            }).toList(),
+          ),
+        SizedBox(height: 24),
+        const AthleteSportsInviteBanner(),
+      ],
+    ));
   }
 }
+

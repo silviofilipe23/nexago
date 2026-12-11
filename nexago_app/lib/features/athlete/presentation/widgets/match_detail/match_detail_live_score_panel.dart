@@ -160,8 +160,9 @@ class _SetScoreChip extends StatelessWidget {
     final borderColor = isCurrentSet
         ? AppColors.live.withValues(alpha: 0.55)
         : context.themeColors.onSurfaceMuted.withValues(alpha: 0.2);
-    final textColor =
-        isCurrentSet ? AppColors.live : context.themeColors.onSurfaceMuted;
+    final textColor = isCurrentSet
+        ? AppColors.live
+        : context.themeColors.onSurfaceMuted;
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),

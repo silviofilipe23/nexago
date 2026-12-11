@@ -24,8 +24,9 @@ class AthleteNotificationsRepository {
         .limit(inboxStreamLimit)
         .snapshots()
         .map(
-          (snap) =>
-              snap.docs.map(AthleteInboxNotification.fromFirestore).toList(),
+          (snap) => snap.docs
+              .map(AthleteInboxNotification.fromFirestore)
+              .toList(),
         );
   }
 
@@ -37,8 +38,7 @@ class AthleteNotificationsRepository {
     });
   }
 
-  Future<void> markAllRead(
-      String uid, List<AthleteInboxNotification> items) async {
+  Future<void> markAllRead(String uid, List<AthleteInboxNotification> items) async {
     if (uid.isEmpty) return;
     final unread = items.where((item) => item.isUnread).toList();
     if (unread.isEmpty) return;

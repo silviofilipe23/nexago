@@ -93,8 +93,9 @@ class _ArenaSearchFiltersSheetState extends State<_ArenaSearchFiltersSheet> {
   ArenaSearchFilters _draftFilters() {
     return widget.initial.copyWith(
       sportChip: _sportChip,
-      radiusKm:
-          _unlimitedRadius ? ArenaSearchFilters.unlimitedRadiusKm : _radiusKm,
+      radiusKm: _unlimitedRadius
+          ? ArenaSearchFilters.unlimitedRadiusKm
+          : _radiusKm,
       priceBand: _priceBand,
       surfaces: _surfaces,
       requiredAmenities: _amenities,

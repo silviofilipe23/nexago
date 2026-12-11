@@ -144,48 +144,46 @@ class _AthleteCompleteProfilePageState
           : RefreshIndicator(
               color: AppColors.brand,
               onRefresh: _syncRewards,
-              child: NexaReadableInset(
-                  builder: (_, inset) => ListView(
-                        physics: const AlwaysScrollableScrollPhysics(
-                          parent: BouncingScrollPhysics(),
+              child: NexaReadableInset(builder: (_, inset) => ListView(
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
+                ),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32).add(EdgeInsets.symmetric(horizontal: inset)),
+                children: [
+                  ProfileCompletionHeroCard(
+                    percent: completion.percent,
+                    remainingSteps: completion.remainingSteps,
+                    remainingXp: completion.remainingXp,
+                  ),
+                  SizedBox(height: 16),
+                  ...completion.steps.map(
+                    (status) => Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: ProfileCompletionStepTile(
+                        status: status,
+                        onTap: status.isDone
+                            ? null
+                            : () => _openStep(status.step),
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: 6),
+                  const ProfileCompletionRewardCard(),
+                  if (_syncing) ...[
+                    SizedBox(height: 16),
+                    Center(
+                      child: SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.brand,
                         ),
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32)
-                            .add(EdgeInsets.symmetric(horizontal: inset)),
-                        children: [
-                          ProfileCompletionHeroCard(
-                            percent: completion.percent,
-                            remainingSteps: completion.remainingSteps,
-                            remainingXp: completion.remainingXp,
-                          ),
-                          SizedBox(height: 16),
-                          ...completion.steps.map(
-                            (status) => Padding(
-                              padding: const EdgeInsets.only(bottom: 10),
-                              child: ProfileCompletionStepTile(
-                                status: status,
-                                onTap: status.isDone
-                                    ? null
-                                    : () => _openStep(status.step),
-                              ),
-                            ),
-                          ),
-                          SizedBox(height: 6),
-                          const ProfileCompletionRewardCard(),
-                          if (_syncing) ...[
-                            SizedBox(height: 16),
-                            Center(
-                              child: SizedBox(
-                                width: 24,
-                                height: 24,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: AppColors.brand,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      )),
+                      ),
+                    ),
+                  ],
+                ],
+              )),
             ),
     );
   }

@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nexago_app/core/layout/nexa_breakpoints.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import 'package:nexago_app/core/ui/app_snackbar.dart';
 
 import '../../domain/match_ops/match_ops_providers.dart';
 import '../../domain/match_ops/schedule_grid_logic.dart';
+import '../../domain/match_ops/schedule_grid_queue_logic.dart';
 import '../../domain/tournament_ops/tournament_ops_providers.dart';
 import '../../../tournaments/domain/tournament_match.dart';
 import 'organizer_match_error.dart';
 import 'organizer_match_navigation.dart';
 import 'sheets/organizer_schedule_match_sheet.dart';
+import 'widgets/organizer_court_schedule_grid_queue.dart';
 import 'widgets/organizer_court_schedule_grid_widgets.dart';
 
 /// H1 — Grade do dia.
@@ -31,6 +34,15 @@ class _OrganizerCourtScheduleGridPageState
     extends ConsumerState<OrganizerCourtScheduleGridPage> {
   late final ScrollController _gridHorizontalScrollController;
   late final ScrollController _headerHorizontalScrollController;
+
+  /// Partida escolhida na fila do tablet; o próximo toque na grade agenda.
+  String? _selectedQueueMatchId;
+
+  /// "Só com as equipes definidas" na fila.
+  bool _onlyReady = false;
+
+  /// Uma partida da fila está sendo arrastada até a grade.
+  bool _queueDragging = false;
 
   @override
   void initState() {
@@ -138,6 +150,9 @@ class _OrganizerCourtScheduleGridPageState
         );
       }
       if (mounted) {
+        if (_selectedQueueMatchId == match.id) {
+          setState(() => _selectedQueueMatchId = null);
+        }
         showAppSnackBar(context, 'Horário atualizado.');
       }
     } catch (e) {
@@ -145,6 +160,51 @@ class _OrganizerCourtScheduleGridPageState
         showAppSnackBar(context, friendlyScheduleError(e), isError: true);
       }
     }
+  }
+
+  void _toggleQueueSelection(TournamentMatch match) {
+    setState(() {
+      _selectedQueueMatchId =
+          _selectedQueueMatchId == match.id ? null : match.id;
+    });
+  }
+
+  void _selectDay(String key) {
+    setState(() => _selectedQueueMatchId = null);
+    ref
+        .read(organizerScheduleGridDayKeyProvider(widget.tournamentId).notifier)
+        .select(key);
+  }
+
+  /// No tablet a fila fica ao lado da grade (ou embaixo, quando a área não
+  /// comporta as duas lado a lado), como no portal.
+  Widget _layoutWithQueue({required Widget grid, Widget? queue}) {
+    if (queue == null) return grid;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (ScheduleGridQueueLogic.fitsBeside(constraints.maxWidth)) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: grid),
+              const SizedBox(width: ScheduleGridQueueLogic.panelGap),
+              SizedBox(
+                width: ScheduleGridQueueLogic.panelWidth,
+                child: queue,
+              ),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(flex: 3, child: grid),
+            const SizedBox(height: ScheduleGridQueueLogic.panelGap),
+            Expanded(flex: 2, child: queue),
+          ],
+        );
+      },
+    );
   }
 
   @override
@@ -182,7 +242,7 @@ class _OrganizerCourtScheduleGridPageState
         .watch(organizerTournamentDetailProvider(widget.tournamentId))
         .valueOrNull;
     final tournamentName = detail?.summary?.name ?? '';
-    final categoryNames = _categoryNames(dayMatches, categories);
+    final categoryNames = _categoryNames(allMatches, categories);
     final categoryMatchesByCategoryId =
         _categoryMatchesByCategoryId(allMatches);
     final categoryTones = ScheduleGridLogic.categoryTones([
@@ -194,6 +254,36 @@ class _OrganizerCourtScheduleGridPageState
         const {};
     final wide = MediaQuery.sizeOf(context).width >= 600;
     final canSchedule = unscheduled > 0;
+    final tablet =
+        NexaBreakpoints.usesNavigationRail(MediaQuery.sizeOf(context));
+    final queue = ScheduleGridQueueLogic.queue(
+      allMatches: allMatches,
+      onGridIds: {for (final match in scheduled) match.id},
+      onlyReady: _onlyReady,
+    );
+    TournamentMatch? selectedQueueMatch;
+    for (final match in queue) {
+      if (match.id == _selectedQueueMatchId) selectedQueueMatch = match;
+    }
+    final queuePanel = tablet && courts.isNotEmpty
+        ? ScheduleGridQueuePanel(
+            matches: queue,
+            courts: courts,
+            selectedMatch: selectedQueueMatch,
+            onlyReady: _onlyReady,
+            defaultDurationMin: config.defaultMatchDurationMin,
+            categoryNamesByMatchId: categoryNames,
+            categoryTones: categoryTones,
+            categoryMatchesByCategoryId: categoryMatchesByCategoryId,
+            enrichedByMatchId: enrichedByMatchId,
+            onSelect: _toggleQueueSelection,
+            onDismissSelection: () =>
+                setState(() => _selectedQueueMatchId = null),
+            onOnlyReadyChanged: (value) => setState(() => _onlyReady = value),
+            onDragStarted: (_) => setState(() => _queueDragging = true),
+            onDragEnded: () => setState(() => _queueDragging = false),
+          )
+        : null;
 
     return Scaffold(
       backgroundColor: context.themeColors.canvas,
@@ -216,17 +306,20 @@ class _OrganizerCourtScheduleGridPageState
                           )
                       : null,
                 ),
-                ScheduleGridMiniButton(
-                  icon: Icons.format_list_bulleted_rounded,
-                  label: unscheduled > 0
-                      ? 'Fila de partidas ($unscheduled)'
-                      : 'Fila de partidas',
-                  onPressed: canSchedule
-                      ? () => context.push(
-                            organizerMatchSchedulePickPath(widget.tournamentId),
-                          )
-                      : null,
-                ),
+                // No tablet a fila já está ao lado da grade.
+                if (!tablet)
+                  ScheduleGridMiniButton(
+                    icon: Icons.format_list_bulleted_rounded,
+                    label: unscheduled > 0
+                        ? 'Fila de partidas ($unscheduled)'
+                        : 'Fila de partidas',
+                    onPressed: canSchedule
+                        ? () => context.push(
+                              organizerMatchSchedulePickPath(
+                                  widget.tournamentId),
+                            )
+                        : null,
+                  ),
               ],
             ),
             Expanded(
@@ -245,90 +338,90 @@ class _OrganizerCourtScheduleGridPageState
                           tournamentDays,
                           allMatches,
                         ),
-                        onDaySelected: (key) => ref
-                            .read(
-                              organizerScheduleGridDayKeyProvider(
-                                widget.tournamentId,
-                              ).notifier,
-                            )
-                            .select(key),
+                        onDaySelected: _selectDay,
                       ),
                       SizedBox(height: wide ? 18 : 14),
                     ],
                     Expanded(
-                      child: courts.isEmpty
-                          ? const ScheduleGridEmptyCard(
-                              title: 'Quadras não configuradas',
-                              message: 'A grade tira as quadras do torneio. '
-                                  'Configure as quadras do evento pra liberar '
-                                  'o agendamento.',
-                            )
-                          : ScheduleGridCard(
-                              padding: wide ? 20 : 12,
-                              child: LayoutBuilder(
-                                builder: (context, constraints) {
-                                  final courtColumnWidth =
-                                      ScheduleGridLogic.fittedCourtColumnWidth(
-                                    availableWidth: constraints.maxWidth,
-                                    courtCount: courts.length,
-                                  );
-                                  return Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      ScheduleGridCourtHeaders(
-                                        courts: courts,
-                                        timeColumnWidth:
-                                            ScheduleGridLogic.timeColumnWidth,
-                                        courtColumnWidth: courtColumnWidth,
-                                        horizontalScrollController:
-                                            _headerHorizontalScrollController,
-                                      ),
-                                      Expanded(
-                                        child: ScheduleGridBody(
+                      child: _layoutWithQueue(
+                        queue: queuePanel,
+                        grid: courts.isEmpty
+                            ? const ScheduleGridEmptyCard(
+                                title: 'Quadras não configuradas',
+                                message: 'A grade tira as quadras do torneio. '
+                                    'Configure as quadras do evento pra liberar '
+                                    'o agendamento.',
+                              )
+                            : ScheduleGridCard(
+                                padding: wide ? 20 : 12,
+                                child: LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    final courtColumnWidth = ScheduleGridLogic
+                                        .fittedCourtColumnWidth(
+                                      availableWidth: constraints.maxWidth,
+                                      courtCount: courts.length,
+                                    );
+                                    return Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        ScheduleGridCourtHeaders(
                                           courts: courts,
-                                          slots: slots,
-                                          gridStart: gridStart,
-                                          matchesByCourt: matchesByCourt,
-                                          categoryLabelsByMatchId:
-                                              categoryNames,
-                                          categoryAccentByCategoryId:
-                                              categoryTones,
-                                          categoryMatchesByCategoryId:
-                                              categoryMatchesByCategoryId,
-                                          enrichedByMatchId: enrichedByMatchId,
-                                          defaultDurationMin:
-                                              config.defaultMatchDurationMin,
-                                          selectedDayKey: dayKey,
-                                          horizontalScrollController:
-                                              _gridHorizontalScrollController,
+                                          timeColumnWidth:
+                                              ScheduleGridLogic.timeColumnWidth,
                                           courtColumnWidth: courtColumnWidth,
-                                          onMatchTap: (match) =>
-                                              showOrganizerScheduleMatchSheet(
-                                            context,
-                                            tournamentId: widget.tournamentId,
-                                            match: match,
+                                          horizontalScrollController:
+                                              _headerHorizontalScrollController,
+                                        ),
+                                        Expanded(
+                                          child: ScheduleGridBody(
                                             courts: courts,
-                                            allMatches: allMatches,
-                                            config: config,
-                                            dayKey: dayKey,
-                                          ),
-                                          onDropMatch:
-                                              (match, courtId, slotStart) =>
-                                                  _dropMatch(
-                                            match,
-                                            courtId,
-                                            slotStart,
-                                            config,
-                                            dayKey,
+                                            slots: slots,
+                                            gridStart: gridStart,
+                                            matchesByCourt: matchesByCourt,
+                                            categoryLabelsByMatchId:
+                                                categoryNames,
+                                            categoryAccentByCategoryId:
+                                                categoryTones,
+                                            categoryMatchesByCategoryId:
+                                                categoryMatchesByCategoryId,
+                                            enrichedByMatchId:
+                                                enrichedByMatchId,
+                                            defaultDurationMin:
+                                                config.defaultMatchDurationMin,
+                                            selectedDayKey: dayKey,
+                                            horizontalScrollController:
+                                                _gridHorizontalScrollController,
+                                            courtColumnWidth: courtColumnWidth,
+                                            armedMatch: selectedQueueMatch,
+                                            externalDragging: _queueDragging,
+                                            onMatchTap: (match) =>
+                                                showOrganizerScheduleMatchSheet(
+                                              context,
+                                              tournamentId: widget.tournamentId,
+                                              match: match,
+                                              courts: courts,
+                                              allMatches: allMatches,
+                                              config: config,
+                                              dayKey: dayKey,
+                                            ),
+                                            onDropMatch:
+                                                (match, courtId, slotStart) =>
+                                                    _dropMatch(
+                                              match,
+                                              courtId,
+                                              slotStart,
+                                              config,
+                                              dayKey,
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                    ],
-                                  );
-                                },
+                                      ],
+                                    );
+                                  },
+                                ),
                               ),
-                            ),
+                      ),
                     ),
                   ],
                 ),

@@ -211,12 +211,20 @@ class ScheduleGridBody extends StatefulWidget {
     required this.onDropMatch,
     this.horizontalScrollController,
     this.courtColumnWidth = ScheduleGridLogic.courtColumnWidth,
+    this.armedMatch,
+    this.externalDragging = false,
   });
 
   final List<TournamentCourt> courts;
   final List<DateTime> slots;
   final DateTime gridStart;
   final Map<String, List<TournamentMatch>> matchesByCourt;
+
+  /// Partida escolhida na fila: com ela, tocar num horário livre agenda.
+  final TournamentMatch? armedMatch;
+
+  /// Uma partida da fila está sendo arrastada sobre a grade.
+  final bool externalDragging;
 
   /// Nome da categoria de cada partida. Vazio quando o torneio tem uma
   /// categoria só — repetiria em todo card, e o portal também omite.
@@ -503,7 +511,15 @@ class _ScheduleGridBodyState extends State<ScheduleGridBody> {
                         enrichedByMatchId: widget.enrichedByMatchId,
                         defaultDurationMin: widget.defaultDurationMin,
                         columnWidth: columnWidth,
-                        draggingMatchId: _draggingMatchId,
+                        dragActive:
+                            _draggingMatchId != null || widget.externalDragging,
+                        onSlotTap: widget.armedMatch == null
+                            ? null
+                            : (courtId, slotStart) => _handleDropMatch(
+                                  widget.armedMatch!,
+                                  courtId,
+                                  slotStart,
+                                ),
                         savingMatchId: _savingMatchId,
                         onMatchTap: widget.onMatchTap,
                         onDropMatch: _handleDropMatch,
@@ -750,7 +766,8 @@ class _ScheduleGridCourtColumn extends StatelessWidget {
     required this.enrichedByMatchId,
     required this.defaultDurationMin,
     required this.columnWidth,
-    required this.draggingMatchId,
+    required this.dragActive,
+    this.onSlotTap,
     required this.savingMatchId,
     required this.onMatchTap,
     required this.onDropMatch,
@@ -771,7 +788,10 @@ class _ScheduleGridCourtColumn extends StatelessWidget {
   final Map<String, TournamentMatchCardViewModel> enrichedByMatchId;
   final int defaultDurationMin;
   final double columnWidth;
-  final String? draggingMatchId;
+  final bool dragActive;
+
+  /// Com uma partida escolhida na fila, o toque no slot agenda ali.
+  final void Function(String courtId, DateTime slotStart)? onSlotTap;
   final String? savingMatchId;
   final ValueChanged<TournamentMatch> onMatchTap;
   final Future<void> Function(
@@ -838,8 +858,9 @@ class _ScheduleGridCourtColumn extends StatelessWidget {
               courtId: court.id,
               slot: slots[i],
               gridStart: gridStart,
-              showDropHint: draggingMatchId != null,
+              showDropHint: dragActive,
               onDropMatch: onDropMatch,
+              onTap: onSlotTap,
             ),
           ),
         for (final match in matches) _positionedCard(match),
@@ -862,7 +883,7 @@ class _ScheduleGridCourtColumn extends StatelessWidget {
       right: _inset,
       height: height,
       child: IgnorePointer(
-        ignoring: draggingMatchId != null || savingMatchId != null,
+        ignoring: dragActive || savingMatchId != null,
         child: LongPressDraggable<TournamentMatch>(
           data: match,
           maxSimultaneousDrags: saving ? 0 : 1,
@@ -898,12 +919,14 @@ class _ScheduleGridDropSlot extends StatelessWidget {
     required this.gridStart,
     required this.showDropHint,
     required this.onDropMatch,
+    this.onTap,
   });
 
   final String courtId;
   final DateTime slot;
   final DateTime gridStart;
   final bool showDropHint;
+  final void Function(String courtId, DateTime slotStart)? onTap;
   final Future<void> Function(
     TournamentMatch match,
     String courtId,
@@ -912,7 +935,7 @@ class _ScheduleGridDropSlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DragTarget<TournamentMatch>(
+    final target = DragTarget<TournamentMatch>(
       onWillAcceptWithDetails: (_) => showDropHint,
       onAcceptWithDetails: (details) {
         onDropMatch(
@@ -933,6 +956,23 @@ class _ScheduleGridDropSlot extends StatelessWidget {
           child: const SizedBox.expand(),
         );
       },
+    );
+    final tap = onTap;
+    if (tap == null) return target;
+    final slotStart = ScheduleGridLogic.slotDateTime(
+      gridStart: gridStart,
+      slot: slot,
+    );
+    final time = ScheduleGridLogic.timeLabel(slot);
+    return Semantics(
+      button: true,
+      label: 'Agendar às $time',
+      child: GestureDetector(
+        key: ValueKey('schedule-grid-slot-$courtId-$time'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => tap(courtId, slotStart),
+        child: target,
+      ),
     );
   }
 }

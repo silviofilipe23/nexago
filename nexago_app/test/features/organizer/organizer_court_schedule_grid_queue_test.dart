@@ -1,0 +1,409 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nexago_app/core/theme/app_theme.dart';
+import 'package:nexago_app/core/time/nexago_event_timezone.dart';
+import 'package:nexago_app/features/organizer/domain/match_ops/match_ops_models.dart';
+import 'package:nexago_app/features/organizer/domain/match_ops/schedule_grid_logic.dart';
+import 'package:nexago_app/features/organizer/domain/match_ops/schedule_grid_queue_logic.dart';
+import 'package:nexago_app/features/organizer/presentation/match_ops/widgets/organizer_court_schedule_grid_queue.dart';
+import 'package:nexago_app/features/organizer/presentation/match_ops/widgets/organizer_court_schedule_grid_widgets.dart';
+import 'package:nexago_app/features/tournaments/domain/tournament_match.dart';
+import 'package:nexago_app/features/tournaments/domain/tournament_match_status.dart';
+
+const _day = '2026-06-16';
+const _courts = [
+  TournamentCourt(id: 'Q1', name: 'Quadra 1', order: 0),
+  TournamentCourt(id: 'Q2', name: 'Quadra 2', order: 1),
+];
+
+TournamentMatch _match({
+  required String id,
+  int matchNumber = 1,
+  String status = TournamentMatchStatus.scheduled,
+  String matchType = 'wb',
+  String teamAId = 'a',
+  String teamBId = 'b',
+  String courtId = '',
+  DateTime? scheduleTime,
+  String dayKey = '',
+}) {
+  return TournamentMatch(
+    id: id,
+    tournamentId: 't1',
+    categoryId: 'cat1',
+    round: 1,
+    matchType: matchType,
+    poolId: '',
+    isGroupMatch: false,
+    teamAId: teamAId,
+    teamBId: teamBId,
+    status: status,
+    resultA: '',
+    resultB: '',
+    matchNumber: matchNumber,
+    courtId: courtId,
+    scheduleTime: scheduleTime,
+    dayKey: dayKey,
+    teamADescription: 'Igor Souza / João Reis',
+    teamBDescription:
+        teamBId.isEmpty ? 'Vencedor do jogo 3' : 'Bruno Lima / Carlos Melo',
+  );
+}
+
+DateTime _at(int day, int hour, [int minute = 0]) => nexagoEventDateTime(
+      year: 2026,
+      month: 6,
+      day: day,
+      hour: hour,
+      minute: minute,
+    );
+
+Future<void> _pump(
+  WidgetTester tester,
+  Widget child, {
+  Size size = const Size(1180, 820),
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: AppTheme.dark,
+      home: Scaffold(body: child),
+    ),
+  );
+  await tester.pump();
+}
+
+Widget _panel({
+  required List<TournamentMatch> matches,
+  TournamentMatch? selected,
+  bool onlyReady = false,
+  ValueChanged<TournamentMatch>? onSelect,
+  VoidCallback? onDismiss,
+  ValueChanged<bool>? onOnlyReadyChanged,
+}) {
+  return SizedBox(
+    width: ScheduleGridQueueLogic.panelWidth,
+    height: 760,
+    child: ScheduleGridQueuePanel(
+      matches: matches,
+      courts: _courts,
+      selectedMatch: selected,
+      onlyReady: onlyReady,
+      defaultDurationMin: 40,
+      onSelect: onSelect ?? (_) {},
+      onDismissSelection: onDismiss ?? () {},
+      onOnlyReadyChanged: onOnlyReadyChanged ?? (_) {},
+    ),
+  );
+}
+
+Widget _body({
+  TournamentMatch? armed,
+  bool externalDragging = false,
+  required Future<void> Function(TournamentMatch, String, DateTime) onDrop,
+}) {
+  final slots = ScheduleGridLogic.gridTimeSlotsForDay(dayKey: _day);
+  return ScheduleGridBody(
+    courts: _courts,
+    slots: slots,
+    gridStart: slots.first,
+    matchesByCourt: const {},
+    categoryLabelsByMatchId: const {},
+    categoryAccentByCategoryId: const {},
+    categoryMatchesByCategoryId: const {},
+    enrichedByMatchId: const {},
+    defaultDurationMin: 30,
+    selectedDayKey: _day,
+    courtColumnWidth: 200,
+    armedMatch: armed,
+    externalDragging: externalDragging,
+    onMatchTap: (_) {},
+    onDropMatch: onDrop,
+  );
+}
+
+void main() {
+  setUpAll(() async {
+    await initializeNexagoEventTimezone();
+  });
+
+  group('ScheduleGridQueueLogic.queue', () {
+    test('tira as partidas da grade do dia, encerradas e canceladas', () {
+      final matches = [
+        _match(id: 'grid', matchNumber: 1),
+        _match(id: 'done', status: TournamentMatchStatus.completed),
+        _match(id: 'canceled', status: TournamentMatchStatus.canceled),
+        _match(id: 'waiting', matchNumber: 4),
+      ];
+      final queue = ScheduleGridQueueLogic.queue(
+        allMatches: matches,
+        onGridIds: {'grid'},
+      );
+      expect(queue.map((m) => m.id), ['waiting']);
+    });
+
+    test('ordena pelo número do jogo', () {
+      final queue = ScheduleGridQueueLogic.queue(
+        allMatches: [
+          _match(id: 'c', matchNumber: 9),
+          _match(id: 'a', matchNumber: 2),
+          _match(id: 'b', matchNumber: 5),
+        ],
+        onGridIds: const {},
+      );
+      expect(queue.map((m) => m.id), ['a', 'b', 'c']);
+    });
+
+    test('partida agendada em outro dia continua na fila', () {
+      final queue = ScheduleGridQueueLogic.queue(
+        allMatches: [
+          _match(
+            id: 'other-day',
+            courtId: 'Q1',
+            scheduleTime: _at(17, 9),
+            dayKey: '2026-06-17',
+          ),
+        ],
+        onGridIds: const {},
+      );
+      expect(queue, hasLength(1));
+    });
+
+    test('"só com as equipes definidas" esconde lado em aberto', () {
+      final matches = [
+        _match(id: 'ready'),
+        _match(id: 'open', teamBId: ''),
+        _match(id: 'koc', matchType: 'koc round', teamAId: '', teamBId: ''),
+      ];
+      final queue = ScheduleGridQueueLogic.queue(
+        allMatches: matches,
+        onGridIds: const {},
+        onlyReady: true,
+      );
+      expect(queue.map((m) => m.id), ['ready', 'koc']);
+    });
+  });
+
+  group('ScheduleGridQueueLogic', () {
+    test('a fila vai ao lado quando cabem duas quadras e os 300 da fila', () {
+      // iPad deitado: 1180 menos a barra de 88 e as margens de 32.
+      expect(ScheduleGridQueueLogic.fitsBeside(1180 - 88 - 64), isTrue);
+      // iPad em pé: a fila desce para baixo da grade.
+      expect(ScheduleGridQueueLogic.fitsBeside(820 - 88 - 64), isFalse);
+    });
+
+    test('título e vazio seguem o portal', () {
+      expect(ScheduleGridQueueLogic.title(0), 'Fila de partidas');
+      expect(ScheduleGridQueueLogic.title(3), 'Fila de partidas (3)');
+      expect(
+        ScheduleGridQueueLogic.emptyLabel(onlyReady: false),
+        'Nenhuma partida aguardando horário',
+      );
+      expect(
+        ScheduleGridQueueLogic.emptyLabel(onlyReady: true),
+        'Nenhuma partida neste filtro',
+      );
+    });
+
+    test('rótulos de horário usam o dia da jornada', () {
+      final match = _match(
+        id: 'm',
+        courtId: 'Q2',
+        scheduleTime: _at(17, 0, 30),
+        dayKey: '2026-06-16',
+      );
+      expect(
+        ScheduleGridQueueLogic.scheduledElsewhereLabel(match),
+        'agendada 16/06 às 00:30',
+      );
+      expect(
+        ScheduleGridQueueLogic.scheduleLabel(match, _courts),
+        '16/06 · 00:30 · Quadra 2',
+      );
+    });
+
+    test('a dica traz a duração padrão', () {
+      expect(
+        ScheduleGridQueueLogic.hint(selected: null, defaultDurationMin: 40),
+        endsWith('Duração padrão: 40 min.'),
+      );
+    });
+  });
+
+  group('ScheduleGridQueuePanel', () {
+    testWidgets('mostra o título com o total, as partidas e a dica', (
+      tester,
+    ) async {
+      TournamentMatch? tapped;
+      final matches = [
+        _match(id: 'm1', matchNumber: 3),
+        _match(id: 'm2', matchNumber: 8, teamBId: ''),
+      ];
+      await _pump(
+        tester,
+        _panel(matches: matches, onSelect: (m) => tapped = m),
+      );
+
+      expect(find.text('AGUARDANDO HORÁRIO'), findsOneWidget);
+      expect(find.text('Fila de partidas (2)'), findsOneWidget);
+      expect(find.textContaining('#3'), findsOneWidget);
+      expect(find.textContaining('Vencedor do jogo 3'), findsOneWidget);
+      expect(find.textContaining('Duração padrão: 40 min.'), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const ValueKey('schedule-grid-queue-item-m1')),
+      );
+      expect(tapped?.id, 'm1');
+    });
+
+    testWidgets('fila vazia mostra o aviso do portal', (tester) async {
+      await _pump(tester, _panel(matches: const []));
+      expect(find.text('Fila de partidas'), findsOneWidget);
+      expect(find.text('Nenhuma partida aguardando horário'), findsOneWidget);
+    });
+
+    testWidgets('partida selecionada aparece no topo e pode ser cancelada', (
+      tester,
+    ) async {
+      var dismissed = false;
+      final match = _match(id: 'm1', matchNumber: 3);
+      await _pump(
+        tester,
+        _panel(
+          matches: [match],
+          selected: match,
+          onDismiss: () => dismissed = true,
+        ),
+      );
+
+      expect(find.text('PARTIDA SELECIONADA'), findsOneWidget);
+      expect(find.text('Sem horário'), findsOneWidget);
+      expect(
+        find.text('Toque num horário livre da grade pra agendar.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byTooltip('Cancelar seleção'));
+      expect(dismissed, isTrue);
+    });
+
+    testWidgets('o filtro "só com as equipes definidas" avisa a mudança', (
+      tester,
+    ) async {
+      bool? value;
+      await _pump(
+        tester,
+        _panel(matches: const [], onOnlyReadyChanged: (v) => value = v),
+      );
+      await tester.tap(find.text('Só com as equipes definidas'));
+      expect(value, isTrue);
+    });
+  });
+
+  group('ScheduleGridBody com a fila', () {
+    testWidgets('sem partida escolhida, o horário da grade não agenda', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        SizedBox(height: 700, child: _body(onDrop: (_, __, ___) async {})),
+      );
+      expect(find.byKey(const ValueKey('schedule-grid-slot-Q1-07:30')),
+          findsNothing);
+    });
+
+    testWidgets('com partida escolhida, tocar no horário agenda ali', (
+      tester,
+    ) async {
+      final armed = _match(id: 'm1');
+      String? court;
+      DateTime? start;
+      await _pump(
+        tester,
+        SizedBox(
+          height: 700,
+          child: _body(
+            armed: armed,
+            onDrop: (match, courtId, slotStart) async {
+              court = courtId;
+              start = slotStart;
+            },
+          ),
+        ),
+      );
+
+      await tester
+          .tap(find.byKey(const ValueKey('schedule-grid-slot-Q2-07:30')));
+      await tester.pump();
+      expect(court, 'Q2');
+      expect(ScheduleGridLogic.timeLabel(start!), '07:30');
+    });
+
+    testWidgets('arrastar da fila até a grade agenda no horário solto', (
+      tester,
+    ) async {
+      final match = _match(id: 'm1', matchNumber: 3);
+      var dragging = false;
+      String? court;
+      await _pump(
+        tester,
+        StatefulBuilder(
+          builder: (context, setState) => Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 560,
+                height: 700,
+                child: _body(
+                  externalDragging: dragging,
+                  onDrop: (_, courtId, __) async => court = courtId,
+                ),
+              ),
+              SizedBox(
+                width: 300,
+                child: ScheduleGridQueueItem(
+                  entry: ScheduleGridQueueEntry(
+                    match: match,
+                    sideA: const ScheduleGridCardSide(
+                      label: 'Igor / João',
+                      players: [],
+                      pending: false,
+                    ),
+                    sideB: const ScheduleGridCardSide(
+                      label: 'Bruno / Carlos',
+                      players: [],
+                      pending: false,
+                    ),
+                  ),
+                  selected: false,
+                  onTap: () {},
+                  onDragStarted: () => setState(() => dragging = true),
+                  onDragEnded: () => setState(() => dragging = false),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      final from = tester.getCenter(
+        find.byKey(const ValueKey('schedule-grid-queue-item-m1')),
+      );
+      // Meio da coluna da Quadra 1, no primeiro slot.
+      final to = Offset(ScheduleGridLogic.timeColumnWidth + 100, 60);
+      final gesture = await tester.startGesture(from);
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+      await gesture.moveTo(to);
+      await tester.pump();
+      await gesture.moveTo(to + const Offset(0, 2));
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(court, 'Q1');
+      expect(dragging, isFalse);
+    });
+  });
+}

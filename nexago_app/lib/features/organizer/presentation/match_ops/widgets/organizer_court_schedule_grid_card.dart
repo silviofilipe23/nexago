@@ -207,9 +207,9 @@ class _CardContent extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 3),
-        _SideRow(side: sideA),
+        ScheduleGridTeamRow(side: sideA),
         const SizedBox(height: 4),
-        _SideRow(side: sideB),
+        ScheduleGridTeamRow(side: sideB),
         const SizedBox(height: 3),
         Text.rich(
           TextSpan(
@@ -276,12 +276,22 @@ class ScheduleGridLivePill extends StatelessWidget {
   }
 }
 
-class _SideRow extends StatelessWidget {
-  const _SideRow({required this.side});
+/// Um lado da partida: rostos empilhados + nome da equipe (`og-agenda-team`).
+class ScheduleGridTeamRow extends StatelessWidget {
+  const ScheduleGridTeamRow({
+    super.key,
+    required this.side,
+    this.faceSize = 20,
+    this.fontSize = 12,
+    this.fontWeight = FontWeight.w700,
+    this.maxLines = 1,
+  });
 
   final ScheduleGridCardSide side;
-
-  static const double faceSize = 20;
+  final double faceSize;
+  final double fontSize;
+  final FontWeight fontWeight;
+  final int maxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -296,11 +306,11 @@ class _SideRow extends StatelessWidget {
         Expanded(
           child: Text(
             side.label,
-            maxLines: 1,
+            maxLines: maxLines,
             overflow: TextOverflow.ellipsis,
             style: AppTypography.soraRegular(
-              fontSize: 12,
-              fontWeight: side.pending ? FontWeight.w600 : FontWeight.w700,
+              fontSize: fontSize,
+              fontWeight: side.pending ? FontWeight.w600 : fontWeight,
               color: side.pending ? colors.onSurfaceMuted : colors.onSurface,
               height: 1.25,
             ),

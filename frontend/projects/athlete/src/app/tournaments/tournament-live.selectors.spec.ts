@@ -10,6 +10,7 @@ import {
   hasPendingKnockout,
   isSameSaoPauloDay,
   knockoutLabelOf,
+  knockoutTeamIdsOf,
   liveMatchesOf,
   liveStreamCourtLabel,
   myDayTimeline,
@@ -299,6 +300,77 @@ describe('qualificationOf', () => {
   it('devolve null quando o atleta não está na tabela do grupo', () => {
     expect(qualificationOf([match({ id: 'x' })], 'pool-a', 'Z', standings, 2)).toBeNull();
     expect(qualificationOf([match({ id: 'x' })], 'pool-a', null, standings, 2)).toBeNull();
+  });
+});
+
+/** Modo "melhores campanhas" (`overallQualifiers` > 0): a colocação no grupo não decide a vaga —
+ *  o único sinal confiável é a dupla estar numa partida do mata-mata, que o servidor preenche
+ *  quando todos os grupos terminam. */
+describe('qualificationOf — melhores campanhas', () => {
+  const standings = [{ teamId: 'A' }, { teamId: 'B' }, { teamId: 'C' }];
+  const groupDone = match({ id: 'grupo', status: 'Completed', teamAId: 'A', teamBId: 'C', winnerId: 'A' });
+  const bracket = (partial: Partial<TournamentMatch> & Pick<TournamentMatch, 'id'>) =>
+    match({ poolId: '', isGroupMatch: false, matchType: 'knockout', round: 2, teamAId: '', teamBId: '', ...partial });
+
+  it('melhores campanhas: dupla numa partida do mata-mata está classificada, mesmo em 3º do grupo', () => {
+    const matches = [groupDone, bracket({ id: 'semi-1', teamAId: 'X', teamBId: 'C' }), bracket({ id: 'semi-2', teamAId: 'Y', teamBId: 'Z' })];
+    const info = qualificationOf(matches, 'pool-a', 'C', standings, 1, 4);
+    expect(info).toEqual(jasmine.objectContaining({ rank: 3, qualifies: true, decided: true, remainingMatches: 0 }));
+  });
+
+  it('melhores campanhas: grupo encerrado e 1ª rodada do mata-mata cheia sem a dupla — não classificou', () => {
+    const matches = [
+      groupDone,
+      bracket({ id: 'semi-1', teamAId: 'X', teamBId: 'W' }),
+      bracket({ id: 'semi-2', teamAId: 'Y', teamBId: 'Z' }),
+      bracket({ id: 'final', round: 3 }),
+    ];
+    const info = qualificationOf(matches, 'pool-a', 'A', standings, 2, 4);
+    expect(info).toEqual(jasmine.objectContaining({ rank: 1, qualifies: false, decided: true }));
+  });
+
+  it('melhores campanhas: grupo encerrado com vaga do mata-mata ainda vazia — indefinido, nem pelo 1º lugar', () => {
+    const matches = [groupDone, bracket({ id: 'semi-1', teamAId: 'X', teamBId: 'W' }), bracket({ id: 'semi-2', teamAId: 'Y' })];
+    const info = qualificationOf(matches, 'pool-a', 'A', standings, 2, 4);
+    expect(info).toEqual(jasmine.objectContaining({ rank: 1, qualifies: false, decided: false, remainingMatches: 0 }));
+  });
+
+  it('melhores campanhas: sem mata-mata publicado, grupo encerrado segue indefinido', () => {
+    const info = qualificationOf([groupDone], 'pool-a', 'A', standings, 2, 4);
+    expect(info).toEqual(jasmine.objectContaining({ qualifies: false, decided: false }));
+  });
+
+  it('melhores campanhas: grupo em andamento não afirma nada', () => {
+    const matches = [groupDone, match({ id: 'aberta', teamAId: 'A', teamBId: 'B' })];
+    const info = qualificationOf(matches, 'pool-a', 'A', standings, 2, 4);
+    expect(info).toEqual(jasmine.objectContaining({ rank: 1, qualifies: false, decided: false, remainingMatches: 1 }));
+  });
+
+  it('melhores campanhas: mata-mata de OUTRA categoria não classifica nem elimina ninguém', () => {
+    const other = (id: string, teamAId: string, teamBId: string) => bracket({ id, categoryId: 'c2', teamAId, teamBId });
+    const info = qualificationOf([groupDone, other('semi-1', 'A', 'X'), other('semi-2', 'Y', 'Z')], 'pool-a', 'A', standings, 2, 4);
+    expect(info).toEqual(jasmine.objectContaining({ qualifies: false, decided: false }));
+  });
+
+  it('por grupo (overallQualifiers 0): presença no mata-mata não muda a regra da posição', () => {
+    const matches = [groupDone, bracket({ id: 'semi-1', teamAId: 'X', teamBId: 'C' })];
+    expect(qualificationOf(matches, 'pool-a', 'C', standings, 2, 0)).toEqual({
+      rank: 3,
+      qualifies: false,
+      decided: true,
+      remainingMatches: 0,
+      qualifiersPerGroup: 2,
+    });
+  });
+});
+
+describe('knockoutTeamIdsOf', () => {
+  it('junta só as duplas já escaladas no mata-mata, ignorando vaga vazia e fase de grupos', () => {
+    const matches = [
+      match({ id: 'grupo', teamAId: 'A', teamBId: 'B' }),
+      match({ id: 'semi', poolId: '', isGroupMatch: false, matchType: 'knockout', teamAId: 'X', teamBId: '' }),
+    ];
+    expect([...knockoutTeamIdsOf(matches)]).toEqual(['X']);
   });
 });
 

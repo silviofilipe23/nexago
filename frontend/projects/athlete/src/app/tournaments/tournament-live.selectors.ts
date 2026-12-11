@@ -1,5 +1,6 @@
 import {
   displaySetScoreOf,
+  isBracketMatch,
   matchClosedSets,
   matchIsCanceled,
   matchIsCompleted,
@@ -366,10 +367,33 @@ export function displaySetsOf(m: TournamentMatch): DisplaySet[] {
   return sets;
 }
 
+/** Duplas já escaladas em alguma partida de mata-mata. Recebe as partidas da CATEGORIA. No modo
+ *  "melhores campanhas" é o único sinal confiável de quem classificou: o servidor só preenche as
+ *  vagas quando todos os grupos terminam. */
+export function knockoutTeamIdsOf(matches: readonly TournamentMatch[]): ReadonlySet<string> {
+  return new Set(
+    matches
+      .filter(isBracketMatch)
+      .flatMap((m) => [m.teamAId, m.teamBId])
+      .filter((id) => id.length > 0),
+  );
+}
+
+/** Toda vaga da 1ª rodada do mata-mata já tem dono. No modo "melhores campanhas" não há folga
+ *  (K é potência de 2), então rodada cheia = classificados definidos. */
+function knockoutFirstRoundFilled(matches: readonly TournamentMatch[]): boolean {
+  const knockout = matches.filter(isBracketMatch);
+  if (knockout.length === 0) return false;
+  const firstRound = Math.min(...knockout.map((m) => m.round));
+  return knockout.filter((m) => m.round === firstRound).every((m) => m.teamAId.length > 0 && m.teamBId.length > 0);
+}
+
 export interface QualificationInfo {
   rank: number;
   qualifies: boolean;
-  /** Grupo terminado: a posição é definitiva e dá pra afirmar classificação. */
+  /** Dá pra afirmar `qualifies`. Por grupo: o grupo terminou e a posição é definitiva. Melhores
+   *  campanhas: o mata-mata já diz quem passou — o fim do grupo sozinho (`remainingMatches === 0`)
+   *  NÃO basta, porque a vaga depende dos outros grupos. */
   decided: boolean;
   remainingMatches: number;
   qualifiersPerGroup: number;
@@ -385,19 +409,32 @@ export function qualificationOf(
   myTeamId: string | null,
   standings: readonly { teamId: string }[],
   qualifiersPerGroup: number,
+  /** K do modo "melhores campanhas"; 0 = por grupo. */
+  overallQualifiers = 0,
 ): QualificationInfo | null {
   if (!myTeamId || !poolId) return null;
   const index = standings.findIndex((s) => s.teamId === myTeamId);
   if (index < 0) return null;
   const poolMatches = matches.filter((m) => m.poolId === poolId);
   const remaining = poolMatches.filter((m) => isPending(m)).length;
-  return {
-    rank: index + 1,
-    qualifies: index < qualifiersPerGroup,
-    decided: remaining === 0,
-    remainingMatches: remaining,
-    qualifiersPerGroup,
-  };
+  const info = { rank: index + 1, remainingMatches: remaining, qualifiersPerGroup };
+  if (overallQualifiers <= 0) return { ...info, qualifies: index < qualifiersPerGroup, decided: remaining === 0 };
+
+  // Melhores campanhas: a colocação no grupo não decide nada. Classificou quem o servidor já pôs
+  // no mata-mata; ficou fora quem terminou o grupo e viu a 1ª rodada fechar sem ele; no resto,
+  // indefinido. O mata-mata é o da categoria deste grupo — sem achá-la, fica indefinido.
+  const categoryId = poolMatches.find((m) => m.teamAId === myTeamId || m.teamBId === myTeamId)?.categoryId;
+  const categoryMatches = matches.filter((m) => m.categoryId === categoryId);
+  const qualifies = knockoutTeamIdsOf(categoryMatches).has(myTeamId);
+  return { ...info, qualifies, decided: qualifies || (remaining === 0 && knockoutFirstRoundFilled(categoryMatches)) };
+}
+
+/** Fecho da nota de grupo ENCERRADO no modo "melhores campanhas", pra quem não está no mata-mata:
+ *  só diz que ficou fora quando a chave já fechou sem a dupla. */
+export function overallOutcomeTextOf(info: Pick<QualificationInfo, 'decided'>, overallQualifiers: number): string {
+  return info.decided
+    ? `Passavam as ${overallQualifiers} melhores campanhas entre todos os grupos.`
+    : 'A vaga sai da classificação geral entre os grupos.';
 }
 
 export type TournamentTabId = 'visao-geral' | 'categorias' | 'equipes' | 'minha-inscricao' | 'palpites';

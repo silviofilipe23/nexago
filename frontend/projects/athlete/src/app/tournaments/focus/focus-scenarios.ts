@@ -147,6 +147,9 @@ function rankOf(matches: readonly TournamentMatch[], categoryId: string, poolId:
  *
  * Só roda quando a partida do atleta é a única pendente do grupo: com outra em aberto, quem
  * decide a posição é um resultado que ninguém controla.
+ *
+ * No modo "melhores campanhas" (`overallQualifiers` > 0) afirma só a POSIÇÃO: a vaga sai de uma
+ * classificação geral entre todos os grupos, que este grupo sozinho não decide.
  */
 export function roundScenariosOf(
   matches: readonly TournamentMatch[],
@@ -154,6 +157,7 @@ export function roundScenariosOf(
   myTeamId: string | null,
   myMatchId: string,
   qualifiersPerGroup: number,
+  overallQualifiers = 0,
 ): RoundScenario[] {
   if (!poolId || !myTeamId) return [];
   // A partida do atleta vem primeiro porque é ela que diz de que CATEGORIA é este grupo: `poolId`
@@ -205,12 +209,12 @@ export function roundScenariosOf(
       } satisfies RoundScenario;
     }
 
+    const finish = `${iWin ? 'Vencendo' : 'Perdendo'}, você termina em ${ordinalOf(first)} do grupo`;
+    if (overallQualifiers > 0) {
+      return { outcome, rank: first, qualifies: null, text: `${finish}. A vaga depende da classificação geral.` } satisfies RoundScenario;
+    }
+
     const qualifies = first <= qualifiersPerGroup;
-    return {
-      outcome,
-      rank: first,
-      qualifies,
-      text: `${iWin ? 'Vencendo' : 'Perdendo'}, você termina em ${ordinalOf(first)} do grupo${qualifies ? ' e avança' : ''}.`,
-    } satisfies RoundScenario;
+    return { outcome, rank: first, qualifies, text: `${finish}${qualifies ? ' e avança' : ''}.` } satisfies RoundScenario;
   });
 }

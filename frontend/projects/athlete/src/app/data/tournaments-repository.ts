@@ -81,6 +81,10 @@ export interface TournamentCategoryOffer {
   isCompleted: boolean;
   prizes: TournamentPrize[];
   qualifiersPerGroup: number;
+  /** Modo "melhores campanhas" do grupos + mata-mata: passam as K melhores de UMA classificação
+   *  geral entre todos os grupos, sem olhar a colocação no grupo. 0/ausente = por grupo. Com K > 0
+   *  o `qualifiersPerGroup` é só um valor de compatibilidade do app antigo e NÃO vale pra exibição. */
+  overallQualifiers?: number;
   /** `'none' | 'top_only' | 'top' | 'full'` (cru do doc; herda da raiz — ver mapper). */
   uniformType: string | null;
   uniformNumberOnShirt: boolean;
@@ -109,16 +113,15 @@ interface RootUniformFlags {
   nameOnShirt: boolean;
 }
 
-/** Classificados por grupo gravados na geração da chave/sorteio: o organizador pode mudar o
- *  número na tela Gerar chave, e o servidor grava em `categoryOps[cat].bracketConfig` sem tocar a
- *  categoria. Null = sem chave gerada com esse valor (ou KOTC, que não usa o campo). */
-function bracketQualifiersPerGroupOf(categoryOps: unknown, categoryId: string): number | null {
+/** Configuração gravada na geração da chave/sorteio: o organizador pode mudar os classificados
+ *  na tela Gerar chave, e o servidor grava em `categoryOps[cat].bracketConfig` sem tocar a
+ *  categoria. Null = sem chave gerada. */
+function bracketConfigOf(categoryOps: unknown, categoryId: string): Record<string, unknown> | null {
   if (!categoryOps || typeof categoryOps !== 'object') return null;
   const entry = (categoryOps as Record<string, unknown>)[categoryId];
   if (!entry || typeof entry !== 'object') return null;
   const config = (entry as Record<string, unknown>)['bracketConfig'];
-  if (!config || typeof config !== 'object') return null;
-  return numberOf((config as Record<string, unknown>)['qualifiersPerGroup']);
+  return config && typeof config === 'object' ? (config as Record<string, unknown>) : null;
 }
 
 function categoryOfferFromRaw(raw: unknown, rootUniform: RootUniformFlags, categoryOps: unknown): TournamentCategoryOffer | null {
@@ -130,7 +133,12 @@ function categoryOfferFromRaw(raw: unknown, rootUniform: RootUniformFlags, categ
   if (!id) return null;
   const maxTeams = numberOf(o['maxTeams']) ?? numberOf(o['spotsTotal']) ?? numberOf(o['capacity']) ?? 0;
   // Mesma ordem do servidor ao gerar a chave e do app: bracketConfig → categoria → 2.
-  const qualifiers = bracketQualifiersPerGroupOf(categoryOps, id) ?? numberOf(o['qualifiersPerGroup']) ?? 2;
+  // Um `bracketConfig` sem o campo (KOTC não o usa) cai na categoria.
+  const bracketConfig = bracketConfigOf(categoryOps, id);
+  const qualifiers = numberOf(bracketConfig?.['qualifiersPerGroup']) ?? numberOf(o['qualifiersPerGroup']) ?? 2;
+  // Melhores campanhas: com chave gerada vale só o `bracketConfig` (campo ausente ali = por
+  // grupo, mesmo que a categoria tenha mudado depois); sem chave, o da categoria.
+  const overallQualifiers = numberOf(bracketConfig ? bracketConfig['overallQualifiers'] : o['overallQualifiers']) ?? 0;
   const ageRestriction = o['ageRestriction'] && typeof o['ageRestriction'] === 'object' ? (o['ageRestriction'] as Record<string, unknown>) : null;
 
   // Herança (espelha `TournamentDocumentMapper._parseCategoryOffers`): categoria sem exigência
@@ -172,6 +180,7 @@ function categoryOfferFromRaw(raw: unknown, rootUniform: RootUniformFlags, categ
     isCompleted: o['isCompleted'] === true,
     prizes: prizesOf(o['prizes']),
     qualifiersPerGroup: Math.min(99, Math.max(1, qualifiers)),
+    overallQualifiers: Math.max(0, overallQualifiers),
     uniformType,
     uniformNumberOnShirt,
     uniformNameOnShirt,

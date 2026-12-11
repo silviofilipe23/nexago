@@ -12,7 +12,13 @@ const game = (id: string, state: GrupoGame['state']): GrupoGame => ({
 });
 const grupo = (key = 'A'): GrupoView => ({
   key, title: `Grupo ${key}`, rows: [row(1, 'lider'), row(2, 'classifica', { saldo: -3 }), row(3, 'fora'), row(4, 'fora')],
-  games: [game('1', 'final'), game('2', 'live'), game('3', 'scheduled')], progress: 'live', progressText: 'Jogo em andamento', vagas: '2 vagas · Oitavas', nextPhase: 'Oitavas', qualifiers: 2,
+  games: [game('1', 'final'), game('2', 'live'), game('3', 'scheduled')], progress: 'live', progressText: 'Jogo em andamento', vagas: '2 vagas · Oitavas', nextPhase: 'Oitavas', qualifiers: 2, overallQualifiers: 0,
+});
+/** Modo "melhores campanhas": sem corte por grupo, só a líder destacada. */
+const grupoGeral = (key = 'A'): GrupoView => ({
+  ...grupo(key),
+  rows: [row(1, 'lider', { status: 'Lidera o grupo' }), row(2, 'neutra', { status: '' }), row(3, 'neutra', { status: '' }), row(4, 'neutra', { status: '' })],
+  vagas: '16 melhores campanhas · Oitavas', qualifiers: 0, overallQualifiers: 16,
 });
 
 async function mount(inputs: Record<string, unknown>) {
@@ -62,5 +68,31 @@ describe('OverlayGrupoComponent', () => {
     expect(el.querySelectorAll('.gcard--on').length).toBe(1);
     expect(el.querySelector('.gcard--on .g-t')?.textContent).toContain('Grupo B');
     expect(el.querySelector('.jogos')).toBeNull();
+  });
+
+  it('todos os grupos, por grupo: o selo segue "N por grupo · fase"', async () => {
+    const el = await mount({ grupo: grupo('A'), todos: [grupo('A'), grupo('B')], mode: 'todos' });
+    expect(el.querySelector('.selo--vagas')?.textContent?.trim()).toBe('2 por grupo · Oitavas');
+  });
+
+  it('melhores campanhas, um grupo: selo com o total geral, sem corte nem zona de classificação', async () => {
+    const el = await mount({ grupo: grupoGeral(), mode: 'um', categoryName: 'Masculino A' });
+    expect(el.querySelector('.selo--vagas')?.textContent?.trim()).toBe('16 melhores campanhas · Oitavas');
+    expect(el.querySelector('.corte')).toBeNull();
+    expect(el.querySelectorAll('.lin').length).toBe(4);
+    expect(el.querySelectorAll('.lin--lider').length).toBe(1);
+    expect(el.querySelectorAll('.lin--classifica').length).toBe(0);
+    expect(el.querySelectorAll('.lin--fora').length).toBe(0);
+    const status = Array.from(el.querySelectorAll('.status')).map((s) => s.textContent?.trim());
+    expect(status).toEqual(['Lidera o grupo', '', '', '']);
+    expect(el.textContent).not.toContain('Classificam para');
+  });
+
+  it('melhores campanhas, todos os grupos: selo com o total geral em vez de "por grupo"', async () => {
+    const el = await mount({ grupo: grupoGeral('A'), todos: [grupoGeral('A'), grupoGeral('B')], mode: 'todos', categoryName: 'Masculino A' });
+    expect(el.querySelector('.selo--vagas')?.textContent?.trim()).toBe('16 melhores campanhas · Oitavas');
+    expect(el.textContent).not.toContain('por grupo');
+    expect(el.querySelectorAll('.lin--classifica').length).toBe(0);
+    expect(el.querySelectorAll('.lin--fora').length).toBe(0);
   });
 });

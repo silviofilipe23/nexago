@@ -185,4 +185,39 @@ describe('SorteioConfigComponent · formato da sessão', () => {
     expect(nota).toContain('rodada');
     expect(nota).not.toContain('grupo');
   });
+
+  /** Sessão de grupos + mata-mata, com a config que o servidor copia da categoria. */
+  function groupsSession(config: Partial<DrawSession['config']> = {}): DrawSession {
+    const base = kocSession();
+    return { ...base, format: 'groups_knockout', config: { ...base.config, ...config } };
+  }
+
+  it('sessão de grupos por grupo mostra quantos classificam por grupo', async () => {
+    await open('groups_knockout');
+    fixture.componentInstance['session'].set(groupsSession());
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance['formatStats']()).toEqual([
+      { label: 'duplas', value: 8 },
+      { label: 'grupos', value: 2 },
+      { label: 'por grupo', value: 4 },
+      { label: 'classificam', value: 2 },
+    ]);
+  });
+
+  it('sessão no modo melhores campanhas mostra o total geral, não o número por grupo', async () => {
+    await open('groups_knockout');
+    fixture.componentInstance['session'].set(groupsSession({ overallQualifiers: 4 }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const stats = fixture.componentInstance['formatStats']();
+    expect(stats[stats.length - 1]).toEqual({ label: 'melhores campanhas', value: 4 });
+    expect(stats.map((s) => s.label)).not.toContain('classificam');
+    const card = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.og-sc-stats > div')).map((d) =>
+      Array.from(d.children).map((c) => (c.textContent ?? '').trim()).join(' '),
+    );
+    expect(card).toContain('melhores campanhas 4');
+  });
 });

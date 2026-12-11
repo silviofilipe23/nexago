@@ -131,6 +131,11 @@ interface Internals {
   applyGroupFormat(choice: { groupCount: number; qualifiersPerGroup: number }): void;
   groupCount(): number;
   qualifiersPerGroup: WritableSignal<number>;
+  overallQualifiers: WritableSignal<number>;
+  setOverallMode(overall: boolean): void;
+  setOverallQualifiers(total: number): void;
+  groupsBracketConfig(): { qualifiersPerGroup: number; overallQualifiers?: number };
+  publishSummary(): string;
   canPublish(): boolean;
   groups(): Array<{ id: string; teamIds: string[] }>;
 }
@@ -452,6 +457,112 @@ describe('SeedsComponent — grupos + mata-mata: grupos, classificados e contas'
     await fixture.whenStable();
     expect(`${internals.groupCount()}x${internals.qualifiersPerGroup()}`).not.toBe(before);
     expect(internals.canPublish()).toBeTrue();
+  });
+});
+
+/** Segundo modo de classificação do grupos + mata-mata: as K melhores de UMA
+ *  classificação geral vão ao mata-mata, em vez de N por grupo. */
+describe('SeedsComponent — grupos + mata-mata: melhores campanhas', () => {
+  let fixture: ComponentFixture<SeedsComponent>;
+
+  async function mount(teamCount: number): Promise<Internals> {
+    await TestBed.configureTestingModule({
+      imports: [SeedsComponent],
+      providers: [provideZonelessChangeDetection(), provideRouter([])],
+    }).compileComponents();
+    fixture = TestBed.createComponent(SeedsComponent);
+    fixture.componentRef.setInput('catId', 'femB');
+    await fixture.whenStable();
+    const internals = fixture.componentInstance as unknown as Internals;
+    internals.tournament.set(tournament());
+    internals.eligible.set(
+      Array.from({ length: teamCount }, (_, i) =>
+        inscription({ id: `i${i + 1}`, teamId: `team-${i + 1}`, teamName: `Dupla ${i + 1} / X` }),
+      ),
+    );
+    internals.loading.set(false);
+    internals.redraw();
+    await fixture.whenStable();
+    return internals;
+  }
+
+  const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const chips = (testId: string): HTMLButtonElement[] => Array.from(el().querySelectorAll<HTMLButtonElement>(`[data-testid="${testId}"] .og-chip`));
+  const chipText = (chip: HTMLButtonElement): string => (chip.textContent ?? '').trim();
+  const stepperLabels = (): string[] => Array.from(el().querySelectorAll('.og-seeds-stepper .lbl')).map((l) => (l.textContent ?? '').trim());
+
+  it('por grupo é a largada: o stepper de sempre e o payload sem overallQualifiers', async () => {
+    const internals = await mount(10);
+    const mode = chips('qualify-mode');
+    expect(mode.map(chipText)).toEqual(['Por grupo', 'Melhores campanhas']);
+    expect(mode.map((c) => c.classList.contains('active'))).toEqual([true, false]);
+    expect(stepperLabels()).toEqual(['Classificação para o mata-mata', 'Grupos', 'Classificam por grupo']);
+    expect(el().querySelector('[data-testid="overall-options"]')).toBeNull();
+    expect(internals.groupsBracketConfig()).toEqual({ qualifiersPerGroup: 2 });
+  });
+
+  it('33 duplas: "Melhores campanhas" parte de 16 e manda overallQualifiers na geração', async () => {
+    const internals = await mount(33);
+    chips('qualify-mode')[1]!.click();
+    await fixture.whenStable();
+    expect(internals.overallQualifiers()).toBe(16);
+    expect(stepperLabels()).toEqual(['Classificação para o mata-mata', 'Grupos', 'Classificam no total']);
+    const options = chips('overall-options');
+    expect(options.map(chipText)).toEqual(['4', '8', '16', '32']);
+    expect(options.map((c) => c.classList.contains('active'))).toEqual([false, false, true, false]);
+    expect(options.every((c) => !c.disabled)).toBeTrue();
+    expect(el().textContent).toContain('As 16 melhores campanhas entre todos os grupos avançam; os confrontos seguem a ordem da campanha (1ª × 16ª…).');
+    expect(el().querySelector('og-groups-knockout-summary')?.textContent).toContain('Melhor campanha');
+    expect(el().querySelector('og-groups-knockout-summary')?.textContent).toContain('16ª melhor campanha');
+    expect(internals.canPublish()).toBeTrue();
+    expect(internals.groupsBracketConfig()).toEqual({ qualifiersPerGroup: 2, overallQualifiers: 16 });
+  });
+
+  it('escolher outro total troca a chave e o payload', async () => {
+    const internals = await mount(33);
+    internals.setOverallMode(true);
+    await fixture.whenStable();
+    chips('overall-options')[1]!.click();
+    await fixture.whenStable();
+    expect(internals.overallQualifiers()).toBe(8);
+    expect(internals.groupsBracketConfig().overallQualifiers).toBe(8);
+    expect(el().querySelector('og-groups-knockout-summary')?.textContent).toContain('8 melhores campanhas');
+  });
+
+  it('total acima do número de duplas fica travado', async () => {
+    const internals = await mount(10);
+    internals.setOverallMode(true);
+    await fixture.whenStable();
+    expect(internals.overallQualifiers()).toBe(4);
+    expect(chips('overall-options').map((c) => c.disabled)).toEqual([false, false, true, true]);
+  });
+
+  it('total da categoria maior que as inscritas: não publica e diz por quê', async () => {
+    const internals = await mount(10);
+    internals.overallQualifiers.set(16);
+    await fixture.whenStable();
+    expect(internals.canPublish()).toBeFalse();
+    expect(el().querySelector('.og-gk-error')?.textContent).toContain('Há 10 duplas — não dá para classificar as 16 melhores campanhas.');
+    expect(internals.publishSummary()).toBe('Há 10 duplas: não dá para classificar as 16 melhores campanhas.');
+  });
+
+  it('voltar para "Por grupo" devolve o stepper e tira overallQualifiers do payload', async () => {
+    const internals = await mount(16);
+    internals.setOverallMode(true);
+    await fixture.whenStable();
+    chips('qualify-mode')[0]!.click();
+    await fixture.whenStable();
+    expect(internals.overallQualifiers()).toBe(0);
+    expect(stepperLabels()).toContain('Classificam por grupo');
+    expect(internals.groupsBracketConfig()).toEqual({ qualifiersPerGroup: 2 });
+  });
+
+  it('clicar de novo em "Melhores campanhas" não desfaz o total já escolhido', async () => {
+    const internals = await mount(33);
+    internals.setOverallMode(true);
+    internals.setOverallQualifiers(8);
+    internals.setOverallMode(true);
+    expect(internals.overallQualifiers()).toBe(8);
   });
 });
 

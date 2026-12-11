@@ -1,5 +1,5 @@
 import type { TournamentMatch } from '../../painel/data/matches-repository';
-import { categoriesWithGroups, gruposViewOf, nextPhaseOf } from './overlay-grupo';
+import { categoriesWithGroups, gruposViewOf, nextPhaseOf, overallVagasLabel } from './overlay-grupo';
 
 function m(over: Partial<TournamentMatch>): TournamentMatch {
   return {
@@ -60,6 +60,45 @@ describe('overlay-grupo', () => {
     const fim = gruposViewOf(todos, 'c1', 2)[0]!;
     expect(fim.progressText).toBe('Grupo encerrado');
     expect(fim.rows.map((r) => r.status)).toEqual(['Classificada', 'Classificada', 'Eliminada', 'Eliminada']);
+  });
+
+  describe('melhores campanhas (classificação geral, sem corte por grupo)', () => {
+    it('selo: total geral e a fase de entrada', () => {
+      expect(overallVagasLabel(16)).toBe('16 melhores campanhas · Oitavas');
+      expect(overallVagasLabel(8)).toBe('8 melhores campanhas · Quartas');
+      expect(overallVagasLabel(4)).toBe('4 melhores campanhas · Semifinal');
+      // Chave de 32: o nome que a tela de chaveamento dá à coluna de 16 jogos.
+      expect(overallVagasLabel(32)).toBe('32 melhores campanhas · 32-avos');
+    });
+
+    it('sem zona de classificação nem corte: só a líder segue destacada', () => {
+      const [g] = gruposViewOf(jogos, 'c1', 2, 16);
+      expect(g!.rows.map((r) => r.zone)).toEqual(['lider', 'neutra', 'neutra', 'neutra']);
+      expect(g!.rows.map((r) => r.status)).toEqual(['Lidera o grupo', '', '', '']);
+      expect(g!.qualifiers).toBe(0);
+      expect(g!.overallQualifiers).toBe(16);
+      expect(g!.vagas).toBe('16 melhores campanhas · Oitavas');
+      expect(g!.nextPhase).toBe('Oitavas');
+    });
+
+    it('grupo encerrado não vira "Classificada"/"Eliminada": a vaga sai da classificação geral', () => {
+      const todos = jogos.map((j) => (j.status === 'completed' ? j : { ...j, status: 'completed' as const, winnerSide: 1 as const, sets: [{ a: 21, b: 10 }, { a: 21, b: 10 }] }));
+      const fim = gruposViewOf(todos, 'c1', 2, 8)[0]!;
+      expect(fim.progressText).toBe('Grupo encerrado');
+      expect(fim.rows.map((r) => r.status)).toEqual(['Lidera o grupo', '', '', '']);
+    });
+
+    it('a classificação do grupo em si não muda com o modo', () => {
+      const porGrupo = gruposViewOf(jogos, 'c1', 2)[0]!;
+      const geral = gruposViewOf(jogos, 'c1', 2, 16)[0]!;
+      expect(geral.rows.map((r) => [r.teamId, r.v, r.d, r.sets, r.saldo])).toEqual(porGrupo.rows.map((r) => [r.teamId, r.v, r.d, r.sets, r.saldo]));
+      expect(geral.games).toEqual(porGrupo.games);
+    });
+
+    it('0 é o modo por grupo: visão idêntica à de antes', () => {
+      expect(gruposViewOf(jogos, 'c1', 2, 0)).toEqual(gruposViewOf(jogos, 'c1', 2));
+      expect(gruposViewOf(jogos, 'c1', 2)[0]!.overallQualifiers).toBe(0);
+    });
   });
 
   it('jogos do grupo: encerrado com parciais, ao vivo com set atual, a jogar', () => {

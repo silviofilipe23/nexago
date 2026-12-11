@@ -16,6 +16,8 @@ import {
   knockoutLabelOf,
   liveMatchesOf,
   outcomeOf,
+  knockoutTeamIdsOf,
+  overallOutcomeTextOf,
   qualificationOf,
   roundDisplayNumberOf,
   roundGroupsOf,
@@ -270,8 +272,12 @@ export function standingsViewOf(
   poolId: string,
   qualifiersPerGroup: number,
   myTeamId: string | null,
+  /** K do modo "melhores campanhas"; 0 = por grupo. */
+  overallQualifiers = 0,
 ): StandingRow[] {
   if (!poolId) return [];
+  // Melhores campanhas: a posição no grupo não garante vaga — destaca só quem já está no mata-mata.
+  const knockoutTeamIds = overallQualifiers > 0 ? knockoutTeamIdsOf(ctx.matches) : null;
   return ctx.standingsOf(poolId).map((s, index) => ({
     rank: index + 1,
     name: ctx.duoNameOf(s.teamId),
@@ -280,25 +286,30 @@ export function standingsViewOf(
     losses: lossesOf(ctx, poolId, s.teamId),
     sets: `${s.setsWon}–${s.setsLost}`,
     points: s.points,
-    qualifies: index < qualifiersPerGroup,
+    qualifies: knockoutTeamIds ? knockoutTeamIds.has(s.teamId) : index < qualifiersPerGroup,
   }));
 }
 
-/** Nunca afirma classificação antes do grupo terminar — ver `qualificationOf`. */
+/** Nunca afirma classificação antes do grupo terminar — ver `qualificationOf`. No modo "melhores
+ *  campanhas" nem depois: só quando o mata-mata confirma. */
 export function qualificationNoteOf(
   ctx: FocusViewContext,
   poolId: string,
-  category: Pick<TournamentCategoryOffer, 'qualifiersPerGroup'> | null,
+  category: Pick<TournamentCategoryOffer, 'qualifiersPerGroup' | 'overallQualifiers'> | null,
   myTeamId: string | null,
 ): QualificationNote | null {
   if (!poolId || !category) return null;
-  const info = qualificationOf(ctx.matches, poolId, myTeamId, ctx.standingsOf(poolId), category.qualifiersPerGroup);
+  const overall = category.overallQualifiers ?? 0;
+  const info = qualificationOf(ctx.matches, poolId, myTeamId, ctx.standingsOf(poolId), category.qualifiersPerGroup, overall);
   if (!info) return null;
-  if (info.decided) {
-    return info.qualifies
-      ? { tone: 'win', text: `Grupo encerrado em ${ordinalOf(info.rank)}. Você avançou para o mata-mata.` }
-      : { tone: 'neutral', text: `Grupo encerrado em ${ordinalOf(info.rank)}. Passavam os ${info.qualifiersPerGroup} primeiros.` };
+  if (info.remainingMatches === 0) {
+    if (info.decided && info.qualifies) {
+      return { tone: 'win', text: `Grupo encerrado em ${ordinalOf(info.rank)}. Você avançou para o mata-mata.` };
+    }
+    const outcome = overall > 0 ? overallOutcomeTextOf(info, overall) : `Passavam os ${info.qualifiersPerGroup} primeiros.`;
+    return { tone: 'neutral', text: `Grupo encerrado em ${ordinalOf(info.rank)}. ${outcome}` };
   }
   const remaining = info.remainingMatches === 1 ? 'Falta 1 partida no grupo' : `Faltam ${info.remainingMatches} partidas no grupo`;
-  return { tone: 'neutral', text: `Você está em ${ordinalOf(info.rank)}. ${remaining} — avançam os ${info.qualifiersPerGroup} primeiros.` };
+  const advancing = overall > 0 ? `as ${overall} melhores campanhas entre todos os grupos` : `os ${info.qualifiersPerGroup} primeiros`;
+  return { tone: 'neutral', text: `Você está em ${ordinalOf(info.rank)}. ${remaining} — avançam ${advancing}.` };
 }

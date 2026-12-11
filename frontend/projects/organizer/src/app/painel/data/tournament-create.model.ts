@@ -138,6 +138,10 @@ export interface TournamentCategoryDraft {
   bracketSystem: TournamentBracketSystem;
   teamsPerGroup: number;
   qualifiersPerGroup: number;
+  /** Modo "melhores campanhas" do grupos + mata-mata: quantas duplas da
+   *  classificação geral (todos os grupos juntos) avançam. 0 = por grupo, e aí
+   *  vale `qualifiersPerGroup`. */
+  overallQualifiers: number;
   /** Config do King of the Court (`teamsPerCourt`/`qualifiersPerRound`/
    *  `roundDurationSec` no doc). Gravada sempre, e não só quando o formato é
    *  KOTC, para o roundtrip de edição não perder a escolha de quem troca de
@@ -284,6 +288,7 @@ export function emptyCategoryDraft(id: string): TournamentCategoryDraft {
     bracketSystem: 'groupsThenKnockout',
     teamsPerGroup: 4,
     qualifiersPerGroup: 2,
+    overallQualifiers: 0,
     kocTeamsPerCourt: KOC_DEFAULT_TEAMS_PER_COURT,
     kocQualifiersPerRound: KOC_DEFAULT_QUALIFIERS_PER_ROUND,
     kocRoundsPerBracket: 1,

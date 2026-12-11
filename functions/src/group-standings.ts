@@ -1,5 +1,6 @@
 import {FieldValue, type Firestore} from "firebase-admin/firestore";
 import {
+  isOverallQualifierSlot,
   isRankedQualifierSlot,
   type KnockoutQualifierSlot,
   type RankedQualifierSlot,
@@ -302,13 +303,7 @@ export function rankQualifiersAcrossGroups(
   groups: GroupPreview[],
   matches: GroupMatchData[],
 ): Map<number, string[]> {
-  const groupMatches = matches.filter(isGroupStageMatch);
-  const usesSets = groupMatches.some(
-    (m) => effectiveScoringProfile(m.scoringProfile, m.bestOf).kind === "sets_games",
-  );
-  const tables = groups.map((group) =>
-    computePoolTable(group.id, group.teamIds, groupMatches),
-  );
+  const {tables, usesSets} = groupTablesOf(groups, matches);
   const deepest = Math.max(0, ...tables.map((table) => table.length));
 
   const ranked = new Map<number, string[]>();
@@ -318,28 +313,82 @@ export function rankQualifiersAcrossGroups(
       .filter((entry): entry is {row: PoolTableRow; groupIndex: number} =>
         entry.row !== undefined,
       );
-    rows.sort((a, b) => {
-      const byWins = compareAverageDesc(a.row.wins, a.row.played, b.row.wins, b.row.played);
-      if (byWins !== 0) return byWins;
-      if (usesSets) {
-        const bySets = compareAverageDesc(
-          a.row.setsWon - a.row.setsLost, a.row.played,
-          b.row.setsWon - b.row.setsLost, b.row.played,
-        );
-        if (bySets !== 0) return bySets;
-      }
-      const byDiff = compareAverageDesc(
-        a.row.gamesWon - a.row.gamesLost, a.row.played,
-        b.row.gamesWon - b.row.gamesLost, b.row.played,
-      );
-      if (byDiff !== 0) return byDiff;
-      const byScored = compareAverageDesc(a.row.gamesWon, a.row.played, b.row.gamesWon, b.row.played);
-      if (byScored !== 0) return byScored;
-      return a.groupIndex - b.groupIndex;
-    });
+    rows.sort((a, b) =>
+      compareCampaignDesc(a.row, b.row, usesSets) || a.groupIndex - b.groupIndex);
     ranked.set(index + 1, rows.map((entry) => entry.row.teamId));
   }
   return ranked;
+}
+
+/** As tabelas de todos os grupos e se a categoria é de placar por sets/games —
+ *  a base das duas classificações entre grupos (por colocação e geral). */
+function groupTablesOf(
+  groups: GroupPreview[],
+  matches: GroupMatchData[],
+): {tables: PoolTableRow[][]; usesSets: boolean} {
+  const groupMatches = matches.filter(isGroupStageMatch);
+  const usesSets = groupMatches.some(
+    (m) => effectiveScoringProfile(m.scoringProfile, m.bestOf).kind === "sets_games",
+  );
+  const tables = groups.map((group) =>
+    computePoolTable(group.id, group.teamIds, groupMatches),
+  );
+  return {tables, usesSets};
+}
+
+/** Campanha de `a` contra a de `b`, melhor primeiro, pelos critérios 1–4 de
+ *  `rankQualifiersAcrossGroups` (tudo por média por jogo). 0 = empate total. */
+function compareCampaignDesc(a: PoolTableRow, b: PoolTableRow, usesSets: boolean): number {
+  const byWins = compareAverageDesc(a.wins, a.played, b.wins, b.played);
+  if (byWins !== 0) return byWins;
+  if (usesSets) {
+    const bySets = compareAverageDesc(
+      a.setsWon - a.setsLost, a.played,
+      b.setsWon - b.setsLost, b.played,
+    );
+    if (bySets !== 0) return bySets;
+  }
+  const byDiff = compareAverageDesc(
+    a.gamesWon - a.gamesLost, a.played,
+    b.gamesWon - b.gamesLost, b.played,
+  );
+  if (byDiff !== 0) return byDiff;
+  return compareAverageDesc(a.gamesWon, a.played, b.gamesWon, b.played);
+}
+
+/**
+ * Classificação GERAL da fase de grupos: todas as duplas numa lista só, da
+ * melhor campanha à pior, SEM olhar a colocação no próprio grupo. É o que decide
+ * o modo "melhores campanhas" (vaga `{overall: n}`): passam as K primeiras, e a
+ * ordem é a semeadura do mata-mata (1×K, 2×(K−1)…).
+ *
+ * Mesmos critérios por média de `rankQualifiersAcrossGroups`. No empate total,
+ * a melhor colocação no próprio grupo vem antes e, por fim, a ordem dos grupos.
+ *
+ * Duas duplas do MESMO grupo nunca aparecem invertidas em relação à tabela do
+ * grupo: lá o confronto direto desempata antes dos pontos feitos, e sem este
+ * cuidado a dupla que perdeu o confronto (e ficou abaixo no grupo) poderia
+ * tomar a vaga da que ganhou. As posições que o grupo conquistou na geral são
+ * mantidas; só a ordem entre as duplas dele segue a tabela do grupo.
+ */
+export function rankOverallAcrossGroups(
+  groups: GroupPreview[],
+  matches: GroupMatchData[],
+): string[] {
+  const {tables, usesSets} = groupTablesOf(groups, matches);
+  const byCampaign = tables
+    .flatMap((table, groupIndex) =>
+      table.map((row, placeIndex) => ({row, groupIndex, placeIndex})))
+    .sort((a, b) =>
+      compareCampaignDesc(a.row, b.row, usesSets) ||
+      a.placeIndex - b.placeIndex ||
+      a.groupIndex - b.groupIndex);
+  const nextPlaceOfGroup = tables.map(() => 0);
+  return byCampaign.map(({groupIndex}) => {
+    const place = nextPlaceOfGroup[groupIndex]!;
+    nextPlaceOfGroup[groupIndex] = place + 1;
+    return tables[groupIndex]![place]!.teamId;
+  });
 }
 
 /** As duas vagas de uma partida do mata-mata, como estão gravadas na chave.
@@ -468,6 +517,8 @@ export function avoidGroupRematches(
 function parseQualifierSlot(raw: unknown): KnockoutQualifierSlot | null {
   if (!raw || typeof raw !== "object") return null;
   const slot = raw as Record<string, unknown>;
+  const overall = slot.overall;
+  if (typeof overall === "number") return overall >= 1 ? {overall} : null;
   const place = slot.place;
   if (typeof place !== "number" || place < 1) return null;
   const rank = slot.rank;
@@ -478,12 +529,17 @@ function parseQualifierSlot(raw: unknown): KnockoutQualifierSlot | null {
 }
 
 /** Quem ocupa a vaga, dado o resultado dos grupos. Vaga fixa lê a classificação
- *  do próprio grupo; vaga por ranking lê a classificação entre grupos. */
+ *  do próprio grupo; vaga por ranking lê a classificação entre grupos; vaga por
+ *  campanha geral lê a classificação de todas as duplas. */
 export function teamIdForQualifier(
   slot: KnockoutQualifierSlot,
   standingsByPool: Map<string, string[]>,
   rankedByPlace: Map<number, string[]>,
+  overallRanked: readonly string[] = [],
 ): string | null {
+  if (isOverallQualifierSlot(slot)) {
+    return overallRanked[slot.overall - 1]?.trim() || null;
+  }
   if (isRankedQualifierSlot(slot)) {
     return rankedByPlace.get(slot.place)?.[slot.rank - 1]?.trim() || null;
   }
@@ -531,7 +587,7 @@ function sameDrift(a: QualifierDrift | null, b: QualifierDrift): boolean {
  * Vaga já preenchida com OUTRA dupla só existe depois de uma correção de placar
  * num jogo de grupo. O que acontece depende da chave:
  *
- * - Chave por campanha (alguma vaga `{place, rank}`): a ordem das vagas vem da
+ * - Chave por campanha (alguma vaga `{place, rank}` ou `{overall}`): a ordem das vagas vem da
  *   classificação ENTRE grupos, e corrigir só o saldo de um jogo já pode trocar
  *   quem folga. Enquanto NENHUMA partida do mata-mata começou, a chave inteira é
  *   refeita — é seguro, porque toda dupla ali veio deste mesmo preenchimento.
@@ -548,7 +604,8 @@ export function planKnockoutSlotFill(
   resolve: (slot: KnockoutQualifierSlot) => string | null,
 ): Array<KnockoutSlotPatch | null> {
   const byCampaign = states.some((state) =>
-    [state.a, state.b].some((slot) => slot !== null && isRankedQualifierSlot(slot)));
+    [state.a, state.b].some((slot) =>
+      slot !== null && (isRankedQualifierSlot(slot) || isOverallQualifierSlot(slot))));
   const canReseed = byCampaign && !states.some((state) => state.started);
 
   return states.map((state) => {
@@ -651,8 +708,11 @@ export async function tryFillKnockoutFromGroupStandings(
     states,
     groups,
   );
+  // Modo "melhores campanhas": a ordem é a da classificação geral, exata — o
+  // ajuste de reencontro acima só mexe em vagas por colocação.
+  const overallRanked = rankOverallAcrossGroups(groups, groupMatches);
   const patches = planKnockoutSlotFill(states, (slot) =>
-    teamIdForQualifier(slot, standingsByPool, rankedByPlace));
+    teamIdForQualifier(slot, standingsByPool, rankedByPlace, overallRanked));
 
   let slotsFilled = 0;
   for (const [index, patch] of patches.entries()) {

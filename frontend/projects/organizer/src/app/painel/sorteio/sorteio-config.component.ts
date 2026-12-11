@@ -1005,7 +1005,11 @@ export class SorteioConfigComponent {
         { label: 'duplas', value: summary.teams },
         { label: 'grupos', value: summary.groups },
         { label: 'por grupo', value: summary.perGroup },
-        { label: 'classificam', value: summary.qualifiers },
+        // Modo "melhores campanhas": o número por grupo da sessão é só
+        // compatibilidade — quem avança são as K melhores da classificação geral.
+        summary.overallQualifiers ?
+          { label: 'melhores campanhas', value: summary.overallQualifiers } :
+          { label: 'classificam', value: summary.qualifiers },
       ];
     }
     return [

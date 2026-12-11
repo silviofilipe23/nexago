@@ -32,12 +32,32 @@ export interface RankedQualifierSlot {
   rank: number;
 }
 
-export type KnockoutQualifierSlot = QualifierSlot | RankedQualifierSlot;
+/**
+ * Vaga decidida pela classificação GERAL da fase de grupos: a `overall`-ésima
+ * melhor campanha entre TODAS as duplas, sem olhar a colocação no próprio grupo
+ * ("5ª melhor campanha"). É o modo "melhores campanhas" (`overallQualifiers`):
+ * passam as K melhores do torneio, e um 3º de um grupo pode passar no lugar de
+ * um 2º de outro.
+ */
+export interface OverallQualifierSlot {
+  overall: number;
+}
+
+export type KnockoutQualifierSlot =
+  | QualifierSlot
+  | RankedQualifierSlot
+  | OverallQualifierSlot;
 
 export function isRankedQualifierSlot(
   slot: KnockoutQualifierSlot,
 ): slot is RankedQualifierSlot {
   return typeof (slot as RankedQualifierSlot).rank === "number";
+}
+
+export function isOverallQualifierSlot(
+  slot: KnockoutQualifierSlot,
+): slot is OverallQualifierSlot {
+  return typeof (slot as OverallQualifierSlot).overall === "number";
 }
 
 export interface MatchDraft {
@@ -74,6 +94,65 @@ export function rankedQualifierDescription(slot: RankedQualifierSlot): string {
   return slot.rank === 1 ?
     `${slot.place}º · melhor campanha` :
     `${slot.place}º · ${slot.rank}ª melhor campanha`;
+}
+
+/**
+ * "Melhor campanha", "2ª melhor campanha"… "16ª melhor campanha" — a vaga do
+ * modo "melhores campanhas" enquanto a fase de grupos não termina.
+ *
+ * Sem "Nº" na frente de propósito: aqui não existe colocação de grupo, e o app
+ * (builds na loja) lê o número antes do primeiro "º" como colocação — ver
+ * `rankedQualifierDescription`. O ordinal feminino não casa com esse leitor.
+ */
+export function overallQualifierDescription(slot: OverallQualifierSlot): string {
+  return slot.overall === 1 ? "Melhor campanha" : `${slot.overall}ª melhor campanha`;
+}
+
+export type OverallQualifiersIssue =
+  | "invalid_overall_qualifiers"
+  | "overall_qualifiers_exceed_teams";
+
+/**
+ * O total de "melhores campanhas" serve para esta categoria? Tem de ser potência
+ * de 2 (a chave fecha sem folga: 1×K, 2×(K−1)…) e caber no número de duplas.
+ */
+export function overallQualifiersIssue(
+  overallQualifiers: number,
+  teamCount: number,
+): OverallQualifiersIssue | null {
+  if (!Number.isInteger(overallQualifiers) || !isBalancedQualifierTotal(overallQualifiers)) {
+    return "invalid_overall_qualifiers";
+  }
+  return overallQualifiers > teamCount ? "overall_qualifiers_exceed_teams" : null;
+}
+
+/**
+ * `qualifiersPerGroup` de COMPATIBILIDADE gravado na chave do modo "melhores
+ * campanhas". O app nas lojas só conhece "N por grupo" (zona verde, "Top N de
+ * cada grupo avançam", eliminação no Focus); o teto de K ÷ grupos é o N que
+ * menos mente para ele. Os portais ignoram este número e leem `overallQualifiers`.
+ */
+export function overallCompatQualifiersPerGroup(
+  overallQualifiers: number,
+  groups: ReadonlyArray<{teamIds: readonly string[]}>,
+): number {
+  if (groups.length === 0) return 1;
+  const smallestGroup = Math.min(...groups.map((group) => group.teamIds.length));
+  const perGroup = Math.ceil(overallQualifiers / groups.length);
+  return Math.max(1, Math.min(perGroup, smallestGroup));
+}
+
+/** Entrantes do modo "melhores campanhas", em ordem de seed: a 1ª, a 2ª… a
+ *  K-ésima da classificação geral. `standardSeedSlots` cruza 1×K, 2×(K−1)… */
+function overallQualifierEntrants(overallQualifiers: number): KnockoutEntrant[] {
+  return Array.from({length: overallQualifiers}, (_, index) => {
+    const qualifier: OverallQualifierSlot = {overall: index + 1};
+    return {
+      teamId: "",
+      qualifier,
+      description: overallQualifierDescription(qualifier),
+    };
+  });
 }
 
 /**
@@ -208,6 +287,9 @@ export function buildGroupsKnockoutMatches(
   teamIds: string[],
   groups: Array<{id: string; teamIds: string[]}>,
   qualifiersPerGroup = 2,
+  /** Modo "melhores campanhas": as K melhores da classificação geral passam,
+   *  e `qualifiersPerGroup` deixa de valer. 0 = classificação por grupo. */
+  overallQualifiers = 0,
 ): MatchDraft[] {
   const safeGroups =
     groups.length > 0
@@ -249,6 +331,21 @@ export function buildGroupsKnockoutMatches(
         matchNumber: matchNumber++,
       });
     }
+  }
+
+  // Melhores campanhas: eliminatória semeada pela classificação GERAL. K é
+  // potência de 2 (`overallQualifiersIssue`), então não há folga.
+  if (overallQualifiers > 0) {
+    return [
+      ...groupMatches,
+      ...buildSingleEliminationKnockoutMatches(
+        [],
+        1,
+        undefined,
+        groupMatches.length + 1,
+        overallQualifierEntrants(overallQualifiers),
+      ),
+    ];
   }
 
   const groupIds = safeGroups.map((g) => g.id);

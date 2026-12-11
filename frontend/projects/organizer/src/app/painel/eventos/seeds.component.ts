@@ -48,7 +48,19 @@ import { OgConfirmDialogComponent } from '../ui/confirm-dialog.component';
 import { OgIconComponent } from '../ui/icon.component';
 import { OgPageHeaderComponent } from '../ui/page-header.component';
 import { OgToggleRowComponent } from '../ui/toggle-row.component';
-import { describeGroupSizes, groupSizesFor, maxGroupCount, maxQualifiersPerGroup, planGroupsKnockout } from '../data/groups-knockout-plan';
+import {
+  OVERALL_QUALIFIER_OPTIONS,
+  QUALIFY_MODE_OVERALL,
+  QUALIFY_MODE_PER_GROUP,
+  defaultOverallQualifiers,
+  describeGroupSizes,
+  groupSizesFor,
+  maxGroupCount,
+  maxQualifiersPerGroup,
+  overallQualifiersLabel,
+  overallQualifiersNote,
+  planGroupsKnockout,
+} from '../data/groups-knockout-plan';
 import { GroupsKnockoutSummaryComponent, type GroupFormatChoice } from './groups-knockout-summary.component';
 import { NxProcessingOverlayComponent } from '../../shared/loading/nx-processing-overlay.component';
 import { NxSpinnerComponent } from '../../shared/loading/nx-spinner.component';
@@ -180,6 +192,17 @@ function sameOrder<T>(a: readonly T[], b: readonly T[]): boolean {
               <p class="og-seeds-error">Dupla eliminação está disponível para {{ deCounts }} duplas (há {{ eligible().length }}).</p>
             }
             @if (format() === 'groups_knockout') {
+              <div class="og-seeds-stepper" style="margin-top:14px">
+                <span class="lbl">Classificação para o mata-mata</span>
+                <div class="og-filter-bar" role="group" aria-label="Classificação para o mata-mata" data-testid="qualify-mode">
+                  <button type="button" class="og-chip" [class.active]="overallQualifiers() === 0" [attr.aria-pressed]="overallQualifiers() === 0" (click)="setOverallMode(false)">
+                    {{ qualifyModePerGroup }}
+                  </button>
+                  <button type="button" class="og-chip" [class.active]="overallQualifiers() > 0" [attr.aria-pressed]="overallQualifiers() > 0" (click)="setOverallMode(true)">
+                    {{ qualifyModeOverall }}
+                  </button>
+                </div>
+              </div>
               <div class="og-field-grid" style="margin-top:14px">
                 <div class="og-seeds-stepper">
                   <span class="lbl">Grupos</span>
@@ -190,20 +213,43 @@ function sameOrder<T>(a: readonly T[], b: readonly T[]): boolean {
                   </div>
                   <small class="og-seeds-stepper-note">{{ groupSizesLabel() }}</small>
                 </div>
-                <div class="og-seeds-stepper">
-                  <span class="lbl">Classificam por grupo</span>
-                  <div class="ctrl">
-                    <button type="button" [disabled]="qualifiersPerGroup() <= 1" (click)="bumpQualifiers(-1)" aria-label="Menos classificados por grupo">−</button>
-                    <span>{{ qualifiersPerGroup() }}</span>
-                    <button type="button" [disabled]="qualifiersPerGroup() >= maxQualifiers()" (click)="bumpQualifiers(1)" aria-label="Mais classificados por grupo">+</button>
+                @if (overallQualifiers() === 0) {
+                  <div class="og-seeds-stepper">
+                    <span class="lbl">Classificam por grupo</span>
+                    <div class="ctrl">
+                      <button type="button" [disabled]="qualifiersPerGroup() <= 1" (click)="bumpQualifiers(-1)" aria-label="Menos classificados por grupo">−</button>
+                      <span>{{ qualifiersPerGroup() }}</span>
+                      <button type="button" [disabled]="qualifiersPerGroup() >= maxQualifiers()" (click)="bumpQualifiers(1)" aria-label="Mais classificados por grupo">+</button>
+                    </div>
+                    <small class="og-seeds-stepper-note">{{ qualifiersTotalLabel() }}</small>
                   </div>
-                  <small class="og-seeds-stepper-note">{{ qualifiersTotalLabel() }}</small>
-                </div>
+                } @else {
+                  <div class="og-seeds-stepper">
+                    <span class="lbl">Classificam no total</span>
+                    <div class="og-filter-bar og-seeds-overall" role="group" aria-label="Total de classificados" data-testid="overall-options">
+                      @for (k of overallOptions; track k) {
+                        <button
+                          type="button"
+                          class="og-chip"
+                          [class.active]="overallQualifiers() === k"
+                          [attr.aria-pressed]="overallQualifiers() === k"
+                          [disabled]="k > eligible().length"
+                          [attr.aria-label]="overallLabel(k)"
+                          (click)="setOverallQualifiers(k)"
+                        >
+                          {{ k }}
+                        </button>
+                      }
+                    </div>
+                    <small class="og-seeds-stepper-note">{{ overallNote() }}</small>
+                  </div>
+                }
               </div>
               <og-groups-knockout-summary
                 [teams]="eligible().length"
                 [groupCount]="groupCount()"
                 [qualifiersPerGroup]="qualifiersPerGroup()"
+                [overallQualifiers]="overallQualifiers()"
                 [courts]="courtsCount()"
                 [matchDurationMin]="matchDurationMin()"
                 (formatChosen)="applyGroupFormat($event)"
@@ -763,6 +809,12 @@ function sameOrder<T>(a: readonly T[], b: readonly T[]): boolean {
       opacity: 0.5;
       cursor: default;
     }
+    /* Total acima do nº de duplas: o chip fica apagado — mesma opacidade dos
+       botões travados do stepper. */
+    .og-seeds-overall .og-chip:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
     .og-seeds-stepper-note {
       display: block;
       margin-top: 6px;
@@ -1062,6 +1114,13 @@ export class SeedsComponent {
    *  este número ao que as inscritas comportam. */
   private readonly groupCountChoice = signal(2);
   protected readonly qualifiersPerGroup = signal(2);
+  /** Modo "melhores campanhas": quantas duplas da classificação geral vão ao
+   *  mata-mata. 0 = por grupo, e aí vale `qualifiersPerGroup`. */
+  protected readonly overallQualifiers = signal(0);
+  protected readonly overallOptions = OVERALL_QUALIFIER_OPTIONS;
+  protected readonly overallLabel = overallQualifiersLabel;
+  protected readonly qualifyModePerGroup = QUALIFY_MODE_PER_GROUP;
+  protected readonly qualifyModeOverall = QUALIFY_MODE_OVERALL;
   protected readonly kocMaxTeamsPerRound = signal(KOC_LEGACY_MAX_TEAMS_PER_ROUND);
   protected readonly kocRoundDurationSec = signal(KOC_DEFAULT_ROUND_DURATION_SEC);
   /** Plano em edição. Reproposto sempre que a contagem de inscritas muda. */
@@ -1173,8 +1232,10 @@ export class SeedsComponent {
    *  classificados fora de potência de 2 (3 grupos × 2…) deixou de bloquear: o
    *  servidor monta a chave com folgas pela classificação entre grupos. */
   protected readonly groupsPlan = computed(() =>
-    planGroupsKnockout(this.eligible().length, this.groupCount(), this.qualifiersPerGroup()),
+    planGroupsKnockout(this.eligible().length, this.groupCount(), this.qualifiersPerGroup(), this.overallQualifiers()),
   );
+
+  protected readonly overallNote = computed(() => overallQualifiersNote(this.overallQualifiers()));
 
   /** Quadras e duração de partida do torneio — só alimentam a estimativa de
    *  duração do painel de cálculos. */
@@ -1253,6 +1314,9 @@ export class SeedsComponent {
     if (format === 'round_robin' && n < RR_MIN_TEAMS) return `Todos contra todos precisa de ao menos ${RR_MIN_TEAMS} duplas.`;
     if (format === 'groups_knockout') {
       const plan = this.groupsPlan();
+      if (plan.issue === 'overall_qualifiers_exceed_teams') {
+        return `Há ${n} duplas: não dá para classificar as ${overallQualifiersLabel(plan.qualifiers)}.`;
+      }
       if (plan.issue !== null) return 'Ajuste os grupos e os classificados: o formato atual não forma um mata-mata.';
       if (this.groups().length === 0) return 'Monte a prévia dos grupos antes de publicar.';
       return `${n} duplas · ${FORMAT_LABEL[format]} · ${this.groupCount()} grupos · ${plan.totalMatches} jogos`;
@@ -1311,6 +1375,9 @@ export class SeedsComponent {
         const per = Math.max(2, cat.teamsPerGroup);
         this.groupCountChoice.set(Math.max(1, Math.ceil(eligible.length / per)));
         this.qualifiersPerGroup.set(Math.min(Math.max(1, cat.qualifiersPerGroup), this.maxQualifiers()));
+        // Sem clamp: total maior que as inscritas fica à vista e bloqueia com
+        // o motivo, em vez de a tela trocar o formato da categoria em silêncio.
+        this.overallQualifiers.set(cat.overallQualifiers ?? 0);
         this.kocMaxTeamsPerRound.set(kocClampMaxPerRound(cat.kocMaxTeamsPerRound));
         this.kocRoundDurationSec.set(cat.kocRoundDurationSec || KOC_DEFAULT_ROUND_DURATION_SEC);
         // Plano salvo só vale para a contagem com que foi montado; a tela
@@ -1482,6 +1549,20 @@ export class SeedsComponent {
 
   protected bumpQualifiers(delta: number): void {
     this.qualifiersPerGroup.update((v) => Math.min(Math.max(v + delta, 1), this.maxQualifiers()));
+  }
+
+  /** Troca entre "por grupo" e "melhores campanhas". Ao ligar, parte do maior
+   *  total que ainda elimina metade das duplas; ligar de novo não mexe no total
+   *  já escolhido. */
+  protected setOverallMode(overall: boolean): void {
+    if (overall === (this.overallQualifiers() > 0)) return;
+    this.overallQualifiers.set(overall ? defaultOverallQualifiers(this.eligible().length) : 0);
+    this.feedback.set(null);
+  }
+
+  protected setOverallQualifiers(total: number): void {
+    this.overallQualifiers.set(total);
+    this.feedback.set(null);
   }
 
   /** Um clique numa sugestão (ou na correção do erro) troca os dois números. */
@@ -1749,7 +1830,7 @@ export class SeedsComponent {
         categoryId: cat.id,
         format: isQualify ? QUALIFY_BRACKET_FORMAT : this.format(),
         seeds,
-        ...(!isQualify && this.format() === 'groups_knockout' ? { groupsPreview: this.groups(), bracketConfig: { qualifiersPerGroup: this.qualifiersPerGroup() } } : {}),
+        ...(!isQualify && this.format() === 'groups_knockout' ? { groupsPreview: this.groups(), bracketConfig: this.groupsBracketConfig() } : {}),
         // `resolveKocConfig` prefere `bracketConfig` ao doc da categoria: é o
         // que faz a escolha desta tela valer numa categoria que não é KOTC.
         // Mesmo snapshot gravado acima — nunca um segundo read dos sinais.
@@ -1777,6 +1858,14 @@ export class SeedsComponent {
     } finally {
       this.publishing.set(false);
     }
+  }
+
+  /** `overallQualifiers` só vai no modo "melhores campanhas"; por grupo o
+   *  payload é o de sempre. O por grupo segue junto nos dois modos — o servidor
+   *  decide o que gravar de compatibilidade. */
+  private groupsBracketConfig(): { qualifiersPerGroup: number; overallQualifiers?: number } {
+    const overall = this.overallQualifiers();
+    return { qualifiersPerGroup: this.qualifiersPerGroup(), ...(overall > 0 ? { overallQualifiers: overall } : {}) };
   }
 
   protected confirmRegen(): void {

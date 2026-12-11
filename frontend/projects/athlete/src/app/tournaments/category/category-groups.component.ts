@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
 import { buildGroupStandings, distinctPoolIds, matchIsCompleted, type TournamentMatch } from '../../data/matches-repository';
 import { ordinalOf } from '../tournament-format';
-import { groupLabelOf, qualificationOf } from '../tournament-live.selectors';
+import { groupLabelOf, knockoutTeamIdsOf, overallOutcomeTextOf, qualificationOf } from '../tournament-live.selectors';
 import { TournamentLiveStore, type DuoPlayer } from '../tournament-live.store';
 import { parentCategoryId } from './category-route';
 
@@ -15,7 +15,8 @@ export interface GroupRowView {
   losses: number;
   sets: string;
   points: number;
-  /** Entre os N primeiros que avançam — o par textual do destaque é o rodapé do card. */
+  /** Entre os N primeiros que avançam — o par textual do destaque é o rodapé do card. No modo
+   *  "melhores campanhas" a posição no grupo não garante vaga: só quem já está no mata-mata. */
   qualifies: boolean;
 }
 
@@ -56,7 +57,9 @@ export class CategoryGroupsComponent {
 
   protected readonly groups = computed<GroupCardView[]>(() => {
     const matches = this.categoryMatches();
-    const qualifiers = this.store.categoryById(this.categoryId())?.qualifiersPerGroup ?? 2;
+    const category = this.store.categoryById(this.categoryId());
+    const qualifiers = category?.qualifiersPerGroup ?? 2;
+    const knockoutTeamIds = (category?.overallQualifiers ?? 0) > 0 ? knockoutTeamIdsOf(matches) : null;
     const myTeamIds = this.store.myTeamIds();
 
     return distinctPoolIds(matches).map((poolId) => {
@@ -76,7 +79,7 @@ export class CategoryGroupsComponent {
           losses: s.losses,
           sets: `${s.setsWon}·${s.setsLost}`,
           points: s.points,
-          qualifies: index < qualifiers,
+          qualifies: knockoutTeamIds ? knockoutTeamIds.has(s.teamId) : index < qualifiers,
         })),
       };
     });
@@ -95,20 +98,32 @@ export class CategoryGroupsComponent {
     if (!mine) return null;
     const myTeamId = myTeamIds.has(mine.teamAId) ? mine.teamAId : mine.teamBId;
 
-    const info = qualificationOf(matches, mine.poolId, myTeamId, buildGroupStandings(matches, this.categoryId(), mine.poolId), category.qualifiersPerGroup);
+    const overall = category.overallQualifiers ?? 0;
+    const info = qualificationOf(
+      matches,
+      mine.poolId,
+      myTeamId,
+      buildGroupStandings(matches, this.categoryId(), mine.poolId),
+      category.qualifiersPerGroup,
+      overall,
+    );
     if (!info) return null;
-    if (info.decided) {
-      return info.qualifies
-        ? `${groupLabelOf(mine.poolId, matches)} encerrado em ${ordinalOf(info.rank)}. Você avançou.`
-        : `${groupLabelOf(mine.poolId, matches)} encerrado em ${ordinalOf(info.rank)}. Passavam os ${info.qualifiersPerGroup} primeiros.`;
+    if (info.remainingMatches === 0) {
+      const closed = `${groupLabelOf(mine.poolId, matches)} encerrado em ${ordinalOf(info.rank)}.`;
+      if (info.decided && info.qualifies) return `${closed} Você avançou.`;
+      return `${closed} ${overall > 0 ? overallOutcomeTextOf(info, overall) : `Passavam os ${info.qualifiersPerGroup} primeiros.`}`;
     }
     const remaining = info.remainingMatches === 1 ? 'Falta 1 partida' : `Faltam ${info.remainingMatches} partidas`;
     return `Você está em ${ordinalOf(info.rank)} no ${groupLabelOf(mine.poolId, matches).toLowerCase()}. ${remaining} para fechar.`;
   });
 
   protected readonly qualifyNote = computed(() => {
-    const qualifiers = this.store.categoryById(this.categoryId())?.qualifiersPerGroup ?? 0;
-    if (qualifiers <= 0 || this.groups().length === 0) return null;
+    const category = this.store.categoryById(this.categoryId());
+    const qualifiers = category?.qualifiersPerGroup ?? 0;
+    const overall = category?.overallQualifiers ?? 0;
+    if (this.groups().length === 0) return null;
+    if (overall > 0) return `As ${overall} melhores campanhas entre todos os grupos avançam para a eliminatória.`;
+    if (qualifiers <= 0) return null;
     return qualifiers === 1
       ? 'O primeiro de cada grupo avança para a eliminatória.'
       : `Os ${qualifiers} primeiros de cada grupo avançam para a eliminatória.`;

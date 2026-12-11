@@ -5,7 +5,7 @@ import { GroupsKnockoutSummaryComponent, type GroupFormatChoice } from './groups
 describe('GroupsKnockoutSummaryComponent', () => {
   let fixture: ComponentFixture<GroupsKnockoutSummaryComponent>;
 
-  async function mount(inputs: { teams: number; groupCount: number; qualifiersPerGroup: number; courts?: number; matchDurationMin?: number }): Promise<HTMLElement> {
+  async function mount(inputs: { teams: number; groupCount: number; qualifiersPerGroup: number; overallQualifiers?: number; courts?: number; matchDurationMin?: number }): Promise<HTMLElement> {
     await TestBed.configureTestingModule({
       imports: [GroupsKnockoutSummaryComponent],
       providers: [provideZonelessChangeDetection()],
@@ -14,6 +14,7 @@ describe('GroupsKnockoutSummaryComponent', () => {
     fixture.componentRef.setInput('teams', inputs.teams);
     fixture.componentRef.setInput('groupCount', inputs.groupCount);
     fixture.componentRef.setInput('qualifiersPerGroup', inputs.qualifiersPerGroup);
+    if (inputs.overallQualifiers !== undefined) fixture.componentRef.setInput('overallQualifiers', inputs.overallQualifiers);
     fixture.componentRef.setInput('courts', inputs.courts ?? 4);
     fixture.componentRef.setInput('matchDurationMin', inputs.matchDurationMin ?? 30);
     await fixture.whenStable();
@@ -125,6 +126,69 @@ describe('GroupsKnockoutSummaryComponent', () => {
     expect(fix.textContent).toContain('1 grupo × 2 classificados');
     fix.click();
     expect(chosen).toEqual([{ groupCount: 1, qualifiersPerGroup: 2 }]);
+  });
+
+  describe('melhores campanhas', () => {
+    it('33 duplas em 6 grupos, 16 melhores campanhas: oitavas cheias e o total do dia', async () => {
+      const el = await mount({ teams: 33, groupCount: 6, qualifiersPerGroup: 2, overallQualifiers: 16 });
+      expect(el.querySelector('.og-gk-error')).toBeNull();
+      expect(text(el, '[data-block="groups"]')).toContain('75 jogos');
+      expect(text(el, '[data-block="knockout"]')).toContain('16 jogos');
+      expect(text(el, '[data-block="knockout"]')).toContain('16 melhores campanhas entre todos os grupos');
+      expect(text(el, '[data-block="knockout"]')).not.toContain('6 × 2');
+      expect(rows(el, '.og-gk-phase')).toEqual(['Oitavas 8 jogos', 'Quartas 4 jogos', 'Semifinais 2 jogos', 'Final 1 jogo', '3º lugar 1 jogo']);
+      expect(text(el, '[data-block="total"]')).toContain('91 jogos');
+      expect(text(el, '[data-block="total"]')).toContain('17 duplas saem na fase de grupos');
+    });
+
+    it('explica a chave pela classificação geral, sem folga e sem troca de vaga', async () => {
+      const el = await mount({ teams: 33, groupCount: 6, qualifiersPerGroup: 2, overallQualifiers: 16 });
+      expect(text(el, '[data-block="knockout"]')).toContain('Chave montada pela classificação geral (médias por jogo): 1ª × 16ª, 2ª × 15ª… A colocação no grupo não conta.');
+      expect(text(el, '[data-block="knockout"]').toLowerCase()).not.toContain('folga');
+      expect(el.querySelector('[data-note="rematch"]')).toBeNull();
+      expect(el.querySelector('.og-gk-bye')).toBeNull();
+    });
+
+    it('confrontos da 1ª fase na ordem da chave, com o texto que o servidor grava', async () => {
+      const el = await mount({ teams: 33, groupCount: 6, qualifiersPerGroup: 2, overallQualifiers: 16 });
+      expect(Array.from(el.querySelectorAll('.og-gk-label')).map((l) => (l.textContent ?? '').trim())).toContain('Confrontos da 1ª fase · Oitavas');
+      expect(rows(el, '.og-gk-pairing')).toEqual([
+        'Melhor campanha × 16ª melhor campanha',
+        '8ª melhor campanha × 9ª melhor campanha',
+        '4ª melhor campanha × 13ª melhor campanha',
+        '5ª melhor campanha × 12ª melhor campanha',
+        '2ª melhor campanha × 15ª melhor campanha',
+        '7ª melhor campanha × 10ª melhor campanha',
+        '3ª melhor campanha × 14ª melhor campanha',
+        '6ª melhor campanha × 11ª melhor campanha',
+      ]);
+    });
+
+    it('não oferece os formatos sugeridos por grupo', async () => {
+      const el = await mount({ teams: 33, groupCount: 6, qualifiersPerGroup: 2, overallQualifiers: 16 });
+      expect(el.querySelectorAll('.og-gk-option').length).toBe(0);
+    });
+
+    it('grupo menor que os classificados por grupo não bloqueia este modo', async () => {
+      const el = await mount({ teams: 6, groupCount: 3, qualifiersPerGroup: 3, overallQualifiers: 4 });
+      expect(el.querySelector('.og-gk-error')).toBeNull();
+      expect(text(el, '[data-block="knockout"]')).toContain('4 melhores campanhas');
+    });
+
+    it('K maior que as duplas: bloqueia com o motivo, sem correção por grupo', async () => {
+      const el = await mount({ teams: 12, groupCount: 3, qualifiersPerGroup: 2, overallQualifiers: 16 });
+      expect(text(el, '.og-gk-error')).toBe('Há 12 duplas — não dá para classificar as 16 melhores campanhas. Escolha um total menor.');
+      expect(el.querySelector('.og-gk-fix')).toBeNull();
+      expect(el.querySelector('[data-block="total"]')).toBeNull();
+      expect(el.querySelectorAll('.og-gk-pairing').length).toBe(0);
+    });
+
+    it('0 é o modo por grupo: a tela fica igual à de antes', async () => {
+      const before = (await mount({ teams: 16, groupCount: 4, qualifiersPerGroup: 2 })).innerHTML;
+      TestBed.resetTestingModule();
+      const zero = (await mount({ teams: 16, groupCount: 4, qualifiersPerGroup: 2, overallQualifiers: 0 })).innerHTML;
+      expect(zero).toBe(before);
+    });
   });
 
   it('sem duração de partida configurada não inventa estimativa', async () => {

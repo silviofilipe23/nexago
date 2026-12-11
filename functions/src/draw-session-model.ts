@@ -72,6 +72,9 @@ export interface DrawSessionConfig {
   lockedSeedCount: number;
   teamsPerGroup: number;
   qualifiersPerGroup: number;
+  /** Grupos + mata-mata no modo "melhores campanhas": quantas passam pela
+   *  classificação geral. Ausente/0 = `qualifiersPerGroup` por grupo. */
+  overallQualifiers?: number;
   constraints: DrawConstraints;
 }
 

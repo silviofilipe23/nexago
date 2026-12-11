@@ -36,7 +36,12 @@ import {
   type DrawSessionConfig,
   type DrawSessionDoc,
 } from "./draw-session-model";
-import {parseKocPhases, runGenerateCategoryBracket} from "./organizer-category-ops";
+import {
+  assertOverallQualifiers,
+  parseKocPhases,
+  resolveOverallQualifiers,
+  runGenerateCategoryBracket,
+} from "./organizer-category-ops";
 import {assertCanManageTournament} from "./tournament-acl";
 import {findCategory, resolveCategoryLabel} from "./tournament-registration-guards";
 import {registrationAthleteUids} from "./tournament-registration-pix-helpers";
@@ -177,6 +182,9 @@ export interface CategoryMeta {
   /** Classificadas por GRUPO — campo do formato de grupos, que usa a mesma
    *  struct. Nada a ver com a KOTC. */
   qualifiersPerGroup: number;
+  /** Grupos + mata-mata no modo "melhores campanhas": total de classificadas
+   *  pela classificação geral. 0 = classificação por grupo. */
+  overallQualifiers: number;
   /** Classificadas por RODADA na KOTC. Campo separado de propósito: uma
    *  categoria KOTC herda o `qualifiersPerGroup` padrão (2) sem nunca tê-lo
    *  escolhido, e validar o plano por ele aceitava aqui uma configuração que
@@ -204,6 +212,8 @@ export function categoryMetaOf(
     teamsPerCourt: num(found?.teamsPerCourt, KOC_DEFAULT_TEAMS_PER_COURT),
     roundsPerBracket: Math.max(1, Math.floor(num(found?.roundsPerBracket, 1))),
     qualifiersPerGroup: num(found?.qualifiersPerGroup, 2),
+    // Mesma leitura da geração sem `bracketConfig` (`resolveOverallQualifiers`).
+    overallQualifiers: resolveOverallQualifiers("groups_knockout", undefined, found),
     // Mesmo default e mesmo campo que `resolveKocConfig` (a leitura da geração)
     // usa: é o que faz o sorteio validar o plano que a geração vai montar.
     qualifiersPerRound: num(found?.qualifiersPerRound, 2),
@@ -386,6 +396,10 @@ export const createDrawSession = onCall({
       );
     }
   }
+  // Mesmo motivo: o total de "melhores campanhas" que não fecha a chave (ou não
+  // cabe nas duplas) seria recusado só no publish, com o sorteio já revelado.
+  const overallQualifiers = format === "groups_knockout" ? category.overallQualifiers : 0;
+  if (overallQualifiers > 0) assertOverallQualifiers(overallQualifiers, teamIds.length);
   if (format === "double_elimination" && !BRACKET_DEFINITIONS[teamIds.length]) {
     throw new HttpsError(
       "failed-precondition",
@@ -512,6 +526,7 @@ export const createDrawSession = onCall({
       lockedSeedCount,
       teamsPerGroup: teamsPerBox,
       qualifiersPerGroup: category.qualifiersPerGroup,
+      ...(overallQualifiers > 0 ? {overallQualifiers} : {}),
       constraints: {
         seedsApart: isBoxedDraw(format),
         potsPerGroup: isBoxedDraw(format),
@@ -876,7 +891,12 @@ export const publishDrawSession = onCall({
         // daqui em vez da semeadura em serpentina.
         groupsPreview: state.groups.map((g) => ({id: g.groupId, teamIds: g.teamIds})),
         ...(doc.format === "groups_knockout" ?
-          {bracketConfig: {qualifiersPerGroup: doc.config.qualifiersPerGroup}} :
+          {
+            bracketConfig: {
+              qualifiersPerGroup: doc.config.qualifiersPerGroup,
+              overallQualifiers: doc.config.overallQualifiers ?? 0,
+            },
+          } :
           {}),
       } :
       {}),

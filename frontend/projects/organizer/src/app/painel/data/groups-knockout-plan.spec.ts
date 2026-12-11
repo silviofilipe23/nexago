@@ -1,4 +1,6 @@
 import {
+  OVERALL_QUALIFIER_OPTIONS,
+  defaultOverallQualifiers,
   describeByeHolders,
   describeGroupSizes,
   estimateDurationMin,
@@ -9,6 +11,9 @@ import {
   maxGroupCount,
   maxQualifiersPerGroup,
   nearestValidFormat,
+  overallQualifiersLabel,
+  overallQualifiersNote,
+  overallSlotLabel,
   planGroupsKnockout,
   suggestGroupFormats,
 } from './groups-knockout-plan';
@@ -235,6 +240,118 @@ describe('firstRoundPairings — gabarito do servidor', () => {
       expect(firstRoundPairings(groupCount, qualifiers).map((p) => [p.a, p.b])).toEqual(expected);
     });
   }
+});
+
+/** Modo "melhores campanhas": as K melhores de UMA classificação geral, sem
+ *  olhar a colocação no grupo. Mesmo gabarito do servidor para os confrontos. */
+describe('melhores campanhas (overallQualifiers)', () => {
+  it('33 duplas em 6 grupos, 16 melhores campanhas: oitavas cheias, sem folga', () => {
+    const plan = planGroupsKnockout(33, 6, 2, 16);
+    expect(plan.groupSizes).toEqual([6, 6, 6, 5, 5, 5]);
+    expect(plan.groupMatches).toBe(75);
+    expect(plan.qualifiers).toBe(16);
+    expect(plan.bracketSize).toBe(16);
+    expect(plan.byes).toBe(0);
+    expect(plan.seeding).toBe('overall');
+    expect(plan.phases).toEqual([
+      { label: 'Oitavas', matches: 8, byes: 0 },
+      { label: 'Quartas', matches: 4, byes: 0 },
+      { label: 'Semifinais', matches: 2, byes: 0 },
+      { label: 'Final', matches: 1, byes: 0 },
+    ]);
+    expect(plan.thirdPlace).toBeTrue();
+    // 15 jogos da chave + 3º lugar = K.
+    expect(plan.knockoutMatches).toBe(16);
+    expect(plan.totalMatches).toBe(91);
+    expect(plan.eliminatedInGroups).toBe(17);
+    expect(plan.minMatchesPerTeam).toBe(4);
+    expect(plan.maxMatchesPerTeam).toBe(9);
+    expect(plan.issue).toBeNull();
+  });
+
+  it('o total não depende dos classificados por grupo', () => {
+    expect(planGroupsKnockout(33, 6, 1, 16).qualifiers).toBe(16);
+    expect(planGroupsKnockout(33, 6, 4, 16).qualifiers).toBe(16);
+  });
+
+  it('a regra "grupo menor que os classificados" não bloqueia este modo', () => {
+    expect(planGroupsKnockout(6, 3, 3).issue).toBe('group_too_small');
+    expect(planGroupsKnockout(6, 3, 3, 4).issue).toBeNull();
+  });
+
+  it('K maior que o número de duplas bloqueia', () => {
+    expect(planGroupsKnockout(12, 3, 2, 16).issue).toBe('overall_qualifiers_exceed_teams');
+    expect(planGroupsKnockout(16, 4, 2, 16).issue).toBeNull();
+  });
+
+  it('K fora de potência de 2 bloqueia (o servidor recusa)', () => {
+    expect(planGroupsKnockout(20, 4, 2, 6).issue).toBe('invalid_overall_qualifiers');
+  });
+
+  it('menos de 2 duplas continua sendo "nada a planejar"', () => {
+    expect(planGroupsKnockout(1, 1, 1, 4).issue).toBe('too_few_teams');
+  });
+
+  it('0 ou ausente é o modo por grupo — saída idêntica à de antes', () => {
+    for (const [teams, groups, perGroup] of [[16, 4, 2], [10, 3, 2], [9, 3, 1], [6, 3, 3], [1, 1, 1]] as const) {
+      const before = planGroupsKnockout(teams, groups, perGroup);
+      expect(planGroupsKnockout(teams, groups, perGroup, 0)).withContext(`${teams}/${groups}/${perGroup}`).toEqual(before);
+      expect(before.seeding).not.toBe('overall');
+      expect(firstRoundPairings(groups, perGroup, 0)).toEqual(firstRoundPairings(groups, perGroup));
+    }
+  });
+
+  it('texto da vaga: o mesmo que o servidor grava na chave', () => {
+    expect(overallSlotLabel(1)).toBe('Melhor campanha');
+    expect(overallSlotLabel(2)).toBe('2ª melhor campanha');
+    expect(overallSlotLabel(16)).toBe('16ª melhor campanha');
+  });
+
+  it('confrontos de K=16 na ordem da chave: 1×16, 8×9, 4×13, 5×12, 2×15, 7×10, 3×14, 6×11', () => {
+    const ranks = (label: string | null): number => (label === 'Melhor campanha' ? 1 : Number.parseInt(label ?? '', 10));
+    const pairings = firstRoundPairings(6, 2, 16);
+    expect(pairings.map((p) => [ranks(p.a), ranks(p.b)])).toEqual([
+      [1, 16], [8, 9], [4, 13], [5, 12], [2, 15], [7, 10], [3, 14], [6, 11],
+    ]);
+    expect(pairings[0]).toEqual({ a: 'Melhor campanha', b: '16ª melhor campanha' });
+    expect(pairings[1]).toEqual({ a: '8ª melhor campanha', b: '9ª melhor campanha' });
+  });
+
+  it('confrontos de K=4 e K=8, sempre sem folga', () => {
+    expect(firstRoundPairings(3, 2, 4).map((p) => [p.a, p.b])).toEqual([
+      ['Melhor campanha', '4ª melhor campanha'],
+      ['2ª melhor campanha', '3ª melhor campanha'],
+    ]);
+    const eight = firstRoundPairings(4, 2, 8);
+    expect(eight.length).toBe(4);
+    expect(eight.every((p) => p.b !== null)).toBeTrue();
+    expect(eight[0]).toEqual({ a: 'Melhor campanha', b: '8ª melhor campanha' });
+  });
+
+  it('K inválido não promete confronto nenhum', () => {
+    expect(firstRoundPairings(4, 2, 6)).toEqual([]);
+  });
+
+  it('opções da tela: 4, 8, 16 e 32', () => {
+    expect([...OVERALL_QUALIFIER_OPTIONS]).toEqual([4, 8, 16, 32]);
+  });
+
+  it('total sugerido ao trocar de modo: o maior que ainda elimina metade das duplas', () => {
+    expect(defaultOverallQualifiers(33)).toBe(16);
+    expect(defaultOverallQualifiers(32)).toBe(16);
+    expect(defaultOverallQualifiers(16)).toBe(8);
+    expect(defaultOverallQualifiers(10)).toBe(4);
+    expect(defaultOverallQualifiers(6)).toBe(4);
+    expect(defaultOverallQualifiers(64)).toBe(32);
+    expect(defaultOverallQualifiers(0)).toBe(4);
+  });
+
+  it('rótulo e explicação do modo', () => {
+    expect(overallQualifiersLabel(16)).toBe('16 melhores campanhas');
+    expect(overallQualifiersNote(16)).toBe(
+      'As 16 melhores campanhas entre todos os grupos avançam; os confrontos seguem a ordem da campanha (1ª × 16ª…).',
+    );
+  });
 });
 
 describe('duração estimada', () => {

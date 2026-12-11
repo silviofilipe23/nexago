@@ -3,7 +3,8 @@ import { RouterLink } from '@angular/router';
 import { truncateName } from '../data/mock-data';
 import { buildGroupStandings, groupStandingColumns, type GroupStanding, type GroupStandingColumns, type TournamentMatch } from '../data/matches-repository';
 import { spDayLabel, spTimeLabel } from '../data/schedule-format';
-import { effectiveQualifiersPerGroup } from '../data/tournaments-repository';
+import { effectiveOverallQualifiers, effectiveQualifiersPerGroup } from '../data/tournaments-repository';
+import { overallVagasLabel } from '../../publico/overlay/overlay-grupo';
 import { OgCardComponent } from '../ui/card.component';
 import { OgIconComponent } from '../ui/icon.component';
 import { OgPageHeaderComponent } from '../ui/page-header.component';
@@ -11,6 +12,10 @@ import { ChaveamentoContextService } from './chaveamento-context.service';
 
 interface GrupoReal {
   label: string;
+  /** "Fase de grupos" — ou "16 melhores campanhas · Oitavas" no modo "melhores campanhas". */
+  kicker: string;
+  /** Quantas primeiras linhas ganham o destaque de classificada; 0 no modo "melhores campanhas". */
+  qualifiers: number;
   standings: GroupStanding[];
   columns: GroupStandingColumns;
   matches: TournamentMatch[];
@@ -20,7 +25,8 @@ interface GrupoReal {
  *  sets, pontos feitos/tomados, saldo de pontos e pontos de classificação). Ordenação igual
  *  ao servidor (`group-standings.ts`): vitórias → (grupo de games: saldo de sets) → saldo de
  *  pontos/games → confronto direto (só entre empatados nos critérios anteriores). Os N primeiros (qualifiersPerGroup) ganham destaque —
- *  consistente com o crossover da geração de chave. */
+ *  consistente com o crossover da geração de chave. No modo "melhores campanhas" a vaga sai da classificação geral, então
+ *  não há destaque por grupo: um aviso no topo diz quantas campanhas avançam. */
 @Component({
   selector: 'og-grupos',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -38,9 +44,12 @@ interface GrupoReal {
       } @else if (ctx.tournaments().length > 0 && ctx.matches().length === 0) {
         <div class="og-card" style="color:var(--nx-text-dim);font-family:var(--nx-font-ui);font-size:13px">Chaves ainda não geradas</div>
       } @else if (grupos().length > 0) {
+        @if (overallNote(); as note) {
+          <p class="og-grupos-overall" data-testid="overall-note"><strong>{{ note }}</strong> — a vaga sai da classificação geral entre todos os grupos, não da colocação no grupo.</p>
+        }
         <div class="og-grupos-grid">
           @for (g of grupos(); track g.label) {
-            <og-card kicker="Fase de grupos" [title]="g.label" pad="0">
+            <og-card [kicker]="g.kicker" [title]="g.label" pad="0">
               <div class="og-grupos-head">
                 <span style="width:22px">#</span>
                 <span style="flex:1">Dupla</span>
@@ -53,8 +62,8 @@ interface GrupoReal {
                 <span class="num" title="Pontos de classificação (2 por vitória)">Pts</span>
               </div>
               @for (s of g.standings; track s.teamId; let i = $index) {
-                <div class="og-grupos-row" [class.classified]="i < qualifiersPerGroup()">
-                  <span class="og-grupos-pos" [class.top]="i < qualifiersPerGroup()">{{ i + 1 }}</span>
+                <div class="og-grupos-row" [class.classified]="i < g.qualifiers">
+                  <span class="og-grupos-pos" [class.top]="i < g.qualifiers">{{ i + 1 }}</span>
                   <span class="og-grupos-team-name" [title]="s.teamLabel">{{ truncate(s.teamLabel) }}</span>
                   <span class="og-grupos-cell num">{{ s.wins }}</span>
                   <span class="og-grupos-cell num dim">{{ s.losses }}</span>
@@ -95,6 +104,16 @@ interface GrupoReal {
     </div>
   `,
   styles: `
+    .og-grupos-overall {
+      margin: 0 0 16px;
+      font-family: var(--nx-font-ui);
+      font-size: 12.5px;
+      color: var(--nx-text-dim);
+    }
+    .og-grupos-overall strong {
+      color: var(--nx-text);
+      font-weight: 600;
+    }
     /* Uma coluna: cada grupo ocupa a largura útil inteira — lado a lado espremia PF/PT
        e nomes longos; em operação de mesa o organizador lê um grupo por vez. */
     .og-grupos-grid {
@@ -262,12 +281,23 @@ export class GruposComponent {
     return ['/painel/eventos', tid, 'categorias', cid, 'seeds'];
   });
 
+  private readonly selectedCategory = computed(() => {
+    const catId = this.ctx.selectedCategoryId();
+    return catId ? (this.ctx.tournament()?.categories.find((c) => c.id === catId) ?? null) : null;
+  });
+
+  /** "16 melhores campanhas · Oitavas" — só com uma categoria selecionada e no modo "melhores
+   *  campanhas". Com "todas as categorias" o aviso vai no kicker de cada grupo. */
+  protected readonly overallNote = computed(() => {
+    const category = this.selectedCategory();
+    const overall = category ? effectiveOverallQualifiers(category) : 0;
+    return overall > 0 ? overallVagasLabel(overall) : null;
+  });
+
   /** Quantos classificam por grupo — o valor com que a chave foi gerada, senão o da categoria
    *  (default 2, igual ao servidor). Com "todas as categorias" selecionadas usa o default. */
   protected readonly qualifiersPerGroup = computed(() => {
-    const catId = this.ctx.selectedCategoryId();
-    if (!catId) return 2;
-    const category = this.ctx.tournament()?.categories.find((c) => c.id === catId);
+    const category = this.selectedCategory();
     return category ? effectiveQualifiersPerGroup(category) : 2;
   });
 
@@ -275,20 +305,27 @@ export class GruposComponent {
     const groupMatches = this.ctx.matchesFiltered().filter((m) => m.round?.startsWith('Grupo '));
     // Agrupa por categoria + pool: "Grupo A" existe em TODA categoria, então com "todas as
     // categorias" selecionadas os pools homônimos não podem se fundir numa tabela só.
-    const categoryNameOf = new Map((this.ctx.tournament()?.categories ?? []).map((c) => [c.id, c.name]));
+    const categories = this.ctx.tournament()?.categories ?? [];
+    const categoryNameOf = new Map(categories.map((c) => [c.id, c.name]));
+    // Modo "melhores campanhas" é por categoria: com "todas as categorias" na tela, cada grupo
+    // segue o modo da SUA categoria — sem corte por grupo onde a vaga sai da classificação geral.
+    const overallOf = new Map(categories.map((c) => [c.id, effectiveOverallQualifiers(c)]));
+    const qualifiersPerGroup = this.qualifiersPerGroup();
     const showCategory = this.ctx.selectedCategoryId() === null;
-    const byKey = new Map<string, { label: string; matches: TournamentMatch[] }>();
+    const byKey = new Map<string, { label: string; overall: number; matches: TournamentMatch[] }>();
     for (const m of groupMatches) {
       const key = `${m.categoryId ?? ''}:${m.round!}`;
       const catPrefix = showCategory ? `${categoryNameOf.get(m.categoryId ?? '') ?? 'Sem categoria'} · ` : '';
-      const entry = byKey.get(key) ?? { label: `${catPrefix}${m.round!}`, matches: [] };
+      const entry = byKey.get(key) ?? { label: `${catPrefix}${m.round!}`, overall: overallOf.get(m.categoryId ?? '') ?? 0, matches: [] };
       entry.matches.push(m);
       byKey.set(key, entry);
     }
     return [...byKey.values()]
       .sort((a, b) => a.label.localeCompare(b.label))
-      .map(({ label, matches }) => ({
+      .map(({ label, overall, matches }) => ({
         label,
+        kicker: overall > 0 ? overallVagasLabel(overall) : 'Fase de grupos',
+        qualifiers: overall > 0 ? 0 : qualifiersPerGroup,
         standings: buildGroupStandings(matches),
         columns: groupStandingColumns(matches),
         matches: [...matches].sort((a, b) => a.matchNumber - b.matchNumber),

@@ -8,7 +8,8 @@ import { nomeCurtoDe, nomesCurtosDe } from './overlay-nome';
 /** Tabela do grupo (1920×1080, fundo transparente): card central com a classificação.
  *
  *  Modo `um`: cabeçalho, tabela (corte de vagas tracejado, 1ª em laranja, classificadas em verde) e
- *  os jogos do grupo. Modo `todos`: grade com os grupos compactos. Só apresentação — `gruposViewOf`
+ *  os jogos do grupo. No modo "melhores campanhas" a vaga sai da classificação geral: sem corte nem
+ *  zona por grupo, só a 1ª destacada e o selo com o total geral. Modo `todos`: grade com os grupos compactos. Só apresentação — `gruposViewOf`
  *  já calcula classificação, andamento e jogos. */
 @Component({
   selector: 'og-overlay-grupo',
@@ -88,7 +89,7 @@ import { nomeCurtoDe, nomesCurtosDe } from './overlay-nome';
               <div class="ctx">{{ eventName() }} @if (eventName()) { <i></i> } Fase de grupos</div>
               <h1 class="h1-cat">{{ categoryName() }}</h1>
             </div>
-            <span class="selo selo--vagas">{{ g.qualifiers }} por grupo · {{ g.nextPhase }}</span>
+            <span class="selo selo--vagas">{{ g.overallQualifiers > 0 ? g.vagas : g.qualifiers + ' por grupo · ' + g.nextPhase }}</span>
           </header>
           <div class="grade" [style.grid-template-columns]="'repeat(' + colunas() + ', 1fr)'">
             @for (gr of todos(); track gr.key; let gi = $index) {

@@ -197,6 +197,26 @@ void main() {
     });
   });
 
+  group('ScheduleGridRelatedLogic.highlightIds', () {
+    test('só os relacionados com horário são contornados na grade', () {
+      final ids = ScheduleGridRelatedLogic.highlightIds([
+        ScheduleGridRelatedMatch(
+          match: _match(id: 'com', scheduleTime: _at(9)),
+          sharedNames: const ['Ana'],
+        ),
+        ScheduleGridRelatedMatch(
+          match: _match(id: 'sem'),
+          sharedNames: const ['Ana'],
+        ),
+      ]);
+      expect(ids, {'com'});
+    });
+
+    test('sem relacionados, nada', () {
+      expect(ScheduleGridRelatedLogic.highlightIds(const []), isEmpty);
+    });
+  });
+
   group('ScheduleGridRelatedLogic — ver jogos', () {
     const roster = {
       'a': [

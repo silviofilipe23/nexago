@@ -396,6 +396,7 @@ class _OrganizerCourtScheduleGridPageState
             teamLabelById,
           )
         : const <ScheduleGridRelatedMatch>[];
+    final relatedMatchIds = ScheduleGridRelatedLogic.highlightIds(related);
     final queuePanel = tablet && courts.isNotEmpty
         ? ScheduleGridQueuePanel(
             matches: queue,
@@ -540,6 +541,7 @@ class _OrganizerCourtScheduleGridPageState
                                             gridStart: gridStart,
                                             matchesByCourt: matchesByCourt,
                                             dimmedMatchIds: dimmedMatchIds,
+                                            relatedMatchIds: relatedMatchIds,
                                             categoryLabelsByMatchId:
                                                 categoryNames,
                                             categoryAccentByCategoryId:

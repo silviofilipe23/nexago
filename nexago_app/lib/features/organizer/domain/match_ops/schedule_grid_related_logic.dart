@@ -91,6 +91,13 @@ abstract final class ScheduleGridRelatedLogic {
     return out;
   }
 
+  /// Os relacionados que já têm horário — contornados na grade (`relatedIds`
+  /// do portal): é onde o horário novo não pode cair.
+  static Set<String> highlightIds(List<ScheduleGridRelatedMatch> related) => {
+        for (final item in related)
+          if (item.scheduled) item.match.id,
+      };
+
   /// A partida tem alguém da equipe em foco — a própria equipe ou um atleta
   /// do elenco dela, que pode estar em outra categoria (`sharesTeam` do
   /// portal, o filtro do "Ver jogos").

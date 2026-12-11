@@ -417,3 +417,68 @@ class _Face extends StatelessWidget {
     );
   }
 }
+
+/// Outro jogo de quem está na partida selecionada (`.og-agenda-block.related`
+/// do portal): contorno tracejado de 2 px na cor do texto. É onde o horário
+/// novo NÃO pode cair.
+class ScheduleGridRelatedOutline extends StatelessWidget {
+  const ScheduleGridRelatedOutline({
+    super.key,
+    required this.child,
+    this.radius = ScheduleGridMatchCard.radius,
+  });
+
+  final Widget child;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      foregroundPainter: ScheduleGridDashedOutlinePainter(
+        color: context.themeColors.onSurface,
+        radius: radius,
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Retângulo arredondado tracejado, 1 px para dentro da borda
+/// (`outline-offset: -1px`).
+class ScheduleGridDashedOutlinePainter extends CustomPainter {
+  const ScheduleGridDashedOutlinePainter({
+    required this.color,
+    required this.radius,
+  });
+
+  final Color color;
+  final double radius;
+
+  static const double strokeWidth = 2;
+  static const double dash = 6;
+  static const double gap = 4;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final rect = (Offset.zero & size).deflate(strokeWidth / 2);
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth;
+    for (final metric in path.computeMetrics()) {
+      var distance = 0.0;
+      while (distance < metric.length) {
+        final end = (distance + dash).clamp(0.0, metric.length);
+        canvas.drawPath(metric.extractPath(distance, end), paint);
+        distance += dash + gap;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(ScheduleGridDashedOutlinePainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.radius != radius;
+}

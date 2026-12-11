@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexago_app/core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
+import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import 'package:nexago_app/core/time/nexago_event_timezone.dart';
 import 'package:nexago_app/features/organizer/domain/match_ops/match_ops_models.dart';
 import 'package:nexago_app/features/organizer/domain/match_ops/schedule_grid_logic.dart';
 import 'package:nexago_app/features/organizer/domain/match_ops/schedule_grid_queue_logic.dart';
 import 'package:nexago_app/features/organizer/domain/match_ops/schedule_grid_related_logic.dart';
+import 'package:nexago_app/features/organizer/presentation/match_ops/widgets/organizer_court_schedule_grid_card.dart';
 import 'package:nexago_app/features/organizer/presentation/match_ops/widgets/organizer_court_schedule_grid_queue.dart';
 import 'package:nexago_app/features/organizer/presentation/match_ops/widgets/organizer_court_schedule_grid_widgets.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_match.dart';
@@ -121,6 +123,7 @@ Widget _body({
   ValueListenable<Offset?>? externalDragPosition,
   Map<String, List<TournamentMatch>> matchesByCourt = const {},
   Set<String> dimmedMatchIds = const {},
+  Set<String> relatedMatchIds = const {},
   ValueChanged<TournamentMatch>? onMatchTap,
   required Future<void> Function(TournamentMatch, String, DateTime) onDrop,
 }) {
@@ -141,6 +144,7 @@ Widget _body({
     externalDragging: externalDragging,
     externalDragPosition: externalDragPosition,
     dimmedMatchIds: dimmedMatchIds,
+    relatedMatchIds: relatedMatchIds,
     onMatchTap: onMatchTap ?? (_) {},
     onDropMatch: onDrop,
   );
@@ -1032,6 +1036,129 @@ void main() {
   });
 
   group('ScheduleGridBody com a fila', () {
+    group('mesmos atletas da partida selecionada', () {
+      TournamentMatch at(String id, String courtId) => _match(
+            id: id,
+            courtId: courtId,
+            scheduleTime: _at(16, 7, 30),
+            dayKey: _day,
+          );
+
+      Future<void> pumpGrid(
+        WidgetTester tester, {
+        Set<String> related = const {},
+        Set<String> dimmed = const {},
+        ValueChanged<TournamentMatch>? onMatchTap,
+      }) async {
+        await _pump(
+          tester,
+          SizedBox(
+            height: 700,
+            child: _body(
+              matchesByCourt: {
+                'Q1': [at('rel', 'Q1')],
+                'Q2': [at('other', 'Q2')],
+              },
+              relatedMatchIds: related,
+              dimmedMatchIds: dimmed,
+              onMatchTap: onMatchTap,
+              onDrop: (_, __, ___) async {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('o jogo relacionado ganha o contorno tracejado', (
+        tester,
+      ) async {
+        await pumpGrid(tester, related: const {'rel'});
+
+        final outline = find.byKey(
+          const ValueKey('schedule-grid-card-related-rel'),
+        );
+        expect(outline, findsOneWidget);
+        expect(
+          find.descendant(
+            of: outline,
+            matching: find.byKey(const ValueKey('schedule-grid-card-rel')),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('schedule-grid-card-related-other')),
+          findsNothing,
+        );
+
+        final paint = tester.widget<CustomPaint>(
+          find
+              .descendant(of: outline, matching: find.byType(CustomPaint))
+              .first,
+        );
+        final painter =
+            paint.foregroundPainter! as ScheduleGridDashedOutlinePainter;
+        final colors = tester.element(outline).themeColors;
+        expect(painter.color, colors.onSurface);
+        expect(ScheduleGridDashedOutlinePainter.strokeWidth, 2);
+        expect(
+          outline,
+          // Tracejado: o contorno sai em vários pedaços na cor do texto.
+          paints
+            ..something((method, args) {
+              if (method != #drawPath) return false;
+              final paint = args[1] as Paint;
+              return paint.style == PaintingStyle.stroke &&
+                  paint.color.toARGB32() == colors.onSurface.toARGB32() &&
+                  paint.strokeWidth == 2;
+            }),
+        );
+      });
+
+      testWidgets('sem partida selecionada nada fica contornado', (
+        tester,
+      ) async {
+        await pumpGrid(tester);
+        expect(
+          find.byWidgetPredicate((w) => w is ScheduleGridRelatedOutline),
+          findsNothing,
+        );
+      });
+
+      testWidgets('relacionado fora do "Ver jogos" fica aceso e contornado', (
+        tester,
+      ) async {
+        await pumpGrid(
+          tester,
+          related: const {'rel'},
+          dimmed: const {'rel', 'other'},
+        );
+        expect(
+          find.byKey(const ValueKey('schedule-grid-card-related-rel')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('schedule-grid-card-dimmed-rel')),
+          findsNothing,
+        );
+        // O resto do filtro continua apagado.
+        expect(
+          find.byKey(const ValueKey('schedule-grid-card-dimmed-other')),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('o card contornado segue tocável', (tester) async {
+        TournamentMatch? tapped;
+        await pumpGrid(
+          tester,
+          related: const {'rel'},
+          onMatchTap: (m) => tapped = m,
+        );
+        await tester.tap(find.byKey(const ValueKey('schedule-grid-card-rel')));
+        expect(tapped?.id, 'rel');
+      });
+    });
+
     testWidgets('fora do "Ver jogos" o card fica apagado e segue tocável', (
       tester,
     ) async {

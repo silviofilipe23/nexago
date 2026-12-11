@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nexago_app/core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
 import 'package:nexago_app/core/time/nexago_event_timezone.dart';
 import 'package:nexago_app/features/organizer/domain/match_ops/match_ops_models.dart';
@@ -84,6 +85,8 @@ Widget _panel({
   ValueChanged<TournamentMatch>? onSelect,
   VoidCallback? onDismiss,
   ValueChanged<bool>? onOnlyReadyChanged,
+  ValueChanged<String?>? onCourtChange,
+  bool courtBusy = false,
 }) {
   return SizedBox(
     width: ScheduleGridQueueLogic.panelWidth,
@@ -97,6 +100,8 @@ Widget _panel({
       onSelect: onSelect ?? (_) {},
       onDismissSelection: onDismiss ?? () {},
       onOnlyReadyChanged: onOnlyReadyChanged ?? (_) {},
+      onCourtChange: onCourtChange,
+      courtBusy: courtBusy,
     ),
   );
 }
@@ -323,6 +328,218 @@ void main() {
       );
       await tester.tap(find.text('Só com as equipes definidas'));
       expect(value, isTrue);
+    });
+  });
+
+  group('ScheduleGridQueueLogic — só a quadra', () {
+    test('partida sem horário pode receber só a quadra', () {
+      expect(
+          ScheduleGridQueueLogic.canAssignCourtOnly(_match(id: 'm')), isTrue);
+      expect(
+        ScheduleGridQueueLogic.canAssignCourtOnly(
+            _match(id: 'm', courtId: 'Q1')),
+        isTrue,
+      );
+    });
+
+    test('com horário, encerrada ou cancelada não recebe só a quadra', () {
+      expect(
+        ScheduleGridQueueLogic.canAssignCourtOnly(
+          _match(id: 'm', courtId: 'Q1', scheduleTime: _at(16, 9)),
+        ),
+        isFalse,
+      );
+      expect(
+        ScheduleGridQueueLogic.canAssignCourtOnly(
+          _match(id: 'm', status: TournamentMatchStatus.completed),
+        ),
+        isFalse,
+      );
+      expect(
+        ScheduleGridQueueLogic.canAssignCourtOnly(
+          _match(id: 'm', status: TournamentMatchStatus.canceled),
+        ),
+        isFalse,
+      );
+    });
+
+    test('ao vivo: só quando ainda não tem quadra', () {
+      expect(
+        ScheduleGridQueueLogic.canAssignCourtOnly(
+          _match(id: 'm', status: TournamentMatchStatus.inProgress),
+        ),
+        isTrue,
+      );
+      expect(
+        ScheduleGridQueueLogic.canAssignCourtOnly(
+          _match(
+            id: 'm',
+            status: TournamentMatchStatus.inProgress,
+            courtId: 'Q1',
+          ),
+        ),
+        isFalse,
+      );
+    });
+
+    test('textos de dica e de aviso seguem o portal', () {
+      expect(
+        ScheduleGridQueueLogic.courtOnlyHint(hasCourt: false),
+        'Dá pra definir a quadra agora e o horário depois.',
+      );
+      expect(
+        ScheduleGridQueueLogic.courtOnlyHint(hasCourt: true),
+        'As atletas já veem a quadra. O horário pode vir depois.',
+      );
+      expect(
+        ScheduleGridQueueLogic.courtOnlyFeedback('Quadra 2'),
+        'Quadra 2 definida — as atletas já veem a quadra. Falta o horário.',
+      );
+      expect(
+        ScheduleGridQueueLogic.courtOnlyFeedback(null),
+        'Quadra removida da partida.',
+      );
+    });
+  });
+
+  group('Partida selecionada — só a quadra', () {
+    const courtPicker = ValueKey('schedule-grid-queue-court-picker');
+    const q1 = ValueKey('schedule-grid-queue-court-Q1');
+    const q2 = ValueKey('schedule-grid-queue-court-Q2');
+
+    testWidgets('sem horário mostra as quadras e grava a escolhida', (
+      tester,
+    ) async {
+      final changes = <String?>[];
+      final match = _match(id: 'm1');
+      await _pump(
+        tester,
+        _panel(matches: [match], selected: match, onCourtChange: changes.add),
+      );
+
+      expect(find.byKey(courtPicker), findsOneWidget);
+      expect(find.text('QUADRA'), findsOneWidget);
+      expect(
+        find.text('Dá pra definir a quadra agora e o horário depois.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(q2));
+      expect(changes, ['Q2']);
+    });
+
+    testWidgets('tocar na quadra já escolhida tira a quadra', (tester) async {
+      final changes = <String?>[];
+      final match = _match(id: 'm1', courtId: 'Q1');
+      await _pump(
+        tester,
+        _panel(matches: [match], selected: match, onCourtChange: changes.add),
+      );
+
+      expect(
+        find.text('As atletas já veem a quadra. O horário pode vir depois.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(q1));
+      expect(changes, [null]);
+
+      await tester.tap(find.byKey(q2));
+      expect(changes, [null, 'Q2']);
+    });
+
+    testWidgets('a quadra escolhida fica em destaque', (tester) async {
+      final match = _match(id: 'm1', courtId: 'Q2');
+      await _pump(
+        tester,
+        _panel(matches: [match], selected: match, onCourtChange: (_) {}),
+      );
+
+      final active = tester.widget<Material>(find.byKey(q2));
+      final idle = tester.widget<Material>(find.byKey(q1));
+      expect(active.color, AppColors.brand);
+      expect(idle.color, isNot(AppColors.brand));
+    });
+
+    testWidgets('gravando, os chips ficam travados', (tester) async {
+      final changes = <String?>[];
+      final match = _match(id: 'm1');
+      await _pump(
+        tester,
+        _panel(
+          matches: [match],
+          selected: match,
+          onCourtChange: changes.add,
+          courtBusy: true,
+        ),
+      );
+
+      await tester.tap(find.byKey(q1));
+      expect(changes, isEmpty);
+    });
+
+    testWidgets('partida com horário não mostra as quadras', (tester) async {
+      final match = _match(
+        id: 'm1',
+        courtId: 'Q1',
+        scheduleTime: _at(17, 9),
+        dayKey: '2026-06-17',
+      );
+      await _pump(
+        tester,
+        _panel(matches: [match], selected: match, onCourtChange: (_) {}),
+      );
+
+      expect(find.byKey(courtPicker), findsNothing);
+      expect(
+        find.text('Toque num horário livre da grade pra reagendar.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('ao vivo com quadra não troca a quadra por aqui', (
+      tester,
+    ) async {
+      final match = _match(
+        id: 'm1',
+        status: TournamentMatchStatus.inProgress,
+        courtId: 'Q1',
+      );
+      await _pump(
+        tester,
+        _panel(matches: [match], selected: match, onCourtChange: (_) {}),
+      );
+      expect(find.byKey(courtPicker), findsNothing);
+    });
+
+    testWidgets('sem quem grave a quadra, as quadras não aparecem', (
+      tester,
+    ) async {
+      final match = _match(id: 'm1');
+      await _pump(tester, _panel(matches: [match], selected: match));
+      expect(find.byKey(courtPicker), findsNothing);
+    });
+
+    testWidgets('a escolha da quadra não agenda nem tira a seleção', (
+      tester,
+    ) async {
+      var dismissed = false;
+      TournamentMatch? reselected;
+      final match = _match(id: 'm1');
+      await _pump(
+        tester,
+        _panel(
+          matches: [match],
+          selected: match,
+          onCourtChange: (_) {},
+          onDismiss: () => dismissed = true,
+          onSelect: (m) => reselected = m,
+        ),
+      );
+
+      await tester.tap(find.byKey(q1));
+      expect(dismissed, isFalse);
+      expect(reselected, isNull);
+      expect(find.text('PARTIDA SELECIONADA'), findsOneWidget);
     });
   });
 

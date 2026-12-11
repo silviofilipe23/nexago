@@ -47,6 +47,20 @@ class OrganizerMatchScheduleService {
     return Map<String, dynamic>.from(result.data as Map? ?? {});
   }
 
+  /// Define só a quadra de uma partida sem horário (`courtId` nulo ou vazio
+  /// tira a quadra). Não mexe em horário nem na fila da quadra — mesma
+  /// callable da "Partida selecionada" do portal.
+  Future<void> assignMatchCourt({
+    required String matchId,
+    String? courtId,
+  }) async {
+    final callable = _functions.httpsCallable('assignMatchCourt');
+    await callable.call({
+      'matchId': matchId.trim(),
+      'courtId': courtId?.trim() ?? '',
+    });
+  }
+
   Future<void> unscheduleMatch({required String matchId}) async {
     final callable = _functions.httpsCallable('unscheduleMatch');
     await callable.call({'matchId': matchId.trim()});

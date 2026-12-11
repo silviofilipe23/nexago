@@ -39,6 +39,8 @@ class ScheduleGridQueuePanel extends StatelessWidget {
     this.onDragStarted,
     this.onDragUpdate,
     this.onDragEnded,
+    this.onCourtChange,
+    this.courtBusy = false,
   });
 
   final List<TournamentMatch> matches;
@@ -56,6 +58,12 @@ class ScheduleGridQueuePanel extends StatelessWidget {
   final ValueChanged<TournamentMatch>? onDragStarted;
   final ValueChanged<Offset>? onDragUpdate;
   final VoidCallback? onDragEnded;
+
+  /// Escolher (ou tirar, com nulo) só a quadra da partida selecionada.
+  final ValueChanged<String?>? onCourtChange;
+
+  /// Gravando a quadra: os chips ficam travados.
+  final bool courtBusy;
 
   ScheduleGridQueueEntry _entry(TournamentMatch match) {
     final enriched = enrichedByMatchId[match.id];
@@ -125,6 +133,9 @@ class ScheduleGridQueuePanel extends StatelessWidget {
                       courts,
                     ),
                     onDismiss: onDismissSelection,
+                    courts: courts,
+                    onCourtChange: onCourtChange,
+                    courtBusy: courtBusy,
                   ),
                   const SizedBox(height: 10),
                 ],
@@ -375,16 +386,28 @@ class ScheduleGridQueueSelection extends StatelessWidget {
     required this.entry,
     required this.scheduleLabel,
     required this.onDismiss,
+    this.courts = const [],
+    this.onCourtChange,
+    this.courtBusy = false,
   });
 
   final ScheduleGridQueueEntry entry;
   final String scheduleLabel;
   final VoidCallback onDismiss;
 
+  /// Quadras do torneio, para escolher só a quadra (`.quadras` do portal).
+  final List<TournamentCourt> courts;
+  final ValueChanged<String?>? onCourtChange;
+  final bool courtBusy;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
     final hasSchedule = scheduleLabel.isNotEmpty;
+    final courtChange = onCourtChange;
+    final showCourts = courtChange != null &&
+        courts.isNotEmpty &&
+        ScheduleGridQueueLogic.canAssignCourtOnly(entry.match);
     return Container(
       key: const ValueKey('schedule-grid-queue-selection'),
       padding: const EdgeInsets.fromLTRB(14, 8, 8, 12),
@@ -466,6 +489,15 @@ class ScheduleGridQueueSelection extends StatelessWidget {
               ),
             ],
           ),
+          if (showCourts) ...[
+            const SizedBox(height: 10),
+            _CourtOnlyPicker(
+              courts: courts,
+              courtId: entry.match.courtId.trim(),
+              busy: courtBusy,
+              onChanged: courtChange,
+            ),
+          ],
           const SizedBox(height: 8),
           Text(
             'Toque num horário livre da grade pra '
@@ -521,6 +553,135 @@ class _OnlyReadyToggle extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Quadra sem horário (`.quadras` do portal): tocar no chip define a quadra,
+/// tocar de novo na escolhida tira.
+class _CourtOnlyPicker extends StatelessWidget {
+  const _CourtOnlyPicker({
+    required this.courts,
+    required this.courtId,
+    required this.busy,
+    required this.onChanged,
+  });
+
+  final List<TournamentCourt> courts;
+  final String courtId;
+  final bool busy;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    return Container(
+      key: const ValueKey('schedule-grid-queue-court-picker'),
+      padding: const EdgeInsets.only(top: 10, right: 6),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: _brandTint(0.22))),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'QUADRA',
+            style: AppTypography.soraRegular(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              color: colors.onSurfaceMuted,
+              letterSpacing: 0.6,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Semantics(
+            container: true,
+            label: 'Quadra da partida',
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final court in courts)
+                  _CourtChip(
+                    court: court,
+                    active: court.id == courtId,
+                    enabled: !busy,
+                    onTap: () =>
+                        onChanged(court.id == courtId ? null : court.id),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            ScheduleGridQueueLogic.courtOnlyHint(hasCourt: courtId.isNotEmpty),
+            style: AppTypography.soraRegular(
+              fontSize: 11,
+              fontWeight: FontWeight.w400,
+              color: colors.onSurfaceMuted,
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Chip de quadra (`og-chip quadra`): 28 de altura no portal; aqui 36 para o
+/// toque, com o mesmo pill e o laranja quando escolhida.
+class _CourtChip extends StatelessWidget {
+  const _CourtChip({
+    required this.court,
+    required this.active,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final TournamentCourt court;
+  final bool active;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    return Semantics(
+      button: true,
+      selected: active,
+      enabled: enabled,
+      child: Opacity(
+        opacity: enabled ? 1 : 0.45,
+        child: Material(
+          key: ValueKey('schedule-grid-queue-court-${court.id}'),
+          color: active ? AppColors.brand : colors.surfaceCard,
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: active
+                  ? AppColors.brand
+                  : colors.onSurface.withValues(alpha: 0.08),
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: enabled ? onTap : null,
+            child: Container(
+              height: 36,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              alignment: Alignment.center,
+              child: Text(
+                court.name,
+                style: AppTypography.soraRegular(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color:
+                      active ? const Color(0xFF0A0A0A) : colors.onSurfaceMuted,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

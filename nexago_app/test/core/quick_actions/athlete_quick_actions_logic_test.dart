@@ -239,7 +239,7 @@ void main() {
     test('Reservar abre a aba Reservar', () {
       final dest = resolve(AthleteQuickAction.reservar)!;
       expect(dest.path, '/discover?tab=reservar');
-      expect(dest.shellTabIndex, athleteShellReservarTabIndex);
+      expect(dest.shellTabIndex, athleteShellJogarTabIndex);
     });
 
     test('Agenda abre a aba Agenda', () {

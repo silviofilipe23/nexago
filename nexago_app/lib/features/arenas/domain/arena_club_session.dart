@@ -195,6 +195,21 @@ List<ArenaClubSession> sortClubSessionsByStart(
   return sorted;
 }
 
+/// Sessões que ainda dá para entrar, de todas as arenas: agendadas e que não
+/// começaram, na ordem do relógio (a porta Clubinho da aba Jogar).
+List<ArenaClubSession> openClubSessionsForDiscovery(
+  Iterable<ArenaClubSession> sessions, {
+  required DateTime now,
+}) {
+  return sortClubSessionsByStart(
+    sessions.where((s) {
+      if (!s.isScheduled) return false;
+      final start = s.startAt;
+      return start == null || start.isAfter(now);
+    }),
+  );
+}
+
 /// Participante em `arenaClubSessions/{sessionId}/clubParticipants/{athleteUid}`.
 class ClubParticipant {
   const ClubParticipant({

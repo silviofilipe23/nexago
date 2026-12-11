@@ -40,17 +40,25 @@ class ArenaDetailClubSection extends ConsumerWidget {
         const SizedBox(height: 8),
         for (var i = 0; i < sessions.length; i++) ...[
           if (i > 0) const SizedBox(height: 8),
-          _ClubSessionCard(session: sessions[i]),
+          ClubSessionCard(session: sessions[i]),
         ],
       ],
     );
   }
 }
 
-class _ClubSessionCard extends StatelessWidget {
-  const _ClubSessionCard({required this.session});
+/// Uma sessão de Clubinho: quando, preço, vagas e "Entrar na lista".
+class ClubSessionCard extends StatelessWidget {
+  const ClubSessionCard({
+    super.key,
+    required this.session,
+    this.showPlace = false,
+  });
 
   final ArenaClubSession session;
+
+  /// Mostra o nome do clubinho e da arena (fora do detalhe da arena).
+  final bool showPlace;
 
   @override
   Widget build(BuildContext context) {
@@ -79,6 +87,19 @@ class _ClubSessionCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (showPlace) ...[
+                        Text(
+                          '${session.clubName} · ${session.arenaName}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: colors.brandText,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                      ],
                       Text(
                         clubSessionWhenLabel(session),
                         maxLines: 1,

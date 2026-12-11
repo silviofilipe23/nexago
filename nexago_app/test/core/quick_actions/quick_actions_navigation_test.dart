@@ -155,7 +155,7 @@ void main() {
     expect(_location(router), '/discover?tab=reservar');
     expect(
       ref.read(athleteShellTabIndexProvider),
-      athleteShellReservarTabIndex,
+      athleteShellJogarTabIndex,
     );
   });
 

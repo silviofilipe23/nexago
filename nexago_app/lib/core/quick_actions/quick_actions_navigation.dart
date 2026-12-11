@@ -45,8 +45,11 @@ Future<void> navigateFromQuickAction(
   }
 
   // Com a casca do atleta já montada, o `?tab=` não troca a aba sozinho.
+  // A única ação que cai na aba Jogar é "Reservar": vai direto ao mapa.
   final tabIndex = destination.shellTabIndex;
-  if (tabIndex != null) {
+  if (tabIndex == athleteShellJogarTabIndex) {
+    openCourtBookingTab(ref.read);
+  } else if (tabIndex != null) {
     ref.read(athleteShellTabIndexProvider.notifier).state = tabIndex;
   }
 

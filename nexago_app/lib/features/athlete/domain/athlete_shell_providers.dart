@@ -13,8 +13,28 @@ final athleteShellScrollRegistryProvider = Provider<ShellScrollRegistry>((ref) {
   return registry;
 });
 
-/// Aba Reservar — lista de arenas.
-const athleteShellReservarTabIndex = 2;
+/// Aba Jogar — hub de tudo que é jogar; o mapa de quadras mora dentro dela
+/// (ver [JogarTabView]).
+const athleteShellJogarTabIndex = 2;
+
+/// O que a aba Jogar mostra: o hub com as portas ou o mapa de quadras.
+enum JogarTabView { hub, courts }
+
+/// Vista atual da aba Jogar. Começa no hub; os atalhos "Reservar" (Início,
+/// banners, missões, menu do ícone) abrem direto no mapa por
+/// [openCourtBookingTab].
+final jogarTabViewProvider =
+    StateProvider<JogarTabView>((ref) => JogarTabView.hub);
+
+/// `ref.read` de qualquer lado (widget, provider ou container).
+typedef ProviderReader = T Function<T>(ProviderListenable<T> provider);
+
+/// Leva à aba Jogar já no mapa de quadras: quem toca em "Reservar" quer a
+/// quadra, não o menu de jeitos de jogar.
+void openCourtBookingTab(ProviderReader read) {
+  read(jogarTabViewProvider.notifier).state = JogarTabView.courts;
+  read(athleteShellTabIndexProvider.notifier).state = athleteShellJogarTabIndex;
+}
 
 /// Aba Agenda — timeline unificada.
 const athleteShellAgendaTabIndex = 1;

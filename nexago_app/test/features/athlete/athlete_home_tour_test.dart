@@ -180,7 +180,7 @@ void main() {
       expect(tab.value, 0);
 
       await next(tester);
-      expect(find.text('Alugue uma quadra'), findsOneWidget);
+      expect(find.text('Tudo pra jogar'), findsOneWidget);
       expect(
         tab.value,
         0,
@@ -239,7 +239,7 @@ void main() {
       expect(find.text('1 DE 5'), findsOneWidget);
       await next(tester);
       await next(tester);
-      expect(find.text('Alugue uma quadra'), findsOneWidget);
+      expect(find.text('Tudo pra jogar'), findsOneWidget);
       await next(tester);
       expect(find.text('Modo Focus no dia do torneio'), findsOneWidget);
       await next(tester);
@@ -254,7 +254,7 @@ void main() {
       expect(find.text('1 DE 7'), findsOneWidget);
       await next(tester);
       expect(find.text('2 DE 7'), findsOneWidget);
-      expect(find.text('Alugue uma quadra'), findsOneWidget);
+      expect(find.text('Tudo pra jogar'), findsOneWidget);
     });
 
     testWidgets('não é rota: a casca segue a rota atual e a barra nativa fica',
@@ -355,7 +355,7 @@ void main() {
     const bar = Rect.fromLTWH(16, 700, 350, 64);
 
     expect(
-      AthleteHomeTourAnchor.slotOf(bar, athleteShellReservarTabIndex, 5),
+      AthleteHomeTourAnchor.slotOf(bar, athleteShellJogarTabIndex, 5),
       const Rect.fromLTWH(156, 700, 70, 64),
     );
     expect(AthleteHomeTourAnchor.slotOf(bar, 0, 5).left, bar.left);
@@ -367,7 +367,7 @@ void main() {
     const rail = Rect.fromLTWH(0, 100, 88, 340);
 
     expect(
-      AthleteHomeTourAnchor.slotOf(rail, athleteShellReservarTabIndex, 5),
+      AthleteHomeTourAnchor.slotOf(rail, athleteShellJogarTabIndex, 5),
       const Rect.fromLTWH(0, 236, 88, 68),
     );
     expect(AthleteHomeTourAnchor.slotOf(rail, 4, 5).bottom, rail.bottom);

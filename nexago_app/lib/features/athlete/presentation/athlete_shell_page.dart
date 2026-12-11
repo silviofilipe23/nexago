@@ -14,7 +14,7 @@ import '../domain/gamification_models.dart';
 import '../domain/gamification_providers.dart';
 import '../domain/sand_rank/sand_rank_models.dart';
 import '../domain/sand_rank/sand_rank_providers.dart';
-import 'arena_list_page.dart';
+import 'jogar/jogar_tab_page.dart';
 import 'sand_rank/widgets/sand_rank_promotion_sheet.dart';
 import 'widgets/athlete_home/athlete_home_tour.dart';
 import 'widgets/gamification_feedback_sheet.dart';
@@ -32,9 +32,16 @@ import '../../tournaments/presentation/widgets/tournament_invite_announcer.dart'
 /// A última aba é a Loja quando `appConfig/store.enabled` está ligado e a
 /// Comunidade quando não está (ela segue pela Home → `/comunidade`).
 class AthleteShellPage extends ConsumerStatefulWidget {
-  const AthleteShellPage({super.key, this.initialIndex = 0});
+  const AthleteShellPage({
+    super.key,
+    this.initialIndex = 0,
+    this.openCourts = false,
+  });
 
   final int initialIndex;
+
+  /// Abre a aba Jogar já no mapa de quadras (link antigo `?tab=reservar`).
+  final bool openCourts;
 
   @override
   ConsumerState<AthleteShellPage> createState() => _AthleteShellPageState();
@@ -48,7 +55,7 @@ class _AthleteShellPageState extends ConsumerState<AthleteShellPage> {
   /// listener do catálogo e registraria "vitrine vista" a cada abertura do app.
   bool _storeVisited = false;
 
-  /// Início, Agenda, Reservar, Competir e Loja (ou Comunidade).
+  /// Início, Agenda, Jogar, Competir e Loja (ou Comunidade).
   static const _tabCount = 5;
 
   @override
@@ -57,6 +64,9 @@ class _AthleteShellPageState extends ConsumerState<AthleteShellPage> {
     _index = widget.initialIndex.clamp(0, _tabCount - 1);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      if (widget.openCourts) {
+        ref.read(jogarTabViewProvider.notifier).state = JogarTabView.courts;
+      }
       ref.read(athleteShellTabIndexProvider.notifier).state = _index;
     });
   }
@@ -136,7 +146,7 @@ class _AthleteShellPageState extends ConsumerState<AthleteShellPage> {
                     children: [
                       const AthleteHomePage(),
                       const AthleteAgendaPage(),
-                      const ArenaListPage(),
+                      const JogarTabPage(),
                       const TournamentDiscoveryPage(),
                       if (!storeTab)
                         const AthleteCommunityPage()
@@ -163,6 +173,12 @@ class _AthleteShellPageState extends ConsumerState<AthleteShellPage> {
                     isScrolling: scrollRegistry.tabBarCollapse.isScrolling,
                     currentIndex: _index,
                     onTap: (i) {
+                      // Tocar de novo em Jogar volta do mapa para o hub, como
+                      // a rolagem ao topo das outras abas.
+                      if (i == athleteShellJogarTabIndex && i == _index) {
+                        ref.read(jogarTabViewProvider.notifier).state =
+                            JogarTabView.hub;
+                      }
                       ref.read(athleteShellTabIndexProvider.notifier).state = i;
                       setState(() => _index = i);
                       scrollRegistry.tabBarCollapse.expand();
@@ -186,11 +202,11 @@ class _AthleteShellPageState extends ConsumerState<AthleteShellPage> {
                         selectedSfSymbol: 'calendar',
                       ),
                       const NexaBottomNavItem(
-                        label: 'Reservar',
-                        icon: Icons.add_circle_outline,
-                        selectedIcon: Icons.add_circle,
-                        sfSymbol: 'plus.circle',
-                        selectedSfSymbol: 'plus.circle.fill',
+                        label: 'Jogar',
+                        icon: Icons.stadium_outlined,
+                        selectedIcon: Icons.stadium,
+                        sfSymbol: 'sportscourt',
+                        selectedSfSymbol: 'sportscourt.fill',
                       ),
                       const NexaBottomNavItem(
                         label: 'Hub',

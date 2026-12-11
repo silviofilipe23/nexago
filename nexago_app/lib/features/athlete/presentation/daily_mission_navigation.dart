@@ -19,15 +19,13 @@ void navigateForDailyMission(
   switch (mission) {
     case GamificationMission.playToday:
     case GamificationMission.reserveToday:
-      ref.read(athleteShellTabIndexProvider.notifier).state =
-          athleteShellReservarTabIndex;
+      openCourtBookingTab(ref.read);
       break;
     // case GamificationMission.inviteOnePlayer:
     //   _openInviteFlow(context, ref);
     //   break;
     case GamificationMission.favoriteArena:
-      ref.read(athleteShellTabIndexProvider.notifier).state =
-          athleteShellReservarTabIndex;
+      openCourtBookingTab(ref.read);
       showAppSnackBar(
         context,
         'Abra uma arena e toque no coração para favoritar.',
@@ -56,8 +54,7 @@ void _openInviteFlow(BuildContext context, WidgetRef ref) {
       context,
       'Reserve um horário primeiro para convidar jogadores.',
     );
-    ref.read(athleteShellTabIndexProvider.notifier).state =
-        athleteShellReservarTabIndex;
+    openCourtBookingTab(ref.read);
     return;
   }
 

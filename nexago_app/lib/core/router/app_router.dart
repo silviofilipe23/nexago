@@ -15,6 +15,7 @@ import '../../features/arenas/presentation/arena_detail_page.dart';
 import '../../features/arenas/presentation/arena_detail_route_extra.dart';
 import '../../features/arenas/presentation/booking_success_page.dart';
 import '../../features/arenas/presentation/club_session_detail_page.dart';
+import '../../features/arenas/presentation/club_sessions_discovery_page.dart';
 import '../../features/arenas/presentation/club_session_pix_page.dart';
 import '../../features/arenas/presentation/slots_page.dart';
 import '../../features/arenas/domain/arena_booking_confirm_args.dart';
@@ -1567,11 +1568,15 @@ final goRouterProvider = Provider<GoRouter>((ref) {
           final tab = state.uri.queryParameters['tab']?.trim().toLowerCase();
           final initialIndex = switch (tab) {
             'agenda' => 1,
-            'reservar' => 2,
+            'jogar' || 'reservar' => 2,
             'torneios' || 'competir' || 'feed' => 3,
             _ => 0,
           };
-          return AthleteShellPage(initialIndex: initialIndex);
+          // `reservar` é o endereço antigo da aba: abre direto no mapa.
+          return AthleteShellPage(
+            initialIndex: initialIndex,
+            openCourts: tab == 'reservar',
+          );
         },
       ),
       // Minhas reservas deixou de existir: a Agenda faz o mesmo. O caminho fica
@@ -3491,6 +3496,11 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             ],
           ),
         ],
+      ),
+      GoRoute(
+        path: AppRoutes.clubSessionsDiscovery,
+        name: AppRouteNames.clubSessionsDiscovery,
+        builder: (context, state) => const ClubSessionsDiscoveryPage(),
       ),
       GoRoute(
         path: AppRoutes.clubSession,

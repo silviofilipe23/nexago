@@ -107,9 +107,13 @@ final friendlyMatchOutboxProvider = Provider<AsyncValue<List<FriendlyMatch>>>((r
 });
 
 /// Badge: quantos itens aguardam ação minha (responder + check-in + avaliar).
+///
+/// Erro de leitura conta como nada pendente: `.value` relança o erro e quem
+/// mostra o selo (a porta Bora Jogar da aba Jogar) quebraria a tela inteira.
 final friendlyMatchPendingCountProvider = Provider<int>((ref) {
-  final inbox = ref.watch(friendlyMatchInboxProvider).value ?? const [];
-  final active = ref.watch(friendlyMatchActiveProvider).value ?? const [];
+  final inbox = ref.watch(friendlyMatchInboxProvider).valueOrNull ?? const [];
+  final active =
+      ref.watch(friendlyMatchActiveProvider).valueOrNull ?? const [];
   final uid = _uidOf(ref);
   if (uid.isEmpty) return 0;
   final now = DateTime.now();

@@ -40,7 +40,8 @@ class ScheduleGridQueuePanel extends StatelessWidget {
     this.onDragUpdate,
     this.onDragEnded,
     this.onCourtChange,
-    this.courtBusy = false,
+    this.busy = false,
+    this.onUnschedule,
   });
 
   final List<TournamentMatch> matches;
@@ -62,8 +63,11 @@ class ScheduleGridQueuePanel extends StatelessWidget {
   /// Escolher (ou tirar, com nulo) só a quadra da partida selecionada.
   final ValueChanged<String?>? onCourtChange;
 
-  /// Gravando a quadra: os chips ficam travados.
-  final bool courtBusy;
+  /// Gravando a quadra ou removendo o horário: as ações ficam travadas.
+  final bool busy;
+
+  /// Remover o horário da partida selecionada.
+  final VoidCallback? onUnschedule;
 
   ScheduleGridQueueEntry _entry(TournamentMatch match) {
     final enriched = enrichedByMatchId[match.id];
@@ -135,7 +139,8 @@ class ScheduleGridQueuePanel extends StatelessWidget {
                     onDismiss: onDismissSelection,
                     courts: courts,
                     onCourtChange: onCourtChange,
-                    courtBusy: courtBusy,
+                    busy: busy,
+                    onUnschedule: onUnschedule,
                   ),
                   const SizedBox(height: 10),
                 ],
@@ -388,7 +393,8 @@ class ScheduleGridQueueSelection extends StatelessWidget {
     required this.onDismiss,
     this.courts = const [],
     this.onCourtChange,
-    this.courtBusy = false,
+    this.busy = false,
+    this.onUnschedule,
   });
 
   final ScheduleGridQueueEntry entry;
@@ -398,13 +404,21 @@ class ScheduleGridQueueSelection extends StatelessWidget {
   /// Quadras do torneio, para escolher só a quadra (`.quadras` do portal).
   final List<TournamentCourt> courts;
   final ValueChanged<String?>? onCourtChange;
-  final bool courtBusy;
+
+  /// Gravando a quadra ou removendo o horário: as ações ficam travadas.
+  final bool busy;
+
+  /// "Remover horário" (só aparece em partida marcada que ainda não começou).
+  final VoidCallback? onUnschedule;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
     final hasSchedule = scheduleLabel.isNotEmpty;
     final courtChange = onCourtChange;
+    final unschedule = onUnschedule;
+    final showUnschedule =
+        unschedule != null && ScheduleGridQueueLogic.canUnschedule(entry.match);
     final showCourts = courtChange != null &&
         courts.isNotEmpty &&
         ScheduleGridQueueLogic.canAssignCourtOnly(entry.match);
@@ -494,7 +508,7 @@ class ScheduleGridQueueSelection extends StatelessWidget {
             _CourtOnlyPicker(
               courts: courts,
               courtId: entry.match.courtId.trim(),
-              busy: courtBusy,
+              busy: busy,
               onChanged: courtChange,
             ),
           ],
@@ -509,8 +523,49 @@ class ScheduleGridQueueSelection extends StatelessWidget {
               height: 1.4,
             ),
           ),
+          if (unschedule != null && showUnschedule) ...[
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: _UnscheduleButton(
+                enabled: !busy,
+                onPressed: unschedule,
+              ),
+            ),
+          ],
         ],
       ),
+    );
+  }
+}
+
+/// "Remover horário" (`og-ghost-btn` das ações do portal): botão sem fundo,
+/// texto apagado; 44 de altura como no portal em tela de toque.
+class _UnscheduleButton extends StatelessWidget {
+  const _UnscheduleButton({required this.enabled, required this.onPressed});
+
+  final bool enabled;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    return TextButton.icon(
+      key: const ValueKey('schedule-grid-queue-unschedule'),
+      onPressed: enabled ? onPressed : null,
+      style: TextButton.styleFrom(
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 11),
+        foregroundColor: colors.onSurfaceMuted,
+        disabledForegroundColor: colors.onSurfaceMuted.withValues(alpha: 0.45),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        textStyle: AppTypography.soraRegular(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      icon: const Icon(Icons.event_busy_rounded, size: 15),
+      label: const Text('Remover horário'),
     );
   }
 }

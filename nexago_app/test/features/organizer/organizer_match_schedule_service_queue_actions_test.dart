@@ -40,6 +40,33 @@ void main() {
       );
     });
   });
+
+  group('OrganizerMatchScheduleService.unscheduleMatch', () {
+    test('chama unscheduleMatch só com a partida', () async {
+      final functions = _FakeFirebaseFunctions();
+      final service = OrganizerMatchScheduleService(functions: functions);
+
+      await service.unscheduleMatch(matchId: ' m1 ');
+
+      expect(functions.calls.single.$1, 'unscheduleMatch');
+      expect(functions.calls.single.$2, {'matchId': 'm1'});
+    });
+
+    test('erro da callable chega a quem chamou', () async {
+      final functions = _FakeFirebaseFunctions(
+        error: FirebaseFunctionsException(
+          code: 'failed-precondition',
+          message: 'Partida em andamento não pode ter o agendamento cancelado',
+        ),
+      );
+      final service = OrganizerMatchScheduleService(functions: functions);
+
+      await expectLater(
+        service.unscheduleMatch(matchId: 'm1'),
+        throwsA(isA<FirebaseFunctionsException>()),
+      );
+    });
+  });
 }
 
 /// Fake mínimo de [FirebaseFunctions]: registra (nome, payload) de cada

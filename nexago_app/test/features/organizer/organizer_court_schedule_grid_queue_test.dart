@@ -86,7 +86,8 @@ Widget _panel({
   VoidCallback? onDismiss,
   ValueChanged<bool>? onOnlyReadyChanged,
   ValueChanged<String?>? onCourtChange,
-  bool courtBusy = false,
+  bool busy = false,
+  VoidCallback? onUnschedule,
 }) {
   return SizedBox(
     width: ScheduleGridQueueLogic.panelWidth,
@@ -101,7 +102,8 @@ Widget _panel({
       onDismissSelection: onDismiss ?? () {},
       onOnlyReadyChanged: onOnlyReadyChanged ?? (_) {},
       onCourtChange: onCourtChange,
-      courtBusy: courtBusy,
+      busy: busy,
+      onUnschedule: onUnschedule,
     ),
   );
 }
@@ -469,7 +471,7 @@ void main() {
           matches: [match],
           selected: match,
           onCourtChange: changes.add,
-          courtBusy: true,
+          busy: true,
         ),
       );
 
@@ -540,6 +542,168 @@ void main() {
       expect(dismissed, isFalse);
       expect(reselected, isNull);
       expect(find.text('PARTIDA SELECIONADA'), findsOneWidget);
+    });
+  });
+
+  group('ScheduleGridQueueLogic — remover horário', () {
+    test('partida marcada que não começou pode perder o horário', () {
+      expect(
+        ScheduleGridQueueLogic.canUnschedule(
+          _match(id: 'm', courtId: 'Q1', scheduleTime: _at(17, 9)),
+        ),
+        isTrue,
+      );
+    });
+
+    test('sem horário, encerrada, cancelada ou em andamento não', () {
+      expect(
+        ScheduleGridQueueLogic.canUnschedule(_match(id: 'm', courtId: 'Q1')),
+        isFalse,
+      );
+      for (final status in [
+        TournamentMatchStatus.completed,
+        TournamentMatchStatus.canceled,
+        TournamentMatchStatus.inProgress,
+      ]) {
+        expect(
+          ScheduleGridQueueLogic.canUnschedule(
+            _match(
+              id: 'm',
+              status: status,
+              courtId: 'Q1',
+              scheduleTime: _at(17, 9),
+            ),
+          ),
+          isFalse,
+          reason: status,
+        );
+      }
+    });
+
+    test('aviso igual ao do portal', () {
+      expect(
+        ScheduleGridQueueLogic.unscheduleFeedback,
+        'Horário removido — partida de volta à fila.',
+      );
+    });
+  });
+
+  group('Partida selecionada — remover horário', () {
+    const button = ValueKey('schedule-grid-queue-unschedule');
+
+    TournamentMatch scheduledElsewhere({String status = 'Scheduled'}) => _match(
+          id: 'm1',
+          status: status,
+          courtId: 'Q1',
+          scheduleTime: _at(17, 9),
+          dayKey: '2026-06-17',
+        );
+
+    testWidgets('partida com horário mostra "Remover horário" e avisa', (
+      tester,
+    ) async {
+      var removed = 0;
+      final match = scheduledElsewhere();
+      await _pump(
+        tester,
+        _panel(
+          matches: [match],
+          selected: match,
+          onUnschedule: () => removed++,
+        ),
+      );
+
+      expect(find.text('Remover horário'), findsOneWidget);
+      expect(find.text('17/06 · 09:00 · Quadra 1'), findsOneWidget);
+      await tester.tap(find.byKey(button));
+      expect(removed, 1);
+    });
+
+    testWidgets('partida sem horário não mostra o botão', (tester) async {
+      final match = _match(id: 'm1');
+      await _pump(
+        tester,
+        _panel(matches: [match], selected: match, onUnschedule: () {}),
+      );
+      expect(find.byKey(button), findsNothing);
+      expect(find.text('Sem horário'), findsOneWidget);
+    });
+
+    testWidgets('partida em andamento não mostra o botão', (tester) async {
+      final match = scheduledElsewhere(
+        status: TournamentMatchStatus.inProgress,
+      );
+      await _pump(
+        tester,
+        _panel(matches: [match], selected: match, onUnschedule: () {}),
+      );
+      expect(find.byKey(button), findsNothing);
+    });
+
+    testWidgets('sem quem remova o horário, o botão não aparece', (
+      tester,
+    ) async {
+      final match = scheduledElsewhere();
+      await _pump(tester, _panel(matches: [match], selected: match));
+      expect(find.byKey(button), findsNothing);
+    });
+
+    testWidgets('trabalhando, o botão fica travado', (tester) async {
+      var removed = 0;
+      final match = scheduledElsewhere();
+      await _pump(
+        tester,
+        _panel(
+          matches: [match],
+          selected: match,
+          busy: true,
+          onUnschedule: () => removed++,
+        ),
+      );
+      await tester.tap(find.byKey(button));
+      expect(removed, 0);
+    });
+
+    testWidgets('com horário as quadras não aparecem, só o botão', (
+      tester,
+    ) async {
+      final changes = <String?>[];
+      final match = scheduledElsewhere();
+      await _pump(
+        tester,
+        _panel(
+          matches: [match],
+          selected: match,
+          onCourtChange: changes.add,
+          onUnschedule: () {},
+        ),
+      );
+      expect(
+        find.byKey(const ValueKey('schedule-grid-queue-court-picker')),
+        findsNothing,
+      );
+      expect(find.byKey(button), findsOneWidget);
+    });
+
+    testWidgets('sem horário as quadras seguem lá, sem o botão', (
+      tester,
+    ) async {
+      final changes = <String?>[];
+      final match = _match(id: 'm1');
+      await _pump(
+        tester,
+        _panel(
+          matches: [match],
+          selected: match,
+          onCourtChange: changes.add,
+          onUnschedule: () {},
+        ),
+      );
+      expect(find.byKey(button), findsNothing);
+      await tester.tap(
+        find.byKey(const ValueKey('schedule-grid-queue-court-Q1')),
+      );
+      expect(changes, ['Q1']);
     });
   });
 

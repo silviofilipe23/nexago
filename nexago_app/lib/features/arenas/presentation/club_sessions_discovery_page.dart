@@ -10,16 +10,20 @@ import '../../athlete/domain/athlete_profile_providers.dart';
 import '../domain/arena_club_providers.dart';
 import '../domain/arena_club_session.dart';
 import '../domain/arenas_providers.dart';
+import '../domain/club_discovery_filters.dart';
+import '../domain/club_discovery_providers.dart';
 import '../domain/club_sessions_discovery_logic.dart';
 import 'widgets/club_discovery/club_discovery_card.dart';
 import 'widgets/club_discovery/club_discovery_filters.dart';
+import 'widgets/club_discovery/club_discovery_filters_sheet.dart';
 
 /// A partir daqui os clubinhos vão em grade de 2 colunas (tablet).
 const double _wideMinWidth = 600;
 
 /// Clubinhos abertos de todas as arenas (`/clubinhos`): a porta Clubinho da
-/// aba Jogar. Filtra por dia e por arena; cada card abre a sessão, onde o
-/// atleta entra na lista.
+/// aba Jogar. Filtra por dia e, no painel de filtros, por arena, distância,
+/// horário, preço, vagas e pagamento na arena; cada card abre a sessão, onde
+/// o atleta entra na lista.
 class ClubSessionsDiscoveryPage extends ConsumerStatefulWidget {
   const ClubSessionsDiscoveryPage({super.key});
 
@@ -31,28 +35,28 @@ class ClubSessionsDiscoveryPage extends ConsumerStatefulWidget {
 class _ClubSessionsDiscoveryPageState
     extends ConsumerState<ClubSessionsDiscoveryPage> {
   String? _dayKey;
-  String? _arenaId;
+  ClubDiscoveryFilters _filters = ClubDiscoveryFilters.none;
 
   void _clearFilters() => setState(() {
         _dayKey = null;
-        _arenaId = null;
+        _filters = ClubDiscoveryFilters.none;
       });
 
-  Future<void> _pickArena(List<({String id, String name})> arenas) async {
-    final picked = await showClubArenaFilterSheet(
+  Future<void> _openFilters(List<ArenaClubSession> sessions) async {
+    final picked = await showClubFiltersSheet(
       context,
-      arenas: arenas,
-      selectedArenaId: _arenaId,
+      sessions: sessions,
+      dayKey: _dayKey,
+      filters: _filters,
     );
     if (!mounted || picked == null) return;
-    setState(() => _arenaId = picked.arenaId);
+    setState(() => _filters = picked);
   }
 
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(openClubSessionsProvider);
     final sessions = async.valueOrNull ?? const <ArenaClubSession>[];
-    final arenas = clubSessionArenas(sessions);
     final city =
         ref.watch(athleteProfileProvider).valueOrNull?.city.trim() ?? '';
 
@@ -74,9 +78,10 @@ class _ClubSessionsDiscoveryPageState
                     child: ClubDiscoveryHeader(
                       city: city,
                       wide: wide,
-                      arenaFilterActive: _arenaId != null,
-                      onFilterArenas:
-                          arenas.length > 1 ? () => _pickArena(arenas) : null,
+                      activeFilters: _filters.activeCount,
+                      onOpenFilters: sessions.isEmpty
+                          ? null
+                          : () => _openFilters(sessions),
                     ),
                   ),
                   Expanded(
@@ -105,8 +110,10 @@ class _ClubSessionsDiscoveryPageState
                               wide: wide,
                               padding: hPad,
                               dayKey: _dayKey,
-                              arenaId: _arenaId,
+                              filters: _filters,
                               onDay: (key) => setState(() => _dayKey = key),
+                              onFilters: (next) =>
+                                  setState(() => _filters = next),
                               onClear: _clearFilters,
                             ),
                     ),
@@ -127,8 +134,9 @@ class _ClubList extends ConsumerWidget {
     required this.wide,
     required this.padding,
     required this.dayKey,
-    required this.arenaId,
+    required this.filters,
     required this.onDay,
+    required this.onFilters,
     required this.onClear,
   });
 
@@ -136,9 +144,62 @@ class _ClubList extends ConsumerWidget {
   final bool wide;
   final EdgeInsets padding;
   final String? dayKey;
-  final String? arenaId;
+  final ClubDiscoveryFilters filters;
   final ValueChanged<String?> onDay;
+  final ValueChanged<ClubDiscoveryFilters> onFilters;
   final VoidCallback onClear;
+
+  /// As pílulas dos filtros ligados, cada uma desligando o seu.
+  List<ClubActiveFilter> _activeFilters() {
+    final arenaId = filters.arenaId;
+    final km = filters.maxKm;
+    final period = filters.period;
+    final price = filters.maxPriceReais;
+    String arenaName(String id) => sessions
+        .firstWhere(
+          (s) => s.arenaId == id,
+          orElse: () => sessions.first,
+        )
+        .arenaName;
+    return [
+      if (arenaId != null)
+        ClubActiveFilter(
+          id: 'arena',
+          label: arenaName(arenaId),
+          onClear: () => onFilters(filters.withArena(null)),
+        ),
+      if (km != null)
+        ClubActiveFilter(
+          id: 'km',
+          label: clubDistanceLabel(km),
+          onClear: () => onFilters(filters.withMaxKm(null)),
+        ),
+      if (period != null)
+        ClubActiveFilter(
+          id: 'period',
+          label: period.label,
+          onClear: () => onFilters(filters.withPeriod(null)),
+        ),
+      if (price != null)
+        ClubActiveFilter(
+          id: 'price',
+          label: clubPriceCapLabel(price),
+          onClear: () => onFilters(filters.withMaxPrice(null)),
+        ),
+      if (filters.onlyWithSpots)
+        ClubActiveFilter(
+          id: 'spots',
+          label: 'Com vagas',
+          onClear: () => onFilters(filters.withOnlyWithSpots(false)),
+        ),
+      if (filters.payAtArena)
+        ClubActiveFilter(
+          id: 'onsite',
+          label: 'Pagar na arena',
+          onClear: () => onFilters(filters.withPayAtArena(false)),
+        ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -146,7 +207,12 @@ class _ClubList extends ConsumerWidget {
     final days = buildClubDayOptions(sessions, now: now);
     // Dia que sumiu da lista (a sessão lotou ou passou) volta para "Todos".
     final day = days.any((d) => d.dayKey == dayKey) ? dayKey : null;
-    final visible = filterClubSessions(sessions, dayKey: day, arenaId: arenaId);
+    final visible = filterClubSessions(
+      sessions,
+      dayKey: day,
+      filters: filters,
+      distancesKm: ref.watch(clubArenaDistancesProvider),
+    );
     final covers = {
       for (final a
           in ref.watch(partnerArenasStreamProvider).valueOrNull ?? const [])
@@ -174,6 +240,13 @@ class _ClubList extends ConsumerWidget {
           countLabel: clubSessionsCountLabel(visible.length),
           onSelected: onDay,
         ),
+        if (!filters.isEmpty) ...[
+          const SizedBox(height: AppSpacing.sm),
+          ClubActiveFiltersRow(
+            filters: _activeFilters(),
+            onClearAll: () => onFilters(ClubDiscoveryFilters.none),
+          ),
+        ],
         const SizedBox(height: AppSpacing.lg),
         if (visible.isEmpty)
           _NoMatch(onClear: onClear)

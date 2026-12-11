@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/auth_providers.dart';
 import '../data/friendly_match_repository.dart';
+import 'friendly_match_logic.dart';
 import 'friendly_match_models.dart';
 
 export '../data/friendly_match_repository.dart'
@@ -10,8 +11,7 @@ export '../data/friendly_match_service.dart'
     show friendlyMatchServiceProvider, FriendlyMatchActionException;
 
 /// Uid autenticado (vazio deixa os streams vazios sem quebrar as rules).
-String _uidOf(Ref ref) =>
-    ref.watch(authProvider).value?.uid.trim() ?? '';
+String _uidOf(Ref ref) => ref.watch(authProvider).value?.uid.trim() ?? '';
 
 Stream<List<FriendlyMatch>> _emptyWhenLoggedOut(
   String uid,
@@ -26,34 +26,19 @@ final friendlyMatchConfigProvider = StreamProvider<FriendlyMatchConfig>((ref) {
   return ref.watch(friendlyMatchRepositoryProvider).watchConfig();
 });
 
-/// Convites aguardando MINHA resposta (recebidos + contrapropostas de volta).
-final friendlyMatchToRespondProvider =
-    StreamProvider<List<FriendlyMatch>>((ref) {
+/// Jogos em que tenho vaga pendente (convites recebidos, inclusive os que
+/// eu contrapropus). Traz também convites já encerrados — filtrar por status.
+final friendlyMatchInvitedProvider = StreamProvider<List<FriendlyMatch>>((ref) {
   final repo = ref.watch(friendlyMatchRepositoryProvider);
   final uid = _uidOf(ref);
-  return _emptyWhenLoggedOut(uid, repo.incomingInvites);
+  return _emptyWhenLoggedOut(uid, repo.invitedMatches);
 });
 
-final friendlyMatchCountersToRespondProvider =
-    StreamProvider<List<FriendlyMatch>>((ref) {
+/// Jogos ainda montando o grupo que organizo ou em que já aceitei a vaga.
+final friendlyMatchFillingProvider = StreamProvider<List<FriendlyMatch>>((ref) {
   final repo = ref.watch(friendlyMatchRepositoryProvider);
   final uid = _uidOf(ref);
-  return _emptyWhenLoggedOut(uid, repo.countersToRespond);
-});
-
-/// Convites que enviei/contrapropus e aguardam o outro lado.
-final friendlyMatchSentWaitingProvider =
-    StreamProvider<List<FriendlyMatch>>((ref) {
-  final repo = ref.watch(friendlyMatchRepositoryProvider);
-  final uid = _uidOf(ref);
-  return _emptyWhenLoggedOut(uid, repo.sentWaiting);
-});
-
-final friendlyMatchCountersWaitingProvider =
-    StreamProvider<List<FriendlyMatch>>((ref) {
-  final repo = ref.watch(friendlyMatchRepositoryProvider);
-  final uid = _uidOf(ref);
-  return _emptyWhenLoggedOut(uid, repo.countersWaiting);
+  return _emptyWhenLoggedOut(uid, repo.fillingMatches);
 });
 
 /// Jogos vivos (confirmados + aguardando avaliação).
@@ -63,8 +48,7 @@ final friendlyMatchActiveProvider = StreamProvider<List<FriendlyMatch>>((ref) {
   return _emptyWhenLoggedOut(uid, repo.activeMatches);
 });
 
-/// Histórico (estados terminais), mais recente primeiro.
-final friendlyMatchHistoryProvider = StreamProvider<List<FriendlyMatch>>((ref) {
+final _participantHistoryProvider = StreamProvider<List<FriendlyMatch>>((ref) {
   final repo = ref.watch(friendlyMatchRepositoryProvider);
   final uid = _uidOf(ref);
   return _emptyWhenLoggedOut(uid, repo.historyMatches);
@@ -76,57 +60,123 @@ final friendlyMatchProvider =
   return ref.watch(friendlyMatchRepositoryProvider).watchMatch(matchId);
 });
 
-/// Lista combinada "Recebidos" do hub: convites + contrapropostas a responder.
-final friendlyMatchInboxProvider = Provider<AsyncValue<List<FriendlyMatch>>>((ref) {
-  final invites = ref.watch(friendlyMatchToRespondProvider);
-  final counters = ref.watch(friendlyMatchCountersToRespondProvider);
-  if (invites.hasError) return AsyncValue.error(invites.error!, StackTrace.current);
-  if (counters.hasError) {
-    return AsyncValue.error(counters.error!, StackTrace.current);
+/// Avaliações enviadas nesta sessão, por jogo (`matchId` → avaliados). O app
+/// não lê as notas privadas, então sem isto o botão "Avaliar" voltaria até o
+/// reveal do par.
+final friendlyMatchSubmittedReviewsProvider =
+    StateProvider<Map<String, Set<String>>>((ref) => const {});
+
+/// Junta listas de várias consultas: erro de uma derruba a lista, loading
+/// espera todas, duplicatas (mesmo jogo em duas consultas) viram uma.
+AsyncValue<List<FriendlyMatch>> _mergeMatches(
+  List<AsyncValue<List<FriendlyMatch>>> sources,
+  bool Function(FriendlyMatch match) keep,
+) {
+  for (final source in sources) {
+    if (source.hasError) {
+      return AsyncValue.error(
+          source.error!, source.stackTrace ?? StackTrace.current);
+    }
   }
-  if (invites.isLoading || counters.isLoading) return const AsyncValue.loading();
-  final merged = <FriendlyMatch>[...?invites.value, ...?counters.value]
-    ..sort((a, b) => (b.createdAt ?? b.scheduledAt)
-        .compareTo(a.createdAt ?? a.scheduledAt));
-  return AsyncValue.data(merged);
+  if (sources.any((s) => s.isLoading && !s.hasValue)) {
+    return const AsyncValue.loading();
+  }
+  final byId = <String, FriendlyMatch>{};
+  for (final source in sources) {
+    for (final match in source.value ?? const <FriendlyMatch>[]) {
+      if (keep(match)) byId[match.id] = match;
+    }
+  }
+  return AsyncValue.data(byId.values.toList());
+}
+
+int _newestFirst(FriendlyMatch a, FriendlyMatch b) =>
+    (b.createdAt ?? b.scheduledAt).compareTo(a.createdAt ?? a.scheduledAt);
+
+/// Jogos ainda montando o grupo, de qualquer papel (organizador, convidado
+/// pendente ou quem já aceitou), sem repetição.
+final _openMatchesProvider = Provider<AsyncValue<List<FriendlyMatch>>>((ref) {
+  return _mergeMatches(
+    [
+      ref.watch(friendlyMatchInvitedProvider),
+      ref.watch(friendlyMatchFillingProvider),
+    ],
+    (match) => match.status == FriendlyMatchStatus.filling,
+  );
 });
 
-/// Lista combinada "Enviados": aguardando o outro lado.
-final friendlyMatchOutboxProvider = Provider<AsyncValue<List<FriendlyMatch>>>((ref) {
-  final sent = ref.watch(friendlyMatchSentWaitingProvider);
-  final counters = ref.watch(friendlyMatchCountersWaitingProvider);
-  if (sent.hasError) return AsyncValue.error(sent.error!, StackTrace.current);
-  if (counters.hasError) {
-    return AsyncValue.error(counters.error!, StackTrace.current);
-  }
-  if (sent.isLoading || counters.isLoading) return const AsyncValue.loading();
-  final merged = <FriendlyMatch>[...?sent.value, ...?counters.value]
-    ..sort((a, b) => (b.createdAt ?? b.scheduledAt)
-        .compareTo(a.createdAt ?? a.scheduledAt));
-  return AsyncValue.data(merged);
+/// "Recebidos" do hub: tudo que espera MINHA resposta — convite numa vaga
+/// minha ou, como organizador, a contraproposta do convidado.
+final friendlyMatchInboxProvider =
+    Provider<AsyncValue<List<FriendlyMatch>>>((ref) {
+  final uid = _uidOf(ref);
+  final now = DateTime.now();
+  return ref.watch(_openMatchesProvider).whenData((matches) => matches
+      .where(
+          (m) => nextActionFor(uid, m, now) == FriendlyMatchNextAction.respond)
+      .toList()
+    ..sort(_newestFirst));
 });
 
-/// Badge: quantos itens aguardam ação minha (responder + check-in + avaliar).
+/// "Enviados": jogos montando o grupo que não esperam resposta minha —
+/// organizo (aguardando convidados ou com vaga a repor) ou já aceitei.
+final friendlyMatchOutboxProvider =
+    Provider<AsyncValue<List<FriendlyMatch>>>((ref) {
+  final uid = _uidOf(ref);
+  final now = DateTime.now();
+  const outboxActions = {
+    FriendlyMatchNextAction.waitingResponse,
+    FriendlyMatchNextAction.fillOpenSlot,
+  };
+  return ref.watch(_openMatchesProvider).whenData((matches) => matches
+      .where((m) => outboxActions.contains(nextActionFor(uid, m, now)))
+      .toList()
+    ..sort(_newestFirst));
+});
+
+/// Histórico (estados terminais), mais recente primeiro. Inclui convites que
+/// recebi e foram retirados/não fecharam antes de eu responder.
+final friendlyMatchHistoryProvider =
+    Provider<AsyncValue<List<FriendlyMatch>>>((ref) {
+  return _mergeMatches(
+    [
+      ref.watch(_participantHistoryProvider),
+      ref.watch(friendlyMatchInvitedProvider),
+    ],
+    (match) => match.status.isTerminal,
+  ).whenData((matches) =>
+      matches..sort((a, b) => b.scheduledAt.compareTo(a.scheduledAt)));
+});
+
+/// Badge: quantos itens aguardam ação minha (responder, repor vaga,
+/// check-in, avaliar).
 ///
-/// Erro de leitura conta como nada pendente: `.value` relança o erro e quem
-/// mostra o selo (a porta Bora Jogar da aba Jogar) quebraria a tela inteira.
+/// Erro de leitura conta como nada pendente (`valueOrNull`): quem mostra o
+/// selo (a porta Bora Jogar da aba Jogar) não pode quebrar a tela inteira.
 final friendlyMatchPendingCountProvider = Provider<int>((ref) {
-  final inbox = ref.watch(friendlyMatchInboxProvider).valueOrNull ?? const [];
-  final active =
-      ref.watch(friendlyMatchActiveProvider).valueOrNull ?? const [];
   final uid = _uidOf(ref);
   if (uid.isEmpty) return 0;
+  final inbox = ref.watch(friendlyMatchInboxProvider).valueOrNull ?? const [];
+  final outbox = ref.watch(friendlyMatchOutboxProvider).valueOrNull ?? const [];
+  final active = ref.watch(friendlyMatchActiveProvider).valueOrNull ?? const [];
+  final submitted = ref.watch(friendlyMatchSubmittedReviewsProvider);
   final now = DateTime.now();
   var count = inbox.length;
-  for (final match in active) {
-    if (match.status == FriendlyMatchStatus.completed && !match.hasReviewed(uid)) {
+  for (final match in outbox) {
+    if (nextActionFor(uid, match, now) ==
+        FriendlyMatchNextAction.fillOpenSlot) {
       count++;
-    } else if (match.status == FriendlyMatchStatus.confirmed &&
-        !match.hasCheckedIn(uid) &&
-        match.checkInOpenAt != null &&
-        now.isAfter(match.checkInOpenAt!) &&
-        match.checkInCloseAt != null &&
-        now.isBefore(match.checkInCloseAt!)) {
+    }
+  }
+  for (final match in active) {
+    final action = nextActionFor(
+      uid,
+      match,
+      now,
+      submittedReviewees: submitted[match.id] ?? const {},
+    );
+    if (action == FriendlyMatchNextAction.review ||
+        action == FriendlyMatchNextAction.checkInAvailable) {
       count++;
     }
   }

@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nexago_app/core/auth/auth_providers.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -70,33 +71,41 @@ void main() {
   });
 
   test('selo do Bora Jogar conta zero quando a leitura falha', () async {
+    Stream<List<FriendlyMatch>> denied() =>
+        Stream<List<FriendlyMatch>>.error(Exception('permission-denied'));
     final container = ProviderContainer(
       overrides: [
-        authProvider.overrideWith((ref) => Stream.value(null)),
-        friendlyMatchToRespondProvider.overrideWith(
-          (ref) => Stream<List<FriendlyMatch>>.error(
-            Exception('permission-denied'),
-          ),
-        ),
-        friendlyMatchCountersToRespondProvider
+        // Atleta logado: com uid vazio o contador sai 0 antes de ler nada.
+        authProvider.overrideWith((ref) => Stream.value(_FakeUser('me'))),
+        friendlyMatchInvitedProvider.overrideWith((ref) => denied()),
+        friendlyMatchFillingProvider
             .overrideWith((ref) => Stream.value(const [])),
-        friendlyMatchActiveProvider.overrideWith(
-          (ref) => Stream<List<FriendlyMatch>>.error(
-            Exception('permission-denied'),
-          ),
-        ),
+        friendlyMatchActiveProvider.overrideWith((ref) => denied()),
       ],
     );
     addTearDown(container.dispose);
     // Deixa os streams entregarem o erro antes de ler.
     container.listen(friendlyMatchPendingCountProvider, (_, __) {});
-    container.listen(friendlyMatchToRespondProvider, (_, __) {});
+    container.listen(friendlyMatchInvitedProvider, (_, __) {});
     container.listen(friendlyMatchActiveProvider, (_, __) {});
     await Future<void>.delayed(Duration.zero);
+    expect(container.read(friendlyMatchInboxProvider).hasError, isTrue);
     expect(container.read(friendlyMatchActiveProvider).hasError, isTrue);
 
-    expect(() => container.read(friendlyMatchPendingCountProvider),
-        returnsNormally);
+    expect(
+      () => container.read(friendlyMatchPendingCountProvider),
+      returnsNormally,
+    );
     expect(container.read(friendlyMatchPendingCountProvider), 0);
   });
+}
+
+class _FakeUser implements User {
+  _FakeUser(this.uid);
+
+  @override
+  final String uid;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

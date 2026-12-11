@@ -14,7 +14,8 @@ class FriendlyMatchService {
 
   Future<T> _call<T>(String name, Map<String, dynamic> payload) async {
     try {
-      final result = await _functions.httpsCallable(name).call<Object?>(payload);
+      final result =
+          await _functions.httpsCallable(name).call<Object?>(payload);
       return result.data as T;
     } on FirebaseFunctionsException catch (e) {
       // As callables lançam HttpsError com mensagem pt-BR pronta para UI.
@@ -23,8 +24,11 @@ class FriendlyMatchService {
     }
   }
 
+  /// Cria o jogo com uma vaga por convidado (`slotsTotal = toUids.length`).
+  /// Horários alternativos só valem para convite a uma pessoa (o backend
+  /// recusa com N > 1).
   Future<String> sendInvite({
-    required String toUid,
+    required List<String> toUids,
     required String sport,
     required FriendlyMatchObjective objective,
     required DateTime scheduledAt,
@@ -33,7 +37,7 @@ class FriendlyMatchService {
     String? message,
   }) async {
     final data = await _call<Map<Object?, Object?>>('sendFriendlyMatchInvite', {
-      'toUid': toUid,
+      'toUids': toUids,
       'sport': sport,
       'objective': objective.firestoreValue,
       'scheduledAtMs': scheduledAt.toUtc().millisecondsSinceEpoch,
@@ -42,20 +46,21 @@ class FriendlyMatchService {
             .map((t) => t.toUtc().millisecondsSinceEpoch)
             .toList(),
       'location': location.toMap(),
-      if (message != null && message.trim().isNotEmpty) 'message': message.trim(),
+      if (message != null && message.trim().isNotEmpty)
+        'message': message.trim(),
     });
     return data['matchId'] as String;
   }
 
   Future<void> acceptInvite(String matchId, {DateTime? chosenTime}) =>
-      _call<Object?>('acceptFriendlyMatchInvite', {
+      _call<Object?>('acceptFriendlyMatchInviteSlot', {
         'matchId': matchId,
         if (chosenTime != null)
           'chosenTimeMs': chosenTime.toUtc().millisecondsSinceEpoch,
       });
 
   Future<void> declineInvite(String matchId, {String? reason}) =>
-      _call<Object?>('declineFriendlyMatchInvite', {
+      _call<Object?>('declineFriendlyMatchInviteSlot', {
         'matchId': matchId,
         if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
       });
@@ -75,7 +80,20 @@ class FriendlyMatchService {
               .map((t) => t.toUtc().millisecondsSinceEpoch)
               .toList(),
         if (location != null) 'location': location.toMap(),
-        if (message != null && message.trim().isNotEmpty) 'message': message.trim(),
+        if (message != null && message.trim().isNotEmpty)
+          'message': message.trim(),
+      });
+
+  /// Organizador repõe uma vaga aberta (recusada/expirada) com outro atleta.
+  Future<void> fillOpenSlot({
+    required String matchId,
+    required int slotIndex,
+    required String toUid,
+  }) =>
+      _call<Object?>('fillFriendlyMatchSlot', {
+        'matchId': matchId,
+        'slotIndex': slotIndex,
+        'toUid': toUid,
       });
 
   Future<void> cancelMatch(String matchId) =>
@@ -87,18 +105,26 @@ class FriendlyMatchService {
     return data['completed'] == true;
   }
 
-  Future<void> submitReview({
+  /// Avaliação de UMA pessoa do jogo (cada participante avalia os outros
+  /// N-1 individualmente). Retorna se o par já foi revelado.
+  Future<bool> submitReview({
     required String matchId,
+    required String revieweeUid,
     required int stars,
     List<String> tags = const [],
     String? comment,
-  }) =>
-      _call<Object?>('submitFriendlyMatchReview', {
-        'matchId': matchId,
-        'stars': stars,
-        if (tags.isNotEmpty) 'tags': tags,
-        if (comment != null && comment.trim().isNotEmpty) 'comment': comment.trim(),
-      });
+  }) async {
+    final data =
+        await _call<Map<Object?, Object?>>('submitFriendlyMatchReview', {
+      'matchId': matchId,
+      'revieweeUid': revieweeUid,
+      'stars': stars,
+      if (tags.isNotEmpty) 'tags': tags,
+      if (comment != null && comment.trim().isNotEmpty)
+        'comment': comment.trim(),
+    });
+    return data['revealed'] == true;
+  }
 }
 
 class FriendlyMatchActionException implements Exception {

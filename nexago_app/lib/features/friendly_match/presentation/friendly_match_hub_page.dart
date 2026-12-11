@@ -11,6 +11,7 @@ import 'package:nexago_app/core/ui/app_status_views.dart';
 import '../../../core/auth/auth_providers.dart';
 import '../../../core/observability/analytics_service.dart';
 import '../../../core/router/routes.dart';
+import '../domain/friendly_match_logic.dart';
 import '../domain/friendly_match_models.dart';
 import '../domain/friendly_match_providers.dart';
 import 'widgets/friendly_match_card.dart';
@@ -80,18 +81,16 @@ class _FriendlyMatchHubPageState extends ConsumerState<FriendlyMatchHubPage>
   Future<void> _acceptInvite(FriendlyMatch match) =>
       _runMatchAction(match, () async {
         await ref.read(friendlyMatchServiceProvider).acceptInvite(match.id);
-        await ref
-            .read(analyticsServiceProvider)
-            .logFriendlyMatchInviteAccepted(
-              wasCounter: match.status == FriendlyMatchStatus.countered,
+        await ref.read(analyticsServiceProvider).logFriendlyMatchInviteAccepted(
+              wasCounter: match.isCountered,
             );
-      }, success: 'Deu match! Jogo confirmado 🎉');
+      }, success: friendlyMatchAcceptSuccessMessage(match));
 
   Future<void> _declineInvite(FriendlyMatch match) => _runMatchAction(
-    match,
-    () => ref.read(friendlyMatchServiceProvider).declineInvite(match.id),
-    success: 'Convite recusado.',
-  );
+        match,
+        () => ref.read(friendlyMatchServiceProvider).declineInvite(match.id),
+        success: 'Convite recusado.',
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -183,7 +182,8 @@ class _FriendlyMatchHubPageState extends ConsumerState<FriendlyMatchHubPage>
                       emptySubtitle:
                           'Quando alguém te chamar para jogar, o convite aparece aqui.',
                       emptyActionLabel: 'Encontrar atletas',
-                      onEmptyAction: () => context.push(AppRoutes.athleteDiscover),
+                      onEmptyAction: () =>
+                          context.push(AppRoutes.athleteDiscover),
                       highlightPending: true,
                       showInviteActions: true,
                       busyMatchId: _busyMatchId,
@@ -199,7 +199,8 @@ class _FriendlyMatchHubPageState extends ConsumerState<FriendlyMatchHubPage>
                       emptySubtitle:
                           'Encontre um atleta do seu nível e chame para jogar.',
                       emptyActionLabel: 'Encontrar atletas',
-                      onEmptyAction: () => context.push(AppRoutes.athleteDiscover),
+                      onEmptyAction: () =>
+                          context.push(AppRoutes.athleteDiscover),
                     ),
                     _MatchListTab(
                       uid: uid,
@@ -210,7 +211,8 @@ class _FriendlyMatchHubPageState extends ConsumerState<FriendlyMatchHubPage>
                       emptySubtitle:
                           'Convites aceitos viram jogos e aparecem aqui e na sua agenda.',
                       emptyActionLabel: 'Encontrar atletas',
-                      onEmptyAction: () => context.push(AppRoutes.athleteDiscover),
+                      onEmptyAction: () =>
+                          context.push(AppRoutes.athleteDiscover),
                     ),
                     _MatchListTab(
                       uid: uid,

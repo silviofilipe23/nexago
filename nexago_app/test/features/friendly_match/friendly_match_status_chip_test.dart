@@ -26,7 +26,7 @@ void main() {
   testWidgets('clientExpired sobrepõe convite pendente com "Expirado"',
       (tester) async {
     await tester.pumpWidget(wrap(const FriendlyMatchStatusChip(
-      status: FriendlyMatchStatus.sent,
+      status: FriendlyMatchStatus.filling,
       clientExpired: true,
     )));
 
@@ -36,7 +36,7 @@ void main() {
 
   testWidgets('clientExpired false mantém o label do status', (tester) async {
     await tester.pumpWidget(wrap(const FriendlyMatchStatusChip(
-      status: FriendlyMatchStatus.sent,
+      status: FriendlyMatchStatus.filling,
     )));
 
     expect(find.text('Aguardando resposta'), findsOneWidget);

@@ -215,6 +215,8 @@ class ScheduleGridBody extends StatefulWidget {
     this.armedMatch,
     this.externalDragging = false,
     this.externalDragPosition,
+    this.dimmedMatchIds = const {},
+    this.relatedMatchIds = const {},
   });
 
   final List<TournamentCourt> courts;
@@ -231,6 +233,12 @@ class ScheduleGridBody extends StatefulWidget {
   /// Posição global do dedo no arraste que vem da fila (nula fora dele). A
   /// grade rola sozinha perto da borda, como no arraste de um card dela.
   final ValueListenable<Offset?>? externalDragPosition;
+
+  /// Partidas fora do recorte ("Ver jogos"): ficam apagadas na grade.
+  final Set<String> dimmedMatchIds;
+
+  /// Outros jogos dos mesmos atletas da partida selecionada: contornados.
+  final Set<String> relatedMatchIds;
 
   /// Nome da categoria de cada partida. Vazio quando o torneio tem uma
   /// categoria só — repetiria em todo card, e o portal também omite.
@@ -547,6 +555,8 @@ class _ScheduleGridBodyState extends State<ScheduleGridBody> {
                                   slotStart,
                                 ),
                         savingMatchId: _savingMatchId,
+                        dimmedMatchIds: widget.dimmedMatchIds,
+                        relatedMatchIds: widget.relatedMatchIds,
                         onMatchTap: widget.onMatchTap,
                         onDropMatch: _handleDropMatch,
                         onDragStarted: _onDragStarted,
@@ -795,6 +805,8 @@ class _ScheduleGridCourtColumn extends StatelessWidget {
     required this.dragActive,
     this.onSlotTap,
     required this.savingMatchId,
+    this.dimmedMatchIds = const {},
+    this.relatedMatchIds = const {},
     required this.onMatchTap,
     required this.onDropMatch,
     required this.onDragStarted,
@@ -819,6 +831,13 @@ class _ScheduleGridCourtColumn extends StatelessWidget {
   /// Com uma partida escolhida na fila, o toque no slot agenda ali.
   final void Function(String courtId, DateTime slotStart)? onSlotTap;
   final String? savingMatchId;
+
+  /// Fora do filtro por equipe: o card fica apagado (`.foreign` do portal).
+  final Set<String> dimmedMatchIds;
+
+  /// Mesmos atletas da partida selecionada: contorno tracejado e nunca
+  /// apagado, mesmo fora do filtro (`.related { opacity: 1 }` do portal).
+  final Set<String> relatedMatchIds;
   final ValueChanged<TournamentMatch> onMatchTap;
   final Future<void> Function(
     TournamentMatch match,
@@ -831,6 +850,9 @@ class _ScheduleGridCourtColumn extends StatelessWidget {
 
   /// Recuo do card dentro da coluna (`left/right: 3px` no portal).
   static const double _inset = 3;
+
+  /// Card fora do filtro (`.og-agenda-block.foreign { opacity: 0.4 }`).
+  static const double _dimmedOpacity = 0.4;
 
   ScheduleGridMatchCard _card(TournamentMatch match, {bool saving = false}) {
     final enriched = enrichedByMatchId[match.id];
@@ -894,6 +916,24 @@ class _ScheduleGridCourtColumn extends StatelessWidget {
     );
   }
 
+  /// Contorno de "mesmos atletas" vence o apagado do filtro, como no portal.
+  Widget _decoratedCard(TournamentMatch match, Widget card) {
+    if (relatedMatchIds.contains(match.id)) {
+      return ScheduleGridRelatedOutline(
+        key: ValueKey('schedule-grid-card-related-${match.id}'),
+        child: card,
+      );
+    }
+    if (dimmedMatchIds.contains(match.id)) {
+      return Opacity(
+        key: ValueKey('schedule-grid-card-dimmed-${match.id}'),
+        opacity: _dimmedOpacity,
+        child: card,
+      );
+    }
+    return card;
+  }
+
   Widget _positionedCard(TournamentMatch match) {
     final span = ScheduleGridLogic.matchSpan(
       match: match,
@@ -929,7 +969,7 @@ class _ScheduleGridCourtColumn extends StatelessWidget {
           onDragUpdate: onDragUpdate,
           onDragEnd: (_) => onDragEnded(),
           onDraggableCanceled: (_, __) => onDragEnded(),
-          child: card,
+          child: _decoratedCard(match, card),
         ),
       ),
     );

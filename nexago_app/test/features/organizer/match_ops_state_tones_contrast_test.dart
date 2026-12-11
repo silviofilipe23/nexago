@@ -1021,28 +1021,24 @@ final List<ToneScreen> organizerMatchOpsToneScreens = [
 
   // ── Grade de quadras ──
   ToneScreen(
-    'Grade: alertas no cabeçalho',
+    'Grade: selo ao vivo do card',
     (tester, theme) => pumpTonePiece(
       tester,
       theme,
-      ScheduleGridHeader(
-        programLabel: 'PROGRAMAÇÃO · DIA 1',
-        onBack: () {},
-        alertCount: 2,
-      ),
+      const ScheduleGridLivePill(),
     ),
     tonePiece,
-    const ['marca', '2'],
+    const ['marca'],
   ),
   ToneScreen(
     'Grade: linha do agora',
     (tester, theme) => pumpTonePiece(
       tester,
       theme,
-      const ScheduleGridNowLine(timeLabel: '14:30'),
+      const ScheduleGridNowLine(),
     ),
     tonePiece,
-    const ['14:30', 'marca'],
+    const ['agora'],
   ),
   ToneScreen(
     'Grade: partida ao vivo',

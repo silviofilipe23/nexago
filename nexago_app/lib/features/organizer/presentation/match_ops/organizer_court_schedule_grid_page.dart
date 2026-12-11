@@ -62,16 +62,37 @@ class _OrganizerCourtScheduleGridPageState
     super.dispose();
   }
 
-  Map<String, String> _categoryLabels(
+  /// Nome da categoria de cada partida, como no portal: em torneio de
+  /// categoria única a etiqueta repetiria em todo card e fica vazia.
+  Map<String, String> _categoryNames(
     List<TournamentMatch> matches,
     List<OrganizerTournamentCategorySummary> categories,
   ) {
+    if (categories.length < 2) return const {};
+    final nameById = {
+      for (final category in categories)
+        category.categoryId.trim(): category.name.trim(),
+    };
     return {
       for (final match in matches)
-        match.id: MatchOpsLogic.categoryCompactLabel(
-          categoryId: match.categoryId,
-          categories: categories,
-        ),
+        match.id: nameById[match.categoryId.trim()] ??
+            MatchOpsLogic.categoryCompactLabel(
+              categoryId: match.categoryId,
+              categories: categories,
+            ),
+    };
+  }
+
+  /// Partidas com quadra e horário em cada dia — o número no chip do dia.
+  Map<String, int> _scheduledCountByDay(
+    List<String> dayKeys,
+    List<TournamentMatch> matches,
+  ) {
+    return {
+      for (final key in dayKeys)
+        key: ScheduleGridLogic.scheduledMatches(
+          MatchOpsLogic.matchesForDay(matches, key),
+        ).length,
     };
   }
 
@@ -128,15 +149,16 @@ class _OrganizerCourtScheduleGridPageState
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(organizerMatchOpsStateProvider(widget.tournamentId));
+    final state =
+        ref.watch(organizerMatchOpsStateProvider(widget.tournamentId));
     final courts = state.courts;
     final config = state.config;
     final tournamentDays =
         ref.watch(organizerScheduleGridDayKeysProvider(widget.tournamentId));
     final dayKey =
         ref.watch(organizerScheduleGridDayKeyProvider(widget.tournamentId));
-    final allMatches =
-        ref.watch(organizerTournamentMatchesProvider(widget.tournamentId))
+    final allMatches = ref
+            .watch(organizerTournamentMatchesProvider(widget.tournamentId))
             .valueOrNull ??
         const <TournamentMatch>[];
     final dayMatches = MatchOpsLogic.matchesForDay(allMatches, dayKey);
@@ -151,119 +173,170 @@ class _OrganizerCourtScheduleGridPageState
     final scheduled = ScheduleGridLogic.scheduledMatches(dayMatches);
     final matchesByCourt = ScheduleGridLogic.matchesByCourtId(scheduled);
     final unscheduled = ScheduleGridLogic.unscheduledCount(dayMatches);
-    final categories =
-        ref
+    final categories = ref
             .watch(organizerTournamentDetailProvider(widget.tournamentId))
             .valueOrNull
             ?.categories ??
         const [];
-    final categoryLabels = _categoryLabels(dayMatches, categories);
+    final detail = ref
+        .watch(organizerTournamentDetailProvider(widget.tournamentId))
+        .valueOrNull;
+    final tournamentName = detail?.summary?.name ?? '';
+    final categoryNames = _categoryNames(dayMatches, categories);
     final categoryMatchesByCategoryId =
         _categoryMatchesByCategoryId(allMatches);
-    final categoryAccentByCategoryId = ScheduleGridLogic.categoryAccentColors([
+    final categoryTones = ScheduleGridLogic.categoryTones([
       for (final category in categories) category.categoryId,
-      for (final match in allMatches) match.categoryId,
     ]);
-    final enrichedByMatchId =
-        ref
+    final enrichedByMatchId = ref
             .watch(organizerMatchCardsByIdProvider(widget.tournamentId))
             .valueOrNull ??
         const {};
+    final wide = MediaQuery.sizeOf(context).width >= 600;
+    final canSchedule = unscheduled > 0;
 
     return Scaffold(
       backgroundColor: context.themeColors.canvas,
-      body: courts.isEmpty
-          ? const Center(child: Text('Configure quadras no torneio.'))
-          : LayoutBuilder(
-              builder: (context, constraints) {
-                final courtColumnWidth =
-                    ScheduleGridLogic.fittedCourtColumnWidth(
-                  availableWidth: constraints.maxWidth,
-                  courtCount: courts.length,
-                );
-                return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SafeArea(
-                  bottom: false,
-                  child: ScheduleGridHeader(
-                    programLabel:
-                        'PROGRAMAÇÃO • ${ScheduleGridLogic.programDayDateLabel(dayKey).toUpperCase()}',
-                    alertCount: unscheduled,
-                    onBack: () => context.pop(),
-                    onMore: () => context.push(
-                      organizerMatchAutoSchedulePath(widget.tournamentId),
-                    ),
-                    dayPicker: ScheduleGridDayPicker(
-                      tournamentDays: tournamentDays,
-                      selectedDayKey: dayKey,
-                      onDaySelected: (key) => ref
-                          .read(
-                            organizerScheduleGridDayKeyProvider(
-                              widget.tournamentId,
-                            ).notifier,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ScheduleGridHeader(
+              title: 'Agendamento de jogos',
+              subtitle: tournamentName,
+              onBack: () => context.pop(),
+              actions: [
+                ScheduleGridMiniButton(
+                  icon: Icons.schedule_rounded,
+                  label: 'Auto-agendar dia',
+                  onPressed: canSchedule
+                      ? () => context.push(
+                            organizerMatchAutoSchedulePath(widget.tournamentId),
                           )
-                          .select(key),
-                    ),
-                  ),
+                      : null,
                 ),
-                ScheduleGridCourtHeaders(
-                  courts: courts,
-                  timeColumnWidth: ScheduleGridLogic.timeColumnWidth,
-                  courtColumnWidth: courtColumnWidth,
-                  horizontalScrollController: _headerHorizontalScrollController,
-                ),
-                Expanded(
-                  child: Stack(
-                    alignment: Alignment.bottomCenter,
-                    children: [
-                      ScheduleGridBody(
-                        courts: courts,
-                        slots: slots,
-                        gridStart: gridStart,
-                        matchesByCourt: matchesByCourt,
-                        categoryLabelsByMatchId: categoryLabels,
-                        categoryAccentByCategoryId: categoryAccentByCategoryId,
-                        categoryMatchesByCategoryId: categoryMatchesByCategoryId,
-                        enrichedByMatchId: enrichedByMatchId,
-                        defaultDurationMin: config.defaultMatchDurationMin,
-                        selectedDayKey: dayKey,
-                        horizontalScrollController:
-                            _gridHorizontalScrollController,
-                        courtColumnWidth: courtColumnWidth,
-                        onMatchTap: (match) => showOrganizerScheduleMatchSheet(
-                          context,
-                          tournamentId: widget.tournamentId,
-                          match: match,
-                          courts: courts,
-                          allMatches: allMatches,
-                          config: config,
-                          dayKey: dayKey,
-                        ),
-                        onDropMatch: (match, courtId, slotStart) => _dropMatch(
-                          match,
-                          courtId,
-                          slotStart,
-                          config,
-                          dayKey,
-                        ),
-                      ),
-                      ScheduleGridActionBar(
-                        onAuto: () => context.push(
-                          organizerMatchAutoSchedulePath(widget.tournamentId),
-                        ),
-                        scheduleEnabled: unscheduled > 0,
-                        onSchedule: () => context.push(
-                          organizerMatchSchedulePickPath(widget.tournamentId),
-                        ),
-                      ),
-                    ],
-                  ),
+                ScheduleGridMiniButton(
+                  icon: Icons.format_list_bulleted_rounded,
+                  label: unscheduled > 0
+                      ? 'Fila de partidas ($unscheduled)'
+                      : 'Fila de partidas',
+                  onPressed: canSchedule
+                      ? () => context.push(
+                            organizerMatchSchedulePickPath(widget.tournamentId),
+                          )
+                      : null,
                 ),
               ],
-            );
-              },
             ),
+            Expanded(
+              child: Padding(
+                padding: wide
+                    ? const EdgeInsets.fromLTRB(32, 22, 32, 28)
+                    : const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (tournamentDays.isNotEmpty) ...[
+                      ScheduleGridDayChips(
+                        dayKeys: tournamentDays,
+                        selectedDayKey: dayKey,
+                        scheduledCountByDay: _scheduledCountByDay(
+                          tournamentDays,
+                          allMatches,
+                        ),
+                        onDaySelected: (key) => ref
+                            .read(
+                              organizerScheduleGridDayKeyProvider(
+                                widget.tournamentId,
+                              ).notifier,
+                            )
+                            .select(key),
+                      ),
+                      SizedBox(height: wide ? 18 : 14),
+                    ],
+                    Expanded(
+                      child: courts.isEmpty
+                          ? const ScheduleGridEmptyCard(
+                              title: 'Quadras não configuradas',
+                              message: 'A grade tira as quadras do torneio. '
+                                  'Configure as quadras do evento pra liberar '
+                                  'o agendamento.',
+                            )
+                          : ScheduleGridCard(
+                              padding: wide ? 20 : 12,
+                              child: LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final courtColumnWidth =
+                                      ScheduleGridLogic.fittedCourtColumnWidth(
+                                    availableWidth: constraints.maxWidth,
+                                    courtCount: courts.length,
+                                  );
+                                  return Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      ScheduleGridCourtHeaders(
+                                        courts: courts,
+                                        timeColumnWidth:
+                                            ScheduleGridLogic.timeColumnWidth,
+                                        courtColumnWidth: courtColumnWidth,
+                                        horizontalScrollController:
+                                            _headerHorizontalScrollController,
+                                      ),
+                                      Expanded(
+                                        child: ScheduleGridBody(
+                                          courts: courts,
+                                          slots: slots,
+                                          gridStart: gridStart,
+                                          matchesByCourt: matchesByCourt,
+                                          categoryLabelsByMatchId:
+                                              categoryNames,
+                                          categoryAccentByCategoryId:
+                                              categoryTones,
+                                          categoryMatchesByCategoryId:
+                                              categoryMatchesByCategoryId,
+                                          enrichedByMatchId: enrichedByMatchId,
+                                          defaultDurationMin:
+                                              config.defaultMatchDurationMin,
+                                          selectedDayKey: dayKey,
+                                          horizontalScrollController:
+                                              _gridHorizontalScrollController,
+                                          courtColumnWidth: courtColumnWidth,
+                                          onMatchTap: (match) =>
+                                              showOrganizerScheduleMatchSheet(
+                                            context,
+                                            tournamentId: widget.tournamentId,
+                                            match: match,
+                                            courts: courts,
+                                            allMatches: allMatches,
+                                            config: config,
+                                            dayKey: dayKey,
+                                          ),
+                                          onDropMatch:
+                                              (match, courtId, slotStart) =>
+                                                  _dropMatch(
+                                            match,
+                                            courtId,
+                                            slotStart,
+                                            config,
+                                            dayKey,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  );
+                                },
+                              ),
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

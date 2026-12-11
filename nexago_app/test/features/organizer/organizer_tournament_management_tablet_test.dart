@@ -45,7 +45,9 @@ Future<void> _pumpKpiRow(
 
 void main() {
   group('ScheduleGridLogic.fittedCourtColumnWidth', () {
-    test('no celular mantém a coluna de 152 (grade rola na horizontal)', () {
+    test(
+        'no celular mantém a coluna de 184 do portal (grade rola na horizontal)',
+        () {
       expect(
         ScheduleGridLogic.fittedCourtColumnWidth(
           availableWidth: 390,
@@ -61,7 +63,7 @@ void main() {
         availableWidth: 1092,
         courtCount: 5,
       );
-      expect(width, closeTo((1092 - 16 - 44) / 5, 0.001));
+      expect(width, closeTo((1092 - 52) / 5, 0.001));
     });
 
     test('com poucas quadras a coluna para no teto', () {

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/time/nexago_event_timezone.dart';
 import '../../../tournaments/domain/tournament_match.dart';
 import '../../../tournaments/domain/tournament_match_display.dart';
 import '../../../tournaments/domain/tournament_match_status.dart';
 import 'match_ops_logic.dart';
+import 'schedule_grid_scale.dart';
+
+export 'schedule_grid_scale.dart';
 
 /// Fase visual de um bloco na grade H1.
 enum ScheduleGridMatchPhase { live, finished, upcoming }
@@ -13,15 +15,17 @@ enum ScheduleGridMatchPhase { live, finished, upcoming }
 abstract final class ScheduleGridLogic {
   ScheduleGridLogic._();
 
-  static const int slotMinutes = 30;
+  static const int slotMinutes = ScheduleGridScale.slotMinutes;
 
-  /// Altura visual de cada slot de 30 min na grade H1.
-  /// 50 min de partida → ~133px de bloco (50/30 × 80).
-  static const double slotHeight = 80;
+  /// Altura de um slot de 30 min sem ampliação (a base do portal). A escala
+  /// estica onde o card precisa — ver [ScheduleGridScale].
+  static const double slotHeight = ScheduleGridScale.baseSlotPx;
 
-  /// Largura de cada coluna de quadra na grade H1 (cards com #, fase e nomes).
-  static const double courtColumnWidth = 152;
-  static const double timeColumnWidth = 44;
+  /// Largura mínima de cada coluna de quadra — a mesma do portal.
+  static const double courtColumnWidth = 184;
+
+  /// Calha das horas à esquerda (rótulo de 42 + 10 de folga), como no portal.
+  static const double timeColumnWidth = 52;
 
   /// Teto da coluna de quadra quando ela estica para ocupar a tela (tablet).
   static const double maxCourtColumnWidth = 320;
@@ -33,7 +37,7 @@ abstract final class ScheduleGridLogic {
   static double fittedCourtColumnWidth({
     required double availableWidth,
     required int courtCount,
-    double horizontalPadding = 16,
+    double horizontalPadding = 0,
   }) {
     if (courtCount <= 0 || !availableWidth.isFinite) return courtColumnWidth;
     final fitted =
@@ -41,47 +45,30 @@ abstract final class ScheduleGridLogic {
     return fitted.clamp(courtColumnWidth, maxCourtColumnWidth).toDouble();
   }
 
-  /// Paleta para diferenciar categorias na grade (ordem estável por `categoryId`).
-  static const List<Color> categoryAccentPalette = [
-    AppColors.brand,
-    Color(0xFF3B82F6),
-    Color(0xFFA855F7),
-    Color(0xFF14B8A6),
-    Color(0xFFEC4899),
-    Color(0xFFF59E0B),
-    Color(0xFF22C55E),
-    Color(0xFF6366F1),
-    Color(0xFF06B6D4),
-    Color(0xFFF43F5E),
+  /// Cores de identificação de categoria do portal (`CATEGORY_TONES`). Só
+  /// marcam o ponto ao lado do nome; o card é colorido pelo status.
+  static const List<Color> categoryTonePalette = [
+    Color(0xFF4DA3FF),
+    Color(0xFFB38CFF),
+    Color(0xFFFF7AB6),
+    Color(0xFF37D4C8),
+    Color(0xFF7C8CFF),
+    Color(0xFFE87BEA),
+    Color(0xFF9BB7D4),
+    Color(0xFFC9A27A),
   ];
 
-  /// Mapeia cada categoria a uma cor distinta (ids ordenados para estabilidade).
-  static Map<String, Color> categoryAccentColors(Iterable<String> categoryIds) {
-    final ids =
-        categoryIds
-            .map((id) => id.trim())
-            .where((id) => id.isNotEmpty)
-            .toSet()
-            .toList()
-          ..sort();
-    return {
-      for (var i = 0; i < ids.length; i++)
-        ids[i]: categoryAccentPalette[i % categoryAccentPalette.length],
-    };
-  }
-
-  /// Cor da barra lateral do card: categoria + leve atenuação se encerrada.
-  static Color matchCardAccentColor({
-    required String categoryId,
-    required Map<String, Color> categoryColors,
-    required ScheduleGridMatchPhase phase,
-  }) {
-    final base = categoryColors[categoryId.trim()] ?? AppColors.brand;
-    return switch (phase) {
-      ScheduleGridMatchPhase.finished => base.withValues(alpha: 0.45),
-      ScheduleGridMatchPhase.live => base,
-      ScheduleGridMatchPhase.upcoming => base,
-    };
+  /// Cor de cada categoria pela posição na lista do torneio — a mesma em toda
+  /// tela e entre visitas, como no portal.
+  static Map<String, Color> categoryTones(List<String> orderedCategoryIds) {
+    final tones = <String, Color>{};
+    for (final id in orderedCategoryIds) {
+      final key = id.trim();
+      if (key.isEmpty || tones.containsKey(key)) continue;
+      tones[key] =
+          categoryTonePalette[tones.length % categoryTonePalette.length];
+    }
+    return tones;
   }
 
   /// Janela padrão da grade H1 (parede SP).
@@ -107,8 +94,7 @@ abstract final class ScheduleGridLogic {
     for (final match in dayMatches) {
       final scheduleStart = match.scheduleTime;
       if (scheduleStart == null) continue;
-      final scheduleEnd =
-          match.scheduleEndTime ??
+      final scheduleEnd = match.scheduleEndTime ??
           scheduleStart.add(Duration(minutes: defaultDurationMin));
 
       if (nexagoEventUtcInstant(scheduleStart).isBefore(baseStart)) {
@@ -168,28 +154,72 @@ abstract final class ScheduleGridLogic {
     return parsed ?? nexagoEventNow();
   }
 
-  static double gridTotalHeight(List<DateTime> slots) =>
-      slots.length * slotHeight;
-
-  static double matchTopOffset({
+  /// Minutos do início da partida desde o começo da grade (hora real, sem
+  /// arredondar para o slot).
+  static double matchStartMinute({
     required TournamentMatch match,
     required DateTime gridStart,
   }) {
     final start = match.scheduleTime;
     if (start == null) return 0;
-    final slotStart = _floorToSlot(start);
-    final minutes = nexagoEventUtcInstant(
-      slotStart,
-    ).difference(nexagoEventUtcInstant(gridStart)).inMinutes;
-    return (minutes / slotMinutes) * slotHeight;
+    final seconds = nexagoEventUtcInstant(start)
+        .difference(nexagoEventUtcInstant(gridStart))
+        .inSeconds;
+    return seconds / 60;
   }
 
-  /// Bloco visual na grade: sempre 1 slot (30 min), independente da duração real.
-  static double matchBlockHeight({
-    required TournamentMatch match,
+  /// Duração do bloco: o fim gravado quando existe; senão a janela da
+  /// partida (rodada KOTC tem a sua, o resto usa o padrão do torneio).
+  static int matchDurationMinutes(
+    TournamentMatch match, {
     required int defaultDurationMin,
   }) {
-    return slotHeight;
+    final start = match.scheduleTime;
+    final end = match.scheduleEndTime;
+    if (start != null && end != null) {
+      final minutes = nexagoEventUtcInstant(end)
+          .difference(nexagoEventUtcInstant(start))
+          .inMinutes;
+      if (minutes > 0) return minutes;
+    }
+    final fallback = match.scheduleSlotMin(defaultDurationMin);
+    return fallback > 0 ? fallback : slotMinutes;
+  }
+
+  /// A partida no eixo da grade.
+  static ScheduleGridSpan matchSpan({
+    required TournamentMatch match,
+    required DateTime gridStart,
+    required int defaultDurationMin,
+  }) {
+    return ScheduleGridSpan(
+      startMin: matchStartMinute(match: match, gridStart: gridStart),
+      durMin: matchDurationMinutes(
+        match,
+        defaultDurationMin: defaultDurationMin,
+      ).toDouble(),
+    );
+  }
+
+  /// Escala do eixo para os [slots] do dia com as [matches] posicionadas.
+  static ScheduleGridScale gridScale({
+    required List<DateTime> slots,
+    required DateTime gridStart,
+    required Iterable<TournamentMatch> matches,
+    required int defaultDurationMin,
+  }) {
+    return ScheduleGridScale.fromSpans(
+      [
+        for (final match in matches)
+          if (match.scheduleTime != null)
+            matchSpan(
+              match: match,
+              gridStart: gridStart,
+              defaultDurationMin: defaultDurationMin,
+            ),
+      ],
+      minuteCount: (slots.length * slotMinutes).toDouble(),
+    );
   }
 
   static ScheduleGridMatchPhase matchPhase(TournamentMatch match) {
@@ -240,6 +270,27 @@ abstract final class ScheduleGridLogic {
     return '$weekday, ${local.day} $month';
   }
 
+  /// Dia no formato do portal (`26/06`).
+  static String dayNumericLabel(String dayKey) {
+    final parts = dayKey.split('-');
+    if (parts.length != 3) return dayKey;
+    final month = int.tryParse(parts[1]);
+    final day = int.tryParse(parts[2]);
+    if (month == null || day == null) return dayKey;
+    final d = day.toString().padLeft(2, '0');
+    final m = month.toString().padLeft(2, '0');
+    return '$d/$m';
+  }
+
+  /// Placar do card (`21-15, 18-21`); vazio enquanto não há ponto marcado.
+  static String matchScoreLabel(TournamentMatch match) {
+    final sets = setsForMatch(match);
+    if (sets.isNotEmpty) {
+      return sets.map((s) => '${s.a}-${s.b}').join(', ');
+    }
+    return match.resultA.trim();
+  }
+
   /// Chip compacto (ex. `Sáb 26/06`).
   static String programDayChipLabel(String dayKey) {
     final parsed = _parseDayKey(dayKey);
@@ -259,15 +310,22 @@ abstract final class ScheduleGridLogic {
     return '$h:$m';
   }
 
+  /// Horário do card (`09:35–10:25`): início e fim reais, como no portal.
   static String matchTimeRange(
     TournamentMatch match, {
     required int defaultDurationMin,
   }) {
     final start = match.scheduleTime;
     if (start == null) return '';
-    final slotStart = _floorToSlot(start);
-    final slotEnd = slotStart.add(const Duration(minutes: slotMinutes));
-    return '${timeLabel(slotStart)}-${timeLabel(slotEnd)}';
+    final end = start.add(
+      Duration(
+        minutes: matchDurationMinutes(
+          match,
+          defaultDurationMin: defaultDurationMin,
+        ),
+      ),
+    );
+    return '${timeLabel(start)}–${timeLabel(end)}';
   }
 
   /// Meta do card (`CATEGORIA · fase`). Com [phaseLabel] usa a fase completa
@@ -278,8 +336,9 @@ abstract final class ScheduleGridLogic {
     String phaseLabel = '',
   }) {
     final category = categoryCompactLabel.trim();
-    final round =
-        phaseLabel.trim().isNotEmpty ? phaseLabel.trim() : roundShortLabel(match);
+    final round = phaseLabel.trim().isNotEmpty
+        ? phaseLabel.trim()
+        : roundShortLabel(match);
     if (category.isEmpty && round.isEmpty) return 'Partida';
     if (category.isEmpty) return round;
     if (round.isEmpty) return category;
@@ -404,6 +463,7 @@ abstract final class ScheduleGridLogic {
   static double? nowLineOffset({
     required DateTime gridStart,
     required DateTime gridEnd,
+    required ScheduleGridScale scale,
     DateTime? now,
   }) {
     final current = nexagoEventUtcInstant(now ?? nexagoEventNow());
@@ -412,8 +472,8 @@ abstract final class ScheduleGridLogic {
     if (current.isBefore(gridStartUtc) || !current.isBefore(gridEndUtc)) {
       return null;
     }
-    final minutes = current.difference(gridStartUtc).inMinutes;
-    return (minutes / slotMinutes) * slotHeight;
+    final minutes = current.difference(gridStartUtc).inSeconds / 60;
+    return scale.minuteToY(minutes);
   }
 
   static DateTime slotDateTime({

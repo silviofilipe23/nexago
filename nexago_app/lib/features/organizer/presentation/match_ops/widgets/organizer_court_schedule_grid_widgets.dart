@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:nexago_app/core/time/nexago_event_timezone.dart';
 import 'package:nexago_app/core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
@@ -9,10 +8,16 @@ import 'package:nexago_app/core/theme/app_typography.dart';
 
 import '../../../../tournaments/domain/tournament_match.dart';
 import '../../../../tournaments/domain/tournament_match_card_view_model.dart';
+import '../../../../tournaments/domain/tournament_match_display.dart';
 import '../../../domain/match_ops/match_ops_models.dart';
 import '../../../domain/match_ops/schedule_grid_logic.dart';
 import '../../../domain/match_ops/schedule_logic.dart';
+import 'organizer_court_schedule_grid_card.dart';
+import 'organizer_court_schedule_grid_chrome.dart';
 import 'organizer_schedule_pick_widgets.dart';
+
+export 'organizer_court_schedule_grid_card.dart';
+export 'organizer_court_schedule_grid_chrome.dart';
 
 String scheduleGridTeamLine({
   required TournamentMatch match,
@@ -25,108 +30,6 @@ String scheduleGridTeamLine({
     enriched: enriched,
   ).label;
   return ScheduleGridLogic.teamLine(description: label);
-}
-
-class ScheduleGridHeader extends StatelessWidget {
-  const ScheduleGridHeader({
-    super.key,
-    required this.programLabel,
-    required this.onBack,
-    this.onMore,
-    this.alertCount = 0,
-    this.dayPicker,
-  });
-
-  final String programLabel;
-  final VoidCallback onBack;
-  final VoidCallback? onMore;
-  final int alertCount;
-  final Widget? dayPicker;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _ScheduleGridIconButton(
-                icon: Icons.arrow_back_ios_new_rounded,
-                onPressed: onBack,
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      programLabel,
-                      style: AppTypography.mono(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.brand,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                    Text(
-                      'Grade de quadras',
-                      style: AppTypography.soraRegular(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: context.themeColors.onSurface,
-                        height: 1.15,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (alertCount > 0) ...[
-                Container(
-                  margin: const EdgeInsets.only(top: 4, right: 8),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.live.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: AppColors.live.withValues(alpha: 0.45),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 5,
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: context.themeColors.live,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        '$alertCount',
-                        style: AppTypography.mono(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: context.themeColors.live,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-          if (dayPicker != null) ...[const SizedBox(height: 10), dayPicker!],
-        ],
-      ),
-    );
-  }
 }
 
 class ScheduleGridDayPicker extends StatelessWidget {
@@ -236,7 +139,7 @@ class ScheduleGridDayPicker extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 4),
-        _ScheduleGridIconButton(
+        ScheduleGridRoundIconButton(
           icon: Icons.calendar_month_rounded,
           onPressed: () => _openCalendar(context),
         ),
@@ -245,6 +148,7 @@ class ScheduleGridDayPicker extends StatelessWidget {
   }
 }
 
+/// Nomes das quadras sobre as colunas (`og-agenda-col-label`).
 class ScheduleGridCourtHeaders extends StatelessWidget {
   const ScheduleGridCourtHeaders({
     super.key,
@@ -265,44 +169,25 @@ class ScheduleGridCourtHeaders extends StatelessWidget {
       controller: horizontalScrollController,
       scrollDirection: Axis.horizontal,
       physics: const NeverScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(left: 8, right: 8, bottom: 8),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           SizedBox(width: timeColumnWidth),
-          for (final court in courts) ...[
+          for (final court in courts)
             SizedBox(
               width: courtColumnWidth,
-              child: Column(
-                children: [
-                  Text(
-                    court.id,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: AppTypography.mono(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: context.themeColors.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    court.name,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.soraRegular(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w500,
-                      color: context.themeColors.onSurfaceMuted,
-                      height: 1.2,
-                    ),
-                  ),
-                ],
+              child: Text(
+                court.name.trim().isNotEmpty ? court.name : court.id,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: AppTypography.soraRegular(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: context.themeColors.onSurface,
+                ),
               ),
             ),
-          ],
         ],
       ),
     );
@@ -332,7 +217,13 @@ class ScheduleGridBody extends StatefulWidget {
   final List<DateTime> slots;
   final DateTime gridStart;
   final Map<String, List<TournamentMatch>> matchesByCourt;
+
+  /// Nome da categoria de cada partida. Vazio quando o torneio tem uma
+  /// categoria só — repetiria em todo card, e o portal também omite.
   final Map<String, String> categoryLabelsByMatchId;
+
+  /// Cor de identificação de cada categoria (ver
+  /// [ScheduleGridLogic.categoryTones]).
   final Map<String, Color> categoryAccentByCategoryId;
   final Map<String, List<TournamentMatch>> categoryMatchesByCategoryId;
   final Map<String, TournamentMatchCardViewModel> enrichedByMatchId;
@@ -343,8 +234,7 @@ class ScheduleGridBody extends StatefulWidget {
     TournamentMatch match,
     String courtId,
     DateTime slotStart,
-  )
-  onDropMatch;
+  ) onDropMatch;
   final ScrollController? horizontalScrollController;
 
   /// Largura de cada coluna de quadra (ver
@@ -367,6 +257,9 @@ class _ScheduleGridBodyState extends State<ScheduleGridBody> {
   static const _autoScrollEdgeSize = 88.0;
   static const _autoScrollMaxSpeed = 24.0;
 
+  /// Folga no topo para o rótulo da primeira hora, que sobe 6 px da linha.
+  static const _topInset = 8.0;
+
   @override
   void initState() {
     super.initState();
@@ -382,6 +275,19 @@ class _ScheduleGridBodyState extends State<ScheduleGridBody> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToInitial());
     }
   }
+
+  DateTime get _gridEnd => widget.slots.isNotEmpty
+      ? widget.slots.last.add(
+          const Duration(minutes: ScheduleGridLogic.slotMinutes),
+        )
+      : widget.gridStart;
+
+  ScheduleGridScale _scale() => ScheduleGridLogic.gridScale(
+        slots: widget.slots,
+        gridStart: widget.gridStart,
+        matches: [for (final list in widget.matchesByCourt.values) ...list],
+        defaultDurationMin: widget.defaultDurationMin,
+      );
 
   void _onDragStarted(TournamentMatch match) {
     setState(() => _draggingMatchId = match.id);
@@ -482,47 +388,34 @@ class _ScheduleGridBodyState extends State<ScheduleGridBody> {
       return;
     }
 
-    final gridEnd = widget.slots.isNotEmpty
-        ? widget.slots.last.add(
-            const Duration(minutes: ScheduleGridLogic.slotMinutes),
-          )
-        : widget.gridStart;
-
+    final scale = _scale();
     final todayKey = ScheduleLogic.dayKeyFromDate(nexagoEventNow());
     double targetOffset = 0;
 
     if (widget.selectedDayKey == todayKey) {
       final nowOffset = ScheduleGridLogic.nowLineOffset(
         gridStart: widget.gridStart,
-        gridEnd: gridEnd,
+        gridEnd: _gridEnd,
+        scale: scale,
       );
       if (nowOffset != null) {
-        targetOffset = (nowOffset - ScheduleGridLogic.slotHeight * 2).clamp(
-          0.0,
-          _verticalScrollController.position.maxScrollExtent,
-        );
+        targetOffset = nowOffset - ScheduleGridLogic.slotHeight * 2;
       }
     } else {
-      TournamentMatch? firstScheduled;
+      double? firstStart;
       for (final list in widget.matchesByCourt.values) {
         for (final match in list) {
-          final time = match.scheduleTime;
-          if (time == null) continue;
-          if (firstScheduled == null ||
-              time.isBefore(firstScheduled.scheduleTime!)) {
-            firstScheduled = match;
-          }
+          if (match.scheduleTime == null) continue;
+          final start = ScheduleGridLogic.matchStartMinute(
+            match: match,
+            gridStart: widget.gridStart,
+          );
+          if (firstStart == null || start < firstStart) firstStart = start;
         }
       }
-      if (firstScheduled?.scheduleTime != null) {
-        final top = ScheduleGridLogic.matchTopOffset(
-          match: firstScheduled!,
-          gridStart: widget.gridStart,
-        );
-        targetOffset = (top - ScheduleGridLogic.slotHeight).clamp(
-          0.0,
-          double.infinity,
-        );
+      if (firstStart != null) {
+        targetOffset =
+            scale.minuteToY(firstStart) - ScheduleGridLogic.slotHeight;
       }
     }
 
@@ -537,12 +430,16 @@ class _ScheduleGridBodyState extends State<ScheduleGridBody> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.themeColors;
     final slots = widget.slots;
-    final gridStart = widget.gridStart;
-    final gridHeight = ScheduleGridLogic.gridTotalHeight(slots);
-    final gridEnd = slots.isNotEmpty
-        ? slots.last.add(const Duration(minutes: ScheduleGridLogic.slotMinutes))
-        : gridStart;
+    final scale = _scale();
+    const gutter = ScheduleGridLogic.timeColumnWidth;
+    final columnWidth = widget.courtColumnWidth;
+    final slotYs = [
+      for (var i = 0; i <= slots.length; i++)
+        scale.minuteToY((i * ScheduleGridLogic.slotMinutes).toDouble()),
+    ];
+    final gridHeight = scale.totalHeight;
     final showNowLine =
         widget.selectedDayKey == ScheduleLogic.dayKeyFromDate(nexagoEventNow());
 
@@ -552,51 +449,74 @@ class _ScheduleGridBodyState extends State<ScheduleGridBody> {
         SingleChildScrollView(
           key: _viewportKey,
           controller: _verticalScrollController,
-          padding: const EdgeInsets.only(
-            bottom: 16 + kScheduleGridFloatingActionClearance,
-          ),
+          padding: const EdgeInsets.only(top: _topInset, bottom: 16),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             controller: widget.horizontalScrollController,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
             child: SizedBox(
-              height: gridHeight,
+              width: gutter + columnWidth * widget.courts.length,
+              height: gridHeight + 10,
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _ScheduleGridTimeColumn(slots: slots),
-                      for (final court in widget.courts)
-                        _ScheduleGridCourtColumn(
-                          width: widget.courtColumnWidth,
-                          court: court,
-                          slots: slots,
-                          gridStart: gridStart,
-                          matches: widget.matchesByCourt[court.id] ?? const [],
-                          categoryLabelsByMatchId:
-                              widget.categoryLabelsByMatchId,
-                          categoryAccentByCategoryId:
-                              widget.categoryAccentByCategoryId,
-                          categoryMatchesByCategoryId:
-                              widget.categoryMatchesByCategoryId,
-                          enrichedByMatchId: widget.enrichedByMatchId,
-                          defaultDurationMin: widget.defaultDurationMin,
-                          draggingMatchId: _draggingMatchId,
-                          savingMatchId: _savingMatchId,
-                          onMatchTap: widget.onMatchTap,
-                          onDropMatch: _handleDropMatch,
-                          onDragStarted: _onDragStarted,
-                          onDragUpdate: _onDragUpdate,
-                          onDragEnded: _onDragEnded,
-                        ),
-                    ],
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: _ScheduleGridLinesPainter(
+                        slotYs: slotYs.sublist(0, slots.length),
+                        hourMarks: [
+                          for (final slot in slots)
+                            toNexagoEventLocal(slot).minute == 0,
+                        ],
+                        gutter: gutter,
+                        columnWidth: columnWidth,
+                        columnCount: widget.courts.length,
+                        gridHeight: gridHeight,
+                        lineColor: colors.onSurface.withValues(alpha: 0.08),
+                      ),
+                    ),
                   ),
+                  for (var i = 0; i < slots.length; i++)
+                    Positioned(
+                      top: slotYs[i] - 6,
+                      left: 0,
+                      width: 42,
+                      child: _ScheduleGridHourLabel(slot: slots[i]),
+                    ),
+                  for (var c = 0; c < widget.courts.length; c++)
+                    Positioned(
+                      left: gutter + columnWidth * c,
+                      top: 0,
+                      width: columnWidth,
+                      height: gridHeight,
+                      child: _ScheduleGridCourtColumn(
+                        court: widget.courts[c],
+                        slots: slots,
+                        slotYs: slotYs,
+                        scale: scale,
+                        gridStart: widget.gridStart,
+                        matches: widget.matchesByCourt[widget.courts[c].id] ??
+                            const [],
+                        categoryNamesByMatchId: widget.categoryLabelsByMatchId,
+                        categoryTones: widget.categoryAccentByCategoryId,
+                        categoryMatchesByCategoryId:
+                            widget.categoryMatchesByCategoryId,
+                        enrichedByMatchId: widget.enrichedByMatchId,
+                        defaultDurationMin: widget.defaultDurationMin,
+                        columnWidth: columnWidth,
+                        draggingMatchId: _draggingMatchId,
+                        savingMatchId: _savingMatchId,
+                        onMatchTap: widget.onMatchTap,
+                        onDropMatch: _handleDropMatch,
+                        onDragStarted: _onDragStarted,
+                        onDragUpdate: _onDragUpdate,
+                        onDragEnded: _onDragEnded,
+                      ),
+                    ),
                   if (showNowLine)
                     _ScheduleGridNowLineOverlay(
-                      gridStart: gridStart,
-                      gridEnd: gridEnd,
+                      gridStart: widget.gridStart,
+                      gridEnd: _gridEnd,
+                      scale: scale,
                     ),
                 ],
               ),
@@ -609,7 +529,7 @@ class _ScheduleGridBodyState extends State<ScheduleGridBody> {
               color: Colors.black.withValues(alpha: 0.06),
               child: Center(
                 child: Material(
-                  color: context.themeColors.surfaceCard,
+                  color: colors.surfaceCard,
                   elevation: 2,
                   borderRadius: BorderRadius.circular(12),
                   child: Padding(
@@ -625,7 +545,7 @@ class _ScheduleGridBodyState extends State<ScheduleGridBody> {
                           height: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: AppColors.brand,
+                            color: colors.brand,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -634,7 +554,7 @@ class _ScheduleGridBodyState extends State<ScheduleGridBody> {
                           style: AppTypography.soraRegular(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
-                            color: context.themeColors.onSurface,
+                            color: colors.onSurface,
                           ),
                         ),
                       ],
@@ -649,15 +569,96 @@ class _ScheduleGridBodyState extends State<ScheduleGridBody> {
   }
 }
 
+/// Hora cheia em destaque; meia hora menor e mais apagada, como no portal.
+class _ScheduleGridHourLabel extends StatelessWidget {
+  const _ScheduleGridHourLabel({required this.slot});
+
+  final DateTime slot;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    final fullHour = toNexagoEventLocal(slot).minute == 0;
+    return Text(
+      ScheduleGridLogic.timeLabel(slot),
+      textAlign: TextAlign.right,
+      style: AppTypography.mono(
+        fontSize: fullHour ? 10.5 : 9.5,
+        fontWeight: fullHour ? FontWeight.w600 : FontWeight.w500,
+        color: colors.onSurfaceMuted.withValues(alpha: fullHour ? 1 : 0.8),
+        height: 1.15,
+      ),
+    );
+  }
+}
+
+/// Linhas da grade: hora cheia contínua, meia hora pontilhada, e a borda
+/// esquerda de cada coluna de quadra.
+class _ScheduleGridLinesPainter extends CustomPainter {
+  const _ScheduleGridLinesPainter({
+    required this.slotYs,
+    required this.hourMarks,
+    required this.gutter,
+    required this.columnWidth,
+    required this.columnCount,
+    required this.gridHeight,
+    required this.lineColor,
+  });
+
+  final List<double> slotYs;
+  final List<bool> hourMarks;
+  final double gutter;
+  final double columnWidth;
+  final int columnCount;
+  final double gridHeight;
+  final Color lineColor;
+
+  static const double _dot = 1;
+  static const double _dotGap = 2;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = lineColor
+      ..strokeWidth = 1;
+    final right = gutter + columnWidth * columnCount;
+    for (var i = 0; i < slotYs.length; i++) {
+      final y = slotYs[i] + 0.5;
+      if (hourMarks[i]) {
+        canvas.drawLine(Offset(gutter, y), Offset(right, y), paint);
+        continue;
+      }
+      for (var x = gutter; x < right; x += _dot + _dotGap) {
+        canvas.drawLine(Offset(x, y), Offset(x + _dot, y), paint);
+      }
+    }
+    for (var c = 0; c < columnCount; c++) {
+      final x = gutter + columnWidth * c + 0.5;
+      canvas.drawLine(Offset(x, 0), Offset(x, gridHeight), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ScheduleGridLinesPainter oldDelegate) =>
+      oldDelegate.slotYs != slotYs ||
+      oldDelegate.gutter != gutter ||
+      oldDelegate.columnWidth != columnWidth ||
+      oldDelegate.columnCount != columnCount ||
+      oldDelegate.gridHeight != gridHeight ||
+      oldDelegate.lineColor != lineColor;
+}
+
 /// Atualiza só a linha “agora” — evita rebuild da grade inteira a cada 30s.
 class _ScheduleGridNowLineOverlay extends StatefulWidget {
   const _ScheduleGridNowLineOverlay({
     required this.gridStart,
     required this.gridEnd,
+    required this.scale,
   });
 
   final DateTime gridStart;
   final DateTime gridEnd;
+  final ScheduleGridScale scale;
 
   @override
   State<_ScheduleGridNowLineOverlay> createState() =>
@@ -687,174 +688,48 @@ class _ScheduleGridNowLineOverlayState
     final nowOffset = ScheduleGridLogic.nowLineOffset(
       gridStart: widget.gridStart,
       gridEnd: widget.gridEnd,
+      scale: widget.scale,
     );
     if (nowOffset == null) return const SizedBox.shrink();
     return Positioned(
-      top: nowOffset,
+      top: nowOffset - ScheduleGridNowLine.height / 2,
       left: 0,
       right: 0,
-      child: ScheduleGridNowLine(
-        timeLabel: ScheduleGridLogic.timeLabel(nexagoEventNow()),
-      ),
+      height: ScheduleGridNowLine.height,
+      child: const IgnorePointer(child: ScheduleGridNowLine()),
     );
   }
 }
 
+/// Hora atual (`og-agenda-now`): "agora" na calha das horas e uma linha
+/// vermelha de 1,5 px por cima das quadras.
 class ScheduleGridNowLine extends StatelessWidget {
-  const ScheduleGridNowLine({super.key, required this.timeLabel});
+  const ScheduleGridNowLine({super.key});
 
-  final String timeLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Text(
-          timeLabel,
-          style: AppTypography.mono(
-            fontSize: 10,
-            fontWeight: FontWeight.w800,
-            color: context.themeColors.live,
-          ),
-        ),
-        Expanded(
-          child: Container(
-            height: 2,
-            margin: const EdgeInsets.symmetric(horizontal: 6),
-            color: context.themeColors.live,
-          ),
-        ),
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(
-            color: context.themeColors.live,
-            shape: BoxShape.circle,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Espaço extra no fim da grade para os botões flutuantes.
-const kScheduleGridFloatingActionClearance = 88.0;
-
-class ScheduleGridActionBar extends StatelessWidget {
-  const ScheduleGridActionBar({
-    super.key,
-    required this.onAuto,
-    required this.onSchedule,
-    this.scheduleEnabled = true,
-  });
-
-  final VoidCallback onAuto;
-  final VoidCallback onSchedule;
-  final bool scheduleEnabled;
+  static const double height = 16;
 
   @override
   Widget build(BuildContext context) {
-    final shadow = AppColors.black.withValues(alpha: 0.14);
-    return NexaContentWidth(
-      child: SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-        child: Row(
-          children: [
-            Material(
-              elevation: 8,
-              shadowColor: shadow,
-              color: context.themeColors.surfaceCard,
-              borderRadius: BorderRadius.circular(14),
-              clipBehavior: Clip.antiAlias,
-              child: OutlinedButton.icon(
-                onPressed: scheduleEnabled ? onAuto : null,
-                icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
-                label: const Text('Auto'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: context.themeColors.onSurface,
-                  backgroundColor: context.themeColors.surfaceCard,
-                  side: BorderSide.none,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Material(
-                elevation: 8,
-                shadowColor: shadow,
-                borderRadius: BorderRadius.circular(14),
-                clipBehavior: Clip.antiAlias,
-                child: FilledButton.icon(
-                  onPressed: scheduleEnabled ? onSchedule : null,
-                  icon: const Icon(Icons.add_rounded, size: 20),
-                  label: const Text('Agendar partida'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.brand,
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: AppColors.brand.withValues(
-                      alpha: 0.45,
-                    ),
-                    disabledForegroundColor: Colors.white.withValues(
-                      alpha: 0.8,
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    textStyle: AppTypography.soraRegular(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-      ),
-    );
-  }
-}
-
-class _ScheduleGridTimeColumn extends StatelessWidget {
-  const _ScheduleGridTimeColumn({required this.slots});
-
-  final List<DateTime> slots;
-
-  @override
-  Widget build(BuildContext context) {
+    final colors = context.themeColors;
     return SizedBox(
-      width: ScheduleGridLogic.timeColumnWidth,
-      child: Column(
+      height: height,
+      child: Row(
         children: [
-          for (final slot in slots)
-            SizedBox(
-              height: ScheduleGridLogic.slotHeight,
-              child: Align(
-                alignment: Alignment.topRight,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 2, right: 6),
-                  child: Text(
-                    ScheduleGridLogic.timeLabel(slot),
-                    style: AppTypography.mono(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      color: context.themeColors.onSurfaceMuted,
-                    ),
-                  ),
-                ),
+          SizedBox(
+            width: 46,
+            child: Text(
+              'agora',
+              textAlign: TextAlign.right,
+              style: AppTypography.mono(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w700,
+                color: colors.live,
+                height: 1.1,
               ),
             ),
+          ),
+          const SizedBox(width: ScheduleGridLogic.timeColumnWidth - 46),
+          Expanded(child: Container(height: 1.5, color: colors.live)),
         ],
       ),
     );
@@ -863,16 +738,18 @@ class _ScheduleGridTimeColumn extends StatelessWidget {
 
 class _ScheduleGridCourtColumn extends StatelessWidget {
   const _ScheduleGridCourtColumn({
-    required this.width,
     required this.court,
     required this.slots,
+    required this.slotYs,
+    required this.scale,
     required this.gridStart,
     required this.matches,
-    required this.categoryLabelsByMatchId,
-    required this.categoryAccentByCategoryId,
+    required this.categoryNamesByMatchId,
+    required this.categoryTones,
     required this.categoryMatchesByCategoryId,
     required this.enrichedByMatchId,
     required this.defaultDurationMin,
+    required this.columnWidth,
     required this.draggingMatchId,
     required this.savingMatchId,
     required this.onMatchTap,
@@ -882,16 +759,18 @@ class _ScheduleGridCourtColumn extends StatelessWidget {
     required this.onDragEnded,
   });
 
-  final double width;
   final TournamentCourt court;
   final List<DateTime> slots;
+  final List<double> slotYs;
+  final ScheduleGridScale scale;
   final DateTime gridStart;
   final List<TournamentMatch> matches;
-  final Map<String, String> categoryLabelsByMatchId;
-  final Map<String, Color> categoryAccentByCategoryId;
+  final Map<String, String> categoryNamesByMatchId;
+  final Map<String, Color> categoryTones;
   final Map<String, List<TournamentMatch>> categoryMatchesByCategoryId;
   final Map<String, TournamentMatchCardViewModel> enrichedByMatchId;
   final int defaultDurationMin;
+  final double columnWidth;
   final String? draggingMatchId;
   final String? savingMatchId;
   final ValueChanged<TournamentMatch> onMatchTap;
@@ -899,101 +778,119 @@ class _ScheduleGridCourtColumn extends StatelessWidget {
     TournamentMatch match,
     String courtId,
     DateTime slotStart,
-  )
-  onDropMatch;
+  ) onDropMatch;
   final ValueChanged<TournamentMatch> onDragStarted;
   final ValueChanged<DragUpdateDetails> onDragUpdate;
   final VoidCallback onDragEnded;
 
+  /// Recuo do card dentro da coluna (`left/right: 3px` no portal).
+  static const double _inset = 3;
+
+  ScheduleGridMatchCard _card(TournamentMatch match, {bool saving = false}) {
+    final enriched = enrichedByMatchId[match.id];
+    final phase = ScheduleGridLogic.matchPhase(match);
+    final score = phase == ScheduleGridMatchPhase.upcoming
+        ? ''
+        : ScheduleGridLogic.matchScoreLabel(match);
+    return ScheduleGridMatchCard(
+      match: match,
+      phase: phase,
+      timeRange: ScheduleGridLogic.matchTimeRange(
+        match,
+        defaultDurationMin: defaultDurationMin,
+      ),
+      sideA: ScheduleGridCardSide.fromTeam(
+        schedulePickTeamData(match: match, sideA: true, enriched: enriched),
+        match.teamAId,
+      ),
+      sideB: ScheduleGridCardSide.fromTeam(
+        schedulePickTeamData(match: match, sideA: false, enriched: enriched),
+        match.teamBId,
+      ),
+      metaParts: [
+        matchNumberLabelForCard(match),
+        matchPhaseDisplayLabel(
+          match,
+          categoryMatches:
+              categoryMatchesByCategoryId[match.categoryId] ?? const [],
+        ),
+        score,
+      ],
+      categoryName: categoryNamesByMatchId[match.id] ?? '',
+      categoryTone: categoryTones[match.categoryId.trim()],
+      isSaving: saving,
+      onTap: () => onMatchTap(match),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final gridHeight = ScheduleGridLogic.gridTotalHeight(slots);
-
-    return SizedBox(
-      width: width,
-      height: gridHeight,
-      child: Stack(
-        children: [
-          Column(
-            children: [
-              for (final slot in slots)
-                _ScheduleGridDropSlot(
-                  courtId: court.id,
-                  slot: slot,
-                  gridStart: gridStart,
-                  showDropHint: draggingMatchId != null,
-                  onDropMatch: onDropMatch,
-                ),
-            ],
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        for (var i = 0; i < slots.length; i++)
+          Positioned(
+            top: slotYs[i],
+            left: 0,
+            right: 0,
+            height: slotYs[i + 1] - slotYs[i],
+            child: _ScheduleGridDropSlot(
+              courtId: court.id,
+              slot: slots[i],
+              gridStart: gridStart,
+              showDropHint: draggingMatchId != null,
+              onDropMatch: onDropMatch,
+            ),
           ),
-          for (final match in matches)
-            Positioned(
-              top: ScheduleGridLogic.matchTopOffset(
-                match: match,
-                gridStart: gridStart,
-              ),
-              left: 4,
-              right: 4,
-              height: ScheduleGridLogic.matchBlockHeight(
-                match: match,
-                defaultDurationMin: defaultDurationMin,
-              ),
-              child: IgnorePointer(
-                ignoring: draggingMatchId != null || savingMatchId != null,
-                child: Builder(
-                  builder: (context) {
-                    final categoryLabel =
-                        categoryLabelsByMatchId[match.id] ?? match.categoryId;
-                    final header = ScheduleGridLogic.matchCardHeader(
-                      match: match,
-                      categoryCompactLabel: categoryLabel,
-                      categoryMatches:
-                          categoryMatchesByCategoryId[match.categoryId] ??
-                          const [],
-                    );
-                    final matchPhase = ScheduleGridLogic.matchPhase(match);
-                    return _ScheduleGridMatchCard(
-                      columnWidth: width,
-                      match: match,
-                      eyebrowLabel: header.eyebrow,
-                      phaseLabel: header.phaseLabel,
-                      accentColor: ScheduleGridLogic.matchCardAccentColor(
-                        categoryId: match.categoryId,
-                        categoryColors: categoryAccentByCategoryId,
-                        phase: matchPhase,
-                      ),
-                      teamALine: scheduleGridTeamLine(
-                        match: match,
-                        sideA: true,
-                        enriched: enrichedByMatchId[match.id],
-                      ),
-                      teamBLine: scheduleGridTeamLine(
-                        match: match,
-                        sideA: false,
-                        enriched: enrichedByMatchId[match.id],
-                      ),
-                      timeRange: ScheduleGridLogic.matchTimeRange(
-                        match,
-                        defaultDurationMin: defaultDurationMin,
-                      ),
-                      phase: matchPhase,
-                      showAlert: ScheduleGridLogic.showAlertIcon(match),
-                      isSaving: savingMatchId == match.id,
-                      onTap: () => onMatchTap(match),
-                      onDragStarted: () => onDragStarted(match),
-                      onDragUpdate: onDragUpdate,
-                      onDragEnded: onDragEnded,
-                    );
-                  },
-                ),
+        for (final match in matches) _positionedCard(match),
+      ],
+    );
+  }
+
+  Widget _positionedCard(TournamentMatch match) {
+    final span = ScheduleGridLogic.matchSpan(
+      match: match,
+      gridStart: gridStart,
+      defaultDurationMin: defaultDurationMin,
+    );
+    final height = scale.blockHeight(span);
+    final saving = savingMatchId == match.id;
+    final card = _card(match, saving: saving);
+    return Positioned(
+      top: scale.minuteToY(span.startMin) + 1,
+      left: _inset,
+      right: _inset,
+      height: height,
+      child: IgnorePointer(
+        ignoring: draggingMatchId != null || savingMatchId != null,
+        child: LongPressDraggable<TournamentMatch>(
+          data: match,
+          maxSimultaneousDrags: saving ? 0 : 1,
+          feedback: Material(
+            color: Colors.transparent,
+            child: Opacity(
+              opacity: 0.92,
+              child: SizedBox(
+                width: columnWidth - _inset * 2,
+                height: height,
+                child: _card(match),
               ),
             ),
-        ],
+          ),
+          childWhenDragging: const SizedBox.shrink(),
+          onDragStarted: () => onDragStarted(match),
+          onDragUpdate: onDragUpdate,
+          onDragEnd: (_) => onDragEnded(),
+          onDraggableCanceled: (_, __) => onDragEnded(),
+          child: card,
+        ),
       ),
     );
   }
 }
 
+/// Slot de 30 min que recebe a partida arrastada. Com o arrasto sobre ele,
+/// fica laranja com contorno, como o slot clicável do portal no hover.
 class _ScheduleGridDropSlot extends StatelessWidget {
   const _ScheduleGridDropSlot({
     required this.courtId,
@@ -1011,8 +908,7 @@ class _ScheduleGridDropSlot extends StatelessWidget {
     TournamentMatch match,
     String courtId,
     DateTime slotStart,
-  )
-  onDropMatch;
+  ) onDropMatch;
 
   @override
   Widget build(BuildContext context) {
@@ -1027,324 +923,16 @@ class _ScheduleGridDropSlot extends StatelessWidget {
       },
       builder: (context, candidate, rejected) {
         final active = showDropHint && candidate.isNotEmpty;
-        return Container(
-          height: ScheduleGridLogic.slotHeight,
+        if (!active) return const SizedBox.expand();
+        final brand = context.themeColors.brand;
+        return DecoratedBox(
           decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: context.themeColors.onSurfaceMuted.withValues(
-                  alpha: 0.08,
-                ),
-              ),
-              right: BorderSide(
-                color: context.themeColors.onSurfaceMuted.withValues(
-                  alpha: 0.08,
-                ),
-              ),
-            ),
+            color: brand.withValues(alpha: 0.12),
+            border: Border.all(color: brand),
           ),
-          child: active
-              ? Center(
-                  child: Container(
-                    margin: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: AppColors.brand,
-                        width: 1.5,
-                        strokeAlign: BorderSide.strokeAlignInside,
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          'SOLTAR',
-                          style: AppTypography.mono(
-                            fontSize: 9,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.brand,
-                            letterSpacing: 0.6,
-                          ),
-                        ),
-                        Text(
-                          ScheduleGridLogic.timeLabel(slot),
-                          style: AppTypography.mono(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.brand,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              : null,
+          child: const SizedBox.expand(),
         );
       },
-    );
-  }
-}
-
-class _ScheduleGridMatchCard extends StatelessWidget {
-  const _ScheduleGridMatchCard({
-    this.columnWidth = ScheduleGridLogic.courtColumnWidth,
-    required this.match,
-    required this.eyebrowLabel,
-    required this.phaseLabel,
-    required this.accentColor,
-    required this.teamALine,
-    required this.teamBLine,
-    required this.timeRange,
-    required this.phase,
-    required this.showAlert,
-    required this.isSaving,
-    required this.onTap,
-    required this.onDragStarted,
-    required this.onDragUpdate,
-    required this.onDragEnded,
-  });
-
-  final double columnWidth;
-  final TournamentMatch match;
-  final String eyebrowLabel;
-  final String phaseLabel;
-  final Color accentColor;
-  final String teamALine;
-  final String teamBLine;
-  final String timeRange;
-  final ScheduleGridMatchPhase phase;
-  final bool showAlert;
-  final bool isSaving;
-  final VoidCallback onTap;
-  final VoidCallback onDragStarted;
-  final ValueChanged<DragUpdateDetails> onDragUpdate;
-  final VoidCallback onDragEnded;
-
-  @override
-  Widget build(BuildContext context) {
-    final card = Material(
-      color: context.themeColors.surfaceRaised,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: context.themeColors.onSurfaceMuted.withValues(alpha: 0.1),
-            ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 4,
-                decoration: BoxDecoration(
-                  color: accentColor,
-                  borderRadius: const BorderRadius.horizontal(
-                    left: Radius.circular(10),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(5, 4, 5, 4),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              eyebrowLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.mono(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
-                                color: context.themeColors.onSurfaceMuted,
-                                letterSpacing: 0.2,
-                                height: 1.1,
-                              ),
-                            ),
-                          ),
-                          if (timeRange.isNotEmpty) ...[
-                            const SizedBox(width: 4),
-                            Text(
-                              timeRange,
-                              style: AppTypography.mono(
-                                fontSize: 8,
-                                fontWeight: FontWeight.w600,
-                                color: context.themeColors.onSurfaceMuted,
-                                height: 1.1,
-                              ),
-                            ),
-                          ],
-                          if (phase == ScheduleGridMatchPhase.live) ...[
-                            const SizedBox(width: 4),
-                            Container(
-                              width: 5,
-                              height: 5,
-                              decoration: BoxDecoration(
-                                color: context.themeColors.live,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          ],
-                          if (showAlert) ...[
-                            const SizedBox(width: 2),
-                            Icon(
-                              Icons.notifications_none_rounded,
-                              size: 11,
-                              color: context.themeColors.onSurfaceMuted,
-                            ),
-                          ],
-                        ],
-                      ),
-                      if (phaseLabel.trim().isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text(
-                            phaseLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.mono(
-                              fontSize: 8,
-                              fontWeight: FontWeight.w700,
-                              color: context.themeColors.onSurface,
-                              height: 1.1,
-                            ),
-                          ),
-                        ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              teamALine,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.soraRegular(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                color: context.themeColors.onSurface,
-                                height: 1.1,
-                              ),
-                            ),
-                            Text(
-                              teamBLine,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.soraRegular(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                color: context.themeColors.onSurface,
-                                height: 1.1,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    final cardWithSaving = Stack(
-      fit: StackFit.expand,
-      children: [
-        card,
-        if (isSaving)
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: context.themeColors.surfaceRaised.withValues(
-                  alpha: 0.72,
-                ),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Center(
-                child: SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-
-    return LongPressDraggable<TournamentMatch>(
-      data: match,
-      maxSimultaneousDrags: isSaving ? 0 : 1,
-      feedback: Material(
-        color: Colors.transparent,
-        child: Opacity(
-          opacity: 0.92,
-          child: SizedBox(
-            width: columnWidth - 8,
-            height: ScheduleGridLogic.matchBlockHeight(
-              match: match,
-              defaultDurationMin: 30,
-            ),
-            child: _ScheduleGridMatchCard(
-              columnWidth: columnWidth,
-              match: match,
-              eyebrowLabel: eyebrowLabel,
-              phaseLabel: phaseLabel,
-              accentColor: accentColor,
-              teamALine: teamALine,
-              teamBLine: teamBLine,
-              timeRange: timeRange,
-              phase: phase,
-              showAlert: showAlert,
-              isSaving: false,
-              onTap: () {},
-              onDragStarted: () {},
-              onDragUpdate: (_) {},
-              onDragEnded: () {},
-            ),
-          ),
-        ),
-      ),
-      childWhenDragging: const SizedBox.shrink(),
-      onDragStarted: onDragStarted,
-      onDragUpdate: onDragUpdate,
-      onDragEnd: (_) => onDragEnded(),
-      onDraggableCanceled: (_, __) => onDragEnded(),
-      child: cardWithSaving,
-    );
-  }
-}
-
-class _ScheduleGridIconButton extends StatelessWidget {
-  const _ScheduleGridIconButton({required this.icon, required this.onPressed});
-
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: context.themeColors.surfaceRaised,
-      shape: const CircleBorder(),
-      child: InkWell(
-        onTap: onPressed,
-        customBorder: const CircleBorder(),
-        child: SizedBox(
-          width: 40,
-          height: 40,
-          child: Icon(icon, size: 20, color: context.themeColors.onSurface),
-        ),
-      ),
     );
   }
 }

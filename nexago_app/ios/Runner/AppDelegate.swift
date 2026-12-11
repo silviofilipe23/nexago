@@ -13,14 +13,16 @@ import WidgetKit
   private var launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   /// Plugins já registrados: daqui em diante o toque segue o caminho normal.
   private var isEngineReady = false
-  /// Toque no push FCM que abriu o app, entregue antes do engine existir.
-  private var pendingLaunchPushUserInfo: [AnyHashable: Any]?
+  /// Toque no push FCM que abriu o app, entregue antes do engine existir: a
+  /// resposta do iOS e o retorno dela, para repassar o toque inteiro ao plugin.
+  private var pendingLaunchPushTap: PendingNotificationTap?
 
   // App fechado: o iOS entrega o toque logo após o launch, antes de o engine
   // implícito registrar os plugins — o repasse do FlutterAppDelegate não acha
   // ninguém e o destino se perdia. Com UIScene o push também não vem nas
-  // `launchOptions`. Guarda o toque e entrega ao firebase_messaging como
-  // notificação inicial (o Dart lê em `getInitialMessage`).
+  // `launchOptions`. Guarda o toque e, com o engine pronto, entrega ao
+  // firebase_messaging como notificação inicial E repassa o toque (ver
+  // `replayMissedMessagingLaunchSetup`); o Dart lê em `getInitialMessage`.
   override func userNotificationCenter(
     _ center: UNUserNotificationCenter,
     didReceive response: UNNotificationResponse,
@@ -28,8 +30,8 @@ import WidgetKit
   ) {
     let userInfo = response.notification.request.content.userInfo
     if !isEngineReady && userInfo["gcm.message_id"] != nil {
-      pendingLaunchPushUserInfo = userInfo
-      completionHandler()
+      pendingLaunchPushTap = PendingNotificationTap(
+        center: center, response: response, completionHandler: completionHandler)
       return
     }
     super.userNotificationCenter(
@@ -117,10 +119,21 @@ import WidgetKit
   /// desse aviso, e o observer nunca rodava: o toque em qualquer push com o app
   /// em segundo plano ou fechado não navegava. Repete o aviso só para o plugin,
   /// e só se ele de fato o perdeu.
+  ///
+  /// O toque guardado é repassado DEPOIS do aviso: o plugin só devolve a
+  /// notificação inicial em `getInitialMessage` se também viu o toque nela
+  /// (compara o id da inicial com o da aberta). Encerrar o toque aqui sem
+  /// repassar deixava o `getInitialMessage` vazio e o app abria na home.
   private func replayMissedMessagingLaunchSetup(_ registry: FlutterPluginRegistry) {
+    let pendingTap = pendingLaunchPushTap
+    pendingLaunchPushTap = nil
     defer {
       isEngineReady = true
-      pendingLaunchPushUserInfo = nil
+      if let tap = pendingTap {
+        super.userNotificationCenter(
+          tap.center, didReceive: tap.response,
+          withCompletionHandler: tap.completionHandler)
+      }
     }
     guard didPostFinishLaunching,
       let plugin = registry.valuePublished(byPlugin: "FLTFirebaseMessagingPlugin") as? NSObject
@@ -131,8 +144,9 @@ import WidgetKit
     for (key, value) in launchOptions ?? [:] {
       userInfo[key.rawValue] = value
     }
-    if let push = pendingLaunchPushUserInfo {
-      userInfo[UIApplication.LaunchOptionsKey.remoteNotification.rawValue] = push
+    if let tap = pendingTap {
+      userInfo[UIApplication.LaunchOptionsKey.remoteNotification.rawValue] =
+        tap.response.notification.request.content.userInfo
     }
     let note = Notification(
       name: UIApplication.didFinishLaunchingNotification,
@@ -141,6 +155,13 @@ import WidgetKit
     )
     plugin.perform(selector, with: note)
   }
+}
+
+/// Toque em notificação guardado até o engine implícito registrar os plugins.
+private struct PendingNotificationTap {
+  let center: UNUserNotificationCenter
+  let response: UNNotificationResponse
+  let completionHandler: () -> Void
 }
 
 /// Aplica o tema do app (claro/escuro/sistema) às janelas do iOS.

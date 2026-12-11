@@ -66,6 +66,8 @@ export interface ClubParticipant {
   status: ClubParticipantStatus;
   /** 'onsite' = paga na arena (sem cobrança online); ausente em docs antigos = 'pix'. */
   paymentMethod: 'pix' | 'onsite';
+  /** Vaga onsite cujo pagamento a equipe já confirmou no balcão. */
+  onsitePaid: boolean;
   amountReais: number;
   refundStatus: 'none' | 'done' | 'failed';
   joinedAt: Date | null;
@@ -144,10 +146,17 @@ export function clubParticipantFromDoc(doc: QueryDocumentSnapshot): ClubParticip
       typeof d['athletePhotoUrl'] === 'string' && d['athletePhotoUrl'] ? d['athletePhotoUrl'] : null,
     status: (str(d['status']) as ClubParticipantStatus) || 'pending_payment',
     paymentMethod: d['paymentMethod'] === 'onsite' ? 'onsite' : 'pix',
+    onsitePaid: d['onsitePaid'] === true,
     amountReais: num(d['amountReais']),
     refundStatus: (str(d['refundStatus'], 'none') as 'none' | 'done' | 'failed') || 'none',
     joinedAt: toDate(d['joinedAt']),
   };
+}
+
+/** Pode ter o pagamento confirmado na arena: vaga onsite ainda não paga ou PIX pendente. */
+export function canConfirmOnsitePayment(p: ClubParticipant): boolean {
+  if (p.status === 'pending_payment') return true;
+  return p.status === 'confirmed' && p.paymentMethod === 'onsite' && !p.onsitePaid;
 }
 
 export function spotsLeft(session: ArenaClubSession): number {

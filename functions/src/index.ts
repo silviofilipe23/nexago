@@ -189,6 +189,7 @@ export {
   updateArenaClubSessionCapacity,
   reopenArenaClubSession,
 } from "./arena-club-session-admin";
+export {confirmArenaClubParticipantPayment} from "./arena-club-onsite-payment";
 export {materializeArenaClubSessions} from "./arena-club-materializer";
 export {
   joinArenaClubSession,

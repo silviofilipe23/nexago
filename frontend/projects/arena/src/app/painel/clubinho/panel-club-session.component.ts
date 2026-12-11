@@ -14,6 +14,7 @@ import { PillComponent, type PillTone } from '../ui/pill.component';
 import {
   PARTICIPANT_STATUS_LABEL,
   SESSION_STATUS_LABEL,
+  canConfirmOnsitePayment,
   formatFullDate,
   formatReais,
   spotsLeft,
@@ -23,6 +24,7 @@ import {
 } from './club.model';
 import { ClubSessionBannerComponent } from './club-session-banner.component';
 import { ClubSessionCapacityModalComponent } from './club-session-capacity-modal.component';
+import { ClubPaymentConfirmModalComponent } from './club-payment-confirm-modal.component';
 import {
   addClubParticipant,
   cancelClubSession,
@@ -56,6 +58,7 @@ const PARTICIPANT_TONE: Record<ClubParticipantStatus, PillTone> = {
     IconComponent,
     ClubSessionCapacityModalComponent,
     ClubSessionBannerComponent,
+    ClubPaymentConfirmModalComponent,
   ],
   template: `
     <ar-panel-shell>
@@ -103,8 +106,11 @@ const PARTICIPANT_TONE: Record<ClubParticipantStatus, PillTone> = {
             <ar-panel-card pad="sm" class="summary-card">
               <div class="summary-label tone-orange">Recebido online</div>
               <div class="summary-value small">{{ confirmedRevenue() }}</div>
-              @if (onsiteCount() > 0) {
-                <div class="summary-note">+ {{ onsiteCount() }} paga(m) na arena</div>
+              @if (onsitePaidCount() > 0) {
+                <div class="summary-note">+ {{ onsitePaidRevenue() }} na arena ({{ onsitePaidCount() }})</div>
+              }
+              @if (onsiteDueCount() > 0) {
+                <div class="summary-note">{{ onsiteDueCount() }} a receber na arena</div>
               }
             </ar-panel-card>
           </div>
@@ -130,12 +136,34 @@ const PARTICIPANT_TONE: Record<ClubParticipantStatus, PillTone> = {
                         <div class="participant-amount">{{ formatReais(p.amountReais) }}</div>
                         @if (p.refundStatus === 'failed') {
                           <ar-pill tone="red">Estorno falhou</ar-pill>
+                        } @else if (p.status === 'confirmed' && p.paymentMethod === 'onsite' && p.onsitePaid) {
+                          <button
+                            type="button"
+                            class="pill-btn"
+                            title="Pagamento confirmado na arena — clique para desfazer"
+                            [disabled]="readOnly() || session()?.status === 'canceled'"
+                            (click)="openPayment(p)"
+                          >
+                            <ar-pill tone="green">Pago na arena</ar-pill>
+                          </button>
                         } @else if (p.status === 'confirmed' && p.paymentMethod === 'onsite') {
-                          <ar-pill tone="yellow">Paga na arena</ar-pill>
+                          <ar-pill tone="yellow">A pagar na arena</ar-pill>
                         } @else {
                           <ar-pill [tone]="participantTone[p.status]">{{ participantLabel[p.status] }}</ar-pill>
                         }
-                        <div class="participant-remove">
+                        <div class="participant-actions">
+                          @if (canMarkPaid(p)) {
+                            <button
+                              type="button"
+                              class="pay-btn"
+                              title="Confirmar pagamento feito na arena"
+                              [disabled]="readOnly()"
+                              (click)="openPayment(p)"
+                            >
+                              <ar-icon name="check" [size]="13" />
+                              <span class="pay-btn-label">Pagou</span>
+                            </button>
+                          }
                           @if (session()?.status === 'scheduled' && (p.status === 'confirmed' || p.status === 'pending_payment')) {
                             <button
                               type="button"
@@ -241,6 +269,16 @@ const PARTICIPANT_TONE: Record<ClubParticipantStatus, PillTone> = {
             </button>
           </div>
         </ar-modal>
+      }
+
+      @if (paymentTarget(); as target) {
+        <ar-club-payment-confirm-modal
+          [sessionId]="sessionId"
+          [participant]="target"
+          [readOnly]="readOnly()"
+          (closed)="paymentTarget.set(null)"
+          (saved)="paymentTarget.set(null)"
+        />
       }
 
       @if (capacityModalOpen() && session(); as s) {
@@ -364,16 +402,58 @@ const PARTICIPANT_TONE: Record<ClubParticipantStatus, PillTone> = {
 
     .participant-row {
       display: grid;
-      grid-template-columns: 28px 36px 1fr 90px 150px 32px;
+      grid-template-columns: 28px 36px 1fr 90px 150px 116px;
       gap: 12px;
       align-items: center;
       padding: 11px 0;
       border-bottom: 1px solid var(--nx-line);
     }
 
-    .participant-remove {
+    .participant-actions {
       display: flex;
       justify-content: flex-end;
+      align-items: center;
+      gap: 8px;
+      min-width: 26px;
+    }
+
+    .pay-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 26px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid var(--nx-line-strong);
+      background: transparent;
+      color: var(--nx-text-mute);
+      font-family: var(--nx-font-ui);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .pay-btn:hover:not(:disabled) {
+      border-color: var(--nx-win);
+      color: var(--nx-win);
+    }
+
+    .pay-btn:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+
+    .pill-btn {
+      border: none;
+      background: transparent;
+      padding: 0;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .pill-btn:disabled {
+      cursor: default;
     }
 
     .remove-btn {
@@ -617,6 +697,10 @@ const PARTICIPANT_TONE: Record<ClubParticipantStatus, PillTone> = {
         font-size: 18px;
       }
 
+      .pay-btn {
+        height: 36px;
+      }
+
       .search-result {
         min-height: 44px;
       }
@@ -690,12 +774,23 @@ export class PanelClubSessionComponent implements OnDestroy {
     return formatReais(total);
   });
 
-  protected readonly onsiteCount = computed(
-    () => this.participants().filter((p) => p.status === 'confirmed' && p.paymentMethod === 'onsite').length,
+  private readonly onsiteConfirmed = computed(() =>
+    this.participants().filter((p) => p.status === 'confirmed' && p.paymentMethod === 'onsite'),
+  );
+  protected readonly onsitePaidCount = computed(() => this.onsiteConfirmed().filter((p) => p.onsitePaid).length);
+  protected readonly onsiteDueCount = computed(() => this.onsiteConfirmed().filter((p) => !p.onsitePaid).length);
+  protected readonly onsitePaidRevenue = computed(() =>
+    formatReais(
+      this.onsiteConfirmed()
+        .filter((p) => p.onsitePaid)
+        .reduce((sum, p) => sum + p.amountReais, 0),
+    ),
   );
 
+  protected readonly paymentTarget = signal<ClubParticipant | null>(null);
+
   private readonly clubId = this.route.snapshot.paramMap.get('clubId') ?? '';
-  private readonly sessionId = this.route.snapshot.paramMap.get('sessionId') ?? '';
+  protected readonly sessionId = this.route.snapshot.paramMap.get('sessionId') ?? '';
   private readonly unsubs: Unsubscribe[] = [];
 
   constructor() {
@@ -774,6 +869,18 @@ export class PanelClubSessionComponent implements OnDestroy {
     } finally {
       this.adding.set(false);
     }
+  }
+
+  /** PIX pendente só converte com a sessão aberta; vaga onsite pode ser quitada até depois do jogo. */
+  protected canMarkPaid(participant: ClubParticipant): boolean {
+    const status = this.session()?.status;
+    if (!status || status === 'canceled' || !canConfirmOnsitePayment(participant)) return false;
+    return participant.status !== 'pending_payment' || status === 'scheduled';
+  }
+
+  protected openPayment(participant: ClubParticipant): void {
+    if (this.readOnly()) return;
+    this.paymentTarget.set(participant);
   }
 
   protected askRemove(participant: ClubParticipant): void {

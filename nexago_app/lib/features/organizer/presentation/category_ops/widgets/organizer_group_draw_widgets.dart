@@ -205,11 +205,15 @@ class OrganizerGroupDrawStatsRow extends StatelessWidget {
     required this.teamCount,
     required this.qualifiersPerGroup,
     required this.totalQualifiers,
+    this.overallQualifiers = 0,
   });
 
   final int teamCount;
   final int qualifiersPerGroup;
   final int totalQualifiers;
+
+  /// K do modo "melhores campanhas"; 0 = por grupo.
+  final int overallQualifiers;
 
   @override
   Widget build(BuildContext context) {
@@ -225,8 +229,12 @@ class OrganizerGroupDrawStatsRow extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(
           child: _StatCard(
-            value: '$qualifiersPerGroup',
-            label: 'classificam\npor grupo',
+            value: overallQualifiers > 0
+                ? '$overallQualifiers'
+                : '$qualifiersPerGroup',
+            label: overallQualifiers > 0
+                ? 'melhores\ncampanhas'
+                : 'classificam\npor grupo',
             highlight: true,
           ),
         ),
@@ -379,11 +387,34 @@ class OrganizerGroupDrawKnockoutWarningBanner extends StatelessWidget {
     required this.totalQualifiers,
     required this.groupCount,
     required this.qualifiersPerGroup,
+    this.overallQualifiers = 0,
+    this.teamCount = 0,
   });
 
   final int totalQualifiers;
   final int groupCount;
   final int qualifiersPerGroup;
+
+  /// K do modo "melhores campanhas"; 0 = por grupo. O app não edita esse
+  /// total — o aviso manda o organizador ao portal.
+  final int overallQualifiers;
+  final int teamCount;
+
+  String get _message {
+    if (overallQualifiers <= 0) {
+      return '$totalQualifiers classificados ($groupCount grupos × '
+          '$qualifiersPerGroup) não formam um mata-mata equilibrado. '
+          'Ajuste o número de grupos ou de classificados '
+          '(totais como 4, 8 ou 16).';
+    }
+    if (overallQualifiers > teamCount) {
+      return 'Há $teamCount duplas no sorteio — não dá para classificar as '
+          '$overallQualifiers melhores campanhas. Diminua o total de '
+          'classificados no portal do organizador.';
+    }
+    return 'O total de melhores campanhas precisa ser 2, 4, 8, 16 ou 32 para '
+        'o mata-mata fechar sem folgas. Ajuste no portal do organizador.';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -395,10 +426,7 @@ class OrganizerGroupDrawKnockoutWarningBanner extends StatelessWidget {
         border: Border.all(color: AppColors.pending.withValues(alpha: 0.35)),
       ),
       child: Text(
-        '$totalQualifiers classificados ($groupCount grupos × '
-        '$qualifiersPerGroup) não formam um mata-mata equilibrado. '
-        'Ajuste o número de grupos ou de classificados '
-        '(totais como 4, 8 ou 16).',
+        _message,
         style: AppTypography.soraRegular(
           fontSize: 12,
           fontWeight: FontWeight.w500,
@@ -509,11 +537,16 @@ class OrganizerGroupDrawCard extends StatelessWidget {
     required this.qualifiersPerGroup,
     required this.primaryHeadCount,
     required this.overallRankByTeamId,
+    this.overallQualifiers = 0,
   });
 
   final CategoryGroupPreview group;
   final Map<String, OrganizerCategoryTeamRow> teamsById;
   final int qualifiersPerGroup;
+
+  /// K do modo "melhores campanhas"; 0 = por grupo. Nesse modo o grupo não
+  /// tem linha de corte: a vaga sai da classificação geral.
+  final int overallQualifiers;
   final int primaryHeadCount;
   final Map<String, int> overallRankByTeamId;
 
@@ -562,17 +595,21 @@ class OrganizerGroupDrawCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Container(
-                width: 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  color: context.themeColors.win,
-                  shape: BoxShape.circle,
+              if (overallQualifiers <= 0) ...[
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: context.themeColors.win,
+                    shape: BoxShape.circle,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 6),
+                const SizedBox(width: 6),
+              ],
               Text(
-                '$qualifiersPerGroup CLASSIFICAM',
+                overallQualifiers > 0
+                    ? 'VAGA PELA CLASSIFICAÇÃO GERAL'
+                    : '$qualifiersPerGroup CLASSIFICAM',
                 style: AppTypography.mono(
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
@@ -584,7 +621,7 @@ class OrganizerGroupDrawCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           for (var i = 0; i < group.teamIds.length; i++) ...[
-            if (i == qualifiersPerGroup) ...[
+            if (overallQualifiers <= 0 && i == qualifiersPerGroup) ...[
               const SizedBox(height: 4),
               const OrganizerGroupCutoffLine(),
               const SizedBox(height: 4),
@@ -603,7 +640,7 @@ class OrganizerGroupDrawCard extends StatelessWidget {
                 return OrganizerGroupDrawTeamRow(
                   position: i + 1,
                   team: team,
-                  qualifies: i < qualifiersPerGroup,
+                  qualifies: overallQualifiers <= 0 && i < qualifiersPerGroup,
                   badgeLabel: groupDrawTeamBadgeLabel(
                     team: team,
                     overallRankByTeamId: overallRankByTeamId,
@@ -638,39 +675,10 @@ class OrganizerGroupDrawTeamRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final positionBg = qualifies
-        ? AppColors.win.withValues(alpha: 0.15)
-        : context.themeColors.onSurfaceMuted.withValues(alpha: 0.08);
-    final positionFg = qualifies
-        ? AppColors.win
-        : context.themeColors.onSurfaceMuted.withValues(alpha: 0.55);
-    final positionBorder = qualifies
-        ? AppColors.win.withValues(alpha: 0.45)
-        : context.themeColors.onSurfaceMuted.withValues(alpha: 0.2);
-
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
-          // Container(
-          //   width: 20,
-          //   height: 20,
-          //   alignment: Alignment.center,
-          //   decoration: BoxDecoration(
-          //     color: positionBg,
-          //     shape: BoxShape.circle,
-          //     border: Border.all(color: positionBorder),
-          //   ),
-          //   child: Text(
-          //     '$position',
-          //     style: AppTypography.mono(
-          //       fontSize: 8,
-          //       fontWeight: FontWeight.w800,
-          //       color: positionFg,
-          //     ),
-          //   ),
-          // ),
-          // const SizedBox(width: 10),
           OrganizerTeamDualAvatars(
             player1: team.player1,
             player2: team.player2,
@@ -793,9 +801,13 @@ class OrganizerGroupDrawInfoBanner extends StatelessWidget {
   const OrganizerGroupDrawInfoBanner({
     super.key,
     required this.qualifiersPerGroup,
+    this.overallQualifiers = 0,
   });
 
   final int qualifiersPerGroup;
+
+  /// K do modo "melhores campanhas"; 0 = por grupo.
+  final int overallQualifiers;
 
   @override
   Widget build(BuildContext context) {
@@ -839,16 +851,22 @@ class OrganizerGroupDrawInfoBanner extends StatelessWidget {
                 children: [
                   const TextSpan(text: 'As '),
                   TextSpan(
-                    text: '$qualifiersPerGroup melhores',
+                    text: overallQualifiers > 0
+                        ? '$overallQualifiers melhores campanhas'
+                        : '$qualifiersPerGroup melhores',
                     style: const TextStyle(
                       color: AppColors.brand,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const TextSpan(
-                    text:
-                        ' de cada grupo avançam para o mata-mata. '
-                        'Os confrontos são montados ao publicar a chave.',
+                  TextSpan(
+                    text: overallQualifiers > 0
+                        ? ' entre todos os grupos avançam para o mata-mata '
+                              '(1ª × ${overallQualifiers}ª, 2ª × '
+                              '${overallQualifiers - 1}ª…). As vagas são '
+                              'preenchidas quando todos os grupos terminam.'
+                        : ' de cada grupo avançam para o mata-mata. '
+                              'Os confrontos são montados ao publicar a chave.',
                   ),
                 ],
               ),

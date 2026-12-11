@@ -1,3 +1,4 @@
+import '../overall_qualifiers_logic.dart';
 import '../tournament_group_standings_logic.dart';
 import '../tournament_match.dart';
 import '../tournament_match_display.dart';
@@ -501,12 +502,17 @@ List<TimelineEntry> timelineOf(
 /// partidas do grupo acabaram. Antes disso, dizer "você já está classificado"
 /// exigiria simular cenário a cenário com os critérios de desempate — e errar
 /// isso num app de torneio é pior do que informar a posição parcial.
+///
+/// No modo "melhores campanhas" ([overallQualifiers] > 0) nem depois: a vaga
+/// depende dos outros grupos, então só o mata-mata confirma quem passou.
+/// `ctx.matches` precisa ser o recorte da CATEGORIA (grupos + mata-mata).
 QualificationNote? qualificationNoteOf(
   FocusViewContext ctx,
   String poolId,
   int qualifiersPerGroup,
-  String? myTeamId,
-) {
+  String? myTeamId, {
+  int overallQualifiers = 0,
+}) {
   final teamId = myTeamId?.trim() ?? '';
   if (poolId.isEmpty || teamId.isEmpty) return null;
 
@@ -515,30 +521,44 @@ QualificationNote? qualificationNoteOf(
   if (index < 0) return null;
 
   final rank = index + 1;
-  final qualifies = index < qualifiersPerGroup;
+  final overall = overallQualifiers > 0
+      ? overallQualificationOf(
+          categoryMatches: ctx.matches, myTeamIds: {teamId})
+      : null;
+  final qualifies = overall == null
+      ? index < qualifiersPerGroup
+      : overall == OverallQualification.qualified;
   final remaining =
       ctx.matches.where((m) => m.poolId == poolId && _isPending(m)).length;
 
   if (remaining == 0) {
-    return qualifies
-        ? QualificationNote(
-            tone: QualificationTone.win,
-            text: 'Grupo encerrado em ${ordinalOf(rank)}. '
-                'Você avançou para o mata-mata.',
-          )
-        : QualificationNote(
-            tone: QualificationTone.neutral,
-            text: 'Grupo encerrado em ${ordinalOf(rank)}. '
-                'Passavam os $qualifiersPerGroup primeiros.',
-          );
+    if (qualifies) {
+      return QualificationNote(
+        tone: QualificationTone.win,
+        text: 'Grupo encerrado em ${ordinalOf(rank)}. '
+            'Você avançou para o mata-mata.',
+      );
+    }
+    final outcome = switch (overall) {
+      null => 'Passavam os $qualifiersPerGroup primeiros.',
+      OverallQualification.eliminated =>
+        overallQualificationClosedText(overallQualifiers),
+      _ => kOverallQualificationOpenText,
+    };
+    return QualificationNote(
+      tone: QualificationTone.neutral,
+      text: 'Grupo encerrado em ${ordinalOf(rank)}. $outcome',
+    );
   }
 
   final falta = remaining == 1
       ? 'Falta 1 partida no grupo'
       : 'Faltam $remaining partidas no grupo';
+  final advancing = overall == null
+      ? 'os $qualifiersPerGroup primeiros'
+      : 'as $overallQualifiers melhores campanhas entre todos os grupos';
   return QualificationNote(
     tone: QualificationTone.neutral,
-    text: 'Você está em ${ordinalOf(rank)}. $falta — '
-        'avançam os $qualifiersPerGroup primeiros.',
+    text: 'Você está em ${ordinalOf(rank)}. $falta — avançam $advancing.',
   );
 }

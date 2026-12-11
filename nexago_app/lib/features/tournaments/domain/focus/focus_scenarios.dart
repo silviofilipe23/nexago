@@ -204,12 +204,17 @@ int? _rankOf(
 /// Devolve lista vazia quando não há o que dizer. Quando a partida do atleta
 /// NÃO é a única pendente do grupo, os textos dizem que a posição depende dos
 /// outros jogos — nunca uma posição, porque ela não está nas mãos dele.
+///
+/// No modo "melhores campanhas" ([overallQualifiers] > 0) afirma só a
+/// POSIÇÃO: a vaga sai de uma classificação geral entre todos os grupos, que
+/// este grupo sozinho não decide.
 List<RoundScenario> roundScenariosOf({
   required List<TournamentMatch> matches,
   required String poolId,
   required String? myTeamId,
   required String myMatchId,
   required int qualifiersPerGroup,
+  int overallQualifiers = 0,
 }) {
   final teamId = myTeamId?.trim() ?? '';
   if (poolId.isEmpty || teamId.isEmpty) return const [];
@@ -245,6 +250,7 @@ List<RoundScenario> roundScenariosOf({
         won: won,
         soleDecider: soleDecider,
         qualifiersPerGroup: qualifiersPerGroup,
+        overallQualifiers: overallQualifiers,
       ),
   ];
 }
@@ -256,6 +262,7 @@ RoundScenario _scenarioOf({
   required bool won,
   required bool soleDecider,
   required int qualifiersPerGroup,
+  required int overallQualifiers,
 }) {
   if (!soleDecider) {
     return RoundScenario(
@@ -300,6 +307,15 @@ RoundScenario _scenarioOf({
       text: won
           ? 'Vencendo, sua posição depende do placar.'
           : 'Perdendo, sua posição depende do placar.',
+    );
+  }
+
+  if (overallQualifiers > 0) {
+    return RoundScenario(
+      won: won,
+      rank: first,
+      qualifies: null,
+      text: '${first}º do grupo · a vaga depende da classificação geral',
     );
   }
 

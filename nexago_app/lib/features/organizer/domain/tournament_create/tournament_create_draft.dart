@@ -190,6 +190,7 @@ class TournamentCategoryDraft {
     this.bracketSystem = TournamentBracketSystem.groupsThenKnockout,
     this.teamsPerGroup = 4,
     this.qualifiersPerGroup = 2,
+    this.overallQualifiers = 0,
     this.kocTeamsPerCourt = 4,
     this.kocQualifiersPerRound = 2,
     this.kocRoundDurationSec = 900,
@@ -230,6 +231,15 @@ class TournamentCategoryDraft {
   final TournamentBracketSystem bracketSystem;
   final int teamsPerGroup;
   final int qualifiersPerGroup;
+
+  /// Modo "melhores campanhas" do grupos + mata-mata
+  /// (`categories[].overallQualifiers`): as K melhores de uma classificação
+  /// geral entre todos os grupos passam; 0 = por grupo
+  /// ([qualifiersPerGroup]). Gravado pelo portal web — o editor do app não o
+  /// altera, só mostra e preserva no roundtrip de edição (mesmo contrato de
+  /// [genderFree]/[minLevel]); sem isso, salvar o torneio pelo app devolveria
+  /// a categoria ao modo por grupo em silêncio.
+  final int overallQualifiers;
 
   /// Config do King of the Court. Só vale quando [bracketSystem] é
   /// `kingOfCourt`; nos outros formatos fica no doc sem efeito, o que mantém a
@@ -295,6 +305,7 @@ class TournamentCategoryDraft {
     TournamentBracketSystem? bracketSystem,
     int? teamsPerGroup,
     int? qualifiersPerGroup,
+    int? overallQualifiers,
     int? kocTeamsPerCourt,
     int? kocQualifiersPerRound,
     int? kocRoundDurationSec,
@@ -328,6 +339,7 @@ class TournamentCategoryDraft {
       bracketSystem: bracketSystem ?? this.bracketSystem,
       teamsPerGroup: teamsPerGroup ?? this.teamsPerGroup,
       qualifiersPerGroup: qualifiersPerGroup ?? this.qualifiersPerGroup,
+      overallQualifiers: overallQualifiers ?? this.overallQualifiers,
       kocTeamsPerCourt: kocTeamsPerCourt ?? this.kocTeamsPerCourt,
       kocQualifiersPerRound:
           kocQualifiersPerRound ?? this.kocQualifiersPerRound,

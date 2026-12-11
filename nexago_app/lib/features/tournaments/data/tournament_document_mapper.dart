@@ -233,6 +233,26 @@ abstract final class TournamentDocumentMapper {
     return value.clamp(1, 99);
   }
 
+  /// K do modo "melhores campanhas" (0 = por grupo), na mesma ordem do
+  /// servidor (`resolveOverallQualifiers`) e dos portais: com a chave gerada
+  /// (`bracketConfig` presente) vale SÓ o que ela guarda — campo ausente ali é
+  /// "por grupo", mesmo que a categoria esteja salva no modo novo. Sem chave
+  /// gerada, vale o que a categoria declarou.
+  static int _effectiveOverallQualifiers(
+    Map<String, dynamic> category,
+    dynamic categoryOpsRaw,
+    String categoryId,
+  ) {
+    dynamic raw = category['overallQualifiers'];
+    if (categoryOpsRaw is Map) {
+      final entry = categoryOpsRaw[categoryId];
+      final config = entry is Map ? entry['bracketConfig'] : null;
+      if (config is Map) raw = config['overallQualifiers'];
+    }
+    final value = _int(raw) ?? 0;
+    return value > 0 ? value : 0;
+  }
+
   static List<TournamentCategoryOffer> _parseCategoryOffers(
     dynamic raw, {
     dynamic categoryOpsRaw,
@@ -263,6 +283,8 @@ abstract final class TournamentDocumentMapper {
       );
       final qualifiersPerGroup =
           _effectiveQualifiersPerGroup(map, categoryOpsRaw, offerId);
+      final overallQualifiers =
+          _effectiveOverallQualifiers(map, categoryOpsRaw, offerId);
       final entryFee = _num(map['entryFee']) ?? 0;
       final maxTeams = _int(map['maxTeams']) ?? 0;
       final spotsTotalLegacy =
@@ -302,6 +324,7 @@ abstract final class TournamentDocumentMapper {
             _stringList(map['uniformSizeOptionsShorts']),
         waitlistEnabled: tournamentWaitlistEnabled,
         qualifiersPerGroup: qualifiersPerGroup,
+        overallQualifiers: overallQualifiers,
       );
 
       if (!categoryRequiresUniform(preliminaryOffer) &&
@@ -364,6 +387,7 @@ abstract final class TournamentDocumentMapper {
               _stringList(map['uniformSizeOptionsShorts']),
           waitlistEnabled: tournamentWaitlistEnabled,
           qualifiersPerGroup: qualifiersPerGroup,
+          overallQualifiers: overallQualifiers,
           teamSize: teamSize,
           genderFree: genderFree,
           genderCompositionMen: compositionValid ? compositionMen : null,

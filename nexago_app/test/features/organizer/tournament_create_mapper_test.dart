@@ -179,6 +179,48 @@ void main() {
     expect(categories[1]['bestOf'], 'bestOf5');
   });
 
+  test(
+      'overallQualifiers (melhores campanhas) do portal sobrevive ao '
+      'roundtrip de edição; por grupo não grava o campo', () {
+    final parsed = TournamentCreateMapper.fromFirestore(
+      {
+        'name': 'Melhores campanhas',
+        'city': 'Goiânia',
+        'locationName': 'Arena',
+        'startAt': Timestamp.fromDate(DateTime(2026, 4, 1)),
+        'endAt': Timestamp.fromDate(DateTime(2026, 4, 2)),
+        'categories': [
+          {
+            'id': 'c1',
+            'categoryName': 'Geral',
+            'bracketFormat': 'groups_knockout',
+            'qualifiersPerGroup': 2,
+            'overallQualifiers': 8,
+          },
+          {
+            'id': 'c2',
+            'categoryName': 'Por grupo',
+            'bracketFormat': 'groups_knockout',
+            'qualifiersPerGroup': 2,
+          },
+        ],
+      },
+      't1',
+    );
+    expect(parsed.draft.categories[0].overallQualifiers, 8);
+    expect(parsed.draft.categories[1].overallQualifiers, 0);
+
+    final map = TournamentCreateMapper.toFirestore(
+      draft: parsed.draft,
+      managerId: 'uid',
+      publish: true,
+    );
+    final categories = map['categories'] as List;
+    expect(categories[0]['overallQualifiers'], 8);
+    expect(categories[0]['qualifiersPerGroup'], 2);
+    expect((categories[1] as Map).containsKey('overallQualifiers'), isFalse);
+  });
+
   test('knockoutBestOf3 vai pro doc e volta na leitura', () {
     final draft = TournamentCreateDraft(
       name: 'Mata-mata MD3',

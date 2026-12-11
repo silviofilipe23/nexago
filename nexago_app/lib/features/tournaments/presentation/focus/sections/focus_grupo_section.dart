@@ -9,6 +9,7 @@ import '../../../../../core/theme/app_typography.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../../domain/focus/focus_journey_view.dart';
 import '../../../domain/focus/focus_scenarios.dart';
+import '../../../domain/overall_qualifiers_logic.dart';
 import '../../../domain/tournament_detail_model.dart';
 import '../../../domain/tournament_discovery_models.dart';
 import '../../../domain/tournament_discovery_providers.dart';
@@ -108,6 +109,10 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
         .toList();
     final byId = {for (final c in cards) c.match.id: c};
     final qualifiers = _offer?.qualifiersPerGroup ?? 2;
+    // Modo "melhores campanhas": a vaga sai da classificação geral entre os
+    // grupos, então nada aqui pode afirmar classificação pela posição.
+    final overallQualifiers = _offer?.overallQualifiers ?? 0;
+    final isOverall = overallQualifiers > 0;
     final resolvedTeamNames =
         ref
             .watch(
@@ -127,6 +132,9 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
         resolvedTeamNames,
         rosters.duoNamesByTeamId,
       ),
+      overallQualifiers: overallQualifiers,
+      knockoutTeamIds:
+          isOverall ? knockoutTeamIdsOf(categoryMatches) : const {},
     );
 
     final myGroupIndex = standingsGroups.indexWhere((g) => g.poolId == poolId);
@@ -157,6 +165,7 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
             myTeamId: myTeamId,
             myMatchId: myPending.id,
             qualifiersPerGroup: qualifiers,
+            overallQualifiers: overallQualifiers,
           );
 
     // "1º do grupo · quartas às 14:30 contra o 2º Grupo A": o destino sai da
@@ -166,7 +175,9 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
       for (final s in scenarios)
         (
           scenario: s,
-          destination: s.rank == null || poolId.isEmpty
+          // Melhores campanhas: a colocação no grupo não leva a slot nenhum da
+          // chave ("3ª melhor campanha" só se resolve com todos os grupos).
+          destination: s.rank == null || poolId.isEmpty || isOverall
               ? null
               : knockoutDestinationOf(
                   matches: categoryMatches,
@@ -206,9 +217,23 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                qualifiers == 1 ? 'Um avança.' : '$_qualifiersWord avançam.',
+                isOverall
+                    ? overallQualifiersRuleText(overallQualifiers)
+                    : qualifiers == 1
+                        ? 'Um avança.'
+                        : '$_qualifiersWord avançam.',
                 style: AppTypography.displayL.copyWith(color: colors.onSurface),
               ),
+              if (isOverall) ...[
+                const SizedBox(height: AppSpacing.xs),
+                FocusOverallQualificationNote(
+                  status: overallQualificationOf(
+                    categoryMatches: categoryMatches,
+                    myTeamIds: widget.athleteTeamIds,
+                  ),
+                  overallQualifiers: overallQualifiers,
+                ),
+              ],
             ],
           ),
         ),
@@ -233,6 +258,7 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
           _StandingsCarousel(
             groups: standingsGroups,
             qualifiersPerGroup: qualifiers,
+            overallQualifiers: overallQualifiers,
             controller: standingsGroups.length > 1 ? _standingsController : null,
             onPageChanged: (i) => setState(() => _standingsPage = i),
           ),
@@ -319,6 +345,44 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
             .toList()
           ..sort((a, b) => a.matchNumber.compareTo(b.matchNumber));
     return mine.isEmpty ? null : mine.first;
+  }
+}
+
+/// Situação da dupla no modo "melhores campanhas", sob o título da seção.
+///
+/// Só afirma o que a chave já confirma: avançou quem está numa partida de
+/// mata-mata; ficou fora quem terminou o grupo e viu a 1ª rodada fechar sem a
+/// dupla. No resto, diz de onde a vaga sai — nunca "classificada" nem
+/// "eliminada" pela colocação no grupo.
+@visibleForTesting
+class FocusOverallQualificationNote extends StatelessWidget {
+  const FocusOverallQualificationNote({
+    required this.status,
+    required this.overallQualifiers,
+    super.key,
+  });
+
+  final OverallQualification status;
+  final int overallQualifiers;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    final (text, color) = switch (status) {
+      OverallQualification.qualified => (
+          'Você avançou para o mata-mata.',
+          colors.win,
+        ),
+      OverallQualification.eliminated => (
+          overallQualificationClosedText(overallQualifiers),
+          colors.onSurfaceMuted,
+        ),
+      OverallQualification.open => (
+          kOverallQualificationOpenText,
+          colors.onSurfaceMuted,
+        ),
+    };
+    return Text(text, style: AppTypography.bodyS.copyWith(color: color));
   }
 }
 
@@ -434,11 +498,13 @@ class _StandingsCarousel extends StatelessWidget {
     required this.groups,
     required this.qualifiersPerGroup,
     required this.onPageChanged,
+    this.overallQualifiers = 0,
     this.controller,
   });
 
   final List<TournamentPoolStandingsGroup> groups;
   final int qualifiersPerGroup;
+  final int overallQualifiers;
   final ValueChanged<int> onPageChanged;
   final PageController? controller;
 
@@ -448,6 +514,7 @@ class _StandingsCarousel extends StatelessWidget {
       return TournamentPoolStandingsCard(
         group: groups.first,
         qualifiersPerGroup: qualifiersPerGroup,
+        overallQualifiers: overallQualifiers,
         showFooter: true,
       );
     }
@@ -468,6 +535,7 @@ class _StandingsCarousel extends StatelessWidget {
               return TournamentPoolStandingsCard(
                 group: groups[i],
                 qualifiersPerGroup: qualifiersPerGroup,
+                overallQualifiers: overallQualifiers,
                 showFooter: true,
                 padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
               );

@@ -18,6 +18,7 @@ class OrganizerCategoryFormatSection extends StatelessWidget {
     required this.onBracketSystemChanged,
     required this.onTeamsPerGroupChanged,
     required this.onQualifiersPerGroupChanged,
+    this.overallQualifiers = 0,
     this.spots = 16,
     this.kocTeamsPerCourt = kocDefaultTeamsPerCourt,
     this.kocQualifiersPerRound = kocDefaultQualifiersPerRound,
@@ -34,6 +35,11 @@ class OrganizerCategoryFormatSection extends StatelessWidget {
   final TournamentBracketSystem bracketSystem;
   final int teamsPerGroup;
   final int qualifiersPerGroup;
+
+  /// K do modo "melhores campanhas" (definido no portal); 0 = por grupo. O
+  /// app só mostra: com ele ligado, o stepper de classificados por grupo some,
+  /// porque aquele número não decide mais quem passa.
+  final int overallQualifiers;
   final ValueChanged<TournamentBracketSystem> onBracketSystemChanged;
   final ValueChanged<int> onTeamsPerGroupChanged;
   final ValueChanged<int> onQualifiersPerGroupChanged;
@@ -53,6 +59,12 @@ class OrganizerCategoryFormatSection extends StatelessWidget {
 
   bool get _isKingOfCourt =>
       bracketSystem == TournamentBracketSystem.kingOfCourt;
+
+  /// Só o grupos + mata-mata tem o modo — nos outros formatos o servidor
+  /// ignora o campo.
+  bool get _isOverallQualifiers =>
+      overallQualifiers > 0 &&
+      bracketSystem == TournamentBracketSystem.groupsThenKnockout;
 
   @override
   Widget build(BuildContext context) {
@@ -109,26 +121,38 @@ class OrganizerCategoryFormatSection extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const OrganizerSectionLabel('CLASSIFICAM'),
-                    const SizedBox(height: 8),
-                    OrganizerNumericStepper(
-                      valueLabel: '$qualifiersPerGroup',
-                      minReached: qualifiersPerGroup <= 1,
-                      onDecrement: () =>
-                          onQualifiersPerGroupChanged(qualifiersPerGroup - 1),
-                      onIncrement: () =>
-                          onQualifiersPerGroupChanged(qualifiersPerGroup + 1),
-                    ),
-                  ],
+              if (!_isOverallQualifiers) ...[
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const OrganizerSectionLabel('CLASSIFICAM'),
+                      const SizedBox(height: 8),
+                      OrganizerNumericStepper(
+                        valueLabel: '$qualifiersPerGroup',
+                        minReached: qualifiersPerGroup <= 1,
+                        onDecrement: () =>
+                            onQualifiersPerGroupChanged(qualifiersPerGroup - 1),
+                        onIncrement: () =>
+                            onQualifiersPerGroupChanged(qualifiersPerGroup + 1),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
+          if (_isOverallQualifiers) ...[
+            const SizedBox(height: 12),
+            OrganizerInfoRow(
+              icon: Icons.leaderboard_outlined,
+              title: '$overallQualifiers melhores campanhas avançam',
+              subtitle:
+                  'Classificação geral entre todos os grupos. Para mudar o '
+                  'total, use o portal do organizador.',
+            ),
+          ],
         ],
         if (!_isKingOfCourt) ...[
           const SizedBox(height: 20),

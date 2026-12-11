@@ -440,6 +440,26 @@ bool isBalancedKnockoutQualifierCount(int totalQualifiers) {
       (totalQualifiers & (totalQualifiers - 1)) == 0;
 }
 
+/// Modo "melhores campanhas" do grupos + mata-mata: as K melhores de uma
+/// classificação geral entre todos os grupos passam, sem olhar a colocação no
+/// grupo. Lê `categories[].overallQualifiers`; qualquer coisa que não seja um
+/// total positivo é "por grupo" (0) — mesma tolerância do servidor.
+int categoryOverallQualifiers(Map<String, dynamic>? category) {
+  final raw = category?['overallQualifiers'];
+  final value = raw is num ? raw.toInt() : 0;
+  return value > 0 ? value : 0;
+}
+
+/// O total de "melhores campanhas" fecha a chave? Potência de 2 (1ª × Kª,
+/// 2ª × (K−1)ª… sem folga) e cabe no número de duplas — mesma regra de
+/// `overallQualifiersIssue` no servidor, que recusa a publicação fora disso.
+bool overallQualifiersFitKnockout({
+  required int overallQualifiers,
+  required int teamCount,
+}) =>
+    isBalancedKnockoutQualifierCount(overallQualifiers) &&
+    overallQualifiers <= teamCount;
+
 /// Cabeça de chave na prévia: top [primaryHeadCount] da ordem de seeds (1 por grupo).
 bool isGroupDrawPrimaryHead({
   required int? seedRank,

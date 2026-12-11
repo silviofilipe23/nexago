@@ -485,12 +485,17 @@ String teamDisplayNameFromCards({
   return id;
 }
 
+/// [overallQualifiers] > 0 liga o modo "melhores campanhas": a zona de
+/// classificação deixa de ser os N primeiros do grupo e passa a ser quem já
+/// está no mata-mata ([knockoutTeamIds], de `knockoutTeamIdsOf`).
 List<TournamentPoolStandingsGroup> buildPoolStandingsGroups({
   required List<TournamentMatch> poolMatches,
   required Map<String, TournamentMatchCardViewModel> cardsById,
   required int qualifiersPerGroup,
   required Set<String> athleteTeamIds,
   Map<String, String> resolvedTeamNamesById = const {},
+  int overallQualifiers = 0,
+  Set<String> knockoutTeamIds = const {},
 }) {
   if (poolMatches.isEmpty) return const [];
 
@@ -538,7 +543,11 @@ List<TournamentPoolStandingsGroup> buildPoolStandingsGroups({
           gamesWon: stats.gamesWon,
           gamesLost: stats.gamesLost,
           points: stats.wins * 2,
-          qualifies: rank <= safeQualifiers,
+          // Melhores campanhas: a posição no grupo não garante vaga — só
+          // destaca quem o servidor já escalou no mata-mata.
+          qualifies: overallQualifiers > 0
+              ? knockoutTeamIds.contains(teamId)
+              : rank <= safeQualifiers,
           isAthleteTeam: athleteTeamIds.contains(teamId),
         ),
       );

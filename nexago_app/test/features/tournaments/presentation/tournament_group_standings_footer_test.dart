@@ -28,7 +28,10 @@ void main() {
     ],
   );
 
-  Future<void> pumpCard(WidgetTester tester) async {
+  Future<void> pumpCard(
+    WidgetTester tester, {
+    int overallQualifiers = 0,
+  }) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -36,7 +39,25 @@ void main() {
             child: TournamentPoolStandingsCard(
               group: group,
               qualifiersPerGroup: 2,
+              overallQualifiers: overallQualifiers,
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> pumpHeader(
+    WidgetTester tester, {
+    int overallQualifiers = 0,
+  }) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: TournamentGroupStandingsHeader(
+            isComplete: false,
+            qualifiersPerGroup: 2,
+            overallQualifiers: overallQualifiers,
           ),
         ),
       ),
@@ -62,5 +83,33 @@ void main() {
       find.textContaining('Top 2 de cada grupo avançam'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('melhores campanhas: o rodapé troca a regra por grupo pela geral',
+      (tester) async {
+    await pumpCard(tester, overallQualifiers: 8);
+
+    expect(
+      find.textContaining('8 melhores campanhas avançam.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('de cada grupo'), findsNothing);
+    // A legenda das siglas continua.
+    expect(find.textContaining('SP saldo'), findsOneWidget);
+  });
+
+  testWidgets('cabeçalho da fase: por grupo mantém o texto de hoje',
+      (tester) async {
+    await pumpHeader(tester);
+
+    expect(find.text('Classificam 2 por grupo'), findsOneWidget);
+  });
+
+  testWidgets('cabeçalho da fase: melhores campanhas mostra o total geral',
+      (tester) async {
+    await pumpHeader(tester, overallQualifiers: 8);
+
+    expect(find.text('Classificam as 8 melhores campanhas'), findsOneWidget);
+    expect(find.textContaining('por grupo'), findsNothing);
   });
 }

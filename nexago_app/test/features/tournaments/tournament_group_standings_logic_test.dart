@@ -468,4 +468,72 @@ void main() {
       expect(name, 'Marcelo / Enzo');
     });
   });
+  group('buildPoolStandingsGroups — melhores campanhas', () {
+    // t1 vence os dois jogos, t2 vence um, t3 perde os dois.
+    final matches = [
+      _groupMatch(
+        id: 'm1',
+        poolId: 'A',
+        teamAId: 't1',
+        teamBId: 't2',
+        winnerId: 't1',
+        matchNumber: 1,
+      ),
+      _groupMatch(
+        id: 'm2',
+        poolId: 'A',
+        teamAId: 't1',
+        teamBId: 't3',
+        winnerId: 't1',
+        matchNumber: 2,
+      ),
+      _groupMatch(
+        id: 'm3',
+        poolId: 'A',
+        teamAId: 't2',
+        teamBId: 't3',
+        winnerId: 't2',
+        matchNumber: 3,
+      ),
+    ];
+
+    Map<String, bool> qualifiesByTeam({
+      int overallQualifiers = 0,
+      Set<String> knockoutTeamIds = const {},
+    }) {
+      final group = buildPoolStandingsGroups(
+        poolMatches: matches,
+        cardsById: const {},
+        qualifiersPerGroup: 2,
+        athleteTeamIds: const {},
+        overallQualifiers: overallQualifiers,
+        knockoutTeamIds: knockoutTeamIds,
+      ).single;
+      return {for (final row in group.rows) row.teamId: row.qualifies};
+    }
+
+    test('por grupo: a zona verde continua nos N primeiros', () {
+      expect(qualifiesByTeam(), {'t1': true, 't2': true, 't3': false});
+    });
+
+    test('melhores campanhas sem mata-mata preenchido: ninguém em destaque',
+        () {
+      expect(
+        qualifiesByTeam(overallQualifiers: 8),
+        {'t1': false, 't2': false, 't3': false},
+      );
+    });
+
+    test(
+        'melhores campanhas: destaca só quem já está no mata-mata, mesmo '
+        'fora dos N primeiros', () {
+      expect(
+        qualifiesByTeam(
+          overallQualifiers: 8,
+          knockoutTeamIds: const {'t1', 't3'},
+        ),
+        {'t1': true, 't2': false, 't3': true},
+      );
+    });
+  });
 }

@@ -193,6 +193,63 @@ void main() {
       expect(vitoria.text, '1º do grupo');
     });
 
+    test('melhores campanhas: afirma só a posição, nunca a vaga', () {
+      final matches = [
+        _g(
+            id: 'j1',
+            a: 'meu',
+            b: 'x',
+            matchNumber: 1,
+            status: TournamentMatchStatus.completed,
+            sets: _win),
+        _g(
+            id: 'j2',
+            a: 'rival',
+            b: 'y',
+            matchNumber: 2,
+            status: TournamentMatchStatus.completed,
+            sets: _win),
+        _g(
+            id: 'j3',
+            a: 'meu',
+            b: 'y',
+            matchNumber: 3,
+            status: TournamentMatchStatus.completed,
+            sets: _win),
+        _g(
+            id: 'j4',
+            a: 'rival',
+            b: 'x',
+            matchNumber: 4,
+            status: TournamentMatchStatus.completed,
+            sets: _win),
+        _g(
+            id: 'j5',
+            a: 'x',
+            b: 'y',
+            matchNumber: 5,
+            status: TournamentMatchStatus.completed,
+            sets: _win),
+        _g(id: 'minha', a: 'meu', b: 'rival', matchNumber: 6),
+      ];
+
+      final scenarios = roundScenariosOf(
+        matches: matches,
+        poolId: 'A',
+        myTeamId: 'meu',
+        myMatchId: 'minha',
+        qualifiersPerGroup: 2,
+        overallQualifiers: 8,
+      );
+
+      for (final s in scenarios) {
+        expect(s.rank, isNotNull);
+        expect(s.qualifies, isNull);
+        expect(s.text, contains('a vaga depende da classificação geral'));
+      }
+      expect(scenarios.firstWhere((s) => s.won).rank, 1);
+    });
+
     test('não afirma posição no empate TRIPLO, onde a margem decide', () {
       // Empate triplo (meu bate x, x bate y, y bate meu): o confronto direto
       // não resolve, e o desempate cai no saldo geral — que a margem da

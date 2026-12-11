@@ -352,6 +352,7 @@ class _CategoryEditorSheetState extends ConsumerState<_CategoryEditorSheet> {
                   bracketSystem: _category.bracketSystem,
                   teamsPerGroup: _category.teamsPerGroup,
                   qualifiersPerGroup: _category.qualifiersPerGroup,
+                  overallQualifiers: _category.overallQualifiers,
                   spots: _category.spots,
                   kocTeamsPerCourt: _category.kocTeamsPerCourt,
                   kocQualifiersPerRound: _category.kocQualifiersPerRound,

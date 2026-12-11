@@ -130,7 +130,7 @@ void main() {
       tester.element(find.byType(HomeNewsSection)),
     );
     expect(container.read(athleteShellTabIndexProvider),
-        athleteShellReservarTabIndex);
+        athleteShellJogarTabIndex);
     expect(repo.calls, ['r:seen', 'r:clicked']);
   });
 

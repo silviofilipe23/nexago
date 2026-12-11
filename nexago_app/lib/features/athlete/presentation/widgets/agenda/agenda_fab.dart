@@ -13,8 +13,7 @@ class AgendaFab extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: FloatingActionButton.extended(
         onPressed: () {
-          ref.read(athleteShellTabIndexProvider.notifier).state =
-              athleteShellReservarTabIndex;
+          openCourtBookingTab(ref.read);
         },
         backgroundColor: AppColors.brand,
         foregroundColor: AppColors.black,

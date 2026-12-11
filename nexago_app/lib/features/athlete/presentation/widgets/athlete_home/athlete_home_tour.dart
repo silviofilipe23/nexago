@@ -68,9 +68,10 @@ class AthleteHomeTourStep {
 
 /// Os passos: os atletas não achavam o menu da conta no avatar, nem sabiam
 /// onde alugar quadra, achar torneios ou ver o ranking. Torneios e ranking
-/// levam até o Hub; a quadra fica no botão Reservar da barra — abrir a aba
-/// poria o mapa (outra view nativa) junto da barra nativa, e o iOS compõe
-/// mal o que é Flutter por cima das duas (ver `nexaPopupRouteDepth`).
+/// levam até o Hub; a quadra fica no botão Jogar da barra — o passo aponta a
+/// barra sem abrir a aba, que pode estar no mapa (outra view nativa junto da
+/// barra nativa, e o iOS compõe mal o que é Flutter por cima das duas; ver
+/// `nexaPopupRouteDepth`).
 const athleteHomeTourSteps = [
   AthleteHomeTourStep(
     target: AthleteHomeTourTarget.account,
@@ -87,10 +88,10 @@ const athleteHomeTourSteps = [
   ),
   AthleteHomeTourStep(
     target: AthleteHomeTourTarget.navBar,
-    navSlot: athleteShellReservarTabIndex,
-    title: 'Alugue uma quadra',
-    body: 'Toque em Reservar para buscar arenas perto de você, escolher o dia '
-        'e o horário e reservar na hora.',
+    navSlot: athleteShellJogarTabIndex,
+    title: 'Tudo pra jogar',
+    body: 'Toque em Jogar para reservar quadra, entrar num clubinho, chamar '
+        'alguém pro jogo e achar torneios.',
     holePadding: -4,
     holeRadius: 999,
   ),

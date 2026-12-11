@@ -38,8 +38,9 @@ bool isShellTabDestination(HomeBannerDestination destination) =>
     destination == HomeBannerDestination.reservar ||
     destination == HomeBannerDestination.loja;
 
-/// Abre o destino do banner. Reservar e Loja são abas do shell (troca de aba
-/// em vez de empilhar rota, como os atalhos); link externo vai pro navegador.
+/// Abre o destino do banner. Reservar (o mapa da aba Jogar) e Loja são abas
+/// do shell (troca de aba em vez de empilhar rota, como os atalhos); link
+/// externo vai pro navegador.
 Future<void> openHomeBannerDestination(
   BuildContext context,
   WidgetRef ref,
@@ -86,7 +87,7 @@ Future<void> openAppDestination(
     case HomeBannerDestination.minhasReservas:
       goToTab(athleteShellAgendaTabIndex);
     case HomeBannerDestination.reservar:
-      goToTab(athleteShellReservarTabIndex);
+      openCourtBookingTab(ref.read);
     case HomeBannerDestination.loja:
       goToTab(athleteShellStoreTabIndex);
     case HomeBannerDestination.url:

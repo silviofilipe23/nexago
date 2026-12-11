@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:nexago_app/core/theme/app_typography.dart';
 
 import '../../../core/auth/auth_providers.dart';
-import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../../core/ui/app_snackbar.dart';
@@ -67,10 +66,7 @@ class _AthleteFavoriteArenasPageState
       context.pop();
       return;
     }
-    context.goNamed(
-      AppRouteNames.discover,
-      queryParameters: const {'tab': 'reservar'},
-    );
+    openDiscoverReservarTab(context, ref: ref);
   }
 
   @override

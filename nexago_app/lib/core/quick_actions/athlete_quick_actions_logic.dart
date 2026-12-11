@@ -280,7 +280,7 @@ QuickActionDestination _discoverTab(String tab, int index) {
 }
 
 final _reservarDestination =
-    _discoverTab('reservar', athleteShellReservarTabIndex);
+    _discoverTab('reservar', athleteShellJogarTabIndex);
 final _agendaDestination = _discoverTab('agenda', athleteShellAgendaTabIndex);
 final _torneiosDestination =
     _discoverTab('torneios', athleteShellCompeteTabIndex);

@@ -354,7 +354,7 @@ class AthleteHomePage extends ConsumerWidget {
                                         nextBooking,
                                       ),
                                       onReserveTap: () =>
-                                          _goToTab(ref, athleteShellReservarTabIndex),
+                                          openCourtBookingTab(ref.read),
                                       onStoryTap:
                                           isBookingStoryShareable(nextBooking.rawStatus)
                                           ? () => openBookingStory(
@@ -379,7 +379,7 @@ class AthleteHomePage extends ConsumerWidget {
                         ),
                         child: AthleteHomeShortcutsGrid(
                           onReserveTap: () =>
-                              _goToTab(ref, athleteShellReservarTabIndex),
+                              openCourtBookingTab(ref.read),
                         ),
                       ),
                       // Aniversário: o presente da nexaGO enquanto vale.
@@ -537,10 +537,6 @@ class AthleteHomePage extends ConsumerWidget {
         ),
       ),
     );
-  }
-
-  static void _goToTab(WidgetRef ref, int index) {
-    ref.read(athleteShellTabIndexProvider.notifier).state = index;
   }
 }
 

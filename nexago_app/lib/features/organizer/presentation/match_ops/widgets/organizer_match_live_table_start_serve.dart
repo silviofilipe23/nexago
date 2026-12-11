@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:nexago_app/core/layout/nexa_breakpoints.dart';
 import 'package:nexago_app/core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import 'package:nexago_app/core/theme/app_typography.dart';
@@ -12,6 +14,9 @@ import '../../../../tournaments/domain/tournament_match_kit_color.dart';
 import '../mesa_sun/mesa_sun.dart';
 import 'organizer_match_kit_color_widgets.dart';
 import 'organizer_match_live_table_widgets.dart' show LiveTableTeamData;
+
+part 'organizer_match_live_table_start_serve_tablet.dart';
+part 'organizer_match_live_table_start_serve_tablet_court.dart';
 
 /// Configuração escolhida antes do 1º ponto do set.
 class LiveTableStartConfig {
@@ -55,6 +60,7 @@ class LiveTableStartServeScreen extends StatefulWidget {
     this.initialKitA,
     this.initialKitB,
     this.enabled = true,
+    this.setNumber,
   });
 
   final LiveTableTeamData teamA;
@@ -70,6 +76,9 @@ class LiveTableStartServeScreen extends StatefulWidget {
   final KitColor? initialKitA;
   final KitColor? initialKitB;
   final bool enabled;
+
+  /// Set que vai começar (1, 2, …): o botão do tablet diz "Iniciar Set N".
+  final int? setNumber;
 
   @override
   State<LiveTableStartServeScreen> createState() =>
@@ -147,8 +156,27 @@ class _LiveTableStartServeScreenState extends State<LiveTableStartServeScreen> {
 
   void _draw() => _select(math.Random().nextBool() ? 'A' : 'B', toss: true);
 
+  void _confirm(String serving) => widget.onConfirm(
+        LiveTableStartConfig(
+          servingSide: serving,
+          slotA: _slotA,
+          slotB: _slotB,
+          leftSide: _left,
+          kitA: _kitA,
+          kitB: _kitB,
+          toss: _toss,
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
+    final window = MediaQuery.sizeOf(context);
+    if (NexaBreakpoints.usesNavigationRail(window)) {
+      return _TabletStartServe(
+        state: this,
+        landscape: window.width > window.height,
+      );
+    }
     final colors = context.themeColors;
     final landscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
@@ -174,17 +202,7 @@ class _LiveTableStartServeScreenState extends State<LiveTableStartServeScreen> {
               sun && ctaDisabled ? const MesaSunDashedBorder() : null,
           child: FilledButton(
             onPressed: serving != null && widget.enabled
-                ? () => widget.onConfirm(
-                      LiveTableStartConfig(
-                        servingSide: serving,
-                        slotA: _slotA,
-                        slotB: _slotB,
-                        leftSide: _left,
-                        kitA: _kitA,
-                        kitB: _kitB,
-                        toss: _toss,
-                      ),
-                    )
+                ? () => _confirm(serving)
                 : null,
             style: FilledButton.styleFrom(
               backgroundColor: AppColors.brand,

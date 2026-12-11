@@ -1830,6 +1830,7 @@ class _OrganizerMatchLiveTablePageState
                             teamB: teamB,
                             courtLabel: court,
                             enabled: !_saving,
+                            setNumber: setIdx + 1,
                             initial: _startPrefill(setIdx, match.bestOf),
                             initialKitA: KitColors.byId(match.kitColorA),
                             initialKitB: KitColors.byId(match.kitColorB),

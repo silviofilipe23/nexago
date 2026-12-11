@@ -58,7 +58,53 @@ void main() {
       expect(ScheduleGridLogic.timeLabel(slots[1]), '08:30');
     });
 
-    test('matchBlockHeight is always one 30-minute slot', () {
+    test('matchStartMinute uses the real start, not the slot', () {
+      final gridStart = nexagoEventDateTime(
+        year: 2026,
+        month: 6,
+        day: 16,
+        hour: 8,
+      );
+      final match = _match(
+        scheduleTime: nexagoEventDateTime(
+          year: 2026,
+          month: 6,
+          day: 16,
+          hour: 9,
+          minute: 35,
+        ),
+      );
+      expect(
+        ScheduleGridLogic.matchStartMinute(match: match, gridStart: gridStart),
+        95,
+      );
+    });
+
+    test('matchStartMinute aligns SP wall clock when scheduleTime is local',
+        () {
+      final gridStart = nexagoEventDateTime(
+        year: 2026,
+        month: 6,
+        day: 16,
+        hour: 8,
+      );
+      // Simula Timestamp.toDate() no fuso de São Paulo (14:30 local).
+      final scheduleLocal = nexagoEventDateTime(
+        year: 2026,
+        month: 6,
+        day: 16,
+        hour: 14,
+        minute: 30,
+      ).toLocal();
+      final match = _match(scheduleTime: scheduleLocal);
+      expect(
+        ScheduleGridLogic.matchStartMinute(match: match, gridStart: gridStart),
+        390,
+      );
+      expect(ScheduleGridLogic.timeLabel(scheduleLocal), '14:30');
+    });
+
+    test('matchDurationMinutes prefers the stored end time', () {
       final match = _match(
         scheduleTime: nexagoEventDateTime(
           year: 2026,
@@ -75,85 +121,27 @@ void main() {
         ),
       );
       expect(
-        ScheduleGridLogic.matchBlockHeight(
-          match: match,
-          defaultDurationMin: 50,
-        ),
-        ScheduleGridLogic.slotHeight,
+        ScheduleGridLogic.matchDurationMinutes(match, defaultDurationMin: 30),
+        50,
       );
     });
 
-    test('matchTopOffset snaps start to 30-minute slot row', () {
-      final gridStart = nexagoEventDateTime(
-        year: 2026,
-        month: 6,
-        day: 16,
-        hour: 8,
-      );
+    test('matchDurationMinutes falls back to the tournament default', () {
       final match = _match(
         scheduleTime: nexagoEventDateTime(
           year: 2026,
           month: 6,
           day: 16,
-          hour: 9,
-          minute: 35,
+          hour: 8,
         ),
       );
       expect(
-        ScheduleGridLogic.matchTopOffset(match: match, gridStart: gridStart),
-        ScheduleGridLogic.slotHeight * 3,
+        ScheduleGridLogic.matchDurationMinutes(match, defaultDurationMin: 40),
+        40,
       );
     });
 
-    test('matchTopOffset positions card by schedule time', () {
-      final gridStart = nexagoEventDateTime(
-        year: 2026,
-        month: 6,
-        day: 16,
-        hour: 8,
-      );
-      final match = _match(
-        scheduleTime: nexagoEventDateTime(
-          year: 2026,
-          month: 6,
-          day: 16,
-          hour: 9,
-        ),
-      );
-      expect(
-        ScheduleGridLogic.matchTopOffset(match: match, gridStart: gridStart),
-        ScheduleGridLogic.slotHeight * 2,
-      );
-    });
-
-    test('matchTopOffset aligns SP wall clock when scheduleTime is local', () {
-      final gridStart = nexagoEventDateTime(
-        year: 2026,
-        month: 6,
-        day: 16,
-        hour: 8,
-      );
-      // Simula Timestamp.toDate() no fuso de São Paulo (14:30 local).
-      final scheduleUtc = nexagoEventDateTime(
-        year: 2026,
-        month: 6,
-        day: 16,
-        hour: 14,
-        minute: 30,
-      );
-      final scheduleLocal = scheduleUtc.toLocal();
-      final match = _match(scheduleTime: scheduleLocal);
-      expect(
-        ScheduleGridLogic.matchTopOffset(match: match, gridStart: gridStart),
-        ScheduleGridLogic.slotHeight * 13,
-      );
-      expect(
-        ScheduleGridLogic.timeLabel(scheduleLocal),
-        '14:30',
-      );
-    });
-
-    test('matchTimeRange shows floored 30-minute window', () {
+    test('matchTimeRange shows the real start and end, like the portal', () {
       final match = _match(
         scheduleTime: nexagoEventDateTime(
           year: 2026,
@@ -165,7 +153,27 @@ void main() {
       );
       expect(
         ScheduleGridLogic.matchTimeRange(match, defaultDurationMin: 50),
-        '09:30-10:00',
+        '09:35–10:25',
+      );
+    });
+
+    test('dayNumericLabel formats the day as dd/MM', () {
+      expect(ScheduleGridLogic.dayNumericLabel('2026-06-07'), '07/06');
+      expect(ScheduleGridLogic.dayNumericLabel('invalid'), 'invalid');
+    });
+
+    test('matchScoreLabel joins the sets and is empty without points', () {
+      expect(ScheduleGridLogic.matchScoreLabel(_match()), '');
+      expect(
+        ScheduleGridLogic.matchScoreLabel(
+          _match(
+            sets: const [
+              TournamentMatchSet(a: 21, b: 15),
+              TournamentMatchSet(a: 18, b: 21),
+            ],
+          ),
+        ),
+        '21-15, 18-21',
       );
     });
 
@@ -247,36 +255,17 @@ void main() {
       expect(header.phaseLabel, contains('GRUPO'));
     });
 
-    test('categoryAccentColors assigns stable distinct colors', () {
-      final colors = ScheduleGridLogic.categoryAccentColors([
-        'cat-b',
-        'cat-a',
-        'cat-c',
-      ]);
-      expect(colors.length, 3);
-      expect(colors['cat-a'], isNotNull);
-      expect(colors['cat-b'], isNotNull);
-      expect(colors['cat-c'], isNotNull);
-      expect(colors['cat-a'], isNot(colors['cat-b']));
-      expect(
-        ScheduleGridLogic.categoryAccentColors(['cat-a'])['cat-a'],
-        colors['cat-a'],
-      );
+    test('categoryTones follows the tournament category order', () {
+      final tones = ScheduleGridLogic.categoryTones(['cat-b', 'cat-a', '']);
+      expect(tones.keys, ['cat-b', 'cat-a']);
+      expect(tones['cat-b'], ScheduleGridLogic.categoryTonePalette[0]);
+      expect(tones['cat-a'], ScheduleGridLogic.categoryTonePalette[1]);
     });
 
-    test('matchCardAccentColor attenuates finished matches', () {
-      final colors = ScheduleGridLogic.categoryAccentColors(['cat1']);
-      final live = ScheduleGridLogic.matchCardAccentColor(
-        categoryId: 'cat1',
-        categoryColors: colors,
-        phase: ScheduleGridMatchPhase.live,
-      );
-      final finished = ScheduleGridLogic.matchCardAccentColor(
-        categoryId: 'cat1',
-        categoryColors: colors,
-        phase: ScheduleGridMatchPhase.finished,
-      );
-      expect(finished.a, lessThan(live.a));
+    test('categoryTones wraps around the portal palette', () {
+      final ids = [for (var i = 0; i < 9; i++) 'c$i'];
+      final tones = ScheduleGridLogic.categoryTones(ids);
+      expect(tones['c8'], ScheduleGridLogic.categoryTonePalette[0]);
     });
 
     test('gridTimeSlotsForDay expands when match ends after 23:30', () {

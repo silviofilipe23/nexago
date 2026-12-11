@@ -8,22 +8,37 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../friendly_match/domain/friendly_match_providers.dart';
+import '../../domain/athlete_profile_providers.dart';
 import '../../domain/athlete_shell_providers.dart';
+import '../../domain/jogar/jogar_hub_badges_provider.dart';
 import '../../domain/jogar/jogar_hub_logic.dart';
+import '../../domain/sport_art_catalog.dart';
 import '../widgets/athlete_home/athlete_account_sheet.dart';
 import 'jogar_destinations.dart';
-import 'widgets/jogar_door_card.dart';
+import 'widgets/jogar_compact_card.dart';
+import 'widgets/jogar_favorites_strip.dart';
+import 'widgets/jogar_feature_card.dart';
 import 'widgets/jogar_more_list.dart';
 import 'widgets/jogar_next_game_card.dart';
 
-/// Respiro entre as portas, nos dois eixos.
-const double _wideGridMinWidth = 600;
-const double _gridGap = AppSpacing.md;
+/// A partir daqui o hub usa o layout de tablet (cards lado a lado).
+const double _wideMinWidth = 600;
+const double _gap = AppSpacing.md;
+const double _wideGap = AppSpacing.lg;
 
-/// Hub da aba Jogar (direção "B · Portas" do canvas "Hub Jogar —
-/// protótipos"): o próximo jogo, quatro portas grandes e a lista "Mais jeitos
-/// de jogar". Cada porta abre uma tela que já existe; Reservar quadra troca
-/// para o mapa dentro da própria aba.
+/// Altura dos cards com foto: no celular o de quadra é o maior.
+const double _courtsHeight = 176;
+const double _tournamentsHeight = 144;
+const double _wideFeatureHeight = 208;
+
+const _tournamentsArt = 'assets/images/compete/torneios.webp';
+const _courtsFallbackArt = 'assets/images/sports/beach_tennis.webp';
+
+/// Hub da aba Jogar (protótipos "Jogar — Celular" e "Jogar — iPad"): o
+/// próximo jogo, Reservar quadra e Torneios com foto, Clubinho e Bora Jogar
+/// compactos, a lista "Mais jeitos de jogar" e as arenas favoritas. Cada card
+/// abre uma tela que já existe; Reservar quadra troca para o mapa dentro da
+/// própria aba.
 class JogarHubPage extends ConsumerWidget {
   const JogarHubPage({super.key});
 
@@ -69,25 +84,13 @@ class JogarHubPage extends ConsumerWidget {
                       AppSpacing.screenH,
                       bottomClearance,
                     ),
-                    sliver: SliverList.list(
-                      children: [
-                        const JogarNextGameCard(),
-                        _DoorGrid(doors: layout.doors),
-                        const SizedBox(height: AppSpacing.sectionGap),
-                        Text(
-                          'Mais jeitos de jogar',
-                          style: AppTypography.titleM.copyWith(
-                            color: context.themeColors.onSurface,
-                          ),
+                    sliver: SliverToBoxAdapter(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => _HubBody(
+                          layout: layout,
+                          wide: constraints.maxWidth >= _wideMinWidth,
                         ),
-                        const SizedBox(height: AppSpacing.md),
-                        JogarMoreList(
-                          items: [
-                            for (final d in layout.more)
-                              _moreItem(context, ref, d),
-                          ],
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ],
@@ -96,6 +99,50 @@ class JogarHubPage extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _HubBody extends ConsumerWidget {
+  const _HubBody({required this.layout, required this.wide});
+
+  final JogarHubLayout layout;
+  final bool wide;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.themeColors;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const JogarNextGameCard(),
+        _PrimaryModes(layout: layout, wide: wide),
+        const SizedBox(height: AppSpacing.sectionGap),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+          child: Text(
+            'MAIS JEITOS DE JOGAR',
+            style: AppTypography.eyebrow.copyWith(
+              color: colors.onSurfaceMuted,
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        JogarMoreList(
+          grid: wide,
+          items: [for (final d in layout.more) _moreItem(context, ref, d)],
+        ),
+        SizedBox(height: wide ? _wideGap : _gap),
+        JogarFavoritesStrip(
+          wide: wide,
+          onOpenAll: () => openJogarDestination(
+            context,
+            ref,
+            JogarDestination.favoriteArenas,
+          ),
+        ),
+      ],
     );
   }
 
@@ -108,7 +155,7 @@ class JogarHubPage extends ConsumerWidget {
     return JogarMoreItem(
       key: Key('jogar-more-${d.name}'),
       title: info.title,
-      description: info.description,
+      description: wide ? info.description : info.shortDescription,
       icon: info.icon,
       accent: jogarDestinationAccent(context, d),
       onTap: () => openJogarDestination(context, ref, d),
@@ -116,93 +163,197 @@ class JogarHubPage extends ConsumerWidget {
   }
 }
 
-class _JogarHeader extends StatelessWidget {
-  const _JogarHeader();
+/// Os quatro jeitos principais: dois com foto e dois compactos. Celular:
+/// fotos empilhadas e compactos lado a lado. Tablet: grade 2×2.
+class _PrimaryModes extends ConsumerWidget {
+  const _PrimaryModes({required this.layout, required this.wide});
+
+  final JogarHubLayout layout;
+  final bool wide;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    return Row(
-      children: [
-        const AthleteAccountButton(origin: 'jogar'),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final badges = ref.watch(jogarHubBadgesProvider);
+    final sport = ref.watch(athleteProfileProvider).valueOrNull?.sport;
+    final courtsArt = SportArtCatalog.assetFor(sport) ?? _courtsFallbackArt;
+    final gap = wide ? _wideGap : _gap;
+
+    Widget feature(JogarDestination d, double height) {
+      final info = jogarDestinationInfo(d);
+      final isCourts = d == JogarDestination.courts;
+      return JogarFeatureCard(
+        key: Key('jogar-door-${d.name}'),
+        title: info.title,
+        description: wide ? info.description : info.shortDescription,
+        icon: info.icon,
+        imageAsset: isCourts ? courtsArt : _tournamentsArt,
+        height: height,
+        badge: badges.of(d),
+        highlighted: isCourts,
+        largeTitle: wide,
+        onTap: () => openJogarDestination(context, ref, d),
+      );
+    }
+
+    Widget compact(JogarDestination d) {
+      final info = jogarDestinationInfo(d);
+      return JogarCompactCard(
+        key: Key('jogar-door-${d.name}'),
+        title: info.title,
+        description: wide ? info.description : info.shortDescription,
+        icon: info.icon,
+        accent: jogarDestinationAccent(context, d),
+        badge: badges.of(d),
+        roomy: wide,
+        onTap: () => openJogarDestination(context, ref, d),
+      );
+    }
+
+    Widget pair(Widget a, Widget b) => IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Jogar',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w900,
-                      color: colors.onSurface,
-                      letterSpacing: -0.5,
-                    ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                'ESCOLHA COMO VOCÊ QUER JOGAR',
-                style: AppTypography.eyebrow.copyWith(
-                  color: colors.onSurfaceMuted,
-                ),
-              ),
+              Expanded(child: a),
+              SizedBox(width: gap),
+              Expanded(child: b),
             ],
           ),
-        ),
+        );
+
+    final courts = layout.featured.first;
+    final tournaments = layout.featured.last;
+    final compactRow = pair(
+      compact(layout.compact.first),
+      compact(layout.compact.last),
+    );
+
+    if (wide) {
+      return Column(
+        children: [
+          pair(
+            feature(courts, _wideFeatureHeight),
+            feature(tournaments, _wideFeatureHeight),
+          ),
+          SizedBox(height: gap),
+          compactRow,
+        ],
+      );
+    }
+    return Column(
+      children: [
+        feature(courts, _courtsHeight),
+        SizedBox(height: gap),
+        feature(tournaments, _tournamentsHeight),
+        SizedBox(height: gap),
+        compactRow,
       ],
     );
   }
 }
 
-class _DoorGrid extends ConsumerWidget {
-  const _DoorGrid({required this.doors});
+/// Celular: a cidade em cima do título, como no protótipo. Tablet: o convite
+/// em cima do título e a cidade numa pílula ao lado da busca.
+class _JogarHeader extends ConsumerWidget {
+  const _JogarHeader();
 
-  final List<JogarDestination> doors;
+  static const _invite = 'ESCOLHA COMO VOCÊ QUER JOGAR';
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final pending = ref.watch(friendlyMatchPendingCountProvider);
+    final colors = context.themeColors;
+    final city =
+        ref.watch(athleteProfileProvider).valueOrNull?.city.trim() ?? '';
 
-    Widget door(JogarDestination d) {
-      final info = jogarDestinationInfo(d);
-      return Expanded(
-        child: JogarDoorCard(
-          key: Key('jogar-door-${d.name}'),
-          title: info.title,
-          description: info.description,
-          icon: info.icon,
-          accent: jogarDestinationAccent(context, d),
-          badge: d == JogarDestination.boraJogar
-              ? boraJogarBadgeLabel(pending)
-              : null,
-          onTap: () => openJogarDestination(context, ref, d),
-        ),
-      );
-    }
-
-    // Tablet: as quatro portas numa linha só, senão viram cartazes enormes.
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = constraints.maxWidth >= _wideGridMinWidth ? 4 : 2;
-        return Column(
+        final wide = constraints.maxWidth >= _wideMinWidth;
+        final showCityPill = wide && city.isNotEmpty;
+        final eyebrow = wide || city.isEmpty ? _invite : city.toUpperCase();
+
+        return Row(
           children: [
-            for (var row = 0; row < doors.length; row += columns) ...[
-              if (row > 0) const SizedBox(height: _gridGap),
-              Row(
+            const AthleteAccountButton(origin: 'jogar'),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  for (var col = 0; col < columns; col++) ...[
-                    if (col > 0) const SizedBox(width: _gridGap),
-                    if (row + col < doors.length)
-                      door(doors[row + col])
-                    else
-                      const Spacer(),
-                  ],
+                  Text(
+                    eyebrow,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.eyebrow.copyWith(
+                      color: colors.brandText,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Jogar',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w900,
+                          color: colors.onSurface,
+                          letterSpacing: -0.5,
+                        ),
+                  ),
                 ],
               ),
+            ),
+            if (showCityPill) ...[
+              const SizedBox(width: AppSpacing.sm),
+              _CityPill(city: city),
             ],
+            const SizedBox(width: AppSpacing.sm),
+            IconButton.filledTonal(
+              key: const Key('jogar-search'),
+              tooltip: 'Buscar quadra',
+              onPressed: () => openJogarDestination(
+                context,
+                ref,
+                JogarDestination.courts,
+              ),
+              style: IconButton.styleFrom(
+                backgroundColor: colors.surfaceCard,
+                foregroundColor: colors.onSurface,
+              ),
+              icon: const Icon(Icons.search_rounded, size: 20),
+            ),
           ],
         );
       },
+    );
+  }
+}
+
+class _CityPill extends StatelessWidget {
+  const _CityPill({required this.city});
+
+  final String city;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    return Container(
+      key: const Key('jogar-city'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: colors.surfaceCard,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.location_on_rounded, size: 16, color: colors.brandText),
+          const SizedBox(width: 4),
+          Text(
+            city,
+            style: AppTypography.labelS.copyWith(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: colors.onSurface,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

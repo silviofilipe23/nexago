@@ -21,11 +21,17 @@ class JogarDestinationInfo {
   const JogarDestinationInfo({
     required this.title,
     required this.description,
+    required this.shortDescription,
     required this.icon,
   });
 
   final String title;
+
+  /// Texto do tablet, onde o card tem espaço.
   final String description;
+
+  /// Texto do celular: cabe em uma linha nos cards compactos e na lista.
+  final String shortDescription;
   final IconData icon;
 }
 
@@ -33,46 +39,55 @@ JogarDestinationInfo jogarDestinationInfo(JogarDestination d) => switch (d) {
       JogarDestination.courts => const JogarDestinationInfo(
           title: 'Reservar quadra',
           description: 'Arenas e horários perto de você',
+          shortDescription: 'Arenas e horários perto de você',
           icon: Icons.event_available_rounded,
         ),
       JogarDestination.clubinho => const JogarDestinationInfo(
           title: 'Clubinho',
           description: 'Jogo aberto: entre na lista e jogue',
+          shortDescription: 'Entre na lista',
           icon: Icons.groups_rounded,
         ),
       JogarDestination.boraJogar => const JogarDestinationInfo(
           title: 'Bora Jogar',
-          description: 'Chame atletas para um jogo',
+          description: 'Chame atletas para uma partida',
+          shortDescription: 'Chame atletas',
           icon: Icons.waving_hand_rounded,
         ),
       JogarDestination.tournaments => const JogarDestinationInfo(
           title: 'Torneios e ligas',
-          description: 'Inscrições abertas e suas competições',
+          description: 'Chaves e suas competições ativas',
+          shortDescription: 'Chaves e competições ativas',
           icon: Icons.emoji_events_rounded,
         ),
       JogarDestination.classes => const JogarDestinationInfo(
           title: 'Aulas e treinos',
           description: 'Turmas e particulares nas arenas',
+          shortDescription: 'Turmas e particulares',
           icon: Icons.school_rounded,
         ),
       JogarDestination.peladas => const JogarDestinationInfo(
           title: 'Peladas',
           description: 'Seus jogos avulsos e placares',
+          shortDescription: 'Jogos avulsos e placares',
           icon: Icons.scoreboard_outlined,
         ),
       JogarDestination.waitlist => const JogarDestinationInfo(
           title: 'Lista de espera',
           description: 'Aviso quando abrir um horário',
+          shortDescription: 'Aviso quando abrir horário',
           icon: Icons.notifications_active_outlined,
         ),
       JogarDestination.schedulePlans => const JogarDestinationInfo(
           title: 'Planos de horário',
           description: 'Seu horário fixo toda semana',
+          shortDescription: 'Horário fixo toda semana',
           icon: Icons.event_repeat_rounded,
         ),
       JogarDestination.favoriteArenas => const JogarDestinationInfo(
           title: 'Arenas favoritas',
           description: 'Reserve de novo em poucos toques',
+          shortDescription: 'Reserve de novo em poucos toques',
           icon: Icons.favorite_border_rounded,
         ),
     };

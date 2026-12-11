@@ -52,9 +52,7 @@ class AthleteQuestPage extends ConsumerWidget {
                         summary: summary,
                         weekDays: questUi.weekDays,
                         onReserveTap: () {
-                          ref
-                              .read(athleteShellTabIndexProvider.notifier)
-                              .state = athleteShellReservarTabIndex;
+                          openCourtBookingTab(ref.read);
                           context.pop();
                         },
                       ),

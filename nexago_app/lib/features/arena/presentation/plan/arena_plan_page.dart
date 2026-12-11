@@ -18,6 +18,7 @@ import '../../data/arena_subscription_repository.dart';
 import '../widgets/arena_dashboard_tokens.dart';
 import 'arena_subscription_pending_page.dart';
 import 'widgets/arena_plan_open_charge_card.dart';
+import 'package:nexago_app/core/router/navigation_helpers.dart';
 
 /// Escolha e assinatura do plano da arena (gestor). Cobrança recorrente via
 /// Asaas: PIX (QR in-app) ou cartão (checkout hospedado).
@@ -46,7 +47,9 @@ class _ArenaPlanPageState extends ConsumerState<ArenaPlanPage> {
         child: NexaPageHeader(
           topGap: 8,
           padding: const EdgeInsets.fromLTRB(16, 0, 20, 12),
-          header: _PlanPageToolbar(onBack: () => context.pop()),
+          header: _PlanPageToolbar(
+            onBack: () => popOrGo(context, AppRoutes.home),
+          ),
           child: CustomScrollView(
             physics: ArenaDashboardTokens.shellScrollPhysics,
             slivers: [

@@ -115,6 +115,26 @@ class ArenaClubsRepository {
         );
   }
 
+  /// Próximas sessões abertas de todas as arenas, a partir de hoje.
+  ///
+  /// Só a faixa em `date` vai ao Firestore (índice automático de campo
+  /// único); status e horário já passado saem aqui, sem pedir índice
+  /// composto novo.
+  Stream<List<ArenaClubSession>> watchOpenClubSessions({int limit = 60}) {
+    return _firestore
+        .collection(sessionsCollection)
+        .where('date', isGreaterThanOrEqualTo: _todayKey())
+        .orderBy('date')
+        .limit(limit)
+        .snapshots()
+        .map(
+          (snap) => openClubSessionsForDiscovery(
+            snap.docs.map(ArenaClubSession.fromFirestore),
+            now: DateTime.now(),
+          ),
+        );
+  }
+
   /// Uma sessão em tempo real (`null` se não existir).
   Stream<ArenaClubSession?> watchClubSession(String sessionId) {
     final id = sessionId.trim();

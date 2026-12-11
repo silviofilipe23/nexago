@@ -42,9 +42,14 @@ import 'widgets/athlete_home/athlete_account_sheet.dart';
 /// posicionamento dos controles flutuantes, que precisam ficar acima dele.
 const double _sheetInitialSize = 0.32;
 
-/// Aba Reservar — mapa de arenas com a lista num sheet arrastável.
+/// Mapa de arenas com a lista num sheet arrastável. Mora na aba Jogar, atrás
+/// da porta "Reservar quadra".
 class ArenaListPage extends ConsumerStatefulWidget {
-  const ArenaListPage({super.key});
+  const ArenaListPage({super.key, this.onBack});
+
+  /// Volta para o hub da aba Jogar. Com ele, a seta ocupa o lugar do botão da
+  /// conta no topo.
+  final VoidCallback? onBack;
 
   @override
   ConsumerState<ArenaListPage> createState() => _ArenaListPageState();
@@ -95,8 +100,7 @@ class _ArenaListPageState extends ConsumerState<ArenaListPage>
       // Início. Só há "entrar" quando ela é a aba da vez — o que pode já ser
       // verdade agora, se o app abriu direto aqui (deep link, ou o atleta
       // voltando para onde estava).
-      if (ref.read(athleteShellTabIndexProvider) ==
-          athleteShellReservarTabIndex) {
+      if (_isOnScreen()) {
         unawaited(_ensureLocationPermission());
       } else {
         unawaited(_refreshLocationStatus());
@@ -120,11 +124,14 @@ class _ArenaListPageState extends ConsumerState<ArenaListPage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
     if (state != AppLifecycleState.resumed) return;
-    if (ref.read(athleteShellTabIndexProvider) != athleteShellReservarTabIndex) {
-      return;
-    }
+    if (!_isOnScreen()) return;
     unawaited(_refreshLocationStatus());
   }
+
+  /// O mapa só está à vista com a aba Jogar aberta nele (e não no hub).
+  bool _isOnScreen() =>
+      ref.read(athleteShellTabIndexProvider) == athleteShellJogarTabIndex &&
+      ref.read(jogarTabViewProvider) == JogarTabView.courts;
 
   // ------------------------------------------------------------ localização
 
@@ -580,7 +587,11 @@ class _ArenaListPageState extends ConsumerState<ArenaListPage>
     // Entrar na aba é o momento de pedir a permissão: aqui a localização é o
     // assunto da tela, e o diálogo do sistema chega explicado pelo contexto.
     ref.listen(athleteShellTabIndexProvider, (previous, next) {
-      if (next != athleteShellReservarTabIndex || previous == next) return;
+      if (previous == next || !_isOnScreen()) return;
+      unawaited(_ensureLocationPermission());
+    });
+    ref.listen(jogarTabViewProvider, (previous, next) {
+      if (previous == next || !_isOnScreen()) return;
       unawaited(_ensureLocationPermission());
     });
 
@@ -692,12 +703,9 @@ class _ArenaListPageState extends ConsumerState<ArenaListPage>
       return _MapUnavailableFallback(
         topInset: topInset,
         header: _buildHeaderOverlay(compact: true),
-        list: buildList(
-          ref
-              .watch(athleteShellScrollRegistryProvider)
-              .controllerFor(athleteShellReservarTabIndex),
-          separateOffMap: false,
-        ),
+        // O controller da aba é do hub Jogar, que fica montado ao lado: dois
+        // scrolls no mesmo controller quebram. Aqui a lista rola sozinha.
+        list: buildList(null, separateOffMap: false),
       );
     }
 
@@ -815,7 +823,10 @@ class _ArenaListPageState extends ConsumerState<ArenaListPage>
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
             children: [
-              const AthleteAccountButton(origin: 'reservar'),
+              if (widget.onBack case final onBack?)
+                _MapBackButton(onTap: onBack)
+              else
+                const AthleteAccountButton(origin: 'reservar'),
               const SizedBox(width: 8),
               Expanded(
                 child: ArenaMapSearchBar(
@@ -901,6 +912,39 @@ class _MapUnavailableFallback extends StatelessWidget {
         ),
         Expanded(child: list),
       ],
+    );
+  }
+}
+
+/// Seta de volta ao hub da aba Jogar, do tamanho do botão da conta que ela
+/// substitui (o mapa fica atrás, então leva fundo próprio).
+class _MapBackButton extends StatelessWidget {
+  const _MapBackButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    return Tooltip(
+      message: 'Voltar para Jogar',
+      child: Material(
+        color: colors.surfaceRaised,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(
+              Icons.arrow_back_rounded,
+              size: 22,
+              color: colors.onSurface,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

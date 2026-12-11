@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../core/layout/app_scaffold.dart';
-import '../../../core/router/routes.dart';
+import 'arena_booking_navigation.dart';
 import '../../../core/theme/app_colors.dart';
 
 class BookingBlockedPage extends StatelessWidget {
@@ -70,14 +69,7 @@ class BookingBlockedPage extends StatelessWidget {
                   ),
                   const SizedBox(height: 20),
                   FilledButton.icon(
-                    onPressed: () {
-                      context.go(
-                        Uri(
-                          path: AppRoutes.discover,
-                          queryParameters: const {'tab': 'reservar'},
-                        ).toString(),
-                      );
-                    },
+                    onPressed: () => openDiscoverReservarTab(context),
                     icon: const Icon(Icons.schedule_rounded),
                     label: const Text('Buscar arenas'),
                     style: FilledButton.styleFrom(

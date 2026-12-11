@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:nexago_app/core/layout/nexa_app_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:nexago_app/core/theme/app_typography.dart';
 
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../domain/tournament_discovery_providers.dart';
 import 'focus/widgets/focus_now_hero.dart';
 import 'widgets/bracket/double_elimination_bracket_view.dart';
+import 'package:nexago_app/core/router/navigation_helpers.dart';
+import 'package:nexago_app/core/router/routes.dart';
 
 class DoubleEliminationBracketPage extends ConsumerWidget {
   const DoubleEliminationBracketPage({
@@ -40,7 +41,7 @@ class DoubleEliminationBracketPage extends ConsumerWidget {
           tooltip: 'Voltar',
           icon: Icon(Icons.arrow_back_rounded,
               color: context.themeColors.onSurface),
-          onPressed: () => context.pop(),
+          onPressed: () => popOrGo(context, AppRoutes.home),
         ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

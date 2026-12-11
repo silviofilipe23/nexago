@@ -93,13 +93,12 @@ void openDiscoverCompeteTab(BuildContext context, {WidgetRef? ref}) {
 
 void openDiscoverReservarTab(BuildContext context, {WidgetRef? ref}) {
   if (ref != null) {
-    ref.read(athleteShellTabIndexProvider.notifier).state =
-        athleteShellReservarTabIndex;
+    openCourtBookingTab(ref.read);
   } else {
     try {
-      ProviderScope.containerOf(context, listen: false)
-          .read(athleteShellTabIndexProvider.notifier)
-          .state = athleteShellReservarTabIndex;
+      openCourtBookingTab(
+        ProviderScope.containerOf(context, listen: false).read,
+      );
     } catch (_) {
       // Sem Riverpod acima na árvore — initialIndex do discover resolve a aba.
     }

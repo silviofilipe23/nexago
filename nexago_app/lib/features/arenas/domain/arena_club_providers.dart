@@ -17,6 +17,12 @@ final arenaUpcomingClubSessionsProvider = StreamProvider.autoDispose
       .watchUpcomingClubSessions(arenaId);
 });
 
+/// Clubinhos abertos de todas as arenas (porta Clubinho da aba Jogar).
+final openClubSessionsProvider =
+    StreamProvider.autoDispose<List<ArenaClubSession>>((ref) {
+  return ref.watch(arenaClubsRepositoryProvider).watchOpenClubSessions();
+});
+
 /// Uma sessão de Clubinho (tempo real).
 final clubSessionProvider = StreamProvider.autoDispose
     .family<ArenaClubSession?, String>((ref, sessionId) {

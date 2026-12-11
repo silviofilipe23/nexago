@@ -17,6 +17,8 @@ import 'public_koc_round_page.dart';
 import 'widgets/follow_match_button.dart';
 import 'widgets/live_stream/tournament_live_stream_player.dart';
 import '../../../core/errors/friendly_error_message.dart';
+import 'package:nexago_app/core/router/navigation_helpers.dart';
+import 'package:nexago_app/core/router/routes.dart';
 
 /// Live do torneio que mostra ESTA partida: só com ela em andamento e na
 /// quadra da câmera. Partida encerrada ou de outra quadra tocaria o vídeo de
@@ -81,6 +83,7 @@ class _PublicMatchLivePageState extends ConsumerState<PublicMatchLivePage> {
 
     return Scaffold(
       appBar: NexaAppBar(
+        leading: rootBackButton(context, AppRoutes.home),
         title: Text(tournament?.name ?? 'Ao vivo'),
         actions: [
           if (match != null) FollowMatchButton(match: match, compact: true),

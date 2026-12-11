@@ -890,6 +890,9 @@ abstract final class AppRoutes {
   static const String clubSession = '/clubinho/:sessionId';
   static const String clubSessionPix = '/clubinho/:sessionId/pix';
 
+  /// Clubinhos abertos de todas as arenas (porta da aba Jogar).
+  static const String clubSessionsDiscovery = '/clubinhos';
+
   /// Pagamentos / saldo (gestor). Filha de [arenaSettings] — evita conflito com `/arena/:arenaId`.
   static const String arenaPayments = '/arena/settings/payments';
 
@@ -1497,6 +1500,7 @@ abstract final class AppRouteNames {
       'arenaProfessionalConversation';
   static const String clubSession = 'clubSession';
   static const String clubSessionPix = 'clubSessionPix';
+  static const String clubSessionsDiscovery = 'clubSessionsDiscovery';
   static const String arenaSettings = 'arenaSettings';
   static const String arenaAvailabilitySettings = 'arenaAvailabilitySettings';
   static const String arenaAvailabilitySlotsSuccess =

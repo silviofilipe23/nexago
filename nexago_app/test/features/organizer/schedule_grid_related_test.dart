@@ -197,6 +197,98 @@ void main() {
     });
   });
 
+  group('ScheduleGridRelatedLogic — ver jogos', () {
+    const roster = {
+      'a': [
+        ScheduleGridRosterMember(uid: 'u-ana', name: 'Ana'),
+        ScheduleGridRosterMember(uid: 'u-bia', name: 'Bia'),
+      ],
+      'x': [
+        ScheduleGridRosterMember(uid: 'u-ana', name: 'Ana'),
+        ScheduleGridRosterMember(uid: 'u-iara', name: 'Iara'),
+      ],
+    };
+
+    test('a partida da própria equipe entra', () {
+      expect(
+        ScheduleGridRelatedLogic.sharesTeam(
+          _match(id: 'm', teamAId: 'c', teamBId: 'a'),
+          'a',
+          rosterByTeamId: const {},
+        ),
+        isTrue,
+      );
+    });
+
+    test('a atleta da equipe em outra categoria também entra', () {
+      expect(
+        ScheduleGridRelatedLogic.sharesTeam(
+          _match(id: 'm', categoryId: 'cat2', teamAId: 'x', teamBId: 'd'),
+          'a',
+          rosterByTeamId: roster,
+        ),
+        isTrue,
+      );
+    });
+
+    test('partida sem ninguém da equipe fica de fora', () {
+      expect(
+        ScheduleGridRelatedLogic.sharesTeam(
+          _match(id: 'm', teamAId: 'c', teamBId: 'd'),
+          'a',
+          rosterByTeamId: roster,
+        ),
+        isFalse,
+      );
+      expect(
+        ScheduleGridRelatedLogic.sharesTeam(
+          _match(id: 'm'),
+          '  ',
+          rosterByTeamId: roster,
+        ),
+        isFalse,
+      );
+    });
+
+    test('rodada KOTC com a equipe no elenco entra', () {
+      expect(
+        ScheduleGridRelatedLogic.sharesTeam(
+          _match(
+            id: 'k',
+            matchType: 'koc round',
+            teamAId: '',
+            teamBId: '',
+            kocTeamIds: const ['c', 'a'],
+          ),
+          'a',
+          rosterByTeamId: const {},
+        ),
+        isTrue,
+      );
+    });
+
+    test('recorte: os ids das partidas da equipe', () {
+      final ids = ScheduleGridRelatedLogic.teamMatchIds(
+        [
+          _match(id: 'm1', teamAId: 'a', teamBId: 'b'),
+          _match(id: 'm2', teamAId: 'c', teamBId: 'd'),
+          _match(id: 'm3', categoryId: 'cat2', teamAId: 'x', teamBId: 'd'),
+        ],
+        'a',
+        rosterByTeamId: roster,
+      );
+      expect(ids, {'m1', 'm3'});
+    });
+
+    test('texto do chip do filtro', () {
+      expect(
+        ScheduleGridRelatedLogic.teamFilterLabel(' Ana / Bia '),
+        'Jogos de Ana / Bia',
+      );
+      expect(ScheduleGridRelatedLogic.teamFilterLabel(''), 'Jogos de equipe');
+    });
+  });
+
   group('ScheduleGridRelatedLogic — textos', () {
     test('título: "A vs B" e, na KOTC, elenco ou vagas', () {
       expect(

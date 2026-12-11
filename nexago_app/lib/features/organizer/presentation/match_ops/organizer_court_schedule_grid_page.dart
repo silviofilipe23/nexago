@@ -11,7 +11,6 @@ import '../../domain/match_ops/schedule_grid_queue_logic.dart';
 import '../../domain/match_ops/schedule_grid_related_logic.dart';
 import '../../domain/tournament_ops/tournament_ops_providers.dart';
 import '../../../tournaments/domain/tournament_match.dart';
-import '../../../tournaments/domain/tournament_match_card_view_model.dart';
 import 'organizer_match_error.dart';
 import 'organizer_match_navigation.dart';
 import 'sheets/organizer_schedule_match_sheet.dart';
@@ -45,6 +44,9 @@ class _OrganizerCourtScheduleGridPageState
 
   /// Uma partida da fila está sendo arrastada até a grade.
   bool _queueDragging = false;
+
+  /// Equipe em foco pelo "Ver jogos": recorta a fila e apaga o resto da grade.
+  String? _teamFilterId;
 
   /// Gravando só a quadra ou removendo o horário da partida selecionada.
   bool _selectionBusy = false;
@@ -229,17 +231,35 @@ class _OrganizerCourtScheduleGridPageState
   List<ScheduleGridRelatedMatch> _relatedMatches(
     TournamentMatch selected,
     List<TournamentMatch> allMatches,
-    Map<String, TournamentMatchCardViewModel> enrichedByMatchId,
+    Map<String, List<ScheduleGridRosterMember>> rosterByTeamId,
+    Map<String, String> labelById,
   ) {
-    final labelById = scheduleGridTeamLabelById(enrichedByMatchId);
     return ScheduleGridRelatedLogic.related(
       target: selected,
       allMatches: allMatches,
-      rosterByTeamId: scheduleGridRosterByTeamId(enrichedByMatchId),
+      rosterByTeamId: rosterByTeamId,
       teamLabel: (match, teamId) =>
           scheduleGridTeamLabel(match, teamId, labelById),
     );
   }
+
+  /// Nome da equipe em foco (`focusTeamLabel` do portal).
+  String _teamFilterLabel(
+    String teamId,
+    List<TournamentMatch> allMatches,
+    Map<String, String> labelById,
+  ) {
+    for (final match in allMatches) {
+      if (match.scheduleTeamIds.contains(teamId)) {
+        return scheduleGridTeamLabel(match, teamId, labelById);
+      }
+    }
+    return labelById[teamId] ?? 'equipe';
+  }
+
+  void _focusTeam(String teamId) => setState(() => _teamFilterId = teamId);
+
+  void _clearTeamFilter() => setState(() => _teamFilterId = null);
 
   void _toggleQueueSelection(TournamentMatch match) {
     setState(() {
@@ -335,8 +355,31 @@ class _OrganizerCourtScheduleGridPageState
     final canSchedule = unscheduled > 0;
     final tablet =
         NexaBreakpoints.usesNavigationRail(MediaQuery.sizeOf(context));
+    final rosterByTeamId = scheduleGridRosterByTeamId(enrichedByMatchId);
+    final teamLabelById = scheduleGridTeamLabelById(enrichedByMatchId);
+    // "Ver jogos": só as partidas da equipe em foco ficam na fila e acesas.
+    final teamFilterId = _teamFilterId;
+    final teamScope = teamFilterId == null
+        ? null
+        : ScheduleGridRelatedLogic.teamMatchIds(
+            allMatches,
+            teamFilterId,
+            rosterByTeamId: rosterByTeamId,
+          );
+    final scopedMatches = teamScope == null
+        ? allMatches
+        : [
+            for (final match in allMatches)
+              if (teamScope.contains(match.id)) match,
+          ];
+    final dimmedMatchIds = teamScope == null
+        ? const <String>{}
+        : {
+            for (final match in scheduled)
+              if (!teamScope.contains(match.id)) match.id,
+          };
     final queue = ScheduleGridQueueLogic.queue(
-      allMatches: allMatches,
+      allMatches: scopedMatches,
       onGridIds: {for (final match in scheduled) match.id},
       onlyReady: _onlyReady,
     );
@@ -346,7 +389,12 @@ class _OrganizerCourtScheduleGridPageState
     }
     final selectedForActions = selectedQueueMatch;
     final related = tablet && selectedForActions != null
-        ? _relatedMatches(selectedForActions, allMatches, enrichedByMatchId)
+        ? _relatedMatches(
+            selectedForActions,
+            allMatches,
+            rosterByTeamId,
+            teamLabelById,
+          )
         : const <ScheduleGridRelatedMatch>[];
     final queuePanel = tablet && courts.isNotEmpty
         ? ScheduleGridQueuePanel(
@@ -367,6 +415,8 @@ class _OrganizerCourtScheduleGridPageState
             onDragUpdate: (position) => _queueDragPosition.value = position,
             busy: _selectionBusy,
             related: related,
+            onFocusTeam: _focusTeam,
+            filtered: teamScope != null,
             onUnschedule: selectedForActions == null
                 ? null
                 : () => _unschedule(selectedForActions),
@@ -432,11 +482,25 @@ class _OrganizerCourtScheduleGridPageState
                         selectedDayKey: dayKey,
                         scheduledCountByDay: _scheduledCountByDay(
                           tournamentDays,
-                          allMatches,
+                          scopedMatches,
                         ),
                         onDaySelected: _selectDay,
                       ),
                       SizedBox(height: wide ? 18 : 14),
+                    ],
+                    if (teamFilterId != null) ...[
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: ScheduleGridTeamFilterChip(
+                          teamLabel: _teamFilterLabel(
+                            teamFilterId,
+                            allMatches,
+                            teamLabelById,
+                          ),
+                          onClear: _clearTeamFilter,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
                     ],
                     Expanded(
                       child: _layoutWithQueue(
@@ -475,6 +539,7 @@ class _OrganizerCourtScheduleGridPageState
                                             slots: slots,
                                             gridStart: gridStart,
                                             matchesByCourt: matchesByCourt,
+                                            dimmedMatchIds: dimmedMatchIds,
                                             categoryLabelsByMatchId:
                                                 categoryNames,
                                             categoryAccentByCategoryId:

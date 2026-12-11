@@ -44,6 +44,8 @@ class ScheduleGridQueuePanel extends StatelessWidget {
     this.busy = false,
     this.onUnschedule,
     this.related = const [],
+    this.onFocusTeam,
+    this.filtered = false,
   });
 
   final List<TournamentMatch> matches;
@@ -73,6 +75,12 @@ class ScheduleGridQueuePanel extends StatelessWidget {
 
   /// "Também jogam": outros jogos de quem joga a partida selecionada.
   final List<ScheduleGridRelatedMatch> related;
+
+  /// "Ver jogos" de uma equipe da partida selecionada.
+  final ValueChanged<String>? onFocusTeam;
+
+  /// A fila está recortada (por "Ver jogos"): o vazio diz "neste filtro".
+  final bool filtered;
 
   ScheduleGridQueueEntry _entry(TournamentMatch match) {
     final enriched = enrichedByMatchId[match.id];
@@ -166,12 +174,15 @@ class ScheduleGridQueuePanel extends StatelessWidget {
                     busy: busy,
                     onUnschedule: onUnschedule,
                     related: [for (final item in related) _relatedRow(item)],
+                    onFocusTeam: onFocusTeam,
                   ),
                   const SizedBox(height: 10),
                 ],
                 if (matches.isEmpty)
                   Text(
-                    ScheduleGridQueueLogic.emptyLabel(onlyReady: onlyReady),
+                    ScheduleGridQueueLogic.emptyLabel(
+                      onlyReady: onlyReady || filtered,
+                    ),
                     style: AppTypography.soraRegular(
                       fontSize: 13,
                       fontWeight: FontWeight.w400,
@@ -421,6 +432,7 @@ class ScheduleGridQueueSelection extends StatelessWidget {
     this.busy = false,
     this.onUnschedule,
     this.related = const [],
+    this.onFocusTeam,
   });
 
   final ScheduleGridQueueEntry entry;
@@ -440,11 +452,16 @@ class ScheduleGridQueueSelection extends StatelessWidget {
   /// "Também jogam" (`.rel` do portal); vazio esconde a seção.
   final List<ScheduleGridRelatedRow> related;
 
+  /// "Ver jogos" de uma equipe: filtra a grade e a fila por ela.
+  final ValueChanged<String>? onFocusTeam;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
     final hasSchedule = scheduleLabel.isNotEmpty;
     final courtChange = onCourtChange;
+    // Rodada KOTC não tem lados: no portal ela também fica sem "Ver jogos".
+    final canFocus = onFocusTeam != null && !entry.match.isKingOfCourt;
     final unschedule = onUnschedule;
     final showUnschedule =
         unschedule != null && ScheduleGridQueueLogic.canUnschedule(entry.match);
@@ -497,18 +514,18 @@ class ScheduleGridQueueSelection extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          ScheduleGridTeamRow(
+          _SelectedSide(
             side: entry.sideA,
-            faceSize: 34,
-            fontSize: 13,
-            maxLines: 2,
+            teamId: entry.match.teamAId,
+            showFocus: canFocus,
+            onFocusTeam: onFocusTeam,
           ),
           const SizedBox(height: 10),
-          ScheduleGridTeamRow(
+          _SelectedSide(
             side: entry.sideB,
-            faceSize: 34,
-            fontSize: 13,
-            maxLines: 2,
+            teamId: entry.match.teamBId,
+            showFocus: canFocus,
+            onFocusTeam: onFocusTeam,
           ),
           const SizedBox(height: 10),
           Row(
@@ -929,4 +946,160 @@ String scheduleGridTeamLabel(
           : null;
   final text = description?.trim() ?? '';
   return text.isNotEmpty ? text : 'Equipe';
+}
+
+/// Um lado da partida selecionada: a equipe e, embaixo, o "Ver jogos"
+/// (`.lado` / `.foco` do portal).
+class _SelectedSide extends StatelessWidget {
+  const _SelectedSide({
+    required this.side,
+    required this.teamId,
+    required this.showFocus,
+    required this.onFocusTeam,
+  });
+
+  final ScheduleGridCardSide side;
+  final String teamId;
+  final bool showFocus;
+  final ValueChanged<String>? onFocusTeam;
+
+  @override
+  Widget build(BuildContext context) {
+    final row = ScheduleGridTeamRow(
+      side: side,
+      faceSize: 34,
+      fontSize: 13,
+      maxLines: 2,
+    );
+    final id = teamId.trim();
+    final focus = onFocusTeam;
+    if (!showFocus || focus == null || side.pending || id.isEmpty) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        row,
+        Padding(
+          // Alinha com o nome, depois dos rostos.
+          padding: const EdgeInsets.only(left: 41),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: _FocusTeamButton(
+              teamId: id,
+              teamLabel: side.label,
+              onPressed: () => focus(id),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// "Ver jogos" (`.foco` do portal): texto laranja com a lupa.
+class _FocusTeamButton extends StatelessWidget {
+  const _FocusTeamButton({
+    required this.teamId,
+    required this.teamLabel,
+    required this.onPressed,
+  });
+
+  final String teamId;
+  final String teamLabel;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    return Semantics(
+      button: true,
+      label: 'Ver os jogos de $teamLabel',
+      excludeSemantics: true,
+      child: InkWell(
+        key: ValueKey('schedule-grid-queue-focus-$teamId'),
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 32),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.search_rounded, size: 12, color: colors.brandText),
+                const SizedBox(width: 4),
+                Text(
+                  'Ver jogos',
+                  style: AppTypography.soraRegular(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: colors.brandText,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Chip do filtro por equipe (`.foco` da barra de filtros do portal):
+/// `Jogos de Ana / Bia ×` — tocar tira o filtro.
+class ScheduleGridTeamFilterChip extends StatelessWidget {
+  const ScheduleGridTeamFilterChip({
+    super.key,
+    required this.teamLabel,
+    required this.onClear,
+  });
+
+  final String teamLabel;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    final text = ScheduleGridRelatedLogic.teamFilterLabel(teamLabel);
+    return Semantics(
+      button: true,
+      label: 'Tirar o foco de ${teamLabel.trim()}',
+      excludeSemantics: true,
+      child: Material(
+        key: const ValueKey('schedule-grid-team-filter'),
+        color: _brandTint(),
+        shape: StadiumBorder(side: BorderSide(color: _brandTint(0.45))),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onClear,
+          child: Container(
+            height: 36,
+            padding: const EdgeInsets.only(left: 14, right: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.soraRegular(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Icon(
+                  Icons.close_rounded,
+                  size: 14,
+                  color: colors.onSurfaceMuted,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

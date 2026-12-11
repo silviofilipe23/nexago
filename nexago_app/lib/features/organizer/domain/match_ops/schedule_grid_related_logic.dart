@@ -91,6 +91,48 @@ abstract final class ScheduleGridRelatedLogic {
     return out;
   }
 
+  /// A partida tem alguém da equipe em foco — a própria equipe ou um atleta
+  /// do elenco dela, que pode estar em outra categoria (`sharesTeam` do
+  /// portal, o filtro do "Ver jogos").
+  static bool sharesTeam(
+    TournamentMatch match,
+    String teamId, {
+    required Map<String, List<ScheduleGridRosterMember>> rosterByTeamId,
+  }) {
+    final focus = teamId.trim();
+    if (focus.isEmpty) return false;
+    final ids = match.scheduleTeamIds;
+    if (ids.contains(focus)) return true;
+    final uids = {
+      for (final member in rosterByTeamId[focus] ?? const [])
+        if (member.uid.trim().isNotEmpty) member.uid.trim(),
+    };
+    if (uids.isEmpty) return false;
+    return ids.any(
+      (id) => (rosterByTeamId[id] ?? const []).any(
+        (member) => uids.contains(member.uid.trim()),
+      ),
+    );
+  }
+
+  /// Ids das partidas da equipe em foco — o recorte do "Ver jogos".
+  static Set<String> teamMatchIds(
+    List<TournamentMatch> allMatches,
+    String teamId, {
+    required Map<String, List<ScheduleGridRosterMember>> rosterByTeamId,
+  }) =>
+      {
+        for (final match in allMatches)
+          if (sharesTeam(match, teamId, rosterByTeamId: rosterByTeamId))
+            match.id,
+      };
+
+  /// Texto do chip do filtro: `Jogos de Ana / Bia`.
+  static String teamFilterLabel(String teamLabel) {
+    final label = teamLabel.trim();
+    return 'Jogos de ${label.isEmpty ? 'equipe' : label}';
+  }
+
   /// Título da linha (`matchLabel` do portal): "A vs B"; na rodada KOTC, o
   /// tamanho do elenco ou das vagas.
   static String title(

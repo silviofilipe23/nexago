@@ -90,6 +90,8 @@ Widget _panel({
   bool busy = false,
   VoidCallback? onUnschedule,
   List<ScheduleGridRelatedMatch> related = const [],
+  ValueChanged<String>? onFocusTeam,
+  bool filtered = false,
 }) {
   return SizedBox(
     width: ScheduleGridQueueLogic.panelWidth,
@@ -107,6 +109,8 @@ Widget _panel({
       busy: busy,
       onUnschedule: onUnschedule,
       related: related,
+      onFocusTeam: onFocusTeam,
+      filtered: filtered,
     ),
   );
 }
@@ -116,6 +120,8 @@ Widget _body({
   bool externalDragging = false,
   ValueListenable<Offset?>? externalDragPosition,
   Map<String, List<TournamentMatch>> matchesByCourt = const {},
+  Set<String> dimmedMatchIds = const {},
+  ValueChanged<TournamentMatch>? onMatchTap,
   required Future<void> Function(TournamentMatch, String, DateTime) onDrop,
 }) {
   final slots = ScheduleGridLogic.gridTimeSlotsForDay(dayKey: _day);
@@ -134,7 +140,8 @@ Widget _body({
     armedMatch: armed,
     externalDragging: externalDragging,
     externalDragPosition: externalDragPosition,
-    onMatchTap: (_) {},
+    dimmedMatchIds: dimmedMatchIds,
+    onMatchTap: onMatchTap ?? (_) {},
     onDropMatch: onDrop,
   );
 }
@@ -892,7 +899,185 @@ void main() {
     });
   });
 
+  group('Partida selecionada — ver jogos', () {
+    const focusA = ValueKey('schedule-grid-queue-focus-a');
+    const focusB = ValueKey('schedule-grid-queue-focus-b');
+
+    testWidgets('cada equipe ganha "Ver jogos", que avisa qual foi', (
+      tester,
+    ) async {
+      final focused = <String>[];
+      final match = _match(id: 'm1');
+      await _pump(
+        tester,
+        _panel(matches: [match], selected: match, onFocusTeam: focused.add),
+      );
+
+      expect(find.text('Ver jogos'), findsNWidgets(2));
+      await tester.tap(find.byKey(focusA));
+      await tester.tap(find.byKey(focusB));
+      expect(focused, ['a', 'b']);
+    });
+
+    testWidgets('o botão diz de quem são os jogos para o leitor de tela', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final match = _match(id: 'm1');
+      await _pump(
+        tester,
+        _panel(matches: [match], selected: match, onFocusTeam: (_) {}),
+      );
+      expect(
+        find.bySemanticsLabel('Ver os jogos de Igor Souza / João Reis'),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('lado ainda em aberto não tem "Ver jogos"', (tester) async {
+      final match = _match(id: 'm1', teamBId: '');
+      await _pump(
+        tester,
+        _panel(matches: [match], selected: match, onFocusTeam: (_) {}),
+      );
+      expect(find.byKey(focusA), findsOneWidget);
+      expect(find.text('Ver jogos'), findsOneWidget);
+    });
+
+    testWidgets('rodada KOTC não tem "Ver jogos"', (tester) async {
+      final match = _match(
+        id: 'k1',
+        matchType: 'koc round',
+        teamAId: '',
+        teamBId: '',
+      );
+      await _pump(
+        tester,
+        _panel(matches: [match], selected: match, onFocusTeam: (_) {}),
+      );
+      expect(find.text('Ver jogos'), findsNothing);
+    });
+
+    testWidgets('sem quem filtre, o botão não aparece', (tester) async {
+      final match = _match(id: 'm1');
+      await _pump(tester, _panel(matches: [match], selected: match));
+      expect(find.text('Ver jogos'), findsNothing);
+    });
+
+    testWidgets('não mexe em quadra, também jogam nem seleção', (
+      tester,
+    ) async {
+      final focused = <String>[];
+      final changes = <String?>[];
+      var dismissed = false;
+      final match = _match(id: 'm1');
+      await _pump(
+        tester,
+        _panel(
+          matches: [match],
+          selected: match,
+          onFocusTeam: focused.add,
+          onCourtChange: changes.add,
+          onDismiss: () => dismissed = true,
+          related: [
+            ScheduleGridRelatedMatch(
+              match: _match(id: 'm7', matchNumber: 7),
+              sharedNames: const ['Igor'],
+            ),
+          ],
+        ),
+      );
+
+      await tester.tap(find.byKey(focusA));
+      expect(focused, ['a']);
+      expect(changes, isEmpty);
+      expect(dismissed, isFalse);
+      expect(find.text('PARTIDA SELECIONADA'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('schedule-grid-queue-related')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('schedule-grid-queue-court-picker')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('fila recortada e vazia diz "neste filtro"', (tester) async {
+      await _pump(tester, _panel(matches: const [], filtered: true));
+      expect(find.text('Nenhuma partida neste filtro'), findsOneWidget);
+    });
+  });
+
+  group('ScheduleGridTeamFilterChip', () {
+    testWidgets('mostra a equipe em foco e tira o filtro no toque', (
+      tester,
+    ) async {
+      var cleared = 0;
+      await _pump(
+        tester,
+        Align(
+          alignment: Alignment.topLeft,
+          child: ScheduleGridTeamFilterChip(
+            teamLabel: 'Igor Souza / João Reis',
+            onClear: () => cleared++,
+          ),
+        ),
+      );
+      expect(find.text('Jogos de Igor Souza / João Reis'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('schedule-grid-team-filter')));
+      expect(cleared, 1);
+    });
+  });
+
   group('ScheduleGridBody com a fila', () {
+    testWidgets('fora do "Ver jogos" o card fica apagado e segue tocável', (
+      tester,
+    ) async {
+      TournamentMatch? tapped;
+      final inScope = _match(
+        id: 'in',
+        courtId: 'Q1',
+        scheduleTime: _at(16, 7, 30),
+        dayKey: _day,
+      );
+      final outOfScope = _match(
+        id: 'out',
+        courtId: 'Q2',
+        scheduleTime: _at(16, 7, 30),
+        dayKey: _day,
+      );
+      await _pump(
+        tester,
+        SizedBox(
+          height: 700,
+          child: _body(
+            matchesByCourt: {
+              'Q1': [inScope],
+              'Q2': [outOfScope],
+            },
+            dimmedMatchIds: const {'out'},
+            onMatchTap: (m) => tapped = m,
+            onDrop: (_, __, ___) async {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final dimmed =
+          find.byKey(const ValueKey('schedule-grid-card-dimmed-out'));
+      expect(dimmed, findsOneWidget);
+      expect(tester.widget<Opacity>(dimmed).opacity, 0.4);
+      expect(
+        find.byKey(const ValueKey('schedule-grid-card-dimmed-in')),
+        findsNothing,
+      );
+
+      await tester.tap(find.byKey(const ValueKey('schedule-grid-card-out')));
+      expect(tapped?.id, 'out');
+    });
+
     testWidgets('arrastar da fila até a borda de baixo rola a grade', (
       tester,
     ) async {

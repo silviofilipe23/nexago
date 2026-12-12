@@ -33,6 +33,7 @@ import {ARENA_BOOKING_PAYMENT_EXPIRY_MINUTES} from "./arena-booking-constants";
 import {
   ARENA_CLUB_SESSIONS,
   CLUB_PARTICIPANTS,
+  clubSessionJoinClosedReason,
   clubSessionPaymentRef,
 } from "./arena-club-constants";
 import {debitArenaWalletForClubRefund} from "./arena-wallet";
@@ -179,8 +180,9 @@ export const joinArenaClubSession = onCall({
       if (session.status !== "scheduled") {
         throw new HttpsError("failed-precondition", "Esta sessão não está mais aberta.");
       }
-      if (session.startAtMs != null && nowMs >= session.startAtMs) {
-        throw new HttpsError("failed-precondition", "Esta sessão já começou.");
+      const closedReason = clubSessionJoinClosedReason(session, nowMs);
+      if (closedReason) {
+        throw new HttpsError("failed-precondition", closedReason);
       }
       if (!session.allowOnsitePayment) {
         throw new HttpsError(
@@ -289,8 +291,9 @@ export const joinArenaClubSession = onCall({
     if (session.status !== "scheduled") {
       throw new HttpsError("failed-precondition", "Esta sessão não está mais aberta.");
     }
-    if (session.startAtMs != null && nowMs >= session.startAtMs) {
-      throw new HttpsError("failed-precondition", "Esta sessão já começou.");
+    const closedReason = clubSessionJoinClosedReason(session, nowMs);
+    if (closedReason) {
+      throw new HttpsError("failed-precondition", closedReason);
     }
     if (!(session.priceReais > 0)) {
       throw new HttpsError("failed-precondition", "Sessão sem valor configurado.");

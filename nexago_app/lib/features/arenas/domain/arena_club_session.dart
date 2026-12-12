@@ -111,6 +111,33 @@ class ArenaClubSession {
 
   String get timeRangeLabel => '$startTime – $endTime';
 
+  /// Fim da sessão: [startAt] + duração do intervalo (`endTime` igual ou
+  /// antes do início = virada do dia). Sem `endTime` válido, o próprio
+  /// [startAt] — mesmo corte da callable `joinArenaClubSession`.
+  DateTime? get endAt {
+    final start = startAt;
+    if (start == null) return null;
+    final startMin = _hmToMinutes(startTime);
+    final endMin = _hmToMinutes(endTime);
+    if (startMin == null || endMin == null) return start;
+    final duration =
+        endMin > startMin ? endMin - startMin : endMin + 24 * 60 - startMin;
+    return start.add(Duration(minutes: duration));
+  }
+
+  /// A lista fica aberta até o fim da sessão (dá para entrar com o jogo
+  /// rolando).
+  bool hasEnded(DateTime now) {
+    final end = endAt;
+    return end != null && !now.isBefore(end);
+  }
+
+  static int? _hmToMinutes(String hm) {
+    final match = RegExp(r'^(\d{2}):(\d{2})$').firstMatch(hm.trim());
+    if (match == null) return null;
+    return int.parse(match.group(1)!) * 60 + int.parse(match.group(2)!);
+  }
+
   factory ArenaClubSession.fromFirestore(
     DocumentSnapshot<Map<String, dynamic>> doc,
   ) {
@@ -196,17 +223,14 @@ List<ArenaClubSession> sortClubSessionsByStart(
 }
 
 /// Sessões que ainda dá para entrar, de todas as arenas: agendadas e que não
-/// começaram, na ordem do relógio (a porta Clubinho da aba Jogar).
+/// terminaram (a em andamento aceita atleta), na ordem do relógio (a porta
+/// Clubinho da aba Jogar).
 List<ArenaClubSession> openClubSessionsForDiscovery(
   Iterable<ArenaClubSession> sessions, {
   required DateTime now,
 }) {
   return sortClubSessionsByStart(
-    sessions.where((s) {
-      if (!s.isScheduled) return false;
-      final start = s.startAt;
-      return start == null || start.isAfter(now);
-    }),
+    sessions.where((s) => s.isScheduled && !s.hasEnded(now)),
   );
 }
 

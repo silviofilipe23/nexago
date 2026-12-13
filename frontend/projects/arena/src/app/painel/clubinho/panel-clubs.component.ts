@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ArenaAccessService } from '../data/arena-access.service';
 import { ArenaContextService } from '../data/arena-context.service';
 import { arenaFirestore } from '../data/firestore';
@@ -16,6 +16,12 @@ import {
   type ArenaClubStatus,
 } from './club.model';
 import { fetchClubs } from './clubs-repository';
+import { PanelClubHistoryComponent } from './panel-club-history.component';
+
+type ClubsView = 'clubs' | 'history';
+
+/** Query param da aba: `?aba=historico` mantém o histórico aberto ao voltar da lista. */
+const HISTORY_VIEW_PARAM = 'historico';
 
 const STATUS_TONE: Record<ArenaClubStatus, PillTone> = {
   active: 'green',
@@ -28,7 +34,14 @@ const STATUS_TONE: Record<ArenaClubStatus, PillTone> = {
 @Component({
   selector: 'ar-panel-clubs',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PanelShellComponent, PageHeaderComponent, PanelCardComponent, PillComponent, IconComponent],
+  imports: [
+    PanelShellComponent,
+    PageHeaderComponent,
+    PanelCardComponent,
+    PillComponent,
+    IconComponent,
+    PanelClubHistoryComponent,
+  ],
   template: `
     <ar-panel-shell>
       <ar-page-header title="Clubinho" [subtitle]="headerSubtitle()">
@@ -58,55 +71,66 @@ const STATUS_TONE: Record<ArenaClubStatus, PillTone> = {
             <div class="readonly-banner">Seu plano atual não inclui o Clubinho — fale com o suporte para fazer upgrade.</div>
           }
 
-          <div class="summary-row">
-            <ar-panel-card pad="sm" class="summary-card">
-              <div class="summary-label tone-orange">Clubinhos ativos</div>
-              <div class="summary-value">{{ activeCount() }}</div>
-            </ar-panel-card>
+          <div class="views" role="tablist" aria-label="Clubinho">
+            <button type="button" role="tab" class="ar-chip" [class.active]="view() === 'clubs'" [attr.aria-selected]="view() === 'clubs'" (click)="setView('clubs')">Clubinhos</button>
+            <button type="button" role="tab" class="ar-chip" [class.active]="view() === 'history'" [attr.aria-selected]="view() === 'history'" (click)="setView('history')">Histórico</button>
           </div>
 
-          <ar-panel-card [kicker]="clubs().length + ' no total'" title="Clubinhos" class="table-card">
-            <div class="ar-table-scroll" tabindex="0" role="region" aria-label="Tabela de clubinhos">
-              <div class="ar-table-inner">
-                <div class="table-head">
-                  <span>Clubinho</span>
-                  <span>Recorrência</span>
-                  <span>Quadras</span>
-                  <span>Vagas</span>
-                  <span>Valor</span>
-                  <span>Status</span>
-                  <span></span>
-                </div>
-                <div class="table-list">
-                  @for (club of clubs(); track club.id) {
-                    <div class="table-row">
-                      <div>
-                        <div class="club-name">{{ club.name }}</div>
-                        @if (club.description) {
-                          <div class="club-desc">{{ club.description }}</div>
-                        }
+          @if (view() === 'history') {
+            @if (arenaId(); as id) {
+              <ar-panel-club-history [arenaId]="id" />
+            }
+          } @else {
+            <div class="summary-row">
+              <ar-panel-card pad="sm" class="summary-card">
+                <div class="summary-label tone-orange">Clubinhos ativos</div>
+                <div class="summary-value">{{ activeCount() }}</div>
+              </ar-panel-card>
+            </div>
+
+            <ar-panel-card [kicker]="clubs().length + ' no total'" title="Clubinhos" class="table-card">
+              <div class="ar-table-scroll" tabindex="0" role="region" aria-label="Tabela de clubinhos">
+                <div class="ar-table-inner">
+                  <div class="table-head">
+                    <span>Clubinho</span>
+                    <span>Recorrência</span>
+                    <span>Quadras</span>
+                    <span>Vagas</span>
+                    <span>Valor</span>
+                    <span>Status</span>
+                    <span></span>
+                  </div>
+                  <div class="table-list">
+                    @for (club of clubs(); track club.id) {
+                      <div class="table-row">
+                        <div>
+                          <div class="club-name">{{ club.name }}</div>
+                          @if (club.description) {
+                            <div class="club-desc">{{ club.description }}</div>
+                          }
+                        </div>
+                        <div class="mono-cell">{{ scheduleLabel(club) }}</div>
+                        <div class="mono-cell">{{ club.courtNames.length }} quadra{{ club.courtNames.length === 1 ? '' : 's' }}</div>
+                        <div class="mono-cell">{{ club.capacity }}</div>
+                        <div class="club-price">{{ formatReais(club.priceReais) }}</div>
+                        <div><ar-pill [tone]="statusTone[club.status]">{{ statusLabel[club.status] }}</ar-pill></div>
+                        <div class="row-actions">
+                          <button type="button" class="ar-mini-btn" (click)="openClub(club.id)">
+                            Abrir
+                            <ar-icon name="chevron-right" [size]="13" />
+                          </button>
+                        </div>
                       </div>
-                      <div class="mono-cell">{{ scheduleLabel(club) }}</div>
-                      <div class="mono-cell">{{ club.courtNames.length }} quadra{{ club.courtNames.length === 1 ? '' : 's' }}</div>
-                      <div class="mono-cell">{{ club.capacity }}</div>
-                      <div class="club-price">{{ formatReais(club.priceReais) }}</div>
-                      <div><ar-pill [tone]="statusTone[club.status]">{{ statusLabel[club.status] }}</ar-pill></div>
-                      <div class="row-actions">
-                        <button type="button" class="ar-mini-btn" (click)="openClub(club.id)">
-                          Abrir
-                          <ar-icon name="chevron-right" [size]="13" />
-                        </button>
-                      </div>
-                    </div>
-                  } @empty {
-                    <p class="state-text empty-text">
-                      Nenhum clubinho ainda. Crie o primeiro e compartilhe a lista com seus atletas.
-                    </p>
-                  }
+                    } @empty {
+                      <p class="state-text empty-text">
+                        Nenhum clubinho ainda. Crie o primeiro e compartilhe a lista com seus atletas.
+                      </p>
+                    }
+                  </div>
                 </div>
               </div>
-            </div>
-          </ar-panel-card>
+            </ar-panel-card>
+          }
         }
       </div>
     </ar-panel-shell>
@@ -150,6 +174,12 @@ const STATUS_TONE: Record<ArenaClubStatus, PillTone> = {
       padding: 10px 14px;
       font-size: 12.5px;
       color: var(--nx-text-mute);
+    }
+
+    .views {
+      display: flex;
+      gap: 8px;
+      flex: none;
     }
 
     .summary-row {
@@ -308,6 +338,7 @@ export class PanelClubsComponent {
   private readonly arenaContext = inject(ArenaContextService);
   private readonly access = inject(ArenaAccessService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   protected readonly formatReais = formatReais;
   protected readonly scheduleLabel = clubScheduleLabel;
@@ -321,6 +352,11 @@ export class PanelClubsComponent {
   /** Cargo com leitura mas sem escrita em `agenda` (manutenção) — clubinho é uma tela da área agenda. */
   protected readonly cargoReadOnly = computed(() => !this.access.canWrite('agenda'));
   protected readonly readOnly = computed(() => this.planReadOnly() || this.cargoReadOnly());
+
+  protected readonly arenaId = computed(() => this.arenaContext.arenaId());
+  protected readonly view = signal<ClubsView>(
+    this.route.snapshot.queryParamMap.get('aba') === HISTORY_VIEW_PARAM ? 'history' : 'clubs',
+  );
 
   protected readonly clubs = signal<ArenaClub[]>([]);
   protected readonly loading = signal(true);
@@ -351,6 +387,16 @@ export class PanelClubsComponent {
     } finally {
       this.loading.set(false);
     }
+  }
+
+  protected setView(view: ClubsView): void {
+    this.view.set(view);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { aba: view === 'history' ? HISTORY_VIEW_PARAM : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   protected createClub(): void {

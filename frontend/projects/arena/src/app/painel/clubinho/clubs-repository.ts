@@ -63,6 +63,26 @@ export async function fetchClubSessions(
   return sortClubSessionsByStart(snap.docs.map(clubSessionFromDoc));
 }
 
+/** Sessões da arena entre `fromDate` e `toDate` (inclusive), de todos os clubinhos. O `in`
+ *  com todos os status deixa a consulta usar o índice existente `arenaId+status+date`. */
+export async function fetchArenaClubSessionsBetween(
+  db: Firestore,
+  arenaId: string,
+  fromDate: string,
+  toDate: string,
+): Promise<ArenaClubSession[]> {
+  const snap = await getDocs(
+    query(
+      collection(db, 'arenaClubSessions'),
+      where('arenaId', '==', arenaId),
+      where('status', 'in', ['scheduled', 'completed', 'canceled']),
+      where('date', '>=', fromDate),
+      where('date', '<=', toDate),
+    ),
+  );
+  return snap.docs.map(clubSessionFromDoc);
+}
+
 export function watchClubSession(
   db: Firestore,
   sessionId: string,

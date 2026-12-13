@@ -16,13 +16,18 @@ export type RaffleStatus = (typeof RAFFLE_STATUSES)[number];
 /**
  * Como os participantes entram. `signup`: o atleta se inscreve (`joinRaffle`).
  * `everyone`: vale para toda a base ativa, sem inscrição; a lista sai na hora do
- * sorteio. Sorteio sem o campo (criado antes da opção) é `signup`.
+ * sorteio. `selected`: a equipe escolhe os atletas no backoffice; cada escolhido vira
+ * uma entrada (`entries/{uid}`) com número da sorte e 1 chance, sem inscrição.
+ * Sorteio sem o campo (criado antes da opção) é `signup`.
  */
-export const ENTRY_MODES = ["signup", "everyone"] as const;
+export const ENTRY_MODES = ["signup", "everyone", "selected"] as const;
 export type EntryMode = (typeof ENTRY_MODES)[number];
 
 export const entryModeOf = (doc: {entryMode?: unknown}): EntryMode =>
-  doc.entryMode === "everyone" ? "everyone" : "signup";
+  doc.entryMode === "everyone" || doc.entryMode === "selected" ? doc.entryMode : "signup";
+
+/** Sem inscrição pelo atleta: não há como declarar requisito nem indicar amigo. */
+export const isNoSignupMode = (mode: EntryMode): boolean => mode !== "signup";
 
 /**
  * Requisito implícito do sorteio `everyone`: ter o app instalado. Não é configurável;
@@ -73,6 +78,8 @@ export const RAFFLE_LIMITS = {
   maxBonusTicketsMax: 50,
   sportsMax: 10,
   cancelReasonMax: 280,
+  /** Atletas escolhidos num sorteio `selected`. */
+  participantsMax: 2000,
 } as const;
 
 export interface RafflePrize {
@@ -199,6 +206,8 @@ export interface RaffleEntry {
   referralCount: number;
   instagramHandle: string | null;
   declarations: Record<string, Timestamp>;
+  /** Sorteio `selected`: uid de quem da equipe escolheu o atleta. Ausente na inscrição. */
+  addedBy?: string;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }

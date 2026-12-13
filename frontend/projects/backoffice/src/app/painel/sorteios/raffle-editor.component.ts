@@ -7,7 +7,8 @@ import { PageHeaderComponent } from '../ui/page-header.component';
 import { PanelCardComponent } from '../ui/panel-card.component';
 import { PanelShellComponent } from '../ui/panel-shell.component';
 import { ToggleComponent } from '../ui/toggle.component';
-import { RAFFLE_LIMITS, STATUS_LABELS, type EntryMode, type Raffle } from './data/raffle';
+import { AthletesRepository, type AthleteBaseRow } from '../atletas/data/athletes.repository';
+import { ENTRY_MODE_LABELS, RAFFLE_LIMITS, STATUS_LABELS, isNoSignupMode, type EntryMode, type Raffle, type RaffleEntry } from './data/raffle';
 import { raffleErrorMessage } from './data/raffle-error';
 import {
   emptyRaffleForm,
@@ -26,7 +27,9 @@ import {
   type RequirementForm,
 } from './data/raffle-form';
 import { RAFFLE_IMAGE_SPEC, raffleImageError } from './data/raffle-image';
+import { pickerAthletes } from './data/raffle-participants';
 import { RafflesRepository } from './data/raffles.repository';
+import { RaffleAthletePickerComponent } from './ui/raffle-athlete-picker.component';
 import { RaffleStatusPillComponent, RaffleThumbComponent } from './ui/raffle-badges.component';
 import { RaffleEntryModePickerComponent } from './ui/raffle-entry-mode-picker.component';
 import { RafflePrizesEditorComponent, type PrizePhotoPick } from './ui/raffle-prizes-editor.component';
@@ -41,7 +44,10 @@ export const NEW_RAFFLE_ROUTE_ID = 'novo';
 const NOTICE_MS = 4000;
 const key = (): string => crypto.randomUUID();
 
-/** Editor do sorteio: modalidade, textos, prazos, prêmios com foto, requisitos, indicação e link. */
+/**
+ * Editor do sorteio: modalidade (com a lista de atletas no `selected`), textos, prazos, prêmios com
+ * foto, requisitos, indicação e link.
+ */
 @Component({
   selector: 'bo-raffle-editor',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -58,6 +64,7 @@ const key = (): string => crypto.randomUUID();
     RaffleStatusPillComponent,
     RaffleThumbComponent,
     RaffleEntryModePickerComponent,
+    RaffleAthletePickerComponent,
     RafflePrizesEditorComponent,
     RaffleRequirementsEditorComponent,
     RaffleShareCardComponent,
@@ -79,7 +86,7 @@ const key = (): string => crypto.randomUUID();
             </a>
           }
           @if (r.status === 'open') {
-            <button type="button" class="bo-mini-btn" [disabled]="busy()" (click)="dialog.set('close')">{{ everyone() ? 'Encerrar agora' : 'Encerrar inscrições' }}</button>
+            <button type="button" class="bo-mini-btn" [disabled]="busy()" (click)="dialog.set('close')">{{ noSignup() ? 'Encerrar agora' : 'Encerrar inscrições' }}</button>
           }
           @if (r.status !== 'drawn' && r.status !== 'cancelled') {
             <button type="button" class="bo-mini-btn danger" [disabled]="busy()" (click)="openCancel()">Cancelar sorteio</button>
@@ -163,6 +170,20 @@ const key = (): string => crypto.randomUUID();
                   />
                 </bo-panel-card>
 
+                @if (selectedMode()) {
+                  <bo-panel-card kicker="Participantes" title="Quem participa">
+                    <bo-raffle-athlete-picker
+                      [athletes]="pickerList()"
+                      [selected]="form().participantUids"
+                      [loading]="baseLoading()"
+                      [error]="baseError()"
+                      [readonly]="!editable()"
+                      (selectedChange)="patch({ participantUids: $event })"
+                      (retry)="loadBase()"
+                    />
+                  </bo-panel-card>
+                }
+
                 <bo-panel-card kicker="Sorteio" title="Textos e prazos">
                   <div class="stack">
                     <bo-field label="Título" [hint]="form().title.length + '/' + limits.titleMax">
@@ -172,7 +193,7 @@ const key = (): string => crypto.randomUUID();
                       <textarea class="bo-input area" rows="4" [maxLength]="limits.descriptionMax" placeholder="O que está em jogo, quem apoia, como funciona a entrega." [value]="form().description" [disabled]="!editable()" (input)="patch({ description: text($event) })"></textarea>
                     </bo-field>
                     <div class="g3">
-                      <bo-field [label]="everyone() ? 'Encerra em' : 'Inscrições até'" hint="Horário do seu computador.">
+                      <bo-field [label]="noSignup() ? 'Encerra em' : 'Inscrições até'" hint="Horário do seu computador.">
                         <input class="bo-input mono" type="datetime-local" [value]="form().closesAt" [disabled]="!editable()" (input)="patch({ closesAt: text($event) })" />
                       </bo-field>
                       <bo-field label="Sorteio em (opcional)" hint="Só informa o atleta.">
@@ -205,11 +226,11 @@ const key = (): string => crypto.randomUUID();
                   </div>
                 </bo-panel-card>
 
-                <bo-panel-card kicker="Requisitos" [title]="everyone() ? 'Quem concorre' : 'Quem pode entrar'">
+                <bo-panel-card kicker="Requisitos" [title]="noSignup() ? 'Quem concorre' : 'Quem pode entrar'">
                   <bo-raffle-requirements-editor
                     [requirements]="form().requirements"
                     [readonly]="!editable() || locked()"
-                    [declaredAllowed]="!everyone()"
+                    [declaredAllowed]="!noSignup()"
                     (requirementsChange)="setRequirements($event)"
                   />
                 </bo-panel-card>
@@ -231,10 +252,10 @@ const key = (): string => crypto.randomUUID();
                 </bo-panel-card>
 
                 <bo-panel-card kicker="Chances extras" title="Indicação de amigos">
-                  @if (everyone()) {
+                  @if (noSignup()) {
                     <p class="hint">
-                      Não vale no modo Todo mundo: sem inscrição não há link de entrada para indicar, e cada atleta
-                      concorre com 1 chance.
+                      Não vale no modo {{ modeLabel() }}: sem inscrição não há link de entrada para indicar, e cada
+                      atleta concorre com 1 chance.
                     </p>
                   } @else {
                     <div class="switch">
@@ -279,9 +300,9 @@ const key = (): string => crypto.randomUUID();
       />
       <bo-confirm-dialog
         [open]="dialog() === 'close'"
-        [title]="everyone() ? 'Encerrar o sorteio agora?' : 'Encerrar as inscrições agora?'"
+        [title]="noSignup() ? 'Encerrar o sorteio agora?' : 'Encerrar as inscrições agora?'"
         [description]="closeDescription()"
-        [confirmLabel]="everyone() ? 'Encerrar agora' : 'Encerrar inscrições'"
+        [confirmLabel]="noSignup() ? 'Encerrar agora' : 'Encerrar inscrições'"
         tone="danger"
         [busy]="saving()"
         [error]="dialogError()"
@@ -355,6 +376,7 @@ const key = (): string => crypto.randomUUID();
 })
 export class RaffleEditorComponent {
   private readonly repository = inject(RafflesRepository);
+  private readonly athletesRepository = inject(AthletesRepository);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
@@ -393,18 +415,37 @@ export class RaffleEditorComponent {
   protected readonly locked = computed(() => rulesLocked(this.saved()));
   protected readonly modeLocked = computed(() => entryModeLocked(this.saved()));
   protected readonly everyone = computed(() => this.form().entryMode === 'everyone');
-  /** No `everyone`, o que o form tem e não vai para o servidor (declarados, indicação). */
-  protected readonly stripped = computed(() => (this.everyone() && !this.locked() ? everyoneStripped(this.form()) : null));
+  protected readonly selectedMode = computed(() => this.form().entryMode === 'selected');
+  /** Sem inscrição pelo atleta (`everyone`, `selected`). */
+  protected readonly noSignup = computed(() => isNoSignupMode(this.form().entryMode));
+  protected readonly modeLabel = computed(() => ENTRY_MODE_LABELS[this.form().entryMode]);
+  /** Sem inscrição, o que o form tem e não vai para o servidor (declarados, indicação). */
+  protected readonly stripped = computed(() => (this.noSignup() && !this.locked() ? everyoneStripped(this.form()) : null));
   protected readonly strippedNote = computed(() => everyoneStrippedNote(this.stripped()));
-  protected readonly publishDescription = computed(() =>
-    this.everyone()
-      ? 'O link passa a abrir para todos os atletas. Concorrem todos os atletas ativos com o app instalado que cumprem os requisitos, sem inscrição. A modalidade não muda mais.'
-      : 'O link passa a abrir para todos os atletas e as inscrições começam. Os requisitos travam no primeiro participante.',
-  );
+  protected readonly publishDescription = computed(() => {
+    if (this.everyone()) {
+      return 'O link passa a abrir para todos os atletas. Concorrem todos os atletas ativos com o app instalado que cumprem os requisitos, sem inscrição. A modalidade não muda mais.';
+    }
+    if (this.selectedMode()) {
+      const n = this.form().participantUids.length;
+      return `O link passa a abrir para os atletas. Concorrem só os ${n.toLocaleString('pt-BR')} atletas escolhidos, sem inscrição; os requisitos travam. A modalidade não muda mais.`;
+    }
+    return 'O link passa a abrir para todos os atletas e as inscrições começam. Os requisitos travam no primeiro participante.';
+  });
   protected readonly closeDescription = computed(() =>
-    this.everyone()
+    this.noSignup()
       ? 'O sorteio fica pronto para sortear pelo console. Não dá para reabrir.'
       : 'Ninguém mais entra. Depois é só sortear pelo console. Não dá para reabrir.',
+  );
+
+  /** Base de atletas (a mesma da tela Atletas), carregada quando a modalidade é `selected`. */
+  private readonly baseRows = signal<AthleteBaseRow[] | null>(null);
+  protected readonly baseLoading = signal(false);
+  protected readonly baseError = signal('');
+  /** Entradas gravadas do `selected`: nome e foto de quem saiu da base ativa. */
+  private readonly savedEntries = signal<ReadonlyMap<string, RaffleEntry>>(new Map());
+  protected readonly pickerList = computed(() =>
+    pickerAthletes(this.baseRows() ?? [], this.form().participantUids, this.savedEntries()),
   );
   protected readonly listLocked = computed(() => prizeListLocked(this.saved()));
   protected readonly minQuantities = computed<ReadonlyMap<string, number>>(() => {
@@ -457,7 +498,7 @@ export class RaffleEditorComponent {
         this.state.set('missing');
         return;
       }
-      this.applySaved(raffle);
+      await this.applySaved(raffle);
       this.state.set('ok');
     } catch (error) {
       this.loadError.set(`Não foi possível carregar o sorteio. ${raffleErrorMessage(error)}`);
@@ -465,11 +506,30 @@ export class RaffleEditorComponent {
     }
   }
 
-  private applySaved(raffle: Raffle): void {
-    const form = formFromRaffle(raffle, key);
+  /** No `selected`, a lista de escolhidos vem das entradas (o doc não guarda a lista). */
+  private async applySaved(raffle: Raffle): Promise<void> {
+    const entries = raffle.entryMode === 'selected' ? await this.repository.allEntries(raffle.id) : [];
+    const form = formFromRaffle(raffle, key, entries.map((e) => e.uid));
+    this.savedEntries.set(new Map(entries.map((e) => [e.uid, e])));
     this.saved.set(raffle);
     this.form.set(form);
     this.savedJson.set(formSnapshot(form));
+    if (raffle.entryMode === 'selected') void this.loadBase();
+  }
+
+  /** Carrega a base de atletas uma vez (é uma leitura grande: a base inteira). */
+  async loadBase(): Promise<void> {
+    if (this.baseLoading() || (this.baseRows() !== null && !this.baseError())) return;
+    this.baseLoading.set(true);
+    this.baseError.set('');
+    try {
+      const base = await this.athletesRepository.athleteBase(true);
+      this.baseRows.set(base.rows);
+    } catch (error) {
+      this.baseError.set(`Não foi possível carregar os atletas. ${raffleErrorMessage(error)}`);
+    } finally {
+      this.baseLoading.set(false);
+    }
   }
 
   // ---------- edição ----------
@@ -494,6 +554,7 @@ export class RaffleEditorComponent {
   protected setEntryMode(entryMode: EntryMode): void {
     if (this.modeLocked()) return;
     this.patch({ entryMode });
+    if (entryMode === 'selected') void this.loadBase();
   }
 
   // ---------- gravar ----------
@@ -514,7 +575,7 @@ export class RaffleEditorComponent {
         await this.router.navigate(['/painel/sorteios', id], { replaceUrl: true });
       }
       const saved = wasNew ? 'Rascunho criado.' : 'Alterações salvas.';
-      this.showNotice(strippedNote ? `${saved} Requisitos declarados e indicação saíram: não valem no modo Todo mundo.` : saved);
+      this.showNotice(strippedNote ? `${saved} Requisitos declarados e indicação saíram: não valem no modo ${this.modeLabel()}.` : saved);
       return id;
     } catch (error) {
       this.actionError.set(raffleErrorMessage(error));
@@ -527,7 +588,7 @@ export class RaffleEditorComponent {
   private async reload(id: string): Promise<void> {
     this.raffleId.set(id);
     const raffle = await this.repository.get(id);
-    if (raffle) this.applySaved(raffle);
+    if (raffle) await this.applySaved(raffle);
   }
 
   /** Para subir foto o sorteio precisa de id: no novo, salva o rascunho antes. */

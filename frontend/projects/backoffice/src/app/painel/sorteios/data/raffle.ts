@@ -11,10 +11,15 @@ export type RaffleStatus = (typeof RAFFLE_STATUSES)[number];
 
 /**
  * Como os atletas participam. `signup`: o atleta se inscreve. `everyone`: vale para toda a base
- * ativa com o app instalado, sem inscrição (a lista sai na hora do sorteio). Doc sem o campo = `signup`.
+ * ativa com o app instalado, sem inscrição (a lista sai na hora do sorteio). `selected`: a equipe
+ * escolhe os atletas numa lista; cada escolhido vira uma entrada, com número da sorte e 1 chance.
+ * Doc sem o campo = `signup`.
  */
-export const ENTRY_MODES = ['signup', 'everyone'] as const;
+export const ENTRY_MODES = ['signup', 'everyone', 'selected'] as const;
 export type EntryMode = (typeof ENTRY_MODES)[number];
+
+/** Sem inscrição pelo atleta (`everyone`, `selected`): sem requisito declarado nem indicação. */
+export const isNoSignupMode = (mode: EntryMode): boolean => mode !== 'signup';
 
 export const AUTO_REQUIREMENT_KINDS = [
   'profile_complete',
@@ -52,6 +57,8 @@ export const RAFFLE_LIMITS = {
   sportsMax: 10,
   cancelReasonMin: 3,
   cancelReasonMax: 280,
+  /** Atletas escolhidos num sorteio `selected`. */
+  participantsMax: 2000,
 } as const;
 
 /** Link público do sorteio (abre sem login). */
@@ -372,12 +379,19 @@ export function contactFromUser(data: Raw): RaffleContact {
 export const ENTRY_MODE_LABELS: Record<EntryMode, string> = {
   signup: 'Inscrição',
   everyone: 'Todo mundo',
+  selected: 'Atletas escolhidos',
 };
 
 export const ENTRY_MODE_DESCRIPTIONS: Record<EntryMode, string> = {
   signup: 'O atleta se inscreve para participar.',
   everyone: 'Vale para todos os atletas ativos, sem inscrição.',
+  selected: 'Você escolhe na lista quem participa, sem inscrição.',
 };
+
+/** Quem concorre no sorteio `selected` (editor e console). */
+export const SELECTED_NOTICE =
+  'Concorrem só os atletas que você marcar na lista abaixo, cada um com número da sorte e 1 chance. ' +
+  'O atleta não precisa se inscrever; os requisitos abaixo são conferidos de novo na hora do sorteio.';
 
 /** Quem concorre no sorteio `everyone` (editor e console). */
 export const EVERYONE_NOTICE =

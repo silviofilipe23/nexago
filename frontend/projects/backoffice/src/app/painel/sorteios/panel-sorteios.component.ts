@@ -12,6 +12,7 @@ import {
   chancesCell,
   coverOf,
   filterRaffles,
+  isNoSignupMode,
   formatDateTime,
   participantsCell,
   prizeSummary,
@@ -122,7 +123,7 @@ const FILTERS: readonly { id: RaffleFilter; label: string }[] = [
                               <div class="raffle-text">
                                 <a class="title" [routerLink]="['/painel/sorteios', r.id]">{{ r.title || 'Sem título' }}</a>
                                 <span class="meta">
-                                  <bo-pill [tone]="r.entryMode === 'everyone' ? 'orange' : 'dim'">{{ modeLabel(r) }}</bo-pill>
+                                  <bo-pill [tone]="r.entryMode === 'signup' ? 'dim' : 'orange'">{{ modeLabel(r) }}</bo-pill>
                                   {{ meta(r) }}
                                 </span>
                               </div>
@@ -230,7 +231,7 @@ export class PanelSorteiosComponent {
   protected meta(r: Raffle): string {
     const n = r.requirements.length;
     const reqs = n === 0 ? 'sem requisitos' : `${n} ${n === 1 ? 'requisito' : 'requisitos'}`;
-    if (r.entryMode === 'everyone') return reqs;
+    if (isNoSignupMode(r.entryMode)) return reqs;
     return `${reqs} · ${r.referral.enabled ? 'indicação ligada' : 'sem indicação'}`;
   }
 

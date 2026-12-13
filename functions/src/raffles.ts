@@ -29,6 +29,7 @@ import {
 } from "./raffle-input";
 import {appendRaffleLog, entriesDigest, type RaffleLogDraft} from "./raffle-log";
 import {applyRaffleEdit, canDraw, joinGate, newRaffleDoc} from "./raffle-logic";
+import {applySelection, planSelection} from "./raffle-selected";
 import {
   APP_INSTALLED_CHECK_ID,
   entryModeOf,
@@ -181,24 +182,34 @@ async function notifyWinners(doc: RaffleDoc, winners: readonly RaffleWinner[]): 
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const upsertRaffle = onCall(OPTS, async (request) => {
-  await assertRaffleAdmin(request);
+  const adminUid = await assertRaffleAdmin(request);
   const input = parseRaffleInput(request.data);
   const db = getFirestore();
   const now = Timestamp.now();
+  const newRefCode = () => randomString(REF_ALPHABET, 6);
   if (input.raffleId === null) {
     const id = newRaffleId();
     if (input.closesAtMs <= now.toMillis()) throw precondition("O fim das inscrições precisa ser no futuro.");
-    await raffleRef(db, id).create(newRaffleDoc(id, input, now, newItemId));
+    const ref = raffleRef(db, id);
+    const plan = input.participantUids ? await planSelection(ref, input.participantUids) : null;
+    await ref.create(newRaffleDoc(id, input, now, newItemId));
+    if (plan) await applySelection({db, raffleRef: ref, plan, addedBy: adminUid, newRefCode});
     return {raffleId: id};
   }
   const ref = raffleRef(db, input.raffleId);
-  return db.runTransaction(async (tx) => {
+  // Atletas escolhidos: a lista inteira chega a cada save. Rascunho que deixa de ser `selected`
+  // apaga as entradas da escolha (no rascunho não há inscrição de atleta).
+  const before = await readRaffle(ref);
+  const wanted = input.participantUids ?? (entryModeOf(before) === "selected" ? [] : null);
+  const plan = wanted ? await planSelection(ref, wanted) : null;
+  await db.runTransaction(async (tx) => {
     const doc = await readRaffle(ref, tx);
     const result = applyRaffleEdit(doc, input, now, newItemId);
     if ("error" in result) throw precondition(result.error);
     tx.set(ref, result.doc);
-    return {raffleId: doc.id};
   });
+  if (plan) await applySelection({db, raffleRef: ref, plan, addedBy: adminUid, newRefCode});
+  return {raffleId: input.raffleId};
 });
 
 export const publishRaffle = onCall(OPTS, async (request) => {
@@ -212,6 +223,9 @@ export const publishRaffle = onCall(OPTS, async (request) => {
     if (doc.status !== "draft") throw precondition("Só rascunho pode ser publicado.");
     if (doc.closesAt.toMillis() <= now.toMillis()) throw precondition("O fim das inscrições já passou. Ajuste a data.");
     if (doc.prizes.length === 0) throw precondition("Cadastre ao menos um prêmio.");
+    if (entryModeOf(doc) === "selected" && doc.entrantCount === 0) {
+      throw precondition("Escolha ao menos um atleta para participar.");
+    }
     tx.update(ref, {status: "open", publishedAt: now, updatedAt: now, ...withLog(doc, [draft("published", now)])});
     return {ok: true};
   });
@@ -267,14 +281,16 @@ export const drawRaffle = onCall({...OPTS, timeoutSeconds: 300, memory: "512MiB"
       "Este sorteio não pode ser sorteado.");
   }
 
-  const everyone = entryModeOf(doc) === "everyone";
+  const mode = entryModeOf(doc);
+  const everyone = mode === "everyone";
+  // `selected` sorteia entre as entradas, como a inscrição: cada escolhido tem a sua.
   const candidates = everyone ?
     await loadEveryoneCandidates(doc.requirements) :
     await signupCandidates(ref);
   if (candidates.length === 0) {
     throw precondition(everyone ?
       "Nenhum atleta ativo com o app instalado cumpre os requisitos." :
-      "Ninguém entrou neste sorteio.");
+      mode === "selected" ? "Nenhum atleta foi escolhido para este sorteio." : "Ninguém entrou neste sorteio.");
   }
   const hasAuto = doc.requirements.some((r) => isAutoRequirement(r.kind));
   const outcome = await runWeightedDraw({
@@ -440,7 +456,8 @@ export const joinRaffle = onCall(OPTS, async (request) => {
   if (!gate.ok) {
     const message = gate.reason === "closed" ? "As inscrições deste sorteio já encerraram." :
       gate.reason === "no_signup_needed" ? "Este sorteio vale para todos os atletas: não precisa se inscrever." :
-        "Este sorteio não está aberto.";
+        gate.reason === "invite_only" ? "Este sorteio é só para os atletas escolhidos pela equipe nexaGO." :
+          "Este sorteio não está aberto.";
     throw precondition(message, {reason: gate.reason});
   }
 

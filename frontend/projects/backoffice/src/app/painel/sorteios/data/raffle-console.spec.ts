@@ -114,6 +114,24 @@ describe('raffle-console (todo mundo)', () => {
   });
 });
 
+describe('raffle-console (atletas escolhidos)', () => {
+  const selected = { ...raffleFromDoc('x', { entryMode: 'selected' }), closesAtMs: 1_000 };
+
+  it('sem escolhido não sorteia; aberto pede para encerrar', () => {
+    expect(drawBlockReason({ ...selected, status: 'closed', entrantCount: 0 }, 2_000)).toBe('Nenhum atleta foi escolhido.');
+    expect(drawBlockReason({ ...selected, status: 'closed', entrantCount: 3 }, 2_000)).toBeNull();
+    expect(drawBlockReason({ ...selected, status: 'open', entrantCount: 3 }, 500)).toBe(
+      'O sorteio ainda está aberto. Encerre antes de sortear.',
+    );
+  });
+
+  it('confirmação fala dos escolhidos, 1 chance cada', () => {
+    expect(drawDescription({ prizes: PRIZES, alternates: 1, entrantCount: 12, status: 'closed', entryMode: 'selected' })).toContain(
+      'entre os 12 atletas escolhidos (1 chance cada)',
+    );
+  });
+});
+
 describe('raffle-error', () => {
   it('mensagem do servidor em not-found e failed-precondition', () => {
     expect(raffleErrorMessage({ code: 'functions/not-found', message: 'Sorteio não encontrado.' })).toBe('Sorteio não encontrado.');

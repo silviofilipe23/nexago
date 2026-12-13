@@ -85,6 +85,12 @@ export class RafflesRepository {
     };
   }
 
+  /** Todas as entradas (sorteio `selected`: são os atletas escolhidos, que o editor mostra marcados). */
+  async allEntries(raffleId: string): Promise<RaffleEntry[]> {
+    const snap = await getDocs(collection(backofficeDb(), rafflesPath(), raffleId, 'entries'));
+    return snap.docs.map((d) => entryFromDoc(d.id, d.data()));
+  }
+
   /** Entradas de uids específicos (ganhadores e suplentes: contato para a entrega). */
   async entriesOf(raffleId: string, uids: readonly string[]): Promise<Map<string, RaffleEntry>> {
     const unique = [...new Set(uids.filter(Boolean))];
@@ -100,7 +106,8 @@ export class RafflesRepository {
 
   /**
    * Contato de ganhadores e suplentes para a entrega. `signup`: da entrada no sorteio. `everyone`
-   * (sem entradas): de `users/{uid}`, que a equipe lê pelas rules. Quem não achar fica de fora (a
+   * (sem entradas) e `selected` (entrada criada pela equipe, sem o @ do atleta): de `users/{uid}`,
+   * que a equipe lê pelas rules e tem o WhatsApp. Quem não achar fica de fora (a
    * tela mostra o nome público).
    */
   async contactsOf(raffleId: string, mode: EntryMode, uids: readonly string[]): Promise<Map<string, RaffleContact>> {

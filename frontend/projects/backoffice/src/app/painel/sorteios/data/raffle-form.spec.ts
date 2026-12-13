@@ -267,6 +267,42 @@ describe('raffle-form', () => {
     });
   });
 
+  describe('atletas escolhidos (selected)', () => {
+    it('payload leva a lista só no selected, sem declarados nem indicação', () => {
+      const f = form({
+        entryMode: 'selected',
+        participantUids: ['u1', 'u2'],
+        requirements: [req('follow', { handle: 'nexago.app' }), req('profile_complete')],
+        referral: { enabled: true, ticketsPerReferral: 2, maxBonusTickets: 8 },
+      });
+      const payload = raffleFormPayload(f, null, null);
+      expect(payload.entryMode).toBe('selected');
+      expect(payload.participantUids).toEqual(['u1', 'u2']);
+      expect(payload.requirements).toEqual([{ kind: 'profile_complete' }]);
+      expect(payload.referral.enabled).toBeFalse();
+      expect(raffleFormPayload({ ...f, entryMode: 'signup' }, null, null).participantUids).toBeUndefined();
+    });
+
+    it('a lista lida das entradas entra no form só no selected', () => {
+      const selected = raffleFromDoc('x', { entryMode: 'selected' });
+      expect(formFromRaffle(selected, key, ['u1']).participantUids).toEqual(['u1']);
+      expect(formFromRaffle(raffleFromDoc('x', {}), key, ['u1']).participantUids).toEqual([]);
+      expect(emptyRaffleForm(NOW, key).participantUids).toEqual([]);
+    });
+
+    it('a ordem da escolha não conta como alteração', () => {
+      expect(formSnapshot(form({ participantUids: ['a', 'b'] }))).toBe(formSnapshot(form({ participantUids: ['b', 'a'] })));
+      expect(formSnapshot(form({ participantUids: ['a'] }))).not.toBe(formSnapshot(form({ participantUids: [] })));
+    });
+
+    it('publicado precisa de ao menos um atleta; rascunho vazio salva', () => {
+      expect(validateRaffleForm(form({ entryMode: 'selected' }), NOW, null)).toEqual([]);
+      const open = savedRaffle({ status: 'open', entryMode: 'selected', entrantCount: 0, requirements: [] });
+      expect(validateRaffleForm(form({ entryMode: 'selected' }), NOW, open)).toContain('Escolha ao menos um atleta para participar.');
+      expect(validateRaffleForm(form({ entryMode: 'selected', participantUids: ['u1'] }), NOW, open)).toEqual([]);
+    });
+  });
+
   it('alteração não salva ignora as chaves locais', () => {
     const saved = savedRaffle();
     expect(formSnapshot(formFromRaffle(saved, key))).toBe(formSnapshot(formFromRaffle(saved, key)));

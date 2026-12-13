@@ -42,6 +42,7 @@ import {
   ARENA_CLUB_SESSIONS,
   CLUB_PARTICIPANTS,
   CLUB_HORIZON_DAYS,
+  clubSessionJoinClosedReason,
 } from "./arena-club-constants";
 import {
   deleteAsaasPaymentIfOpen,
@@ -202,8 +203,8 @@ export function clubTimeRangeError(startTime: string, endTime: string): string |
   return null;
 }
 
-/** A lista fecha no início da sessão (join recusa depois do `startAt`): sessão que já começou
- *  não tem como receber atleta, então não deve ser aberta. */
+/** Abrir/reativar sessão que já começou continua recusado (a lista em si fica aberta até o fim,
+ *  ver `clubSessionJoinClosedReason`). */
 export function clubSessionAlreadyStarted(dateKey: string, startTime: string, now: Date): boolean {
   return clubSessionStartAt(dateKey, startTime).getTime() <= now.getTime();
 }
@@ -798,8 +799,13 @@ export async function addClubParticipantCore(
       throw new HttpsError("failed-precondition", "Esta sessão não está mais aberta.");
     }
     const startAt = sessionData["startAt"];
-    if (startAt instanceof Timestamp && Date.now() >= startAt.toMillis()) {
-      throw new HttpsError("failed-precondition", "Esta sessão já começou.");
+    const closedReason = clubSessionJoinClosedReason({
+      startTime: session.startTime,
+      endTime: session.endTime,
+      startAtMs: startAt instanceof Timestamp ? startAt.toMillis() : null,
+    }, Date.now());
+    if (closedReason) {
+      throw new HttpsError("failed-precondition", closedReason);
     }
 
     const participantSnap = await tx.get(participantRef);

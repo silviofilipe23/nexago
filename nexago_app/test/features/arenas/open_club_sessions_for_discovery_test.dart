@@ -5,6 +5,7 @@ ArenaClubSession _session(
   String id, {
   required String date,
   required String startTime,
+  String endTime = '22:00',
   DateTime? startAt,
   String status = 'scheduled',
 }) {
@@ -16,7 +17,7 @@ ArenaClubSession _session(
     clubName: 'Clubinho da Sexta',
     date: date,
     startTime: startTime,
-    endTime: '22:00',
+    endTime: endTime,
     startAt: startAt,
     courtIds: const ['c1'],
     courtNames: const ['Quadra 1'],
@@ -34,7 +35,7 @@ ArenaClubSession _session(
 void main() {
   final now = DateTime(2026, 12, 11, 18);
 
-  test('tira cancelada e a que já começou, e ordena pelo relógio', () {
+  test('tira cancelada e a que já terminou, e ordena pelo relógio', () {
     final result = openClubSessionsForDiscovery(
       [
         _session('sab',
@@ -42,6 +43,11 @@ void main() {
             startTime: '09:00',
             startAt: DateTime(2026, 12, 12, 9)),
         _session('hoje-cedo',
+            date: '2026-12-11',
+            startTime: '13:00',
+            endTime: '17:00',
+            startAt: DateTime(2026, 12, 11, 13)),
+        _session('rolando',
             date: '2026-12-11',
             startTime: '15:00',
             startAt: DateTime(2026, 12, 11, 15)),
@@ -58,7 +64,7 @@ void main() {
       now: now,
     );
 
-    expect(result.map((s) => s.id), ['hoje-noite', 'sab']);
+    expect(result.map((s) => s.id), ['rolando', 'hoje-noite', 'sab']);
   });
 
   test('sessão sem startAt fica (não dá para saber se já começou)', () {
@@ -68,5 +74,35 @@ void main() {
     );
 
     expect(result.map((s) => s.id), ['sem-hora']);
+  });
+
+  test('sessão que termina à meia-noite segue aberta às 23h', () {
+    final result = openClubSessionsForDiscovery(
+      [
+        _session('noite',
+            date: '2026-12-11',
+            startTime: '20:00',
+            endTime: '00:00',
+            startAt: DateTime(2026, 12, 11, 20)),
+      ],
+      now: DateTime(2026, 12, 11, 23),
+    );
+
+    expect(result.map((s) => s.id), ['noite']);
+  });
+
+  test('sem endTime válido fecha no início (corte antigo)', () {
+    final result = openClubSessionsForDiscovery(
+      [
+        _session('legado',
+            date: '2026-12-11',
+            startTime: '17:00',
+            endTime: '',
+            startAt: DateTime(2026, 12, 11, 17)),
+      ],
+      now: now,
+    );
+
+    expect(result, isEmpty);
   });
 }

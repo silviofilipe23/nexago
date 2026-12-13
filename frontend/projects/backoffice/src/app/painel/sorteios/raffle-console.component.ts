@@ -13,6 +13,7 @@ import {
   RAFFLE_LIMITS,
   chancesCell,
   formatDateTime,
+  isNoSignupMode,
   participantsCell,
   publicLink,
   shortHash,
@@ -118,12 +119,12 @@ const NOTICE_MS = 5000;
                 </div>
                 <div class="stat">
                   <span class="k">Chances</span><span class="v">{{ chances(r) }}</span>
-                  @if (everyone()) {
+                  @if (noSignup()) {
                     <span class="s">1 por atleta</span>
                   }
                 </div>
                 <div class="stat"><span class="k">Ganhadores</span><span class="v">{{ winnersTotal() }}</span><span class="s">+ {{ r.alternates }} suplentes</span></div>
-                <div class="stat"><span class="k">{{ everyone() ? 'Encerra em' : 'Inscrições até' }}</span><span class="v small">{{ date(r.closesAtMs) }}</span></div>
+                <div class="stat"><span class="k">{{ noSignup() ? 'Encerra em' : 'Inscrições até' }}</span><span class="v small">{{ date(r.closesAtMs) }}</span></div>
                 @if (r.status === 'drawn') {
                   <div class="stat"><span class="k">Pulados no sorteio</span><span class="v">{{ skipped() }}</span><span class="s">perderam um requisito</span></div>
                 }
@@ -297,11 +298,15 @@ export class RaffleConsoleComponent {
   /** Relógio de minuto: o botão de sortear libera sozinho quando o prazo vence. */
   private readonly now = signal(Date.now());
   private noticeTimer: ReturnType<typeof setTimeout> | null = null;
-  /** A tabela de participantes só carrega no `signup`, quando o doc chega. */
+  /** A tabela de participantes só carrega com entradas (`signup`, `selected`), quando o doc chega. */
   private entriesStarted = false;
 
   protected readonly everyoneNotice = EVERYONE_NOTICE;
   protected readonly everyone = computed(() => this.raffle()?.entryMode === 'everyone');
+  protected readonly noSignup = computed(() => {
+    const r = this.raffle();
+    return r ? isNoSignupMode(r.entryMode) : false;
+  });
   protected readonly entrantsLine = computed(() => {
     const r = this.raffle();
     return r ? everyoneEntrantsLine(r) : null;
@@ -337,7 +342,7 @@ export class RaffleConsoleComponent {
       (raffle) => {
         this.raffle.set(raffle);
         this.state.set(raffle ? 'ok' : 'missing');
-        if (raffle?.entryMode === 'signup' && !this.entriesStarted) {
+        if (raffle && raffle.entryMode !== 'everyone' && !this.entriesStarted) {
           this.entriesStarted = true;
           void this.loadEntries();
         }

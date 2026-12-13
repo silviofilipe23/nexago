@@ -112,7 +112,19 @@ export function applyRaffleEdit(
 ): UpsertResult {
   if (doc.status === "draft") {
     const fresh = newRaffleDoc(doc.id, input, now, newId);
-    return {doc: {...fresh, createdAt: doc.createdAt, log: doc.log, headHash: doc.headHash}};
+    // Os contadores acompanham as entradas: no rascunho só existem as de atletas escolhidos
+    // (`selected`), que a callable acerta depois de gravar o doc.
+    return {
+      doc: {
+        ...fresh,
+        createdAt: doc.createdAt,
+        log: doc.log,
+        headHash: doc.headHash,
+        entrantCount: doc.entrantCount,
+        ticketCount: doc.ticketCount,
+        nextLuckyNumber: doc.nextLuckyNumber,
+      },
+    };
   }
   if (doc.status !== "open") return {error: "Este sorteio não pode mais ser editado."};
   if (input.entryMode !== entryModeOf(doc)) {
@@ -148,14 +160,17 @@ export function applyRaffleEdit(
 
 export type JoinGate =
   | {ok: true}
-  | {ok: false; reason: "not_open" | "closed" | "no_signup_needed"};
+  | {ok: false; reason: "not_open" | "closed" | "no_signup_needed" | "invite_only"};
 
 /**
  * Aceita entrada? `draft`/`cancelled` → not_open; fora do prazo ou depois → closed;
- * sorteio para todo mundo → no_signup_needed (não há inscrição).
+ * sorteio para todo mundo → no_signup_needed (não há inscrição); atletas escolhidos →
+ * invite_only (só a equipe inclui, pelo backoffice).
  */
 export function joinGate(doc: Pick<RaffleDoc, "status" | "closesAt" | "entryMode">, nowMs: number): JoinGate {
-  if (entryModeOf(doc) === "everyone") return {ok: false, reason: "no_signup_needed"};
+  const mode = entryModeOf(doc);
+  if (mode === "everyone") return {ok: false, reason: "no_signup_needed"};
+  if (mode === "selected") return {ok: false, reason: "invite_only"};
   if (doc.status === "draft" || doc.status === "cancelled") return {ok: false, reason: "not_open"};
   if (doc.status !== "open" || nowMs >= doc.closesAt.toMillis()) return {ok: false, reason: "closed"};
   return {ok: true};

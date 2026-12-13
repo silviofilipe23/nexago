@@ -2,6 +2,7 @@ import {
   AUTO_REQUIREMENT_KINDS,
   DEFAULT_REFERRAL,
   RAFFLE_LIMITS as L,
+  isNoSignupMode,
   type EntryMode,
   type Raffle,
   type RaffleGender,
@@ -58,6 +59,11 @@ export interface RaffleForm {
   requirements: RequirementForm[];
   referral: RaffleReferral;
   alternates: number;
+  /**
+   * Atletas escolhidos (`selected`). O form guarda a lista nas outras modalidades também, para voltar
+   * a `selected` sem perder; o payload só leva no `selected`.
+   */
+  participantUids: string[];
 }
 
 export interface PrizePayload {
@@ -94,6 +100,8 @@ export interface UpsertRafflePayload {
   requirements: RequirementPayload[];
   referral: RaffleReferral;
   alternates: number;
+  /** Só no `selected`: a lista inteira, a cada save (o servidor acerta as entradas). */
+  participantUids?: string[];
 }
 
 export type KeyFactory = () => string;
@@ -185,6 +193,7 @@ export function emptyRaffleForm(nowMs: number, key: KeyFactory): RaffleForm {
     requirements: [newRequirement('profile_complete', key())],
     referral: { ...DEFAULT_REFERRAL },
     alternates: 2,
+    participantUids: [],
   };
 }
 
@@ -205,7 +214,8 @@ function requirementForm(r: RaffleRequirement, key: string): RequirementForm {
   };
 }
 
-export function formFromRaffle(raffle: Raffle, key: KeyFactory): RaffleForm {
+/** `participantUids`: as entradas do sorteio `selected` (o doc não guarda a lista). */
+export function formFromRaffle(raffle: Raffle, key: KeyFactory, participantUids: readonly string[] = []): RaffleForm {
   return {
     entryMode: raffle.entryMode,
     title: raffle.title,
@@ -224,6 +234,7 @@ export function formFromRaffle(raffle: Raffle, key: KeyFactory): RaffleForm {
     requirements: sortRequirements(raffle.requirements.map((r) => requirementForm(r, key()))),
     referral: { ...raffle.referral },
     alternates: raffle.alternates,
+    participantUids: raffle.entryMode === 'selected' ? [...participantUids] : [],
   };
 }
 
@@ -270,12 +281,12 @@ export function effectiveEntryMode(form: Pick<RaffleForm, 'entryMode'>, saved: P
 }
 
 /**
- * No `everyone` não há inscrição: requisitos declarados e indicação não se aplicam (o servidor
- * recusa declarados e desliga a indicação). O form guarda o que tinha, para voltar a `signup` sem
- * perder; o payload sai sem eles.
+ * Sem inscrição (`everyone`, `selected`): requisitos declarados e indicação não se aplicam (o
+ * servidor recusa declarados e desliga a indicação). O form guarda o que tinha, para voltar a
+ * `signup` sem perder; o payload sai sem eles.
  */
 export function requirementsForMode(list: readonly RequirementForm[], mode: EntryMode): RequirementForm[] {
-  return mode === 'everyone' ? list.filter((r) => isAutoKind(r.kind)) : [...list];
+  return isNoSignupMode(mode) ? list.filter((r) => isAutoKind(r.kind)) : [...list];
 }
 
 export interface EveryoneStripped {
@@ -283,7 +294,7 @@ export interface EveryoneStripped {
   referral: boolean;
 }
 
-/** O que o modo `everyone` vai deixar de fora ao salvar; `null` = nada. */
+/** O que uma modalidade sem inscrição vai deixar de fora ao salvar; `null` = nada. */
 export function everyoneStripped(form: Pick<RaffleForm, 'requirements' | 'referral'>): EveryoneStripped | null {
   const declared = form.requirements.filter((r) => !isAutoKind(r.kind)).length;
   const referral = form.referral.enabled;
@@ -362,7 +373,7 @@ export function savedRequirementPayload(r: RaffleRequirement): RequirementPayloa
 export function raffleFormPayload(form: RaffleForm, raffleId: string | null, saved: Raffle | null): UpsertRafflePayload {
   const locked = rulesLocked(saved);
   const entryMode = effectiveEntryMode(form, saved);
-  const everyone = entryMode === 'everyone';
+  const noSignup = isNoSignupMode(entryMode);
   return {
     ...(raffleId ? { raffleId } : {}),
     entryMode,
@@ -382,8 +393,9 @@ export function raffleFormPayload(form: RaffleForm, raffleId: string | null, sav
       locked && saved
         ? saved.requirements.map(savedRequirementPayload)
         : sortRequirements(requirementsForMode(form.requirements, entryMode)).map(requirementPayload),
-    referral: locked && saved ? { ...saved.referral } : everyone ? { ...DEFAULT_REFERRAL } : referralPayload(form.referral),
+    referral: locked && saved ? { ...saved.referral } : noSignup ? { ...DEFAULT_REFERRAL } : referralPayload(form.referral),
     alternates: locked && saved ? saved.alternates : Math.trunc(form.alternates),
+    ...(entryMode === 'selected' ? { participantUids: [...form.participantUids] } : {}),
   };
 }
 
@@ -399,6 +411,7 @@ export function formSnapshot(form: RaffleForm): string {
     ...form,
     prizes: form.prizes.map(({ key: _key, ...rest }) => rest),
     requirements: form.requirements.map(({ key: _key, ...rest }) => rest),
+    participantUids: [...form.participantUids].sort(),
   });
 }
 
@@ -481,17 +494,23 @@ export function validateRaffleForm(form: RaffleForm, nowMs: number, saved: Raffl
   }
   errors.push(...dateErrors(form, nowMs, saved));
   errors.push(...prizeErrors(form, saved));
+  const mode = effectiveEntryMode(form, saved);
+  if (mode === 'selected') {
+    if (form.participantUids.length > L.participantsMax) errors.push(`No máximo ${L.participantsMax} atletas escolhidos.`);
+    if (saved !== null && saved.status !== 'draft' && form.participantUids.length === 0) {
+      errors.push('Escolha ao menos um atleta para participar.');
+    }
+  }
   if (!rulesLocked(saved)) {
-    // Só o que vai ser enviado: no `everyone`, declarados e indicação saem do payload.
-    const mode = effectiveEntryMode(form, saved);
-    const everyone = mode === 'everyone';
+    // Só o que vai ser enviado: sem inscrição, declarados e indicação saem do payload.
+    const noSignup = isNoSignupMode(mode);
     const requirements = requirementsForMode(form.requirements, mode);
     if (requirements.length > L.requirementsMax) errors.push(`No máximo ${L.requirementsMax} requisitos.`);
     for (const r of requirements) {
       const e = requirementError(r);
       if (e && !errors.includes(e)) errors.push(e);
     }
-    if (form.referral.enabled && !everyone) {
+    if (form.referral.enabled && !noSignup) {
       if (!intIn(form.referral.ticketsPerReferral, 1, L.ticketsPerReferralMax)) {
         errors.push(`Chances por amigo: de 1 a ${L.ticketsPerReferralMax}.`);
       }

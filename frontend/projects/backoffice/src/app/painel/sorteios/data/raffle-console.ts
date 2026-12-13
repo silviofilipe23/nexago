@@ -66,14 +66,16 @@ export function drawBlockReason(
   nowMs: number,
 ): string | null {
   const everyone = raffle.entryMode === 'everyone';
+  const noSignup = raffle.entryMode !== 'signup';
   if (raffle.status === 'drawn') return 'Já sorteado.';
   if (raffle.status === 'cancelled') return 'Sorteio cancelado.';
   if (raffle.status === 'draft') return 'Publique o sorteio antes.';
   if (raffle.status === 'open' && (raffle.closesAtMs === null || nowMs < raffle.closesAtMs)) {
-    return everyone
+    return noSignup
       ? 'O sorteio ainda está aberto. Encerre antes de sortear.'
       : 'As inscrições ainda estão abertas. Encerre antes de sortear.';
   }
+  if (raffle.entryMode === 'selected' && raffle.entrantCount === 0) return 'Nenhum atleta foi escolhido.';
   if (!everyone && raffle.entrantCount === 0) return 'Ninguém entrou neste sorteio.';
   return null;
 }
@@ -96,6 +98,10 @@ export function drawDescription(
   if (raffle.entryMode === 'everyone') {
     const closing = raffle.status === 'open' ? 'O sorteio é encerrado e ' : '';
     return `${closing}${head}, entre todos os atletas ativos com o app instalado que cumprem os requisitos (1 chance cada). ${tail}`;
+  }
+  if (raffle.entryMode === 'selected') {
+    const closing = raffle.status === 'open' ? 'O sorteio é encerrado e ' : '';
+    return `${closing}${head}, entre os ${raffle.entrantCount.toLocaleString('pt-BR')} atletas escolhidos (1 chance cada). ${tail}`;
   }
   const closing = raffle.status === 'open' ? 'As inscrições são encerradas e ' : '';
   return `${closing}${head}, ponderados pelas chances, entre ${raffle.entrantCount.toLocaleString('pt-BR')} participantes. ${tail}`;

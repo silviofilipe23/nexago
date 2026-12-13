@@ -63,6 +63,22 @@ Decisões fechadas:
     `entrantCount`/`ticketCount` ficam 0; o total de concorrentes sai em `drawProof.entrantCount`.
   - `joinRaffle` recusa com `details.reason = 'no_signup_needed'`.
   - A modalidade só muda enquanto o sorteio é rascunho.
+- `selected` (13/12/2026): a equipe escolhe no backoffice, numa lista da base ativa (a mesma de
+  `getBackofficeAthleteBase`), quem participa. Sem inscrição: cada escolhido vira uma entrada
+  `entries/{uid}` criada pela callable (`addedBy` = uid de quem escolheu), com número da sorte e
+  1 chance. Por isso o sorteio, o console e `getRaffleEligibility` seguem o caminho do `signup`
+  (concorre quem tem entrada; `participating` = tem entrada).
+  - `upsertRaffle` recebe `participantUids` (a lista inteira, até 2.000) e acerta as entradas:
+    cria as novas (números a partir do primeiro livre, em ordem alfabética do nome), apaga as que
+    saíram e grava `entrantCount`/`ticketCount`/`nextLuckyNumber`. Uid sem `users/{uid}` recusa a
+    lista antes de gravar. A lista muda em rascunho e aberto; rascunho que deixa de ser `selected`
+    apaga as entradas da escolha.
+  - `publishRaffle` exige ao menos um escolhido.
+  - Requisitos declarados não são aceitos e a indicação fica desligada; os automáticos valem e
+    são conferidos de novo em quem for sorteado (`skipped`).
+  - `joinRaffle` recusa com `details.reason = 'invite_only'`.
+  - Portal e app ainda não conhecem o valor: leem como `signup`. O escolhido vê a própria entrada
+    (número da sorte); quem não foi escolhido e toca em participar recebe a recusa acima.
 
 `getRaffleEligibility` devolve também `entryMode` e `participating: boolean`
 (`signup`: tem entrada; `everyone`: cumpre tudo e tem cadastro concluído). Em `everyone`,
@@ -83,7 +99,7 @@ title: string                       // 3..80
 description: string                 // 0..1000
 coverUrl: string | null
 status: 'draft' | 'open' | 'closed' | 'drawn' | 'cancelled'
-entryMode?: 'signup' | 'everyone'   // ausente = 'signup'
+entryMode?: 'signup' | 'everyone' | 'selected'   // ausente = 'signup'
 closesAt: Timestamp                 // fim das inscrições
 drawAt: Timestamp | null            // informativo ("resultado em…")
 prizes: RafflePrize[]               // 1..10
@@ -177,6 +193,7 @@ referredBy: string | null           // uid de quem indicou
 referralCount: number
 instagramHandle: string | null
 declarations: { [requirementId]: Timestamp }
+addedBy?: string                    // só no `selected`: uid da equipe que escolheu o atleta
 createdAt, updatedAt
 ```
 
@@ -186,7 +203,7 @@ Admin — `callerCanAccessBackoffice` (claim `admin` ou `superAdmin`):
 
 | Nome | Entrada | Efeito |
 |---|---|---|
-| `upsertRaffle` | `{raffleId?, entryMode?, title, description, coverUrl?, closesAt (ms), drawAt? (ms), prizes: [{id?, name, quantity, sponsorName?, imageUrl?}], requirements: [{id?, kind, sports?, state?, city?, min?, beforeMs?, handle?, url?, text?}], referral, alternates}` | Cria (rascunho) ou edita. Aberto: muda texto, capa, prêmios (nome, foto, apoiador, aumentar quantidade), estende `closesAt`, `drawAt`; requisitos/indicação/suplentes só sem participante. Devolve `{raffleId}`. |
+| `upsertRaffle` | `{raffleId?, entryMode?, title, description, coverUrl?, closesAt (ms), drawAt? (ms), prizes: [{id?, name, quantity, sponsorName?, imageUrl?}], requirements: [{id?, kind, sports?, state?, city?, min?, beforeMs?, handle?, url?, text?}], referral, alternates, participantUids? (só no `selected`)}` | Cria (rascunho) ou edita. Aberto: muda texto, capa, prêmios (nome, foto, apoiador, aumentar quantidade), estende `closesAt`, `drawAt`; requisitos/indicação/suplentes só sem participante. Devolve `{raffleId}`. |
 | `publishRaffle` | `{raffleId}` | `draft → open`. Exige `closesAt` no futuro e 1+ prêmio. Log `published`. |
 | `closeRaffle` | `{raffleId}` | `open → closed` antes do prazo. Log `closed`. |
 | `cancelRaffle` | `{raffleId, reason}` | Qualquer status menos `drawn`. Log `cancelled`. |

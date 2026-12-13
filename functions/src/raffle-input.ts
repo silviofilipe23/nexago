@@ -3,7 +3,9 @@ import {isObj, normalizeInstagramHandle, parseId} from "./prize-draw-input";
 import {
   AUTO_REQUIREMENT_KINDS,
   DECLARED_REQUIREMENT_KINDS,
+  ENTRY_MODES,
   isAutoRequirement,
+  isNoSignupMode,
   type EntryMode,
   RAFFLE_GENDERS,
   type RaffleGender,
@@ -26,6 +28,8 @@ const URL_MAX = 1000;
 const SPORT_CODE_PATTERN = /^[A-Za-z]{2,40}$/;
 const UF_PATTERN = /^[A-Z]{2}$/;
 const CITY_MAX = 80;
+// Uid do Firebase Auth (28 alfanuméricos no Auth real; contas de seed/teste usam outros formatos).
+const UID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 
 const invalid = (message: string): HttpsError => new HttpsError("invalid-argument", message);
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
@@ -204,6 +208,24 @@ export interface RaffleInput {
   requirements: RequirementInput[];
   referral: RaffleReferral;
   alternates: number;
+  /** Só no `selected`: os atletas escolhidos (sem repetição). `null` nas outras modalidades. */
+  participantUids: string[] | null;
+}
+
+/** Atletas escolhidos de um sorteio `selected`. Lista vazia vale (rascunho ainda sem escolha). */
+export function parseParticipantUids(raw: unknown): string[] {
+  if (raw == null) return [];
+  if (!Array.isArray(raw)) throw invalid("Lista de atletas inválida.");
+  const uids = [...new Set(raw.map(str).filter(Boolean))];
+  if (uids.length > L.participantsMax) throw invalid(`No máximo ${L.participantsMax} atletas escolhidos.`);
+  for (const uid of uids) if (!UID_PATTERN.test(uid)) throw invalid("Atleta inválido na lista.");
+  return uids;
+}
+
+function parseEntryMode(raw: unknown): EntryMode {
+  if (raw == null) return "signup";
+  if (!(ENTRY_MODES as readonly unknown[]).includes(raw)) throw invalid("Modalidade de participação inválida.");
+  return raw as EntryMode;
 }
 
 export function parseRaffleInput(raw: unknown): RaffleInput {
@@ -214,13 +236,13 @@ export function parseRaffleInput(raw: unknown): RaffleInput {
   const reqRaw = raw["requirements"] ?? [];
   if (!Array.isArray(reqRaw)) throw invalid("Requisitos inválidos.");
   if (reqRaw.length > L.requirementsMax) throw invalid(`No máximo ${L.requirementsMax} requisitos.`);
-  const entryMode: EntryMode = raw["entryMode"] === "everyone" ? "everyone" : "signup";
-  if (raw["entryMode"] != null && raw["entryMode"] !== "signup" && raw["entryMode"] !== "everyone") {
-    throw invalid("Modalidade de participação inválida.");
-  }
+  const entryMode = parseEntryMode(raw["entryMode"]);
+  const noSignup = isNoSignupMode(entryMode);
   const requirements = reqRaw.map(parseRequirement);
-  if (entryMode === "everyone" && requirements.some((r) => !isAutoRequirement(r.kind))) {
-    throw invalid("Sorteio para todo mundo não aceita requisitos que o atleta declara: ninguém passa pela inscrição para confirmar.");
+  if (noSignup && requirements.some((r) => !isAutoRequirement(r.kind))) {
+    throw invalid(entryMode === "everyone" ?
+      "Sorteio para todo mundo não aceita requisitos que o atleta declara: ninguém passa pela inscrição para confirmar." :
+      "Sorteio com atletas escolhidos não aceita requisitos que o atleta declara: ninguém passa pela inscrição para confirmar.");
   }
   const closesAtMs = millis(raw["closesAt"], "Data de encerramento");
   const drawAtMs = optionalMillis(raw["drawAt"], "Data do sorteio");
@@ -238,8 +260,9 @@ export function parseRaffleInput(raw: unknown): RaffleInput {
     prizes: prizesRaw.map(parsePrize),
     requirements,
     // Sem inscrição não há link de entrada: indicação não se aplica.
-    referral: entryMode === "everyone" ? parseReferral(null) : parseReferral(raw["referral"]),
+    referral: noSignup ? parseReferral(null) : parseReferral(raw["referral"]),
     alternates: intInRange(raw["alternates"] ?? 0, 0, L.alternatesMax, "Suplentes"),
+    participantUids: entryMode === "selected" ? parseParticipantUids(raw["participantUids"]) : null,
   };
 }
 

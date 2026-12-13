@@ -77,8 +77,12 @@ Decisões fechadas:
   - Requisitos declarados não são aceitos e a indicação fica desligada; os automáticos valem e
     são conferidos de novo em quem for sorteado (`skipped`).
   - `joinRaffle` recusa com `details.reason = 'invite_only'`.
-  - Portal e app ainda não conhecem o valor: leem como `signup`. O escolhido vê a própria entrada
-    (número da sorte); quem não foi escolhido e toca em participar recebe a recusa acima.
+  - Portal e app (13/12/2026): sem botão "Participar". O escolhido (tem entrada, `participating`)
+    vê o número da sorte com o aviso "Você foi incluído neste sorteio pela equipe nexaGO."; quem
+    não foi escolhido vê "Este sorteio é só para atletas convidados pela equipe nexaGO.", sem a
+    lista de requisitos. A etiqueta da modalidade é "Atletas escolhidos". Cliente antigo lê o
+    valor como `signup`: o escolhido vê a própria entrada e quem toca em participar recebe a
+    recusa acima.
 
 `getRaffleEligibility` devolve também `entryMode` e `participating: boolean`
 (`signup`: tem entrada; `everyone`: cumpre tudo e tem cadastro concluído). Em `everyone`,

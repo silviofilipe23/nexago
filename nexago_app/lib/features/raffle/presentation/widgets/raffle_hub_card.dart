@@ -8,10 +8,14 @@ import '../../application/raffle_providers.dart';
 import '../../domain/raffle.dart';
 
 /// Um sorteio só: o título; no modo "todo mundo", avisa que não precisa
-/// se inscrever.
-String _singleDescription(Raffle raffle) => raffle.isEveryone
-    ? '${raffle.title} · todo mundo concorre, sem inscrição'
-    : raffle.title;
+/// se inscrever; no "atletas escolhidos", que é só para convidados.
+String _singleDescription(Raffle raffle) => switch (raffle.entryMode) {
+  RaffleEntryMode.everyone =>
+    '${raffle.title} · todo mundo concorre, sem inscrição',
+  RaffleEntryMode.selected =>
+    '${raffle.title} · só para atletas escolhidos pela equipe',
+  RaffleEntryMode.signup => raffle.title,
+};
 
 /// Entrada do Hub para os sorteios nexaGO. Só aparece com sorteio aberto a
 /// inscrição; carregando, sem sorteio ou com erro não ocupa espaço.

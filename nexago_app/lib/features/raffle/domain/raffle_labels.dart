@@ -174,6 +174,7 @@ String raffleJoinRejectionMessage(RaffleJoinRejection reason) =>
         'Informe seu @ do Instagram para a equipe conferir.',
       RaffleJoinRejection.noSignupNeeded =>
         'Este sorteio vale para todos os atletas: não precisa se inscrever.',
+      RaffleJoinRejection.inviteOnly => raffleSelectedOnlyInvitedMessage,
     };
 
 // ── Modo "todo mundo" ──────────────────────────────────────────────────────
@@ -182,7 +183,18 @@ String raffleJoinRejectionMessage(RaffleJoinRejection reason) =>
 String raffleEntryModeLabel(RaffleEntryMode mode) => switch (mode) {
   RaffleEntryMode.everyone => 'Todo mundo',
   RaffleEntryMode.signup => 'Inscrição',
+  RaffleEntryMode.selected => 'Atletas escolhidos',
 };
+
+// ── Modo "atletas escolhidos" ──────────────────────────────────────────────
+
+/// Quem não foi escolhido (e a recusa `invite_only`), igual ao portal.
+const String raffleSelectedOnlyInvitedMessage =
+    'Este sorteio é só para atletas convidados pela equipe nexaGO.';
+
+/// Aviso no card do número da sorte de quem a equipe escolheu.
+const String raffleSelectedIncludedNotice =
+    'Você foi incluído neste sorteio pela equipe nexaGO.';
 
 /// Rótulo do item `app_installed` da checagem (igual ao do portal).
 const String raffleAppInstalledLabel = 'Ter o app nexaGO instalado';

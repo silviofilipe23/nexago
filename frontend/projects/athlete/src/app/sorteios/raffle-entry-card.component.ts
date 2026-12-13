@@ -28,6 +28,8 @@ export class RaffleEntryCardComponent {
   readonly entry = input.required<RaffleEntry>();
   /** Só com inscrições abertas o convite ainda vale chance. */
   readonly canInvite = input(false);
+  /** Aviso embaixo do título (ex.: atleta incluído pela equipe no sorteio `selected`). */
+  readonly note = input<string | null>(null);
 
   protected readonly luckyNumber = computed(() => formatLuckyNumber(this.entry().luckyNumber));
   protected readonly ticketsText = computed(() => ticketsExplanation(this.entry(), this.raffle().referral));

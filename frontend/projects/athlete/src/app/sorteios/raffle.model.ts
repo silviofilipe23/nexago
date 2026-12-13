@@ -10,9 +10,11 @@
 
 /**
  * `signup`: o atleta se inscreve (`joinRaffle`). `everyone`: vale para todos os atletas ativos com o
- * app instalado, sem inscrição. Sorteio sem o campo é `signup`.
+ * app instalado, sem inscrição. `selected`: a equipe escolhe no backoffice quem participa (cada
+ * escolhido ganha a sua entrada, com número da sorte); ninguém se inscreve. Sorteio sem o campo (ou
+ * com valor desconhecido) é `signup`.
  */
-export const ENTRY_MODES = ['signup', 'everyone'] as const;
+export const ENTRY_MODES = ['signup', 'everyone', 'selected'] as const;
 export type EntryMode = (typeof ENTRY_MODES)[number];
 
 /** Item extra que `getRaffleEligibility` devolve em `everyone` (não é um requisito configurado). */
@@ -169,7 +171,7 @@ export interface RaffleEligibility {
   checks: RequirementCheck[];
   /** Só os automáticos. */
   eligible: boolean;
-  /** `signup`: tem entrada. `everyone`: cumpre tudo e tem o cadastro concluído. */
+  /** `signup`/`selected`: tem entrada. `everyone`: cumpre tudo e tem o cadastro concluído. */
   participating: boolean;
   /** Sempre `null` em `everyone`. */
   entry: RaffleEntry | null;
@@ -219,7 +221,7 @@ function list(value: unknown): unknown[] {
 }
 
 export function entryModeOf(value: unknown): EntryMode {
-  return value === 'everyone' ? 'everyone' : 'signup';
+  return (ENTRY_MODES as readonly unknown[]).includes(value) ? (value as EntryMode) : 'signup';
 }
 
 /** `Timestamp` do SDK (`toMillis`), `{seconds}` serializado ou ms → ms. */
@@ -412,7 +414,7 @@ export function eligibilityFrom(raw: unknown): RaffleEligibility {
     entryMode,
     checks: compact(list(data['checks']).map(checkFrom)),
     eligible: data['eligible'] === true,
-    // Servidor antigo (sem o campo): em `signup`, participa quem tem entrada.
+    // Servidor antigo (sem o campo): em `signup`/`selected`, participa quem tem entrada.
     participating: typeof participating === 'boolean' ? participating : entry !== null,
     entry,
   };

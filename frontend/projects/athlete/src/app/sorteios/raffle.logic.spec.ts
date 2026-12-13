@@ -2,11 +2,14 @@ import {
   APP_INSTALLED_LABEL,
   ENTRY_MODE_TAGS,
   PROFILE_INCOMPLETE_LABEL,
+  SELECTED_EXPLAINER,
+  SELECTED_INCLUDED_NOTICE,
   competitorsLabel,
   countdownLabel,
   entrantsStat,
   everyoneStatus,
   formatLuckyNumber,
+  hasSignup,
   heroImage,
   joinErrorReason,
   joinReadiness,
@@ -24,6 +27,7 @@ import {
   requirementLink,
   requirementRows,
   resolveRaffleRef,
+  selectedStatus,
   sortRafflesForList,
   stillMissingText,
   ticketsExplanation,
@@ -295,7 +299,50 @@ describe('raffle.logic', () => {
       expect(viewStateLabel('open', 'signup')).toBe('Inscrições abertas');
       expect(viewStateLabel('open', 'everyone')).toBe('Sorteio aberto');
       expect(viewStateLabel('drawn', 'everyone')).toBe('Resultado saiu');
-      expect(ENTRY_MODE_TAGS).toEqual({ signup: 'Inscrição', everyone: 'Todo mundo' });
+      expect(ENTRY_MODE_TAGS).toEqual({ signup: 'Inscrição', everyone: 'Todo mundo', selected: 'Atletas escolhidos' });
+    });
+  });
+
+  describe('modalidade "atletas escolhidos" (selected)', () => {
+    it('não tem inscrição: só signup tem o "Participar"', () => {
+      expect(hasSignup('signup')).toBeTrue();
+      expect(hasSignup('everyone')).toBeFalse();
+      expect(hasSignup('selected')).toBeFalse();
+    });
+
+    it('aberto vira "Sorteio aberto" (não "Inscrições abertas")', () => {
+      expect(viewStateLabel('open', 'selected')).toBe('Sorteio aberto');
+      expect(viewStateLabel('awaiting_draw', 'selected')).toBe('Aguardando o sorteio');
+    });
+
+    it('o placar conta os escolhidos (entrantCount)', () => {
+      expect(entrantsStat({ entryMode: 'selected', entrantCount: 40, drawProof: null }, 'open')).toEqual({
+        label: 'Participando',
+        value: '40',
+      });
+    });
+
+    it('selectedStatus: escolhido vê o aviso da equipe; quem não foi, que é só para convidados', () => {
+      const entry = { uid: 'u1', publicName: 'Ana', luckyNumber: 7, tickets: 1, refCode: 'ESC123', referralCount: 0, instagramHandle: null };
+      expect(selectedStatus({ entryMode: 'selected', participating: true, entry })).toEqual({
+        included: true,
+        message: SELECTED_INCLUDED_NOTICE,
+      });
+      expect(selectedStatus({ entryMode: 'selected', participating: false, entry: null })).toEqual({
+        included: false,
+        message: SELECTED_EXPLAINER,
+      });
+      expect(SELECTED_EXPLAINER).toBe('Este sorteio é só para atletas convidados pela equipe nexaGO.');
+    });
+
+    it('selectedStatus: a entrada vale mesmo sem participating (servidor antigo)', () => {
+      const entry = { uid: 'u1', publicName: 'Ana', luckyNumber: 7, tickets: 1, refCode: 'ESC123', referralCount: 0, instagramHandle: null };
+      expect(selectedStatus({ entryMode: 'selected', participating: false, entry })?.included).toBeTrue();
+    });
+
+    it('selectedStatus é null fora do selected', () => {
+      expect(selectedStatus({ entryMode: 'signup', participating: true, entry: null })).toBeNull();
+      expect(selectedStatus({ entryMode: 'everyone', participating: true, entry: null })).toBeNull();
     });
   });
 
@@ -399,6 +446,11 @@ describe('raffle.logic', () => {
       expect(raffleErrorMessage(precondition('no_signup_needed'), 'x')).toBe(
         'Este sorteio vale para todos os atletas nexaGO: não precisa se inscrever.',
       );
+    });
+
+    it('invite_only (joinRaffle num sorteio selected) diz que é só para convidados', () => {
+      expect(joinErrorReason(precondition('invite_only'))).toBe('invite_only');
+      expect(raffleErrorMessage(precondition('invite_only'), 'x')).toBe(SELECTED_EXPLAINER);
     });
 
     it('nunca mostra o erro cru', () => {

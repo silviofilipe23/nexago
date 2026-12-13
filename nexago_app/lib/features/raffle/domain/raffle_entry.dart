@@ -118,8 +118,8 @@ class RaffleEligibility {
   /// Considera só os automáticos.
   final bool eligible;
 
-  /// `signup`: tem entrada. `everyone`: cumpre tudo e tem cadastro concluído
-  /// (está na lista do sorteio).
+  /// `signup`/`selected`: tem entrada. `everyone`: cumpre tudo e tem cadastro
+  /// concluído (está na lista do sorteio).
   final bool participating;
 
   /// Sempre `null` no modo "todo mundo".
@@ -166,7 +166,10 @@ enum RaffleJoinRejection {
   missingInstagram('missing_instagram'),
 
   /// Sorteio "todo mundo": não tem inscrição.
-  noSignupNeeded('no_signup_needed');
+  noSignupNeeded('no_signup_needed'),
+
+  /// Sorteio "atletas escolhidos": só quem a equipe escolheu.
+  inviteOnly('invite_only');
 
   const RaffleJoinRejection(this.key);
 

@@ -1,0 +1,205 @@
+/* Hallmark · shape: app screen · genre: modern-minimal (inferred) · theme: brand · redesign: full
+ * paper: oklch(11.5% 0 0) · accent: oklch(70.2% 0.199 43) · display: Sora · body: Inter
+ * nav: kept (og-wizard-shell) · signature: the category card, rebuilt live as the athlete sees it · states: full, save blocked (qualify), unavailable format, start out of range
+ * axes: near-black/Sora/orange · posture: restrained · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · weakest: V, the groups keep the portal's card recipe because og-qualify-card is one; the live card in the aside is what makes the screen this product's */
+
+/* Construtor de categoria (subtela 'categoria' do wizard de torneio). Tokens: os --nx-* do
+   styles.scss global. Os controles (chips, stepper, toggle, rádio, rótulo) são os de painel/ui. */
+
+.og-catb {
+  container-type: inline-size;
+  width: 100%;
+  max-width: 1180px;
+  margin-inline: auto;
+}
+
+.og-catb-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--nx-space-5);
+  align-items: start;
+}
+
+/* Duas colunas quando o resumo cabe ao lado sem espremer o formulário. */
+@container (min-width: 860px) {
+  .og-catb-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 320px);
+    gap: var(--nx-space-6);
+  }
+}
+
+.og-catb-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nx-space-5);
+  min-width: 0;
+}
+
+/* ── Grupos ─────────────────────────────────────────────────── */
+
+.og-catb-group {
+  gap: var(--nx-space-5);
+}
+
+.og-catb-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nx-space-1);
+}
+
+.og-catb-title {
+  margin: 0;
+  font-family: var(--nx-font-display);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  color: var(--nx-text);
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.og-catb-lede {
+  margin: 0;
+  font-family: var(--nx-font-ui);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--nx-text-mute);
+}
+
+/* Campo + as notas que pertencem a ele: mais juntos que o espaço entre campos. */
+.og-catb-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nx-space-2);
+}
+
+/* As notas herdam 8px de margem do wizard; aqui quem espaça é o gap do grupo. */
+.og-catb .og-wizard-hint,
+.og-catb .og-wizard-error {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.og-catb .og-wizard-hint {
+  font-size: 12.5px;
+}
+
+/* Linhas de alternador: lista contínua com hairline, sem o gap do grupo entre elas. */
+.og-catb-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--nx-line);
+}
+
+.og-catb-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: var(--nx-space-2);
+}
+
+/* Preço travado no padrão do torneio: o campo inteiro recua, não só o texto. */
+.og-catb .og-brl-input-off {
+  background: var(--nx-surface-1);
+  border-color: var(--nx-line);
+  cursor: not-allowed;
+}
+
+/* Notas de leitura do King of the Court: informam, não são escolha (antes vestiam o rádio). */
+.og-catb-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nx-space-1);
+  padding: var(--nx-space-3) var(--nx-space-4);
+  border-radius: var(--nx-r-3);
+  background: var(--nx-surface-1);
+  border: 1px solid var(--nx-line);
+}
+
+.og-catb-note-title {
+  margin: 0;
+  font-family: var(--nx-font-ui);
+  font-weight: 600;
+  font-size: 13.5px;
+  color: var(--nx-text);
+}
+
+.og-catb-note-warn .og-catb-note-title {
+  color: var(--nx-pending);
+}
+
+.og-catb-note-body {
+  margin: 0;
+  font-family: var(--nx-font-ui);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--nx-text-mute);
+}
+
+/* ── Resumo ao vivo ─────────────────────────────────────────── */
+
+/* Em tela estreita o resumo vem primeiro (o que está sendo montado) e rola junto. */
+.og-catb-summary {
+  order: -1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--nx-space-3);
+  min-width: 0;
+}
+
+@container (min-width: 860px) {
+  .og-catb-summary {
+    order: 0;
+    position: sticky;
+    top: 0;
+  }
+}
+
+.og-catb-summary-title {
+  margin: 0;
+  font-family: var(--nx-font-display);
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  color: var(--nx-text);
+}
+
+.og-catb-summary-note {
+  margin: 0;
+  font-family: var(--nx-font-ui);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--nx-text-dim);
+}
+
+.og-catb-facts {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--nx-line);
+}
+
+.og-catb-fact {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--nx-space-3);
+  padding: var(--nx-space-2) 0;
+  border-bottom: 1px solid var(--nx-line);
+}
+
+.og-catb-fact dt {
+  font-family: var(--nx-font-ui);
+  font-size: 12.5px;
+  color: var(--nx-text-dim);
+}
+
+.og-catb-fact dd {
+  margin: 0;
+  font-family: var(--nx-font-ui);
+  font-weight: 600;
+  font-size: 12.5px;
+  color: var(--nx-text);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

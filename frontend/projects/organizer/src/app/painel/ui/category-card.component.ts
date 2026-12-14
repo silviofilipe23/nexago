@@ -9,6 +9,7 @@ import { OgIconComponent } from './icon.component';
   host: {
     class: 'og-category-card',
     '[class.highlight]': 'highlight()',
+    '[class.og-category-card-stacked]': 'stacked()',
   },
   template: `
     <div style="flex:1;min-width:0">
@@ -42,7 +43,9 @@ import { OgIconComponent } from './icon.component';
         </div>
       }
     </div>
-    <button type="button" class="og-ghost-btn" (click)="edit.emit()"><og-icon name="edit" [size]="13" />Editar</button>
+    @if (editable()) {
+      <button type="button" class="og-ghost-btn" (click)="edit.emit()"><og-icon name="edit" [size]="13" />Editar</button>
+    }
     @if (removable()) {
       <button type="button" class="og-ghost-btn" style="color:var(--nx-live)" (click)="remove.emit()">Remover</button>
     }
@@ -60,6 +63,10 @@ export class OgCategoryCardComponent {
   readonly startError = input<string | null>(null);
   readonly highlight = input(false);
   readonly removable = input(false);
+  /** Mostra o "Editar". Desligado no resumo ao vivo do construtor, onde a categoria já está aberta. */
+  readonly editable = input(true);
+  /** Nome e tags em cima, números embaixo — para colunas estreitas (o resumo do construtor). */
+  readonly stacked = input(false);
   readonly edit = output<void>();
   readonly remove = output<void>();
 }

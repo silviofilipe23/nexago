@@ -4,6 +4,7 @@ import type { Unsubscribe } from 'firebase/firestore';
 import { ArenaAccessService } from '../data/arena-access.service';
 import { arenaFirestore } from '../data/firestore';
 import { arenaFunctions } from '../data/functions';
+import { ChartTabsComponent } from '../ui/chart-tabs.component';
 import { IconComponent } from '../ui/icon.component';
 import { initialsOf } from '../ui/initials';
 import { ModalComponent } from '../ui/modal.component';
@@ -25,6 +26,12 @@ import {
 import { ClubSessionBannerComponent } from './club-session-banner.component';
 import { ClubSessionCapacityModalComponent } from './club-session-capacity-modal.component';
 import { ClubPaymentConfirmModalComponent } from './club-payment-confirm-modal.component';
+import {
+  CLUB_PARTICIPANT_SORTS,
+  CLUB_PARTICIPANT_SORT_LABEL,
+  sortClubParticipants,
+  type ClubParticipantSort,
+} from './club-participant-sort';
 import {
   addClubParticipant,
   cancelClubSession,
@@ -56,6 +63,7 @@ const PARTICIPANT_TONE: Record<ClubParticipantStatus, PillTone> = {
     PillComponent,
     ModalComponent,
     IconComponent,
+    ChartTabsComponent,
     ClubSessionCapacityModalComponent,
     ClubSessionBannerComponent,
     ClubPaymentConfirmModalComponent,
@@ -116,15 +124,24 @@ const PARTICIPANT_TONE: Record<ClubParticipantStatus, PillTone> = {
           </div>
 
           <ar-panel-card [kicker]="s.courtNames.join(', ')" title="Lista" class="table-card">
+            @if (participants().length > 1) {
+              <ar-chart-tabs
+                card-actions
+                [tabs]="sortTabs"
+                [active]="sortLabel[participantSort()]"
+                (change)="onSortChange($event)"
+              />
+            }
             @if (participants().length === 0) {
               <p class="state-text empty-text">Ninguém na lista ainda — compartilhe o clubinho com seus atletas.</p>
             } @else {
               <div class="ar-table-scroll" tabindex="0" role="region" aria-label="Tabela de participantes da lista">
                 <div class="ar-table-inner">
                   <div class="table-list">
-                    @for (p of participants(); track p.id; let i = $index) {
+                    @for (row of participantRows(); track row.participant.id) {
+                      @let p = row.participant;
                       <div class="participant-row">
-                        <div class="participant-pos">{{ i + 1 }}</div>
+                        <div class="participant-pos" title="Posição de chegada na lista">{{ row.position }}</div>
                         <div class="participant-avatar">
                           @if (p.athletePhotoUrl) {
                             <img [src]="p.athletePhotoUrl" alt="" />
@@ -737,6 +754,13 @@ export class PanelClubSessionComponent implements OnDestroy {
 
   protected readonly session = signal<ArenaClubSession | null>(null);
   protected readonly participants = signal<ClubParticipant[]>([]);
+  protected readonly participantSort = signal<ClubParticipantSort>('arrival');
+  protected readonly sortLabel = CLUB_PARTICIPANT_SORT_LABEL;
+  protected readonly sortTabs = CLUB_PARTICIPANT_SORTS.map((sort) => CLUB_PARTICIPANT_SORT_LABEL[sort]);
+  /** Lista exibida: o número de cada linha segue sendo a posição de chegada. */
+  protected readonly participantRows = computed(() =>
+    sortClubParticipants(this.participants(), this.participantSort()),
+  );
   protected readonly loading = signal(true);
   protected readonly actionError = signal<string | null>(null);
 
@@ -807,6 +831,11 @@ export class PanelClubSessionComponent implements OnDestroy {
   ngOnDestroy(): void {
     for (const unsub of this.unsubs) unsub();
     clearTimeout(this.searchDebounce);
+  }
+
+  protected onSortChange(label: string): void {
+    const sort = CLUB_PARTICIPANT_SORTS.find((s) => CLUB_PARTICIPANT_SORT_LABEL[s] === label);
+    if (sort) this.participantSort.set(sort);
   }
 
   protected openAddModal(): void {

@@ -72,22 +72,6 @@ const CAPACITY_RANGE = [2, 128] as const;
     </og-card>
   `,
   styles: `
-    /* As notas do wizard moram no estilo do componente do wizard (encapsulado), então aqui
-       dentro nunca valeram: "Pré-etapa…" e os avisos saíam como parágrafo cru, em 16px. */
-    .og-wizard-hint {
-      font-family: var(--nx-font-ui);
-      font-size: 12.5px;
-      line-height: 1.5;
-      color: var(--nx-text-dim);
-      margin: 8px 0 0;
-    }
-    .og-wizard-error {
-      font-family: var(--nx-font-ui);
-      font-size: 12.5px;
-      line-height: 1.5;
-      color: var(--nx-live);
-      margin: 10px 0 0;
-    }
     .og-brl-input {
       gap: 8px;
     }

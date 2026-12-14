@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './auth/auth.guard';
+import { guestGuard } from './auth/guest.guard';
 import { organizerGuard } from './auth/organizer.guard';
 import { mediaTournamentGuard } from './painel/shell/media-tournament.guard';
 
@@ -8,6 +9,7 @@ export const routes: Routes = [
   {
     path: 'entrar',
     title: 'Entrar — NexaGO Organizador',
+    canActivate: [guestGuard],
     loadComponent: () => import('./auth/login.component').then((m) => m.LoginComponent),
   },
   {

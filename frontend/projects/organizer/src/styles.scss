@@ -3163,6 +3163,196 @@ button {
   font-size: 14px;
 }
 
+/* Linhas rótulo → valor das colunas fixas (inscrições, premiação). */
+.og-step-summary-rows {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--nx-line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.og-step-summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.og-step-summary-row dt {
+  font-family: var(--nx-font-ui);
+  font-size: 13px;
+  color: var(--nx-text-mute);
+}
+
+.og-step-summary-row dd {
+  margin: 0;
+  font-family: var(--nx-font-ui);
+  font-weight: 600;
+  font-size: 13.5px;
+  color: var(--nx-text);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.og-step-summary-row dd.mono {
+  font-family: var(--nx-font-mono);
+  font-weight: 500;
+  font-size: 13px;
+}
+
+.og-step-summary-row dd.accent {
+  color: var(--nx-orange-500);
+}
+
+.og-step-summary-row dd.win {
+  color: var(--nx-win);
+}
+
+.og-step-summary-row dd.dim {
+  color: var(--nx-text-mute);
+}
+
+/* Toggles do passo como caixas empilhadas (o `.og-toggle-row` solto é uma linha com divisória). */
+.og-step-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.og-step-toggles > .og-toggle-row {
+  padding: 12px 14px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-r-3);
+  background: var(--nx-bg);
+}
+
+.og-step-toggles > .og-toggle-row:last-child {
+  border-bottom: 1px solid var(--nx-line);
+}
+
+.og-step-toggles .og-toggle-row-desc {
+  font-size: 12.5px;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+/* Inscrições: selo "Recomendado" na opção de pagamento e garantia da vaga com a explicação ao lado. */
+.og-reg-pay-option .og-radio-right {
+  align-self: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(43, 209, 126, 0.14);
+  color: var(--nx-win);
+  font-family: var(--nx-font-ui);
+  font-size: 11px;
+}
+
+.og-reg-hold {
+  align-items: end;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--nx-line);
+}
+
+.og-reg-hold-hint {
+  margin: 0 0 4px;
+  font-family: var(--nx-font-ui);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--nx-text-mute);
+  text-wrap: pretty;
+}
+
+/* Premiação: switch no cabeçalho do card; lista por categoria com o total em verde. */
+.og-rules-prize {
+  gap: 16px;
+}
+
+.og-rules-prize-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.og-rules-prize-head-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.og-rules-prize-head .og-card-title,
+.og-rules-pair-stack .og-card-title {
+  margin: 0;
+}
+
+.og-rules-prize-desc {
+  margin: 0;
+  font-family: var(--nx-font-ui);
+  font-size: 13px;
+  color: var(--nx-text-mute);
+}
+
+.og-rules-prize-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--nx-line);
+}
+
+.og-rules-prize-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.og-rules-prize-list-head h3 {
+  margin: 0;
+  font-family: var(--nx-font-display);
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--nx-text);
+}
+
+.og-rules-prize-total {
+  font-family: var(--nx-font-mono);
+  font-weight: 600;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--nx-win);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Uniforme ao lado de Mesa + Ranking; os dois cards com a mesma altura. */
+.og-rules-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.og-rules-pair > .og-card {
+  padding: 24px;
+}
+
+.og-rules-pair-stack {
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.og-rules-pair-part + .og-rules-pair-part {
+  padding-top: 16px;
+  border-top: 1px solid var(--nx-line);
+}
+
 @container (max-width: 1040px) {
   .og-step-split {
     grid-template-columns: minmax(0, 1fr);
@@ -3175,8 +3365,13 @@ button {
 
 @container (max-width: 640px) {
   .og-step-split-main > .og-card,
+  .og-rules-pair > .og-card,
   .og-step-aside-card {
     padding: 16px;
+  }
+
+  .og-rules-pair {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .og-step-split .og-field-grid,

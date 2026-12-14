@@ -102,6 +102,10 @@ import { OgIdentidadePreviaComponent } from './identidade-previa.component';
 import { identityPreview as buildIdentityPreview, TOURNAMENT_DESCRIPTION_MAX } from './identidade-previa';
 import { OgLocalResumoComponent } from './local-resumo.component';
 import { locationSummary } from './local-resumo';
+import { OgInscricoesResumoComponent } from './inscricoes-resumo.component';
+import { registrationSummary } from './inscricoes-resumo';
+import { OgPremiacaoResumoComponent } from './premiacao-resumo.component';
+import { categoryPrizeCents, prizeSummary } from './premiacao-resumo';
 import {
   categoriesPanorama,
   categoryEffectivePriceCents,
@@ -188,6 +192,8 @@ function sameDay(a: Date, b: Date): boolean {
     OgCategoriasPanoramaComponent,
     OgIdentidadePreviaComponent,
     OgLocalResumoComponent,
+    OgInscricoesResumoComponent,
+    OgPremiacaoResumoComponent,
     OgFormFieldComponent,
     OgSelectChipsComponent,
     OgStepperStaticComponent,
@@ -692,121 +698,181 @@ function sameDay(a: Date, b: Date): boolean {
                 </div>
               }
               @case ('registration') {
-                <og-card kicker="Período" title="Janela de inscrição">
-                  <div class="og-field-grid">
-                    <og-form-field label="Abrem em">
-                      <input class="og-input-el" type="datetime-local" [value]="datetimeVal(draft().registrationOpensAt)" (input)="patch({ registrationOpensAt: toDatetimeVal($any($event.target).value) })" />
-                    </og-form-field>
-                    <og-form-field label="Fecham em">
-                      <input class="og-input-el" type="datetime-local" [value]="datetimeVal(draft().registrationClosesAt)" (input)="patch({ registrationClosesAt: toDatetimeVal($any($event.target).value) })" />
-                    </og-form-field>
-                  </div>
-                  @if (windowError(); as msg) {
-                    <p class="og-wizard-error">{{ msg }}</p>
-                  }
-                </og-card>
-                <og-card kicker="Pagamento" title="Como o organizador recebe">
-                  <div style="display:grid;gap:10px">
-                    <og-radio-row
-                      style="cursor:pointer"
-                      [selected]="draft().paymentMode === 'appPixCard'"
-                      title="Pelo app — Pix e cartão"
-                      desc="O atleta paga na inscrição. Repasse em D+2."
-                      (click)="patch({ paymentMode: 'appPixCard' })"
-                    />
-                    <!-- <og-radio-row
-                      style="cursor:pointer"
-                      [selected]="draft().paymentMode === 'directWithOrganizer'"
-                      title="Direto com o organizador"
-                      desc="Você combina e recebe por fora. O app só reserva a vaga."
-                      (click)="patch({ paymentMode: 'directWithOrganizer' })"
-                    /> -->
-                  </div>
-                  @if (draft().paymentMode === 'appPixCard') {
-                    <og-form-field label="Formas aceitas" style="margin-top:14px">
-                      <og-select-chips
-                        [options]="onlinePaymentOptions"
-                        [active]="onlinePaymentActive()"
-                        (changed)="patch({ onlinePaymentMethods: onlinePaymentMethodsForLabel($event) })"
-                      />
-                    </og-form-field>
-                    <p class="og-wizard-hint">No cartão o atleta paga as taxas do cartão por cima do valor. Seu repasse fica igual ao do Pix.</p>
-                  }
-                  @if (draft().paymentMode === 'directWithOrganizer') {
-                    <div class="og-field-grid" style="margin-top:14px">
-                      <og-form-field label="Chave PIX">
-                        <input class="og-input-el" [value]="draft().organizerPixKey" (input)="patch({ organizerPixKey: $any($event.target).value })" />
-                      </og-form-field>
-                      <og-form-field label="Nome do recebedor">
-                        <input class="og-input-el" [value]="draft().organizerPixRecipientName" (input)="patch({ organizerPixRecipientName: $any($event.target).value })" />
-                      </og-form-field>
-                    </div>
-                  }
-                </og-card>
-                <og-card kicker="Vagas" title="Regras de vagas">
-                  <og-toggle-row title="Lista de espera" desc="Quando lotar, novas duplas entram na fila automaticamente." [on]="draft().waitlistEnabled" (toggled)="patch({ waitlistEnabled: $event })" />
-                  <og-toggle-row title="Exigir dupla já formada" desc="Sem inscrição individual: a vaga só é criada quando o parceiro aceita o convite." [on]="draft().requireFormedPair" (toggled)="patch({ requireFormedPair: $event })" />
-                  <og-toggle-row
-                    title="Prazo para pagar"
-                    desc="Sem pagamento no prazo, a vaga volta pro público. O relógio começa quando a dupla fecha — convite pendente não conta."
-                    [on]="draft().registrationHoldEnabled"
-                    (toggled)="patch({ registrationHoldEnabled: $event })"
-                  />
-                  @if (draft().registrationHoldEnabled) {
-                    <div class="og-field-grid" style="margin-top:12px">
-                      <og-form-field label="Tempo de garantia da vaga">
-                        <select class="og-select-el" (change)="patch({ registrationHoldMinutes: +$any($event.target).value })">
-                          @for (o of holdOptions; track o.minutes) {
-                            <option [value]="o.minutes" [selected]="o.minutes === draft().registrationHoldMinutes">{{ o.label }}</option>
-                          }
-                        </select>
-                      </og-form-field>
-                    </div>
-                  }
-                </og-card>
-              }
-              @case ('rules') {
-                <og-card title="Premiação em dinheiro">
-                  <og-toggle-row title="Premiação em dinheiro" desc="Desligue para premiar só com troféus/brindes." [on]="draft().cashPrizesEnabled" (toggled)="patch({ cashPrizesEnabled: $event })" />
-                </og-card>
-                @if (draft().cashPrizesEnabled) {
-                  <og-card [kicker]="brl(totalPrize()) + ' no total'" title="Por categoria">
-                    <div style="display:grid;gap:12px">
-                      @for (c of draft().categories; track c.id) {
-                        <div class="og-premio-mini">
-                          <span class="name">{{ c.name.trim() || suggestCategoryName(c) }}</span>
-                          <span class="total">{{ brl(prizeTotalOf(c)) }}</span>
-                          <button type="button" class="og-ghost-btn" (click)="openPremioEditor(c.id)"><og-icon name="edit" [size]="13" />Editar premiação</button>
+                <div class="og-step-split">
+                  <div class="og-step-split-main">
+                    <og-card kicker="Período" title="Janela de inscrição" icon="calendar">
+                      <div class="og-field-grid">
+                        <og-form-field label="Abrem em" forId="og-reg-open">
+                          <input id="og-reg-open" class="og-input-el og-input-mono" type="datetime-local" [value]="datetimeVal(draft().registrationOpensAt)" (input)="patch({ registrationOpensAt: toDatetimeVal($any($event.target).value) })" />
+                        </og-form-field>
+                        <og-form-field label="Fecham em" forId="og-reg-close">
+                          <input id="og-reg-close" class="og-input-el og-input-mono" type="datetime-local" [value]="datetimeVal(draft().registrationClosesAt)" (input)="patch({ registrationClosesAt: toDatetimeVal($any($event.target).value) })" />
+                        </og-form-field>
+                      </div>
+                      @if (windowError(); as msg) {
+                        <p class="og-wizard-error">{{ msg }}</p>
+                      }
+                    </og-card>
+                    <og-card kicker="Pagamento" title="Como o organizador recebe" icon="cash">
+                      <div class="og-step-stack">
+                        <og-radio-row
+                          class="og-reg-pay-option"
+                          style="cursor:pointer"
+                          [selected]="draft().paymentMode === 'appPixCard'"
+                          title="Pelo app — Pix e cartão"
+                          desc="O atleta paga na inscrição. Repasse automático em D+2."
+                          right="Recomendado"
+                          (click)="patch({ paymentMode: 'appPixCard' })"
+                        />
+                        <!-- <og-radio-row
+                          style="cursor:pointer"
+                          [selected]="draft().paymentMode === 'directWithOrganizer'"
+                          title="Direto com o organizador"
+                          desc="Você combina e recebe por fora. O app só reserva a vaga."
+                          (click)="patch({ paymentMode: 'directWithOrganizer' })"
+                        /> -->
+                        @if (draft().paymentMode === 'appPixCard') {
+                          <og-form-field label="Formas aceitas">
+                            <og-select-chips
+                              [options]="onlinePaymentOptions"
+                              [active]="onlinePaymentActive()"
+                              (changed)="patch({ onlinePaymentMethods: onlinePaymentMethodsForLabel($event) })"
+                            />
+                            <p class="og-wizard-hint">No cartão o atleta paga as taxas do cartão por cima do valor. Seu repasse fica igual ao do Pix.</p>
+                          </og-form-field>
+                        }
+                        @if (draft().paymentMode === 'directWithOrganizer') {
+                          <div class="og-field-grid">
+                            <og-form-field label="Chave PIX" forId="og-pix-key">
+                              <input id="og-pix-key" class="og-input-el og-input-mono" [value]="draft().organizerPixKey" (input)="patch({ organizerPixKey: $any($event.target).value })" />
+                            </og-form-field>
+                            <og-form-field label="Nome do recebedor" forId="og-pix-receiver">
+                              <input id="og-pix-receiver" class="og-input-el" [value]="draft().organizerPixRecipientName" (input)="patch({ organizerPixRecipientName: $any($event.target).value })" />
+                            </og-form-field>
+                          </div>
+                        }
+                      </div>
+                    </og-card>
+                    <og-card kicker="Vagas" title="Regras de vagas" icon="users">
+                      <div class="og-step-toggles">
+                        <og-toggle-row title="Lista de espera" desc="Quando lotar, novas duplas entram na fila automaticamente." [on]="draft().waitlistEnabled" (toggled)="patch({ waitlistEnabled: $event })" />
+                        <og-toggle-row title="Exigir dupla já formada" desc="Sem inscrição individual: a vaga só é criada quando o parceiro aceita o convite." [on]="draft().requireFormedPair" (toggled)="patch({ requireFormedPair: $event })" />
+                        <og-toggle-row
+                          title="Prazo para pagar"
+                          desc="Sem pagamento no prazo, a vaga volta pro público. O relógio começa quando a dupla fecha — convite pendente não conta."
+                          [on]="draft().registrationHoldEnabled"
+                          (toggled)="patch({ registrationHoldEnabled: $event })"
+                        />
+                      </div>
+                      @if (draft().registrationHoldEnabled) {
+                        <div class="og-field-grid og-reg-hold">
+                          <og-form-field label="Tempo de garantia da vaga" forId="og-reg-hold">
+                            <select id="og-reg-hold" class="og-select-el" (change)="patch({ registrationHoldMinutes: +$any($event.target).value })">
+                              @for (o of holdOptions; track o.minutes) {
+                                <option [value]="o.minutes" [selected]="o.minutes === draft().registrationHoldMinutes">{{ o.label }}</option>
+                              }
+                            </select>
+                          </og-form-field>
+                          <p class="og-reg-hold-hint">Sem o Pix ou o cartão confirmado nesse prazo, a inscrição expira sozinha e a vaga volta pro público.</p>
                         </div>
                       }
+                    </og-card>
+                  </div>
+                  <aside class="og-step-split-aside" aria-label="Resumo de inscrições">
+                    <og-inscricoes-resumo [summary]="regSummary()" [ctaLabel]="asideCtaLabel()" [ctaDisabled]="saving()" (cta)="onCta()" />
+                  </aside>
+                </div>
+              }
+              @case ('rules') {
+                <div class="og-step-split">
+                  <div class="og-step-split-main">
+                    <section class="og-card og-rules-prize" aria-labelledby="og-rules-prize-title">
+                      <header class="og-rules-prize-head">
+                        <og-icon class="og-card-head-icon" name="trophy" [size]="20" />
+                        <div class="og-rules-prize-head-text">
+                          <h2 id="og-rules-prize-title" class="og-card-title">Premiação em dinheiro</h2>
+                          <p class="og-rules-prize-desc">Desligue para premiar só com troféus e brindes.</p>
+                        </div>
+                        <button
+                          type="button"
+                          role="switch"
+                          class="og-toggle"
+                          [class.on]="draft().cashPrizesEnabled"
+                          [attr.aria-checked]="draft().cashPrizesEnabled"
+                          aria-labelledby="og-rules-prize-title"
+                          (click)="patch({ cashPrizesEnabled: !draft().cashPrizesEnabled })"
+                        ></button>
+                      </header>
+                      @if (draft().cashPrizesEnabled) {
+                        <div class="og-rules-prize-list">
+                          <div class="og-rules-prize-list-head">
+                            <h3>Por categoria</h3>
+                            <span class="og-rules-prize-total">{{ brl(totalPrize()) }} no total</span>
+                          </div>
+                          @for (c of draft().categories; track c.id) {
+                            <div class="og-premio-mini">
+                              <span class="name">{{ c.name.trim() || suggestCategoryName(c) }}</span>
+                              <span class="total">{{ brl(prizeTotalOf(c)) }}</span>
+                              <button type="button" class="og-mini-btn" (click)="openPremioEditor(c.id)"><og-icon name="edit" [size]="13" />Editar premiação</button>
+                            </div>
+                          } @empty {
+                            <p class="og-wizard-hint">Cadastre as categorias no passo Categorias para definir a premiação de cada uma.</p>
+                          }
+                        </div>
+                      }
+                    </section>
+                    <og-card kicker="Documento" title="Regulamento" icon="flag">
+                      <og-form-field label="Observações / regulamento (opcional)" forId="og-rules-notes">
+                        <textarea id="og-rules-notes" class="og-textarea-el" rows="3" [value]="draft().regulationNotes" (input)="patch({ regulationNotes: $any($event.target).value })" placeholder="Súmula digital obrigatória. Bola Mikasa VLS300…"></textarea>
+                      </og-form-field>
+                    </og-card>
+                    <div class="og-rules-pair">
+                      <og-card kicker="Uniforme" title="Regras de uniforme" icon="shirt">
+                        <div class="og-step-toggles">
+                          <og-toggle-row title="Uniforme obrigatório" desc="Camisa padronizada para as duplas." [on]="draft().uniformRequired" (toggled)="patch({ uniformRequired: $event })" />
+                          <og-toggle-row title="Número na camisa" desc="Identificação numérica por atleta." [on]="draft().uniformRequired && draft().uniformNumberOnShirt" [disabled]="!draft().uniformRequired" (toggled)="patch({ uniformNumberOnShirt: $event })" />
+                          <og-toggle-row title="Nome do atleta" desc="Sobrenome impresso na camisa." [on]="draft().uniformRequired && draft().uniformNameOnShirt" [disabled]="!draft().uniformRequired" (toggled)="patch({ uniformNameOnShirt: $event })" />
+                        </div>
+                      </og-card>
+                      <section class="og-card og-rules-pair-stack">
+                        @if (autoTechnicalTimeoutOffered()) {
+                          <div class="og-rules-pair-part">
+                            <div class="og-card-head">
+                              <og-icon class="og-card-head-icon" name="clock" [size]="20" />
+                              <div class="og-card-head-text">
+                                <div class="og-card-kicker">Mesa</div>
+                                <h2 class="og-card-title">Tempo técnico</h2>
+                              </div>
+                            </div>
+                            <div class="og-step-toggles">
+                              <og-toggle-row
+                                title="Tempo técnico no 21º ponto"
+                                desc="Abre 1 min automático quando a soma do set chega a 21, sem gastar os tempos das duplas (exceto tie-break de 15)."
+                                [on]="draft().autoTechnicalTimeout"
+                                (toggled)="patch({ autoTechnicalTimeout: $event })"
+                              />
+                            </div>
+                          </div>
+                        }
+                        <div class="og-rules-pair-part">
+                          <div class="og-card-head">
+                            <og-icon class="og-card-head-icon" name="star" [size]="20" />
+                            <div class="og-card-head-text">
+                              <div class="og-card-kicker">Ranking NexaGO</div>
+                              <h2 class="og-card-title">Pontuação</h2>
+                            </div>
+                          </div>
+                          <div class="og-step-toggles">
+                            <og-toggle-row title="Vale pontos no ranking" desc="Resultados contam para o ranking oficial. Categorias com menos de 10 duplas pagas não pontuam (desafio)." [on]="draft().rankingEnabled" (toggled)="patch({ rankingEnabled: $event })" />
+                          </div>
+                        </div>
+                      </section>
                     </div>
-                  </og-card>
-                }
-                <og-card kicker="Documento" title="Regulamento">
-                  <og-form-field label="Observações / regulamento (opcional)">
-                    <textarea class="og-textarea-el" rows="4" [value]="draft().regulationNotes" (input)="patch({ regulationNotes: $any($event.target).value })" placeholder="Súmula digital obrigatória. Bola Mikasa VLS300…"></textarea>
-                  </og-form-field>
-                </og-card>
-                <og-card kicker="Uniforme" title="Regras de uniforme">
-                  <og-toggle-row title="Uniforme obrigatório" desc="As duplas precisam jogar com camisa padronizada." [on]="draft().uniformRequired" (toggled)="patch({ uniformRequired: $event })" />
-                  @if (draft().uniformRequired) {
-                    <og-toggle-row title="Número na camisa" desc="Cada atleta com um número de identificação." [on]="draft().uniformNumberOnShirt" (toggled)="patch({ uniformNumberOnShirt: $event })" />
-                    <og-toggle-row title="Nome do atleta" desc="Sobrenome impresso na camisa." [on]="draft().uniformNameOnShirt" (toggled)="patch({ uniformNameOnShirt: $event })" />
-                  }
-                </og-card>
-                @if (autoTechnicalTimeoutOffered()) {
-                  <og-card kicker="Mesa" title="Tempo técnico">
-                    <og-toggle-row
-                      title="Tempo técnico automático no 21º ponto"
-                      desc="Quando a soma do set chega a 21, a mesa abre 1 minuto de tempo técnico sozinha — sem gastar os tempos das duplas. Vale nos sets de 21; o tie-break de 15 fica de fora."
-                      [on]="draft().autoTechnicalTimeout"
-                      (toggled)="patch({ autoTechnicalTimeout: $event })"
-                    />
-                  </og-card>
-                }
-                <og-card kicker="Ranking NexaGO" title="Pontuação">
-                  <og-toggle-row title="Vale pontos no ranking" desc="Resultados contam para o ranking oficial. Categorias com menos de 10 duplas pagas não pontuam (desafio)." [on]="draft().rankingEnabled" (toggled)="patch({ rankingEnabled: $event })" />
-                </og-card>
+                  </div>
+                  <aside class="og-step-split-aside" aria-label="Resumo de premiação">
+                    <og-premiacao-resumo [summary]="prizeSummaryView()" [ctaLabel]="asideCtaLabel()" [ctaDisabled]="saving()" (cta)="onCta()" />
+                  </aside>
+                </div>
               }
               @case ('review') {
                 <og-card [title]="draft().name || 'Torneio'">
@@ -906,7 +972,7 @@ function sameDay(a: Date, b: Date): boolean {
       gap: 14px;
       padding: 12px 16px;
       border-radius: var(--nx-r-3);
-      background: var(--nx-surface-0);
+      background: var(--nx-bg);
       border: 1px solid var(--nx-line);
     }
     .og-premio-mini .name {
@@ -1243,7 +1309,7 @@ export class CriarTorneioComponent {
     return 'Continuar';
   });
 
-  /** CTA da coluna fixa dos passos 1 e 2: nomeia o passo seguinte ("Continuar para Local"). */
+  /** CTA da coluna fixa dos passos: nomeia o passo seguinte ("Continuar para Local"). */
   protected readonly asideCtaLabel = computed(() => {
     const next = TOURNAMENT_CREATE_STEPS[TOURNAMENT_CREATE_STEPS.indexOf(this.step()) + 1];
     return next ? `Continuar para ${STEP_LABEL[next]}` : this.ctaLabel();
@@ -1251,6 +1317,8 @@ export class CriarTorneioComponent {
   protected readonly descriptionMax = TOURNAMENT_DESCRIPTION_MAX;
   protected readonly identityPreview = computed(() => buildIdentityPreview(this.draft(), this.coverPreviewUrl(), this.reviewSport()));
   protected readonly locSummary = computed(() => locationSummary(this.draft()));
+  protected readonly regSummary = computed(() => registrationSummary(this.draft()));
+  protected readonly prizeSummaryView = computed(() => prizeSummary(this.draft()));
 
   protected readonly windowError = computed(() => registrationWindowError(this.draft()));
   protected readonly categoryStartError = categoryStartError;
@@ -1774,7 +1842,7 @@ export class CriarTorneioComponent {
   }
 
   protected prizeTotalOf(c: TournamentCategoryDraft): number {
-    return c.prizes.reduce((sum, p) => sum + p.valueCents, 0);
+    return categoryPrizeCents(c);
   }
 
   protected premioColor(index: number): string {

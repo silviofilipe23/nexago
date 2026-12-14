@@ -2960,6 +2960,231 @@ button {
   }
 }
 
+/* ── Passos "Identidade" e "Local e datas" (wizard de torneio) ──
+   Formulário em 2/3 e coluna fixa em 1/3 (prévia na busca / resumo de local), como o passo de
+   categorias. Com pouca largura a coluna desce pro fim. Os cortes medem a coluna do wizard. */
+
+.og-wizard-col:has(> .og-step-split) {
+  container-type: inline-size;
+}
+
+.og-step-split {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.og-step-split-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.og-step-split-main > .og-card {
+  padding: 24px;
+}
+
+.og-step-split-aside {
+  position: sticky;
+  top: 0;
+  min-width: 0;
+}
+
+.og-step-split .og-field-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.og-step-split .og-field-grid.og-field-grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.og-step-split .og-field {
+  min-width: 0;
+}
+
+.og-step-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.og-card-head-icon {
+  flex: none;
+  display: inline-flex;
+  color: var(--nx-orange-500);
+}
+
+.og-step-split-main .og-card-title {
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.og-field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.og-field-counter {
+  font-family: var(--nx-font-mono);
+  font-size: 10.5px;
+  color: var(--nx-text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.og-input-mono {
+  font-family: var(--nx-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.og-cover-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.og-cover-hint {
+  margin: -4px 0 12px;
+  font-family: var(--nx-font-ui);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--nx-text-mute);
+  text-wrap: pretty;
+}
+
+.og-cover-preview {
+  width: 100%;
+  height: 256px;
+  border-radius: var(--nx-r-3);
+  border: 1px solid var(--nx-line);
+  background-color: var(--nx-bg);
+  background-size: cover;
+  background-position: center;
+}
+
+.og-cover-dropzone.og-dropzone {
+  width: 100%;
+  height: 180px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  background: var(--nx-bg);
+  transition: border-color 120ms var(--nx-ease-out), color 120ms var(--nx-ease-out);
+}
+
+.og-cover-dropzone.og-dropzone:hover {
+  border-color: var(--nx-orange-500);
+  color: var(--nx-text);
+}
+
+.og-cover-dropzone.og-dropzone:focus-visible {
+  outline: 2px solid var(--nx-orange-500);
+  outline-offset: 2px;
+}
+
+/* Quadras: stepper compacto à esquerda, explicação à direita, separados do resto por uma linha. */
+.og-loc-courts {
+  align-items: end;
+  padding-top: 16px;
+  border-top: 1px solid var(--nx-line);
+}
+
+.og-loc-courts .og-stepper {
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-r-3);
+  background: var(--nx-bg);
+}
+
+.og-loc-courts .og-stepper-btn {
+  width: 38px;
+  height: 38px;
+  flex: none;
+}
+
+.og-loc-courts-hint {
+  margin: 0 0 4px;
+  font-family: var(--nx-font-ui);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--nx-text-mute);
+  text-wrap: pretty;
+}
+
+/* Coluna fixa (prévia/resumo): cabeçalho com kicker laranja e CTA de largura total. */
+.og-step-aside-card {
+  gap: 16px;
+  padding: 24px;
+}
+
+.og-step-aside-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.og-step-aside-kicker {
+  font-family: var(--nx-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--nx-orange-500);
+}
+
+.og-step-aside-title {
+  margin: 0;
+  font-family: var(--nx-font-display);
+  font-weight: 700;
+  font-size: 21px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--nx-text);
+  overflow-wrap: anywhere;
+}
+
+.og-step-aside-cta {
+  width: 100%;
+  height: 44px;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+@container (max-width: 1040px) {
+  .og-step-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .og-step-split-aside {
+    position: static;
+  }
+}
+
+@container (max-width: 640px) {
+  .og-step-split-main > .og-card,
+  .og-step-aside-card {
+    padding: 16px;
+  }
+
+  .og-step-split .og-field-grid,
+  .og-step-split .og-field-grid.og-field-grid-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ── Construtor de categoria (wizard de torneio) ────────────────
    Formulário em 2/3 e resumo fixo em 1/3; com pouca largura o resumo desce pro fim. O resumo
    gruda no topo do `.og-wizard-body`, que é quem rola. Os cortes medem a coluna do wizard (a

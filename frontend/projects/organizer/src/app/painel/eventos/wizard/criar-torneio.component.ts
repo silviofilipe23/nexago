@@ -98,6 +98,10 @@ import { dateToInput, datetimeToInput, inputToDate, inputToDatetime } from './da
 import { OgQualifyCardComponent } from './qualify-card.component';
 import { OgCategoriaResumoComponent, type CategorySummarySpec } from './categoria-resumo.component';
 import { OgCategoriasPanoramaComponent } from './categorias-panorama.component';
+import { OgIdentidadePreviaComponent } from './identidade-previa.component';
+import { identityPreview as buildIdentityPreview, TOURNAMENT_DESCRIPTION_MAX } from './identidade-previa';
+import { OgLocalResumoComponent } from './local-resumo.component';
+import { locationSummary } from './local-resumo';
 import {
   categoriesPanorama,
   categoryEffectivePriceCents,
@@ -182,6 +186,8 @@ function sameDay(a: Date, b: Date): boolean {
     OgQualifyCardComponent,
     OgCategoriaResumoComponent,
     OgCategoriasPanoramaComponent,
+    OgIdentidadePreviaComponent,
+    OgLocalResumoComponent,
     OgFormFieldComponent,
     OgSelectChipsComponent,
     OgStepperStaticComponent,
@@ -526,88 +532,116 @@ function sameDay(a: Date, b: Date): boolean {
           @default {
             @switch (step()) {
               @case ('identity') {
-                <og-card title="Detalhes">
-                  <div class="og-field-grid">
-                    <og-form-field label="Esporte">
-                      @if (draft().sportRaw; as sportRaw) {
-                        <div class="og-config-row"><span class="val">{{ lockedSportLabel(sportRaw) }}</span><span class="lbl">Não pode ser alterado nesta versão do painel.</span></div>
-                      } @else {
-                        <og-select-chips [options]="sportOptions" [active]="sportLabel[draft().sport]" (changed)="setSport($event)" />
+                <div class="og-step-split">
+                  <div class="og-step-split-main">
+                    <og-card title="Detalhes" icon="trophy">
+                      <div class="og-step-stack">
+                        <og-form-field label="Esporte">
+                          @if (draft().sportRaw; as sportRaw) {
+                            <div class="og-config-row"><span class="val">{{ lockedSportLabel(sportRaw) }}</span><span class="lbl">Não pode ser alterado nesta versão do painel.</span></div>
+                          } @else {
+                            <og-select-chips [options]="sportOptions" [active]="sportLabel[draft().sport]" (changed)="setSport($event)" />
+                          }
+                        </og-form-field>
+                        <og-form-field label="Nome do torneio" forId="og-tournament-name">
+                          <input id="og-tournament-name" class="og-input-el" [value]="draft().name" (input)="patch({ name: $any($event.target).value })" placeholder="Ex.: Open Goiânia Beach" />
+                        </og-form-field>
+                        <div class="og-field">
+                          <div class="og-field-label-row">
+                            <label class="og-field-label" for="og-tournament-desc">Descrição (opcional)</label>
+                            <span class="og-field-counter" aria-live="polite">{{ draft().description.length }} / {{ descriptionMax }}</span>
+                          </div>
+                          <textarea
+                            id="og-tournament-desc"
+                            class="og-textarea-el"
+                            rows="4"
+                            [attr.maxlength]="descriptionMax"
+                            placeholder="Conte o formato, diferenciais da arena, estrutura de premiação e regras gerais para os atletas."
+                            [value]="draft().description"
+                            (input)="patch({ description: $any($event.target).value })"
+                          ></textarea>
+                        </div>
+                      </div>
+                    </og-card>
+                    <og-card kicker="Capa" title="Imagem de capa (opcional)" icon="image">
+                      @if (coverPreviewUrl()) {
+                        <div card-action class="og-cover-actions">
+                          <button type="button" class="og-mini-btn" (click)="coverInput.click()"><og-icon name="image" [size]="14" />Trocar</button>
+                          <button type="button" class="og-mini-btn og-mini-btn-danger" (click)="clearCover()"><og-icon name="trash" [size]="14" />Remover</button>
+                        </div>
                       }
-                    </og-form-field>
-                    <og-form-field label="Nome do torneio">
-                      <input class="og-input-el" [value]="draft().name" (input)="patch({ name: $any($event.target).value })" placeholder="Ex.: Open Goiânia Beach" />
-                    </og-form-field>
-                  </div>
-                  <div style="margin-top:16px">
-                    <og-form-field label="Imagem de capa (opcional)">
+                      <p class="og-cover-hint">Proporção 16:9 recomendada (1600 × 900 px), JPG, PNG ou WebP até {{ maxCoverMb }} MB. Aparece no card da busca e no topo da página do torneio.</p>
                       <input #coverInput type="file" accept="image/jpeg,image/png,image/webp" hidden (change)="onCoverPicked($event)" />
                       @if (coverPreviewUrl(); as preview) {
-                        <div class="og-cover-preview" [style.background-image]="'url(' + preview + ')'">
-                          <div class="og-cover-preview-actions">
-                            <button type="button" class="og-mini-btn" (click)="coverInput.click()">Trocar</button>
-                            <button type="button" class="og-ghost-btn" style="color:var(--nx-live)" (click)="clearCover()">Remover</button>
-                          </div>
-                        </div>
+                        <div class="og-cover-preview" role="img" aria-label="Capa do torneio" [style.background-image]="'url(&quot;' + preview + '&quot;)'"></div>
                       } @else {
                         <button type="button" class="og-dropzone og-cover-dropzone" (click)="coverInput.click()">
-                          JPG, PNG ou WebP · proporção 16:9 · máx. {{ maxCoverMb }} MB
+                          <og-icon name="image" [size]="20" />
+                          Escolher imagem de capa
                         </button>
                       }
-                    </og-form-field>
+                    </og-card>
                   </div>
-                  <div style="margin-top:16px">
-                    <og-form-field label="Descrição (opcional)">
-                      <textarea class="og-textarea-el" rows="3" [value]="draft().description" (input)="patch({ description: $any($event.target).value })"></textarea>
-                    </og-form-field>
-                  </div>
-                </og-card>
+                  <aside class="og-step-split-aside" aria-label="Prévia do torneio na busca">
+                    <og-identidade-previa [preview]="identityPreview()" [ctaLabel]="asideCtaLabel()" [ctaDisabled]="saving()" (cta)="onCta()" />
+                  </aside>
+                </div>
               }
               @case ('location') {
-                <og-card kicker="Local" title="Onde acontece">
-                  <div class="og-field-grid">
-                    <og-form-field label="Arena / clube">
-                      <input class="og-input-el" [value]="draft().locationName" (input)="patch({ locationName: $any($event.target).value })" placeholder="Ex.: Arena ErreJota" />
-                    </og-form-field>
-                    <og-form-field label="Endereço">
-                      <input class="og-input-el" [value]="draft().locationAddress" (input)="patch({ locationAddress: $any($event.target).value })" />
-                    </og-form-field>
+                <div class="og-step-split">
+                  <div class="og-step-split-main">
+                    <og-card kicker="Local" title="Onde acontece" icon="pin">
+                      <div class="og-step-stack">
+                        <div class="og-field-grid">
+                          <og-form-field label="Arena / clube" forId="og-arena-name">
+                            <input id="og-arena-name" class="og-input-el" [value]="draft().locationName" (input)="patch({ locationName: $any($event.target).value })" placeholder="Ex.: Arena ErreJota" />
+                          </og-form-field>
+                          <og-form-field label="Endereço" forId="og-arena-address">
+                            <input id="og-arena-address" class="og-input-el" [value]="draft().locationAddress" (input)="patch({ locationAddress: $any($event.target).value })" placeholder="Av. ou rua, número e bairro" />
+                          </og-form-field>
+                        </div>
+                        <div class="og-field-grid">
+                          <og-form-field label="UF" forId="og-arena-uf">
+                            <select id="og-arena-uf" class="og-select-el" (change)="onStateChange($any($event.target).value)">
+                              <option value="">Selecione</option>
+                              @for (s of brLocations.states; track s.sigla) {
+                                <option [value]="s.sigla" [selected]="s.sigla === draft().state">{{ s.name }} ({{ s.sigla }})</option>
+                              }
+                            </select>
+                          </og-form-field>
+                          <og-form-field label="Cidade" forId="og-arena-city">
+                            <select id="og-arena-city" class="og-select-el" [disabled]="!draft().state" (change)="patch({ city: $any($event.target).value })">
+                              <option value="">{{ !draft().state ? 'Selecione a UF primeiro' : (brLocations.loaded() ? 'Selecione' : 'Carregando…') }}</option>
+                              @for (c of citiesForState(); track c) {
+                                <option [value]="c" [selected]="c === draft().city">{{ c }}</option>
+                              }
+                            </select>
+                          </og-form-field>
+                        </div>
+                        <div class="og-field-grid og-loc-courts">
+                          <og-stepper-static label="Quadras disponíveis" [value]="'' + draft().courtsCount" suffix="quadras" (bump)="bumpCourts($event)" />
+                          <p class="og-loc-courts-hint">Usado para distribuir os horários das partidas e evitar conflitos simultâneos na operação ao vivo.</p>
+                        </div>
+                      </div>
+                    </og-card>
+                    <og-card kicker="Quando" title="Data e horário" icon="calendar">
+                      <div class="og-field-grid og-field-grid-3">
+                        <og-form-field label="Início" forId="og-date-start">
+                          <input id="og-date-start" class="og-input-el og-input-mono" type="date" [value]="dateVal(draft().startAt)" (input)="patch({ startAt: toDateVal($any($event.target).value) })" />
+                        </og-form-field>
+                        <og-form-field label="Fim" forId="og-date-end">
+                          <input id="og-date-end" class="og-input-el og-input-mono" type="date" [value]="dateVal(draft().endAt)" (input)="patch({ endAt: toDateVal($any($event.target).value) })" />
+                        </og-form-field>
+                        <og-form-field label="1º jogo (opcional)" forId="og-first-match">
+                          <input id="og-first-match" class="og-input-el og-input-mono" type="datetime-local" [value]="datetimeVal(draft().firstMatchAt)" (input)="patch({ firstMatchAt: toDatetimeVal($any($event.target).value) })" />
+                        </og-form-field>
+                      </div>
+                    </og-card>
                   </div>
-                  <div class="og-field-grid" style="margin-top:16px">
-                    <og-form-field label="UF">
-                      <select class="og-select-el" (change)="onStateChange($any($event.target).value)">
-                        <option value="">Selecione</option>
-                        @for (s of brLocations.states; track s.sigla) {
-                          <option [value]="s.sigla" [selected]="s.sigla === draft().state">{{ s.name }} ({{ s.sigla }})</option>
-                        }
-                      </select>
-                    </og-form-field>
-                    <og-form-field label="Cidade">
-                      <select class="og-select-el" [disabled]="!draft().state" (change)="patch({ city: $any($event.target).value })">
-                        <option value="">{{ !draft().state ? 'Selecione a UF primeiro' : (brLocations.loaded() ? 'Selecione' : 'Carregando…') }}</option>
-                        @for (c of citiesForState(); track c) {
-                          <option [value]="c" [selected]="c === draft().city">{{ c }}</option>
-                        }
-                      </select>
-                    </og-form-field>
-                  </div>
-                  <div style="margin-top:16px">
-                    <og-stepper-static label="Quadras disponíveis" [value]="'' + draft().courtsCount" suffix="quadras" (bump)="bumpCourts($event)" />
-                  </div>
-                </og-card>
-                <og-card kicker="Quando" title="Data e horário">
-                  <div class="og-field-grid">
-                    <og-form-field label="Início">
-                      <input class="og-input-el" type="date" [value]="dateVal(draft().startAt)" (input)="patch({ startAt: toDateVal($any($event.target).value) })" />
-                    </og-form-field>
-                    <og-form-field label="Fim">
-                      <input class="og-input-el" type="date" [value]="dateVal(draft().endAt)" (input)="patch({ endAt: toDateVal($any($event.target).value) })" />
-                    </og-form-field>
-                    <og-form-field label="1º jogo (opcional)">
-                      <input class="og-input-el" type="datetime-local" [value]="datetimeVal(draft().firstMatchAt)" (input)="patch({ firstMatchAt: toDatetimeVal($any($event.target).value) })" />
-                    </og-form-field>
-                  </div>
-                </og-card>
+                  <aside class="og-step-split-aside" aria-label="Resumo de local e agenda">
+                    <og-local-resumo [summary]="locSummary()" [ctaLabel]="asideCtaLabel()" [ctaDisabled]="saving()" (cta)="onCta()" />
+                  </aside>
+                </div>
               }
               @case ('categories') {
                 <div class="og-cat-step">
@@ -893,32 +927,6 @@ function sameDay(a: Date, b: Date): boolean {
       font-size: 12.5px;
       color: var(--nx-live);
       margin: 10px 0 0;
-    }
-    .og-cover-dropzone {
-      width: 100%;
-      cursor: pointer;
-      background: transparent;
-    }
-    .og-cover-preview {
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      max-height: 220px;
-      border-radius: var(--nx-r-3);
-      border: 1px solid var(--nx-line);
-      background-size: cover;
-      background-position: center;
-      position: relative;
-      overflow: hidden;
-    }
-    .og-cover-preview-actions {
-      position: absolute;
-      right: 10px;
-      bottom: 10px;
-      display: flex;
-      gap: 8px;
-      padding: 6px;
-      border-radius: var(--nx-r-2);
-      background: rgba(5, 5, 5, 0.65);
     }
     .og-wizard-hint {
       font-family: var(--nx-font-ui);
@@ -1234,6 +1242,15 @@ export class CriarTorneioComponent {
     }
     return 'Continuar';
   });
+
+  /** CTA da coluna fixa dos passos 1 e 2: nomeia o passo seguinte ("Continuar para Local"). */
+  protected readonly asideCtaLabel = computed(() => {
+    const next = TOURNAMENT_CREATE_STEPS[TOURNAMENT_CREATE_STEPS.indexOf(this.step()) + 1];
+    return next ? `Continuar para ${STEP_LABEL[next]}` : this.ctaLabel();
+  });
+  protected readonly descriptionMax = TOURNAMENT_DESCRIPTION_MAX;
+  protected readonly identityPreview = computed(() => buildIdentityPreview(this.draft(), this.coverPreviewUrl(), this.reviewSport()));
+  protected readonly locSummary = computed(() => locationSummary(this.draft()));
 
   protected readonly windowError = computed(() => registrationWindowError(this.draft()));
   protected readonly categoryStartError = categoryStartError;

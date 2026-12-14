@@ -48,7 +48,9 @@ export type OgIconName =
   | 'mic'
   | 'instagram'
   | 'link'
-  | 'smartphone';
+  | 'smartphone'
+  | 'image'
+  | 'trash';
 
 /** Ícones de contorno do design system NexaGO — mesmo traçado do protótipo (stroke 24, 1.8–2.2px). */
 @Component({
@@ -203,6 +205,12 @@ export type OgIconName =
         }
         @case ('video') {
           <rect x="2.5" y="6" width="14" height="12" rx="2" /><path d="m16.5 10 5-3v10l-5-3" />
+        }
+        @case ('image') {
+          <rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="m21 16-5-5-9 9" />
+        }
+        @case ('trash') {
+          <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
         }
         @case ('court') {
           <rect x="3" y="5" width="18" height="14" rx="1.5" /><path d="M12 5v14M3 12h18" />

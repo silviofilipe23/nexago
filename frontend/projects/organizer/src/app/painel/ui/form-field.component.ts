@@ -6,10 +6,12 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'og-field' },
   template: `
-    <label class="og-field-label">{{ label() }}</label>
+    <label class="og-field-label" [attr.for]="forId() || null">{{ label() }}</label>
     <ng-content />
   `,
 })
 export class OgFormFieldComponent {
   readonly label = input.required<string>();
+  /** `id` do controle que o rótulo nomeia — sem ele o leitor de tela não liga um ao outro. */
+  readonly forId = input<string>('');
 }

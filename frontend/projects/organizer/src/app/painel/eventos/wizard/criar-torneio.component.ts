@@ -179,7 +179,6 @@ function sameDay(a: Date, b: Date): boolean {
     OgIconComponent,
     OgConfirmDialogComponent,
   ],
-  styleUrl: './categoria-builder.css',
   template: `
     @if (publishedId(); as pubId) {
       <div class="og-wizard-done" style="background:radial-gradient(60% 50% at 50% 30%, rgba(43,209,126,0.14) 0%, transparent 65%)">
@@ -226,297 +225,239 @@ function sameDay(a: Date, b: Date): boolean {
 
         @switch (subView()) {
           @case ('categoria') {
-            <!-- Construtor de categoria: o formulário em grupos à esquerda e, à direita, a
-                 categoria como o atleta vai vê-la, refeita a cada escolha. -->
-            <div class="og-catb">
-             <div class="og-catb-grid">
-              <div class="og-catb-form">
-                <section class="og-card og-catb-group" aria-labelledby="catb-quem">
-                  <header class="og-catb-head">
-                    <h2 id="catb-quem" class="og-catb-title">Quem joga</h2>
-                    <p class="og-catb-lede">Formação, gênero, idade e nível de quem pode se inscrever.</p>
-                  </header>
-                  <og-form-field label="Nome da categoria">
-                    <input class="og-input-el" [value]="cat().name" (input)="patchCat({ name: $any($event.target).value })" [placeholder]="suggestCategoryName(cat())" aria-describedby="cat-name-help" />
-                    <p id="cat-name-help" class="og-wizard-hint">Opcional. Em branco, a categoria usa o nome sugerido pelas escolhas abaixo.</p>
-                  </og-form-field>
-                  <div class="og-field-grid">
-                    <og-form-field label="Disputa">
-                      <og-select-chips [options]="disputeOptions()" [active]="disputeLabel[cat().dispute]" (changed)="setCatDispute($event)" />
-                      @if (catDisputeLocked()) {
-                        <p class="og-wizard-hint">Categoria já publicada: o tipo de disputa não muda (as inscrições foram feitas nele).</p>
-                      }
-                    </og-form-field>
-                    <og-form-field label="Gênero">
-                      <og-select-chips [options]="catGenderOptions()" [active]="catGenderActive()" (changed)="setCatGender($event)" />
-                    </og-form-field>
-                  </div>
-                  @if (catIsTeam() && cat().gender === 'mixed' && !cat().genderFree) {
-                    <div class="og-catb-stack">
-                      <div class="og-field-grid">
-                        <og-stepper-static label="Homens por equipe" [value]="'' + cat().menCount" (bump)="bumpCatMen($event)" />
-                        <og-stepper-static label="Mulheres por equipe" [value]="'' + cat().womenCount" (bump)="bumpCatMen(-$event)" />
-                      </div>
-                      <p class="og-wizard-hint">Cada equipe terá exatamente {{ cat().menCount }} homem{{ cat().menCount > 1 ? 's' : '' }} e {{ cat().womenCount }} mulher{{ cat().womenCount > 1 ? 'es' : '' }}.</p>
-                    </div>
-                  } @else if (catIsTeam() && cat().genderFree) {
-                    <p class="og-wizard-hint">Sem restrição de gênero: qualquer composição de {{ catTeamSize() }} atletas.</p>
+            <og-card title="Identidade">
+              <og-form-field label="Nome da categoria (vazio = sugere pelo gênero/faixa/nível)">
+                <input class="og-input-el" [value]="cat().name" (input)="patchCat({ name: $any($event.target).value })" [placeholder]="suggestCategoryName(cat())" />
+              </og-form-field>
+              <div class="og-field-grid" style="margin-top:16px">
+                <og-form-field label="Disputa">
+                  <og-select-chips [options]="disputeOptions()" [active]="disputeLabel[cat().dispute]" (changed)="setCatDispute($event)" />
+                  @if (catDisputeLocked()) {
+                    <p class="og-wizard-hint">Categoria já publicada: o tipo de disputa não muda (as inscrições foram feitas nele).</p>
                   }
-                  <og-form-field label="Faixa etária">
-                    <og-select-chips [options]="ageBandOptions" [active]="ageBandLabel[cat().ageBand]" (changed)="setCatAgeBand($event)" />
+                </og-form-field>
+                <og-form-field label="Gênero">
+                  <og-select-chips [options]="catGenderOptions()" [active]="catGenderActive()" (changed)="setCatGender($event)" />
+                </og-form-field>
+              </div>
+              @if (catIsTeam() && cat().gender === 'mixed' && !cat().genderFree) {
+                <div class="og-field-grid" style="margin-top:16px">
+                  <og-stepper-static label="Homens por equipe" [value]="'' + cat().menCount" (bump)="bumpCatMen($event)" />
+                  <og-stepper-static label="Mulheres por equipe" [value]="'' + cat().womenCount" (bump)="bumpCatMen(-$event)" />
+                </div>
+                <p class="og-wizard-hint">Cada equipe terá exatamente {{ cat().menCount }} homem{{ cat().menCount > 1 ? 's' : '' }} e {{ cat().womenCount }} mulher{{ cat().womenCount > 1 ? 'es' : '' }}.</p>
+              } @else if (catIsTeam() && cat().genderFree) {
+                <p class="og-wizard-hint">Sem restrição de gênero — qualquer composição de {{ catTeamSize() }} atletas.</p>
+              }
+              <div style="margin-top:16px">
+                <og-form-field label="Faixa etária">
+                  <og-select-chips [options]="ageBandOptions" [active]="ageBandLabel[cat().ageBand]" (changed)="setCatAgeBand($event)" />
+                </og-form-field>
+              </div>
+              <div style="margin-top:16px">
+                <og-form-field label="Faixa de nível">
+                  <og-select-chips [options]="levelChipOptions" [active]="levelChipActive()" (changed)="setCatLevelPreset($event)" />
+                </og-form-field>
+                @if (levelUpToActive()) {
+                  <div style="margin-top:12px">
+                    <og-form-field label="Até o nível">
+                      <og-select-chips [options]="upToLevelOptions" [active]="skillLabel[cat().skillLevel]" (changed)="setCatUpToLevel($event)" />
+                    </og-form-field>
+                    <p class="og-wizard-hint">{{ upToLevelHint(cat().skillLevel) }}</p>
+                  </div>
+                }
+                @if (cat().minSkillLevel != null && cat().minSkillLevel !== 'iniciante1') {
+                  <p class="og-wizard-hint">Piso de nível: atletas sem nível declarado não conseguem se inscrever nesta categoria.</p>
+                }
+                @if (activeLevelPreset() === null && !levelUpToActive()) {
+                  <p class="og-wizard-hint">Faixa personalizada (legado): {{ levelRangeLabel() }} — escolha um preset para alterar.</p>
+                }
+              </div>
+            </og-card>
+            <og-card kicker="Agenda" title="Início da categoria">
+              @if (catStartWindow(); as win) {
+                <div class="og-field-grid">
+                  <og-form-field label="Data e hora (opcional)">
+                    <input
+                      class="og-input-el"
+                      type="datetime-local"
+                      [min]="datetimeVal(win.min)"
+                      [max]="datetimeVal(win.max)"
+                      [value]="datetimeVal(cat().startsAt)"
+                      aria-describedby="cat-start-help"
+                      [attr.aria-invalid]="catStartError() ? 'true' : null"
+                      (input)="patchCat({ startsAt: toDatetimeVal($any($event.target).value) })"
+                    />
                   </og-form-field>
-                  <div class="og-catb-stack">
-                    <og-form-field label="Faixa de nível">
-                      <og-select-chips [options]="levelChipOptions" [active]="levelChipActive()" (changed)="setCatLevelPreset($event)" />
-                    </og-form-field>
-                    @if (levelUpToActive()) {
-                      <og-form-field label="Até o nível">
-                        <og-select-chips [options]="upToLevelOptions" [active]="skillLabel[cat().skillLevel]" (changed)="setCatUpToLevel($event)" />
-                      </og-form-field>
-                      <p class="og-wizard-hint">{{ upToLevelHint(cat().skillLevel) }}</p>
-                    }
-                    @if (cat().minSkillLevel != null && cat().minSkillLevel !== 'iniciante1') {
-                      <p class="og-wizard-hint">Piso de nível: atletas sem nível declarado não conseguem se inscrever nesta categoria.</p>
-                    }
-                    @if (activeLevelPreset() === null && !levelUpToActive()) {
-                      <p class="og-wizard-hint">Faixa personalizada (legado): {{ levelRangeLabel() }}. Escolha um preset para alterar.</p>
-                    }
-                  </div>
-                </section>
-
-                <section class="og-card og-catb-group" aria-labelledby="catb-quando">
-                  <header class="og-catb-head">
-                    <h2 id="catb-quando" class="og-catb-title">Quando</h2>
-                    <p class="og-catb-lede">Um horário próprio para esta categoria começar. Opcional.</p>
-                  </header>
-                  @if (catStartWindow(); as win) {
-                    <div class="og-catb-stack">
-                      <div class="og-field-grid">
-                        <og-form-field label="Início da categoria" for="cat-start">
-                          <input
-                            id="cat-start"
-                            class="og-input-el"
-                            type="datetime-local"
-                            [min]="datetimeVal(win.min)"
-                            [max]="datetimeVal(win.max)"
-                            [value]="datetimeVal(cat().startsAt)"
-                            aria-describedby="cat-start-help"
-                            [attr.aria-invalid]="catStartError() ? 'true' : null"
-                            (input)="patchCat({ startsAt: toDatetimeVal($any($event.target).value) })"
-                          />
-                        </og-form-field>
-                      </div>
-                      @if (catStartError(); as msg) {
-                        <p id="cat-start-help" class="og-wizard-error" role="alert">{{ msg }}</p>
-                      } @else {
-                        <p id="cat-start-help" class="og-wizard-hint">{{ catStartHint() }}</p>
-                      }
-                      @if (cat().startsAt) {
-                        <div>
-                          <button type="button" class="og-ghost-btn" (click)="patchCat({ startsAt: null })">Remover horário</button>
-                        </div>
-                      }
-                    </div>
-                  } @else {
-                    <p class="og-wizard-hint">Defina o início e o fim do torneio no passo “Local e data” para escolher quando esta categoria começa.</p>
-                  }
-                </section>
-
-                <section class="og-card og-catb-group" aria-labelledby="catb-vagas">
-                  <header class="og-catb-head">
-                    <h2 id="catb-vagas" class="og-catb-title">Vagas e preço</h2>
-                    <p class="og-catb-lede">Quantas vagas abrem e quanto custa cada inscrição.</p>
-                  </header>
-                  <div class="og-field-grid">
-                    <og-stepper-static [label]="cat().qualify ? 'Vagas diretas' : 'Vagas'" [value]="'' + cat().spots" [suffix]="catUnit()" (bump)="bumpCatSpots($event)" />
-                    <og-form-field label="Preço desta categoria">
-                      <div class="og-input og-brl-input" [class.og-brl-input-off]="cat().useDefaultPrice">
-                        <span class="og-brl-prefix">R$</span>
-                        <input
-                          type="text"
-                          inputmode="decimal"
-                          placeholder="0,00"
-                          [disabled]="cat().useDefaultPrice"
-                          [value]="catPriceInput()"
-                          (input)="onCatPriceInput($any($event.target).value)"
-                        />
-                      </div>
-                    </og-form-field>
-                  </div>
-                  <div class="og-catb-list">
-                    <og-toggle-row
-                      title="Usar preço padrão do torneio"
-                      [desc]="brl(draft().defaultPriceCents) + ' por ' + catUnitSingular()"
-                      [on]="cat().useDefaultPrice"
-                      (toggled)="onCatUseDefaultPrice($event)"
+                </div>
+                @if (catStartError(); as msg) {
+                  <p id="cat-start-help" class="og-wizard-error" role="alert">{{ msg }}</p>
+                } @else {
+                  <p id="cat-start-help" class="og-wizard-hint">{{ catStartHint() }}</p>
+                }
+                @if (cat().startsAt) {
+                  <button type="button" class="og-ghost-btn" style="margin-top:10px" (click)="patchCat({ startsAt: null })">Remover horário</button>
+                }
+              } @else {
+                <p class="og-wizard-hint">Defina o início e o fim do torneio no passo "Local e data" para escolher quando esta categoria começa.</p>
+              }
+            </og-card>
+            <og-card kicker="Vagas & preço" title="Configuração">
+              <div class="og-field-grid">
+                <og-stepper-static [label]="cat().qualify ? 'Vagas diretas' : 'Vagas'" [value]="'' + cat().spots" [suffix]="catUnit()" (bump)="bumpCatSpots($event)" />
+                <og-form-field label="Preço desta categoria">
+                  <div class="og-input og-brl-input">
+                    <span class="og-brl-prefix">R$</span>
+                    <input
+                      type="text"
+                      inputmode="decimal"
+                      placeholder="0,00"
+                      [disabled]="cat().useDefaultPrice"
+                      [value]="catPriceInput()"
+                      (input)="onCatPriceInput($any($event.target).value)"
                     />
                   </div>
-                  @if (catIsTeam()) {
-                    <p class="og-wizard-hint">Preço por equipe: cada atleta paga a própria cota (≈ {{ brl(catPricePerAthlete()) }}) ou um atleta paga o valor cheio.</p>
-                  }
-                  <div class="og-field-grid">
-                    <og-stepper-static label="Limite de inscrições por atleta" [value]="'' + cat().maxRegistrationsPerAthlete" suffix="categorias" (bump)="bumpCat('maxRegistrationsPerAthlete', $event, 1, 5)" />
-                  </div>
-                </section>
-
-                <section class="og-card og-catb-group" aria-labelledby="catb-formato">
-                  <header class="og-catb-head">
-                    <h2 id="catb-formato" class="og-catb-title">Formato</h2>
-                    <p class="og-catb-lede">Como a chave desta categoria é disputada.</p>
-                  </header>
-                  <div class="og-catb-options" role="radiogroup" aria-labelledby="catb-formato">
-                    @for (bs of bracketOptions(); track bs) {
-                      <og-radio-row
-                        [disabled]="bracketBlocked(bs)"
-                        [selected]="cat().bracketSystem === bs"
-                        [title]="bracketLabel[bs]"
-                        [desc]="bracketDesc[bs]"
-                        [right]="supported.includes(bs) ? '' : 'em breve'"
-                        (click)="selectBracket(bs)"
-                      />
-                    }
-                  </div>
-                  @if (catQualifyProtected()) {
-                    <p class="og-wizard-hint">O qualify já tem inscritos.</p>
-                  }
-                  @if (cat().bracketSystem === 'groupsThenKnockout') {
-                    <div class="og-catb-stack">
-                      <div class="og-field-grid">
-                        <og-form-field class="span-2" label="Classificação para o mata-mata">
-                          <og-select-chips [options]="qualifyModes" [active]="catQualifyModeLabel()" (changed)="setCatQualifyMode($event)" />
-                        </og-form-field>
-                        <og-stepper-static [label]="catGroupUnitLabel() + ' por grupo'" [value]="'' + cat().teamsPerGroup" (bump)="bumpCat('teamsPerGroup', $event, 2, 8)" />
-                        @if (catQualifyMode() === 'extra') {
-                          @if (catExtraOptionLabels().length > 0) {
-                            <og-form-field label="Vagas no mata-mata">
-                              <og-select-chips [options]="catExtraOptionLabels()" [active]="catExtraActiveLabel()" (changed)="setCatExtraChoice($event)" />
-                            </og-form-field>
-                          }
-                        } @else if (cat().overallQualifiers > 0) {
-                          <og-form-field label="Classificam no total">
-                            <og-select-chips [options]="overallOptions" [active]="'' + cat().overallQualifiers" (changed)="setCatOverallQualifiers($event)" />
-                          </og-form-field>
-                        } @else {
-                          <og-stepper-static label="Classificam" [value]="'' + cat().qualifiersPerGroup" (bump)="bumpCat('qualifiersPerGroup', $event, 1, 4)" />
-                        }
-                      </div>
-                      @if (catQualifyMode() === 'extra') {
-                        <p class="og-wizard-hint">{{ catExtraHint() }}</p>
-                      }
-                      @if (cat().overallQualifiers > 0) {
-                        <p class="og-wizard-hint">{{ overallNote(cat().overallQualifiers) }}</p>
-                        @if (cat().overallQualifiers > cat().spots) {
-                          <p class="og-wizard-hint">A categoria tem {{ cat().spots }} vagas, menos que as {{ overallLabel(cat().overallQualifiers) }}: aumente as vagas ou escolha um total menor.</p>
-                        }
-                      }
-                    </div>
-                  }
-                  @if (cat().bracketSystem === 'kingOfCourt') {
-                    <!-- Baterias e classificadas saíram daqui: quem decide é a tela de gerar
-                         chave, que conhece as inscritas de verdade. O wizard só conhece as VAGAS. -->
-                    <div class="og-field-grid">
-                      <og-stepper-static label="Máximo por bateria" [value]="'' + cat().kocMaxTeamsPerRound" (bump)="bumpCat('kocMaxTeamsPerRound', $event, kocMinTeams, kocMaxTeams)" />
-                      <og-stepper-static label="Duração da rodada" [value]="kocDurationLabel()" (bump)="bumpKocDuration($event)" />
-                    </div>
-                    <!-- O número que decide a publicação não é nenhum stepper: é o tempo TOTAL de
-                         quadra. Duração de rodada isolada não responde "cabe na minha reserva?";
-                         o total responde. Por isso é uma nota de leitura, não uma opção. -->
-                    <div class="og-catb-note">
-                      <p class="og-catb-note-title">{{ kocPlanTitle() }}</p>
-                      <p class="og-catb-note-body">{{ kocPlanDesc() }}</p>
-                    </div>
-                    @if (cat().kocRoundDurationSec < kocShallowSec) {
-                      <div class="og-catb-note og-catb-note-warn" role="status">
-                        <p class="og-catb-note-title">Rodada curta</p>
-                        <p class="og-catb-note-body">Abaixo de 10 min dá cerca de 12 rallies por dupla, raso para uma classificatória.</p>
-                      </div>
-                    }
-                  }
-                </section>
-
-                @if (qualifyEligible()) {
-                  <og-qualify-card
-                    [category]="cat()"
-                    [protectedIds]="draft().protectedQualifyCategoryIds"
-                    [mainPriceCents]="catEffectivePriceCents()"
-                    [startWindow]="catStartWindow()"
-                    [startError]="catQualifyStartError()"
-                    (qualifyChange)="patchCat({ qualify: $event })"
+                </og-form-field>
+              </div>
+              <div style="margin-top:14px">
+                <og-toggle-row
+                  title="Usar preço padrão do torneio"
+                  [desc]="brl(draft().defaultPriceCents) + ' por ' + catUnitSingular()"
+                  [on]="cat().useDefaultPrice"
+                  (toggled)="onCatUseDefaultPrice($event)"
+                />
+                @if (catIsTeam()) {
+                  <p class="og-wizard-hint">Preço por equipe — cada atleta paga a própria cota (≈ {{ brl(catPricePerAthlete()) }}) ou um atleta paga o valor cheio.</p>
+                }
+              </div>
+            </og-card>
+            <og-card kicker="Formato" title="Sistema de disputa da categoria">
+              <div style="display:grid;gap:10px">
+                @for (bs of bracketOptions(); track bs) {
+                  <og-radio-row
+                    [style.cursor]="bracketBlocked(bs) ? 'not-allowed' : 'pointer'"
+                    [style.opacity]="bracketBlocked(bs) ? 0.45 : null"
+                    [attr.aria-disabled]="bracketBlocked(bs) || null"
+                    [selected]="cat().bracketSystem === bs"
+                    [title]="bracketLabel[bs]"
+                    [desc]="bracketDesc[bs]"
+                    [right]="supported.includes(bs) ? '' : 'em breve'"
+                    (click)="selectBracket(bs)"
                   />
                 }
-
-                <section class="og-card og-catb-group" aria-labelledby="catb-placar">
-                  <header class="og-catb-head">
-                    <h2 id="catb-placar" class="og-catb-title">Placar</h2>
-                    <p class="og-catb-lede">Sets e pontos das partidas desta categoria.</p>
-                  </header>
-                  <og-form-field label="Melhor de">
-                    <og-select-chips [options]="['Set único', 'MD3', 'MD5']" [active]="bestOfLabel[cat().bestOf]" (changed)="setCatBestOf($event)" />
+              </div>
+              @if (catQualifyProtected()) {
+                <p class="og-wizard-hint">O qualify já tem inscritos.</p>
+              }
+              @if (cat().bracketSystem === 'groupsThenKnockout') {
+                <div class="og-field-grid" style="margin-top:14px">
+                  <og-form-field class="span-2" label="Classificação para o mata-mata">
+                    <og-select-chips [options]="qualifyModes" [active]="catQualifyModeLabel()" (changed)="setCatQualifyMode($event)" />
                   </og-form-field>
-                  <!-- Placar da categoria (spec multiesporte 2d2a): os campos do tipo do esporte. -->
-                  @if (catScoring(); as sc) {
-                    @if (sc.kind === 'sets_points') {
-                      <div class="og-field-grid">
-                        <og-stepper-static label="Set até" [value]="'' + sc.setTarget" suffix="pontos" (bump)="bumpCatScoring('setTarget', $event)" />
-                        @if (cat().bestOf !== 'singleSet') {
-                          <og-stepper-static label="Set decisivo até" [value]="'' + sc.decidingSetTarget" suffix="pontos" (bump)="bumpCatScoring('decidingSetTarget', $event)" />
-                        }
-                      </div>
-                    } @else if (cat().bestOf !== 'singleSet') {
+                  <og-stepper-static [label]="catGroupUnitLabel() + ' por grupo'" [value]="'' + cat().teamsPerGroup" (bump)="bumpCat('teamsPerGroup', $event, 2, 8)" />
+                  @if (catQualifyMode() === 'extra') {
+                    @if (catExtraOptionLabels().length > 0) {
+                      <og-form-field label="Vagas no mata-mata">
+                        <og-select-chips [options]="catExtraOptionLabels()" [active]="catExtraActiveLabel()" (changed)="setCatExtraChoice($event)" />
+                      </og-form-field>
+                    }
+                  } @else if (cat().overallQualifiers > 0) {
+                    <og-form-field label="Classificam no total">
+                      <og-select-chips [options]="overallOptions" [active]="'' + cat().overallQualifiers" (changed)="setCatOverallQualifiers($event)" />
+                    </og-form-field>
+                  } @else {
+                    <og-stepper-static label="Classificam" [value]="'' + cat().qualifiersPerGroup" (bump)="bumpCat('qualifiersPerGroup', $event, 1, 4)" />
+                  }
+                </div>
+                @if (catQualifyMode() === 'extra') {
+                  <p class="og-wizard-hint">{{ catExtraHint() }}</p>
+                }
+                @if (cat().overallQualifiers > 0) {
+                  <p class="og-wizard-hint">{{ overallNote(cat().overallQualifiers) }}</p>
+                  @if (cat().overallQualifiers > cat().spots) {
+                    <p class="og-wizard-hint">A categoria tem {{ cat().spots }} vagas, menos que as {{ overallLabel(cat().overallQualifiers) }}: aumente as vagas ou escolha um total menor.</p>
+                  }
+                }
+              }
+              @if (cat().bracketSystem === 'kingOfCourt') {
+                <div class="og-field-grid" style="margin-top:14px">
+                  <og-stepper-static label="Máximo por bateria" [value]="'' + cat().kocMaxTeamsPerRound" (bump)="bumpCat('kocMaxTeamsPerRound', $event, kocMinTeams, kocMaxTeams)" />
+                  <!-- Baterias e classificadas saíram daqui: quem decide é a
+                       tela de gerar chave, que conhece as inscritas de
+                       verdade. O wizard só conhece as VAGAS. -->
+                </div>
+                <div style="margin-top:14px">
+                  <og-stepper-static label="Duração da rodada" [value]="kocDurationLabel()" (bump)="bumpKocDuration($event)" />
+                </div>
+                <!-- O número que decide a publicação não é nenhum stepper: é o
+                     tempo TOTAL de quadra. Duração de rodada isolada não
+                     responde "cabe na minha reserva?"; o total responde. -->
+                <div class="og-radio-row" style="margin-top:14px">
+                  <div class="og-radio-body">
+                    <div class="og-radio-title">{{ kocPlanTitle() }}</div>
+                    <div class="og-radio-desc">{{ kocPlanDesc() }}</div>
+                  </div>
+                </div>
+                @if (cat().kocRoundDurationSec < kocShallowSec) {
+                  <div class="og-radio-row" style="margin-top:10px">
+                    <div class="og-radio-body">
+                      <div class="og-radio-title">Rodada curta</div>
+                      <div class="og-radio-desc">Abaixo de 10 min dá cerca de 12 rallies por dupla — raso para uma classificatória.</div>
+                    </div>
+                  </div>
+                }
+              }
+              <div style="margin-top:14px">
+                <og-form-field label="Melhor de">
+                  <og-select-chips [options]="['Set único', 'MD3', 'MD5']" [active]="bestOfLabel[cat().bestOf]" (changed)="setCatBestOf($event)" />
+                </og-form-field>
+              </div>
+              @if (cat().bestOf === 'singleSet') {
+                <div style="margin-top:14px">
+                  <og-toggle-row title="Mata-mata em MD3" desc="Quartas, semifinais e final já nascem em melhor de 3 sets; a fase de grupos segue em set único." [on]="cat().knockoutBestOf3" (toggled)="patchCat({ knockoutBestOf3: $event })" />
+                </div>
+              }
+              <div style="margin-top:14px">
+                <og-toggle-row title="Final em MD5" desc="A decisão do título usa melhor de 5 sets." [on]="cat().finalBestOf5" (toggled)="patchCat({ finalBestOf5: $event })" />
+              </div>
+              <!-- Placar da categoria (spec multiesporte 2d2a): os campos do tipo do esporte. -->
+              @if (catScoring(); as sc) {
+                @if (sc.kind === 'sets_points') {
+                  <div style="margin-top:14px">
+                    <og-stepper-static label="Set até" [value]="'' + sc.setTarget" suffix="pontos" (bump)="bumpCatScoring('setTarget', $event)" />
+                  </div>
+                  @if (cat().bestOf !== 'singleSet') {
+                    <div style="margin-top:14px">
+                      <og-stepper-static label="Set decisivo até" [value]="'' + sc.decidingSetTarget" suffix="pontos" (bump)="bumpCatScoring('decidingSetTarget', $event)" />
+                    </div>
+                  }
+                } @else {
+                  <div style="margin-top:14px">
+                    <og-toggle-row title="Sem vantagem" desc="No 40-40, o próximo ponto fecha o game." [on]="sc.noAd" (toggled)="patchCatScoring({ noAd: $event })" />
+                  </div>
+                  @if (cat().bestOf !== 'singleSet') {
+                    <div style="margin-top:14px">
                       <og-form-field label="Set decisivo">
                         <og-select-chips [options]="decidingSetOptions" [active]="sc.decidingSet === 'super_tiebreak' ? decidingSetOptions[0] : decidingSetOptions[1]" (changed)="setCatDecidingSet($event)" />
                       </og-form-field>
-                    }
-                  }
-                  <div class="og-catb-list">
-                    @if (cat().bestOf === 'singleSet') {
-                      <og-toggle-row title="Mata-mata em MD3" desc="Quartas, semifinais e final já nascem em melhor de 3 sets; a fase de grupos segue em set único." [on]="cat().knockoutBestOf3" (toggled)="patchCat({ knockoutBestOf3: $event })" />
-                    }
-                    <og-toggle-row title="Final em MD5" desc="A decisão do título usa melhor de 5 sets." [on]="cat().finalBestOf5" (toggled)="patchCat({ finalBestOf5: $event })" />
-                    @if (catScoring(); as sc) {
-                      @if (sc.kind !== 'sets_points') {
-                        <og-toggle-row title="Sem vantagem" desc="No 40-40, o próximo ponto fecha o game." [on]="sc.noAd" (toggled)="patchCatScoring({ noAd: $event })" />
-                      }
-                    }
-                  </div>
-                </section>
-              </div>
-
-              <aside class="og-catb-summary" aria-labelledby="catb-resumo">
-                <h2 id="catb-resumo" class="og-catb-summary-title">Como o atleta vê</h2>
-                <og-category-card
-                  [stacked]="true"
-                  [editable]="false"
-                  [name]="cat().name.trim() || suggestCategoryName(cat())"
-                  [tags]="tagsOf(cat())"
-                  [vagas]="cat().spots + ' ' + catUnit()"
-                  [price]="brl(catEffectivePriceCents())"
-                  [format]="bracketShortLabel[cat().bracketSystem]"
-                  [start]="startLabelOf(cat())"
-                  [startError]="catStartError()"
-                />
-                @if (!cat().name.trim()) {
-                  <p class="og-catb-summary-note">Nome sugerido pelas escolhas. Escreva um nome para trocar.</p>
-                }
-                <dl class="og-catb-facts">
-                  <div class="og-catb-fact">
-                    <dt>Partidas</dt>
-                    <dd>{{ bestOfLabel[cat().bestOf] }}</dd>
-                  </div>
-                  <div class="og-catb-fact">
-                    <dt>Inscrições por atleta</dt>
-                    <dd>Até {{ cat().maxRegistrationsPerAthlete }} {{ cat().maxRegistrationsPerAthlete > 1 ? 'categorias' : 'categoria' }}</dd>
-                  </div>
-                  @if (cat().qualify; as q) {
-                    <div class="og-catb-fact">
-                      <dt>Qualify</dt>
-                      <dd>+{{ q.spots }} vagas na chave</dd>
                     </div>
                   }
-                </dl>
-              </aside>
-             </div>
-            </div>
+                }
+              }
+              <div style="margin-top:14px">
+                <og-stepper-static label="Limite de inscrições por atleta" [value]="'' + cat().maxRegistrationsPerAthlete" suffix="categorias" (bump)="bumpCat('maxRegistrationsPerAthlete', $event, 1, 5)" />
+              </div>
+            </og-card>
+            @if (qualifyEligible()) {
+              <og-qualify-card
+                [category]="cat()"
+                [protectedIds]="draft().protectedQualifyCategoryIds"
+                [mainPriceCents]="catEffectivePriceCents()"
+                [startWindow]="catStartWindow()"
+                [startError]="catQualifyStartError()"
+                (qualifyChange)="patchCat({ qualify: $event })"
+              />
+            }
           }
           @case ('premio') {
             <og-card title="Categoria">
@@ -1111,10 +1052,7 @@ export class CriarTorneioComponent {
     const q = this.cat().qualify;
     return !!q && this.draft().protectedQualifyCategoryIds.includes(q.categoryId);
   });
-  /** Formato que não pode ser escolhido agora: sem geração de chave ainda ("em breve"; antes dava
-   *  pra marcar e só a publicação recusava) ou incompatível com um qualify que já tem inscritos. */
   protected bracketBlocked(bs: TournamentBracketSystem): boolean {
-    if (!SUPPORTED_BRACKET_SYSTEMS.includes(bs)) return true;
     return this.catQualifyProtected() && !QUALIFY_ELIGIBLE_SYSTEMS.includes(bs);
   }
   protected selectBracket(bs: TournamentBracketSystem): void {
@@ -1174,9 +1112,6 @@ export class CriarTorneioComponent {
 
   protected readonly isEdit = computed(() => this.draft().tournamentId != null);
 
-  /** A categoria aberta no construtor já está no rascunho (editar) ou ainda não (nova). */
-  protected readonly catIsSaved = computed(() => this.draft().categories.some((c) => c.id === this.cat().id));
-
   protected readonly flow = computed(() => {
     if (this.subView() === 'categoria') return 'Categoria';
     if (this.subView() === 'premio') return 'Premiação';
@@ -1184,13 +1119,13 @@ export class CriarTorneioComponent {
   });
 
   protected readonly title = computed(() => {
-    if (this.subView() === 'categoria') return this.catIsSaved() ? 'Editar categoria' : 'Nova categoria';
+    if (this.subView() === 'categoria') return 'Builder de categoria';
     if (this.subView() === 'premio') return `Premiação · ${this.premioCategoryName()}`;
     return STEP_TITLE[this.step()];
   });
 
   protected readonly subtitle = computed(() => {
-    if (this.subView() === 'categoria') return 'Quem joga, quando, vagas, preço, formato e placar desta categoria.';
+    if (this.subView() === 'categoria') return 'Configuração avançada — gênero, faixa, vagas e formato próprio.';
     if (this.subView() === 'premio') return 'Distribuição por colocação para esta categoria.';
     return STEP_SUBTITLE[this.step()];
   });

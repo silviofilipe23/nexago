@@ -46,26 +46,6 @@
   --nx-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --nx-d-fast: 140ms;
   --nx-d-base: 240ms;
-
-  /* Espaçamento — escala de 4px */
-  --nx-space-1: 4px;
-  --nx-space-2: 8px;
-  --nx-space-3: 12px;
-  --nx-space-4: 16px;
-  --nx-space-5: 20px;
-  --nx-space-6: 24px;
-  --nx-space-8: 32px;
-
-  /* Tintas de marca e estado (antes soltas pelas regras) */
-  --nx-orange-line: rgba(255, 106, 26, 0.2);
-  --nx-orange-line-strong: rgba(255, 106, 26, 0.3);
-  --nx-orange-glow: rgba(255, 106, 26, 0.2);
-  --nx-win-tint: rgba(43, 209, 126, 0.08);
-  --nx-win-line: rgba(43, 209, 126, 0.2);
-  --nx-toggle-knob: #FFFFFF;
-  --nx-scrim-soft: rgba(5, 5, 5, 0.65);
-  /* Borda de campo editável: 3:1 sobre --nx-surface-0 e --nx-surface-1. */
-  --nx-field-edge: rgba(244, 244, 245, 0.36);
 }
 
 *,
@@ -239,8 +219,7 @@ button {
   background: transparent;
   display: grid;
   place-items: center;
-  transition: background-color 140ms var(--nx-ease-out), border-color 140ms var(--nx-ease-out), color 140ms var(--nx-ease-out),
-    box-shadow 140ms var(--nx-ease-out), transform 140ms var(--nx-ease-out), opacity 140ms var(--nx-ease-out);
+  transition: all 140ms var(--nx-ease-out);
 }
 
 .og-checkbox-input:checked + .og-checkbox-box {
@@ -270,8 +249,7 @@ button {
   justify-content: center;
   gap: 10px;
   box-shadow: 0 12px 40px rgba(255, 106, 26, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.2);
-  transition: background-color 180ms var(--nx-ease-out), border-color 180ms var(--nx-ease-out), color 180ms var(--nx-ease-out),
-    box-shadow 180ms var(--nx-ease-out), transform 180ms var(--nx-ease-out), opacity 180ms var(--nx-ease-out);
+  transition: all 180ms var(--nx-ease-out);
   text-decoration: none;
 }
 
@@ -321,8 +299,7 @@ button {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  transition: background-color 180ms var(--nx-ease-out), border-color 180ms var(--nx-ease-out), color 180ms var(--nx-ease-out),
-    box-shadow 180ms var(--nx-ease-out), transform 180ms var(--nx-ease-out), opacity 180ms var(--nx-ease-out);
+  transition: all 180ms var(--nx-ease-out);
 }
 
 .og-btn-social:hover:not(:disabled) {
@@ -484,8 +461,7 @@ button {
   align-items: center;
   gap: 7px;
   text-decoration: none;
-  transition: background-color 140ms var(--nx-ease-out), border-color 140ms var(--nx-ease-out), color 140ms var(--nx-ease-out),
-    box-shadow 140ms var(--nx-ease-out), transform 140ms var(--nx-ease-out), opacity 140ms var(--nx-ease-out);
+  transition: all 140ms var(--nx-ease-out);
 }
 
 .og-mini-btn:hover:not(:disabled) {
@@ -494,15 +470,14 @@ button {
 
 .og-mini-btn:disabled {
   opacity: 0.5;
-  cursor: not-allowed;
-  box-shadow: none;
+  cursor: default;
 }
 
 .og-mini-btn-primary {
   background: var(--nx-orange-500);
   color: var(--nx-text-on-orange);
   border: none;
-  box-shadow: 0 6px 20px var(--nx-orange-glow);
+  box-shadow: 0 6px 20px rgba(255, 106, 26, 0.2);
 }
 
 .og-mini-btn-primary:hover:not(:disabled) {
@@ -637,8 +612,7 @@ button {
   text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color 140ms var(--nx-ease-out), border-color 140ms var(--nx-ease-out), color 140ms var(--nx-ease-out),
-    box-shadow 140ms var(--nx-ease-out), transform 140ms var(--nx-ease-out), opacity 140ms var(--nx-ease-out);
+  transition: all 140ms var(--nx-ease-out);
 }
 
 .og-chip:hover {
@@ -1810,7 +1784,7 @@ button {
   padding: 14px;
   border-radius: var(--nx-r-3);
   background: var(--nx-orange-tint);
-  border: 1px solid var(--nx-orange-line);
+  border: 1px solid rgba(255, 106, 26, 0.2);
   font-family: var(--nx-font-ui);
   font-size: 13px;
   color: var(--nx-text-mute);
@@ -1823,8 +1797,8 @@ button {
 }
 
 .og-banner.win {
-  background: var(--nx-win-tint);
-  border-color: var(--nx-win-line);
+  background: rgba(43, 209, 126, 0.08);
+  border-color: rgba(43, 209, 126, 0.2);
 }
 
 /* ── Wizard: shell, progresso, campos ───────────────────────── */
@@ -1846,9 +1820,11 @@ button {
 }
 
 .og-wizard-flow {
-  font-family: var(--nx-font-ui);
-  font-size: 12px;
+  font-family: var(--nx-font-mono);
+  font-size: 10px;
   font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
   color: var(--nx-orange-500);
 }
 
@@ -1907,9 +1883,11 @@ button {
 }
 
 .og-wizard-step-label {
-  font-family: var(--nx-font-ui);
-  font-size: 12px;
+  font-family: var(--nx-font-mono);
+  font-size: 10px;
   font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--nx-text-dim);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1976,24 +1954,18 @@ button {
 }
 
 .og-field-label {
-  font-family: var(--nx-font-ui);
-  font-size: 12.5px;
+  font-family: var(--nx-font-mono);
+  font-size: 10px;
   font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
   color: var(--nx-text-mute);
 }
 
 .og-field-grid {
   display: grid;
-  /* `minmax(0, 1fr)`: com `1fr` puro o stepper e o campo de preço impunham a largura mínima
-     deles e o segundo campo vazava do card no telefone. */
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--nx-space-4);
-}
-
-@media (max-width: 640px) {
-  .og-field-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
 }
 
 .og-field-grid .span-2 {
@@ -2004,7 +1976,7 @@ button {
   height: 46px;
   padding: 0 14px;
   background: var(--nx-surface-0);
-  border: 1px solid var(--nx-field-edge);
+  border: 1px solid var(--nx-line);
   border-radius: var(--nx-r-3);
   display: flex;
   align-items: center;
@@ -2054,9 +2026,7 @@ button {
 .og-select-el {
   width: 100%;
   background: var(--nx-surface-0);
-  /* Borda de campo a 3:1 contra o fundo (WCAG 1.4.11): com --nx-line (1,2:1) o campo vazio
-     sumia no card escuro. */
-  border: 1px solid var(--nx-field-edge);
+  border: 1px solid var(--nx-line);
   border-radius: var(--nx-r-3);
   font-family: var(--nx-font-ui);
   font-size: 14px;
@@ -2119,33 +2089,6 @@ button {
   color: var(--nx-orange-500);
 }
 
-/* Chips são <button>: zera o que o navegador põe e dá os estados que um controle precisa. */
-button.og-select-chip {
-  margin: 0;
-  line-height: 1;
-  white-space: nowrap;
-  transition: background-color var(--nx-d-fast) var(--nx-ease-out), border-color var(--nx-d-fast) var(--nx-ease-out),
-    color var(--nx-d-fast) var(--nx-ease-out);
-}
-
-.og-select-chip:hover:not(.active):not(:disabled) {
-  border-color: var(--nx-line-strong);
-  color: var(--nx-text);
-}
-
-.og-select-chip:active:not(:disabled) {
-  background: var(--nx-surface-1);
-}
-
-.og-select-chip.active:active:not(:disabled) {
-  background: var(--nx-orange-tint);
-}
-
-.og-select-chip:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
 .og-toggle-row {
   display: flex;
   align-items: center;
@@ -2193,11 +2136,11 @@ button.og-select-chip {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--nx-toggle-knob);
+  background: #fff;
   position: absolute;
   top: 2px;
   left: 3px;
-  transition: transform var(--nx-d-fast) var(--nx-ease-out);
+  transition: left 140ms var(--nx-ease-out);
 }
 
 .og-toggle.on {
@@ -2206,7 +2149,7 @@ button.og-select-chip {
 }
 
 .og-toggle.on::after {
-  transform: translateX(16px);
+  left: 19px;
 }
 
 .og-radio-row {
@@ -2225,28 +2168,6 @@ button.og-select-chip {
 .og-radio-row.selected {
   background: var(--nx-orange-tint);
   border-color: var(--nx-orange-500);
-}
-
-.og-radio-row {
-  transition: background-color var(--nx-d-fast) var(--nx-ease-out), border-color var(--nx-d-fast) var(--nx-ease-out);
-}
-
-.og-radio-row:not(.selected):not([aria-disabled='true']):hover {
-  border-color: var(--nx-line-strong);
-}
-
-.og-radio-row:not([aria-disabled='true']):active {
-  background: var(--nx-surface-1);
-}
-
-/* Indisponível: três canais (apagado, cursor, tinta) além do `aria-disabled`. */
-.og-radio-row[aria-disabled='true'] {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.og-radio-row[aria-disabled='true'] .og-radio-title {
-  color: var(--nx-text-mute);
 }
 
 .og-radio-dot {
@@ -2296,8 +2217,8 @@ button.og-select-chip {
 
 .og-radio-right {
   flex: none;
-  font-family: var(--nx-font-ui);
-  font-size: 11.5px;
+  font-family: var(--nx-font-mono);
+  font-size: 10px;
   color: var(--nx-text-dim);
   font-weight: 600;
 }
@@ -2314,7 +2235,7 @@ button.og-select-chip {
 
 .og-category-card.highlight {
   background: var(--nx-orange-tint);
-  border-color: var(--nx-orange-line-strong);
+  border-color: rgba(255, 106, 26, 0.3);
 }
 
 .og-category-card-name {
@@ -2335,9 +2256,11 @@ button.og-select-chip {
 }
 
 .og-category-card-meta-label {
-  font-family: var(--nx-font-ui);
-  font-size: 11.5px;
+  font-family: var(--nx-font-mono);
+  font-size: 9px;
   color: var(--nx-text-dim);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .og-category-card-meta-value {
@@ -2346,32 +2269,6 @@ button.og-select-chip {
   font-size: 13px;
   color: var(--nx-text);
   margin-top: 2px;
-}
-
-/* Variante empilhada (resumo do construtor): nome e tags em cima, números numa grade embaixo. */
-.og-category-card.og-category-card-stacked {
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--nx-space-4);
-  padding: var(--nx-space-4);
-}
-
-.og-category-card-stacked .og-category-card-meta {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--nx-space-3) var(--nx-space-4);
-  padding-top: var(--nx-space-3);
-  border-top: 1px solid var(--nx-line);
-}
-
-.og-category-card-stacked .og-category-card-meta-item {
-  text-align: left;
-  min-width: 0;
-}
-
-.og-category-card-stacked .og-category-card-name {
-  font-size: 16px;
-  overflow-wrap: break-word;
 }
 
 .og-add-tile {
@@ -2462,28 +2359,6 @@ button.og-select-chip {
   font-family: var(--nx-font-display);
   font-size: 20px;
   cursor: pointer;
-}
-
-.og-stepper-btn:hover:not(:disabled) {
-  background: var(--nx-surface-2);
-  border-color: var(--nx-line-strong);
-}
-
-.og-stepper-btn:active:not(:disabled) {
-  background: var(--nx-surface-0);
-}
-
-.og-stepper-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-  background: var(--nx-surface-0);
-}
-
-button.og-stepper-btn {
-  flex: none;
-  padding: 0;
-  margin: 0;
-  transition: background-color var(--nx-d-fast) var(--nx-ease-out), border-color var(--nx-d-fast) var(--nx-ease-out);
 }
 
 .og-stepper-value {

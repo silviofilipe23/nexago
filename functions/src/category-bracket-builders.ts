@@ -142,6 +142,63 @@ export function overallCompatQualifiersPerGroup(
   return Math.max(1, Math.min(perGroup, smallestGroup));
 }
 
+export type ExtraQualifiersIssue =
+  | "invalid_extra_qualifiers"
+  | "extra_qualifiers_unbalanced"
+  | "extra_qualifiers_group_too_small";
+
+/**
+ * O modo "N por grupo + os melhores X-ésimos" serve para esta chave?
+ *
+ * Com `extraQualifiers` = X > 0, `qualifiersPerGroup` = Q é a colocação MAIS
+ * BAIXA que ainda pode passar: as colocações 1…Q−1 passam em todo grupo e só as
+ * X melhores Q-ésimas passam (2 por grupo + 4 melhores 3ºs = Q 3, X 4). Q é
+ * também o número que o app antigo lê como "Top Q de cada grupo" — o que menos
+ * mente para ele (nenhum classificado aparece como eliminado).
+ *
+ * Regras: Q ≥ 2, 1 ≤ X < grupos (X = grupos é só "Q por grupo"), grupos × (Q−1)
+ * + X é potência de 2 (a chave fecha sem folga), todo grupo tem ao menos Q−1
+ * duplas e ao menos X grupos têm uma Q-ésima colocada.
+ */
+export function extraQualifiersIssue(
+  qualifiersPerGroup: number,
+  extraQualifiers: number,
+  groups: ReadonlyArray<{teamIds: readonly string[]}>,
+): ExtraQualifiersIssue | null {
+  if (
+    !Number.isInteger(qualifiersPerGroup) || qualifiersPerGroup < 2 ||
+    !Number.isInteger(extraQualifiers) || extraQualifiers < 1 ||
+    extraQualifiers >= groups.length
+  ) {
+    return "invalid_extra_qualifiers";
+  }
+  const direct = qualifiersPerGroup - 1;
+  if (!isBalancedQualifierTotal(groups.length * direct + extraQualifiers)) {
+    return "extra_qualifiers_unbalanced";
+  }
+  const sizes = groups.map((group) => group.teamIds.filter((id) => id.trim()).length);
+  if (sizes.some((size) => size < direct)) return "extra_qualifiers_group_too_small";
+  if (sizes.filter((size) => size >= qualifiersPerGroup).length < extraQualifiers) {
+    return "extra_qualifiers_group_too_small";
+  }
+  return null;
+}
+
+/** Entrantes do modo "N por grupo + os melhores X-ésimos", em ordem de seed:
+ *  todos os 1ºs, os 2ºs… até Q−1 (do melhor ao pior), depois as X melhores
+ *  Q-ésimas. Mesma convenção de `rankedQualifierEntrants`. */
+function extraQualifierEntrants(
+  groupIds: string[],
+  qualifiersPerGroup: number,
+  extraQualifiers: number,
+): KnockoutEntrant[] {
+  const extras = Array.from({length: extraQualifiers}, (_, index) => {
+    const qualifier: RankedQualifierSlot = {place: qualifiersPerGroup, rank: index + 1};
+    return {teamId: "", qualifier, description: rankedQualifierDescription(qualifier)};
+  });
+  return [...rankedQualifierEntrants(groupIds, qualifiersPerGroup - 1), ...extras];
+}
+
 /** Entrantes do modo "melhores campanhas", em ordem de seed: a 1ª, a 2ª… a
  *  K-ésima da classificação geral. `standardSeedSlots` cruza 1×K, 2×(K−1)… */
 function overallQualifierEntrants(overallQualifiers: number): KnockoutEntrant[] {
@@ -290,6 +347,9 @@ export function buildGroupsKnockoutMatches(
   /** Modo "melhores campanhas": as K melhores da classificação geral passam,
    *  e `qualifiersPerGroup` deixa de valer. 0 = classificação por grupo. */
   overallQualifiers = 0,
+  /** Modo "N por grupo + os melhores X-ésimos" (`extraQualifiersIssue`): com X
+   *  > 0, `qualifiersPerGroup` é a colocação das X vagas extras. 0 = desligado. */
+  extraQualifiers = 0,
 ): MatchDraft[] {
   const safeGroups =
     groups.length > 0
@@ -349,6 +409,22 @@ export function buildGroupsKnockoutMatches(
   }
 
   const groupIds = safeGroups.map((g) => g.id);
+  // N por grupo + os melhores X-ésimos: eliminatória semeada (1ºs, 2ºs…, depois
+  // as X melhores Q-ésimas). O total é potência de 2 (`extraQualifiersIssue`),
+  // então não há folga; o preenchimento usa as vagas `{place, rank}` de sempre.
+  if (extraQualifiers > 0) {
+    return [
+      ...groupMatches,
+      ...buildSingleEliminationKnockoutMatches(
+        [],
+        1,
+        undefined,
+        groupMatches.length + 1,
+        extraQualifierEntrants(groupIds, qualifiersPerGroup, extraQualifiers),
+      ),
+    ];
+  }
+
   const safeQualifiers = Math.max(1, qualifiersPerGroup);
   // Total fora de potência de 2 (3 grupos × 2 = 6…): não existe cruzamento
   // fixo que feche a chave. O mata-mata vira uma eliminatória semeada pela

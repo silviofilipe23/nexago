@@ -37,8 +37,10 @@ import {
   type DrawSessionDoc,
 } from "./draw-session-model";
 import {
+  assertExtraQualifiers,
   assertOverallQualifiers,
   parseKocPhases,
+  resolveExtraQualifiers,
   resolveOverallQualifiers,
   runGenerateCategoryBracket,
 } from "./organizer-category-ops";
@@ -185,6 +187,9 @@ export interface CategoryMeta {
   /** Grupos + mata-mata no modo "melhores campanhas": total de classificadas
    *  pela classificação geral. 0 = classificação por grupo. */
   overallQualifiers: number;
+  /** Grupos + mata-mata no modo "N por grupo + os melhores X-ésimos": quantas
+   *  `qualifiersPerGroup`-ésimas passam. 0 = desligado. */
+  extraQualifiers: number;
   /** Classificadas por RODADA na KOTC. Campo separado de propósito: uma
    *  categoria KOTC herda o `qualifiersPerGroup` padrão (2) sem nunca tê-lo
    *  escolhido, e validar o plano por ele aceitava aqui uma configuração que
@@ -214,6 +219,7 @@ export function categoryMetaOf(
     qualifiersPerGroup: num(found?.qualifiersPerGroup, 2),
     // Mesma leitura da geração sem `bracketConfig` (`resolveOverallQualifiers`).
     overallQualifiers: resolveOverallQualifiers("groups_knockout", undefined, found),
+    extraQualifiers: resolveExtraQualifiers("groups_knockout", undefined, found),
     // Mesmo default e mesmo campo que `resolveKocConfig` (a leitura da geração)
     // usa: é o que faz o sorteio validar o plano que a geração vai montar.
     qualifiersPerRound: num(found?.qualifiersPerRound, 2),
@@ -400,6 +406,15 @@ export const createDrawSession = onCall({
   // cabe nas duplas) seria recusado só no publish, com o sorteio já revelado.
   const overallQualifiers = format === "groups_knockout" ? category.overallQualifiers : 0;
   if (overallQualifiers > 0) assertOverallQualifiers(overallQualifiers, teamIds.length);
+  // Idem para "N por grupo + os melhores X-ésimos": os grupos que o sorteio vai
+  // montar têm a forma de `groupCapacities`, a mesma da sessão.
+  const extraQualifiers = format === "groups_knockout" ? category.extraQualifiers : 0;
+  if (extraQualifiers > 0) {
+    const shapes = groupCapacities(teamIds.length, category.teamsPerGroup).map((group) => ({
+      teamIds: Array.from({length: group.capacity}, (_, i) => `${group.groupId}${i}`),
+    }));
+    assertExtraQualifiers(category.qualifiersPerGroup, extraQualifiers, shapes);
+  }
   if (format === "double_elimination" && !BRACKET_DEFINITIONS[teamIds.length]) {
     throw new HttpsError(
       "failed-precondition",
@@ -527,6 +542,7 @@ export const createDrawSession = onCall({
       teamsPerGroup: teamsPerBox,
       qualifiersPerGroup: category.qualifiersPerGroup,
       ...(overallQualifiers > 0 ? {overallQualifiers} : {}),
+      ...(extraQualifiers > 0 ? {extraQualifiers} : {}),
       constraints: {
         seedsApart: isBoxedDraw(format),
         potsPerGroup: isBoxedDraw(format),
@@ -895,6 +911,7 @@ export const publishDrawSession = onCall({
             bracketConfig: {
               qualifiersPerGroup: doc.config.qualifiersPerGroup,
               overallQualifiers: doc.config.overallQualifiers ?? 0,
+              extraQualifiers: doc.config.extraQualifiers ?? 0,
             },
           } :
           {}),

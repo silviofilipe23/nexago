@@ -66,7 +66,7 @@ describe('CriarTorneioComponent · classificação para o mata-mata', () => {
 
   it('categoria nova nasce "Por grupo", com o stepper de sempre', async () => {
     await openBuilder([], null);
-    expect(chips(MODE).map((c) => c.textContent?.trim())).toEqual(['Por grupo', 'Melhores campanhas']);
+    expect(chips(MODE).map((c) => c.textContent?.trim())).toEqual(['Por grupo', 'Melhores campanhas', 'Por grupo + melhores colocados']);
     expect(activeChip(MODE)).toBe('Por grupo');
     expect(fieldLabels()).toContain('Classificam');
     expect(chips(TOTAL).length).toBe(0);
@@ -122,5 +122,65 @@ describe('CriarTorneioComponent · classificação para o mata-mata', () => {
     await openBuilder([{ ...emptyCategoryDraft('c1'), name: 'Open', bracketSystem: 'singleElimination' }], 'c1');
     expect(chips(MODE).length).toBe(0);
     expect(chips(TOTAL).length).toBe(0);
+  });
+  describe('por grupo + melhores colocados', () => {
+    const EXTRA = 'Vagas no mata-mata';
+    const MODE_EXTRA = 'Por grupo + melhores colocados';
+    const open36 = () => openBuilder([{ ...emptyCategoryDraft('c1'), name: 'Open', spots: 36, teamsPerGroup: 6, qualifiersPerGroup: 2 }], 'c1');
+
+    it('só oferece o que fecha a chave nas vagas da categoria e parte do mesmo N', async () => {
+      await open36();
+      await tap(MODE, MODE_EXTRA);
+      expect(activeChip(MODE)).toBe(MODE_EXTRA);
+      expect(chips(EXTRA).map((c) => c.textContent?.trim())).toEqual(['1 por grupo + 2 melhores 2ºs', '2 por grupo + 4 melhores 3ºs']);
+      expect(activeChip(EXTRA)).toBe('2 por grupo + 4 melhores 3ºs');
+      // Gravado como o servidor lê: Q = N + 1.
+      expect(cat().qualifiersPerGroup).toBe(3);
+      expect(cat().extraQualifiers).toBe(4);
+      expect(cat().overallQualifiers).toBe(0);
+      expect(fieldLabels()).not.toContain('Classificam');
+      expect(text()).toContain('Os 2 primeiros de cada grupo passam direto; os 4 melhores 3ºs colocados entre os grupos também avançam');
+    });
+
+    it('escolher outra combinação grava Q e X', async () => {
+      await open36();
+      await tap(MODE, MODE_EXTRA);
+      await tap(EXTRA, '1 por grupo + 2 melhores 2ºs');
+      expect(cat().qualifiersPerGroup).toBe(2);
+      expect(cat().extraQualifiers).toBe(2);
+    });
+
+    it('voltar para "Por grupo" zera X e devolve o N ao stepper', async () => {
+      await open36();
+      await tap(MODE, MODE_EXTRA);
+      await tap(MODE, 'Por grupo');
+      expect(cat().extraQualifiers).toBe(0);
+      expect(cat().qualifiersPerGroup).toBe(2);
+      expect(fieldLabels()).toContain('Classificam');
+    });
+
+    it('"Melhores campanhas" desliga as vagas extras', async () => {
+      await open36();
+      await tap(MODE, MODE_EXTRA);
+      await tap(MODE, 'Melhores campanhas');
+      expect(cat().extraQualifiers).toBe(0);
+      expect(cat().overallQualifiers).toBeGreaterThan(0);
+      expect(cat().qualifiersPerGroup).toBe(2);
+    });
+
+    it('sem combinação que feche: avisa e não grava nada', async () => {
+      await openBuilder([{ ...emptyCategoryDraft('c1'), name: 'Open', spots: 8, teamsPerGroup: 4, qualifiersPerGroup: 2 }], 'c1');
+      await tap(MODE, MODE_EXTRA);
+      expect(activeChip(MODE)).toBe(MODE_EXTRA);
+      expect(chips(EXTRA).length).toBe(0);
+      expect(cat().extraQualifiers).toBe(0);
+      expect(text()).toContain('Com 8 vagas em grupos de 4, nenhuma combinação fecha o mata-mata sem folgas');
+    });
+
+    it('categoria salva com vagas extras reabre assim', async () => {
+      await openBuilder([{ ...emptyCategoryDraft('c1'), name: 'Open', spots: 36, teamsPerGroup: 6, qualifiersPerGroup: 3, extraQualifiers: 4 }], 'c1');
+      expect(activeChip(MODE)).toBe(MODE_EXTRA);
+      expect(activeChip(EXTRA)).toBe('2 por grupo + 4 melhores 3ºs');
+    });
   });
 });

@@ -103,6 +103,7 @@ export class FocusGroupComponent {
       this.store.focusCategory()?.qualifiersPerGroup ?? 2,
       this.store.myTeamIdInFocus(),
       this.store.focusCategory()?.overallQualifiers ?? 0,
+      this.store.focusCategory()?.extraQualifiers ?? 0,
     ),
   );
 
@@ -130,6 +131,7 @@ export class FocusGroupComponent {
       myMatch.id,
       category?.qualifiersPerGroup ?? 2,
       category?.overallQualifiers ?? 0,
+      category?.extraQualifiers ?? 0,
     );
   });
 

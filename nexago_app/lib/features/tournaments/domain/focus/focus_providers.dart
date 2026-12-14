@@ -162,12 +162,14 @@ final focusAgoraEliminatedProvider =
   var isDouble = false;
   var qualifiers = 2;
   var overallQualifiers = 0;
+  var extraQualifiers = 0;
   if (detail != null) {
     for (final o in detail.categoryOffers) {
       if (o.id == categoryId) {
         isDouble = isDoubleEliminationBracketFormat(o.bracketFormat);
         qualifiers = o.qualifiersPerGroup;
         overallQualifiers = o.overallQualifiers;
+        extraQualifiers = o.extraQualifiers;
         break;
       }
     }
@@ -182,6 +184,7 @@ final focusAgoraEliminatedProvider =
     isDoubleElimination: isDouble,
     qualifiersPerGroup: qualifiers,
     overallQualifiers: overallQualifiers,
+    extraQualifiers: extraQualifiers,
   );
 });
 

@@ -1,3 +1,4 @@
+import '../extra_qualifiers_logic.dart';
 import '../overall_qualifiers_logic.dart';
 import '../tournament_group_standings_logic.dart';
 import '../tournament_match.dart';
@@ -108,12 +109,19 @@ int _maxReachableWins(
 /// grupos. Só está fora quem terminou o grupo e viu a 1ª rodada do mata-mata
 /// fechar sem a dupla; [qualifiersPerGroup] é ignorado (ali ele é só o valor
 /// de compatibilidade que o servidor grava para o app antigo).
+///
+/// Vagas extras ([extraQualifiers] X > 0): [qualifiersPerGroup] (Q) é a
+/// colocação das vagas extras. Fora já quem não alcança nem a Q-ésima (mesma
+/// conta do modo por grupo); colocação < Q nunca sai pela fase de grupos; a
+/// Q-ésima só sai quando todos os grupos terminaram e ela não está entre as X
+/// melhores, ou quando a 1ª rodada do mata-mata fechou sem ela.
 bool eliminatedFromGroupPhase({
   required List<TournamentMatch> matches,
   required String categoryId,
   required Set<String> myTeamIds,
   required int qualifiersPerGroup,
   int overallQualifiers = 0,
+  int extraQualifiers = 0,
 }) {
   if (categoryId.isEmpty || myTeamIds.isEmpty) return false;
   final category = matches.where((m) => m.categoryId == categoryId).toList();
@@ -138,6 +146,19 @@ bool eliminatedFromGroupPhase({
     final order = computePoolStandings(poolId, teamIds, pool);
     final index = order.indexWhere(myTeamIds.contains);
     if (index < 0) return false;
+    if (index == qualifiersPerGroup - 1 &&
+        isExtraQualifiersMode(
+          qualifiersPerGroup: qualifiersPerGroup,
+          extraQualifiers: extraQualifiers,
+        )) {
+      return extraQualificationOf(
+            categoryMatches: category,
+            myTeamIds: myTeamIds,
+            qualifiersPerGroup: qualifiersPerGroup,
+            extraQualifiers: extraQualifiers,
+          ) ==
+          OverallQualification.eliminated;
+    }
     return index >= qualifiersPerGroup;
   }
 
@@ -163,6 +184,7 @@ bool athleteFocusCampaignEnded({
   required bool isDoubleElimination,
   int qualifiersPerGroup = 2,
   int overallQualifiers = 0,
+  int extraQualifiers = 0,
 }) {
   if (categoryId.isEmpty || myTeamIds.isEmpty) return false;
 
@@ -185,6 +207,7 @@ bool athleteFocusCampaignEnded({
     myTeamIds: myTeamIds,
     qualifiersPerGroup: qualifiersPerGroup,
     overallQualifiers: overallQualifiers,
+    extraQualifiers: extraQualifiers,
   );
 }
 

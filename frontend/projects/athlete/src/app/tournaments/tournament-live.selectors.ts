@@ -1,12 +1,16 @@
 import {
+  buildGroupStandings,
   displaySetScoreOf,
+  distinctPoolIds,
   isBracketMatch,
+  isGamesGroup,
   matchClosedSets,
   matchIsCanceled,
   matchIsCompleted,
   matchIsLive,
   matchLiveCurrentSet,
   matchSetWins,
+  type GroupStanding,
   type MatchSet,
   type TournamentMatch,
 } from '../data/matches-repository';
@@ -411,6 +415,9 @@ export function qualificationOf(
   qualifiersPerGroup: number,
   /** K do modo "melhores campanhas"; 0 = por grupo. */
   overallQualifiers = 0,
+  /** X das vagas extras ("2 por grupo + os X melhores 3ºs"); 0 = por grupo puro. Ignorado com
+   *  `overallQualifiers` > 0. */
+  extraQualifiers = 0,
 ): QualificationInfo | null {
   if (!myTeamId || !poolId) return null;
   const index = standings.findIndex((s) => s.teamId === myTeamId);
@@ -418,6 +425,14 @@ export function qualificationOf(
   const poolMatches = matches.filter((m) => m.poolId === poolId);
   const remaining = poolMatches.filter((m) => isPending(m)).length;
   const info = { rank: index + 1, remainingMatches: remaining, qualifiersPerGroup };
+  // Vagas extras ("2 por grupo + os 4 melhores 3ºs"): só a Q-ésima colocada foge da regra por
+  // grupo — 1…Q−1 passam e abaixo de Q fica fora, como sempre. A Q-ésima depende dos outros grupos.
+  if (overallQualifiers <= 0 && extraQualifiers > 0 && index === qualifiersPerGroup - 1) {
+    const categoryId = poolMatches.find((m) => m.teamAId === myTeamId || m.teamBId === myTeamId)?.categoryId ?? '';
+    const extra = extraQualifiersOf(matches, categoryId, qualifiersPerGroup, extraQualifiers);
+    const qualifies = extra.teamIds.has(myTeamId);
+    return { ...info, qualifies, decided: qualifies || (remaining === 0 && extra.decided) };
+  }
   if (overallQualifiers <= 0) return { ...info, qualifies: index < qualifiersPerGroup, decided: remaining === 0 };
 
   // Melhores campanhas: a colocação no grupo não decide nada. Classificou quem o servidor já pôs
@@ -435,6 +450,148 @@ export function overallOutcomeTextOf(info: Pick<QualificationInfo, 'decided'>, o
   return info.decided
     ? `Passavam as ${overallQualifiers} melhores campanhas entre todos os grupos.`
     : 'A vaga sai da classificação geral entre os grupos.';
+}
+
+/** Resultado das vagas extras de uma categoria ("N por grupo + os X melhores Q-ésimos"). */
+export interface ExtraQualifiersOutcome {
+  /** Todos os grupos da categoria terminaram: as vagas extras estão definidas. Antes disso toda
+   *  Q-ésima colocada está "em disputa" — nunca eliminada. */
+  decided: boolean;
+  /** As Q-ésimas colocadas que levaram uma vaga extra (vazio enquanto não decidido, salvo quem o
+   *  servidor já escalou no mata-mata). */
+  teamIds: ReadonlySet<string>;
+}
+
+/** Linha de campanha usada na comparação entre grupos — mesma base de `PoolTableRow` do servidor. */
+type CampaignRow = Pick<GroupStanding, 'teamId' | 'wins' | 'losses' | 'setsWon' | 'setsLost' | 'gamesWon' | 'gamesLost'>;
+
+/** `x/px` maior primeiro, sem divisão (jogo zerado conta como 1) — `compareAverageDesc` do servidor. */
+function compareAverageDesc(x: number, px: number, y: number, py: number): number {
+  return y * Math.max(px, 1) - x * Math.max(py, 1);
+}
+
+/** Campanha de `a` contra a de `b`, melhor primeiro — espelha `compareCampaignDesc` de
+ *  `functions/src/group-standings.ts`: tudo por MÉDIA por jogo (aproveitamento; só em esporte de
+ *  sets o saldo de sets; saldo de pontos; pontos feitos). 0 = empate total. */
+function compareCampaignDesc(a: CampaignRow, b: CampaignRow, usesSets: boolean): number {
+  const playedA = a.wins + a.losses;
+  const playedB = b.wins + b.losses;
+  const byWins = compareAverageDesc(a.wins, playedA, b.wins, playedB);
+  if (byWins !== 0) return byWins;
+  if (usesSets) {
+    const bySets = compareAverageDesc(a.setsWon - a.setsLost, playedA, b.setsWon - b.setsLost, playedB);
+    if (bySets !== 0) return bySets;
+  }
+  const byDiff = compareAverageDesc(a.gamesWon - a.gamesLost, playedA, b.gamesWon - b.gamesLost, playedB);
+  if (byDiff !== 0) return byDiff;
+  return compareAverageDesc(a.gamesWon, playedA, b.gamesWon, playedB);
+}
+
+/**
+ * Quem levou as vagas extras do grupos + mata-mata (`extraQualifiers` = X > 0, Q =
+ * `qualifiersPerGroup`): as X melhores Q-ésimas colocadas entre todos os grupos da categoria.
+ *
+ * O mata-mata é a fonte de verdade: se o servidor já escalou alguma Q-ésima nele, valem as que
+ * estão lá. Sem isso, e só com TODOS os grupos encerrados, a ordem sai da mesma comparação do
+ * servidor (`rankQualifiersAcrossGroups`), com a ordem dos grupos (A antes de B) no empate total.
+ * Com grupo em andamento, nada está decidido.
+ */
+export function extraQualifiersOf(
+  matches: readonly TournamentMatch[],
+  categoryId: string,
+  qualifiersPerGroup: number,
+  extraQualifiers: number,
+): ExtraQualifiersOutcome {
+  const categoryMatches = matches.filter((m) => m.categoryId === categoryId);
+  const poolMatches = categoryMatches.filter((m) => m.poolId);
+  if (extraQualifiers <= 0 || qualifiersPerGroup < 1 || poolMatches.length === 0) return { decided: false, teamIds: new Set() };
+
+  // Grupos em ordem (A, B, C…): a ordem é o último desempate.
+  const placed = distinctPoolIds(poolMatches)
+    .map((poolId) => buildGroupStandings(categoryMatches, categoryId, poolId)[qualifiersPerGroup - 1])
+    .filter((row): row is GroupStanding => row !== undefined);
+  const knockout = knockoutTeamIdsOf(categoryMatches);
+  const inKnockout = new Set(placed.map((row) => row.teamId).filter((id) => knockout.has(id)));
+  const decided = !poolMatches.some(isPending);
+  if (!decided || inKnockout.size > 0) return { decided, teamIds: inKnockout };
+
+  const usesSets = isGamesGroup(poolMatches);
+  const ranked = placed
+    .map((row, groupIndex) => ({ row, groupIndex }))
+    .sort((a, b) => compareCampaignDesc(a.row, b.row, usesSets) || a.groupIndex - b.groupIndex);
+  return { decided, teamIds: new Set(ranked.slice(0, extraQualifiers).map(({ row }) => row.teamId)) };
+}
+
+/**
+ * Destaque de "classifica" de cada linha da tabela de um grupo, nos três modos:
+ *  - melhores campanhas: só quem já está no mata-mata (a posição no grupo não garante nada);
+ *  - vagas extras: 1…Q−1 sempre; a Q-ésima só se levou uma das X vagas (`extraQualifiersOf`);
+ *  - por grupo: os Q primeiros.
+ * `matches` são as partidas da categoria (ou do torneio — recorta por `categoryId`).
+ */
+export function tableQualifierOf(
+  matches: readonly TournamentMatch[],
+  categoryId: string,
+  qualifiersPerGroup: number,
+  overallQualifiers = 0,
+  extraQualifiers = 0,
+): (teamId: string, index: number) => boolean {
+  if (overallQualifiers > 0) {
+    const knockout = knockoutTeamIdsOf(matches.filter((m) => m.categoryId === categoryId));
+    return (teamId) => knockout.has(teamId);
+  }
+  if (extraQualifiers > 0) {
+    const extra = extraQualifiersOf(matches, categoryId, qualifiersPerGroup, extraQualifiers).teamIds;
+    return (teamId, index) => index < qualifiersPerGroup - 1 || (index === qualifiersPerGroup - 1 && extra.has(teamId));
+  }
+  return (_teamId, index) => index < qualifiersPerGroup;
+}
+
+/** "os 4 melhores 3ºs" / "o melhor 3º". */
+function bestPlacedOf(qualifiersPerGroup: number, extraQualifiers: number): string {
+  const place = `${qualifiersPerGroup}º`;
+  return extraQualifiers === 1 ? `o melhor ${place}` : `os ${extraQualifiers} melhores ${place}s`;
+}
+
+/** "2 por grupo + os 4 melhores 3ºs" — a regra das vagas extras, sem verbo. */
+export function extraQualifiersRuleOf(qualifiersPerGroup: number, extraQualifiers: number): string {
+  const direct = qualifiersPerGroup - 1;
+  const extra = bestPlacedOf(qualifiersPerGroup, extraQualifiers);
+  return direct > 0 ? `${direct} por grupo + ${extra}` : extra;
+}
+
+/** "2 por grupo + os 4 melhores 3ºs avançam." */
+export function extraQualifiersAdvanceTextOf(qualifiersPerGroup: number, extraQualifiers: number): string {
+  const rule = extraQualifiersRuleOf(qualifiersPerGroup, extraQualifiers);
+  const singular = qualifiersPerGroup <= 1 && extraQualifiers === 1;
+  return `${rule.charAt(0).toUpperCase()}${rule.slice(1)} ${singular ? 'avança' : 'avançam'}.`;
+}
+
+/** Fecho da nota de grupo ENCERRADO com vagas extras, pra quem não avançou. A Q-ésima colocada
+ *  com outro grupo em andamento ainda está em disputa — nunca "ficou fora"; decidido, diz a regra
+ *  no passado. */
+export function extraOutcomeTextOf(
+  info: Pick<QualificationInfo, 'decided' | 'rank' | 'qualifiersPerGroup'>,
+  extraQualifiers: number,
+): string {
+  const extra = bestPlacedOf(info.qualifiersPerGroup, extraQualifiers);
+  if (info.rank === info.qualifiersPerGroup && !info.decided) {
+    const slot = extraQualifiers === 1 ? `A vaga de melhor ${info.qualifiersPerGroup}º` : `A vaga entre ${extra}`;
+    return `${slot} sai quando todos os grupos terminarem.`;
+  }
+  const direct = info.qualifiersPerGroup - 1;
+  return direct > 0 ? `Passavam ${direct} por grupo e ${extra}.` : `Passavam ${extra}.`;
+}
+
+/** Fecho da nota de grupo ENCERRADO pra quem não avançou (ou ainda não sabe), conforme o modo. */
+export function groupClosedOutcomeTextOf(
+  info: Pick<QualificationInfo, 'decided' | 'rank' | 'qualifiersPerGroup'>,
+  overallQualifiers: number,
+  extraQualifiers: number,
+): string {
+  if (overallQualifiers > 0) return overallOutcomeTextOf(info, overallQualifiers);
+  if (extraQualifiers > 0) return extraOutcomeTextOf(info, extraQualifiers);
+  return `Passavam os ${info.qualifiersPerGroup} primeiros.`;
 }
 
 export type TournamentTabId = 'visao-geral' | 'categorias' | 'equipes' | 'minha-inscricao' | 'palpites';

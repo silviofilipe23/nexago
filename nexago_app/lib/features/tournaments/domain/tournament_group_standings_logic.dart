@@ -488,6 +488,12 @@ String teamDisplayNameFromCards({
 /// [overallQualifiers] > 0 liga o modo "melhores campanhas": a zona de
 /// classificação deixa de ser os N primeiros do grupo e passa a ser quem já
 /// está no mata-mata ([knockoutTeamIds], de `knockoutTeamIdsOf`).
+///
+/// [extraQualifiers] (X) > 0, sem [overallQualifiers], liga "N por grupo + os
+/// X melhores Q-ésimos" (Q = [qualifiersPerGroup]): 1…Q−1 de todo grupo ficam
+/// na zona; a Q-ésima só entra quando está no mata-mata ou, com TODOS os
+/// grupos encerrados, entre as X melhores de `rankPlaceAcrossGroups`. Por isso
+/// [poolMatches] precisa trazer TODOS os grupos da categoria nesse modo.
 List<TournamentPoolStandingsGroup> buildPoolStandingsGroups({
   required List<TournamentMatch> poolMatches,
   required Map<String, TournamentMatchCardViewModel> cardsById,
@@ -495,7 +501,143 @@ List<TournamentPoolStandingsGroup> buildPoolStandingsGroups({
   required Set<String> athleteTeamIds,
   Map<String, String> resolvedTeamNamesById = const {},
   int overallQualifiers = 0,
+  int extraQualifiers = 0,
   Set<String> knockoutTeamIds = const {},
+}) {
+  final groups = _buildPoolStandingsGroups(
+    poolMatches: poolMatches,
+    cardsById: cardsById,
+    qualifiersPerGroup: qualifiersPerGroup,
+    athleteTeamIds: athleteTeamIds,
+    resolvedTeamNamesById: resolvedTeamNamesById,
+    overallQualifiers: overallQualifiers,
+    extraQualifiers: extraQualifiers,
+    knockoutTeamIds: knockoutTeamIds,
+  );
+  if (overallQualifiers > 0 || extraQualifiers <= 0) return groups;
+
+  final best = bestExtraQualifierIdsOf(
+    groups,
+    qualifiersPerGroup: qualifiersPerGroup,
+    extraQualifiers: extraQualifiers,
+  );
+  if (best == null || best.isEmpty) return groups;
+  return [
+    for (final group in groups)
+      TournamentPoolStandingsGroup(
+        poolId: group.poolId,
+        poolLabel: group.poolLabel,
+        rows: [
+          for (final row in group.rows)
+            best.contains(row.teamId) && !row.qualifies
+                ? _rowQualifying(row)
+                : row,
+        ],
+        teamCount: group.teamCount,
+        matchCount: group.matchCount,
+        isComplete: group.isComplete,
+        isGames: group.isGames,
+      ),
+  ];
+}
+
+TournamentPoolStandingsRow _rowQualifying(TournamentPoolStandingsRow row) =>
+    TournamentPoolStandingsRow(
+      rank: row.rank,
+      teamId: row.teamId,
+      displayName: row.displayName,
+      wins: row.wins,
+      losses: row.losses,
+      setsWon: row.setsWon,
+      setsLost: row.setsLost,
+      gamesWon: row.gamesWon,
+      gamesLost: row.gamesLost,
+      points: row.points,
+      qualifies: true,
+      isAthleteTeam: row.isAthleteTeam,
+    );
+
+/// `x/px` contra `y/py` sem ponto flutuante, melhor primeiro. Quem não jogou
+/// entra com média zero — porte de `compareAverageDesc`
+/// (`functions/src/group-standings.ts`).
+int _compareAverageDesc(int x, int px, int y, int py) =>
+    y * (px < 1 ? 1 : px) - x * (py < 1 ? 1 : py);
+
+/// Campanha de [a] contra a de [b], melhor primeiro, tudo por MÉDIA por jogo:
+/// aproveitamento; só em esporte de sets/games o saldo de sets; saldo de
+/// pontos; pontos feitos. Porte de `compareCampaignDesc` do servidor.
+int _compareCampaignDesc(
+  TournamentPoolStandingsRow a,
+  TournamentPoolStandingsRow b, {
+  required bool usesSets,
+}) {
+  final playedA = a.wins + a.losses;
+  final playedB = b.wins + b.losses;
+  final byWins = _compareAverageDesc(a.wins, playedA, b.wins, playedB);
+  if (byWins != 0) return byWins;
+  if (usesSets) {
+    final bySets = _compareAverageDesc(
+      a.setsWon - a.setsLost,
+      playedA,
+      b.setsWon - b.setsLost,
+      playedB,
+    );
+    if (bySets != 0) return bySets;
+  }
+  final byDiff = _compareAverageDesc(a.pointsDiff, playedA, b.pointsDiff, playedB);
+  if (byDiff != 0) return byDiff;
+  return _compareAverageDesc(a.gamesWon, playedA, b.gamesWon, playedB);
+}
+
+/// As duplas que terminaram na colocação [place] (1-based) de cada grupo, da
+/// melhor campanha à pior — porte de `rankQualifiersAcrossGroups`
+/// (`functions/src/group-standings.ts`). Empate total: a ordem dos grupos
+/// ([groups] na ordem A, B, C…). Grupo sem essa colocação fica de fora.
+///
+/// Não olha se os grupos terminaram: com grupo em andamento a lista é só
+/// parcial — ver [bestExtraQualifierIdsOf].
+List<String> rankPlaceAcrossGroups(
+  List<TournamentPoolStandingsGroup> groups,
+  int place,
+) {
+  if (place < 1) return const [];
+  final usesSets = groups.any((g) => g.isGames);
+  final entries = <({TournamentPoolStandingsRow row, int groupIndex})>[
+    for (var i = 0; i < groups.length; i++)
+      if (groups[i].rows.length >= place)
+        (row: groups[i].rows[place - 1], groupIndex: i),
+  ];
+  entries.sort((a, b) {
+    final byCampaign = _compareCampaignDesc(a.row, b.row, usesSets: usesSets);
+    return byCampaign != 0 ? byCampaign : a.groupIndex - b.groupIndex;
+  });
+  return [for (final e in entries) e.row.teamId];
+}
+
+/// As X melhores Q-ésimas (Q = [qualifiersPerGroup], X = [extraQualifiers]).
+/// `null` enquanto algum grupo não terminou: antes disso a Q-ésima está "em
+/// disputa" e nada pode ser afirmado.
+Set<String>? bestExtraQualifierIdsOf(
+  List<TournamentPoolStandingsGroup> groups, {
+  required int qualifiersPerGroup,
+  required int extraQualifiers,
+}) {
+  if (extraQualifiers <= 0 || qualifiersPerGroup < 2) return null;
+  if (!isGroupStageCompleteForCategory(groups)) return null;
+  return rankPlaceAcrossGroups(groups, qualifiersPerGroup)
+      .take(extraQualifiers)
+      .toSet();
+}
+
+List<TournamentPoolStandingsGroup> _buildPoolStandingsGroups({
+  required List<TournamentMatch> poolMatches,
+  required Map<String, TournamentMatchCardViewModel> cardsById,
+  required int qualifiersPerGroup,
+  required Set<String> athleteTeamIds,
+  required Map<String, String> resolvedTeamNamesById,
+  required int overallQualifiers,
+  required int extraQualifiers,
+  required Set<String> knockoutTeamIds,
 }) {
   if (poolMatches.isEmpty) return const [];
 
@@ -543,11 +685,14 @@ List<TournamentPoolStandingsGroup> buildPoolStandingsGroups({
           gamesWon: stats.gamesWon,
           gamesLost: stats.gamesLost,
           points: stats.wins * 2,
-          // Melhores campanhas: a posição no grupo não garante vaga — só
-          // destaca quem o servidor já escalou no mata-mata.
-          qualifies: overallQualifiers > 0
-              ? knockoutTeamIds.contains(teamId)
-              : rank <= safeQualifiers,
+          qualifies: _qualifiesByRank(
+            rank: rank,
+            teamId: teamId,
+            qualifiersPerGroup: safeQualifiers,
+            overallQualifiers: overallQualifiers,
+            extraQualifiers: extraQualifiers,
+            knockoutTeamIds: knockoutTeamIds,
+          ),
           isAthleteTeam: athleteTeamIds.contains(teamId),
         ),
       );
@@ -563,6 +708,26 @@ List<TournamentPoolStandingsGroup> buildPoolStandingsGroups({
       isGames: isGamesPool(effectivePoolId, group.matches),
     );
   }).toList();
+}
+
+/// Zona verde antes de comparar os grupos. Melhores campanhas: a posição no
+/// grupo não garante vaga — só destaca quem o servidor já escalou no
+/// mata-mata. Vagas extras: 1…Q−1 direto; a Q-ésima só se já está no
+/// mata-mata (as X melhores entram depois, em `buildPoolStandingsGroups`).
+bool _qualifiesByRank({
+  required int rank,
+  required String teamId,
+  required int qualifiersPerGroup,
+  required int overallQualifiers,
+  required int extraQualifiers,
+  required Set<String> knockoutTeamIds,
+}) {
+  if (overallQualifiers > 0) return knockoutTeamIds.contains(teamId);
+  if (extraQualifiers > 0 && qualifiersPerGroup >= 2) {
+    if (rank < qualifiersPerGroup) return true;
+    return rank == qualifiersPerGroup && knockoutTeamIds.contains(teamId);
+  }
+  return rank <= qualifiersPerGroup;
 }
 
 bool isGroupStageCompleteForCategory(List<TournamentPoolStandingsGroup> groups) {

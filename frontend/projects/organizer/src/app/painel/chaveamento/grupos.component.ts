@@ -3,7 +3,8 @@ import { RouterLink } from '@angular/router';
 import { truncateName } from '../data/mock-data';
 import { buildGroupStandings, groupStandingColumns, type GroupStanding, type GroupStandingColumns, type TournamentMatch } from '../data/matches-repository';
 import { spDayLabel, spTimeLabel } from '../data/schedule-format';
-import { effectiveOverallQualifiers, effectiveQualifiersPerGroup } from '../data/tournaments-repository';
+import { effectiveExtraQualifiers, effectiveOverallQualifiers, effectiveQualifiersPerGroup } from '../data/tournaments-repository';
+import { extraQualifiersLabel } from '../data/groups-knockout-plan';
 import { overallVagasLabel } from '../../publico/overlay/overlay-grupo';
 import { OgCardComponent } from '../ui/card.component';
 import { OgIconComponent } from '../ui/icon.component';
@@ -12,9 +13,11 @@ import { ChaveamentoContextService } from './chaveamento-context.service';
 
 interface GrupoReal {
   label: string;
-  /** "Fase de grupos" — ou "16 melhores campanhas · Oitavas" no modo "melhores campanhas". */
+  /** "Fase de grupos" — ou "16 melhores campanhas · Oitavas" no modo "melhores campanhas", ou
+   *  "2 por grupo + 4 melhores 3ºs" no modo de vagas extras. */
   kicker: string;
-  /** Quantas primeiras linhas ganham o destaque de classificada; 0 no modo "melhores campanhas". */
+  /** Quantas primeiras linhas ganham o destaque de classificada; 0 no modo "melhores campanhas";
+   *  no de vagas extras, só os diretos (Q − 1) — a Q-ésima depende dos outros grupos. */
   qualifiers: number;
   standings: GroupStanding[];
   columns: GroupStandingColumns;
@@ -310,22 +313,29 @@ export class GruposComponent {
     // Modo "melhores campanhas" é por categoria: com "todas as categorias" na tela, cada grupo
     // segue o modo da SUA categoria — sem corte por grupo onde a vaga sai da classificação geral.
     const overallOf = new Map(categories.map((c) => [c.id, effectiveOverallQualifiers(c)]));
+    // Vagas extras também são por categoria; a colocação delas (Q) é a da própria categoria.
+    const extraOf = new Map(categories.map((c) => [c.id, { extra: effectiveExtraQualifiers(c), place: effectiveQualifiersPerGroup(c) }]));
     const qualifiersPerGroup = this.qualifiersPerGroup();
     const showCategory = this.ctx.selectedCategoryId() === null;
-    const byKey = new Map<string, { label: string; overall: number; matches: TournamentMatch[] }>();
+    const byKey = new Map<string, { label: string; overall: number; extra: { extra: number; place: number } | null; matches: TournamentMatch[] }>();
     for (const m of groupMatches) {
       const key = `${m.categoryId ?? ''}:${m.round!}`;
       const catPrefix = showCategory ? `${categoryNameOf.get(m.categoryId ?? '') ?? 'Sem categoria'} · ` : '';
-      const entry = byKey.get(key) ?? { label: `${catPrefix}${m.round!}`, overall: overallOf.get(m.categoryId ?? '') ?? 0, matches: [] };
+      const entry = byKey.get(key) ?? {
+        label: `${catPrefix}${m.round!}`,
+        overall: overallOf.get(m.categoryId ?? '') ?? 0,
+        extra: extraOf.get(m.categoryId ?? '') ?? null,
+        matches: [],
+      };
       entry.matches.push(m);
       byKey.set(key, entry);
     }
     return [...byKey.values()]
       .sort((a, b) => a.label.localeCompare(b.label))
-      .map(({ label, overall, matches }) => ({
+      .map(({ label, overall, extra, matches }) => ({
         label,
-        kicker: overall > 0 ? overallVagasLabel(overall) : 'Fase de grupos',
-        qualifiers: overall > 0 ? 0 : qualifiersPerGroup,
+        kicker: overall > 0 ? overallVagasLabel(overall) : extra && extra.extra > 0 ? extraQualifiersLabel(extra.place, extra.extra) : 'Fase de grupos',
+        qualifiers: overall > 0 ? 0 : extra && extra.extra > 0 ? extra.place - 1 : qualifiersPerGroup,
         standings: buildGroupStandings(matches),
         columns: groupStandingColumns(matches),
         matches: [...matches].sort((a, b) => a.matchNumber - b.matchNumber),

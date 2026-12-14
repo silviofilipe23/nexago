@@ -93,6 +93,7 @@ class TournamentDetailGroupsTab extends ConsumerWidget {
         final selectedOffer = _selectedOffer(offers);
         final qualifiersPerGroup = selectedOffer?.qualifiersPerGroup ?? 2;
         final overallQualifiers = selectedOffer?.overallQualifiers ?? 0;
+        final extraQualifiers = selectedOffer?.extraQualifiers ?? 0;
         final teamNamesAsync = ref.watch(
           tournamentCategoryPoolTeamDisplayNamesProvider((
             tournamentId: tournament.id,
@@ -108,7 +109,8 @@ class TournamentDetailGroupsTab extends ConsumerWidget {
           athleteTeamIds: athleteTeamIds,
           resolvedTeamNamesById: resolvedTeamNames,
           overallQualifiers: overallQualifiers,
-          knockoutTeamIds: overallQualifiers > 0
+          extraQualifiers: extraQualifiers,
+          knockoutTeamIds: overallQualifiers > 0 || extraQualifiers > 0
               ? knockoutTeamIdsOf(
                   matches.where((m) => m.categoryId == categoryId).toList(),
                 )
@@ -168,6 +170,7 @@ class TournamentDetailGroupsTab extends ConsumerWidget {
                 isComplete: isPhaseComplete,
                 qualifiersPerGroup: qualifiersPerGroup,
                 overallQualifiers: overallQualifiers,
+                extraQualifiers: extraQualifiers,
               ),
               // Cascata Torneio → Categoria → Grupo: o card abre a visão do
               // grupo (classificação + partidas dele).
@@ -185,6 +188,7 @@ class TournamentDetailGroupsTab extends ConsumerWidget {
                     group: standingsGroups[i],
                     qualifiersPerGroup: qualifiersPerGroup,
                     overallQualifiers: overallQualifiers,
+                    extraQualifiers: extraQualifiers,
                     // Legenda só no último card — evita repetir N vezes.
                     showFooter: i == standingsGroups.length - 1,
                   ),

@@ -52,6 +52,28 @@ describe('roundScenariosOf', () => {
     expect(win?.qualifies).toBe(true);
   });
 
+  it('vagas extras: terminar na colocação das vagas extras não afirma nem nega a vaga', () => {
+    // Q = 1 com 1 vaga extra: o 1º do grupo depende dos 1ºs dos outros grupos.
+    const win = roundScenariosOf(groupWithOnlyMyMatchPending(), 'p1', 'mine', 'mine-vs-rival', 1, 0, 1).find((s) => s.outcome === 'win');
+    expect(win?.rank).toBe(1);
+    expect(win?.qualifies).toBeNull();
+    expect(win?.text).toBe('Vencendo, você termina em 1º do grupo. A vaga depende dos 1ºs dos outros grupos.');
+  });
+
+  it('vagas extras: acima da colocação das vagas extras avança direto', () => {
+    // Q = 2 com 1 vaga extra: o 1º passa sem depender de ninguém.
+    const win = roundScenariosOf(groupWithOnlyMyMatchPending(), 'p1', 'mine', 'mine-vs-rival', 2, 0, 1).find((s) => s.outcome === 'win');
+    expect(win?.rank).toBe(1);
+    expect(win?.qualifies).toBe(true);
+    expect(win?.text).toBe('Vencendo, você termina em 1º do grupo e avança.');
+  });
+
+  it('vagas extras: melhores campanhas (overallQualifiers > 0) continua vencendo', () => {
+    const win = roundScenariosOf(groupWithOnlyMyMatchPending(), 'p1', 'mine', 'mine-vs-rival', 2, 8, 1).find((s) => s.outcome === 'win');
+    expect(win?.qualifies).toBeNull();
+    expect(win?.text).toBe('Vencendo, você termina em 1º do grupo. A vaga depende da classificação geral.');
+  });
+
   it('melhores campanhas: afirma a posição no grupo, nunca que avança', () => {
     const scenarios = roundScenariosOf(groupWithOnlyMyMatchPending(), 'p1', 'mine', 'mine-vs-rival', 2, 8);
     const win = scenarios.find((s) => s.outcome === 'win');

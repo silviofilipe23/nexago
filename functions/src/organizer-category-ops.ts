@@ -15,6 +15,7 @@ import {
   buildGroupsKnockoutMatches,
   buildRoundRobinMatches,
   buildSingleEliminationMatches,
+  extraQualifiersIssue,
   overallCompatQualifiersPerGroup,
   overallQualifiersIssue,
   type MatchDraft,
@@ -523,12 +524,20 @@ export function buildBracketMatchDrafts(input: {
   qualifiersPerGroup: number;
   /** Modo "melhores campanhas" do grupos + mata-mata; 0/ausente = por grupo. */
   overallQualifiers?: number;
+  /** Modo "N por grupo + os melhores X-ésimos"; 0/ausente = desligado. */
+  extraQualifiers?: number;
 }): MatchDraft[] {
   const {format, teamIds, groups, qualifiersPerGroup} = input;
   if (format === "round_robin") return buildRoundRobinMatches(teamIds);
   if (format === "double_elimination") return buildDoubleEliminationMatches(teamIds);
   if (format === "single_elimination") return buildSingleEliminationMatches(teamIds);
-  return buildGroupsKnockoutMatches(teamIds, groups, qualifiersPerGroup, input.overallQualifiers ?? 0);
+  return buildGroupsKnockoutMatches(
+    teamIds,
+    groups,
+    qualifiersPerGroup,
+    input.overallQualifiers ?? 0,
+    input.extraQualifiers ?? 0,
+  );
 }
 
 /**
@@ -562,6 +571,62 @@ export function resolveOverallQualifiers(
     });
   }
   return sent;
+}
+
+/**
+ * Quantas vagas extras ("os melhores X-ésimos") passam ao mata-mata nesta
+ * geração; 0 = desligado. Mesma regra de origem de `resolveOverallQualifiers`:
+ * com `bracketConfig`, só ele decide (o cliente que não conhece o campo segue
+ * no modo por grupo); sem ele, vale o que a categoria guarda. O modo "melhores
+ * campanhas" vence: com `overallQualifiers` > 0 este campo não vale.
+ */
+export function resolveExtraQualifiers(
+  format: string,
+  bracketConfig: Record<string, unknown> | null | undefined,
+  categoryMeta: Record<string, unknown> | null | undefined,
+): number {
+  if (format !== "groups_knockout") return 0;
+  if (resolveOverallQualifiers(format, bracketConfig, categoryMeta) > 0) return 0;
+  if (!bracketConfig) {
+    const stored = categoryMeta?.extraQualifiers;
+    return typeof stored === "number" && Number.isInteger(stored) && stored > 0 ? stored : 0;
+  }
+  const sent = bracketConfig.extraQualifiers;
+  if (sent === undefined || sent === null || sent === 0) return 0;
+  if (typeof sent !== "number" || !Number.isInteger(sent) || sent < 0) {
+    throw new HttpsError("invalid-argument", "O número de vagas extras é inválido.", {
+      reason: "invalid_extra_qualifiers",
+    });
+  }
+  return sent;
+}
+
+/** Recusa "N por grupo + os melhores X-ésimos" que não fecha a chave. Usada na
+ *  geração e na criação do sorteio, para o erro aparecer antes do telão. */
+export function assertExtraQualifiers(
+  qualifiersPerGroup: number,
+  extraQualifiers: number,
+  groups: ReadonlyArray<{teamIds: readonly string[]}>,
+): void {
+  const issue = extraQualifiersIssue(qualifiersPerGroup, extraQualifiers, groups);
+  if (!issue) return;
+  const direct = qualifiersPerGroup - 1;
+  const message =
+    issue === "extra_qualifiers_unbalanced" ?
+      `${groups.length} grupos × ${direct} + ${extraQualifiers} melhores ` +
+        `${qualifiersPerGroup}º colocados = ${groups.length * direct + extraQualifiers} ` +
+        "classificados. O total precisa ser 4, 8, 16 ou 32 para o mata-mata fechar sem folgas." :
+      issue === "extra_qualifiers_group_too_small" ?
+        `Os grupos não têm duplas suficientes para ${direct} por grupo + ` +
+          `${extraQualifiers} melhores ${qualifiersPerGroup}º colocados.` :
+        "As vagas extras precisam ser de 1 até o número de grupos menos 1, " +
+          "com ao menos 1 classificado direto por grupo.";
+  throw new HttpsError("failed-precondition", message, {
+    reason: issue,
+    qualifiersPerGroup,
+    extraQualifiers,
+    groupCount: groups.length,
+  });
 }
 
 /** Recusa um total de "melhores campanhas" que não fecha a chave ou não cabe
@@ -642,6 +707,7 @@ export async function runGenerateCategoryBracket(
     (categoryMeta?.qualifiersPerGroup as number | undefined) ??
     2;
   const overallQualifiers = resolveOverallQualifiers(format, bracketConfig, categoryMeta);
+  const extraQualifiers = resolveExtraQualifiers(format, bracketConfig, categoryMeta);
   // Formato de placar escolhido na categoria. Gravar na partida é o que faz a
   // escolha do organizador chegar na mesa/telão/app — antes o campo nunca era
   // escrito na criação e TODA partida caía no fallback histórico (MD3).
@@ -810,7 +876,13 @@ export async function runGenerateCategoryBracket(
     // regras "por grupo" abaixo não se aplicam — só o total precisa fechar.
     if (overallQualifiers > 0) assertOverallQualifiers(overallQualifiers, teamIds.length);
   }
-  if (format === "groups_knockout" && overallQualifiers === 0) {
+  if (format === "groups_knockout" && extraQualifiers > 0) {
+    // N por grupo + os melhores X-ésimos: a regra própria cobre tamanho dos
+    // grupos e total; as checagens "por grupo" abaixo pediriam Q duplas em
+    // todo grupo, o que este modo justamente não exige.
+    assertExtraQualifiers(qualifiersPerGroup, extraQualifiers, resolvedGroups);
+  }
+  if (format === "groups_knockout" && overallQualifiers === 0 && extraQualifiers === 0) {
     // O teste antigo de potência de 2 barrava de tabela um `qualifiersPerGroup`
     // quebrado (1.5 × 4 = 6). Sem ele a checagem precisa ser explícita.
     if (!Number.isInteger(qualifiersPerGroup) || qualifiersPerGroup < 1) {
@@ -885,6 +957,7 @@ export async function runGenerateCategoryBracket(
         groups: resolvedGroups,
         qualifiersPerGroup,
         overallQualifiers,
+        extraQualifiers,
       });
 
   const batch = db.batch();
@@ -950,6 +1023,9 @@ export async function runGenerateCategoryBracket(
               // formato) herdaria o total da publicação anterior e os portais
               // leriam o modo errado.
               overallQualifiers: overallQualifiers > 0 ? overallQualifiers : FieldValue.delete(),
+              // N por grupo + os melhores X-ésimos. `qualifiersPerGroup` acima já é a
+              // colocação das vagas extras (o "Top Q" que menos mente pro app antigo).
+              extraQualifiers: extraQualifiers > 0 ? extraQualifiers : FieldValue.delete(),
             },
           // Rodada KOTC não tem grupo: o elenco vive em `kocTeamIds`, na rodada.
           groupsPreview: isKingOfCourt ? [] : resolvedGroups,

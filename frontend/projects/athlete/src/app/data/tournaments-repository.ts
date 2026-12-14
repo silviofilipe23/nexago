@@ -85,6 +85,10 @@ export interface TournamentCategoryOffer {
    *  geral entre todos os grupos, sem olhar a colocação no grupo. 0/ausente = por grupo. Com K > 0
    *  o `qualifiersPerGroup` é só um valor de compatibilidade do app antigo e NÃO vale pra exibição. */
   overallQualifiers?: number;
+  /** Vagas extras do grupos + mata-mata ("2 por grupo + os 4 melhores 3ºs"): com X > 0, o
+   *  `qualifiersPerGroup` (Q) é a colocação das vagas extras — passam 1…Q−1 de todo grupo e as X
+   *  melhores Q-ésimas. 0/ausente = por grupo puro. Com `overallQualifiers` > 0 não vale. */
+  extraQualifiers?: number;
   /** `'none' | 'top_only' | 'top' | 'full'` (cru do doc; herda da raiz — ver mapper). */
   uniformType: string | null;
   uniformNumberOnShirt: boolean;
@@ -139,6 +143,12 @@ function categoryOfferFromRaw(raw: unknown, rootUniform: RootUniformFlags, categ
   // Melhores campanhas: com chave gerada vale só o `bracketConfig` (campo ausente ali = por
   // grupo, mesmo que a categoria tenha mudado depois); sem chave, o da categoria.
   const overallQualifiers = numberOf(bracketConfig ? bracketConfig['overallQualifiers'] : o['overallQualifiers']) ?? 0;
+  // Vagas extras: mesma regra do servidor (`resolveExtraQualifiers`) — com chave gerada vale só o
+  // `bracketConfig` (o servidor APAGA o campo de lá quando desligado, então ausente = sem vagas
+  // extras); sem chave, o da categoria. Melhores campanhas vence: aí não há vaga extra.
+  const extraQualifiersRaw = numberOf(bracketConfig ? bracketConfig['extraQualifiers'] : o['extraQualifiers']) ?? 0;
+  const extraQualifiers =
+    overallQualifiers <= 0 && Number.isInteger(extraQualifiersRaw) && extraQualifiersRaw > 0 ? extraQualifiersRaw : 0;
   const ageRestriction = o['ageRestriction'] && typeof o['ageRestriction'] === 'object' ? (o['ageRestriction'] as Record<string, unknown>) : null;
 
   // Herança (espelha `TournamentDocumentMapper._parseCategoryOffers`): categoria sem exigência
@@ -181,6 +191,7 @@ function categoryOfferFromRaw(raw: unknown, rootUniform: RootUniformFlags, categ
     prizes: prizesOf(o['prizes']),
     qualifiersPerGroup: Math.min(99, Math.max(1, qualifiers)),
     overallQualifiers: Math.max(0, overallQualifiers),
+    extraQualifiers,
     uniformType,
     uniformNumberOnShirt,
     uniformNameOnShirt,

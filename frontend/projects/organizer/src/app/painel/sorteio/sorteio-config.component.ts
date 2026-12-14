@@ -16,7 +16,9 @@ import {
   readinessChecksOf,
   seedPositionsDrawn,
   seedPositionsDrawnPatch,
+  type GroupsFormatSummary,
 } from '../data/draw-summary';
+import { extraQualifiersErrorMessage, extraQualifiersShortLabel } from '../data/groups-knockout-plan';
 import { bracketSystemFromRaw } from '../data/tournament-create.model';
 import {
   currentSeedOrder,
@@ -625,6 +627,10 @@ import { SorteioDuplaRowComponent } from './sorteio-dupla-row.component';
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
     }
+    /* Número ímpar de caixas (vagas extras): a última ocupa a linha inteira. */
+    .og-sc-stats div:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
     .og-sc-stats div {
       padding: 10px 12px;
       border-radius: var(--nx-r-2);
@@ -1007,9 +1013,7 @@ export class SorteioConfigComponent {
         { label: 'por grupo', value: summary.perGroup },
         // Modo "melhores campanhas": o número por grupo da sessão é só
         // compatibilidade — quem avança são as K melhores da classificação geral.
-        summary.overallQualifiers ?
-          { label: 'melhores campanhas', value: summary.overallQualifiers } :
-          { label: 'classificam', value: summary.qualifiers },
+        ...this.qualifierStats(summary),
       ];
     }
     return [
@@ -1430,7 +1434,24 @@ export class SorteioConfigComponent {
     }
   }
 
+  /** Quem avança ao mata-mata. Modo "melhores campanhas": o número por grupo
+   *  da sessão é só compatibilidade — avançam as K melhores da classificação
+   *  geral. Modo de vagas extras: `qualifiers` é Q, então passam Q−1 por grupo
+   *  mais as X melhores Q-ésimas ("2 classificam + 4 melhores 3ºs"). */
+  private qualifierStats(summary: GroupsFormatSummary): Array<{ label: string; value: number }> {
+    if (summary.overallQualifiers) return [{ label: 'melhores campanhas', value: summary.overallQualifiers }];
+    if (summary.extraQualifiers) {
+      return [
+        { label: 'classificam', value: summary.qualifiers - 1 },
+        { label: extraQualifiersShortLabel(summary.qualifiers, summary.extraQualifiers), value: summary.extraQualifiers },
+      ];
+    }
+    return [{ label: 'classificam', value: summary.qualifiers }];
+  }
+
   private messageOf(error: unknown): string {
+    const extra = extraQualifiersErrorMessage(error);
+    if (extra) return extra;
     const err = error as { message?: string };
     return err?.message || 'Não foi possível concluir a ação.';
   }

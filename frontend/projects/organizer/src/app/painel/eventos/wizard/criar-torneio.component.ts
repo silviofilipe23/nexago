@@ -83,11 +83,16 @@ import {
 } from '../../data/tournament-create.model';
 import {
   OVERALL_QUALIFIER_OPTIONS,
+  QUALIFY_MODE_EXTRA,
   QUALIFY_MODE_OVERALL,
   QUALIFY_MODE_PER_GROUP,
   defaultOverallQualifiers,
+  extraQualifierOptions,
+  extraQualifiersLabel,
+  extraQualifiersNote,
   overallQualifiersLabel,
   overallQualifiersNote,
+  type ExtraQualifiersChoice,
 } from '../../data/groups-knockout-plan';
 import { dateToInput, datetimeToInput, inputToDate, inputToDatetime } from './datetime-input';
 import { OgQualifyCardComponent } from './qualify-card.component';
@@ -347,10 +352,16 @@ function sameDay(a: Date, b: Date): boolean {
               @if (cat().bracketSystem === 'groupsThenKnockout') {
                 <div class="og-field-grid" style="margin-top:14px">
                   <og-form-field class="span-2" label="Classificação para o mata-mata">
-                    <og-select-chips [options]="qualifyModes" [active]="cat().overallQualifiers > 0 ? qualifyModeOverall : qualifyModePerGroup" (changed)="setCatQualifyMode($event)" />
+                    <og-select-chips [options]="qualifyModes" [active]="catQualifyModeLabel()" (changed)="setCatQualifyMode($event)" />
                   </og-form-field>
                   <og-stepper-static [label]="catGroupUnitLabel() + ' por grupo'" [value]="'' + cat().teamsPerGroup" (bump)="bumpCat('teamsPerGroup', $event, 2, 8)" />
-                  @if (cat().overallQualifiers > 0) {
+                  @if (catQualifyMode() === 'extra') {
+                    @if (catExtraOptionLabels().length > 0) {
+                      <og-form-field label="Vagas no mata-mata">
+                        <og-select-chips [options]="catExtraOptionLabels()" [active]="catExtraActiveLabel()" (changed)="setCatExtraChoice($event)" />
+                      </og-form-field>
+                    }
+                  } @else if (cat().overallQualifiers > 0) {
                     <og-form-field label="Classificam no total">
                       <og-select-chips [options]="overallOptions" [active]="'' + cat().overallQualifiers" (changed)="setCatOverallQualifiers($event)" />
                     </og-form-field>
@@ -358,6 +369,9 @@ function sameDay(a: Date, b: Date): boolean {
                     <og-stepper-static label="Classificam" [value]="'' + cat().qualifiersPerGroup" (bump)="bumpCat('qualifiersPerGroup', $event, 1, 4)" />
                   }
                 </div>
+                @if (catQualifyMode() === 'extra') {
+                  <p class="og-wizard-hint">{{ catExtraHint() }}</p>
+                }
                 @if (cat().overallQualifiers > 0) {
                   <p class="og-wizard-hint">{{ overallNote(cat().overallQualifiers) }}</p>
                   @if (cat().overallQualifiers > cat().spots) {
@@ -930,7 +944,53 @@ export class CriarTorneioComponent {
    *  melhores campanhas da classificação geral (`overallQualifiers`). */
   protected readonly qualifyModePerGroup = QUALIFY_MODE_PER_GROUP;
   protected readonly qualifyModeOverall = QUALIFY_MODE_OVERALL;
-  protected readonly qualifyModes = [QUALIFY_MODE_PER_GROUP, QUALIFY_MODE_OVERALL];
+  protected readonly qualifyModes = [QUALIFY_MODE_PER_GROUP, QUALIFY_MODE_OVERALL, QUALIFY_MODE_EXTRA];
+  /** Modo "N por grupo + os melhores X-ésimos" escolhido sem combinação que
+   *  feche para as vagas atuais (`extraQualifiers` fica 0): só segura o chip
+   *  ativo e o aviso. Volta a `false` a cada categoria aberta. */
+  private readonly catExtraModeWanted = signal(false);
+
+  protected readonly catQualifyMode = computed<'per_group' | 'overall' | 'extra'>(() => {
+    const c = this.cat();
+    if (c.overallQualifiers > 0) return 'overall';
+    return c.extraQualifiers > 0 || this.catExtraModeWanted() ? 'extra' : 'per_group';
+  });
+
+  protected readonly catQualifyModeLabel = computed(() => {
+    const mode = this.catQualifyMode();
+    return mode === 'overall' ? QUALIFY_MODE_OVERALL : mode === 'extra' ? QUALIFY_MODE_EXTRA : QUALIFY_MODE_PER_GROUP;
+  });
+
+  /** Combinações que fecham a chave com a CAPACIDADE da categoria, nos grupos
+   *  que o sorteio monta (`groupCapacities` no servidor: ⌈vagas ÷ por grupo⌉).
+   *  Com as duplas confirmadas o servidor confere de novo. */
+  protected readonly catExtraOptions = computed<ExtraQualifiersChoice[]>(() => {
+    const c = this.cat();
+    const groups = Math.max(1, Math.ceil(c.spots / Math.max(2, c.teamsPerGroup)));
+    return extraQualifierOptions(c.spots, groups);
+  });
+
+  protected readonly catExtraOptionLabels = computed(() =>
+    this.catExtraOptions().map((o) => extraQualifiersLabel(o.qualifiersPerGroup, o.extraQualifiers)),
+  );
+
+  protected readonly catExtraActiveLabel = computed(() => {
+    const c = this.cat();
+    return c.extraQualifiers > 0 ? extraQualifiersLabel(c.qualifiersPerGroup, c.extraQualifiers) : '';
+  });
+
+  protected readonly catExtraHint = computed(() => {
+    const c = this.cat();
+    const options = this.catExtraOptions();
+    if (options.length === 0) {
+      return `Com ${c.spots} vagas em grupos de ${c.teamsPerGroup}, nenhuma combinação fecha o mata-mata sem folgas (4, 8, 16 ou 32 classificados): ajuste as vagas ou o tamanho dos grupos.`;
+    }
+    if (c.extraQualifiers === 0) return 'Escolha quantos passam por grupo e quantas vagas extras.';
+    const note = extraQualifiersNote(c.qualifiersPerGroup, c.extraQualifiers);
+    const fits = options.some((o) => o.qualifiersPerGroup === c.qualifiersPerGroup && o.extraQualifiers === c.extraQualifiers);
+    if (!fits) return `${note} Essa combinação não fecha o mata-mata com ${c.spots} vagas em grupos de ${c.teamsPerGroup}: escolha outra.`;
+    return `${note} Conferido de novo com as duplas confirmadas no sorteio.`;
+  });
   protected readonly overallOptions = OVERALL_QUALIFIER_OPTIONS.map(String);
   protected readonly overallNote = overallQualifiersNote;
   protected readonly overallLabel = overallQualifiersLabel;
@@ -1318,11 +1378,49 @@ export class CriarTorneioComponent {
   }
 
   /** Ao ligar "Melhores campanhas" o total parte da metade das vagas; ligar de
-   *  novo não desfaz o total já escolhido. */
+   *  novo não desfaz o total já escolhido. "Por grupo + melhores colocados"
+   *  parte da combinação com o mesmo N do stepper (senão a primeira que fecha);
+   *  sair dele devolve ao stepper o N (Q − 1). */
   protected setCatQualifyMode(label: string): void {
-    const overall = label === QUALIFY_MODE_OVERALL;
-    if (overall === (this.cat().overallQualifiers > 0)) return;
-    this.patchCat({ overallQualifiers: overall ? defaultOverallQualifiers(this.cat().spots) : 0 });
+    const c = this.cat();
+    const current = this.catQualifyMode();
+    const target = label === QUALIFY_MODE_OVERALL ? 'overall' : label === QUALIFY_MODE_EXTRA ? 'extra' : 'per_group';
+    if (target === current) return;
+    this.catExtraModeWanted.set(target === 'extra');
+    // Saindo das vagas extras, `qualifiersPerGroup` (que era Q) volta a ser N.
+    const perGroup = c.extraQualifiers > 0 ? Math.max(1, c.qualifiersPerGroup - 1) : c.qualifiersPerGroup;
+    if (target === 'extra') {
+      const options = this.catExtraOptions();
+      const choice = options.find((o) => o.qualifiersPerGroup - 1 === perGroup) ?? options[0];
+      this.patchCat({
+        overallQualifiers: 0,
+        qualifiersPerGroup: choice?.qualifiersPerGroup ?? perGroup,
+        extraQualifiers: choice?.extraQualifiers ?? 0,
+      });
+      return;
+    }
+    this.patchCat({
+      qualifiersPerGroup: perGroup,
+      extraQualifiers: 0,
+      overallQualifiers: target === 'overall' ? defaultOverallQualifiers(c.spots) : 0,
+    });
+  }
+
+  protected setCatExtraChoice(label: string): void {
+    const choice = this.catExtraOptions().find((o) => extraQualifiersLabel(o.qualifiersPerGroup, o.extraQualifiers) === label);
+    if (choice) this.patchCat({ qualifiersPerGroup: choice.qualifiersPerGroup, extraQualifiers: choice.extraQualifiers });
+  }
+
+  /** Vagas ou tamanho de grupo mudaram: o X que fecha a chave muda junto.
+   *  Mantém o mesmo Q se ainda houver combinação para ele, senão a primeira;
+   *  sem nenhuma, deixa como está e o aviso diz por quê. */
+  private refitCatExtraQualifiers(): void {
+    const c = this.cat();
+    if (c.extraQualifiers === 0) return;
+    const options = this.catExtraOptions();
+    if (options.some((o) => o.qualifiersPerGroup === c.qualifiersPerGroup && o.extraQualifiers === c.extraQualifiers)) return;
+    const choice = options.find((o) => o.qualifiersPerGroup === c.qualifiersPerGroup) ?? options[0];
+    if (choice) this.patchCat({ qualifiersPerGroup: choice.qualifiersPerGroup, extraQualifiers: choice.extraQualifiers });
   }
 
   protected setCatOverallQualifiers(label: string): void {
@@ -1334,10 +1432,12 @@ export class CriarTorneioComponent {
     // Dupla anda de 2 em 2 (comportamento histórico); individual e equipe de 1 em 1.
     const step = disputeSpotsStep(this.cat().dispute);
     this.patchCat({ spots: Math.min(Math.max(this.cat().spots + delta * step, 2), 64) });
+    this.refitCatExtraQualifiers();
   }
 
   protected bumpCat(field: 'teamsPerGroup' | 'qualifiersPerGroup' | 'maxRegistrationsPerAthlete' | 'kocMaxTeamsPerRound', delta: number, min: number, max: number): void {
     this.patchCat({ [field]: Math.min(Math.max(this.cat()[field] + delta, min), max) } as Partial<TournamentCategoryDraft>);
+    if (field === 'teamsPerGroup') this.refitCatExtraQualifiers();
   }
 
   // ── King of the Court ──────────────────────────────────────────────────────
@@ -1440,6 +1540,7 @@ export class CriarTorneioComponent {
   protected openCategoriaBuilder(id: string | null): void {
     // Cada categoria reabre pelo que está gravado — o modo "até" da anterior não vaza.
     this.levelUpToChoice.set(null);
+    this.catExtraModeWanted.set(false);
     const existing = id ? this.draft().categories.find((c) => c.id === id) : null;
     // Categoria existente abre como está; só a NOVA nasce com as regras padrão do organizador.
     this.cat.set(

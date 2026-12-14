@@ -75,6 +75,9 @@ export interface DrawSessionConfig {
   /** Grupos + mata-mata no modo "melhores campanhas": quantas passam pela
    *  classificação geral. Ausente/0 = `qualifiersPerGroup` por grupo. */
   overallQualifiers?: number;
+  /** Grupos + mata-mata no modo "N por grupo + os melhores X-ésimos": quantas
+   *  `qualifiersPerGroup`-ésimas passam. Ausente/0 = desligado. */
+  extraQualifiers?: number;
   constraints: DrawConstraints;
 }
 

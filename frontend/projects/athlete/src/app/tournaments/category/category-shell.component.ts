@@ -5,7 +5,7 @@ import { filter, map, startWith } from 'rxjs';
 import { distinctPoolIds } from '../../data/matches-repository';
 import type { TournamentCategoryOffer } from '../../data/tournaments-repository';
 import { bracketFormatLabelOf } from '../tournament-format';
-import { categoryViewsOf, defaultCategoryViewOf, type CategoryViewId } from '../tournament-live.selectors';
+import { categoryViewsOf, defaultCategoryViewOf, extraQualifiersRuleOf, type CategoryViewId } from '../tournament-live.selectors';
 import { TournamentLiveStore } from '../tournament-live.store';
 
 const VIEW_LABEL: Record<CategoryViewId, string> = {
@@ -64,7 +64,8 @@ export class CategoryShellComponent {
   protected readonly hasOtherCategories = computed(() => (this.store.tournament()?.categories.length ?? 0) > 1);
 
   /** "4 grupos · 11 duplas · top 2 avançam" — a linha de contexto do modelo da Copa VH. No modo
-   *  "melhores campanhas" o fecho vira "16 melhores campanhas avançam". */
+   *  "melhores campanhas" o fecho vira "16 melhores campanhas avançam"; com vagas extras,
+   *  "2 por grupo + os 4 melhores 3ºs avançam". */
   protected readonly metaLine = computed(() => {
     const category = this.category();
     if (!category) return '';
@@ -75,7 +76,8 @@ export class CategoryShellComponent {
     const duos = this.duoCount();
     if (duos > 0) parts.push(duos === 1 ? '1 dupla' : `${duos} duplas`);
     const overall = category.overallQualifiers ?? 0;
-    if (groups > 0) parts.push(overall > 0 ? `${overall} melhores campanhas avançam` : `top ${category.qualifiersPerGroup} avançam`);
+    const extra = category.extraQualifiers ?? 0;
+    if (groups > 0) parts.push(advancingLabelOf(category.qualifiersPerGroup, overall, extra));
     return parts.join(' · ');
   });
 
@@ -119,4 +121,11 @@ export class CategoryShellComponent {
   protected openCategoryList(): void {
     this.store.categoryListRequested.set(true);
   }
+}
+
+/** Fecho da linha de contexto: quem avança da fase de grupos, conforme o modo. */
+function advancingLabelOf(qualifiersPerGroup: number, overall: number, extra: number): string {
+  if (overall > 0) return `${overall} melhores campanhas avançam`;
+  if (extra > 0) return `${extraQualifiersRuleOf(qualifiersPerGroup, extra)} avançam`;
+  return `top ${qualifiersPerGroup} avançam`;
 }

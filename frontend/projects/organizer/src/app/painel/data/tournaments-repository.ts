@@ -104,6 +104,12 @@ function overallQualifiersOf(v: unknown): number {
   return Math.max(0, Math.floor(numberOf(v) ?? 0));
 }
 
+/** `extraQualifiers` cru → inteiro > 0, senão 0 (desligado) — a mesma tolerância do servidor
+ *  (`resolveExtraQualifiers`): fração, texto ou negativo não liga o modo. */
+function extraQualifiersOf(v: unknown): number {
+  return typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : 0;
+}
+
 /** Exportada para teste: é aqui que o que o WIZARD gravou vira a categoria que
  *  a tela de gerar chave lê. Um campo que o wizard grava e esta função não lê
  *  não dá erro em lugar nenhum — a chave só nasce com outra forma. */
@@ -125,6 +131,7 @@ export function categoryFromRaw(raw: unknown): OrganizerTournamentCategory | nul
     teamsPerGroup: numberOf(o['teamsPerGroup']) ?? 4,
     qualifiersPerGroup: numberOf(o['qualifiersPerGroup']) ?? 2,
     overallQualifiers: overallQualifiersOf(o['overallQualifiers']),
+    extraQualifiers: extraQualifiersOf(o['extraQualifiers']),
     kocTeamsPerCourt: numberOf(o['teamsPerCourt']) ?? 4,
     kocRoundsPerBracket: numberOf(o['roundsPerBracket']) ?? 1,
     kocQualifiersPerRound: numberOf(o['qualifiersPerRound']) ?? 2,
@@ -236,6 +243,14 @@ function bracketOverallQualifiersOf(categoryOps: unknown, categoryId: string): n
   return overallQualifiersOf((config as Record<string, unknown>)['overallQualifiers']);
 }
 
+/** Vagas extras gravadas na geração da chave. Mesma regra de `bracketOverallQualifiersOf`: com
+ *  `bracketConfig` presente, a chave ausente vale 0 (o servidor apaga o campo quando desliga). */
+function bracketExtraQualifiersOf(categoryOps: unknown, categoryId: string): number | null {
+  const config = categoryOpsEntry(categoryOps, categoryId)?.['bracketConfig'];
+  if (!config || typeof config !== 'object') return null;
+  return extraQualifiersOf((config as Record<string, unknown>)['extraQualifiers']);
+}
+
 /** `categoryOps[cat].bracketStatus` cru; null = categoria sem chave publicada. */
 function bracketStatusOf(categoryOps: unknown, categoryId: string): string | null {
   if (!categoryOps || typeof categoryOps !== 'object') return null;
@@ -278,13 +293,22 @@ export function effectiveOverallQualifiers(category: OrganizerTournamentCategory
   return category.bracketOverallQualifiers ?? category.overallQualifiers ?? 0;
 }
 
+/** Vagas extras do modo "N por grupo + os melhores X-ésimos"; 0 = desligado. Mesma ordem de
+ *  `effectiveOverallQualifiers` (`bracketConfig` → categoria → 0), e "melhores campanhas" vence,
+ *  como no servidor. Com valor > 0, `effectiveQualifiersPerGroup` é Q, a colocação das vagas
+ *  extras: passam direto Q − 1 por grupo. */
+export function effectiveExtraQualifiers(category: OrganizerTournamentCategory): number {
+  if (effectiveOverallQualifiers(category) > 0) return 0;
+  return category.bracketExtraQualifiers ?? category.extraQualifiers ?? 0;
+}
+
 /** Exportada para teste: é aqui que o doc do torneio vira o modelo que as telas leem. */
 export function tournamentFromDoc(id: string, data: Record<string, unknown>, myRole: TournamentRole | null): OrganizerTournament {
   const categories = Array.isArray(data['categories'])
     ? data['categories']
         .map(categoryFromRaw)
         .filter((c): c is OrganizerTournamentCategory => c != null)
-        .map((c) => ({ ...c, bracketQualifiersPerGroup: bracketQualifiersPerGroupOf(data['categoryOps'], c.id), bracketOverallQualifiers: bracketOverallQualifiersOf(data['categoryOps'], c.id), bracketStatus: bracketStatusOf(data['categoryOps'], c.id), ...qualifyOpsOf(data['categoryOps'], c.id) }))
+        .map((c) => ({ ...c, bracketQualifiersPerGroup: bracketQualifiersPerGroupOf(data['categoryOps'], c.id), bracketOverallQualifiers: bracketOverallQualifiersOf(data['categoryOps'], c.id), bracketExtraQualifiers: bracketExtraQualifiersOf(data['categoryOps'], c.id), bracketStatus: bracketStatusOf(data['categoryOps'], c.id), ...qualifyOpsOf(data['categoryOps'], c.id) }))
     : [];
   const capacityFallback = categories.reduce((sum, c) => sum + (c.maxTeams ?? 0), 0);
   const statusRaw = optionalStr(data['listingStatus']) ?? optionalStr(data['status']) ?? '';

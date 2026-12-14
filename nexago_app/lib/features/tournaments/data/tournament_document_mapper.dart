@@ -253,6 +253,28 @@ abstract final class TournamentDocumentMapper {
     return value > 0 ? value : 0;
   }
 
+  /// X do modo "N por grupo + os X melhores Q-ésimos" (0 = desligado), na
+  /// mesma ordem do servidor (`resolveExtraQualifiers`): com a chave gerada
+  /// (`bracketConfig` presente) vale SÓ o que ela guarda — o servidor apaga o
+  /// campo quando o modo foi desligado. Sem chave gerada, vale a categoria.
+  /// Com [overallQualifiers] > 0 o modo "melhores campanhas" vence e isto é 0.
+  static int _effectiveExtraQualifiers(
+    Map<String, dynamic> category,
+    dynamic categoryOpsRaw,
+    String categoryId, {
+    required int overallQualifiers,
+  }) {
+    if (overallQualifiers > 0) return 0;
+    dynamic raw = category['extraQualifiers'];
+    if (categoryOpsRaw is Map) {
+      final entry = categoryOpsRaw[categoryId];
+      final config = entry is Map ? entry['bracketConfig'] : null;
+      if (config is Map) raw = config['extraQualifiers'];
+    }
+    final value = _int(raw) ?? 0;
+    return value > 0 ? value : 0;
+  }
+
   static List<TournamentCategoryOffer> _parseCategoryOffers(
     dynamic raw, {
     dynamic categoryOpsRaw,
@@ -285,6 +307,12 @@ abstract final class TournamentDocumentMapper {
           _effectiveQualifiersPerGroup(map, categoryOpsRaw, offerId);
       final overallQualifiers =
           _effectiveOverallQualifiers(map, categoryOpsRaw, offerId);
+      final extraQualifiers = _effectiveExtraQualifiers(
+        map,
+        categoryOpsRaw,
+        offerId,
+        overallQualifiers: overallQualifiers,
+      );
       final entryFee = _num(map['entryFee']) ?? 0;
       final maxTeams = _int(map['maxTeams']) ?? 0;
       final spotsTotalLegacy =
@@ -325,6 +353,7 @@ abstract final class TournamentDocumentMapper {
         waitlistEnabled: tournamentWaitlistEnabled,
         qualifiersPerGroup: qualifiersPerGroup,
         overallQualifiers: overallQualifiers,
+        extraQualifiers: extraQualifiers,
       );
 
       if (!categoryRequiresUniform(preliminaryOffer) &&
@@ -388,6 +417,7 @@ abstract final class TournamentDocumentMapper {
           waitlistEnabled: tournamentWaitlistEnabled,
           qualifiersPerGroup: qualifiersPerGroup,
           overallQualifiers: overallQualifiers,
+          extraQualifiers: extraQualifiers,
           teamSize: teamSize,
           genderFree: genderFree,
           genderCompositionMen: compositionValid ? compositionMen : null,

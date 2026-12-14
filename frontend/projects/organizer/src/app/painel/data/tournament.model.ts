@@ -47,6 +47,13 @@ export interface OrganizerTournamentCategory {
   /** `categoryOps[cat].bracketConfig.overallQualifiers` da chave publicada: 0 quando ela foi
    *  gerada por grupo, null/ausente quando ainda não há `bracketConfig`. */
   bracketOverallQualifiers?: number | null;
+  /** Modo "N por grupo + os melhores X-ésimos" DECLARADO na categoria: quantas Q-ésimas
+   *  colocadas (as de melhor campanha) também passam, com Q = `qualifiersPerGroup`. 0 ou
+   *  ausente = desligado. Para exibir, usar `effectiveExtraQualifiers`. */
+  extraQualifiers?: number;
+  /** `categoryOps[cat].bracketConfig.extraQualifiers` da chave publicada: 0 quando ela foi
+   *  gerada sem vagas extras, null/ausente quando ainda não há `bracketConfig`. */
+  bracketExtraQualifiers?: number | null;
   /** `categoryOps[cat].bracketStatus` (published/completed/…); ausente = sem chave. Só o qualify
    *  precisa dele: o sorteio da principal espera esse status chegar a `completed`. */
   bracketStatus?: string | null;

@@ -30,7 +30,9 @@ void main() {
 
   Future<void> pumpCard(
     WidgetTester tester, {
+    int qualifiersPerGroup = 2,
     int overallQualifiers = 0,
+    int extraQualifiers = 0,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -38,8 +40,9 @@ void main() {
           body: SingleChildScrollView(
             child: TournamentPoolStandingsCard(
               group: group,
-              qualifiersPerGroup: 2,
+              qualifiersPerGroup: qualifiersPerGroup,
               overallQualifiers: overallQualifiers,
+              extraQualifiers: extraQualifiers,
             ),
           ),
         ),
@@ -49,15 +52,18 @@ void main() {
 
   Future<void> pumpHeader(
     WidgetTester tester, {
+    int qualifiersPerGroup = 2,
     int overallQualifiers = 0,
+    int extraQualifiers = 0,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: TournamentGroupStandingsHeader(
             isComplete: false,
-            qualifiersPerGroup: 2,
+            qualifiersPerGroup: qualifiersPerGroup,
             overallQualifiers: overallQualifiers,
+            extraQualifiers: extraQualifiers,
           ),
         ),
       ),
@@ -111,5 +117,21 @@ void main() {
 
     expect(find.text('Classificam as 8 melhores campanhas'), findsOneWidget);
     expect(find.textContaining('por grupo'), findsNothing);
+  });
+
+  testWidgets('vagas extras: rodapé e cabeçalho com os melhores 3ºs',
+      (tester) async {
+    await pumpCard(tester, qualifiersPerGroup: 3, extraQualifiers: 4);
+    expect(
+      find.textContaining('2 por grupo + os 4 melhores 3ºs avançam.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Top 3'), findsNothing);
+
+    await pumpHeader(tester, qualifiersPerGroup: 3, extraQualifiers: 4);
+    expect(
+      find.text('Classificam 2 por grupo + os 4 melhores 3ºs'),
+      findsOneWidget,
+    );
   });
 }

@@ -90,6 +90,13 @@ describe('GruposComponent · destaque de classificadas', () => {
     expect(note(el)).toBeNull();
   });
 
+  it('vagas extras: destaca só os diretos (Q − 1) e mostra o formato no kicker', async () => {
+    const el = await mount([category('c1', { qualifiersPerGroup: 3, extraQualifiers: 4 })], groupA('c1'), 'c1');
+    expect(classifiedCount(el)).toBe(2);
+    expect(note(el)).toBeNull();
+    expect(el.querySelector('og-card')?.textContent).toContain('2 por grupo + 4 melhores 3ºs');
+  });
+
   it('todas as categorias: cada grupo segue o modo da própria categoria', async () => {
     const el = await mount([category('c1', { overallQualifiers: 16 }), category('c2')], [...groupA('c1'), ...groupA('c2')], null);
     const cards = [...el.querySelectorAll('og-card')];

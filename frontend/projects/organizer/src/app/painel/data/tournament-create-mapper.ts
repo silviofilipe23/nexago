@@ -104,6 +104,9 @@ export function categoryToMap(category: TournamentCategoryDraft, draft: Tourname
     // Modo "melhores campanhas": 0 = por grupo. Gravado sempre, para voltar a
     // "por grupo" de fato zerar o que estava no doc.
     overallQualifiers: category.overallQualifiers,
+    // Vagas extras: 0 = desligado, gravado sempre pelo mesmo motivo. Com
+    // "melhores campanhas" ligado vai 0 — o servidor também deixa aquele vencer.
+    extraQualifiers: category.overallQualifiers > 0 ? 0 : category.extraQualifiers,
     // Config do King of the Court — mesmos nomes que `resolveKocConfig` lê no
     // backend. Gravada sempre, para o roundtrip de edição não perder a escolha.
     teamsPerCourt: category.kocTeamsPerCourt,
@@ -293,6 +296,11 @@ function num(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
 
+/** Inteiro > 0, senão 0. */
+function positiveIntOrZero(v: unknown): number {
+  return typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : 0;
+}
+
 function ts(v: unknown): Date | null {
   const t = v as { toDate?: () => Date } | undefined;
   return typeof t?.toDate === 'function' ? t.toDate() : null;
@@ -424,6 +432,8 @@ export function categoryFromMap(map: Record<string, unknown>): TournamentCategor
     teamsPerGroup: num(map['teamsPerGroup']) ?? 4,
     qualifiersPerGroup: num(map['qualifiersPerGroup']) ?? 2,
     overallQualifiers: Math.max(0, Math.floor(num(map['overallQualifiers']) ?? 0)),
+    // Mesma tolerância do servidor: só inteiro positivo liga o modo.
+    extraQualifiers: positiveIntOrZero(map['extraQualifiers']),
     kocTeamsPerCourt: num(map['teamsPerCourt']) ?? KOC_DEFAULT_TEAMS_PER_COURT,
     kocRoundsPerBracket: num(map['roundsPerBracket']) ?? 1,
     kocQualifiersPerRound: num(map['qualifiersPerRound']) ?? KOC_DEFAULT_QUALIFIERS_PER_ROUND,

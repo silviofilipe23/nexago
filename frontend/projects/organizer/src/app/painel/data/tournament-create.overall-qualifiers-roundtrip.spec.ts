@@ -55,3 +55,34 @@ describe('melhores campanhas · ida e volta pelo wizard', () => {
     expect(cat.overallQualifiers).toBe(8);
   });
 });
+
+/** Ida e volta do modo "N por grupo + os melhores X-ésimos" (`extraQualifiers`): é da
+ *  categoria que o Sorteio ao Vivo lê. Q (`qualifiersPerGroup`) é a colocação das vagas extras. */
+describe('vagas extras · ida e volta pelo wizard', () => {
+  it('categoria nova e doc antigo nascem sem vagas extras', () => {
+    expect(emptyCategoryDraft('x').extraQualifiers).toBe(0);
+    expect(categoryFromMap(MAP)!.extraQualifiers).toBe(0);
+    expect(categoryFromRaw(MAP)!.extraQualifiers).toBe(0);
+  });
+
+  it('lê do doc e grava de volta com os MESMOS nomes que o servidor lê', () => {
+    const draft = categoryFromMap({ ...MAP, qualifiersPerGroup: 3, extraQualifiers: 4 })!;
+    expect(draft.extraQualifiers).toBe(4);
+    const map = categoryToMap(draft, emptyTournamentDraft());
+    expect(map['qualifiersPerGroup']).toBe(3);
+    expect(map['extraQualifiers']).toBe(4);
+    expect(categoryFromRaw(map)!.extraQualifiers).toBe(4);
+  });
+
+  it('desligado grava 0; com "melhores campanhas" também', () => {
+    const base = { ...emptyCategoryDraft('cat-1'), name: 'Open' };
+    expect(categoryToMap({ ...base, extraQualifiers: 0 }, emptyTournamentDraft())['extraQualifiers']).toBe(0);
+    expect(categoryToMap({ ...base, overallQualifiers: 16, extraQualifiers: 4 }, emptyTournamentDraft())['extraQualifiers']).toBe(0);
+  });
+
+  it('valor inválido no doc fica desligado', () => {
+    for (const raw of [-4, 1.5, '4', null]) {
+      expect(categoryFromMap({ ...MAP, extraQualifiers: raw })!.extraQualifiers).toBe(0);
+    }
+  });
+});

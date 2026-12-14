@@ -1,3 +1,4 @@
+import 'extra_qualifiers_logic.dart';
 import 'tournament_match.dart';
 import 'tournament_match_status.dart';
 
@@ -22,14 +23,25 @@ String overallQualificationClosedText(int overallQualifiers) =>
 String overallQualifiersRuleText(int overallQualifiers) =>
     '$overallQualifiers melhores campanhas avançam.';
 
-/// A regra de classificação da fase de grupos nos dois modos — por grupo
-/// (`overallQualifiers` 0) continua "Top N de cada grupo avançam.".
+/// A regra de classificação da fase de grupos nos três modos — por grupo
+/// (`overallQualifiers` 0, `extraQualifiers` 0) continua "Top N de cada grupo
+/// avançam."; vagas extras: "2 por grupo + os 4 melhores 3ºs avançam.".
 String groupQualificationRuleText({
   required int qualifiersPerGroup,
   int overallQualifiers = 0,
+  int extraQualifiers = 0,
 }) {
   if (overallQualifiers > 0)
     return overallQualifiersRuleText(overallQualifiers);
+  if (isExtraQualifiersMode(
+    qualifiersPerGroup: qualifiersPerGroup,
+    extraQualifiers: extraQualifiers,
+  )) {
+    return extraQualifiersRuleText(
+      qualifiersPerGroup: qualifiersPerGroup,
+      extraQualifiers: extraQualifiers,
+    );
+  }
   return qualifiersPerGroup == 1
       ? 'Top 1 de cada grupo avança.'
       : 'Top $qualifiersPerGroup de cada grupo avançam.';

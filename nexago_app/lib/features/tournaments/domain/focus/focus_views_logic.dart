@@ -1,3 +1,4 @@
+import '../extra_qualifiers_logic.dart';
 import '../overall_qualifiers_logic.dart';
 import '../tournament_group_standings_logic.dart';
 import '../tournament_match.dart';
@@ -505,6 +506,9 @@ List<TimelineEntry> timelineOf(
 ///
 /// No modo "melhores campanhas" ([overallQualifiers] > 0) nem depois: a vaga
 /// depende dos outros grupos, então só o mata-mata confirma quem passou.
+///
+/// Vagas extras ([extraQualifiers] X > 0): a Q-ésima ([qualifiersPerGroup])
+/// depende dos outros grupos — ver `extraQualificationOf`.
 /// `ctx.matches` precisa ser o recorte da CATEGORIA (grupos + mata-mata).
 QualificationNote? qualificationNoteOf(
   FocusViewContext ctx,
@@ -512,6 +516,7 @@ QualificationNote? qualificationNoteOf(
   int qualifiersPerGroup,
   String? myTeamId, {
   int overallQualifiers = 0,
+  int extraQualifiers = 0,
 }) {
   final teamId = myTeamId?.trim() ?? '';
   if (poolId.isEmpty || teamId.isEmpty) return null;
@@ -521,6 +526,20 @@ QualificationNote? qualificationNoteOf(
   if (index < 0) return null;
 
   final rank = index + 1;
+  if (overallQualifiers <= 0 &&
+      isExtraQualifiersMode(
+        qualifiersPerGroup: qualifiersPerGroup,
+        extraQualifiers: extraQualifiers,
+      )) {
+    return _extraQualificationNoteOf(
+      ctx,
+      poolId,
+      teamId,
+      rank: rank,
+      qualifiersPerGroup: qualifiersPerGroup,
+      extraQualifiers: extraQualifiers,
+    );
+  }
   final overall = overallQualifiers > 0
       ? overallQualificationOf(
           categoryMatches: ctx.matches, myTeamIds: {teamId})
@@ -561,4 +580,55 @@ QualificationNote? qualificationNoteOf(
     tone: QualificationTone.neutral,
     text: 'Você está em ${ordinalOf(rank)}. $falta — avançam $advancing.',
   );
+}
+
+/// [qualificationNoteOf] no modo de vagas extras.
+QualificationNote _extraQualificationNoteOf(
+  FocusViewContext ctx,
+  String poolId,
+  String teamId, {
+  required int rank,
+  required int qualifiersPerGroup,
+  required int extraQualifiers,
+}) {
+  final advancing = extraQualifiersAdvancingText(
+    qualifiersPerGroup: qualifiersPerGroup,
+    extraQualifiers: extraQualifiers,
+  );
+  final remaining =
+      ctx.matches.where((m) => m.poolId == poolId && _isPending(m)).length;
+
+  if (remaining > 0) {
+    final falta = remaining == 1
+        ? 'Falta 1 partida no grupo'
+        : 'Faltam $remaining partidas no grupo';
+    return QualificationNote(
+      tone: QualificationTone.neutral,
+      text: 'Você está em ${ordinalOf(rank)}. $falta — avançam $advancing.',
+    );
+  }
+
+  final status = extraQualificationOf(
+    categoryMatches: ctx.matches,
+    myTeamIds: {teamId},
+    qualifiersPerGroup: qualifiersPerGroup,
+    extraQualifiers: extraQualifiers,
+  );
+  final closed = 'Grupo encerrado em ${ordinalOf(rank)}.';
+  return switch (status) {
+    OverallQualification.qualified => QualificationNote(
+        tone: QualificationTone.win,
+        text: '$closed Você avançou para o mata-mata.',
+      ),
+    OverallQualification.eliminated => QualificationNote(
+        tone: QualificationTone.neutral,
+        text: rank == qualifiersPerGroup
+            ? '$closed ${extraQualificationClosedText(qualifiersPerGroup: qualifiersPerGroup, extraQualifiers: extraQualifiers)}'
+            : '$closed Passavam $advancing.',
+      ),
+    OverallQualification.open => QualificationNote(
+        tone: QualificationTone.neutral,
+        text: '$closed ${extraQualificationOpenText(qualifiersPerGroup: qualifiersPerGroup, extraQualifiers: extraQualifiers)}',
+      ),
+  };
 }

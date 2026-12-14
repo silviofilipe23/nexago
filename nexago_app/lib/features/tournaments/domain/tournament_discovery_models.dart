@@ -189,6 +189,7 @@ class TournamentCategoryOffer {
     this.waitlistEnabled = true,
     this.qualifiersPerGroup = 2,
     this.overallQualifiers = 0,
+    this.extraQualifiers = 0,
     this.teamSize,
     this.genderFree = false,
     this.genderCompositionMen,
@@ -242,6 +243,13 @@ class TournamentCategoryOffer {
   /// ([qualifiersPerGroup]). Quando > 0, [qualifiersPerGroup] é só um valor de
   /// compatibilidade gravado pelo servidor e NÃO representa a regra.
   final int overallQualifiers;
+
+  /// Modo "N por grupo + os X melhores Q-ésimos" do grupos + mata-mata
+  /// (`extraQualifiers`). Com X > 0, [qualifiersPerGroup] (Q) é a colocação
+  /// das vagas extras: passam 1…Q−1 de todo grupo e as X melhores Q-ésimas
+  /// entre os grupos. 0 = desligado. Já sai 0 do mapper quando
+  /// [overallQualifiers] > 0 (as melhores campanhas vencem).
+  final int extraQualifiers;
 
   /// Categoria de EQUIPE nomeada (trio/quarteto/quinteto): 3–5.
   /// `null` = dupla clássica. Gravado pelo portal do organizador.

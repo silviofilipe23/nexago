@@ -9,6 +9,7 @@ import '../../../../../core/theme/app_typography.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../../domain/focus/focus_journey_view.dart';
 import '../../../domain/focus/focus_scenarios.dart';
+import '../../../domain/extra_qualifiers_logic.dart';
 import '../../../domain/overall_qualifiers_logic.dart';
 import '../../../domain/tournament_detail_model.dart';
 import '../../../domain/tournament_discovery_models.dart';
@@ -113,6 +114,14 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
     // grupos, então nada aqui pode afirmar classificação pela posição.
     final overallQualifiers = _offer?.overallQualifiers ?? 0;
     final isOverall = overallQualifiers > 0;
+    // "N por grupo + os X melhores Q-ésimos": a Q-ésima depende dos outros
+    // grupos — só a comparação com todos encerrados (ou o mata-mata) decide.
+    final extraQualifiers = _offer?.extraQualifiers ?? 0;
+    final isExtra = isExtraQualifiersMode(
+      qualifiersPerGroup: qualifiers,
+      extraQualifiers: extraQualifiers,
+      overallQualifiers: overallQualifiers,
+    );
     final resolvedTeamNames =
         ref
             .watch(
@@ -133,9 +142,19 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
         rosters.duoNamesByTeamId,
       ),
       overallQualifiers: overallQualifiers,
-      knockoutTeamIds:
-          isOverall ? knockoutTeamIdsOf(categoryMatches) : const {},
+      extraQualifiers: isExtra ? extraQualifiers : 0,
+      knockoutTeamIds: isOverall || isExtra
+          ? knockoutTeamIdsOf(categoryMatches)
+          : const {},
     );
+    // Rank do atleta no próprio grupo — a nota das vagas extras só aparece
+    // para quem está exatamente na colocação disputada.
+    final myRank = standingsGroups
+        .where((g) => g.poolId == poolId)
+        .expand((g) => g.rows)
+        .where((r) => r.isAthleteTeam)
+        .map((r) => r.rank)
+        .firstOrNull;
 
     final myGroupIndex = standingsGroups.indexWhere((g) => g.poolId == poolId);
     final initialPage = myGroupIndex < 0 ? 0 : myGroupIndex;
@@ -166,6 +185,7 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
             myMatchId: myPending.id,
             qualifiersPerGroup: qualifiers,
             overallQualifiers: overallQualifiers,
+            extraQualifiers: isExtra ? extraQualifiers : 0,
           );
 
     // "1º do grupo · quartas às 14:30 contra o 2º Grupo A": o destino sai da
@@ -177,7 +197,12 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
           scenario: s,
           // Melhores campanhas: a colocação no grupo não leva a slot nenhum da
           // chave ("3ª melhor campanha" só se resolve com todos os grupos).
-          destination: s.rank == null || poolId.isEmpty || isOverall
+          // Vagas extras: a Q-ésima entra pela vaga "3º · 2ª melhor
+          // campanha", que só se resolve com todos os grupos.
+          destination: s.rank == null ||
+                  poolId.isEmpty ||
+                  isOverall ||
+                  (isExtra && s.rank == qualifiers)
               ? null
               : knockoutDestinationOf(
                   matches: categoryMatches,
@@ -219,6 +244,11 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
               Text(
                 isOverall
                     ? overallQualifiersRuleText(overallQualifiers)
+                    : isExtra
+                    ? extraQualifiersRuleText(
+                        qualifiersPerGroup: qualifiers,
+                        extraQualifiers: extraQualifiers,
+                      )
                     : qualifiers == 1
                         ? 'Um avança.'
                         : '$_qualifiersWord avançam.',
@@ -232,6 +262,26 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
                     myTeamIds: widget.athleteTeamIds,
                   ),
                   overallQualifiers: overallQualifiers,
+                ),
+              ],
+              if (isExtra && myRank == qualifiers) ...[
+                const SizedBox(height: AppSpacing.xs),
+                FocusOverallQualificationNote(
+                  status: extraQualificationOf(
+                    categoryMatches: categoryMatches,
+                    myTeamIds: widget.athleteTeamIds,
+                    qualifiersPerGroup: qualifiers,
+                    extraQualifiers: extraQualifiers,
+                  ),
+                  overallQualifiers: overallQualifiers,
+                  openText: extraQualificationOpenText(
+                    qualifiersPerGroup: qualifiers,
+                    extraQualifiers: extraQualifiers,
+                  ),
+                  closedText: extraQualificationClosedText(
+                    qualifiersPerGroup: qualifiers,
+                    extraQualifiers: extraQualifiers,
+                  ),
                 ),
               ],
             ],
@@ -259,6 +309,7 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
             groups: standingsGroups,
             qualifiersPerGroup: qualifiers,
             overallQualifiers: overallQualifiers,
+            extraQualifiers: isExtra ? extraQualifiers : 0,
             controller: standingsGroups.length > 1 ? _standingsController : null,
             onPageChanged: (i) => setState(() => _standingsPage = i),
           ),
@@ -359,11 +410,18 @@ class FocusOverallQualificationNote extends StatelessWidget {
   const FocusOverallQualificationNote({
     required this.status,
     required this.overallQualifiers,
+    this.openText,
+    this.closedText,
     super.key,
   });
 
   final OverallQualification status;
   final int overallQualifiers;
+
+  /// Textos de "em aberto" / "ficou fora" no lugar dos do modo "melhores
+  /// campanhas" — o modo de vagas extras reaproveita esta nota.
+  final String? openText;
+  final String? closedText;
 
   @override
   Widget build(BuildContext context) {
@@ -374,11 +432,11 @@ class FocusOverallQualificationNote extends StatelessWidget {
           colors.win,
         ),
       OverallQualification.eliminated => (
-          overallQualificationClosedText(overallQualifiers),
+          closedText ?? overallQualificationClosedText(overallQualifiers),
           colors.onSurfaceMuted,
         ),
       OverallQualification.open => (
-          kOverallQualificationOpenText,
+          openText ?? kOverallQualificationOpenText,
           colors.onSurfaceMuted,
         ),
     };
@@ -499,12 +557,14 @@ class _StandingsCarousel extends StatelessWidget {
     required this.qualifiersPerGroup,
     required this.onPageChanged,
     this.overallQualifiers = 0,
+    this.extraQualifiers = 0,
     this.controller,
   });
 
   final List<TournamentPoolStandingsGroup> groups;
   final int qualifiersPerGroup;
   final int overallQualifiers;
+  final int extraQualifiers;
   final ValueChanged<int> onPageChanged;
   final PageController? controller;
 
@@ -515,6 +575,7 @@ class _StandingsCarousel extends StatelessWidget {
         group: groups.first,
         qualifiersPerGroup: qualifiersPerGroup,
         overallQualifiers: overallQualifiers,
+        extraQualifiers: extraQualifiers,
         showFooter: true,
       );
     }
@@ -536,6 +597,7 @@ class _StandingsCarousel extends StatelessWidget {
                 group: groups[i],
                 qualifiersPerGroup: qualifiersPerGroup,
                 overallQualifiers: overallQualifiers,
+                extraQualifiers: extraQualifiers,
                 showFooter: true,
                 padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
               );

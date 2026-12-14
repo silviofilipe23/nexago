@@ -96,14 +96,20 @@ class TournamentGroupViewPage extends ConsumerWidget {
                   .toList();
               final qualifiersPerGroup = offer?.qualifiersPerGroup ?? 2;
               final overallQualifiers = offer?.overallQualifiers ?? 0;
+              final extraQualifiers = offer?.extraQualifiers ?? 0;
+              // Vagas extras comparam a Q-ésima com a dos outros grupos: a
+              // classificação precisa de TODOS os grupos, não só deste.
               final group = buildPoolStandingsGroups(
-                poolMatches: pool,
+                poolMatches: extraQualifiers > 0
+                    ? poolMatchesForCategory(matches, categoryId)
+                    : pool,
                 cardsById: cardsById,
                 qualifiersPerGroup: qualifiersPerGroup,
                 athleteTeamIds: athleteTeamIds,
                 resolvedTeamNamesById: resolvedTeamNames,
                 overallQualifiers: overallQualifiers,
-                knockoutTeamIds: overallQualifiers > 0
+                extraQualifiers: extraQualifiers,
+                knockoutTeamIds: overallQualifiers > 0 || extraQualifiers > 0
                     ? knockoutTeamIdsOf(
                         matches
                             .where((m) => m.categoryId == categoryId)
@@ -170,6 +176,7 @@ class TournamentGroupViewPage extends ConsumerWidget {
                                 group: group,
                                 qualifiersPerGroup: qualifiersPerGroup,
                                 overallQualifiers: overallQualifiers,
+                                extraQualifiers: extraQualifiers,
                               ),
                               Padding(
                                 padding: const EdgeInsets.fromLTRB(

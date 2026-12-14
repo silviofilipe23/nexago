@@ -208,6 +208,10 @@ int? _rankOf(
 /// No modo "melhores campanhas" ([overallQualifiers] > 0) afirma só a
 /// POSIÇÃO: a vaga sai de uma classificação geral entre todos os grupos, que
 /// este grupo sozinho não decide.
+///
+/// Vagas extras ([extraQualifiers] X > 0): colocação < Q
+/// ([qualifiersPerGroup]) classifica, > Q não; a Q-ésima fica sem veredito —
+/// depende das Q-ésimas dos outros grupos.
 List<RoundScenario> roundScenariosOf({
   required List<TournamentMatch> matches,
   required String poolId,
@@ -215,6 +219,7 @@ List<RoundScenario> roundScenariosOf({
   required String myMatchId,
   required int qualifiersPerGroup,
   int overallQualifiers = 0,
+  int extraQualifiers = 0,
 }) {
   final teamId = myTeamId?.trim() ?? '';
   if (poolId.isEmpty || teamId.isEmpty) return const [];
@@ -251,6 +256,7 @@ List<RoundScenario> roundScenariosOf({
         soleDecider: soleDecider,
         qualifiersPerGroup: qualifiersPerGroup,
         overallQualifiers: overallQualifiers,
+        extraQualifiers: extraQualifiers,
       ),
   ];
 }
@@ -263,6 +269,7 @@ RoundScenario _scenarioOf({
   required bool soleDecider,
   required int qualifiersPerGroup,
   required int overallQualifiers,
+  required int extraQualifiers,
 }) {
   if (!soleDecider) {
     return RoundScenario(
@@ -316,6 +323,24 @@ RoundScenario _scenarioOf({
       rank: first,
       qualifies: null,
       text: '${first}º do grupo · a vaga depende da classificação geral',
+    );
+  }
+
+  if (extraQualifiers > 0 && qualifiersPerGroup >= 2) {
+    if (first == qualifiersPerGroup) {
+      return RoundScenario(
+        won: won,
+        rank: first,
+        qualifies: null,
+        text: '${first}º do grupo · a vaga depende dos ${first}ºs dos outros '
+            'grupos',
+      );
+    }
+    return RoundScenario(
+      won: won,
+      rank: first,
+      qualifies: first < qualifiersPerGroup,
+      text: '${first}º do grupo',
     );
   }
 

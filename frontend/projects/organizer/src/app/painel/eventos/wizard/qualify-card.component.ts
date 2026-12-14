@@ -19,15 +19,21 @@ const CAPACITY_RANGE = [2, 128] as const;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [OgCardComponent, OgFormFieldComponent, OgStepperStaticComponent, OgToggleRowComponent],
   template: `
-    <og-card title="Qualify">
-      <p class="og-wizard-hint" style="margin-top:0">Pré-etapa que disputa vagas na chave principal</p>
-      <og-toggle-row
-        title="Esta categoria tem qualify"
-        [desc]="toggleLocked() ? 'O qualify já tem inscritos.' : ''"
-        [on]="!!qualify()"
-        [disabled]="toggleLocked()"
-        (toggled)="onToggle($event)"
-      />
+    <og-card>
+      <div class="og-qualify-head">
+        <div class="og-qualify-head-text">
+          <div class="og-card-title">Qualify</div>
+          <p class="og-wizard-hint">Pré-etapa que disputa vagas na chave principal</p>
+        </div>
+        <og-toggle-row
+          class="og-qualify-toggle"
+          title="Esta categoria tem qualify"
+          [desc]="toggleLocked() ? 'O qualify já tem inscritos.' : ''"
+          [on]="!!qualify()"
+          [disabled]="toggleLocked()"
+          (toggled)="onToggle($event)"
+        />
+      </div>
       @if (qualify(); as q) {
         <div class="og-field-grid" style="margin-top:14px">
           <og-stepper-static label="Vagas via qualify" [value]="'' + q.spots" [disabled]="q.locked" (bump)="bumpSpots(q, $event)" />
@@ -72,6 +78,39 @@ const CAPACITY_RANGE = [2, 128] as const;
     </og-card>
   `,
   styles: `
+    .og-qualify-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .og-qualify-head-text {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+    .og-qualify-head-text .og-wizard-hint {
+      margin: 0;
+    }
+    .og-qualify-toggle {
+      flex: none;
+      padding: 0;
+      border-bottom: none;
+    }
+    .og-wizard-hint {
+      font-family: var(--nx-font-ui);
+      font-size: 12px;
+      color: var(--nx-text-dim);
+      margin: 8px 0 0;
+    }
+    .og-wizard-error {
+      font-family: var(--nx-font-ui);
+      font-size: 12.5px;
+      color: var(--nx-live);
+      margin: 10px 0 0;
+    }
     .og-brl-input {
       gap: 8px;
     }

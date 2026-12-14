@@ -2769,3 +2769,190 @@ button {
   border: 0;
   background: none;
 }
+
+/* ── Construtor de categoria (wizard de torneio) ────────────────
+   Formulário em 2/3 e resumo fixo em 1/3; com pouca largura o resumo desce pro fim. O resumo
+   gruda no topo do `.og-wizard-body`, que é quem rola. Os cortes medem a coluna do wizard (a
+   sidebar do painel come ~240px da janela), não a viewport. */
+
+.og-wizard-col:has(> .og-cat-builder) {
+  container-type: inline-size;
+}
+
+.og-cat-builder {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.og-cat-builder-form {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.og-cat-builder-aside {
+  position: sticky;
+  top: 0;
+  min-width: 0;
+}
+
+/* `1fr` puro tem mínimo `auto`: o stepper e o input de preço empurravam a grade pra fora do card. */
+.og-cat-builder .og-field-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.og-cat-builder .og-field {
+  min-width: 0;
+}
+
+.og-cat-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.og-cat-badge {
+  flex: none;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--nx-r-pill);
+  background: var(--nx-surface-1);
+  border: 1px solid var(--nx-line-strong);
+  font-family: var(--nx-font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--nx-text-mute);
+  display: inline-flex;
+  align-items: center;
+}
+
+.og-cat-field-note.og-wizard-hint {
+  margin-top: 0;
+}
+
+/* Agenda e Vagas & preço lado a lado, mesma altura, ação no rodapé de cada card. */
+.og-cat-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.og-cat-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.og-cat-card-foot {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--nx-line);
+}
+
+.og-cat-card-foot > .og-toggle-row {
+  padding-bottom: 0;
+}
+
+.og-cat-clear-btn {
+  padding: 0;
+}
+
+.og-cat-clear-btn:hover {
+  color: var(--nx-live);
+}
+
+/* Formatos em duas colunas; "em breve" fica à vista, apagado e sem clique. */
+.og-cat-format-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.og-cat-format-grid > .og-radio-row.og-cat-format-off {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background: var(--nx-bg);
+}
+
+/* Regras do formato num painel embutido. */
+.og-cat-rules {
+  margin-top: 16px;
+  padding: 20px;
+  border-radius: var(--nx-r-3);
+  background: var(--nx-bg);
+  border: 1px solid var(--nx-line);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.og-cat-rules-sep {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--nx-line);
+}
+
+.og-cat-rules .og-select-chip:not(.active) {
+  background: var(--nx-surface-0);
+}
+
+.og-cat-note-row {
+  cursor: default;
+}
+
+/* Toggles de set como caixas lado a lado (o `.og-toggle-row` solto é uma linha com divisória). */
+.og-cat-toggle-grid > .og-toggle-row {
+  align-items: flex-start;
+  padding: 14px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-r-3);
+  background: var(--nx-surface-0);
+}
+
+/* Stepper compacto: botões dentro de uma caixa só, cabe em meia coluna do card. */
+.og-cat-builder .og-stepper {
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-r-3);
+  background: var(--nx-surface-0);
+}
+
+.og-cat-builder .og-stepper-btn {
+  width: 36px;
+  height: 36px;
+  font-size: 18px;
+  flex: none;
+}
+
+.og-cat-builder .og-stepper-value {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@container (max-width: 1040px) {
+  .og-cat-builder {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .og-cat-builder-aside {
+    position: static;
+  }
+}
+
+@container (max-width: 600px) {
+  .og-cat-pair,
+  .og-cat-format-grid,
+  .og-cat-builder .og-field-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

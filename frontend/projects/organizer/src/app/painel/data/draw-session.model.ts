@@ -111,6 +111,11 @@ export interface DrawSessionConfig {
    *  mata-mata, copiado da categoria quando a sessão nasce. 0/ausente = por
    *  grupo. Com valor > 0, `qualifiersPerGroup` não é o que se mostra. */
   overallQualifiers?: number;
+  /** Modo "N por grupo + os melhores X-ésimos": quantas `qualifiersPerGroup`-ésimas
+   *  colocadas (as de melhor campanha) também vão ao mata-mata, copiado da
+   *  categoria. 0/ausente = desligado. Com valor > 0, `qualifiersPerGroup` é a
+   *  colocação das vagas extras (passam direto 1…Q−1). */
+  extraQualifiers?: number;
   constraints: DrawConstraints;
 }
 

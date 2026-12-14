@@ -40,7 +40,7 @@ import { QUALIFY_ALL_CLASSIFIED_MESSAGE, QUALIFY_ALL_FIT_MESSAGE, planQualify, q
 import { QUALIFY_PENDING_MESSAGE, mainDrawGate } from './qualify-category-view';
 import { QualifySeedsCardComponent } from './qualify-seeds-card.component';
 import type { OrganizerTournament, OrganizerTournamentCategory } from '../data/tournament.model';
-import { getTournament, saveKocPhasePlan } from '../data/tournaments-repository';
+import { effectiveExtraQualifiers, effectiveQualifiersPerGroup, getTournament, saveKocPhasePlan } from '../data/tournaments-repository';
 import { ChaveamentoContextService } from '../chaveamento/chaveamento-context.service';
 import { OgAvatarComponent } from '../ui/avatar.component';
 import { OgCardComponent } from '../ui/card.component';
@@ -50,10 +50,17 @@ import { OgPageHeaderComponent } from '../ui/page-header.component';
 import { OgToggleRowComponent } from '../ui/toggle-row.component';
 import {
   OVERALL_QUALIFIER_OPTIONS,
+  QUALIFY_MODE_EXTRA,
   QUALIFY_MODE_OVERALL,
   QUALIFY_MODE_PER_GROUP,
   defaultOverallQualifiers,
   describeGroupSizes,
+  extraQualifierOptions,
+  extraQualifiersErrorMessage,
+  extraQualifiersIssueMessage,
+  extraQualifiersLabel,
+  extraQualifiersNote,
+  type ExtraQualifiersChoice,
   groupSizesFor,
   maxGroupCount,
   maxQualifiersPerGroup,
@@ -195,11 +202,14 @@ function sameOrder<T>(a: readonly T[], b: readonly T[]): boolean {
               <div class="og-seeds-stepper" style="margin-top:14px">
                 <span class="lbl">Classificação para o mata-mata</span>
                 <div class="og-filter-bar" role="group" aria-label="Classificação para o mata-mata" data-testid="qualify-mode">
-                  <button type="button" class="og-chip" [class.active]="overallQualifiers() === 0" [attr.aria-pressed]="overallQualifiers() === 0" (click)="setOverallMode(false)">
+                  <button type="button" class="og-chip" [class.active]="qualifyMode() === 'per_group'" [attr.aria-pressed]="qualifyMode() === 'per_group'" (click)="setOverallMode(false)">
                     {{ qualifyModePerGroup }}
                   </button>
-                  <button type="button" class="og-chip" [class.active]="overallQualifiers() > 0" [attr.aria-pressed]="overallQualifiers() > 0" (click)="setOverallMode(true)">
+                  <button type="button" class="og-chip" [class.active]="qualifyMode() === 'overall'" [attr.aria-pressed]="qualifyMode() === 'overall'" (click)="setOverallMode(true)">
                     {{ qualifyModeOverall }}
+                  </button>
+                  <button type="button" class="og-chip" [class.active]="qualifyMode() === 'extra'" [attr.aria-pressed]="qualifyMode() === 'extra'" (click)="setExtraMode()">
+                    {{ qualifyModeExtra }}
                   </button>
                 </div>
               </div>
@@ -213,7 +223,27 @@ function sameOrder<T>(a: readonly T[], b: readonly T[]): boolean {
                   </div>
                   <small class="og-seeds-stepper-note">{{ groupSizesLabel() }}</small>
                 </div>
-                @if (overallQualifiers() === 0) {
+                @if (qualifyMode() === 'extra') {
+                  <div class="og-seeds-stepper">
+                    <span class="lbl">Classificam</span>
+                    @if (extraOptions().length > 0) {
+                      <div class="og-filter-bar og-seeds-overall" role="group" aria-label="Classificados por grupo e vagas extras" data-testid="extra-options">
+                        @for (o of extraOptions(); track o.qualifiersPerGroup) {
+                          <button
+                            type="button"
+                            class="og-chip"
+                            [class.active]="isExtraChoice(o)"
+                            [attr.aria-pressed]="isExtraChoice(o)"
+                            (click)="setExtraChoice(o)"
+                          >
+                            {{ extraLabel(o.qualifiersPerGroup, o.extraQualifiers) }}
+                          </button>
+                        }
+                      </div>
+                    }
+                    <small class="og-seeds-stepper-note">{{ extraNote() }}</small>
+                  </div>
+                } @else if (overallQualifiers() === 0) {
                   <div class="og-seeds-stepper">
                     <span class="lbl">Classificam por grupo</span>
                     <div class="ctrl">
@@ -245,15 +275,18 @@ function sameOrder<T>(a: readonly T[], b: readonly T[]): boolean {
                   </div>
                 }
               </div>
-              <og-groups-knockout-summary
-                [teams]="eligible().length"
-                [groupCount]="groupCount()"
-                [qualifiersPerGroup]="qualifiersPerGroup()"
-                [overallQualifiers]="overallQualifiers()"
-                [courts]="courtsCount()"
-                [matchDurationMin]="matchDurationMin()"
-                (formatChosen)="applyGroupFormat($event)"
-              />
+              @if (!extraUnavailable()) {
+                <og-groups-knockout-summary
+                  [teams]="eligible().length"
+                  [groupCount]="groupCount()"
+                  [qualifiersPerGroup]="planQualifiersPerGroup()"
+                  [overallQualifiers]="overallQualifiers()"
+                  [extraQualifiers]="planExtraQualifiers()"
+                  [courts]="courtsCount()"
+                  [matchDurationMin]="matchDurationMin()"
+                  (formatChosen)="applyGroupFormat($event)"
+                />
+              }
             }
             @if (format() === 'round_robin') {
               @if (eligible().length < rrMinTeams) {
@@ -1121,6 +1154,16 @@ export class SeedsComponent {
   protected readonly overallLabel = overallQualifiersLabel;
   protected readonly qualifyModePerGroup = QUALIFY_MODE_PER_GROUP;
   protected readonly qualifyModeOverall = QUALIFY_MODE_OVERALL;
+  protected readonly qualifyModeExtra = QUALIFY_MODE_EXTRA;
+  protected readonly extraLabel = extraQualifiersLabel;
+  /** Modo "N por grupo + os melhores X-ésimos" ligado. Fica separado do par
+   *  abaixo porque o modo pode estar ligado sem combinação que feche a chave
+   *  para os grupos atuais (aí a tela diz por quê e não publica). */
+  private readonly extraMode = signal(false);
+  /** A combinação do modo de vagas extras, no formato do servidor: Q (a
+   *  colocação das vagas extras, N + 1) e X. `qualifiersPerGroup` continua
+   *  sendo o stepper do modo por grupo, intacto ao alternar. */
+  protected readonly extraChoice = signal<ExtraQualifiersChoice>({ qualifiersPerGroup: 0, extraQualifiers: 0 });
   protected readonly kocMaxTeamsPerRound = signal(KOC_LEGACY_MAX_TEAMS_PER_ROUND);
   protected readonly kocRoundDurationSec = signal(KOC_DEFAULT_ROUND_DURATION_SEC);
   /** Plano em edição. Reproposto sempre que a contagem de inscritas muda. */
@@ -1228,11 +1271,37 @@ export class SeedsComponent {
 
   protected readonly maxQualifiers = computed(() => maxQualifiersPerGroup(this.eligible().length, this.groupCount()));
 
+  /** Qual das três classificações está ligada. "Melhores campanhas" vence,
+   *  como no servidor. */
+  protected readonly qualifyMode = computed<'per_group' | 'overall' | 'extra'>(() =>
+    this.overallQualifiers() > 0 ? 'overall' : this.extraMode() ? 'extra' : 'per_group',
+  );
+
+  /** Combinações do modo de vagas extras que fecham a chave nos grupos atuais. */
+  protected readonly extraOptions = computed(() => extraQualifierOptions(this.eligible().length, this.groupCount()));
+
+  /** Modo de vagas extras ligado sem combinação escolhida: não há o que prever nem publicar. */
+  protected readonly extraUnavailable = computed(() => this.qualifyMode() === 'extra' && this.extraChoice().extraQualifiers === 0);
+
+  /** O Q que vai para as contas e para o servidor: no modo de vagas extras é a
+   *  colocação delas; nos outros, o stepper por grupo. */
+  protected readonly planQualifiersPerGroup = computed(() =>
+    this.qualifyMode() === 'extra' ? this.extraChoice().qualifiersPerGroup : this.qualifiersPerGroup(),
+  );
+
+  protected readonly planExtraQualifiers = computed(() => (this.qualifyMode() === 'extra' ? this.extraChoice().extraQualifiers : 0));
+
+  protected readonly extraNote = computed(() => {
+    const { qualifiersPerGroup, extraQualifiers } = this.extraChoice();
+    if (extraQualifiers > 0) return extraQualifiersNote(qualifiersPerGroup, extraQualifiers);
+    return `Com ${this.groupCount()} grupos nenhuma combinação fecha o mata-mata sem folgas (4, 8, 16 ou 32 classificados). Mude o número de grupos.`;
+  });
+
   /** As contas do formato — a mesma fonte do painel de cálculos. Total de
    *  classificados fora de potência de 2 (3 grupos × 2…) deixou de bloquear: o
    *  servidor monta a chave com folgas pela classificação entre grupos. */
   protected readonly groupsPlan = computed(() =>
-    planGroupsKnockout(this.eligible().length, this.groupCount(), this.qualifiersPerGroup(), this.overallQualifiers()),
+    planGroupsKnockout(this.eligible().length, this.groupCount(), this.planQualifiersPerGroup(), this.overallQualifiers(), this.planExtraQualifiers()),
   );
 
   protected readonly overallNote = computed(() => overallQualifiersNote(this.overallQualifiers()));
@@ -1290,7 +1359,7 @@ export class SeedsComponent {
     if (this.format() === 'king_of_court') return this.eligible().length >= KOC_MIN_TEAMS && this.kocPhases().length > 0;
     if (this.format() === 'double_elimination') return this.deCountOk();
     if (this.format() === 'round_robin') return this.eligible().length >= RR_MIN_TEAMS;
-    if (this.format() === 'groups_knockout') return this.groupsPlan().issue === null && this.groups().length > 0;
+    if (this.format() === 'groups_knockout') return !this.extraUnavailable() && this.groupsPlan().issue === null && this.groups().length > 0;
     return true;
   });
 
@@ -1316,6 +1385,10 @@ export class SeedsComponent {
       const plan = this.groupsPlan();
       if (plan.issue === 'overall_qualifiers_exceed_teams') {
         return `Há ${n} duplas: não dá para classificar as ${overallQualifiersLabel(plan.qualifiers)}.`;
+      }
+      if (this.extraUnavailable()) return `Com ${this.groupCount()} grupos não há vagas extras que fechem o mata-mata: mude o número de grupos.`;
+      if (plan.issue === 'invalid_extra_qualifiers' || plan.issue === 'extra_qualifiers_unbalanced' || plan.issue === 'extra_qualifiers_group_too_small') {
+        return extraQualifiersIssueMessage(plan.issue, plan.groupCount, plan.qualifiersPerGroup, plan.extraQualifiers);
       }
       if (plan.issue !== null) return 'Ajuste os grupos e os classificados: o formato atual não forma um mata-mata.';
       if (this.groups().length === 0) return 'Monte a prévia dos grupos antes de publicar.';
@@ -1378,6 +1451,16 @@ export class SeedsComponent {
         // Sem clamp: total maior que as inscritas fica à vista e bloqueia com
         // o motivo, em vez de a tela trocar o formato da categoria em silêncio.
         this.overallQualifiers.set(cat.overallQualifiers ?? 0);
+        // Vagas extras: o que a chave publicada gravou, senão a categoria. Q
+        // gravado é N + 1; sem conferir se fecha com os grupos de agora — uma
+        // combinação que não fecha fica à vista com o motivo, como acima.
+        const extra = this.overallQualifiers() > 0 ? 0 : effectiveExtraQualifiers(cat);
+        if (extra > 0) {
+          const place = effectiveQualifiersPerGroup(cat);
+          this.extraMode.set(true);
+          this.extraChoice.set({ qualifiersPerGroup: place, extraQualifiers: extra });
+          this.qualifiersPerGroup.set(Math.min(Math.max(1, place - 1), this.maxQualifiers()));
+        }
         this.kocMaxTeamsPerRound.set(kocClampMaxPerRound(cat.kocMaxTeamsPerRound));
         this.kocRoundDurationSec.set(cat.kocRoundDurationSec || KOC_DEFAULT_ROUND_DURATION_SEC);
         // Plano salvo só vale para a contagem com que foi montado; a tela
@@ -1555,9 +1638,44 @@ export class SeedsComponent {
    *  total que ainda elimina metade das duplas; ligar de novo não mexe no total
    *  já escolhido. */
   protected setOverallMode(overall: boolean): void {
+    if (!overall) this.extraMode.set(false);
     if (overall === (this.overallQualifiers() > 0)) return;
     this.overallQualifiers.set(overall ? defaultOverallQualifiers(this.eligible().length) : 0);
     this.feedback.set(null);
+  }
+
+  /** Liga "N por grupo + os melhores X-ésimos". Parte da combinação com o
+   *  mesmo N do stepper por grupo; sem ela, da primeira que fecha a chave.
+   *  Ligar de novo não mexe na combinação já escolhida. */
+  protected setExtraMode(): void {
+    this.overallQualifiers.set(0);
+    this.feedback.set(null);
+    if (this.extraMode()) return;
+    this.extraMode.set(true);
+    const options = this.extraOptions();
+    const sameDirect = options.find((o) => o.qualifiersPerGroup - 1 === this.qualifiersPerGroup());
+    this.extraChoice.set(sameDirect ?? options[0] ?? { qualifiersPerGroup: 0, extraQualifiers: 0 });
+  }
+
+  protected setExtraChoice(choice: ExtraQualifiersChoice): void {
+    this.extraChoice.set(choice);
+    this.qualifiersPerGroup.set(Math.min(Math.max(1, choice.qualifiersPerGroup - 1), this.maxQualifiers()));
+    this.feedback.set(null);
+  }
+
+  protected isExtraChoice(choice: ExtraQualifiersChoice): boolean {
+    const current = this.extraChoice();
+    return current.qualifiersPerGroup === choice.qualifiersPerGroup && current.extraQualifiers === choice.extraQualifiers;
+  }
+
+  /** Trocar o nº de grupos muda o X que fecha a chave: mantém o mesmo N se
+   *  ainda houver combinação para ele, senão a primeira que fecha. */
+  private refitExtraChoice(): void {
+    if (!this.extraMode()) return;
+    const options = this.extraOptions();
+    if (options.some((o) => this.isExtraChoice(o))) return;
+    const samePlace = options.find((o) => o.qualifiersPerGroup === this.extraChoice().qualifiersPerGroup);
+    this.extraChoice.set(samePlace ?? options[0] ?? { qualifiersPerGroup: 0, extraQualifiers: 0 });
   }
 
   protected setOverallQualifiers(total: number): void {
@@ -1578,7 +1696,10 @@ export class SeedsComponent {
     this.groupCountChoice.set(Math.min(Math.max(groupCount, 1), this.maxGroups()));
     this.qualifiersPerGroup.set(Math.min(Math.max(qualifiersPerGroup, 1), this.maxQualifiers()));
     this.feedback.set(null);
-    if (this.groupCount() !== before) this.redraw();
+    if (this.groupCount() !== before) {
+      this.refitExtraChoice();
+      this.redraw();
+    }
   }
 
   /** Rostos da inscrição — todos os atletas do elenco (dupla = 2, equipe = até 5), igual à
@@ -1854,7 +1975,7 @@ export class SeedsComponent {
         this.regenPending.set(true);
         return;
       }
-      this.feedback.set({ ok: false, message: err.message || 'Falha ao publicar a chave.' });
+      this.feedback.set({ ok: false, message: extraQualifiersErrorMessage(e) ?? (err.message || 'Falha ao publicar a chave.') });
     } finally {
       this.publishing.set(false);
     }
@@ -1862,10 +1983,14 @@ export class SeedsComponent {
 
   /** `overallQualifiers` só vai no modo "melhores campanhas"; por grupo o
    *  payload é o de sempre. O por grupo segue junto nos dois modos — o servidor
-   *  decide o que gravar de compatibilidade. */
-  private groupsBracketConfig(): { qualifiersPerGroup: number; overallQualifiers?: number } {
+   *  decide o que gravar de compatibilidade. No modo de vagas extras vão Q (a
+   *  colocação delas, N + 1) e X, os mesmos campos que o servidor grava. */
+  private groupsBracketConfig(): { qualifiersPerGroup: number; overallQualifiers?: number; extraQualifiers?: number } {
     const overall = this.overallQualifiers();
-    return { qualifiersPerGroup: this.qualifiersPerGroup(), ...(overall > 0 ? { overallQualifiers: overall } : {}) };
+    if (overall > 0) return { qualifiersPerGroup: this.qualifiersPerGroup(), overallQualifiers: overall };
+    const extra = this.planExtraQualifiers();
+    if (extra > 0) return { qualifiersPerGroup: this.planQualifiersPerGroup(), extraQualifiers: extra };
+    return { qualifiersPerGroup: this.qualifiersPerGroup() };
   }
 
   protected confirmRegen(): void {

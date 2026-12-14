@@ -4,6 +4,11 @@ import {
   describeByeHolders,
   describeGroupSizes,
   estimateDurationMin,
+  extraQualifierOptions,
+  extraQualifiersErrorMessage,
+  extraQualifiersLabel,
+  extraQualifiersNote,
+  extraQualifiersShortLabel,
   firstRoundPairings,
   knockoutPhaseLabel,
   formatDuration,
@@ -350,6 +355,92 @@ describe('melhores campanhas (overallQualifiers)', () => {
     expect(overallQualifiersLabel(16)).toBe('16 melhores campanhas');
     expect(overallQualifiersNote(16)).toBe(
       'As 16 melhores campanhas entre todos os grupos avançam; os confrontos seguem a ordem da campanha (1ª × 16ª…).',
+    );
+  });
+});
+
+/** Modo "N por grupo + os melhores X-ésimos" (`extraQualifiers`): Q é a
+ *  colocação das vagas extras. Mesmo gabarito de
+ *  `functions/src/organizer-category-ops.extra-qualifiers.test.ts`. */
+describe('vagas extras (extraQualifiers)', () => {
+  it('6 grupos 5/5/5/6/6/6, 2 por grupo + 4 melhores 3ºs: gabarito do servidor', () => {
+    expect(firstRoundPairings(6, 3, 0, 4).map((p) => [p.a, p.b])).toEqual([
+      ['1º · melhor campanha', '3º · 4ª melhor campanha'],
+      ['2º · 2ª melhor campanha', '2º · 3ª melhor campanha'],
+      ['1º · 4ª melhor campanha', '3º · melhor campanha'],
+      ['1º · 5ª melhor campanha', '2º · 6ª melhor campanha'],
+      ['1º · 2ª melhor campanha', '3º · 3ª melhor campanha'],
+      ['2º · melhor campanha', '2º · 4ª melhor campanha'],
+      ['1º · 3ª melhor campanha', '3º · 2ª melhor campanha'],
+      ['1º · 6ª melhor campanha', '2º · 5ª melhor campanha'],
+    ]);
+  });
+
+  it('o plano de 33 duplas: 16 classificados, oitavas cheias, 75 + 16 jogos', () => {
+    const plan = planGroupsKnockout(33, 6, 3, 0, 4);
+    expect(plan.groupSizes).toEqual([6, 6, 6, 5, 5, 5]);
+    expect(plan.issue).toBeNull();
+    expect(plan.seeding).toBe('extra');
+    expect(plan.extraQualifiers).toBe(4);
+    expect(plan.qualifiers).toBe(16);
+    expect(plan.byes).toBe(0);
+    expect(plan.groupMatches).toBe(75);
+    expect(plan.knockoutMatches).toBe(16);
+    expect(plan.eliminatedInGroups).toBe(17);
+  });
+
+  it('recusa o que o servidor recusa', () => {
+    expect(planGroupsKnockout(33, 6, 3, 0, 3).issue).toBe('extra_qualifiers_unbalanced');
+    expect(planGroupsKnockout(10, 2, 3, 0, 2).issue).toBe('invalid_extra_qualifiers');
+    expect(planGroupsKnockout(12, 3, 1, 0, 1).issue).toBe('invalid_extra_qualifiers');
+    // 6 grupos de 2: 2 diretos cabem, mas nenhum grupo tem 3º.
+    expect(planGroupsKnockout(12, 6, 3, 0, 4).issue).toBe('extra_qualifiers_group_too_small');
+    expect(firstRoundPairings(6, 3, 0, 3)).toEqual([]);
+  });
+
+  it('melhores campanhas vence as vagas extras, como no servidor', () => {
+    const plan = planGroupsKnockout(33, 6, 3, 16, 4);
+    expect(plan.seeding).toBe('overall');
+    expect(plan.extraQualifiers).toBe(0);
+  });
+
+  it('sem vagas extras, Q é o "por grupo" de sempre', () => {
+    expect(planGroupsKnockout(33, 6, 3).seeding).toBe('ranked');
+    expect(planGroupsKnockout(33, 6, 3).extraQualifiers).toBe(0);
+  });
+
+  it('só oferece combinações que fecham a chave nos grupos atuais', () => {
+    expect(extraQualifierOptions(33, 6)).toEqual([
+      { qualifiersPerGroup: 2, extraQualifiers: 2 },
+      { qualifiersPerGroup: 3, extraQualifiers: 4 },
+    ]);
+    expect(extraQualifierOptions(12, 3)).toEqual([
+      { qualifiersPerGroup: 2, extraQualifiers: 1 },
+      { qualifiersPerGroup: 3, extraQualifiers: 2 },
+    ]);
+    // Total já em potência de 2 por grupo: não sobra vaga extra.
+    expect(extraQualifierOptions(16, 4)).toEqual([]);
+    expect(extraQualifierOptions(8, 1)).toEqual([]);
+    // 2 grupos: X teria de ser 1, e 2 × N + 1 nunca é potência de 2.
+    expect(extraQualifierOptions(8, 2)).toEqual([]);
+  });
+
+  it('erro do servidor vira a mesma mensagem da prévia', () => {
+    const err = { message: 'cru', details: { reason: 'extra_qualifiers_unbalanced', qualifiersPerGroup: 3, extraQualifiers: 3, groupCount: 6 } };
+    expect(extraQualifiersErrorMessage(err)).toBe(
+      '6 grupos × 2 + 3 = 15 classificados: o total precisa ser 4, 8, 16 ou 32 para o mata-mata fechar sem folgas.',
+    );
+    expect(extraQualifiersErrorMessage({ message: 'Total inválido.', details: { reason: 'invalid_extra_qualifiers' } })).toBe('Total inválido.');
+    expect(extraQualifiersErrorMessage({ message: 'outro', details: { reason: 'bracket_has_results' } })).toBeNull();
+    expect(extraQualifiersErrorMessage(new Error('sem details'))).toBeNull();
+  });
+
+  it('rótulos', () => {
+    expect(extraQualifiersLabel(3, 4)).toBe('2 por grupo + 4 melhores 3ºs');
+    expect(extraQualifiersLabel(2, 1)).toBe('1 por grupo + o melhor 2º');
+    expect(extraQualifiersShortLabel(3, 4)).toBe('melhores 3ºs');
+    expect(extraQualifiersNote(3, 4)).toBe(
+      'Os 2 primeiros de cada grupo passam direto; os 4 melhores 3ºs colocados entre os grupos também avançam (aproveitamento, saldo de sets e de pontos).',
     );
   });
 });

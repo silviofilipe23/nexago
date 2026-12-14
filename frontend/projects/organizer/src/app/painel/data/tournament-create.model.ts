@@ -142,6 +142,12 @@ export interface TournamentCategoryDraft {
    *  classificação geral (todos os grupos juntos) avançam. 0 = por grupo, e aí
    *  vale `qualifiersPerGroup`. */
   overallQualifiers: number;
+  /** Modo "N por grupo + os melhores X-ésimos": quantas `qualifiersPerGroup`-ésimas
+   *  colocadas (as de melhor campanha) também avançam. Com valor > 0,
+   *  `qualifiersPerGroup` é Q, a colocação das vagas extras (passam direto Q − 1
+   *  por grupo): "2 por grupo + 4 melhores 3ºs" = Q 3, X 4. 0 = desligado;
+   *  "melhores campanhas" vence. */
+  extraQualifiers: number;
   /** Config do King of the Court (`teamsPerCourt`/`qualifiersPerRound`/
    *  `roundDurationSec` no doc). Gravada sempre, e não só quando o formato é
    *  KOTC, para o roundtrip de edição não perder a escolha de quem troca de
@@ -289,6 +295,7 @@ export function emptyCategoryDraft(id: string): TournamentCategoryDraft {
     teamsPerGroup: 4,
     qualifiersPerGroup: 2,
     overallQualifiers: 0,
+    extraQualifiers: 0,
     kocTeamsPerCourt: KOC_DEFAULT_TEAMS_PER_COURT,
     kocQualifiersPerRound: KOC_DEFAULT_QUALIFIERS_PER_ROUND,
     kocRoundsPerBracket: 1,

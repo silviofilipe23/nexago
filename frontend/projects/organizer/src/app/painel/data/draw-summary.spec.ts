@@ -84,6 +84,26 @@ describe('formatSummaryOf — fase de grupos', () => {
     });
   });
 
+  it('vagas extras: o resumo leva X, e `qualifiers` é a colocação delas (Q)', () => {
+    const s = session(16, { config: { ...session(16).config, qualifiersPerGroup: 3, extraQualifiers: 4 } });
+    expect(formatSummaryOf(s)).toEqual({
+      kind: 'groups',
+      teams: 16,
+      groups: 4,
+      perGroup: 4,
+      qualifiers: 3,
+      extraQualifiers: 4,
+      exact: true,
+    });
+  });
+
+  it('melhores campanhas vence as vagas extras no resumo', () => {
+    const s = session(16, { config: { ...session(16).config, overallQualifiers: 8, extraQualifiers: 2 } });
+    const summary = formatSummaryOf(s);
+    expect(summary.kind === 'groups' && summary.overallQualifiers).toBe(8);
+    expect(summary.kind === 'groups' && summary.extraQualifiers).toBeUndefined();
+  });
+
   it('overallQualifiers 0 é o modo por grupo: resumo igual ao de antes', () => {
     const s = session(16, { config: { ...session(16).config, overallQualifiers: 0 } });
     expect(formatSummaryOf(s)).toEqual(formatSummaryOf(session(16)));

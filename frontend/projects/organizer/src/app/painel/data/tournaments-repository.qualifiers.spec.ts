@@ -1,4 +1,4 @@
-import { effectiveOverallQualifiers, effectiveQualifiersPerGroup, tournamentFromDoc } from './tournaments-repository';
+import { effectiveExtraQualifiers, effectiveOverallQualifiers, effectiveQualifiersPerGroup, tournamentFromDoc } from './tournaments-repository';
 
 /** Classificados por grupo: mesma ordem do servidor ao gerar a chave
  *  (`organizer-category-ops.ts`) e do app (`tournament_document_mapper.dart`) —
@@ -131,5 +131,48 @@ describe('torneio · melhores campanhas efetivas', () => {
     const cat = tournamentFromDoc('t1', data, null).categories[0]!;
     expect(effectiveOverallQualifiers(cat)).toBe(16);
     expect(effectiveQualifiersPerGroup(cat)).toBe(3);
+  });
+});
+
+/** Modo "N por grupo + os melhores X-ésimos": `categoryOps[cat].bracketConfig.extraQualifiers`
+ *  quando há `bracketConfig` (ausente lá = 0) → `categories[].extraQualifiers` → 0. "Melhores
+ *  campanhas" vence, como no servidor. */
+describe('torneio · vagas extras efetivas', () => {
+  function extraOf(data: Record<string, unknown>): number {
+    return effectiveExtraQualifiers(tournamentFromDoc('t1', data, null).categories[0]!);
+  }
+
+  const category = (fields: Record<string, unknown> = {}) => ({
+    id: 'cat-1',
+    categoryName: 'Dupla Masculina',
+    qualifiersPerGroup: 3,
+    ...fields,
+  });
+
+  it('sem nada configurado: 0, desligado', () => {
+    expect(extraOf({ categories: [category()] })).toBe(0);
+  });
+
+  it('sem chave gerada: vale o da categoria', () => {
+    expect(extraOf({ categories: [category({ extraQualifiers: 4 })] })).toBe(4);
+  });
+
+  it('só inteiro positivo liga o modo', () => {
+    for (const raw of ['4', -1, 1.5, null, true]) {
+      expect(extraOf({ categories: [category({ extraQualifiers: raw })] })).toBe(0);
+    }
+  });
+
+  it('chave gerada: o bracketConfig decide, e o campo ausente lá é 0', () => {
+    const published = (bracketConfig: Record<string, unknown>) => ({
+      categories: [category({ extraQualifiers: 4 })],
+      categoryOps: { 'cat-1': { bracketStatus: 'published', bracketConfig } },
+    });
+    expect(extraOf(published({ qualifiersPerGroup: 3, extraQualifiers: 2 }))).toBe(2);
+    expect(extraOf(published({ qualifiersPerGroup: 2 }))).toBe(0);
+  });
+
+  it('melhores campanhas vence as vagas extras', () => {
+    expect(extraOf({ categories: [category({ overallQualifiers: 16, extraQualifiers: 4 })] })).toBe(0);
   });
 });

@@ -19,6 +19,9 @@ export interface GroupsFormatSummary {
   /** Modo "melhores campanhas": total geral que avança. Só vem quando > 0 —
    *  e aí é ele que a tela mostra, não `qualifiers` (por grupo). */
   overallQualifiers?: number;
+  /** Modo "N por grupo + os melhores X-ésimos": quantas `qualifiers`-ésimas
+   *  passam. Só vem quando > 0 (e sem melhores campanhas, que vence). */
+  extraQualifiers?: number;
   /** A divisão fecha sem grupo desigual. */
   exact: boolean;
 }
@@ -48,6 +51,7 @@ export function formatSummaryOf(session: DrawSession): DrawFormatSummary {
   const groups = groupsOf(session, 0);
   const capacities = groups.map((g) => g.capacity);
   const overallQualifiers = session.config.overallQualifiers ?? 0;
+  const extraQualifiers = overallQualifiers > 0 ? 0 : session.config.extraQualifiers ?? 0;
   return {
     kind: 'groups',
     teams,
@@ -55,6 +59,7 @@ export function formatSummaryOf(session: DrawSession): DrawFormatSummary {
     perGroup: session.config.teamsPerGroup,
     qualifiers: session.config.qualifiersPerGroup,
     ...(overallQualifiers > 0 ? { overallQualifiers } : {}),
+    ...(extraQualifiers > 0 ? { extraQualifiers } : {}),
     // "Fecha exatamente" = todos os grupos do mesmo tamanho.
     exact: capacities.length > 0 && capacities.every((c) => c === capacities[0]),
   };

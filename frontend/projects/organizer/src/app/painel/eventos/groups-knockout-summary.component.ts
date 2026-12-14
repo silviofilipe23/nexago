@@ -3,12 +3,14 @@ import {
   describeByeHolders,
   describeGroupSizes,
   estimateDurationMin,
+  extraQualifiersLabel,
   firstRoundPairings,
   formatDuration,
   nearestValidFormat,
   overallQualifiersLabel,
   planGroupsKnockout,
   suggestGroupFormats,
+  extraQualifiersIssueMessage,
   type GroupsKnockoutIssue,
   type GroupsKnockoutPlan,
 } from '../data/groups-knockout-plan';
@@ -54,7 +56,8 @@ function formatLabel(choice: GroupFormatChoice): string {
  * Com `overallQualifiers` > 0 (modo "melhores campanhas") as contas do mata-mata
  * saem do total geral: chave cheia, sem folga, semeada pela classificação
  * geral. Os formatos sugeridos e a correção de um clique são do modo por grupo
- * e ficam de fora.
+ * e ficam de fora. O mesmo vale para `extraQualifiers` > 0 (modo "N por grupo +
+ * os melhores X-ésimos", com `qualifiersPerGroup` = Q).
  *
  * Só apresenta — o estado (quantos grupos, quantos classificam) é da tela, e
  * este componente pede a troca por `formatChosen`. As contas vêm todas de
@@ -344,6 +347,8 @@ export class GroupsKnockoutSummaryComponent {
   readonly qualifiersPerGroup = input.required<number>();
   /** Modo "melhores campanhas": total da classificação geral que avança. 0 = por grupo. */
   readonly overallQualifiers = input(0);
+  /** Modo "N por grupo + os melhores X-ésimos": quantas Q-ésimas passam. 0 = desligado. */
+  readonly extraQualifiers = input(0);
   /** Quadras do torneio — só para a estimativa de duração. */
   readonly courts = input(0);
   /** Duração padrão de uma partida, em minutos. `0` = sem estimativa. */
@@ -352,14 +357,15 @@ export class GroupsKnockoutSummaryComponent {
   readonly formatChosen = output<GroupFormatChoice>();
 
   protected readonly plan = computed<GroupsKnockoutPlan>(() =>
-    planGroupsKnockout(this.teams(), this.groupCount(), this.qualifiersPerGroup(), this.overallQualifiers()),
+    planGroupsKnockout(this.teams(), this.groupCount(), this.qualifiersPerGroup(), this.overallQualifiers(), this.extraQualifiers()),
   );
 
   protected readonly options = computed<FormatOption[]>(() => {
     const current = this.plan();
     // As sugestões são pares "grupos × classificados por grupo": no modo
-    // "melhores campanhas" prometeriam um formato que a tela não está usando.
-    if (current.seeding === 'overall') return [];
+    // "melhores campanhas" (ou com vagas extras) prometeriam um formato que a
+    // tela não está usando.
+    if (current.seeding === 'overall' || current.seeding === 'extra') return [];
     return suggestGroupFormats(this.teams()).map((plan) => ({
       key: `${plan.groupCount}x${plan.qualifiersPerGroup}`,
       groupCount: plan.groupCount,
@@ -379,7 +385,8 @@ export class GroupsKnockoutSummaryComponent {
 
   /** O formato válido mais próximo — só interessa quando o atual não vale. */
   protected readonly fix = computed<GroupFormatChoice | null>(() => {
-    if (this.plan().issue === null || this.plan().seeding === 'overall') return null;
+    const { issue, seeding } = this.plan();
+    if (issue === null || seeding === 'overall' || seeding === 'extra') return null;
     const nearest = nearestValidFormat(this.teams(), this.groupCount(), this.qualifiersPerGroup());
     return nearest ? { groupCount: nearest.groupCount, qualifiersPerGroup: nearest.qualifiersPerGroup } : null;
   });
@@ -410,6 +417,9 @@ export class GroupsKnockoutSummaryComponent {
   protected readonly qualifiersLabel = computed(() => {
     const plan = this.plan();
     if (plan.seeding === 'overall') return `${overallQualifiersLabel(plan.qualifiers)} entre todos os grupos`;
+    if (plan.seeding === 'extra') {
+      return `${plural(plan.qualifiers, 'classificado', 'classificados')} (${extraQualifiersLabel(plan.qualifiersPerGroup, plan.extraQualifiers)})`;
+    }
     return `${plural(plan.qualifiers, 'classificado', 'classificados')} (${plan.groupCount} × ${plan.qualifiersPerGroup})`;
   });
 
@@ -428,6 +438,10 @@ export class GroupsKnockoutSummaryComponent {
       return `Chave montada pela classificação geral (médias por jogo): 1ª × ${plan.qualifiers}ª, 2ª × ${plan.qualifiers - 1}ª… A colocação no grupo não conta.`;
     }
     if (plan.seeding === 'crossover') return 'Cruzamento fixo entre os grupos.';
+    if (plan.seeding === 'extra') {
+      const place = plan.qualifiersPerGroup;
+      return `Chave montada pela classificação entre grupos (aproveitamento, depois saldo médio por jogo): 1ºs, depois 2ºs…, e os melhores ${place}ºs por último. Sem folga.`;
+    }
     if (plan.groupCount === 1) {
       const holders = plan.byes === 1 ? 'o 1º colocado' : `os ${plan.byes} primeiros colocados`;
       return `Folga na 1ª fase para ${holders} do grupo.`;
@@ -445,7 +459,7 @@ export class GroupsKnockoutSummaryComponent {
    */
   protected readonly rematchNote = computed(() => {
     const plan = this.plan();
-    if (plan.seeding !== 'ranked' || plan.groupCount < 2) return null;
+    if ((plan.seeding !== 'ranked' && plan.seeding !== 'extra') || plan.groupCount < 2) return null;
     return 'Se um confronto repetir um jogo da fase de grupos, duplas da mesma colocação trocam de vaga entre si — ninguém ganha nem perde folga.';
   });
 
@@ -471,7 +485,7 @@ export class GroupsKnockoutSummaryComponent {
 
   protected readonly pairings = computed(() => {
     const plan = this.plan();
-    return plan.issue === null ? firstRoundPairings(plan.groupCount, plan.qualifiersPerGroup, this.overallQualifiers()) : [];
+    return plan.issue === null ? firstRoundPairings(plan.groupCount, plan.qualifiersPerGroup, this.overallQualifiers(), plan.extraQualifiers) : [];
   });
 
   protected readonly firstPhaseName = computed(() => this.plan().phases[0]?.label ?? '');
@@ -492,6 +506,10 @@ export class GroupsKnockoutSummaryComponent {
         return `${overallQualifiersLabel(plan.qualifiers)} não fecham uma chave sem folga — escolha 4, 8, 16 ou 32.`;
       case 'overall_qualifiers_exceed_teams':
         return `Há ${plural(plan.teams, 'dupla', 'duplas')} — não dá para classificar as ${overallQualifiersLabel(plan.qualifiers)}. Escolha um total menor.`;
+      case 'invalid_extra_qualifiers':
+      case 'extra_qualifiers_unbalanced':
+      case 'extra_qualifiers_group_too_small':
+        return extraQualifiersIssueMessage(issue, plan.groupCount, plan.qualifiersPerGroup, plan.extraQualifiers);
     }
   }
 }

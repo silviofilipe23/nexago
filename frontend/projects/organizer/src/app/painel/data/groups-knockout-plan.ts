@@ -7,14 +7,18 @@
  * nascendo no servidor (`buildGroupsKnockoutMatches`); aqui mora só a prévia.
  */
 
-/** Por que o formato escolhido não pode ser publicado. Os dois últimos são do
- *  modo "melhores campanhas" e levam o nome da recusa do servidor. */
+/** Por que o formato escolhido não pode ser publicado. Os de `overall_` são do
+ *  modo "melhores campanhas" e os de `extra_` do modo "N por grupo + os
+ *  melhores X-ésimos"; levam o nome da recusa do servidor. */
 export type GroupsKnockoutIssue =
   | 'too_few_teams'
   | 'group_too_small'
   | 'too_few_qualifiers'
   | 'invalid_overall_qualifiers'
-  | 'overall_qualifiers_exceed_teams';
+  | 'overall_qualifiers_exceed_teams'
+  | 'invalid_extra_qualifiers'
+  | 'extra_qualifiers_unbalanced'
+  | 'extra_qualifiers_group_too_small';
 
 /** Uma fase do mata-mata: quantos jogos de verdade e quantas duplas folgam nela. */
 export interface KnockoutPhase {
@@ -27,10 +31,14 @@ export interface GroupsKnockoutPlan {
   teams: number;
   groupCount: number;
   qualifiersPerGroup: number;
+  /** Vagas extras do modo "N por grupo + os melhores X-ésimos"; 0 = desligado.
+   *  Com X > 0, `qualifiersPerGroup` é Q, a colocação das vagas extras. */
+  extraQualifiers: number;
   /** Do maior para o menor; a diferença entre grupos nunca passa de 1. */
   groupSizes: number[];
   groupMatches: number;
-  /** `grupos × classificados`; no modo "melhores campanhas", o total escolhido. */
+  /** `grupos × classificados`; no modo "melhores campanhas", o total escolhido;
+   *  no modo de vagas extras, `grupos × (Q − 1) + X`. */
   qualifiers: number;
   bracketSize: number;
   byes: number;
@@ -40,8 +48,10 @@ export interface GroupsKnockoutPlan {
    * fora disso, eliminatória semeada pela classificação entre grupos, com folga
    * para os melhores. `overall` = modo "melhores campanhas": as K melhores de
    * UMA classificação geral, 1ª × Kª, sem olhar a colocação no grupo.
+   * `extra` = modo "N por grupo + os melhores X-ésimos": eliminatória semeada
+   * (1ºs, 2ºs… até Q−1, depois as X melhores Q-ésimas), sem folga.
    */
-  seeding: 'crossover' | 'ranked' | 'overall';
+  seeding: 'crossover' | 'ranked' | 'overall' | 'extra';
   phases: KnockoutPhase[];
   thirdPlace: boolean;
   knockoutMatches: number;
@@ -88,6 +98,7 @@ const MAX_QUALIFIERS_PER_GROUP = 4;
  *  nas regras padrão e na tela de Gerar chave. */
 export const QUALIFY_MODE_PER_GROUP = 'Por grupo';
 export const QUALIFY_MODE_OVERALL = 'Melhores campanhas';
+export const QUALIFY_MODE_EXTRA = 'Por grupo + melhores colocados';
 
 /** Totais oferecidos no modo "melhores campanhas": potências de 2, então a
  *  chave nasce cheia, sem folga. */
@@ -114,6 +125,122 @@ export function overallQualifiersNote(overallQualifiers: number): string {
 export function defaultOverallQualifiers(teams: number): number {
   const fitting = OVERALL_QUALIFIER_OPTIONS.filter((option) => option * 2 <= teams);
   return fitting[fitting.length - 1] ?? OVERALL_QUALIFIER_OPTIONS[0]!;
+}
+
+/**
+ * Modo "N por grupo + os melhores X-ésimos". Gravado como Q = N + 1
+ * (`qualifiersPerGroup`, a colocação das vagas extras) e X (`extraQualifiers`):
+ * "2 por grupo + 4 melhores 3ºs" é Q 3, X 4. Q é o "Top Q" que o app antigo lê.
+ */
+export interface ExtraQualifiersChoice {
+  /** Q: a colocação das vagas extras (N + 1). */
+  qualifiersPerGroup: number;
+  /** X: quantas Q-ésimas colocadas passam. */
+  extraQualifiers: number;
+}
+
+/** "2 por grupo + 4 melhores 3ºs" · "1 por grupo + o melhor 2º". Recebe Q e X. */
+export function extraQualifiersLabel(qualifiersPerGroup: number, extraQualifiers: number): string {
+  const direct = qualifiersPerGroup - 1;
+  const extras = extraQualifiers === 1 ? `o melhor ${qualifiersPerGroup}º` : `${extraQualifiers} melhores ${qualifiersPerGroup}ºs`;
+  return `${direct} por grupo + ${extras}`;
+}
+
+/** Rótulo curto das vagas extras, para o resumo do sorteio: "melhores 3ºs". */
+export function extraQualifiersShortLabel(qualifiersPerGroup: number, extraQualifiers: number): string {
+  return extraQualifiers === 1 ? `melhor ${qualifiersPerGroup}º` : `melhores ${qualifiersPerGroup}ºs`;
+}
+
+/** A explicação do modo, mostrada ao lado da escolha. */
+export function extraQualifiersNote(qualifiersPerGroup: number, extraQualifiers: number): string {
+  const direct = qualifiersPerGroup - 1;
+  const places = direct === 1 ? 'O 1º de cada grupo passa direto' : `Os ${direct} primeiros de cada grupo passam direto`;
+  const extras = extraQualifiers === 1
+    ? `o melhor ${qualifiersPerGroup}º colocado entre os grupos também avança`
+    : `os ${extraQualifiers} melhores ${qualifiersPerGroup}ºs colocados entre os grupos também avançam`;
+  return `${places}; ${extras} (aproveitamento, saldo de sets e de pontos).`;
+}
+
+/** Recusas do servidor ao modo de vagas extras (`details.reason`). */
+const EXTRA_QUALIFIERS_REASONS = ['invalid_extra_qualifiers', 'extra_qualifiers_unbalanced', 'extra_qualifiers_group_too_small'] as const;
+type ExtraQualifiersReason = (typeof EXTRA_QUALIFIERS_REASONS)[number];
+
+function isExtraQualifiersReason(reason: unknown): reason is ExtraQualifiersReason {
+  return EXTRA_QUALIFIERS_REASONS.includes(reason as ExtraQualifiersReason);
+}
+
+/** Recusa do modo de vagas extras em português — a prévia e o erro do servidor
+ *  (`details.reason`) usam o mesmo texto. */
+export function extraQualifiersIssueMessage(
+  issue: ExtraQualifiersReason,
+  groupCount: number,
+  qualifiersPerGroup: number,
+  extraQualifiers: number,
+): string {
+  const direct = qualifiersPerGroup - 1;
+  const label = extraQualifiersLabel(qualifiersPerGroup, extraQualifiers);
+  switch (issue) {
+    case 'extra_qualifiers_unbalanced':
+      return `${groupCount} grupos × ${direct} + ${extraQualifiers} = ${groupCount * direct + extraQualifiers} classificados: o total precisa ser 4, 8, 16 ou 32 para o mata-mata fechar sem folgas.`;
+    case 'extra_qualifiers_group_too_small':
+      return `Os grupos não têm duplas suficientes para ${label}.`;
+    case 'invalid_extra_qualifiers':
+      return 'As vagas extras precisam ser de 1 até o número de grupos menos 1, com ao menos 1 classificado direto por grupo.';
+  }
+}
+
+/**
+ * Recusa do servidor ao modo de vagas extras (`details.reason` da callable de
+ * gerar chave ou de criar o sorteio) em português amigável; `null` quando o
+ * erro é outro. Sem os números em `details`, cai na mensagem do servidor.
+ */
+export function extraQualifiersErrorMessage(error: unknown): string | null {
+  const details = (error as { details?: Record<string, unknown> } | null)?.details;
+  if (!details || !isExtraQualifiersReason(details['reason'])) return null;
+  const { groupCount, qualifiersPerGroup, extraQualifiers } = details;
+  if (typeof groupCount !== 'number' || typeof qualifiersPerGroup !== 'number' || typeof extraQualifiers !== 'number') {
+    return (error as { message?: string }).message || 'A combinação de classificados não fecha o mata-mata.';
+  }
+  return extraQualifiersIssueMessage(details['reason'], groupCount, qualifiersPerGroup, extraQualifiers);
+}
+
+/**
+ * Combinações válidas do modo de vagas extras para os grupos atuais, da menor
+ * para a maior. Para cada N há no máximo um X que fecha a chave (o total
+ * `grupos × N + X`, com 1 ≤ X < grupos, só cabe numa potência de 2).
+ */
+export function extraQualifierOptions(teams: number, groupCount: number): ExtraQualifiersChoice[] {
+  const sizes = groupSizesFor(teams, groupCount);
+  const groups = sizes.length;
+  const options: ExtraQualifiersChoice[] = [];
+  if (groups < 2) return options;
+  for (let direct = 1; direct < MAX_QUALIFIERS_PER_GROUP; direct++) {
+    const total = nextPowerOfTwo(groups * direct + 1);
+    const extra = total - groups * direct;
+    const choice = { qualifiersPerGroup: direct + 1, extraQualifiers: extra };
+    if (extraIssue(choice.qualifiersPerGroup, extra, sizes) === null) options.push(choice);
+  }
+  return options;
+}
+
+/**
+ * Recusas do modo de vagas extras — as mesmas do servidor
+ * (`extraQualifiersIssue`): Q ≥ 2, 1 ≤ X < grupos, `grupos × (Q−1) + X`
+ * potência de 2, todo grupo com Q−1 duplas e ao menos X grupos com uma Q-ésima.
+ */
+function extraIssue(qualifiersPerGroup: number, extraQualifiers: number, sizes: readonly number[]): GroupsKnockoutIssue | null {
+  if (
+    !Number.isInteger(qualifiersPerGroup) || qualifiersPerGroup < 2 ||
+    !Number.isInteger(extraQualifiers) || extraQualifiers < 1 ||
+    extraQualifiers >= sizes.length
+  ) {
+    return 'invalid_extra_qualifiers';
+  }
+  const direct = qualifiersPerGroup - 1;
+  if (!isPowerOfTwo(sizes.length * direct + extraQualifiers)) return 'extra_qualifiers_unbalanced';
+  if (sizes.some((size) => size < direct)) return 'extra_qualifiers_group_too_small';
+  if (sizes.filter((size) => size >= qualifiersPerGroup).length < extraQualifiers) return 'extra_qualifiers_group_too_small';
+  return null;
 }
 
 function isPowerOfTwo(n: number): boolean {
@@ -227,14 +354,18 @@ function perGroupIssue(smallestGroup: number, perGroup: number, qualifiers: numb
 /**
  * `overallQualifiers` > 0 liga o modo "melhores campanhas": passam as K
  * melhores de uma classificação geral e `qualifiersPerGroup` deixa de contar.
- * 0 (ou ausente) é o modo por grupo, como sempre foi.
+ * `extraQualifiers` > 0 (e sem melhores campanhas, que vence como no servidor)
+ * liga o modo "N por grupo + os melhores X-ésimos": `qualifiersPerGroup` é Q e
+ * passam 1…Q−1 de cada grupo mais as X melhores Q-ésimas.
+ * 0 (ou ausente) nos dois é o modo por grupo, como sempre foi.
  */
-export function planGroupsKnockout(teams: number, groupCount: number, qualifiersPerGroup: number, overallQualifiers = 0): GroupsKnockoutPlan {
+export function planGroupsKnockout(teams: number, groupCount: number, qualifiersPerGroup: number, overallQualifiers = 0, extraQualifiers = 0): GroupsKnockoutPlan {
   const groupSizes = groupSizesFor(teams, groupCount);
   const groups = groupSizes.length;
   const perGroup = Math.max(1, Math.floor(qualifiersPerGroup));
   const overall = overallQualifiers > 0 ? Math.floor(overallQualifiers) : 0;
-  const qualifiers = overall > 0 ? overall : groups * perGroup;
+  const extra = overall === 0 && extraQualifiers > 0 ? Math.floor(extraQualifiers) : 0;
+  const qualifiers = overall > 0 ? overall : extra > 0 ? groups * (perGroup - 1) + extra : groups * perGroup;
   const smallest = groupSizes[groupSizes.length - 1] ?? 0;
   const largest = groupSizes[0] ?? 0;
 
@@ -243,7 +374,9 @@ export function planGroupsKnockout(teams: number, groupCount: number, qualifiers
       ? 'too_few_teams'
       : overall > 0
         ? overallIssue(overall, teams)
-        : perGroupIssue(smallest, perGroup, qualifiers);
+        : extra > 0
+          ? extraIssue(perGroup, extra, groupSizes)
+          : perGroupIssue(smallest, perGroup, qualifiers);
 
   const bracketSize = qualifiers >= MIN_QUALIFIERS ? nextPowerOfTwo(qualifiers) : 0;
   const byes = Math.max(0, bracketSize - qualifiers);
@@ -256,12 +389,13 @@ export function planGroupsKnockout(teams: number, groupCount: number, qualifiers
     teams,
     groupCount: groups,
     qualifiersPerGroup: perGroup,
+    extraQualifiers: extra,
     groupSizes,
     groupMatches,
     qualifiers,
     bracketSize,
     byes,
-    seeding: overall > 0 ? 'overall' : isPowerOfTwo(qualifiers) ? 'crossover' : 'ranked',
+    seeding: overall > 0 ? 'overall' : extra > 0 ? 'extra' : isPowerOfTwo(qualifiers) ? 'crossover' : 'ranked',
     phases,
     thirdPlace,
     knockoutMatches,
@@ -375,13 +509,30 @@ function crossoverPairings(groupCount: number, qualifiersPerGroup: number): Firs
   return pairs;
 }
 
-function rankedPairings(groupCount: number, qualifiersPerGroup: number): FirstRoundPairing[] {
+/** Vagas em ordem de seed: todos os 1ºs, depois os 2ºs… até `qualifiersPerGroup`. */
+function rankedSeeds(groupCount: number, qualifiersPerGroup: number): string[] {
   const seeds: string[] = [];
   for (let place = 1; place <= qualifiersPerGroup; place++) {
     // Grupo único: a vaga é a colocação no próprio grupo, como no servidor.
     if (groupCount === 1) seeds.push(fixedSlotLabel(place, 0));
     else for (let rank = 1; rank <= groupCount; rank++) seeds.push(rankedSlotLabel(place, rank));
   }
+  return seeds;
+}
+
+function rankedPairings(groupCount: number, qualifiersPerGroup: number): FirstRoundPairing[] {
+  return seededPairings(rankedSeeds(groupCount, qualifiersPerGroup));
+}
+
+/** Modo de vagas extras: 1ºs, 2ºs… até Q−1, depois as X melhores Q-ésimas —
+ *  `extraQualifierEntrants` do servidor. O total é potência de 2: sem folga. */
+function extraPairings(groupCount: number, qualifiersPerGroup: number, extraQualifiers: number): FirstRoundPairing[] {
+  const extras = Array.from({ length: extraQualifiers }, (_, i) => rankedSlotLabel(qualifiersPerGroup, i + 1));
+  return seededPairings([...rankedSeeds(groupCount, qualifiersPerGroup - 1), ...extras]);
+}
+
+/** Espalha as vagas em ordem de seed pela chave padrão; quem fica sem par folga. */
+function seededPairings(seeds: readonly string[]): FirstRoundPairing[] {
   const slots = standardSeedSlots(nextPowerOfTwo(seeds.length)).map((seed) => seeds[seed - 1] ?? null);
   const pairs: FirstRoundPairing[] = [];
   for (let i = 0; i < slots.length; i += 2) {
@@ -414,10 +565,16 @@ function overallPairings(overallQualifiers: number): FirstRoundPairing[] {
  * não entrega.
  *
  * Com `overallQualifiers` > 0 (modo "melhores campanhas") os grupos não entram
- * na conta: a chave é semeada pela classificação geral.
+ * na conta: a chave é semeada pela classificação geral. Com `extraQualifiers`
+ * > 0, `qualifiersPerGroup` é Q (a colocação das vagas extras).
  */
-export function firstRoundPairings(groupCount: number, qualifiersPerGroup: number, overallQualifiers = 0): FirstRoundPairing[] {
+export function firstRoundPairings(groupCount: number, qualifiersPerGroup: number, overallQualifiers = 0, extraQualifiers = 0): FirstRoundPairing[] {
   if (overallQualifiers > 0) return isPowerOfTwo(overallQualifiers) ? overallPairings(overallQualifiers) : [];
+  if (extraQualifiers > 0) {
+    const total = groupCount * (qualifiersPerGroup - 1) + extraQualifiers;
+    const valid = groupCount >= 2 && qualifiersPerGroup >= 2 && extraQualifiers < groupCount && isPowerOfTwo(total);
+    return valid ? extraPairings(groupCount, qualifiersPerGroup, extraQualifiers) : [];
+  }
   const qualifiers = groupCount * qualifiersPerGroup;
   if (groupCount < 1 || qualifiersPerGroup < 1 || qualifiers < MIN_QUALIFIERS) return [];
   return isPowerOfTwo(qualifiers)

@@ -134,7 +134,9 @@ interface Internals {
   overallQualifiers: WritableSignal<number>;
   setOverallMode(overall: boolean): void;
   setOverallQualifiers(total: number): void;
-  groupsBracketConfig(): { qualifiersPerGroup: number; overallQualifiers?: number };
+  setExtraMode(): void;
+  extraChoice: WritableSignal<{ qualifiersPerGroup: number; extraQualifiers: number }>;
+  groupsBracketConfig(): { qualifiersPerGroup: number; overallQualifiers?: number; extraQualifiers?: number };
   publishSummary(): string;
   canPublish(): boolean;
   groups(): Array<{ id: string; teamIds: string[] }>;
@@ -494,8 +496,8 @@ describe('SeedsComponent — grupos + mata-mata: melhores campanhas', () => {
   it('por grupo é a largada: o stepper de sempre e o payload sem overallQualifiers', async () => {
     const internals = await mount(10);
     const mode = chips('qualify-mode');
-    expect(mode.map(chipText)).toEqual(['Por grupo', 'Melhores campanhas']);
-    expect(mode.map((c) => c.classList.contains('active'))).toEqual([true, false]);
+    expect(mode.map(chipText)).toEqual(['Por grupo', 'Melhores campanhas', 'Por grupo + melhores colocados']);
+    expect(mode.map((c) => c.classList.contains('active'))).toEqual([true, false, false]);
     expect(stepperLabels()).toEqual(['Classificação para o mata-mata', 'Grupos', 'Classificam por grupo']);
     expect(el().querySelector('[data-testid="overall-options"]')).toBeNull();
     expect(internals.groupsBracketConfig()).toEqual({ qualifiersPerGroup: 2 });
@@ -563,6 +565,108 @@ describe('SeedsComponent — grupos + mata-mata: melhores campanhas', () => {
     internals.setOverallQualifiers(8);
     internals.setOverallMode(true);
     expect(internals.overallQualifiers()).toBe(8);
+  });
+});
+
+/** Terceiro modo: N por grupo + os X melhores (N+1)-ésimos. O servidor recebe
+ *  Q = N + 1 e X (`extraQualifiers`). */
+describe('SeedsComponent — grupos + mata-mata: vagas extras', () => {
+  let fixture: ComponentFixture<SeedsComponent>;
+
+  async function mount(teamCount: number): Promise<Internals> {
+    await TestBed.configureTestingModule({
+      imports: [SeedsComponent],
+      providers: [provideZonelessChangeDetection(), provideRouter([])],
+    }).compileComponents();
+    fixture = TestBed.createComponent(SeedsComponent);
+    fixture.componentRef.setInput('catId', 'femB');
+    await fixture.whenStable();
+    const internals = fixture.componentInstance as unknown as Internals;
+    internals.tournament.set(tournament());
+    internals.eligible.set(
+      Array.from({ length: teamCount }, (_, i) =>
+        inscription({ id: `i${i + 1}`, teamId: `team-${i + 1}`, teamName: `Dupla ${i + 1} / X` }),
+      ),
+    );
+    internals.loading.set(false);
+    internals.redraw();
+    await fixture.whenStable();
+    return internals;
+  }
+
+  const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const chips = (testId: string): HTMLButtonElement[] => Array.from(el().querySelectorAll<HTMLButtonElement>(`[data-testid="${testId}"] .og-chip`));
+  const chipText = (chip: HTMLButtonElement): string => (chip.textContent ?? '').trim();
+
+  it('33 duplas em 6 grupos: só oferece o que fecha e manda Q 3 + X 4', async () => {
+    const internals = await mount(33);
+    internals.applyGroupFormat({ groupCount: 6, qualifiersPerGroup: 2 });
+    await fixture.whenStable();
+    chips('qualify-mode')[2]!.click();
+    await fixture.whenStable();
+    expect(chips('qualify-mode').map((c) => c.classList.contains('active'))).toEqual([false, false, true]);
+    expect(chips('extra-options').map(chipText)).toEqual(['1 por grupo + 2 melhores 2ºs', '2 por grupo + 4 melhores 3ºs']);
+    expect(chips('extra-options').map((c) => c.classList.contains('active'))).toEqual([false, true]);
+    expect(el().textContent).toContain('Os 2 primeiros de cada grupo passam direto; os 4 melhores 3ºs colocados entre os grupos também avançam');
+    expect(el().querySelector('og-groups-knockout-summary')?.textContent).toContain('3º · 4ª melhor campanha');
+    expect(internals.canPublish()).toBeTrue();
+    expect(internals.groupsBracketConfig()).toEqual({ qualifiersPerGroup: 3, extraQualifiers: 4 });
+    expect(internals.publishSummary()).toContain('33 duplas');
+  });
+
+  it('escolher a outra combinação troca o payload; voltar para "Por grupo" mantém o N', async () => {
+    const internals = await mount(33);
+    internals.applyGroupFormat({ groupCount: 6, qualifiersPerGroup: 2 });
+    internals.setExtraMode();
+    await fixture.whenStable();
+    chips('extra-options')[0]!.click();
+    await fixture.whenStable();
+    expect(internals.groupsBracketConfig()).toEqual({ qualifiersPerGroup: 2, extraQualifiers: 2 });
+    chips('qualify-mode')[0]!.click();
+    await fixture.whenStable();
+    expect(internals.groupsBracketConfig()).toEqual({ qualifiersPerGroup: 1 });
+  });
+
+  it('trocar o nº de grupos reajusta X para o mesmo N', async () => {
+    const internals = await mount(33);
+    internals.applyGroupFormat({ groupCount: 6, qualifiersPerGroup: 2 });
+    internals.setExtraMode();
+    internals.applyGroupFormat({ groupCount: 5, qualifiersPerGroup: 2 });
+    await fixture.whenStable();
+    // 5 grupos × 2 = 10 → 16 pede 6 extras, mais que os grupos; 5 × 1 + 3 = 8 fecha.
+    expect(internals.groupsBracketConfig()).toEqual({ qualifiersPerGroup: 2, extraQualifiers: 3 });
+    expect(internals.canPublish()).toBeTrue();
+  });
+
+  it('sem combinação que feche nos grupos atuais: avisa e não publica', async () => {
+    const internals = await mount(16);
+    internals.applyGroupFormat({ groupCount: 4, qualifiersPerGroup: 2 });
+    internals.setExtraMode();
+    await fixture.whenStable();
+    expect(chips('extra-options').length).toBe(0);
+    expect(el().querySelector('og-groups-knockout-summary')).toBeNull();
+    expect(el().textContent).toContain('Com 4 grupos nenhuma combinação fecha o mata-mata sem folgas');
+    expect(internals.canPublish()).toBeFalse();
+    expect(internals.publishSummary()).toBe('Com 4 grupos não há vagas extras que fechem o mata-mata: mude o número de grupos.');
+  });
+
+  it('combinação gravada que não fecha: fica à vista com o motivo', async () => {
+    const internals = await mount(33);
+    internals.applyGroupFormat({ groupCount: 6, qualifiersPerGroup: 2 });
+    internals.setExtraMode();
+    internals.extraChoice.set({ qualifiersPerGroup: 3, extraQualifiers: 3 });
+    await fixture.whenStable();
+    expect(internals.canPublish()).toBeFalse();
+    expect(internals.publishSummary()).toContain('15 classificados');
+  });
+
+  it('melhores campanhas desliga as vagas extras', async () => {
+    const internals = await mount(33);
+    internals.setExtraMode();
+    internals.setOverallMode(true);
+    await fixture.whenStable();
+    expect(chips('qualify-mode').map((c) => c.classList.contains('active'))).toEqual([false, true, false]);
+    expect(internals.groupsBracketConfig().extraQualifiers).toBeUndefined();
   });
 });
 

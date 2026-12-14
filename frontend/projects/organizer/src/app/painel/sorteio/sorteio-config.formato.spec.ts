@@ -206,6 +206,19 @@ describe('SorteioConfigComponent · formato da sessão', () => {
     ]);
   });
 
+  it('sessão com vagas extras mostra os diretos e as melhores Q-ésimas', async () => {
+    await open('groups_knockout');
+    fixture.componentInstance['session'].set(groupsSession({ qualifiersPerGroup: 3, extraQualifiers: 2 }));
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const stats = fixture.componentInstance['formatStats']();
+    expect(stats.slice(-2)).toEqual([
+      { label: 'classificam', value: 2 },
+      { label: 'melhores 3ºs', value: 2 },
+    ]);
+  });
+
   it('sessão no modo melhores campanhas mostra o total geral, não o número por grupo', async () => {
     await open('groups_knockout');
     fixture.componentInstance['session'].set(groupsSession({ overallQualifiers: 4 }));

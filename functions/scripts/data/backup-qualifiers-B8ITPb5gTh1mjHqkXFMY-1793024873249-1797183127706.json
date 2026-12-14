@@ -1,0 +1,96 @@
+{
+  "bracketConfig": {
+    "qualifiersPerGroup": 3,
+    "overallQualifiers": 16
+  },
+  "matches": [
+    {
+      "id": "kdKIk7cQjg51oxmMFBTC",
+      "teamAQualifier": {
+        "overall": 1
+      },
+      "teamBQualifier": {
+        "overall": 16
+      },
+      "teamADescription": "Melhor campanha",
+      "teamBDescription": "16ª melhor campanha"
+    },
+    {
+      "id": "u7MDVHKiinimpKzhf2G5",
+      "teamAQualifier": {
+        "overall": 8
+      },
+      "teamBQualifier": {
+        "overall": 9
+      },
+      "teamADescription": "8ª melhor campanha",
+      "teamBDescription": "9ª melhor campanha"
+    },
+    {
+      "id": "SxecMLDl1gnhgvLfcdYj",
+      "teamAQualifier": {
+        "overall": 4
+      },
+      "teamBQualifier": {
+        "overall": 13
+      },
+      "teamADescription": "4ª melhor campanha",
+      "teamBDescription": "13ª melhor campanha"
+    },
+    {
+      "id": "AE5hC965xUEKTdafReSD",
+      "teamAQualifier": {
+        "overall": 5
+      },
+      "teamBQualifier": {
+        "overall": 12
+      },
+      "teamADescription": "5ª melhor campanha",
+      "teamBDescription": "12ª melhor campanha"
+    },
+    {
+      "id": "ZbIYWZrQgHsIsUuOV6DZ",
+      "teamAQualifier": {
+        "overall": 2
+      },
+      "teamBQualifier": {
+        "overall": 15
+      },
+      "teamADescription": "2ª melhor campanha",
+      "teamBDescription": "15ª melhor campanha"
+    },
+    {
+      "id": "DJobHeSlkHzusVIzyFM5",
+      "teamAQualifier": {
+        "overall": 7
+      },
+      "teamBQualifier": {
+        "overall": 10
+      },
+      "teamADescription": "7ª melhor campanha",
+      "teamBDescription": "10ª melhor campanha"
+    },
+    {
+      "id": "nH6vGqkSBzgFHmiJ7GzY",
+      "teamAQualifier": {
+        "overall": 3
+      },
+      "teamBQualifier": {
+        "overall": 14
+      },
+      "teamADescription": "3ª melhor campanha",
+      "teamBDescription": "14ª melhor campanha"
+    },
+    {
+      "id": "cRhXOYgimKuFYEn30Hxy",
+      "teamAQualifier": {
+        "overall": 6
+      },
+      "teamBQualifier": {
+        "overall": 11
+      },
+      "teamADescription": "6ª melhor campanha",
+      "teamBDescription": "11ª melhor campanha"
+    }
+  ]
+}

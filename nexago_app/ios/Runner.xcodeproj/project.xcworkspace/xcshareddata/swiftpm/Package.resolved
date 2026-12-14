@@ -176,8 +176,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/mapbox/mapbox-common-ios.git",
       "state" : {
-        "revision" : "c00b5eef6a2ec81930d915730c6dbd92c83d874c",
-        "version" : "24.31.1"
+        "revision" : "60fc5b76eb132ac3d42c34382856d87109e7cdd7",
+        "version" : "24.31.3"
       }
     },
     {
@@ -185,8 +185,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/mapbox/mapbox-core-maps-ios.git",
       "state" : {
-        "revision" : "03fc876d19072637689a465ff9a2be64ba447439",
-        "version" : "11.31.1"
+        "revision" : "87ecf80edce1a92e5eea8974706c84423188e2c5",
+        "version" : "11.31.3"
       }
     },
     {
@@ -194,8 +194,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/mapbox/mapbox-maps-ios.git",
       "state" : {
-        "revision" : "6be7a1608d70c6d64eb9c57acb45f982f3953d09",
-        "version" : "11.31.1"
+        "revision" : "1cf6a69e9c7b2f314e5cc1722a1086272201a9f4",
+        "version" : "11.31.3"
       }
     },
     {

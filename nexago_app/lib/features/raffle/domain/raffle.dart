@@ -6,11 +6,14 @@ library;
 
 import 'raffle_parsing.dart';
 
-/// Modalidade de participação: com inscrição (`joinRaffle`) ou "todo mundo"
-/// (vale para a base ativa com o app instalado, sem inscrição).
+/// Modalidade de participação: com inscrição (`joinRaffle`), "todo mundo"
+/// (vale para a base ativa com o app instalado, sem inscrição) ou "atletas
+/// escolhidos" (a equipe escolhe no backoffice; cada escolhido já tem a sua
+/// entrada, com número da sorte, e ninguém se inscreve).
 enum RaffleEntryMode {
   signup('signup'),
-  everyone('everyone');
+  everyone('everyone'),
+  selected('selected');
 
   const RaffleEntryMode(this.key);
 
@@ -341,6 +344,12 @@ class Raffle {
 
   /// Vale para todos, sem inscrição.
   bool get isEveryone => entryMode == RaffleEntryMode.everyone;
+
+  /// Só os atletas que a equipe escolheu, sem inscrição.
+  bool get isSelected => entryMode == RaffleEntryMode.selected;
+
+  /// Só `signup` tem inscrição (o "Participar").
+  bool get hasSignup => entryMode == RaffleEntryMode.signup;
 
   /// Total de unidades sorteadas (`soma(quantity)`).
   int get prizeUnits => prizes.fold(0, (sum, p) => sum + p.quantity);

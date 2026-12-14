@@ -35,6 +35,10 @@ enum RaffleViewState {
   /// Modo "todo mundo" antes do sorteio: sem inscrição, a checagem diz se o
   /// atleta está concorrendo.
   everyone,
+
+  /// Modo "atletas escolhidos" antes do sorteio, sem entrada: o atleta não
+  /// foi escolhido pela equipe (o sorteio é só para convidados).
+  notSelected,
 }
 
 /// Inscrições abertas agora (o servidor recusa com `closed` depois do prazo).
@@ -62,6 +66,7 @@ RaffleViewState raffleViewState({
     case RaffleStatus.closed:
       if (raffle.isEveryone) return RaffleViewState.everyone;
       if (entry != null) return RaffleViewState.participating;
+      if (raffle.isSelected) return RaffleViewState.notSelected;
       return raffleAcceptsEntries(raffle, now)
           ? RaffleViewState.open
           : RaffleViewState.closed;
@@ -185,7 +190,8 @@ int raffleMissingCount({
   return unmet + undeclared + instagram;
 }
 
-/// "Participar" liberado: checagem carregada e nada faltando.
+/// "Participar" liberado: checagem carregada e nada faltando. Só existe na
+/// modalidade com inscrição (`signup`).
 bool canJoinRaffle({
   required Raffle raffle,
   required RaffleEligibility? eligibility,
@@ -193,7 +199,8 @@ bool canJoinRaffle({
   required String instagramInput,
   required DateTime now,
 }) {
-  if (eligibility == null || !raffleAcceptsEntries(raffle, now)) return false;
+  if (!raffle.hasSignup || eligibility == null) return false;
+  if (!raffleAcceptsEntries(raffle, now)) return false;
   return raffleMissingCount(
         raffle: raffle,
         eligibility: eligibility,

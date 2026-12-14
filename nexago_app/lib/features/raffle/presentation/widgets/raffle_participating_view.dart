@@ -7,7 +7,8 @@ import '../../domain/raffle.dart';
 import '../../domain/raffle_entry.dart';
 import '../../domain/raffle_labels.dart';
 
-/// Tela A2: número da sorte, chances e o link pessoal de convite.
+/// Tela A2: número da sorte, chances e o link pessoal de convite. No modo
+/// "atletas escolhidos", avisa que a equipe incluiu o atleta.
 class RaffleParticipatingView extends StatelessWidget {
   const RaffleParticipatingView({
     super.key,
@@ -29,6 +30,15 @@ class RaffleParticipatingView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (raffle.isSelected) ...[
+          PrizeNotice(
+            key: const Key('raffle-selected-included'),
+            icon: Icons.verified_rounded,
+            text: raffleSelectedIncludedNotice,
+            tone: context.themeColors.win,
+          ),
+          const SizedBox(height: 12),
+        ],
         RaffleLuckyNumberCard(raffle: raffle, entry: entry),
         const SizedBox(height: 12),
         _TicketsCard(raffle: raffle, entry: entry),

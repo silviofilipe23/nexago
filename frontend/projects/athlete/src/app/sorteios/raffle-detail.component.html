@@ -54,8 +54,8 @@
             </div>
           } @else if (state() === 'awaiting_draw') {
             <div>
-              <dt>{{ everyone() ? 'Prazo' : 'Inscrições' }}</dt>
-              <dd>{{ everyone() ? 'Encerrado' : 'Encerradas' }}</dd>
+              <dt>{{ signup() ? 'Inscrições' : 'Prazo' }}</dt>
+              <dd>{{ signup() ? 'Encerradas' : 'Encerrado' }}</dd>
             </div>
           }
           @if (entrants(); as stat) {
@@ -112,7 +112,7 @@
           <p class="rd-joined" role="status">Pronto! Você entrou no sorteio.</p>
         }
         @if (state() !== 'cancelled') {
-          <app-raffle-entry-card [raffle]="r" [entry]="e" [canInvite]="state() === 'open'" />
+          <app-raffle-entry-card [raffle]="r" [entry]="e" [canInvite]="state() === 'open'" [note]="entryNote()" />
         }
       }
 
@@ -125,7 +125,37 @@
         <app-raffle-prizes [prizes]="r.prizes" />
       </section>
 
-      @if (rows().length > 0 || state() === 'open') {
+      @if (selected()) {
+        @if (preDraw() && !entry()) {
+          <section class="rf-card" aria-labelledby="rd-selected-title">
+            <h2 id="rd-selected-title" class="rf-section-title">Quem concorre</h2>
+            @if (guest()) {
+              <p class="rd-explainer">{{ selectedExplainer }}</p>
+              <div class="rd-actions">
+                <a class="rf-btn rf-btn--primary rf-btn--block" routerLink="/entrar" [queryParams]="loginQuery()">
+                  Entrar para ver se você foi escolhido
+                </a>
+              </div>
+            } @else if (eligibilityLoading()) {
+              <div class="rd-inline" role="status" aria-live="polite">
+                <span class="rf-spinner" aria-hidden="true"></span>
+                <span>Conferindo se você foi escolhido…</span>
+              </div>
+            } @else if (eligibilityError(); as error) {
+              <div class="rd-inline rd-inline--error" role="alert">
+                <span>{{ error }}</span>
+                <button type="button" class="rf-btn rf-btn--small" (click)="retryEligibility()">Tentar de novo</button>
+              </div>
+            } @else if (selectedState(); as status) {
+              <div class="rd-status rd-status--no" role="status">
+                <strong>{{ status.message }}</strong>
+              </div>
+            } @else {
+              <p class="rd-explainer">{{ selectedExplainer }}</p>
+            }
+          </section>
+        }
+      } @else if (rows().length > 0 || state() === 'open') {
         <section class="rf-card" aria-labelledby="rd-req-title">
           <h2 id="rd-req-title" class="rf-section-title">
             {{ everyone() ? 'Quem concorre' : canJoin() ? 'Requisitos para participar' : 'Para participar' }}

@@ -3,6 +3,9 @@
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
     Você está participando
   </h2>
+  @if (note(); as text) {
+    <p class="re-note" role="status">{{ text }}</p>
+  }
 
   <div class="re-grid">
     <div class="re-lucky">

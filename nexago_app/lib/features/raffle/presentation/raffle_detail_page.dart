@@ -30,7 +30,9 @@ import 'package:nexago_app/core/layout/nexa_content_width.dart';
 /// `/sorteios/:raffleId`: requisitos e "Participar" (A1), participando (A2),
 /// resultado (A3), encerrado e cancelado — tudo derivado do doc público, da
 /// entrada do atleta e da checagem do servidor. No modo "todo mundo" não há
-/// inscrição: a tela diz se o atleta está concorrendo.
+/// inscrição: a tela diz se o atleta está concorrendo. No modo "atletas
+/// escolhidos" também não: o escolhido vê o número da sorte (com o aviso de
+/// que a equipe o incluiu) e quem não foi escolhido, que é só para convidados.
 class RaffleDetailPage extends ConsumerStatefulWidget {
   const RaffleDetailPage({super.key, required this.raffleId, this.refCode});
 
@@ -220,14 +222,16 @@ class _RaffleDetailPageState extends ConsumerState<RaffleDetailPage> {
       uid: uid,
       now: now,
     );
-    final body = NexaReadableInset(builder: (context, inset) => ListView(
-      padding: EdgeInsets.fromLTRB(20 + inset, 0, 20 + inset, 32),
-      children: [
-        _Intro(raffle: raffle, state: state, now: now),
-        const SizedBox(height: 18),
-        _stateBody(raffle, state, entry, uid),
-      ],
-    ));
+    final body = NexaReadableInset(
+      builder: (context, inset) => ListView(
+        padding: EdgeInsets.fromLTRB(20 + inset, 0, 20 + inset, 32),
+        children: [
+          _Intro(raffle: raffle, state: state, now: now),
+          const SizedBox(height: 18),
+          _stateBody(raffle, state, entry, uid),
+        ],
+      ),
+    );
     if (state != RaffleViewState.open) return body;
     return Column(
       children: [
@@ -286,6 +290,12 @@ class _RaffleDetailPageState extends ConsumerState<RaffleDetailPage> {
         return _requirements(raffle);
       case RaffleViewState.everyone:
         return _everyone(raffle);
+      case RaffleViewState.notSelected:
+        return const PrizeNotice(
+          key: Key('raffle-not-selected'),
+          icon: Icons.lock_outline_rounded,
+          text: raffleSelectedOnlyInvitedMessage,
+        );
     }
   }
 
@@ -410,7 +420,8 @@ class _Intro extends StatelessWidget {
         ? null
         : switch (state) {
             RaffleViewState.open => _signupCountdown(closesAt),
-            RaffleViewState.everyone => _everyoneCountdown(closesAt),
+            RaffleViewState.everyone ||
+            RaffleViewState.notSelected => _everyoneCountdown(closesAt),
             _ => null,
           };
     final participation = raffleParticipationLabel(raffle);

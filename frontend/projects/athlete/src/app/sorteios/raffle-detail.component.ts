@@ -19,10 +19,12 @@ import { RaffleResultComponent } from './raffle-result.component';
 import {
   APP_DOWNLOAD_URL,
   EVERYONE_EXPLAINER,
+  SELECTED_EXPLAINER,
   countdownLabel,
   entrantsStat,
   everyoneStatus,
   formatDayTime,
+  hasSignup,
   heroImage,
   isValidRaffleId,
   joinErrorReason,
@@ -37,6 +39,7 @@ import {
   raffleViewState,
   requirementRows,
   resolveRaffleRef,
+  selectedStatus,
   stillMissingText,
   viewStateLabel,
   type RequirementAction,
@@ -65,6 +68,10 @@ const ACTIONS: Readonly<Record<RequirementAction, { link: string; label: string 
  * Sorteio `everyone` (todo mundo): não há inscrição. O visitante vê que vale para todos e entra só
  * para conferir se está concorrendo; logado, a checagem (com o app instalado) diz se concorre ou o
  * que ainda falta. Sem número da sorte, sem link de convite.
+ *
+ * Sorteio `selected` (atletas escolhidos): também sem inscrição. A equipe escolhe quem participa e
+ * cada escolhido já tem a sua entrada: vê o número da sorte com o aviso de que foi incluído pela
+ * equipe. Quem não foi escolhido vê que o sorteio é só para convidados, sem a lista de requisitos.
  */
 @Component({
   selector: 'app-raffle-detail',
@@ -112,6 +119,12 @@ export class RaffleDetailComponent {
     return raffle ? raffleViewState(raffle, this.now()) : null;
   });
   protected readonly everyone = computed(() => this.raffle()?.entryMode === 'everyone');
+  protected readonly selected = computed(() => this.raffle()?.entryMode === 'selected');
+  /** Só `signup` tem inscrição; sem o sorteio carregado, nada de "Participar". */
+  protected readonly signup = computed(() => {
+    const raffle = this.raffle();
+    return !!raffle && hasSignup(raffle.entryMode);
+  });
   /** Antes do resultado: no `everyone`, a base só é lida na hora do sorteio. */
   protected readonly preDraw = computed(() => this.state() === 'open' || this.state() === 'awaiting_draw');
   protected readonly stateLabel = computed(() => {
@@ -160,7 +173,7 @@ export class RaffleDetailComponent {
   protected readonly missingText = computed(() => missingLabel(this.readiness().missing));
   /** Logado, aberto e ainda fora: a lista vira checklist com o botão de entrar (só `signup`). */
   protected readonly canJoin = computed(
-    () => !this.everyone() && this.state() === 'open' && !!this.uid() && !!this.eligibility() && !this.entry(),
+    () => this.signup() && this.state() === 'open' && !!this.uid() && !!this.eligibility() && !this.entry(),
   );
   /** `everyone` logado, antes do resultado: "Você está concorrendo" ou o que falta. */
   protected readonly everyoneState = computed(() => {
@@ -168,6 +181,17 @@ export class RaffleDetailComponent {
     if (!this.everyone() || !this.preDraw() || !this.uid() || !eligibility) return null;
     const status = everyoneStatus(this.rows(), eligibility);
     return { ...status, missingText: stillMissingText(status.missing) };
+  });
+  /** `selected` logado, com a checagem: "incluído pela equipe" ou "só para convidados". */
+  protected readonly selectedState = computed(() => {
+    const eligibility = this.eligibility();
+    if (!this.selected() || !this.uid() || !eligibility) return null;
+    return selectedStatus({ ...eligibility, entry: this.entry() });
+  });
+  /** Aviso no card da entrada de quem a equipe escolheu. */
+  protected readonly entryNote = computed(() => {
+    const status = this.selectedState();
+    return status?.included ? status.message : null;
   });
   /** Atalho de cada requisito que falta ("Ver torneios", "Baixar o app"…). */
   protected readonly showRowActions = computed(() => this.canJoin() || this.everyoneState() !== null);
@@ -180,6 +204,7 @@ export class RaffleDetailComponent {
   protected readonly lucky = optionalLuckyNumber;
   protected readonly appDownloadUrl = APP_DOWNLOAD_URL;
   protected readonly everyoneExplainer = EVERYONE_EXPLAINER;
+  protected readonly selectedExplainer = SELECTED_EXPLAINER;
 
   constructor() {
     this.watchRaffle();

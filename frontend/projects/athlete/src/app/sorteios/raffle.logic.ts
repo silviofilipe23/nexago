@@ -242,7 +242,13 @@ export const EVERYONE_EXPLAINER =
 export const ENTRY_MODE_TAGS: Readonly<Record<EntryMode, string>> = {
   signup: 'Inscrição',
   everyone: 'Todo mundo',
+  selected: 'Atletas escolhidos',
 };
+
+/** Só `signup` tem inscrição (o botão "Participar"); nas outras, quem concorre não se inscreve. */
+export function hasSignup(entryMode: EntryMode): boolean {
+  return entryMode === 'signup';
+}
 
 /** Quem cumpre os requisitos mas não concluiu o cadastro fica fora da base ativa. */
 export const PROFILE_INCOMPLETE_LABEL = 'Concluir seu cadastro no nexaGO';
@@ -278,6 +284,26 @@ function lowerFirst(value: string): string {
 function joinAnd(items: readonly string[]): string {
   if (items.length <= 1) return items[0] ?? '';
   return `${items.slice(0, -1).join(', ')} e ${items[items.length - 1]}`;
+}
+
+// ── modalidade "atletas escolhidos" ──────────────────────────────────────────
+
+export const SELECTED_EXPLAINER = 'Este sorteio é só para atletas convidados pela equipe nexaGO.';
+export const SELECTED_INCLUDED_NOTICE = 'Você foi incluído neste sorteio pela equipe nexaGO.';
+
+export interface SelectedStatus {
+  /** Foi escolhido (tem entrada): o número da sorte aparece no card da entrada. */
+  included: boolean;
+  message: string;
+}
+
+/** `selected`: "foi incluído pela equipe" ou "só para convidados". `null` fora dessa modalidade. */
+export function selectedStatus(
+  eligibility: Pick<RaffleEligibility, 'entryMode' | 'participating' | 'entry'>,
+): SelectedStatus | null {
+  if (eligibility.entryMode !== 'selected') return null;
+  const included = eligibility.participating || eligibility.entry !== null;
+  return { included, message: included ? SELECTED_INCLUDED_NOTICE : SELECTED_EXPLAINER };
 }
 
 /** "Ainda falta: ter o app nexaGO instalado e concluir seu cadastro no nexaGO." */
@@ -343,9 +369,9 @@ export const VIEW_STATE_LABELS: Readonly<Record<RaffleViewState, string>> = {
   unavailable: 'Indisponível',
 };
 
-/** Sem inscrição, "Inscrições abertas" não faz sentido: o `everyone` aberto é só "Sorteio aberto". */
+/** Sem inscrição, "Inscrições abertas" não faz sentido: `everyone`/`selected` aberto é "Sorteio aberto". */
 export function viewStateLabel(state: RaffleViewState, entryMode: EntryMode): string {
-  return entryMode === 'everyone' && state === 'open' ? 'Sorteio aberto' : VIEW_STATE_LABELS[state];
+  return !hasSignup(entryMode) && state === 'open' ? 'Sorteio aberto' : VIEW_STATE_LABELS[state];
 }
 
 /** "12d 04h", "3h 20min", "45min"; `null` quando o prazo já passou. */
@@ -569,7 +595,8 @@ export type JoinErrorReason =
   | 'requirements_unmet'
   | 'missing_declarations'
   | 'missing_instagram'
-  | 'no_signup_needed';
+  | 'no_signup_needed'
+  | 'invite_only';
 
 const JOIN_REASON_MESSAGES: Readonly<Record<JoinErrorReason, string>> = {
   not_open: 'Este sorteio não está aberto.',
@@ -578,6 +605,7 @@ const JOIN_REASON_MESSAGES: Readonly<Record<JoinErrorReason, string>> = {
   missing_declarations: 'Confirme todos os requisitos para entrar.',
   missing_instagram: 'Informe seu @ do Instagram para a equipe conferir.',
   no_signup_needed: 'Este sorteio vale para todos os atletas nexaGO: não precisa se inscrever.',
+  invite_only: SELECTED_EXPLAINER,
 };
 
 function errorCode(error: unknown): string {

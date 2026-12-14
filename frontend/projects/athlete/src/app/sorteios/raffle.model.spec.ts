@@ -89,6 +89,26 @@ describe('raffle.model', () => {
     expect(raffleFromDoc('x', { ...base, entryMode: 'everyone' })!.entryMode).toBe('everyone');
   });
 
+  it('reconhece a modalidade "atletas escolhidos" (selected)', () => {
+    const base = { title: 'Oi', status: 'open', closesAt: ts(1) };
+    expect(raffleFromDoc('x', { ...base, entryMode: 'selected' })!.entryMode).toBe('selected');
+  });
+
+  it('eligibilityFrom em selected: o escolhido traz a entrada (com número da sorte)', () => {
+    const entry = { uid: 'u1', refCode: 'ESC123', luckyNumber: 12, tickets: 1 };
+    const chosen = eligibilityFrom({ entryMode: 'selected', checks: [], eligible: true, participating: true, entry });
+    expect(chosen.entryMode).toBe('selected');
+    expect(chosen.participating).toBeTrue();
+    expect(chosen.entry?.luckyNumber).toBe(12);
+
+    const outside = eligibilityFrom({ entryMode: 'selected', checks: [], eligible: true, participating: false, entry: null });
+    expect(outside.participating).toBeFalse();
+    expect(outside.entry).toBeNull();
+
+    // Sem `participating` (servidor antigo): participa quem tem entrada, como no signup.
+    expect(eligibilityFrom({ entryMode: 'selected', checks: [], eligible: true, entry }).participating).toBeTrue();
+  });
+
   it('everyone: ganhador e suplente sem número da sorte ficam com luckyNumber null', () => {
     const raffle = raffleFromDoc('x', {
       title: 'Oi',

@@ -354,6 +354,57 @@ describe('RaffleDetailComponent', () => {
     });
   });
 
+  describe('modalidade atletas escolhidos (selected)', () => {
+    const selectedDoc = () =>
+      raffle({
+        entryMode: 'selected',
+        requirements: [{ id: 'r1', kind: 'location', state: 'GO' }],
+        referral: { enabled: false, ticketsPerReferral: 1, maxBonusTickets: 1 },
+        entrantCount: 40,
+      });
+    const selectedEligibility = (over: Partial<RaffleEligibility> = {}): RaffleEligibility => ({
+      entryMode: 'selected',
+      checks: [{ requirementId: 'r1', met: true, progress: null }],
+      eligible: true,
+      participating: false,
+      entry: null,
+      ...over,
+    });
+    const hasButton = (host: HTMLElement, label: string) =>
+      Array.from(host.querySelectorAll('a, button')).some((el) => el.textContent!.includes(label));
+
+    it('escolhido: número da sorte e aviso de que foi incluído pela equipe, sem "Participar"', async () => {
+      const { host } = await render({
+        doc: selectedDoc(),
+        uid: 'u1',
+        eligibility: selectedEligibility({ participating: true, entry: { ...ENTRY, tickets: 1 } }),
+      });
+      expect(text(host)).toContain('Você está participando');
+      expect(text(host)).toContain('0427');
+      expect(text(host)).toContain('Você foi incluído neste sorteio pela equipe nexaGO.');
+      expect(hasButton(host, 'Participar do sorteio')).toBeFalse();
+      expect(text(host)).not.toContain('Convide');
+    });
+
+    it('não escolhido: só para convidados, sem checklist de requisitos nem "Participar"', async () => {
+      const { host } = await render({ doc: selectedDoc(), uid: 'u1', eligibility: selectedEligibility() });
+      expect(text(host)).toContain('Este sorteio é só para atletas convidados pela equipe nexaGO.');
+      expect(text(host)).toContain('Sorteio aberto');
+      expect(text(host)).not.toContain('Morar no GO');
+      expect(text(host)).not.toContain('Inscrições abertas');
+      expect(hasButton(host, 'Participar do sorteio')).toBeFalse();
+      expect(host.querySelector('.rd-reqs')).toBeNull();
+    });
+
+    it('visitante: só para convidados e entra para ver se foi escolhido', async () => {
+      const { host } = await render({ doc: selectedDoc(), uid: null });
+      expect(text(host)).toContain('Este sorteio é só para atletas convidados pela equipe nexaGO.');
+      expect(hasButton(host, 'Quero participar')).toBeFalse();
+      expect(hasButton(host, 'Entrar para ver se você foi escolhido')).toBeTrue();
+      expect(text(host)).not.toContain('Morar no GO');
+    });
+  });
+
   it('link sem sorteio mostra "não encontrado"', async () => {
     const { host } = await render({ doc: null, uid: null });
     expect(text(host)).toContain('Sorteio não encontrado');

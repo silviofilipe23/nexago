@@ -97,6 +97,16 @@ import {
 import { dateToInput, datetimeToInput, inputToDate, inputToDatetime } from './datetime-input';
 import { OgQualifyCardComponent } from './qualify-card.component';
 import { OgCategoriaResumoComponent, type CategorySummarySpec } from './categoria-resumo.component';
+import { OgCategoriasPanoramaComponent } from './categorias-panorama.component';
+import {
+  categoriesPanorama,
+  categoryEffectivePriceCents,
+  categoryGenderFilter,
+  categoryGenderFilters,
+  categoryHasCustomPrice,
+  GENDER_FILTER_LABEL,
+  type CategoryGenderFilter,
+} from './categorias-panorama';
 import { categoryMaxRevenueCents, categorySetRulesLabel, categoryStructureSummary, type CategoryStructureSummary } from './categoria-resumo';
 import { OgCardComponent } from '../../ui/card.component';
 import { OgCategoryCardComponent } from '../../ui/category-card.component';
@@ -171,6 +181,7 @@ function sameDay(a: Date, b: Date): boolean {
     OgCardComponent,
     OgQualifyCardComponent,
     OgCategoriaResumoComponent,
+    OgCategoriasPanoramaComponent,
     OgFormFieldComponent,
     OgSelectChipsComponent,
     OgStepperStaticComponent,
@@ -599,28 +610,52 @@ function sameDay(a: Date, b: Date): boolean {
                 </og-card>
               }
               @case ('categories') {
-                <og-card title="Categorias do torneio">
-                  <div style="display:flex;flex-direction:column;gap:12px">
-                    @for (c of draft().categories; track c.id) {
-                      <og-category-card
-                        [name]="c.name.trim() || suggestCategoryName(c)"
-                        [tags]="tagsOf(c)"
-                        [vagas]="c.spots + ' ' + unitOf(c)"
-                        [price]="brl(c.useDefaultPrice ? draft().defaultPriceCents : c.priceCents)"
-                        [format]="bracketShortLabel[c.bracketSystem]"
-                        [start]="startLabelOf(c)"
-                        [startError]="categoryStartError(c, draft())"
-                        [removable]="true"
-                        (edit)="openCategoriaBuilder(c.id)"
-                        (remove)="removeCategory(c.id)"
-                      />
-                    }
-                    <og-add-tile label="Adicionar categoria" sub="Gênero, idade, nível, vagas e preço" (click)="openCategoriaBuilder(null)" />
-                  </div>
-                </og-card>
-                <og-card kicker="Padrão" title="Preço padrão do torneio (R$)">
-                  <input class="og-input-el" type="number" min="0" step="10" [value]="draft().defaultPriceCents / 100" (input)="setDefaultPrice($any($event.target).value)" />
-                </og-card>
+                <div class="og-cat-step">
+                  <section class="og-card og-cat-step-list" aria-labelledby="og-cat-step-title">
+                    <header class="og-cat-step-head">
+                      <div class="og-cat-step-head-main">
+                        <h2 id="og-cat-step-title" class="og-cat-step-title">Categorias do torneio ({{ draft().categories.length }})</h2>
+                        @if (genderFilters().length > 1) {
+                          <div class="og-cat-step-filters" role="group" aria-label="Filtrar categorias por gênero">
+                            <button type="button" class="og-cat-filter" [class.active]="activeGenderFilter() === 'all'" [attr.aria-pressed]="activeGenderFilter() === 'all'" (click)="genderFilter.set('all')">Todas</button>
+                            @for (g of genderFilters(); track g) {
+                              <button type="button" class="og-cat-filter" [class.active]="activeGenderFilter() === g" [attr.aria-pressed]="activeGenderFilter() === g" (click)="genderFilter.set(g)">{{ genderFilterLabel[g] }}</button>
+                            }
+                          </div>
+                        }
+                      </div>
+                      <button type="button" class="og-mini-btn" (click)="openCategoriaBuilder(null)"><og-icon name="plus" [size]="14" />Adicionar categoria</button>
+                    </header>
+                    <div class="og-cat-step-items">
+                      @for (c of visibleCategories(); track c.id) {
+                        <og-category-card
+                          [name]="c.name.trim() || suggestCategoryName(c)"
+                          [tags]="tagsOf(c)"
+                          [vagas]="c.spots + ' ' + unitOf(c)"
+                          [price]="brl(effectivePriceOf(c, draft().defaultPriceCents))"
+                          [customPrice]="hasCustomPrice(c, draft().defaultPriceCents)"
+                          [format]="bracketShortLabel[c.bracketSystem]"
+                          [start]="startLabelOf(c)"
+                          [startError]="categoryStartError(c, draft())"
+                          [removable]="true"
+                          (edit)="openCategoriaBuilder(c.id)"
+                          (remove)="removeCategory(c.id)"
+                        />
+                      }
+                      <og-add-tile label="Adicionar categoria" sub="Gênero, idade, nível, vagas e preço" (click)="openCategoriaBuilder(null)" />
+                    </div>
+                  </section>
+                  <aside class="og-cat-step-aside" aria-label="Resumo das categorias">
+                    <og-categorias-panorama
+                      [panorama]="catPanorama()"
+                      [defaultPriceCents]="draft().defaultPriceCents"
+                      [ctaLabel]="ctaLabel()"
+                      [ctaDisabled]="saving()"
+                      (cta)="onCta()"
+                      (defaultPriceChange)="setDefaultPrice($event)"
+                    />
+                  </aside>
+                </div>
               }
               @case ('registration') {
                 <og-card kicker="Período" title="Janela de inscrição">
@@ -1055,6 +1090,24 @@ export class CriarTorneioComponent {
   });
   protected readonly suggestCategoryName = suggestCategoryName;
   protected readonly tagsOf = categoryTags;
+  protected readonly effectivePriceOf = categoryEffectivePriceCents;
+  protected readonly hasCustomPrice = categoryHasCustomPrice;
+
+  // ── Lista do passo de categorias ──
+  protected readonly genderFilterLabel = GENDER_FILTER_LABEL;
+  /** Pílula escolhida; o filtro efetivo volta pra "Todas" se o gênero sumir da lista. */
+  protected readonly genderFilter = signal<CategoryGenderFilter | 'all'>('all');
+  protected readonly genderFilters = computed(() => categoryGenderFilters(this.draft().categories));
+  protected readonly activeGenderFilter = computed(() => {
+    const f = this.genderFilter();
+    return f !== 'all' && this.genderFilters().includes(f) ? f : 'all';
+  });
+  protected readonly visibleCategories = computed(() => {
+    const f = this.activeGenderFilter();
+    const cats = this.draft().categories;
+    return f === 'all' ? cats : cats.filter((c) => categoryGenderFilter(c) === f);
+  });
+  protected readonly catPanorama = computed(() => categoriesPanorama(this.draft()));
   protected readonly unitOf = categoryUnitLabel;
 
   // ── Categoria de equipe (trio/quarteto/quinteto) ──

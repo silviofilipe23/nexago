@@ -1,4 +1,4 @@
-import type { GroupStanding, TournamentMatch } from '../../data/matches-repository';
+import { buildGroupStandings, type GroupStanding, type TournamentMatch } from '../../data/matches-repository';
 import type { TournamentLiveStore } from '../tournament-live.store';
 import {
   focusViewContextOf,
@@ -241,6 +241,47 @@ describe('melhores campanhas — standingsViewOf / qualificationNoteOf', () => {
   it('melhores campanhas: grupo encerrado com mata-mata ainda vazio não afirma nem nega a vaga', () => {
     const note = noteOf([groupDone, bracket('semi-1', '', ''), bracket('semi-2', '', '')]);
     expect(note).toEqual({ tone: 'neutral', text: 'Grupo encerrado em 2º. A vaga sai da classificação geral entre os grupos.' });
+  });
+});
+
+/** Vagas extras ("1 por grupo + o melhor 2º", 2 grupos de 3): a 2ª colocada que passou NUNCA
+ *  aparece como fora; com outro grupo em andamento, está em disputa. */
+describe('vagas extras — standingsViewOf / qualificationNoteOf', () => {
+  const played = (id: string, poolId: string, winner: string, loser: string, a: number, b: number) =>
+    match({ id, poolId, status: 'completed', teamAId: winner, teamBId: loser, winnerId: winner, sets: [{ a, b }] });
+  const category = { qualifiersPerGroup: 2, overallQualifiers: 0, extraQualifiers: 1 };
+  // Grupo A: o atleta em 2º com saldo +14 (ou −9 na versão fraca). Grupo B: b2 em 2º com −9.
+  const groupA = (mineVsA3: number) => [
+    played('a-1', 'pool-a', 'a1', 'teamMine', 21, 19),
+    played('a-2', 'pool-a', 'a1', 'a3', 21, 10),
+    played('a-3', 'pool-a', 'teamMine', 'a3', 21, mineVsA3),
+  ];
+  const groupB = [played('b-1', 'pool-b', 'b1', 'b2', 21, 10), played('b-2', 'pool-b', 'b1', 'b3', 21, 12), played('b-3', 'pool-b', 'b2', 'b3', 21, 19)];
+  const groupBOpen = [...groupB.slice(0, 2), match({ id: 'b-3', poolId: 'pool-b', teamAId: 'b2', teamBId: 'b3' })];
+  const ctxFor = (matches: TournamentMatch[]) => ctxOf({ matches, standingsOf: (poolId) => buildGroupStandings(matches, 'c1', poolId) });
+  const noteOf = (matches: TournamentMatch[]) => qualificationNoteOf(ctxFor(matches), 'pool-a', category, 'teamMine');
+
+  it('vagas extras: o 2º que levou a vaga é destacado e avançou, em tom de vitória', () => {
+    const matches = [...groupA(5), ...groupB];
+    expect(standingsViewOf(ctxFor(matches), 'pool-a', 2, 'teamMine', 0, 1).map((r) => r.qualifies)).toEqual([true, true, false]);
+    expect(noteOf(matches)).toEqual({ tone: 'win', text: 'Grupo encerrado em 2º. Você avançou para o mata-mata.' });
+  });
+
+  it('vagas extras: o 2º que não levou a vaga fica sem destaque e a nota diz a regra', () => {
+    const matches = [...groupA(19), played('b-1', 'pool-b', 'b1', 'b2', 21, 19), groupB[1]!, played('b-3', 'pool-b', 'b2', 'b3', 21, 5)];
+    expect(standingsViewOf(ctxFor(matches), 'pool-a', 2, 'teamMine', 0, 1).map((r) => r.qualifies)).toEqual([true, false, false]);
+    expect(noteOf(matches)).toEqual({ tone: 'neutral', text: 'Grupo encerrado em 2º. Passavam 1 por grupo e o melhor 2º.' });
+  });
+
+  it('vagas extras: com outro grupo em andamento, o 2º está em disputa — nem destaque nem "fora"', () => {
+    const matches = [...groupA(5), ...groupBOpen];
+    expect(standingsViewOf(ctxFor(matches), 'pool-a', 2, 'teamMine', 0, 1).map((r) => r.qualifies)).toEqual([true, false, false]);
+    expect(noteOf(matches)).toEqual({ tone: 'neutral', text: 'Grupo encerrado em 2º. A vaga de melhor 2º sai quando todos os grupos terminarem.' });
+  });
+
+  it('vagas extras: grupo em andamento fala da regra das vagas extras', () => {
+    const matches = [...groupA(5).slice(0, 2), match({ id: 'a-3', poolId: 'pool-a', teamAId: 'teamMine', teamBId: 'a3' }), ...groupB];
+    expect(noteOf(matches)?.text).toBe('Você está em 2º. Falta 1 partida no grupo — avançam 1 por grupo + o melhor 2º.');
   });
 });
 

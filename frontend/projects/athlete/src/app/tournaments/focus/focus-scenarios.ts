@@ -149,7 +149,9 @@ function rankOf(matches: readonly TournamentMatch[], categoryId: string, poolId:
  * decide a posição é um resultado que ninguém controla.
  *
  * No modo "melhores campanhas" (`overallQualifiers` > 0) afirma só a POSIÇÃO: a vaga sai de uma
- * classificação geral entre todos os grupos, que este grupo sozinho não decide.
+ * classificação geral entre todos os grupos, que este grupo sozinho não decide. Com vagas extras
+ * (`extraQualifiers` > 0), terminar na Q-ésima colocação também não decide: a vaga depende das
+ * Q-ésimas dos outros grupos — então nem "avança" nem "fica fora".
  */
 export function roundScenariosOf(
   matches: readonly TournamentMatch[],
@@ -158,6 +160,8 @@ export function roundScenariosOf(
   myMatchId: string,
   qualifiersPerGroup: number,
   overallQualifiers = 0,
+  /** X das vagas extras ("2 por grupo + os X melhores 3ºs"); 0 = por grupo puro. */
+  extraQualifiers = 0,
 ): RoundScenario[] {
   if (!poolId || !myTeamId) return [];
   // A partida do atleta vem primeiro porque é ela que diz de que CATEGORIA é este grupo: `poolId`
@@ -212,6 +216,15 @@ export function roundScenariosOf(
     const finish = `${iWin ? 'Vencendo' : 'Perdendo'}, você termina em ${ordinalOf(first)} do grupo`;
     if (overallQualifiers > 0) {
       return { outcome, rank: first, qualifies: null, text: `${finish}. A vaga depende da classificação geral.` } satisfies RoundScenario;
+    }
+
+    if (extraQualifiers > 0 && first === qualifiersPerGroup) {
+      return {
+        outcome,
+        rank: first,
+        qualifies: null,
+        text: `${finish}. A vaga depende dos ${ordinalOf(first)}s dos outros grupos.`,
+      } satisfies RoundScenario;
     }
 
     const qualifies = first <= qualifiersPerGroup;

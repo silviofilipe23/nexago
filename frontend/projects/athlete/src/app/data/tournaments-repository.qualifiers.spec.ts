@@ -92,3 +92,51 @@ describe('torneio do atleta · melhores campanhas efetivas', () => {
     expect(overallOf(data)).toBe(0);
   });
 });
+
+/** Vagas extras ("2 por grupo + os 4 melhores 3ºs"): mesma regra do servidor
+ *  (`resolveExtraQualifiers`) — com `bracketConfig` vale só ele (o servidor apaga o campo quando
+ *  desligado); sem chave, a categoria. Inteiro > 0, senão 0; melhores campanhas vence. */
+describe('torneio do atleta · vagas extras efetivas', () => {
+  function extraOf(data: Record<string, unknown>): number | undefined {
+    return tournamentSummaryFromDoc('t1', { name: 'Copa Teste', ...data }).categories[0]!.extraQualifiers;
+  }
+
+  const category = (fields: Record<string, unknown> = {}) => ({ id: 'cat-1', categoryName: 'Dupla Mista', ...fields });
+
+  it('sem nada configurado: 0', () => {
+    expect(extraOf({ categories: [category()] })).toBe(0);
+  });
+
+  it('sem chave gerada: vale o da categoria', () => {
+    expect(extraOf({ categories: [category({ qualifiersPerGroup: 3, extraQualifiers: 4 })] })).toBe(4);
+  });
+
+  it('chave gerada: o bracketConfig vence o da categoria', () => {
+    const data = {
+      categories: [category({ qualifiersPerGroup: 3, extraQualifiers: 4 })],
+      categoryOps: { 'cat-1': { bracketConfig: { qualifiersPerGroup: 3, extraQualifiers: 2 } } },
+    };
+    expect(extraOf(data)).toBe(2);
+  });
+
+  it('chave gerada sem extraQualifiers: sem vagas extras, mesmo com a categoria configurada', () => {
+    const data = {
+      categories: [category({ extraQualifiers: 4 })],
+      categoryOps: { 'cat-1': { bracketConfig: { qualifiersPerGroup: 2 } } },
+    };
+    expect(extraOf(data)).toBe(0);
+  });
+
+  it('valor inválido (negativo ou fracionado) vira 0', () => {
+    expect(extraOf({ categories: [category({ extraQualifiers: -2 })] })).toBe(0);
+    expect(extraOf({ categories: [category({ extraQualifiers: 1.5 })] })).toBe(0);
+  });
+
+  it('melhores campanhas vence: com overallQualifiers > 0 não há vaga extra', () => {
+    const data = {
+      categories: [category()],
+      categoryOps: { 'cat-1': { bracketConfig: { overallQualifiers: 8, extraQualifiers: 4 } } },
+    };
+    expect(extraOf(data)).toBe(0);
+  });
+});

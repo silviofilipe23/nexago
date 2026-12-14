@@ -535,7 +535,8 @@ export class FocusJourneyComponent {
 
   /** "Classificado" só quando o grupo já encerrou E o atleta avançou — nunca durante o grupo,
    *  pelo mesmo motivo de `qualificationOf`: afirmar classificação antes do fim exigiria simular
-   *  o desempate. No modo "melhores campanhas", só quando a dupla já está no mata-mata. */
+   *  o desempate. No modo "melhores campanhas", só quando a dupla já está no mata-mata; com vagas
+   *  extras, a Q-ésima colocada só quando levou uma das X vagas. */
   protected readonly qualified = computed(() => {
     const poolId = this.store.focusPoolId();
     const category = this.store.focusCategory();
@@ -550,6 +551,7 @@ export class FocusJourneyComponent {
       this.store.standingsOf(categoryId, poolId),
       category.qualifiersPerGroup,
       category.overallQualifiers ?? 0,
+      category.extraQualifiers ?? 0,
     );
     return info?.decided === true && info.qualifies;
   });

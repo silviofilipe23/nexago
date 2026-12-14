@@ -7,6 +7,11 @@ import {
   defaultTabOf,
   displaySetsOf,
   eliminatedFromKnockout,
+  extraOutcomeTextOf,
+  extraQualifiersAdvanceTextOf,
+  extraQualifiersOf,
+  extraQualifiersRuleOf,
+  groupClosedOutcomeTextOf,
   hasPendingKnockout,
   isSameSaoPauloDay,
   knockoutLabelOf,
@@ -20,8 +25,10 @@ import {
   roundDisplayNumberOf,
   roundGroupsOf,
   sideOf,
+  tableQualifierOf,
   visibleTabsOf,
 } from './tournament-live.selectors';
+import { buildGroupStandings } from '../data/matches-repository';
 
 function match(partial: Partial<TournamentMatch> & Pick<TournamentMatch, 'id'>): TournamentMatch {
   return {
@@ -361,6 +368,120 @@ describe('qualificationOf — melhores campanhas', () => {
       remainingMatches: 0,
       qualifiersPerGroup: 2,
     });
+  });
+});
+
+/** Vagas extras (`extraQualifiers` = X > 0): "1 por grupo + o melhor 2º" em 3 grupos de 3. Só a
+ *  Q-ésima colocada (aqui a 2ª) depende dos outros grupos; a comparação é a do servidor
+ *  (`rankQualifiersAcrossGroups`): aproveitamento, saldo por jogo, pontos feitos por jogo, grupo. */
+describe('vagas extras — extraQualifiersOf / qualificationOf', () => {
+  const played = (id: string, poolId: string, winner: string, loser: string, a: number, b: number) =>
+    match({ id, poolId, status: 'completed', teamAId: winner, teamBId: loser, winnerId: winner, sets: [{ a, b }] });
+  const pending = (id: string, poolId: string, teamAId: string, teamBId: string) => match({ id, poolId, teamAId, teamBId });
+  const bracket = (id: string, teamAId: string, teamBId: string) =>
+    match({ id, poolId: '', isGroupMatch: false, matchType: 'knockout', round: 2, teamAId, teamBId });
+
+  // Os 2ºs: b2 (saldo +14), c2 (−2), a2 (−9) — todos com 1V 1D.
+  const groupA = [played('a-1', 'pool-a', 'a1', 'a2', 21, 10), played('a-2', 'pool-a', 'a1', 'a3', 21, 12), played('a-3', 'pool-a', 'a2', 'a3', 21, 19)];
+  const groupB = [played('b-1', 'pool-b', 'b1', 'b2', 21, 19), played('b-2', 'pool-b', 'b1', 'b3', 21, 12), played('b-3', 'pool-b', 'b2', 'b3', 21, 5)];
+  const groupC = [played('c-1', 'pool-c', 'c1', 'c2', 21, 15), played('c-2', 'pool-c', 'c1', 'c3', 21, 12), played('c-3', 'pool-c', 'c2', 'c3', 21, 17)];
+  const groupCOpen = [...groupC.slice(0, 2), pending('c-3', 'pool-c', 'c2', 'c3')];
+  const all = [...groupA, ...groupB, ...groupC];
+
+  const infoOf = (matches: TournamentMatch[], poolId: string, teamId: string, overall = 0, extra = 1) =>
+    qualificationOf(matches, poolId, teamId, buildGroupStandings(matches, 'c1', poolId), 2, overall, extra);
+
+  it('todos os grupos encerrados: o melhor 2º leva a vaga extra', () => {
+    const outcome = extraQualifiersOf(all, 'c1', 2, 1);
+    expect(outcome.decided).toBeTrue();
+    expect([...outcome.teamIds]).toEqual(['b2']);
+  });
+
+  it('vagas extras: X maior pega os X melhores, na ordem das campanhas', () => {
+    expect([...extraQualifiersOf(all, 'c1', 2, 2).teamIds]).toEqual(['b2', 'c2']);
+  });
+
+  it('vagas extras: o 2º que passou está classificado e decidido', () => {
+    expect(infoOf(all, 'pool-b', 'b2')).toEqual(jasmine.objectContaining({ rank: 2, qualifies: true, decided: true }));
+  });
+
+  it('vagas extras: o 2º que não passou fica fora, decidido', () => {
+    expect(infoOf(all, 'pool-a', 'a2')).toEqual(jasmine.objectContaining({ rank: 2, qualifies: false, decided: true }));
+  });
+
+  it('vagas extras: com outro grupo em andamento, o 2º de grupo encerrado está em disputa (nunca eliminado)', () => {
+    const matches = [...groupA, ...groupB, ...groupCOpen];
+    expect(extraQualifiersOf(matches, 'c1', 2, 1).decided).toBeFalse();
+    expect(infoOf(matches, 'pool-b', 'b2')).toEqual(jasmine.objectContaining({ rank: 2, qualifies: false, decided: false, remainingMatches: 0 }));
+    expect(infoOf(matches, 'pool-a', 'a2')).toEqual(jasmine.objectContaining({ rank: 2, qualifies: false, decided: false }));
+  });
+
+  it('vagas extras: 1º e 3º seguem a regra por grupo, sem esperar os outros grupos', () => {
+    const matches = [...groupA, ...groupB, ...groupCOpen];
+    expect(infoOf(matches, 'pool-a', 'a1')).toEqual(jasmine.objectContaining({ rank: 1, qualifies: true, decided: true }));
+    expect(infoOf(matches, 'pool-a', 'a3')).toEqual(jasmine.objectContaining({ rank: 3, qualifies: false, decided: true }));
+  });
+
+  it('vagas extras: o mata-mata vence a conta local — 2º escalado lá passou, mesmo com campanha pior', () => {
+    const matches = [...all, bracket('semi-1', 'a1', 'a2'), bracket('semi-2', 'b1', 'c1')];
+    expect([...extraQualifiersOf(matches, 'c1', 2, 1).teamIds]).toEqual(['a2']);
+    expect(infoOf(matches, 'pool-a', 'a2')).toEqual(jasmine.objectContaining({ qualifies: true, decided: true }));
+    expect(infoOf(matches, 'pool-b', 'b2')).toEqual(jasmine.objectContaining({ qualifies: false, decided: true }));
+  });
+
+  it('vagas extras: empate total entre os 2ºs desempata pela ordem dos grupos (A antes de B)', () => {
+    const twin = (poolId: string, p: string) => [
+      played(`${p}-1`, poolId, `${p}1`, `${p}2`, 21, 15),
+      played(`${p}-2`, poolId, `${p}1`, `${p}3`, 21, 15),
+      played(`${p}-3`, poolId, `${p}2`, `${p}3`, 21, 15),
+    ];
+    const matches = [...twin('pool-b', 'b'), ...twin('pool-a', 'a')];
+    expect([...extraQualifiersOf(matches, 'c1', 2, 1).teamIds]).toEqual(['a2']);
+  });
+
+  it('melhores campanhas (overallQualifiers > 0) vence: as vagas extras não valem', () => {
+    expect(infoOf(all, 'pool-b', 'b2', 4, 1)).toEqual(jasmine.objectContaining({ qualifies: false, decided: false }));
+    expect(tableQualifierOf(all, 'c1', 2, 4, 1)('b2', 1)).toBeFalse();
+  });
+
+  it('partidas de outra categoria não entram na conta', () => {
+    const other = played('x-1', 'pool-a', 'x1', 'x2', 21, 0);
+    const matches = [...all, { ...other, categoryId: 'c2' }];
+    expect([...extraQualifiersOf(matches, 'c1', 2, 1).teamIds]).toEqual(['b2']);
+  });
+
+  it('tableQualifierOf: 1º sempre; 2º só o que levou a vaga extra; 3º nunca', () => {
+    const qualifiesAt = tableQualifierOf(all, 'c1', 2, 0, 1);
+    expect([qualifiesAt('a1', 0), qualifiesAt('a2', 1), qualifiesAt('a3', 2)]).toEqual([true, false, false]);
+    expect(qualifiesAt('b2', 1)).toBeTrue();
+  });
+
+  it('tableQualifierOf: por grupo puro destaca os Q primeiros', () => {
+    const qualifiesAt = tableQualifierOf(all, 'c1', 2);
+    expect([qualifiesAt('a1', 0), qualifiesAt('a2', 1), qualifiesAt('a3', 2)]).toEqual([true, true, false]);
+  });
+});
+
+describe('vagas extras — textos', () => {
+  it('regra e frase de quem avança', () => {
+    expect(extraQualifiersRuleOf(3, 4)).toBe('2 por grupo + os 4 melhores 3ºs');
+    expect(extraQualifiersAdvanceTextOf(3, 4)).toBe('2 por grupo + os 4 melhores 3ºs avançam.');
+    expect(extraQualifiersAdvanceTextOf(2, 1)).toBe('1 por grupo + o melhor 2º avançam.');
+  });
+
+  it('grupo encerrado: decidido diz a regra no passado; 3º com grupos em andamento está em disputa', () => {
+    expect(extraOutcomeTextOf({ rank: 4, decided: true, qualifiersPerGroup: 3 }, 4)).toBe('Passavam 2 por grupo e os 4 melhores 3ºs.');
+    expect(extraOutcomeTextOf({ rank: 3, decided: true, qualifiersPerGroup: 3 }, 4)).toBe('Passavam 2 por grupo e os 4 melhores 3ºs.');
+    expect(extraOutcomeTextOf({ rank: 3, decided: false, qualifiersPerGroup: 3 }, 4)).toBe(
+      'A vaga entre os 4 melhores 3ºs sai quando todos os grupos terminarem.',
+    );
+  });
+
+  it('groupClosedOutcomeTextOf escolhe o texto pelo modo', () => {
+    const info = { rank: 3, decided: true, qualifiersPerGroup: 2 };
+    expect(groupClosedOutcomeTextOf(info, 0, 0)).toBe('Passavam os 2 primeiros.');
+    expect(groupClosedOutcomeTextOf(info, 8, 2)).toBe('Passavam as 8 melhores campanhas entre todos os grupos.');
+    expect(groupClosedOutcomeTextOf(info, 0, 2)).toBe('Passavam 1 por grupo e os 2 melhores 2ºs.');
   });
 });
 

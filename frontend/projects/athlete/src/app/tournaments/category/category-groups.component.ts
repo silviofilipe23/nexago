@@ -1,7 +1,13 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
 import { buildGroupStandings, distinctPoolIds, matchIsCompleted, type TournamentMatch } from '../../data/matches-repository';
 import { ordinalOf } from '../tournament-format';
-import { groupLabelOf, knockoutTeamIdsOf, overallOutcomeTextOf, qualificationOf } from '../tournament-live.selectors';
+import {
+  extraQualifiersAdvanceTextOf,
+  groupClosedOutcomeTextOf,
+  groupLabelOf,
+  qualificationOf,
+  tableQualifierOf,
+} from '../tournament-live.selectors';
 import { TournamentLiveStore, type DuoPlayer } from '../tournament-live.store';
 import { parentCategoryId } from './category-route';
 
@@ -16,7 +22,8 @@ export interface GroupRowView {
   sets: string;
   points: number;
   /** Entre os N primeiros que avançam — o par textual do destaque é o rodapé do card. No modo
-   *  "melhores campanhas" a posição no grupo não garante vaga: só quem já está no mata-mata. */
+   *  "melhores campanhas" a posição no grupo não garante vaga: só quem já está no mata-mata. Com
+   *  vagas extras ("2 por grupo + os 4 melhores 3ºs") a Q-ésima só destaca se levou a vaga. */
   qualifies: boolean;
 }
 
@@ -58,8 +65,13 @@ export class CategoryGroupsComponent {
   protected readonly groups = computed<GroupCardView[]>(() => {
     const matches = this.categoryMatches();
     const category = this.store.categoryById(this.categoryId());
-    const qualifiers = category?.qualifiersPerGroup ?? 2;
-    const knockoutTeamIds = (category?.overallQualifiers ?? 0) > 0 ? knockoutTeamIdsOf(matches) : null;
+    const qualifiesAt = tableQualifierOf(
+      matches,
+      this.categoryId(),
+      category?.qualifiersPerGroup ?? 2,
+      category?.overallQualifiers ?? 0,
+      category?.extraQualifiers ?? 0,
+    );
     const myTeamIds = this.store.myTeamIds();
 
     return distinctPoolIds(matches).map((poolId) => {
@@ -79,7 +91,7 @@ export class CategoryGroupsComponent {
           losses: s.losses,
           sets: `${s.setsWon}·${s.setsLost}`,
           points: s.points,
-          qualifies: knockoutTeamIds ? knockoutTeamIds.has(s.teamId) : index < qualifiers,
+          qualifies: qualifiesAt(s.teamId, index),
         })),
       };
     });
@@ -99,6 +111,7 @@ export class CategoryGroupsComponent {
     const myTeamId = myTeamIds.has(mine.teamAId) ? mine.teamAId : mine.teamBId;
 
     const overall = category.overallQualifiers ?? 0;
+    const extra = overall > 0 ? 0 : (category.extraQualifiers ?? 0);
     const info = qualificationOf(
       matches,
       mine.poolId,
@@ -106,12 +119,13 @@ export class CategoryGroupsComponent {
       buildGroupStandings(matches, this.categoryId(), mine.poolId),
       category.qualifiersPerGroup,
       overall,
+      extra,
     );
     if (!info) return null;
     if (info.remainingMatches === 0) {
       const closed = `${groupLabelOf(mine.poolId, matches)} encerrado em ${ordinalOf(info.rank)}.`;
       if (info.decided && info.qualifies) return `${closed} Você avançou.`;
-      return `${closed} ${overall > 0 ? overallOutcomeTextOf(info, overall) : `Passavam os ${info.qualifiersPerGroup} primeiros.`}`;
+      return `${closed} ${groupClosedOutcomeTextOf(info, overall, extra)}`;
     }
     const remaining = info.remainingMatches === 1 ? 'Falta 1 partida' : `Faltam ${info.remainingMatches} partidas`;
     return `Você está em ${ordinalOf(info.rank)} no ${groupLabelOf(mine.poolId, matches).toLowerCase()}. ${remaining} para fechar.`;
@@ -123,6 +137,8 @@ export class CategoryGroupsComponent {
     const overall = category?.overallQualifiers ?? 0;
     if (this.groups().length === 0) return null;
     if (overall > 0) return `As ${overall} melhores campanhas entre todos os grupos avançam para a eliminatória.`;
+    const extra = category?.extraQualifiers ?? 0;
+    if (extra > 0) return extraQualifiersAdvanceTextOf(qualifiers, extra);
     if (qualifiers <= 0) return null;
     return qualifiers === 1
       ? 'O primeiro de cada grupo avança para a eliminatória.'

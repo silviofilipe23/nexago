@@ -12,16 +12,17 @@ import {
   timeLabelOf,
 } from '../tournament-format';
 import {
+  extraQualifiersRuleOf,
+  groupClosedOutcomeTextOf,
   groupLabelOf,
   knockoutLabelOf,
   liveMatchesOf,
   outcomeOf,
-  knockoutTeamIdsOf,
-  overallOutcomeTextOf,
   qualificationOf,
   roundDisplayNumberOf,
   roundGroupsOf,
   sideOf,
+  tableQualifierOf,
 } from '../tournament-live.selectors';
 import type { DuoPlayer, TournamentLiveStore } from '../tournament-live.store';
 import { knockoutRounds } from './focus-journey';
@@ -274,10 +275,14 @@ export function standingsViewOf(
   myTeamId: string | null,
   /** K do modo "melhores campanhas"; 0 = por grupo. */
   overallQualifiers = 0,
+  /** X das vagas extras ("2 por grupo + os X melhores 3ºs"); 0 = por grupo puro. */
+  extraQualifiers = 0,
 ): StandingRow[] {
   if (!poolId) return [];
   // Melhores campanhas: a posição no grupo não garante vaga — destaca só quem já está no mata-mata.
-  const knockoutTeamIds = overallQualifiers > 0 ? knockoutTeamIdsOf(ctx.matches) : null;
+  // Vagas extras: a Q-ésima só destaca se levou uma das X vagas (ver `tableQualifierOf`).
+  const categoryId = ctx.matches.find((m) => m.poolId === poolId)?.categoryId ?? '';
+  const qualifiesAt = tableQualifierOf(ctx.matches, categoryId, qualifiersPerGroup, overallQualifiers, extraQualifiers);
   return ctx.standingsOf(poolId).map((s, index) => ({
     rank: index + 1,
     name: ctx.duoNameOf(s.teamId),
@@ -286,30 +291,38 @@ export function standingsViewOf(
     losses: lossesOf(ctx, poolId, s.teamId),
     sets: `${s.setsWon}–${s.setsLost}`,
     points: s.points,
-    qualifies: knockoutTeamIds ? knockoutTeamIds.has(s.teamId) : index < qualifiersPerGroup,
+    qualifies: qualifiesAt(s.teamId, index),
   }));
 }
 
+/** Quem avança, pra completar "— avançam …" na nota do grupo em andamento. */
+function advancingOf(qualifiersPerGroup: number, overall: number, extra: number): string {
+  if (overall > 0) return `as ${overall} melhores campanhas entre todos os grupos`;
+  if (extra > 0) return extraQualifiersRuleOf(qualifiersPerGroup, extra);
+  return `os ${qualifiersPerGroup} primeiros`;
+}
+
 /** Nunca afirma classificação antes do grupo terminar — ver `qualificationOf`. No modo "melhores
- *  campanhas" nem depois: só quando o mata-mata confirma. */
+ *  campanhas" nem depois: só quando o mata-mata confirma. Com vagas extras, a Q-ésima colocada só
+ *  avança quando todos os grupos terminam (ou o mata-mata a escala) — antes disso, em disputa. */
 export function qualificationNoteOf(
   ctx: FocusViewContext,
   poolId: string,
-  category: Pick<TournamentCategoryOffer, 'qualifiersPerGroup' | 'overallQualifiers'> | null,
+  category: Pick<TournamentCategoryOffer, 'qualifiersPerGroup' | 'overallQualifiers' | 'extraQualifiers'> | null,
   myTeamId: string | null,
 ): QualificationNote | null {
   if (!poolId || !category) return null;
   const overall = category.overallQualifiers ?? 0;
-  const info = qualificationOf(ctx.matches, poolId, myTeamId, ctx.standingsOf(poolId), category.qualifiersPerGroup, overall);
+  const extra = overall > 0 ? 0 : (category.extraQualifiers ?? 0);
+  const info = qualificationOf(ctx.matches, poolId, myTeamId, ctx.standingsOf(poolId), category.qualifiersPerGroup, overall, extra);
   if (!info) return null;
   if (info.remainingMatches === 0) {
     if (info.decided && info.qualifies) {
       return { tone: 'win', text: `Grupo encerrado em ${ordinalOf(info.rank)}. Você avançou para o mata-mata.` };
     }
-    const outcome = overall > 0 ? overallOutcomeTextOf(info, overall) : `Passavam os ${info.qualifiersPerGroup} primeiros.`;
-    return { tone: 'neutral', text: `Grupo encerrado em ${ordinalOf(info.rank)}. ${outcome}` };
+    return { tone: 'neutral', text: `Grupo encerrado em ${ordinalOf(info.rank)}. ${groupClosedOutcomeTextOf(info, overall, extra)}` };
   }
   const remaining = info.remainingMatches === 1 ? 'Falta 1 partida no grupo' : `Faltam ${info.remainingMatches} partidas no grupo`;
-  const advancing = overall > 0 ? `as ${overall} melhores campanhas entre todos os grupos` : `os ${info.qualifiersPerGroup} primeiros`;
+  const advancing = advancingOf(info.qualifiersPerGroup, overall, extra);
   return { tone: 'neutral', text: `Você está em ${ordinalOf(info.rank)}. ${remaining} — avançam ${advancing}.` };
 }

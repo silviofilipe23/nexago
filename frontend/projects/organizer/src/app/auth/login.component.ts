@@ -3,6 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ReactiveFormsModule, NonNullableFormBuilder, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from './auth.service';
+import { postLoginTarget } from './post-login-target';
 import { mapFirebaseAuthError } from './firebase-auth-errors';
 import { AuthShellComponent } from './ui/auth-shell.component';
 import { FieldComponent } from './ui/field.component';
@@ -179,7 +180,6 @@ export class LoginComponent {
 
   private redirectAfterLogin(): void {
     const redirect = this.route.snapshot.queryParamMap.get('redirect');
-    const target = redirect && redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/painel';
-    void this.router.navigateByUrl(target);
+    void this.router.navigateByUrl(postLoginTarget(redirect));
   }
 }

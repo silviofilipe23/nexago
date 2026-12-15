@@ -48,7 +48,7 @@ export type PanelIconName =
       [attr.width]="size()"
       [attr.height]="size()"
       viewBox="0 0 24 24"
-      fill="none"
+      [attr.fill]="filled() ? 'currentColor' : 'none'"
       stroke="currentColor"
       [attr.stroke-width]="strokeWidth()"
       stroke-linecap="round"
@@ -184,4 +184,6 @@ export class IconComponent {
   readonly name = input.required<PanelIconName>();
   readonly size = input(18);
   readonly strokeWidth = input(1.8);
+  /** Preenche o traço (ex.: estrela de nota cheia); só faz sentido em ícone de forma fechada. */
+  readonly filled = input(false);
 }

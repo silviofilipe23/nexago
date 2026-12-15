@@ -5,7 +5,7 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   selector: 'ar-page-header',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <header class="header">
+    <header class="header" [class.lg]="size() === 'lg'">
       <div class="titles">
         <h1>{{ title() }}</h1>
         @if (subtitle()) {
@@ -59,6 +59,20 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
       text-transform: uppercase;
       color: var(--nx-text-dim);
       overflow-wrap: break-word;
+    }
+
+    /* Variante da tela Início: faixa destacada do fundo e saudação maior. */
+    .header.lg {
+      background: var(--nx-surface-0);
+    }
+
+    .header.lg h1 {
+      font-size: 28px;
+      line-height: 1.2;
+    }
+
+    .header.lg .subtitle {
+      font-size: 11px;
     }
 
     .spacer {
@@ -129,6 +143,10 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
         font-size: 18px;
       }
 
+      .header.lg h1 {
+        font-size: 22px;
+      }
+
       .subtitle {
         font-size: 10.5px;
         letter-spacing: 0.1em;
@@ -139,4 +157,5 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 export class PageHeaderComponent {
   readonly title = input.required<string>();
   readonly subtitle = input('');
+  readonly size = input<'md' | 'lg'>('md');
 }

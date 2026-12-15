@@ -1,0 +1,516 @@
+@use './tx-painel';
+
+/* Mesa de corte: a página ocupa a altura da janela e cada coluna rola por dentro. Abaixo de
+   1100 px não cabe mais lado a lado, então a página volta a rolar inteira. */
+.og-tx-page {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 20px 16px;
+  overflow: hidden;
+
+  @media (max-width: 1099.98px) {
+    overflow-y: auto;
+  }
+  @media (max-width: 719.98px) {
+    padding: 12px;
+  }
+}
+
+/* ── Barra do topo: evento, quadra no ar, hora e o corte de emergência ── */
+.og-tx-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-r-3);
+  background: var(--nx-surface-0);
+
+  @media (max-width: 1099.98px) {
+    flex-wrap: wrap;
+    gap: 10px 14px;
+  }
+}
+.og-tx-bar-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+
+  h1 {
+    margin: 0;
+    font-family: var(--nx-font-display);
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  @media (max-width: 1099.98px) {
+    flex: 1 1 auto;
+  }
+}
+.og-tx-evento {
+  max-width: 240px;
+  font-size: 12px;
+  color: var(--nx-text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.og-tx-eyebrow {
+  font-family: var(--nx-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--nx-text-dim);
+}
+.og-tx-quadra {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  > .og-tx-eyebrow {
+    flex: none;
+  }
+
+  @media (max-width: 1099.98px) {
+    order: 3;
+    flex-basis: 100%;
+  }
+  @media (max-width: 719.98px) {
+    > .og-tx-eyebrow {
+      display: none;
+    }
+  }
+}
+.og-tx-courts {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.og-tx-court {
+  flex: none;
+  max-width: 210px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 6px 12px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-r-2);
+  background: var(--nx-surface-1);
+  color: var(--nx-text);
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--nx-line-strong);
+  }
+  &.active {
+    border-color: var(--nx-orange-500);
+    background: var(--nx-orange-500);
+    color: var(--nx-text-on-orange, #fff);
+  }
+}
+.og-tx-court-name {
+  font-size: 13px;
+  font-weight: 700;
+}
+.og-tx-court-status {
+  max-width: 100%;
+  font-size: 11px;
+  color: var(--nx-text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  &.live {
+    color: var(--nx-live, #ff3b30);
+  }
+  .og-tx-court.active &,
+  .og-tx-court.active &.live {
+    color: inherit;
+    opacity: 0.85;
+  }
+}
+.og-tx-clock {
+  flex: none;
+  font-family: var(--nx-font-mono);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: var(--nx-text-mute);
+
+  @media (max-width: 719.98px) {
+    display: none;
+  }
+}
+.og-tx-panic {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--nx-live, #ff3b30);
+  border-radius: var(--nx-r-2);
+  background: rgba(255, 59, 48, 0.1);
+  color: var(--nx-live, #ff3b30);
+  font-family: var(--nx-font-display);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--nx-live, #ff3b30);
+    color: #fff;
+  }
+  kbd {
+    border-color: currentColor;
+    background: none;
+    color: inherit;
+    opacity: 0.8;
+  }
+}
+
+/* ── Avisos de página ── */
+.og-tx-erro {
+  flex: none;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: var(--nx-r-3);
+  background: rgba(255, 59, 48, 0.12);
+  color: var(--nx-live, #ff3b30);
+  font-size: 14px;
+}
+/* Flutua sobre a grade: entrar e sair não pode empurrar os botões de quem está operando. */
+.og-tx-corte {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: calc(100% - 40px);
+  margin: 0;
+  padding: 10px 10px 10px 16px;
+  border: 1px solid var(--nx-line-strong);
+  border-radius: var(--nx-r-3);
+  background: var(--nx-surface-2);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  font-size: 14px;
+
+  /* Com a página rolando, o "fundo" dela fica fora da janela: prende na janela. */
+  @media (max-width: 1099.98px) {
+    position: fixed;
+  }
+}
+
+/* ── Grade: lista · configuração · no ar ── */
+.og-tx-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr) clamp(340px, 28vw, 460px);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 12px;
+
+  @media (max-width: 1439.98px) {
+    grid-template-columns: 272px minmax(0, 1fr) 320px;
+  }
+  /* Estreito: lista e configuração lado a lado, o monitor numa linha própria embaixo. */
+  @media (max-width: 1099.98px) {
+    flex: none;
+    grid-template-columns: 280px minmax(0, 1fr);
+    grid-template-rows: auto;
+  }
+  @media (max-width: 719.98px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.og-tx-lista,
+.og-tx-cfg {
+  @media (max-width: 1099.98px) {
+    max-height: 560px;
+  }
+}
+og-tx-monitor {
+  @media (max-width: 1099.98px) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ── Lista de gráficos ── */
+.og-tx-lista .og-tx-panel-body {
+  padding: 8px 8px 12px;
+}
+.og-tx-lista .og-tx-grupo {
+  padding: 0 8px;
+}
+.og-tx-count {
+  font-family: var(--nx-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--nx-text-dim);
+
+  &.on {
+    color: var(--nx-live, #ff3b30);
+  }
+}
+.og-tx-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--nx-r-2);
+
+  &:hover {
+    background: var(--nx-surface-1);
+  }
+  &.on {
+    background: rgba(255, 59, 48, 0.07);
+  }
+  &.warn {
+    background: rgba(244, 197, 67, 0.07);
+  }
+  &.sel {
+    border-color: var(--nx-orange-500);
+    background: var(--nx-surface-1);
+  }
+}
+.og-tx-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--nx-line-strong);
+
+  &.on {
+    background: var(--nx-live, #ff3b30);
+    box-shadow: 0 0 0 3px rgba(255, 59, 48, 0.2);
+  }
+}
+.og-tx-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--nx-text);
+  text-align: left;
+  cursor: pointer;
+}
+.og-tx-row-nome {
+  max-width: 100%;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  kbd {
+    margin-left: 6px;
+  }
+}
+.og-tx-row-resumo {
+  max-width: 100%;
+  font-size: 11.5px;
+  color: var(--nx-text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  &.warn {
+    color: var(--nx-pending, #f4c543);
+  }
+}
+.og-tx-row-go {
+  flex: none;
+  width: 38px;
+  font-size: 18px;
+  line-height: 1;
+  text-align: center;
+  color: var(--nx-text-dim);
+}
+.og-tx-sw:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.og-tx-agora {
+  flex: none;
+}
+
+/* ── Configuração do gráfico selecionado ── */
+.og-tx-cfg-head {
+  /* Coluna estreita: o botão desce pra linha de baixo em vez de espremer a descrição. */
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 16px;
+  padding: 14px 16px;
+
+  h2 {
+    flex: none;
+    font-size: 20px;
+    line-height: 1.2;
+  }
+}
+.og-tx-cfg-titulo {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.og-tx-cfg-linha {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 20px;
+}
+.og-tx-tag {
+  padding: 2px 8px;
+  border: 1px solid var(--nx-line-strong);
+  border-radius: var(--nx-r-pill, 999px);
+  font-family: var(--nx-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--nx-text-mute);
+
+  &.live {
+    border-color: var(--nx-live, #ff3b30);
+    background: var(--nx-live, #ff3b30);
+    color: #fff;
+  }
+}
+.og-tx-sobre {
+  max-width: 62ch;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--nx-text-mute);
+}
+/* A ação da tela: grande, sempre no mesmo lugar, e de cor diferente quando já está no ar. */
+.og-tx-take {
+  flex: none;
+  min-width: 148px;
+  height: 48px;
+  padding: 0 20px;
+  border: 1px solid var(--nx-orange-500);
+  border-radius: var(--nx-r-2);
+  background: var(--nx-orange-500);
+  color: var(--nx-text-on-orange, #fff);
+  font-family: var(--nx-font-display);
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+  &.on {
+    border-color: var(--nx-live, #ff3b30);
+    background: rgba(255, 59, 48, 0.12);
+    color: var(--nx-live, #ff3b30);
+  }
+  &.on:hover:not(:disabled) {
+    filter: none;
+    background: var(--nx-live, #ff3b30);
+    color: #fff;
+  }
+  &:disabled {
+    border-color: var(--nx-line-strong);
+    background: var(--nx-surface-1);
+    color: var(--nx-text-dim);
+    cursor: not-allowed;
+  }
+
+}
+.og-tx-cfg-body {
+  padding: 14px 16px 16px;
+
+  /* Os cards filhos são elementos próprios (inline por padrão). A regra pega todo filho direto,
+     e vence as classes soltas lá embaixo: quem é flex ou grade repete aqui, com o mesmo peso. */
+  > * {
+    display: block;
+  }
+  > .og-tx-chips,
+  > .og-tx-aviso {
+    display: flex;
+  }
+  > .og-tx-cfg-grid {
+    display: grid;
+  }
+  > [hidden] {
+    display: none;
+  }
+  > .og-tx-label:first-child {
+    margin-top: 0;
+  }
+}
+.og-tx-aviso {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: var(--nx-r-2);
+  background: rgba(244, 197, 67, 0.1);
+  color: var(--nx-pending, #f4c543);
+  font-size: 13px;
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+}
+.og-tx-dica {
+  margin: 6px 0 10px;
+  font-size: 13px;
+  color: var(--nx-text-dim);
+}
+.og-tx-podio {
+  margin: 10px 0 0;
+}
+.og-tx-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.og-tx-cfg-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 20px;
+
+  @media (min-width: 1440px) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .og-tx-label {
+    margin-top: 0;
+  }
+}

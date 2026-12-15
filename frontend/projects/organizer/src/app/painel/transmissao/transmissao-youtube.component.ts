@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { parseYoutubeLiveLink, youtubeWatchUrl } from '@nexago/live-stream';
 import { TransmissaoDataService } from './transmissao-data.service';
 
@@ -17,7 +17,8 @@ const ALL_COURTS = '';
   selector: 'og-tx-youtube',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="og-yt" aria-labelledby="og-yt-title">
+    <section class="og-yt" [class.compact]="compact()" [attr.aria-labelledby]="compact() ? null : 'og-yt-title'" [attr.aria-label]="compact() ? 'Live no app' : null">
+      @if (!compact()) {
       <div class="og-yt-text">
         <div class="og-yt-title" id="og-yt-title">
           Live no app
@@ -32,6 +33,7 @@ const ALL_COURTS = '';
           recebe "Começou a transmissão".
         </div>
       </div>
+      }
 
       <div class="og-yt-form">
         <label class="og-yt-sr" for="og-yt-link">Link da live do YouTube</label>
@@ -84,6 +86,9 @@ const ALL_COURTS = '';
       border: 1px solid var(--nx-line); border-radius: var(--nx-r-3);
       background: var(--nx-surface-1);
     }
+    /* Dentro do painel "No ar": a linha de cima já diz o título e o estado. */
+    .og-yt.compact { padding: 0; margin: 0; border: 0; background: none; }
+    .og-yt.compact .og-yt-court { flex: 1 1 140px; }
     .og-yt-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; color: var(--nx-text); }
     .og-yt-state {
       font-size: 11px; font-weight: 800; letter-spacing: 0.05em; padding: 2px 8px; border-radius: var(--nx-r-pill);
@@ -102,6 +107,8 @@ const ALL_COURTS = '';
   `,
 })
 export class TransmissaoYoutubeComponent {
+  /** Sem título, descrição nem moldura — quem embute (o painel "No ar") já mostra o estado. */
+  readonly compact = input(false);
   protected readonly svc = inject(TransmissaoDataService);
   protected readonly allCourts = ALL_COURTS;
 

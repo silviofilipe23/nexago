@@ -1,13 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, viewChild } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import {
-  interviewOnAirAt,
-  type BroadcastFinalMode,
-  type BroadcastGraphicId,
-  type BroadcastGraphics,
-  type KocRoundEndScreen,
-} from '../data/broadcast-control';
-import type { BroadcastControlPatch } from '../data/broadcast-control-repository';
+import { interviewOnAirAt, type BroadcastFinalMode, type KocRoundEndScreen } from '../data/broadcast-control';
 import { resolveCourtNames } from '../data/matches-repository';
 import { categoryFinalOf } from '../../publico/overlay/overlay-final';
 import { TransmissaoDataService } from './transmissao-data.service';
@@ -17,17 +10,28 @@ import { TransmissaoBolaoComponent } from './transmissao-bolao.component';
 import { TransmissaoGradeComponent } from './transmissao-grade.component';
 import { TransmissaoChaveComponent } from './transmissao-chave.component';
 import { TransmissaoGrupoComponent } from './transmissao-grupo.component';
-import { txAtalhoOf, txGroupsOf, txIndexOfAtalho, txItemsOf, type TxItem, type TxItemKey } from './transmissao-itens';
+import {
+  txAtalhoOf,
+  txChavePatch,
+  txGroupsOf,
+  txIndexOfAtalho,
+  txItemsOf,
+  txJuntaPatches,
+  txTelasNoAr,
+  txTrocaDeTelaPatch,
+  type TxItem,
+  type TxItemKey,
+} from './transmissao-itens';
 import { TransmissaoIntervaloComponent } from './transmissao-intervalo.component';
 import { TransmissaoAtletaComponent } from './transmissao-atleta.component';
 import { TransmissaoComentaristasComponent } from './transmissao-comentaristas.component';
 import { TransmissaoLancesComponent } from './transmissao-lances.component';
 import { TransmissaoTelasComponent } from './transmissao-telas.component';
+import { TransmissaoMonitorComponent, type TxPreviewBox } from './transmissao-monitor.component';
 import { TransmissaoMultiComponent } from './transmissao-multi.component';
 import { TransmissaoPrejogoComponent } from './transmissao-prejogo.component';
 import { TransmissaoRankingComponent } from './transmissao-ranking.component';
-import { courtChipsOf, transmissaoUrl } from './transmissao-selectors';
-import { TransmissaoYoutubeComponent } from './transmissao-youtube.component';
+import { courtChipsOf } from './transmissao-selectors';
 
 const ROUND_END_OPTIONS: readonly { value: KocRoundEndScreen; label: string }[] = [
   { value: 'rodizio', label: 'Rodízio' },
@@ -68,6 +72,39 @@ const PREVIEW_SPOT: Record<TxItemKey, { label: string; spot: string }> = {
   kocRoundEnd: { label: 'Fim de rodada', spot: 'c' },
 };
 
+/** O que é cada gráfico e onde aparece — a linha de baixo do título na coluna Configurações. */
+const SOBRE: Record<TxItemKey, string> = {
+  scoreboard: 'O placar da partida da quadra transmitida, no canto inferior esquerdo. Troque a quadra na barra de cima.',
+  decisivo: 'Alerta que entra sozinho, no centro de baixo, quando a partida chega a set point, match point ou tie-break, e some quando passa.',
+  multi: 'O placar de todas as quadras ao vivo, em tela cheia ou em faixa sobre o vídeo.',
+  bolao: 'A divisão dos palpites da partida da quadra transmitida, no centro de baixo.',
+  lances: 'Mesa de disparo: um toque põe a vinheta do lance e a tarja do atleta no ar.',
+  atleta: 'Card de um atleta da partida: perfil, temporada e jogos no torneio.',
+  comentaristas: 'Tarja de quem está no microfone: uma pessoa por vez ou a cabine inteira.',
+  kocBar: 'Rei, desafiante, fila e cronômetro no rodapé da tela.',
+  kocPreRound: 'Elenco da rodada antes do apito.',
+  kocRoundEnd: 'Classificação da rodada e classificadas da fase.',
+  prejogo: 'Apresentação da partida, com os dois lados frente a frente.',
+  ranking: 'O Top 10 do ranking em tela cheia, animando do antes pro depois da etapa.',
+  grade: 'A programação do dia: horários × quadras, com o jogo atual e o próximo de cada uma.',
+  intervalo: 'Tela de intervalo, "já voltamos" ou pausa, com contagem opcional.',
+  telas: 'A tela de abertura, com contagem até a transmissão começar, e a de encerramento.',
+  grupo: 'A classificação de um grupo, ou de todos os grupos da categoria.',
+  chave: 'A chave eliminatória da categoria.',
+  eventos: 'Os próximos torneios, com data, local e vagas, em tela cheia ou em faixa.',
+  interview: 'Tarja de entrevista com os dados do atleta, da dupla ou da equipe. A fila e o "Pôr no ar" ficam aqui embaixo.',
+  champions: 'O pódio, quando a final termina.',
+  summary: 'Estatísticas e fluxo do jogo. Ao fim da partida entra sozinho; ligado no meio do jogo vira "Resumo parcial".',
+  sponsors: 'Card "Oferecimento" em ciclo no topo da tela. "Mostrar agora" põe na hora, sem esperar o ciclo.',
+  donation: 'QR de doação no canto da tela, em ciclo. "Mostrar agora" põe na hora, sem esperar o ciclo.',
+};
+
+/** Janela do "Desfazer" depois de tirar tudo do ar — o Esc é uma tecla fácil de apertar sem querer. */
+const DESFAZER_CORTE_MS = 15_000;
+
+const RELOGIO = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const LISTA = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
+
 function typingTarget(t: EventTarget | null): boolean {
   if (!(t instanceof HTMLElement)) return false;
   return t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName);
@@ -81,55 +118,51 @@ function typingTarget(t: EventTarget | null): boolean {
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [TransmissaoDataService],
   host: { '(document:keydown)': 'onKey($event)' },
-  imports: [TransmissaoEntrevistaComponent, TransmissaoPrejogoComponent, TransmissaoRankingComponent, TransmissaoMultiComponent, TransmissaoBolaoComponent, TransmissaoGradeComponent, TransmissaoIntervaloComponent, TransmissaoTelasComponent, TransmissaoLancesComponent, TransmissaoAtletaComponent, TransmissaoComentaristasComponent, TransmissaoGrupoComponent, TransmissaoChaveComponent, TransmissaoEventosComponent, TransmissaoYoutubeComponent, RouterLink],
+  imports: [TransmissaoEntrevistaComponent, TransmissaoPrejogoComponent, TransmissaoRankingComponent, TransmissaoMultiComponent, TransmissaoBolaoComponent, TransmissaoGradeComponent, TransmissaoIntervaloComponent, TransmissaoTelasComponent, TransmissaoLancesComponent, TransmissaoAtletaComponent, TransmissaoComentaristasComponent, TransmissaoGrupoComponent, TransmissaoChaveComponent, TransmissaoEventosComponent, TransmissaoMonitorComponent, RouterLink],
   template: `
     <div class="og-tx-page">
       <header class="og-tx-bar">
         <div class="og-tx-bar-title">
           <h1>Transmissão</h1>
-          <span class="og-tx-live">AO VIVO</span>
-        </div>
-        <div class="og-tx-obs">
-          <code class="og-tx-url" [attr.title]="url()">{{ url() }}</code>
-          <button type="button" class="og-ghost-btn" (click)="copyUrl()">{{ copied() ? 'Copiado ✓' : 'Copiar' }}</button>
-          <button
-            type="button"
-            class="og-tx-help"
-            aria-label="Como usar no OBS"
-            [attr.aria-expanded]="helpOpen()"
-            [attr.title]="helpText"
-            (click)="helpOpen.set(!helpOpen())"
-          >
-            ?
-          </button>
-          @if (helpOpen()) {
-            <div class="og-tx-help-pop" role="note">{{ helpText }}</div>
+          @if (svc.tournament(); as t) {
+            <span class="og-tx-evento" [attr.title]="t.name">{{ t.name }}</span>
           }
         </div>
-        <div class="og-tx-courts" role="radiogroup" aria-label="Quadra transmitida">
-          @for (c of courtChips(); track c.id) {
-            <button
-              type="button"
-              class="og-tx-court"
-              role="radio"
-              [class.active]="c.id === svc.control().courtId"
-              [attr.aria-checked]="c.id === svc.control().courtId"
-              [attr.title]="c.status"
-              (click)="selectCourt(c.id)"
-            >
-              <span class="og-tx-court-name">{{ c.name }}</span>
-              <span class="og-tx-court-status" [class.live]="c.live">{{ c.status }}</span>
-            </button>
-          } @empty {
-            <span class="og-tx-dica">Este torneio ainda não tem quadras cadastradas.</span>
-          }
+        <div class="og-tx-quadra">
+          <span class="og-tx-eyebrow">Quadra no ar</span>
+          <div class="og-tx-courts" role="radiogroup" aria-label="Quadra transmitida">
+            @for (c of courtChips(); track c.id) {
+              <button
+                type="button"
+                class="og-tx-court"
+                role="radio"
+                [class.active]="c.id === svc.control().courtId"
+                [attr.aria-checked]="c.id === svc.control().courtId"
+                [attr.title]="c.status"
+                (click)="selectCourt(c.id)"
+              >
+                <span class="og-tx-court-name">{{ c.name }}</span>
+                <span class="og-tx-court-status" [class.live]="c.live">{{ c.status }}</span>
+              </button>
+            } @empty {
+              <span class="og-tx-dica">Este torneio ainda não tem quadras cadastradas.</span>
+            }
+          </div>
         </div>
+        <time class="og-tx-clock" aria-label="Hora local">{{ relogio() }}</time>
+        <button type="button" class="og-tx-panic" title="Tira tudo do ar, menos o placar" (click)="clearAll()">
+          Tirar tudo do ar <kbd>Esc</kbd>
+        </button>
       </header>
-
-      <og-tx-youtube />
 
       @if (svc.saveError()) {
         <p class="og-tx-erro" role="alert">Não deu pra salvar a última mudança — confira a conexão e tente de novo.</p>
+      }
+      @if (podeDesfazer()) {
+        <p class="og-tx-corte" role="status">
+          <span>Tudo fora do ar, menos o placar.</span>
+          <button type="button" class="og-mini-btn" (click)="desfazerCorte()">Desfazer</button>
+        </p>
       }
 
       <div class="og-tx-grid">
@@ -142,7 +175,12 @@ function typingTarget(t: EventTarget | null): boolean {
             @for (g of groups(); track g.label) {
               <div class="og-tx-grupo">{{ g.label }}</div>
               @for (item of g.itens; track item.key) {
-                <div class="og-tx-row" [class.sel]="item.key === selectedKey()" [class.warn]="item.warn && item.locked">
+                <div
+                  class="og-tx-row"
+                  [class.sel]="item.key === selectedKey()"
+                  [class.on]="item.on && !item.auto"
+                  [class.warn]="item.warn && item.locked"
+                >
                   <span class="og-tx-dot" [class.on]="item.on && !item.auto" aria-hidden="true"></span>
                   <button type="button" class="og-tx-row-main" [attr.aria-current]="item.key === selectedKey()" (click)="select(item.key)">
                     <span class="og-tx-row-nome">
@@ -164,17 +202,19 @@ function typingTarget(t: EventTarget | null): boolean {
                       Agora
                     </button>
                   }
-                  @if (!item.disparo) {
-                  <button
-                    type="button"
-                    class="og-toggle og-tx-sw"
-                    role="switch"
-                    [class.on]="item.on"
-                    [attr.aria-checked]="item.on"
-                    [attr.aria-label]="item.nome"
-                    [disabled]="item.locked"
-                    (click)="toggleItem(item.key)"
-                  ></button>
+                  @if (item.disparo) {
+                    <span class="og-tx-row-go" aria-hidden="true">›</span>
+                  } @else {
+                    <button
+                      type="button"
+                      class="og-toggle og-tx-sw"
+                      role="switch"
+                      [class.on]="item.on"
+                      [attr.aria-checked]="item.on"
+                      [attr.aria-label]="item.nome"
+                      [disabled]="item.locked"
+                      (click)="toggleItem(item.key)"
+                    ></button>
                   }
                 </div>
               }
@@ -183,25 +223,38 @@ function typingTarget(t: EventTarget | null): boolean {
         </section>
 
         <section class="og-tx-panel og-tx-cfg" aria-label="Configurações">
-          <div class="og-tx-panel-head">
-            <h2>{{ selected().nome }}</h2>
+          <div class="og-tx-panel-head og-tx-cfg-head">
+            <div class="og-tx-cfg-titulo">
+              <div class="og-tx-cfg-linha">
+                <span class="og-tx-eyebrow">{{ grupoSel() }}</span>
+                @if (selected().tela) {
+                  <span class="og-tx-tag" title="Toma a tela inteira: ao entrar, tira do ar a tela cheia que estiver lá">Tela cheia</span>
+                }
+                @if (selected().on && !selected().auto) {
+                  <span class="og-tx-tag live">No ar</span>
+                }
+              </div>
+              <h2>{{ selected().nome }}</h2>
+              <p class="og-tx-sobre">{{ sobre() }}</p>
+            </div>
             @if (!selected().disparo) {
-            <span class="og-tx-cfg-noar">No ar</span>
-            <button
-              type="button"
-              class="og-toggle og-tx-sw"
-              role="switch"
-              [class.on]="selected().on"
-              [attr.aria-checked]="selected().on"
-              [attr.aria-label]="selected().nome + ' no ar'"
-              [disabled]="selected().locked"
-              (click)="toggleItem(selected().key)"
-            ></button>
+              <button
+                type="button"
+                class="og-tx-take"
+                role="switch"
+                [class.on]="selected().on"
+                [attr.aria-checked]="selected().on"
+                [attr.aria-label]="selected().nome + ' no ar'"
+                [disabled]="selected().locked"
+                (click)="toggleItem(selected().key)"
+              >
+                {{ acao() }}
+              </button>
             }
           </div>
           <div class="og-tx-panel-body og-tx-cfg-body">
             @if (selected().locked && selected().warn) {
-              <p class="og-tx-aviso">Monte o card primeiro — o botão "No ar" só libera depois.</p>
+              <p class="og-tx-aviso">Monte o card primeiro — o "Pôr no ar" só libera depois.</p>
             }
             <og-tx-entrevista [bare]="true" [hidden]="selectedKey() !== 'interview'" />
             <og-tx-prejogo [bare]="true" [hidden]="selectedKey() !== 'prejogo'" />
@@ -219,15 +272,6 @@ function typingTarget(t: EventTarget | null): boolean {
             <og-tx-eventos [bare]="true" [hidden]="selectedKey() !== 'eventos'" />
 
             @switch (selectedKey()) {
-              @case ('scoreboard') {
-                <p class="og-tx-dica">O placar da partida da quadra transmitida, no canto inferior esquerdo. Troque a quadra na barra de cima.</p>
-              }
-              @case ('decisivo') {
-                <p class="og-tx-dica">Alerta que entra sozinho, no centro de baixo, quando a partida da quadra transmitida chega a set point, match point ou tie-break (e some quando passa). Desligue aqui se não quiser o alerta.</p>
-              }
-              @case ('summary') {
-                <p class="og-tx-dica">Estatísticas e fluxo do jogo. Ao fim da partida entra sozinho; ligado no meio do jogo vira "Resumo parcial".</p>
-              }
               @case ('champions') {
                 <div class="og-tx-cfg-grid">
                   <div>
@@ -261,7 +305,6 @@ function typingTarget(t: EventTarget | null): boolean {
                 <p class="og-tx-dica og-tx-podio">{{ podiumStatus() }}</p>
               }
               @case ('sponsors') {
-                <p class="og-tx-dica">Card "Oferecimento" em ciclo no topo da tela. "Agora" mostra na hora, sem esperar o ciclo.</p>
                 @if (semPatrocinador()) {
                   <p class="og-tx-aviso">
                     <span>Nenhum patrocinador cadastrado —</span>
@@ -279,7 +322,6 @@ function typingTarget(t: EventTarget | null): boolean {
                 </button>
               }
               @case ('donation') {
-                <p class="og-tx-dica">QR de doação no canto da tela, em ciclo. "Agora" mostra na hora, sem esperar o ciclo.</p>
                 <button
                   type="button"
                   class="og-mini-btn og-tx-agora-cfg"
@@ -289,15 +331,6 @@ function typingTarget(t: EventTarget | null): boolean {
                 >
                   Mostrar agora
                 </button>
-              }
-              @case ('kocBar') {
-                <p class="og-tx-dica">Rei, desafiante, fila e cronômetro no rodapé da tela.</p>
-              }
-              @case ('kocPreRound') {
-                <p class="og-tx-dica">Elenco da rodada antes do apito.</p>
-              }
-              @case ('kocRoundEnd') {
-                <p class="og-tx-dica">Classificação da rodada e classificadas da fase.</p>
               }
             }
 
@@ -314,477 +347,18 @@ function typingTarget(t: EventTarget | null): boolean {
           </div>
         </section>
 
-        <section class="og-tx-panel og-tx-noar" aria-label="No ar">
-          <div class="og-tx-panel-head">
-            <h2>No ar</h2>
-          </div>
-          <div class="og-tx-panel-body">
-            <div class="og-tx-preview" role="img" aria-label="Esquema do que está no ar">
-              @for (b of previewBoxes(); track b.key) {
-                <div class="og-tx-pv" [class]="'og-tx-pv og-tx-pv-' + b.spot">{{ b.label }}</div>
-              }
-              <span class="og-tx-pv-mark" aria-hidden="true">N</span>
-            </div>
-            <div class="og-tx-grupo">Ativos agora</div>
-            <div class="og-tx-ativos">
-              @for (item of ativos(); track item.key) {
-                <span class="og-tx-ativo">
-                  {{ item.nome }}
-                  <button type="button" [attr.aria-label]="'Tirar ' + item.nome + ' do ar'" (click)="toggleItem(item.key)">×</button>
-                </span>
-              } @empty {
-                <span class="og-tx-dica">Nada no ar.</span>
-              }
-            </div>
-            <ul class="og-tx-atalhos" aria-label="Atalhos">
-              <li><kbd>1–9</kbd> <kbd>A–Z</kbd> Liga/desliga o gráfico da lista (letras a partir do 10º)</li>
-              <li><kbd>↑ ↓</kbd> Navega entre gráficos</li>
-              <li><kbd>Esc</kbd> Tira tudo do ar, menos o placar</li>
-              @if (selectedKey() === 'lances') {
-                <li><kbd>QWERT</kbd> <kbd>ASDFG</kbd> <kbd>YUIOP</kbd> <kbd>HJKLÇ</kbd> Disparam o lance do atleta; <kbd>C V</kbd> <kbd>, .</kbd>, Cachorra; <kbd>Z X</kbd> <kbd>N M</kbd>, Rally e On Fire</li>
-              }
-            </ul>
-          </div>
-        </section>
+        <og-tx-monitor
+          [tournamentId]="id()"
+          [boxes]="previewBoxes()"
+          [ativos]="ativos()"
+          [conflito]="conflito()"
+          [mesaDeLances]="selectedKey() === 'lances'"
+          (tirar)="toggleItem($event)"
+        />
       </div>
     </div>
   `,
-  styles: `
-    .og-tx-page {
-      flex: 1;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      padding: 14px 20px 16px;
-      overflow: hidden;
-    }
-    .og-tx-bar {
-      flex: none;
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      min-width: 0;
-      padding: 10px 14px;
-      border: 1px solid var(--nx-line);
-      border-radius: var(--nx-r-3);
-      background: var(--nx-surface-0);
-    }
-    .og-tx-bar-title {
-      flex: none;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .og-tx-bar-title h1 {
-      margin: 0;
-      font-family: var(--nx-font-display);
-      font-size: 18px;
-      font-weight: 700;
-    }
-    .og-tx-live {
-      padding: 2px 8px;
-      border-radius: var(--nx-r-pill, 999px);
-      background: var(--nx-live, #ff3b30);
-      color: #fff;
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-    }
-    .og-tx-obs {
-      position: relative;
-      flex: 0 1 380px;
-      min-width: 0;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .og-tx-url {
-      flex: 1;
-      min-width: 0;
-      padding: 7px 10px;
-      border-radius: var(--nx-r-2);
-      background: var(--nx-surface-1);
-      font-size: 12px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .og-tx-help {
-      flex: none;
-      width: 26px;
-      height: 26px;
-      border-radius: 50%;
-      border: 1px solid var(--nx-line-strong);
-      background: transparent;
-      color: var(--nx-text-dim);
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .og-tx-help-pop {
-      position: absolute;
-      top: calc(100% + 8px);
-      right: 0;
-      z-index: 5;
-      width: 280px;
-      padding: 10px 12px;
-      border: 1px solid var(--nx-line-strong);
-      border-radius: var(--nx-r-2);
-      background: var(--nx-surface-2);
-      font-size: 12.5px;
-      line-height: 1.4;
-    }
-    .og-tx-courts {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
-    .og-tx-court {
-      flex: none;
-      max-width: 210px;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 1px;
-      padding: 6px 12px;
-      border: 1px solid var(--nx-line);
-      border-radius: var(--nx-r-2);
-      background: var(--nx-surface-1);
-      color: var(--nx-text);
-      text-align: left;
-      cursor: pointer;
-    }
-    .og-tx-court.active {
-      border-color: var(--nx-orange-500);
-      background: var(--nx-orange-500);
-      color: var(--nx-text-on-orange, #fff);
-    }
-    .og-tx-court-name {
-      font-size: 13px;
-      font-weight: 700;
-    }
-    .og-tx-court-status {
-      max-width: 100%;
-      font-size: 11px;
-      color: var(--nx-text-dim);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .og-tx-court.active .og-tx-court-status {
-      color: inherit;
-      opacity: 0.85;
-    }
-    .og-tx-court-status.live {
-      color: var(--nx-live, #ff3b30);
-    }
-    .og-tx-court.active .og-tx-court-status.live {
-      color: inherit;
-    }
-    .og-tx-erro {
-      flex: none;
-      margin: 0;
-      padding: 8px 14px;
-      border-radius: var(--nx-r-3);
-      background: rgba(255, 59, 48, 0.12);
-      color: var(--nx-live, #ff3b30);
-      font-size: 14px;
-    }
-
-    .og-tx-grid {
-      flex: 1;
-      min-height: 0;
-      display: grid;
-      grid-template-columns: 340px minmax(0, 1fr) 380px;
-      grid-template-rows: minmax(0, 1fr);
-      gap: 12px;
-    }
-    .og-tx-panel {
-      min-width: 0;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-      border: 1px solid var(--nx-line);
-      border-radius: var(--nx-r-3);
-      background: var(--nx-surface-0);
-    }
-    .og-tx-panel-head {
-      flex: none;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 12px 14px;
-      border-bottom: 1px solid var(--nx-line);
-    }
-    .og-tx-panel-head h2 {
-      flex: 1;
-      margin: 0;
-      font-family: var(--nx-font-display);
-      font-size: 14px;
-      font-weight: 700;
-    }
-    .og-tx-panel-body {
-      flex: 1;
-      min-height: 0;
-      overflow-y: auto;
-      padding: 10px 14px 14px;
-    }
-    .og-tx-count {
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      color: var(--nx-text-dim);
-    }
-    .og-tx-count.on {
-      color: var(--nx-live, #ff3b30);
-    }
-    .og-tx-cfg-noar {
-      font-size: 12px;
-      color: var(--nx-text-dim);
-    }
-    .og-tx-grupo,
-    .og-tx-label {
-      margin: 12px 0 6px;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--nx-text-dim);
-    }
-    .og-tx-grupo:first-child {
-      margin-top: 2px;
-    }
-    .og-tx-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 8px;
-      border: 1px solid transparent;
-      border-radius: var(--nx-r-2);
-    }
-    .og-tx-row.sel {
-      border-color: var(--nx-orange-500);
-      background: var(--nx-surface-1);
-    }
-    .og-tx-row.warn {
-      background: rgba(255, 196, 0, 0.08);
-    }
-    .og-tx-dot {
-      flex: none;
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--nx-line-strong);
-    }
-    .og-tx-dot.on {
-      background: var(--nx-live, #ff3b30);
-    }
-    .og-tx-row-main {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 1px;
-      padding: 0;
-      border: 0;
-      background: none;
-      color: var(--nx-text);
-      text-align: left;
-      cursor: pointer;
-    }
-    .og-tx-row-nome {
-      font-size: 13.5px;
-      font-weight: 600;
-    }
-    .og-tx-row-nome kbd,
-    .og-tx-atalhos kbd {
-      margin-left: 6px;
-      padding: 0 5px;
-      border: 1px solid var(--nx-line-strong);
-      border-radius: 4px;
-      font-family: var(--nx-font-mono);
-      font-size: 10px;
-      color: var(--nx-text-dim);
-    }
-    .og-tx-row-resumo {
-      max-width: 100%;
-      font-size: 9px;
-      color: var(--nx-text-dim);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .og-tx-row-resumo.warn,
-    .og-tx-aviso {
-      color: #ffc400;
-    }
-    .og-tx-aviso {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-      margin: 0 0 10px;
-      font-size: 13px;
-    }
-    .og-tx-aviso a {
-      color: inherit;
-      text-decoration: underline;
-    }
-    .og-tx-sw:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
-    }
-    .og-tx-dica {
-      margin: 6px 0 10px;
-      font-size: 13px;
-      color: var(--nx-text-dim);
-    }
-    .og-tx-podio {
-      margin: 10px 0 0;
-    }
-    .og-tx-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .og-tx-cfg-grid {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      gap: 0 20px;
-    }
-    .og-tx-cfg-body > * {
-      display: block;
-    }
-    .og-tx-cfg-body > [hidden] {
-      display: none;
-    }
-
-    .og-tx-preview {
-      position: relative;
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      border-radius: var(--nx-r-2);
-      overflow: hidden;
-      background: #000;
-      background-image: linear-gradient(135deg, #15151a, #050507);
-    }
-    .og-tx-pv {
-      position: absolute;
-      z-index: 2;
-      padding: 3px 8px;
-      border: 1px solid var(--nx-orange-500);
-      border-radius: 4px;
-      background: rgba(255, 106, 26, 0.22);
-      font-size: 10px;
-      font-weight: 700;
-      white-space: nowrap;
-    }
-    .og-tx-pv-bl { left: 4%; bottom: 6%; }
-    .og-tx-pv-tr { right: 4%; top: 6%; }
-    .og-tx-pv-r { right: 4%; top: 42%; }
-    .og-tx-pv-tc { left: 50%; top: 6%; transform: translateX(-50%); }
-    .og-tx-pv-bc { left: 50%; bottom: 6%; transform: translateX(-50%); }
-    .og-tx-pv-c { left: 50%; top: 50%; transform: translate(-50%, -50%); }
-    .og-tx-pv-lxl { left: 4%; bottom: 22%; }
-    .og-tx-pv-strip { left: 2%; right: 2%; bottom: 2%; text-align: center; }
-    .og-tx-pv-full { inset: 0; z-index: 1; display: flex; align-items: center; justify-content: center; border-radius: 0; background: rgba(255, 106, 26, 0.35); }
-    .og-tx-pv-mark {
-      position: absolute;
-      z-index: 3;
-      right: 3%;
-      bottom: 4%;
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      background: var(--nx-orange-500);
-      color: #fff;
-      font-size: 10px;
-      font-weight: 800;
-      line-height: 18px;
-      text-align: center;
-    }
-    .og-tx-ativos {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-    .og-tx-ativo {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 3px 4px 3px 10px;
-      border: 1px solid var(--nx-line-strong);
-      border-radius: var(--nx-r-pill, 999px);
-      background: var(--nx-surface-1);
-      font-size: 12px;
-      font-weight: 600;
-    }
-    .og-tx-ativo button {
-      width: 20px;
-      height: 20px;
-      border: 0;
-      border-radius: 50%;
-      background: var(--nx-surface-2);
-      color: var(--nx-text);
-      cursor: pointer;
-      line-height: 1;
-    }
-    .og-tx-atalhos {
-      margin: 16px 0 0;
-      padding: 0;
-      list-style: none;
-      font-size: 12px;
-      color: var(--nx-text-dim);
-    }
-    .og-tx-atalhos li {
-      margin-bottom: 4px;
-    }
-    .og-tx-atalhos kbd {
-      margin: 0 6px 0 0;
-    }
-
-    @media (max-width: 1279.98px) {
-      .og-tx-grid {
-        grid-template-columns: 280px minmax(0, 1fr) 300px;
-      }
-      .og-tx-obs {
-        flex-basis: 260px;
-      }
-    }
-    @media (min-width: 1280px) {
-      .og-tx-cfg-grid {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-      }
-    }
-    @media (max-width: 1099.98px) {
-      .og-tx-page {
-        overflow-y: auto;
-      }
-      .og-tx-bar {
-        flex-wrap: wrap;
-      }
-      .og-tx-courts {
-        flex-basis: 100%;
-        justify-content: flex-start;
-      }
-      .og-tx-grid {
-        flex: none;
-        grid-template-columns: 280px minmax(0, 1fr);
-        grid-template-rows: none;
-      }
-      .og-tx-panel {
-        min-height: 360px;
-        max-height: 70vh;
-      }
-      .og-tx-noar {
-        grid-column: 1 / -1;
-      }
-    }
-  `,
+  styleUrl: './transmissao.component.scss',
 })
 export class TransmissaoComponent {
   protected readonly svc = inject(TransmissaoDataService);
@@ -794,20 +368,20 @@ export class TransmissaoComponent {
 
   protected readonly roundEndOptions = ROUND_END_OPTIONS;
   protected readonly finalOptions = FINAL_OPTIONS;
-  protected readonly helpText = 'No OBS: Fontes → Navegador, 1920×1080, cole o link. Ele acompanha a quadra escolhida aqui.';
 
-  /** Relógio de 1 s: status das quadras e tarja no ar. */
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly monitor = viewChild(TransmissaoMonitorComponent);
+
+  /** Relógio de 1 s: status das quadras, tarja no ar, hora da barra e a janela do "Desfazer". */
   private readonly now = signal(Date.now());
-  protected readonly copied = signal(false);
-  protected readonly helpOpen = signal(false);
+  protected readonly relogio = computed(() => RELOGIO.format(this.now()));
   /** `null` = o primeiro item da lista (Placar). */
   protected readonly selectedKey = computed<TxItemKey>(() => {
     const k = this.picked();
     return k && this.items().some((i) => i.key === k) ? k : (this.items()[0]?.key ?? 'scoreboard');
   });
   private readonly picked = signal<TxItemKey | null>(null);
-
-  protected readonly url = computed(() => transmissaoUrl(location.origin, this.id()));
 
   /** Jogo do auto-agendamento antigo só gravou `courtId` — o nome sai das quadras do torneio. */
   private readonly matches = computed(() => resolveCourtNames(this.svc.matches(), this.svc.tournament()?.courts ?? []));
@@ -840,8 +414,34 @@ export class TransmissaoComponent {
   protected readonly noAr = computed(() => this.ativos().length);
   protected readonly isKoc = computed(() => this.selectedKey().startsWith('koc'));
 
+  /** Grupo do item selecionado ("Apresentação") — a linha de cima do título. */
+  protected readonly grupoSel = computed(() => this.groups().find((g) => g.itens.some((i) => i.key === this.selectedKey()))?.label ?? '');
+  protected readonly sobre = computed(() => SOBRE[this.selectedKey()]);
+  /** O que o botão do cabeçalho FAZ. O automático (Momento decisivo) entra e sai sozinho: a chave
+   *  só autoriza, então não é "pôr no ar". */
+  protected readonly acao = computed(() => {
+    const s = this.selected();
+    if (s.auto) return s.on ? 'Desligar' : 'Ligar';
+    return s.on ? 'Tirar do ar' : 'Pôr no ar';
+  });
+
+  /** Duas telas cheias no ar se cobrem. Daqui não acontece (ligar uma tira a outra), mas o doc
+   *  pode chegar assim: outro operador, ou uma transmissão que já estava no ar. */
+  protected readonly conflito = computed(() => {
+    const telas = txTelasNoAr(this.items());
+    if (telas.length < 2) return null;
+    return `${LISTA.format(telas.map((t) => t.nome))} estão no ar ao mesmo tempo: uma cobre a outra. Tire a que sobra.`;
+  });
+
+  /** Chaves que o último "Tirar tudo do ar" desligou e até quando dá pra desfazer. */
+  private readonly corte = signal<{ keys: readonly TxItemKey[]; ate: number } | null>(null);
+  protected readonly podeDesfazer = computed(() => {
+    const corte = this.corte();
+    return corte != null && this.now() < corte.ate;
+  });
+
   /** Esquema da prévia: uma caixa por gráfico no ar, na posição aproximada da tela. */
-  protected readonly previewBoxes = computed(() =>
+  protected readonly previewBoxes = computed<TxPreviewBox[]>(() =>
     this.ativos().map((i) => {
       const lance = i.key === 'lances' ? this.lanceNoAr() : null;
       if (lance) {
@@ -908,99 +508,73 @@ export class TransmissaoComponent {
     void this.svc.save({ courtId });
   }
 
-  /** Liga/desliga a linha. Travada (sem card / sem tarja) só desliga o que já está no ar. */
+  /** Liga/desliga a linha. Travada (sem card / sem tarja) só desliga o que já está no ar. Ligar
+   *  uma tela cheia tira a outra do ar na MESMA escrita — o ar troca de tela, não empilha. */
   protected toggleItem(key: TxItemKey): void {
-    const c = this.svc.control();
-    switch (key) {
-      case 'multi':
-        void this.svc.save({ multi: { ...c.multi, on: !c.multi.on } });
-        break;
-      case 'prejogo':
-        if (c.prejogo.card || c.prejogo.on) void this.svc.save({ prejogo: { ...c.prejogo, on: !c.prejogo.on } });
-        break;
-      case 'ranking':
-        if (c.ranking.card || c.ranking.on) void this.svc.save({ ranking: { ...c.ranking, on: !c.ranking.on } });
-        break;
-      case 'bolao':
-        void this.svc.save({ bolao: { ...c.bolao, on: !c.bolao.on } });
-        break;
-      case 'grade':
-        void this.svc.save({ grade: { ...c.grade, on: !c.grade.on } });
-        break;
-      case 'intervalo':
-        void this.svc.save({ intervalo: { ...c.intervalo, on: !c.intervalo.on } });
-        break;
-      case 'telas':
-        void this.svc.save({ telas: { ...c.telas, on: !c.telas.on } });
-        break;
-      case 'grupo':
-        void this.svc.save({ grupo: { ...c.grupo, on: !c.grupo.on } });
-        break;
-      case 'chave':
-        void this.svc.save({ chave: { ...c.chave, on: !c.chave.on } });
-        break;
-      case 'eventos':
-        if (c.eventos.card || c.eventos.on) void this.svc.save({ eventos: { ...c.eventos, on: !c.eventos.on } });
-        break;
-      case 'interview':
-        // A tarja só sobe pelo card de Entrevista (precisa de entrevistado): aqui só se tira.
-        if (this.onAir()) void this.svc.saveAir(null, null);
-        break;
-      case 'summary':
-        void this.svc.save({ summaryOn: !c.summaryOn });
-        break;
-      case 'lances':
-        // Disparo: o switch não liga; o "×" de Ativos agora recolhe o que está passando.
-        this.lancesCard()?.tirarDoAr();
-        break;
-      case 'atleta':
-      case 'comentaristas':
-        // Disparo, não liga/desliga: o botão do card é quem grava.
-        break;
-      default: {
-        const graphics: Partial<BroadcastGraphics> = {};
-        graphics[key] = !c.graphics[key];
-        void this.svc.save({ graphics });
-      }
+    const item = this.items().find((i) => i.key === key);
+    if (!item) return;
+    if (key === 'interview') {
+      // A tarja só sobe pelo card de Entrevista (precisa de entrevistado): aqui só se tira.
+      if (this.onAir()) void this.svc.saveAir(null, null);
+      return;
     }
+    if (key === 'lances') {
+      // Disparo: o switch não liga; o "×" de "No ar agora" recolhe o que está passando.
+      this.lancesCard()?.tirarDoAr();
+      return;
+    }
+    // Atleta e Comentaristas são disparo: o botão do card é quem grava.
+    if (item.disparo || (item.locked && !item.on)) return;
+    const c = this.svc.control();
+    const ligando = !item.on;
+    const troca = ligando ? txTrocaDeTelaPatch(c, this.items(), key) : {};
+    // Mexeu no ar depois do corte: o "Desfazer" religaria por cima do que acabou de ser montado.
+    this.corte.set(null);
+    void this.svc.save(txJuntaPatches([troca, txChavePatch(c, key, ligando)]));
   }
 
-  /** Esc: tira tudo do ar, menos o placar — numa escrita só (a tarja tem a sua). */
+  /** Esc: tira tudo do ar, menos o placar — numa escrita só (a tarja tem a sua). O Momento
+   *  decisivo é do placar e fica. Guarda o que estava ligado pro "Desfazer". */
   protected clearAll(): void {
     const c = this.svc.control();
-    const graphics: Partial<BroadcastGraphics> = {};
-    for (const item of this.items()) {
-      if (item.key !== 'scoreboard' && item.key !== 'decisivo' && item.key in c.graphics) graphics[item.key as BroadcastGraphicId] = false;
-    }
-    const patch: BroadcastControlPatch = {
-      graphics,
-      multi: { ...c.multi, on: false },
-      prejogo: { ...c.prejogo, on: false },
-      ranking: { ...c.ranking, on: false },
-      bolao: { ...c.bolao, on: false },
-      grade: { ...c.grade, on: false },
-      intervalo: { ...c.intervalo, on: false },
-      telas: { ...c.telas, on: false },
-      grupo: { ...c.grupo, on: false },
-      chave: { ...c.chave, on: false },
-      eventos: { ...c.eventos, on: false },
-      summaryOn: false,
-    };
-    void this.svc.save(patch);
+    const cortaveis = this.items().filter((i) => i.key !== 'scoreboard' && i.key !== 'decisivo');
+    const ligados = cortaveis.filter((i) => i.on && !i.disparo && i.key !== 'interview').map((i) => i.key);
+    void this.svc.save(txJuntaPatches(cortaveis.map((i) => txChavePatch(c, i.key, false))));
     if (this.onAir()) void this.svc.saveAir(null, null);
     this.lancesCard()?.tirarDoAr();
+    // A tarja e os lances são momentâneos: não voltam no "Desfazer". Um segundo corte sem nada
+    // no ar (Esc batido duas vezes) não apaga o desfazer do primeiro.
+    if (ligados.length > 0) this.corte.set({ keys: ligados, ate: Date.now() + DESFAZER_CORTE_MS });
+  }
+
+  /** Religa o que o último "Tirar tudo do ar" desligou, sobre o estado de AGORA: modo, categoria
+   *  e card podem ter mudado no meio. O que ficou sem card não volta; e, se alguém já pôs outra
+   *  tela cheia no ar (o card de um gráfico, outro operador), as telas cheias do corte também não
+   *  voltam, senão uma cobriria a outra. */
+  protected desfazerCorte(): void {
+    const corte = this.corte();
+    if (!corte) return;
+    const c = this.svc.control();
+    const items = this.items();
+    const telaNoAr = txTelasNoAr(items).length > 0;
+    const keys = corte.keys.filter((key) => {
+      const item = items.find((i) => i.key === key);
+      return item != null && !item.locked && !(item.tela === true && telaNoAr);
+    });
+    this.corte.set(null);
+    if (keys.length > 0) void this.svc.save(txJuntaPatches(keys.map((key) => txChavePatch(c, key, true))));
   }
 
   protected onKey(e: KeyboardEvent): void {
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.defaultPrevented || typingTarget(e.target)) return;
     const items = this.items();
     if (e.key === 'Escape') {
-      if (this.helpOpen()) this.helpOpen.set(false);
-      else this.clearAll();
+      // Tecla segurada repete o evento: um corte só por aperto.
+      if (!e.repeat && !this.monitor()?.fecharAjuda()) this.clearAll();
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       const i = items.findIndex((x) => x.key === this.selectedKey());
       const next = items[Math.min(items.length - 1, Math.max(0, i + (e.key === 'ArrowDown' ? 1 : -1)))];
-      if (next) this.select(next.key);
+      if (next) this.selectByKeyboard(next.key);
     } else if (this.selectedKey() === 'lances' && this.lancesCard()?.tecla(e.key)) {
       // Com a mesa de Lances aberta, as fileiras de letras disparam os lances.
     } else if (txIndexOfAtalho(e.key) != null) {
@@ -1012,6 +586,13 @@ export class TransmissaoComponent {
       return;
     }
     e.preventDefault();
+  }
+
+  /** ↑ ↓: a linha escolhida pode estar fora da parte visível da lista — rola até ela. Só no
+   *  teclado: no clique a linha já está na tela, e rolar no carregamento moveria a página. */
+  private selectByKeyboard(key: TxItemKey): void {
+    this.select(key);
+    afterNextRender(() => this.host.nativeElement.querySelector('.og-tx-row.sel')?.scrollIntoView({ block: 'nearest' }), { injector: this.injector });
   }
 
   protected showNow(id: TxItemKey): void {
@@ -1031,10 +612,4 @@ export class TransmissaoComponent {
     void this.svc.save({ championsCategoryId });
   }
 
-  protected copyUrl(): void {
-    void navigator.clipboard.writeText(this.url()).then(() => {
-      this.copied.set(true);
-      setTimeout(() => this.copied.set(false), 2000);
-    });
-  }
 }

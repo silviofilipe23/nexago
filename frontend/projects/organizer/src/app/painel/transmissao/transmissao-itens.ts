@@ -1,4 +1,5 @@
-import type { BroadcastControl, BroadcastGraphicId, BroadcastInterview } from '../data/broadcast-control';
+import type { BroadcastControl, BroadcastGraphicId, BroadcastGraphics, BroadcastInterview } from '../data/broadcast-control';
+import type { BroadcastControlPatch } from '../data/broadcast-control-repository';
 import { LANCE_LABEL } from '../data/broadcast-lances';
 import { INTERVALO_BADGE } from '../data/broadcast-intervalo';
 import type { InterviewQueue } from '../data/interview-queue';
@@ -28,6 +29,9 @@ export interface TxItem {
   auto?: boolean;
   /** Dispara em vez de ligar/desligar (Lances, Atleta): sem switch "No ar". Lances, enquanto passa, entra em "Ativos agora" e no Esc. */
   disparo?: boolean;
+  /** Toma a tela inteira (o placar sai): duas no ar se cobrem, então ligar uma tira a outra
+   *  (`txTrocaDeTelaPatch`). Faixas (Multi-quadras e Próximos eventos em modo faixa) não contam. */
+  tela?: boolean;
 }
 
 export interface TxGroup {
@@ -106,6 +110,7 @@ export function txGroupsOf(x: TxInput): TxGroup[] {
           warn: false,
           resumo: `${c.multi.mode === 'full' ? 'Tela cheia' : 'Faixa'} · destaque: ${courtName(c.multi.focusCourtId)}`,
           agora: false,
+          tela: c.multi.mode === 'full',
         },
         {
           key: 'bolao',
@@ -164,6 +169,7 @@ export function txGroupsOf(x: TxInput): TxGroup[] {
           warn: !prejogoCard,
           resumo: prejogoCard ? `${prejogoCard.a.names.join(' / ')} × ${prejogoCard.b.names.join(' / ')}` : 'Monte o card primeiro',
           agora: false,
+          tela: true,
         },
         {
           key: 'ranking',
@@ -173,6 +179,7 @@ export function txGroupsOf(x: TxInput): TxGroup[] {
           warn: !rankingCard,
           resumo: rankingCard ? `Ranking ${rankingCard.categoryLabel}` : 'Monte o card primeiro',
           agora: false,
+          tela: true,
         },
         {
           key: 'grade',
@@ -182,6 +189,7 @@ export function txGroupsOf(x: TxInput): TxGroup[] {
           warn: false,
           resumo: c.grade.categoryId ? `Destaque: ${categoryName(c.grade.categoryId)}` : 'Programação das quadras · todas as categorias',
           agora: false,
+          tela: true,
         },
         {
           key: 'intervalo',
@@ -193,6 +201,7 @@ export function txGroupsOf(x: TxInput): TxGroup[] {
             ? `${INTERVALO_BADGE[c.intervalo.mode]} · ${c.intervalo.durationSec > 0 ? intervaloClock(c.intervalo.durationSec) : 'sem contagem'}`
             : 'Desligado',
           agora: false,
+          tela: true,
         },
         {
           key: 'telas',
@@ -202,6 +211,7 @@ export function txGroupsOf(x: TxInput): TxGroup[] {
           warn: false,
           resumo: telasResumo(),
           agora: false,
+          tela: true,
         },
         {
           key: 'grupo',
@@ -211,6 +221,7 @@ export function txGroupsOf(x: TxInput): TxGroup[] {
           warn: false,
           resumo: grupoResumo(),
           agora: false,
+          tela: true,
         },
         {
           key: 'chave',
@@ -220,6 +231,7 @@ export function txGroupsOf(x: TxInput): TxGroup[] {
           warn: false,
           resumo: chaveResumo(),
           agora: false,
+          tela: true,
         },
         {
           key: 'eventos',
@@ -233,6 +245,7 @@ export function txGroupsOf(x: TxInput): TxGroup[] {
               ? `${c.eventos.mode === 'full' ? 'Tela cheia' : 'Faixa'} · ${eventosCard.items.length} ${eventosCard.items.length === 1 ? 'evento' : 'eventos'}`
               : 'Desligado',
           agora: false,
+          tela: c.eventos.mode === 'full',
         },
       ],
     },
@@ -262,6 +275,7 @@ export function txGroupsOf(x: TxInput): TxGroup[] {
           warn: false,
           resumo: c.summaryOn ? 'Ligado à mão' : 'Entra sozinho ao fim da partida',
           agora: false,
+          tela: true,
         },
       ],
     },
@@ -278,6 +292,68 @@ export function txGroupsOf(x: TxInput): TxGroup[] {
 
 export function txItemsOf(groups: readonly TxGroup[]): TxItem[] {
   return groups.flatMap((g) => g.itens);
+}
+
+/** Telas cheias no ar agora. Mais de uma = uma cobrindo a outra. */
+export function txTelasNoAr(items: readonly TxItem[]): TxItem[] {
+  return items.filter((i) => i.tela === true && i.on);
+}
+
+/** Patch que liga ou desliga UM item de chave, com o resto do estado dele preservado. Disparos
+ *  (Lances, Atleta, Comentaristas) e a tarja de entrevista não têm chave: devolve `{}`. */
+export function txChavePatch(c: BroadcastControl, key: TxItemKey, on: boolean): BroadcastControlPatch {
+  switch (key) {
+    case 'multi':
+      return { multi: { ...c.multi, on } };
+    case 'bolao':
+      return { bolao: { ...c.bolao, on } };
+    case 'prejogo':
+      return { prejogo: { ...c.prejogo, on } };
+    case 'ranking':
+      return { ranking: { ...c.ranking, on } };
+    case 'grade':
+      return { grade: { ...c.grade, on } };
+    case 'intervalo':
+      return { intervalo: { ...c.intervalo, on } };
+    case 'telas':
+      return { telas: { ...c.telas, on } };
+    case 'grupo':
+      return { grupo: { ...c.grupo, on } };
+    case 'chave':
+      return { chave: { ...c.chave, on } };
+    case 'eventos':
+      return { eventos: { ...c.eventos, on } };
+    case 'summary':
+      return { summaryOn: on };
+    case 'interview':
+    case 'lances':
+    case 'atleta':
+    case 'comentaristas':
+      return {};
+    default: {
+      const graphics: Partial<BroadcastGraphics> = {};
+      graphics[key] = on;
+      return { graphics };
+    }
+  }
+}
+
+/** Junta patches de chave numa escrita só. As chaves de `graphics` se SOMAM — um espalhamento
+ *  simples ficaria só com as do último patch. */
+export function txJuntaPatches(patches: readonly BroadcastControlPatch[]): BroadcastControlPatch {
+  return patches.reduce<BroadcastControlPatch>((acc, p) => {
+    const graphics = acc.graphics || p.graphics ? { graphics: { ...acc.graphics, ...p.graphics } } : {};
+    return { ...acc, ...p, ...graphics };
+  }, {});
+}
+
+/** Troca de tela: ao ligar a tela cheia `key`, o patch que tira do ar as OUTRAS telas cheias —
+ *  vai na mesma escrita, então o ar passa de uma pra outra sem ficar com as duas empilhadas.
+ *  Vazio quando `key` não é tela cheia ou não há outra no ar. */
+export function txTrocaDeTelaPatch(c: BroadcastControl, items: readonly TxItem[], key: TxItemKey): BroadcastControlPatch {
+  if (items.find((i) => i.key === key)?.tela !== true) return {};
+  const outras = txTelasNoAr(items).filter((i) => i.key !== key);
+  return txJuntaPatches(outras.map((i) => txChavePatch(c, i.key, false)));
 }
 
 /** Atalho de teclado de cada linha da lista: 1–9 pras nove primeiras e A, B, C… pras que passam

@@ -238,6 +238,7 @@ function telaFixadaEm(raw: string | null): TelaKoc | null {
           [duplas]="lancesDuplas()"
           [court]="courtName()"
           [category]="categoryName()"
+          [mudo]="mudo() != null"
           (noAr)="lancesNoAr.set($event)"
         />
         <og-overlay-atleta [config]="atletaCfg()" />
@@ -332,6 +333,9 @@ export class OverlayPageComponent {
   readonly clean = input<string | null>(null);
   /** `?preview` — fundo de teste pra depurar no browser (ignorado se `?clean` estiver na URL). */
   readonly preview = input<string | null>(null);
+  /** `?mudo` — sem o som dos lances. É como a tela Transmissão do painel embute a prévia: quem
+   *  toca o som é a fonte do OBS, não a aba do operador. */
+  readonly mudo = input<string | null>(null);
   /** Rota `/transmissao/:tournamentId` (`data: { transmissao: true }`): segue a quadra
    *  escolhida no painel em vez de uma quadra fixa na URL. */
   readonly transmissao = input(false);

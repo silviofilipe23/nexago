@@ -11,6 +11,7 @@ import { FakeTransmissaoData as FakeData, PARTIDA, torneio } from './transmissao
 import { ATLETA_HISTORY_FETCHER } from './transmissao-atleta.component';
 import { CABINE_PHOTO_UPLOADER } from './transmissao-comentaristas.component';
 import { TransmissaoDataService } from './transmissao-data.service';
+import { TX_PREVIA_STORAGE_KEY } from './transmissao-monitor.component';
 import { TransmissaoComponent } from './transmissao.component';
 
 async function mount(fake = new FakeData()) {
@@ -59,7 +60,11 @@ describe('TransmissaoComponent', () => {
       imports: [TransmissaoComponent],
       providers: [provideZonelessChangeDetection(), provideRouter([]), { provide: ATLETA_HISTORY_FETCHER, useValue: () => Promise.resolve([]) }],
     }).compileComponents();
+    // A prévia padrão é o overlay de verdade num quadro; aqui os testes leem o esquema de caixas.
+    localStorage.setItem(TX_PREVIA_STORAGE_KEY, 'esquema');
   });
+
+  afterEach(() => localStorage.removeItem(TX_PREVIA_STORAGE_KEY));
 
   it('passa o id da rota pro serviço', async () => {
     const { fake } = await mount();
@@ -437,7 +442,7 @@ describe('TransmissaoComponent', () => {
       expect(fake.saved).toEqual([{ eventos: { on: true, mode: 'full', card: CARD_EVENTOS } }]);
       selecionar(el, 'Próximos eventos');
       await fixture.whenStable();
-      (el.querySelector('.og-tx-cfg-noar ~ button[role="switch"]') as HTMLButtonElement).click();
+      (el.querySelector('.og-tx-cfg button[aria-label="Próximos eventos no ar"]') as HTMLButtonElement).click();
       expect(fake.saved.at(-1)).toEqual({ eventos: { on: true, mode: 'full', card: CARD_EVENTOS } });
     });
 
@@ -1276,6 +1281,265 @@ describe('TransmissaoComponent', () => {
       const { fake } = await mount();
       document.dispatchEvent(new KeyboardEvent('keydown', { key: '1', ctrlKey: true, bubbles: true }));
       expect(fake.saved).toEqual([]);
+    });
+  });
+
+  describe('mesa de corte', () => {
+    const noAr = (fake: FakeData, over: Partial<ReturnType<FakeData['control']>>) => fake.control.set({ ...fake.control(), ...over });
+
+    it('o cabeçalho diz o grupo, o que é o gráfico e se ele toma a tela inteira', async () => {
+      const { el, fixture } = await mount();
+      expect(el.querySelector('.og-tx-cfg-linha')?.textContent).toContain('Partida');
+      expect(el.querySelector('.og-tx-cfg-linha')?.textContent).not.toContain('Tela cheia');
+      selecionar(el, 'Grade do dia');
+      await fixture.whenStable();
+      expect(el.querySelector('.og-tx-cfg-linha')?.textContent).toContain('Apresentação');
+      expect(el.querySelector('.og-tx-cfg-linha')?.textContent).toContain('Tela cheia');
+      expect(el.querySelector('.og-tx-sobre')?.textContent).toContain('programação do dia');
+    });
+
+    it('o botão do cabeçalho diz o que vai fazer', async () => {
+      const fake = new FakeData();
+      const { el, fixture } = await mount(fake);
+      const acao = () => el.querySelector('.og-tx-take')?.textContent?.trim();
+      selecionar(el, 'Grade do dia');
+      await fixture.whenStable();
+      expect(acao()).toBe('Pôr no ar');
+      noAr(fake, { grade: { ...fake.control().grade, on: true } });
+      await fixture.whenStable();
+      expect(acao()).toBe('Tirar do ar');
+      expect(el.querySelector('.og-tx-cfg-linha .og-tx-tag.live')?.textContent).toContain('No ar');
+      // O automático entra e sai sozinho: a chave só autoriza.
+      selecionar(el, 'Momento decisivo');
+      await fixture.whenStable();
+      expect(acao()).toBe('Desligar');
+      expect(el.querySelector('.og-tx-cfg-linha .og-tx-tag.live')).toBeNull();
+    });
+
+    it('disparo (Lances) não tem botão de pôr no ar no cabeçalho', async () => {
+      const { el, fixture } = await mount();
+      selecionar(el, 'Lances');
+      await fixture.whenStable();
+      expect(el.querySelector('.og-tx-take')).toBeNull();
+    });
+
+    it('ligar uma tela cheia tira a outra do ar na mesma escrita', async () => {
+      const fake = new FakeData();
+      noAr(fake, { intervalo: { ...DEFAULT_BROADCAST_CONTROL.intervalo, on: true } });
+      const { el } = await mount(fake);
+      switchDe(el, 'Grade do dia').click();
+      expect(fake.saved).toEqual([
+        { intervalo: { ...DEFAULT_BROADCAST_CONTROL.intervalo, on: false }, grade: { ...DEFAULT_BROADCAST_CONTROL.grade, on: true } },
+      ]);
+    });
+
+    it('faixa e canto não trocam a tela: ligam por cima', async () => {
+      const fake = new FakeData();
+      noAr(fake, { intervalo: { ...DEFAULT_BROADCAST_CONTROL.intervalo, on: true } });
+      const { el } = await mount(fake);
+      switchDe(el, 'Bolão ao vivo').click();
+      expect(fake.saved).toEqual([{ bolao: { ...DEFAULT_BROADCAST_CONTROL.bolao, on: true } }]);
+    });
+
+    it('desligar uma tela não mexe nas outras', async () => {
+      const fake = new FakeData();
+      noAr(fake, {
+        intervalo: { ...DEFAULT_BROADCAST_CONTROL.intervalo, on: true },
+        grade: { ...DEFAULT_BROADCAST_CONTROL.grade, on: true },
+      });
+      const { el } = await mount(fake);
+      switchDe(el, 'Grade do dia').click();
+      expect(fake.saved).toEqual([{ grade: { ...DEFAULT_BROADCAST_CONTROL.grade, on: false } }]);
+    });
+
+    it('duas telas cheias no ar (chegou assim do doc): avisa que uma cobre a outra', async () => {
+      const fake = new FakeData();
+      const { el, fixture } = await mount(fake);
+      expect(el.querySelector('.og-tx-conflito')).toBeNull();
+      noAr(fake, {
+        intervalo: { ...DEFAULT_BROADCAST_CONTROL.intervalo, on: true },
+        grade: { ...DEFAULT_BROADCAST_CONTROL.grade, on: true },
+      });
+      await fixture.whenStable();
+      expect(el.querySelector('.og-tx-conflito')?.textContent).toContain('Grade do dia e Intervalo');
+    });
+
+    it('o botão "Tirar tudo do ar" faz o mesmo do Esc', async () => {
+      const { el, fake } = await mount();
+      (el.querySelector('.og-tx-panic') as HTMLButtonElement).click();
+      expect(fake.saved.length).toBe(1);
+      expect(fake.saved[0].graphics).toEqual({ champions: false, sponsors: false, donation: false });
+      expect(fake.saved[0].summaryOn).toBeFalse();
+    });
+
+    it('depois do corte, "Desfazer" religa só o que estava no ar', async () => {
+      const fake = new FakeData();
+      noAr(fake, { intervalo: { ...DEFAULT_BROADCAST_CONTROL.intervalo, on: true } });
+      const { el, fixture } = await mount(fake);
+      expect(el.querySelector('.og-tx-corte')).toBeNull();
+      tecla('Escape');
+      // O corte chegou do doc: o intervalo saiu do ar.
+      noAr(fake, { intervalo: { ...DEFAULT_BROADCAST_CONTROL.intervalo, on: false } });
+      await fixture.whenStable();
+      botao(el.querySelector('.og-tx-corte') as HTMLElement, 'Desfazer').click();
+      await fixture.whenStable();
+      expect(fake.saved.at(-1)).toEqual({
+        graphics: { champions: true, sponsors: true, donation: true },
+        intervalo: { ...DEFAULT_BROADCAST_CONTROL.intervalo, on: true },
+      });
+      expect(el.querySelector('.og-tx-corte')).toBeNull();
+    });
+
+    it('sem nada no ar além do placar, o corte não oferece desfazer', async () => {
+      const fake = new FakeData();
+      noAr(fake, { graphics: { ...DEFAULT_BROADCAST_CONTROL.graphics, champions: false, sponsors: false, donation: false } });
+      const { el, fixture } = await mount(fake);
+      tecla('Escape');
+      await fixture.whenStable();
+      expect(el.querySelector('.og-tx-corte')).toBeNull();
+    });
+
+    it('mexer no ar depois do corte tira o "Desfazer" (ele religaria por cima)', async () => {
+      const { el, fixture } = await mount();
+      tecla('Escape');
+      await fixture.whenStable();
+      expect(el.querySelector('.og-tx-corte')).not.toBeNull();
+      switchDe(el, 'Grade do dia').click();
+      await fixture.whenStable();
+      expect(el.querySelector('.og-tx-corte')).toBeNull();
+    });
+
+    it('um segundo Esc sem nada no ar não apaga o "Desfazer" do primeiro', async () => {
+      const fake = new FakeData();
+      noAr(fake, { intervalo: { ...DEFAULT_BROADCAST_CONTROL.intervalo, on: true } });
+      const { el, fixture } = await mount(fake);
+      tecla('Escape');
+      // O corte chegou: tudo fora do ar, menos o placar.
+      noAr(fake, {
+        graphics: { ...DEFAULT_BROADCAST_CONTROL.graphics, champions: false, sponsors: false, donation: false },
+        intervalo: { ...DEFAULT_BROADCAST_CONTROL.intervalo, on: false },
+      });
+      await fixture.whenStable();
+      tecla('Escape');
+      await fixture.whenStable();
+      botao(el.querySelector('.og-tx-corte') as HTMLElement, 'Desfazer').click();
+      expect(fake.saved.at(-1)).toEqual({
+        graphics: { champions: true, sponsors: true, donation: true },
+        intervalo: { ...DEFAULT_BROADCAST_CONTROL.intervalo, on: true },
+      });
+    });
+
+    it('Esc segurado (repetição da tecla) corta uma vez só', async () => {
+      const { fake } = await mount();
+      tecla('Escape');
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', repeat: true, bubbles: true, cancelable: true }));
+      expect(fake.saved.length).toBe(1);
+    });
+
+    it('"Desfazer" não empilha: com outra tela cheia já no ar, as telas do corte não voltam', async () => {
+      const fake = new FakeData();
+      noAr(fake, { intervalo: { ...DEFAULT_BROADCAST_CONTROL.intervalo, on: true } });
+      const { el, fixture } = await mount(fake);
+      tecla('Escape');
+      // Depois do corte, outro operador põe a Grade do dia no ar.
+      noAr(fake, {
+        intervalo: { ...DEFAULT_BROADCAST_CONTROL.intervalo, on: false },
+        grade: { ...DEFAULT_BROADCAST_CONTROL.grade, on: true },
+      });
+      await fixture.whenStable();
+      botao(el.querySelector('.og-tx-corte') as HTMLElement, 'Desfazer').click();
+      expect(fake.saved.at(-1)).toEqual({ graphics: { champions: true, sponsors: true, donation: true } });
+    });
+
+    it('as opções soltas na coluna Configurações mantêm o próprio layout (chips em linha, pódio em grade)', async () => {
+      const fake = new FakeData();
+      fake.tournament.set(torneio(['king_of_court']));
+      const { el, fixture } = await mount(fake);
+      selecionar(el, 'Fim de rodada');
+      await fixture.whenStable();
+      expect(getComputedStyle(el.querySelector('.og-tx-cfg-body > .og-tx-chips')!).display).toBe('flex');
+      selecionar(el, 'Campeões');
+      await fixture.whenStable();
+      expect(getComputedStyle(el.querySelector('.og-tx-cfg-body > .og-tx-cfg-grid')!).display).toBe('grid');
+    });
+
+    it('o "Desfazer" some sozinho depois do prazo', async () => {
+      jasmine.clock().install();
+      jasmine.clock().mockDate(new Date(2026, 0, 10, 15, 0, 0));
+      try {
+        const { el, fixture } = await mount();
+        tecla('Escape');
+        fixture.detectChanges();
+        expect(el.querySelector('.og-tx-corte')).not.toBeNull();
+        jasmine.clock().tick(16_000);
+        fixture.detectChanges();
+        expect(el.querySelector('.og-tx-corte')).toBeNull();
+      } finally {
+        jasmine.clock().uninstall();
+      }
+    });
+
+    it('Esc com a ajuda do OBS aberta só fecha a ajuda', async () => {
+      const { el, fake, fixture } = await mount();
+      (el.querySelector('button[aria-label="Como usar no OBS"]') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      tecla('Escape');
+      await fixture.whenStable();
+      expect(el.querySelector('[role="note"]')).toBeNull();
+      expect(fake.saved).toEqual([]);
+    });
+
+    it('a barra mostra o torneio e a hora', async () => {
+      const { el } = await mount();
+      expect(el.querySelector('.og-tx-evento')?.textContent).toContain('Copa VH');
+      expect(el.querySelector('.og-tx-clock')?.textContent).toMatch(/^\d{2}:\d{2}:\d{2}$/);
+    });
+  });
+
+  describe('monitor "No ar"', () => {
+    it('por padrão a prévia é o overlay de verdade, sem som; a escolha fica guardada', async () => {
+      localStorage.removeItem(TX_PREVIA_STORAGE_KEY);
+      const { el, fixture } = await mount();
+      const quadro = el.querySelector('iframe.og-tx-vivo-frame') as HTMLIFrameElement;
+      expect(quadro.getAttribute('src')).toBe(`${location.origin}/transmissao/t1?preview&mudo`);
+      expect(el.querySelector('.og-tx-preview')).toBeNull();
+      botao(el, 'Esquema', 'Tipo de prévia').click();
+      await fixture.whenStable();
+      expect(el.querySelector('iframe.og-tx-vivo-frame')).toBeNull();
+      expect(el.querySelector('.og-tx-preview')).not.toBeNull();
+      expect(localStorage.getItem(TX_PREVIA_STORAGE_KEY)).toBe('esquema');
+    });
+
+    it('o link do OBS abre numa aba com fundo de teste', async () => {
+      const { el } = await mount();
+      const abrir = [...el.querySelectorAll('a')].find((a) => a.textContent?.trim() === 'Abrir');
+      expect(abrir?.getAttribute('href')).toBe(`${location.origin}/transmissao/t1?preview`);
+    });
+
+    it('copiar confirma no botão; sem permissão, pede pra selecionar o link', async () => {
+      const copiar = spyOn(navigator.clipboard, 'writeText').and.resolveTo();
+      const { el, fixture } = await mount();
+      botao(el, 'Copiar').click();
+      await fixture.whenStable();
+      expect(botao(el, 'Copiado')).toBeTruthy();
+      copiar.and.rejectWith(new Error('negado'));
+      botao(el, 'Copiado').click();
+      await fixture.whenStable();
+      expect(botao(el, 'Selecione o link')).toBeTruthy();
+    });
+
+    it('Live no app: mostra o estado e só abre o formulário quando pedem', async () => {
+      const fake = new FakeData();
+      const { el, fixture } = await mount(fake);
+      const live = () => el.querySelector('og-tx-youtube') as HTMLElement;
+      expect(el.querySelector('.og-tx-estado')?.textContent).toContain('Fora do ar');
+      expect(live().hidden).toBeTrue();
+      botao(el, 'Configurar').click();
+      await fixture.whenStable();
+      expect(live().hidden).toBeFalse();
+      fake.liveStream.set({ videoId: 'dQw4w9WgXcQ', status: 'live', courtId: null, startedAtMs: Date.now() });
+      await fixture.whenStable();
+      expect(el.querySelector('.og-tx-estado')?.textContent).toContain('NO AR');
     });
   });
 

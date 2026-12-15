@@ -386,6 +386,9 @@ export class OverlayLancesComponent {
   ]);
   readonly court = input<string | null>(null);
   readonly category = input<string | null>(null);
+  /** Sem som: a prévia dentro do painel (`?mudo`). No mesmo computador do OBS o lance tocaria
+   *  duas vezes — uma pela fonte do OBS, outra pela aba do painel. */
+  readonly mudo = input(false);
 
   /** Vinheta ou tarja no ar: a página tira o placar enquanto durar e o devolve depois. */
   readonly noAr = output<boolean>();
@@ -474,6 +477,7 @@ export class OverlayLancesComponent {
   /** Toca do começo o som do lance (se tiver); o anterior para na hora. */
   private tocaSom(tipo: LanceTipo): void {
     this.paraSom(0);
+    if (this.mudo()) return;
     const som = this.sons.get(tipo);
     if (!som) return;
     som.volume = 1;

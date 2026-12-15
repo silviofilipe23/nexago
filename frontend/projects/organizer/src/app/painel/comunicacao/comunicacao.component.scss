@@ -1,0 +1,361 @@
+/* Comunicação — protótipo: "Novo aviso" (7/12) à esquerda, WhatsApp + histórico (5/12) à direita. */
+.og-comm {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: 24px;
+  align-items: start;
+}
+@media (max-width: 1099.98px) {
+  .og-comm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.og-comm-side {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+.og-comm-panel {
+  overflow: hidden;
+}
+
+/* Cabeçalho do card separado do corpo por linha, como no protótipo. */
+.og-comm-head {
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--nx-line);
+}
+.og-comm-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.og-comm-title {
+  margin: 0;
+  font-family: var(--nx-font-display);
+  font-weight: 700;
+  font-size: 18px;
+  line-height: 24px;
+  letter-spacing: -0.01em;
+  color: var(--nx-text);
+}
+.og-comm-body {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.og-comm-body-tight {
+  padding: 20px 24px;
+  gap: 0;
+}
+.og-comm-empty {
+  font-family: var(--nx-font-ui);
+  font-size: 13px;
+  color: var(--nx-text-mute);
+  margin: 0;
+}
+.og-comm-hint {
+  font-family: var(--nx-font-ui);
+  font-size: 12.5px;
+  color: var(--nx-text-mute);
+  margin: 0 0 12px;
+}
+
+/* Controles: fundo um degrau acima do card pra o campo se destacar. */
+.og-comm-select-wrap {
+  position: relative;
+}
+.og-comm-select,
+.og-comm-fixed,
+.og-comm-textarea {
+  width: 100%;
+  border-radius: var(--nx-r-3);
+  background: var(--nx-surface-1);
+  border: 1px solid var(--nx-line);
+  color: var(--nx-text);
+  font-family: var(--nx-font-ui);
+  font-size: 14px;
+  transition: border-color var(--nx-d-fast) var(--nx-ease-out);
+}
+.og-comm-select,
+.og-comm-fixed {
+  height: 44px;
+  padding: 0 40px 0 14px;
+}
+.og-comm-select {
+  appearance: none;
+  cursor: pointer;
+}
+.og-comm-select-caret {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  color: var(--nx-text-dim);
+  pointer-events: none;
+}
+.og-comm-fixed {
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+}
+.og-comm-textarea {
+  display: block;
+  resize: vertical;
+  min-height: 120px;
+  padding: 12px 14px;
+  line-height: 1.5;
+}
+.og-comm-textarea::placeholder {
+  color: var(--nx-text-dim);
+}
+.og-comm-select:hover,
+.og-comm-textarea:hover {
+  border-color: var(--nx-line-strong);
+}
+.og-comm-select:focus,
+.og-comm-textarea:focus {
+  outline: none;
+  border-color: var(--nx-orange-500);
+  box-shadow: 0 0 0 1px var(--nx-orange-500);
+}
+
+.og-comm-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.og-comm-count {
+  font-family: var(--nx-font-mono);
+  font-size: 10.5px;
+  color: var(--nx-text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.og-comm-count.near {
+  color: var(--nx-orange-400);
+}
+
+/* Público: pílulas; a ativa em laranja cheio. */
+.og-comm-audiences {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.og-comm-audience {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: var(--nx-r-pill);
+  background: var(--nx-surface-1);
+  border: 1px solid var(--nx-line);
+  color: var(--nx-text);
+  font-family: var(--nx-font-display);
+  font-weight: 600;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--nx-d-fast) var(--nx-ease-out),
+    border-color var(--nx-d-fast) var(--nx-ease-out);
+}
+.og-comm-audience:hover:not(.active) {
+  background: var(--nx-surface-2);
+}
+.og-comm-audience.active {
+  background: var(--nx-orange-500);
+  border-color: var(--nx-orange-500);
+  color: var(--nx-text-on-orange);
+}
+.og-comm-audience:focus-visible,
+.og-comm-send:focus-visible {
+  outline: 2px solid var(--nx-orange-500);
+  outline-offset: 2px;
+}
+
+/* Push: a linha do toggle vira um bloco próprio. */
+.og-comm-push {
+  padding: 2px 16px;
+  border-radius: var(--nx-r-3);
+  background: var(--nx-surface-1);
+  border: 1px solid var(--nx-line);
+}
+
+.og-comm-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 4px;
+}
+.og-comm-footer-hint {
+  margin: 0;
+  font-family: var(--nx-font-ui);
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--nx-text-mute);
+}
+.og-comm-send {
+  flex: none;
+  height: 44px;
+  padding: 0 22px;
+  font-size: 13.5px;
+  gap: 8px;
+}
+/* Desabilitado sai cinza (protótipo), não laranja apagado. */
+.og-comm-send:disabled {
+  opacity: 1;
+  background: var(--nx-surface-2);
+  color: var(--nx-text-dim);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+@media (max-width: 599.98px) {
+  .og-comm-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .og-comm-send {
+    justify-content: center;
+  }
+}
+
+.og-comm-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Selos do histórico. */
+.og-comm-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--nx-r-pill);
+  background: var(--nx-surface-2);
+  color: var(--nx-text-mute);
+  font-family: var(--nx-font-ui);
+  font-weight: 600;
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+}
+.og-comm-count-pill {
+  padding: 4px 12px;
+  font-variant-numeric: tabular-nums;
+}
+.og-comm-pill-win {
+  background: rgba(43, 209, 126, 0.14);
+  color: var(--nx-win);
+}
+.og-comm-pill-alert {
+  background: var(--nx-orange-tint);
+  color: var(--nx-orange-400);
+}
+
+.og-comm-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.og-comm-aviso {
+  padding: 16px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.og-comm-aviso + .og-comm-aviso {
+  border-top: 1px solid var(--nx-line);
+}
+.og-comm-aviso-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.og-comm-aviso-title {
+  font-family: var(--nx-font-display);
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--nx-text);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.og-comm-aviso-date {
+  flex: none;
+  font-family: var(--nx-font-mono);
+  font-size: 10.5px;
+  color: var(--nx-text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.og-comm-aviso-body {
+  margin: 0;
+  font-family: var(--nx-font-ui);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--nx-text);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.og-comm-aviso-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.og-comm-aviso-alcance {
+  font-family: var(--nx-font-mono);
+  font-size: 10.5px;
+  color: var(--nx-text-dim);
+}
+.og-comm-more {
+  display: flex;
+  justify-content: center;
+  padding: 12px 24px 16px;
+  border-top: 1px solid var(--nx-line);
+}
+
+/* Vazio do histórico: ícone em círculo + título + texto, centralizados. */
+.og-comm-history-empty {
+  padding: 32px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+}
+.og-comm-history-empty-icon {
+  width: 48px;
+  height: 48px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: var(--nx-surface-1);
+  border: 1px solid var(--nx-line);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--nx-text-dim);
+}
+.og-comm-history-empty-icon.alert {
+  color: var(--nx-orange-400);
+}
+.og-comm-history-empty-title {
+  margin: 0;
+  font-family: var(--nx-font-display);
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--nx-text);
+}
+.og-comm-history-empty-desc {
+  margin: 0;
+  max-width: 300px;
+  font-family: var(--nx-font-ui);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--nx-text-mute);
+  text-wrap: pretty;
+}

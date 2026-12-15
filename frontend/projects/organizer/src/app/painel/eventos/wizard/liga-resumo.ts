@@ -135,13 +135,15 @@ export function calendarSummary(d: LeagueCreateDraft): LeagueAsideSummary {
   };
 }
 
-/** Editor de etapa: como ela nasce na publicação. Nome vazio segue a regra do publish. */
-export function stageStatusSummary(s: LeagueStageDraft, leagueName: string): LeagueAsideSummary {
+/** Editor de etapa: como ela nasce na publicação. Nome vazio segue a regra do publish.
+ *  `incompleteLabel` é o que a etapa sem local/data vira: no wizard da liga ela fica planejada;
+ *  em "Nova etapa" (liga já publicada) ela não publica, então o rótulo diz o que falta. */
+export function stageStatusSummary(s: LeagueStageDraft, leagueName: string, incompleteLabel = 'Planejada (pendente)'): LeagueAsideSummary {
   const defined = isStageDefined(s);
   return {
     title: s.name.trim() || `${leagueName.trim() || 'Liga'} · Etapa ${s.order}`,
     rows: [
-      { label: 'Situação ao publicar', value: defined ? 'Torneio publicado' : 'Planejada (pendente)', tone: defined ? 'win' : 'dim' },
+      { label: 'Situação ao publicar', value: defined ? 'Torneio publicado' : incompleteLabel, tone: defined ? 'win' : 'dim' },
       { label: 'Tipo', value: s.isGrandFinal ? 'Grande Final' : 'Etapa classificatória', tone: s.isGrandFinal ? 'accent' : undefined },
     ],
   };

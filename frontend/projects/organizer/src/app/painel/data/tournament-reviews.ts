@@ -171,7 +171,13 @@ export function reviewsCountLabel(n: number): string {
 }
 
 export function responseRateLabel(s: TournamentReviewSummary): string {
-  return `${s.count} de ${s.eligibleCount} atletas`;
+  return `${s.count} de ${s.eligibleCount} atletas participantes`;
+}
+
+/** Porcentagem inteira de quem avaliou; nula sem atletas aptos (0 de 0 não é taxa). */
+export function responseRatePct(count: number, eligible: number): number | null {
+  if (eligible <= 0) return null;
+  return Math.min(100, Math.round((count / eligible) * 100));
 }
 
 /** `status` sozinho não basta: o job que fecha pode atrasar. */
@@ -228,6 +234,10 @@ export interface AspectRow {
   text: string;
   /** Largura da barra: média sobre 5, em %. */
   pct: number;
+  /** Menor média do conjunto ("Menor nota"). Só com 2+ aspectos de médias diferentes. */
+  weakest: boolean;
+  /** Maior média do conjunto ("Destaque", em verde). Mesma condição do `weakest`. */
+  best: boolean;
 }
 
 /** Do mais fraco ao mais forte; no empate, a ordem da lista (o `sort` do JS é estável). */
@@ -242,11 +252,31 @@ export function aspectRows(aspects: AspectStats | null): AspectRow[] {
       label: aspect.label,
       average: stat.average,
       count: stat.count,
-      text: `${formatRating(stat.average)} · ${stat.count === 1 ? '1 nota' : `${stat.count} notas`}`,
+      text: `${formatRating(stat.average)} · ${notesLabel(stat.count)}`,
       pct: Math.round((stat.average / 5) * 100),
+      weakest: false,
+      best: false,
     });
   }
-  return rows.sort((a, b) => a.average - b.average);
+  rows.sort((a, b) => a.average - b.average);
+  const min = rows[0]?.average;
+  const max = rows[rows.length - 1]?.average;
+  // Tudo empatado (ou um aspecto só) não tem mais fraco nem destaque.
+  if (min == null || max == null || min === max) return rows;
+  return rows.map((r) => ({ ...r, weakest: r.average === min, best: r.average === max }));
+}
+
+export function notesLabel(n: number): string {
+  return n === 1 ? '1 nota' : `${n} notas`;
+}
+
+/** "Baseado em 60 notas por aspecto" — "até" quando os aspectos têm contagens diferentes. */
+export function aspectBasisLabel(aspects: AspectStats | null): string {
+  const counts = aspectRows(aspects).map((r) => r.count);
+  if (!counts.length) return '';
+  const max = Math.max(...counts);
+  const same = counts.every((c) => c === max);
+  return `Baseado em ${same ? '' : 'até '}${notesLabel(max)} por aspecto`;
 }
 
 export function weakestAspectLabel(aspects: AspectStats | null): string | null {
@@ -276,7 +306,7 @@ export type CommentFilter = 'all' | 'low';
 /** Avaliação sem texto entra nos números, mas não vira card. */
 export function commentCards(reviews: readonly AnonymousReview[], filter: CommentFilter): AnonymousReview[] {
   return reviews
-    .filter((r) => r.comment != null && (filter === 'all' || r.overall <= 2))
+    .filter((r) => r.comment != null && (filter === 'all' || isLowRating(r.overall)))
     .sort((a, b) => a.shuffleKey - b.shuffleKey);
 }
 
@@ -284,10 +314,21 @@ export function starsText(n: StarValue): string {
   return '★'.repeat(n) + '☆'.repeat(5 - n);
 }
 
-export function reviewAspectChips(r: AnonymousReview): string[] {
+/** Nota baixa (1–2★): o filtro "Só 1–2★" e o tom vermelho/laranja dos cards. */
+export function isLowRating(n: StarValue): boolean {
+  return n <= 2;
+}
+
+export interface ReviewAspectChip {
+  text: string;
+  /** Aspecto com 1–2★: destacado no card. */
+  low: boolean;
+}
+
+export function reviewAspectChips(r: AnonymousReview): ReviewAspectChip[] {
   return TOURNAMENT_REVIEW_ASPECTS.flatMap((a) => {
     const value = r.aspects[a.key];
-    return value ? [`${a.label} ${value}★`] : [];
+    return value ? [{ text: `${a.label} ${value}★`, low: isLowRating(value) }] : [];
   });
 }
 
@@ -305,11 +346,16 @@ export interface ReputationRow {
   reviews: string;
   response: string;
   weakest: string;
+  /** Maior média entre os torneios com nota (verde). Só com 2+ médias diferentes. */
+  best: boolean;
 }
 
 /** Tabela "Por torneio" da Reputação: do mais recente para o mais antigo. */
 export function reputationRows(summaries: readonly TournamentReviewSummary[]): ReputationRow[] {
   const when = (s: TournamentReviewSummary) => s.tournamentStartAt ?? s.opensAt;
+  const averages = summaries.filter(hasPublicNumbers).map((s) => s.average);
+  const top = averages.length ? Math.max(...averages) : null;
+  const hasBest = top != null && averages.some((a) => a !== top);
   return [...summaries]
     .sort((a, b) => (when(b)?.getTime() ?? 0) - (when(a)?.getTime() ?? 0))
     .map((s) => {
@@ -323,6 +369,20 @@ export function reputationRows(summaries: readonly TournamentReviewSummary[]): R
         // Resumo sem atletas aptos nasce fechado com 0 de 0 — isso não é taxa de resposta.
         response: s.eligibleCount === 0 ? '—' : `${s.count} de ${s.eligibleCount}`,
         weakest: weakestAspectLabel(s.aspects) ?? '—',
+        best: hasBest && hasPublicNumbers(s) && s.average === top,
       };
     });
+}
+
+export interface ReputationTotals {
+  /** Atletas aptos a avaliar, somando os torneios. */
+  eligible: number;
+  /** Taxa de resposta somando os torneios (avaliações ÷ aptos); nula sem aptos. */
+  responsePct: number | null;
+}
+
+export function reputationTotals(summaries: readonly TournamentReviewSummary[]): ReputationTotals {
+  const eligible = summaries.reduce((sum, s) => sum + s.eligibleCount, 0);
+  const reviews = summaries.reduce((sum, s) => sum + s.count, 0);
+  return { eligible, responsePct: responseRatePct(reviews, eligible) };
 }

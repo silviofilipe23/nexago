@@ -4,15 +4,20 @@ import { AuthService } from '../../auth/auth.service';
 import { NxPageLoadingComponent } from '../../shared/loading/nx-page-loading.component';
 import {
   MIN_PUBLIC_REVIEWS,
+  aspectBasisLabel,
   aspectRows,
   formatRating,
+  notesLabel,
   reputationRows,
+  reputationTotals,
   type OrganizerReputation,
   type TournamentReviewSummary,
 } from '../data/tournament-reviews';
 import { watchOrganizerReputation, watchOrganizerReviewSummaries } from '../data/tournament-reviews-repository';
 import { OgCardComponent } from '../ui/card.component';
+import { OgIconComponent } from '../ui/icon.component';
 import { OgPageHeaderComponent } from '../ui/page-header.component';
+import { OgPillComponent } from '../ui/pill.component';
 
 /** Reputação do organizador — spec §4. Soma de `organizerReputation/{uid}` mais a tabela por
  *  torneio de `tournamentReviewSummaries where organizerId == uid`. Só os torneios de que ele
@@ -20,7 +25,8 @@ import { OgPageHeaderComponent } from '../ui/page-header.component';
 @Component({
   selector: 'og-reputacao',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, OgPageHeaderComponent, OgCardComponent, NxPageLoadingComponent],
+  imports: [RouterLink, OgPageHeaderComponent, OgCardComponent, OgIconComponent, OgPillComponent, NxPageLoadingComponent],
+  styleUrl: './reputacao.component.scss',
   template: `
     <og-page-header title="Reputação" subtitle="Como os atletas avaliam os seus torneios" />
 
@@ -30,33 +36,70 @@ import { OgPageHeaderComponent } from '../ui/page-header.component';
       } @else if (loading()) {
         <app-nx-page-loading title="Carregando reputação…" />
       } @else {
-        <div class="og-kpi-row og-rep-kpis">
-          <og-card pad="sm" flex="1">
-            <div class="og-kpi-label">Média geral</div>
-            <div class="og-kpi-value">{{ average() }}</div>
+        <section class="og-rep-kpis" aria-label="Resumo da reputação">
+          <og-card pad="sm" class="og-rep-kpi">
+            <div class="og-rep-kpi-head">
+              <span class="og-kpi-label">Média geral</span>
+              <span class="og-rep-kpi-star" aria-hidden="true">★</span>
+            </div>
+            <div>
+              <div class="og-rep-kpi-main">
+                <span class="og-kpi-value">{{ average() }}</span>
+                @if (hasAverage()) {
+                  <span class="og-rep-kpi-of">de 5,0</span>
+                }
+              </div>
+              <div class="og-kpi-sub">{{ averageSub() }}</div>
+            </div>
           </og-card>
-          <og-card pad="sm" flex="1">
-            <div class="og-kpi-label">Avaliações</div>
-            <div class="og-kpi-value">{{ reputation()?.reviewsCount ?? 0 }}</div>
+          <og-card pad="sm" class="og-rep-kpi">
+            <div class="og-rep-kpi-head">
+              <span class="og-kpi-label">Avaliações</span>
+              <og-icon class="og-rep-kpi-icon green" name="review" [size]="20" />
+            </div>
+            <div>
+              <div class="og-kpi-value">{{ reputation()?.reviewsCount ?? 0 }}</div>
+              @if (eligibleSub(); as sub) {
+                <div class="og-kpi-sub">{{ sub }}</div>
+              }
+            </div>
           </og-card>
-          <og-card pad="sm" flex="1">
-            <div class="og-kpi-label">Torneios avaliados</div>
-            <div class="og-kpi-value">{{ reputation()?.tournamentsRated ?? 0 }}</div>
+          <og-card pad="sm" class="og-rep-kpi">
+            <div class="og-rep-kpi-head">
+              <span class="og-kpi-label">Torneios avaliados</span>
+              <og-icon class="og-rep-kpi-icon orange" name="trophy" [size]="20" />
+            </div>
+            <div>
+              <div class="og-kpi-value">{{ reputation()?.tournamentsRated ?? 0 }}</div>
+              @if (responseSub(); as sub) {
+                <div class="og-kpi-sub green">{{ sub }}</div>
+              }
+            </div>
           </og-card>
-        </div>
-
-        @if (!hasAverage()) {
-          <p class="og-rep-note">As notas aparecem a partir de {{ minReviews }} avaliações.</p>
-        }
+        </section>
 
         @if (aspects().length) {
-          <og-card kicker="Aspectos" title="Somando todos os torneios">
-            @for (a of aspects(); track a.key) {
-              <div class="og-rep-aspect">
-                <span class="og-rep-aspect-name">{{ a.label }}</span>
-                <span class="og-rep-aspect-val">{{ a.text }}</span>
-              </div>
-            }
+          <og-card kicker="Aspectos" title="Somando todos os torneios" pad="0">
+            <og-pill card-action tone="dim" class="og-rep-scale">Escala 0 a 5,0</og-pill>
+            <div class="og-rep-aspects">
+              @for (a of aspects(); track a.key) {
+                <div class="og-rep-aspect" [class.best]="a.best">
+                  <div class="og-rep-aspect-name">
+                    <span class="og-rep-aspect-label">{{ a.label }}</span>
+                    @if (a.weakest) {
+                      <og-pill>Menor nota</og-pill>
+                    } @else if (a.best) {
+                      <og-pill tone="green">Destaque</og-pill>
+                    }
+                  </div>
+                  <div class="og-rep-track" aria-hidden="true"><span [style.width.%]="a.pct"></span></div>
+                  <div class="og-rep-aspect-val">
+                    <strong>{{ rating(a.average) }}</strong>
+                    <span>· {{ notes(a.count) }}</span>
+                  </div>
+                </div>
+              }
+            </div>
           </og-card>
         }
 
@@ -76,11 +119,22 @@ import { OgPageHeaderComponent } from '../ui/page-header.component';
                   <span class="og-rep-title">{{ row.name }}</span>
                   <span class="og-rep-meta">{{ row.date }} · {{ row.response }} · {{ row.weakest }}</span>
                 </span>
-                <span class="c-date">{{ row.date }}</span>
-                <span class="og-rep-avg">{{ row.average }}</span>
+                <span class="c-date og-rep-date">{{ row.date }}</span>
+                <span class="og-rep-avg-cell" [class.best]="row.best">
+                  <span class="og-rep-avg">{{ row.average }}</span>
+                  @if (row.average !== '—') {
+                    <span class="og-rep-avg-star" aria-hidden="true">★</span>
+                  }
+                </span>
                 <span>{{ row.reviews }}</span>
-                <span class="c-resp">{{ row.response }}</span>
-                <span class="c-weak">{{ row.weakest }}</span>
+                <span class="c-resp og-rep-mute">{{ row.response }}</span>
+                <span class="c-weak">
+                  @if (row.weakest !== '—') {
+                    <span class="og-rep-weak-chip">{{ row.weakest }}</span>
+                  } @else {
+                    —
+                  }
+                </span>
               </a>
             } @empty {
               <p class="og-rep-empty og-rep-empty-pad">Nenhum torneio seu passou pela avaliação dos atletas ainda.</p>
@@ -90,125 +144,12 @@ import { OgPageHeaderComponent } from '../ui/page-header.component';
       }
     </div>
   `,
-  styles: `
-    .og-rep {
-      container-type: inline-size;
-    }
-    .og-rep-empty {
-      font-family: var(--nx-font-ui);
-      font-size: 13px;
-      color: var(--nx-text-mute);
-      padding: 8px 0;
-      margin: 0;
-    }
-    .og-rep-empty-pad {
-      padding: 16px 18px;
-    }
-    .og-rep-note {
-      margin: 0;
-      font-family: var(--nx-font-ui);
-      font-size: 13px;
-      color: var(--nx-text-mute);
-    }
-    .og-rep-aspect {
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 9px 0;
-      border-bottom: 1px solid var(--nx-line);
-    }
-    .og-rep-aspect:last-child {
-      border-bottom: none;
-    }
-    .og-rep-aspect-name {
-      font-family: var(--nx-font-display);
-      font-weight: 600;
-      font-size: 13px;
-      color: var(--nx-text);
-    }
-    .og-rep-aspect-val {
-      font-family: var(--nx-font-mono);
-      font-size: 12px;
-      color: var(--nx-text-mute);
-      white-space: nowrap;
-    }
-    /* "4,7 ★" não pode quebrar a estrela pra linha de baixo no card estreito do telefone. */
-    .og-rep-kpis .og-kpi-value {
-      white-space: nowrap;
-    }
-    /* Uma grade só, pro cabeçalho e as linhas alinharem (ver memória organizer-list-fake-table-grid). */
-    .og-rep-table {
-      --rep-cols: minmax(0, 2fr) 96px 64px 88px 80px minmax(0, 1.3fr);
-    }
-    .og-rep-head,
-    .og-rep-row {
-      display: grid;
-      grid-template-columns: var(--rep-cols);
-      gap: 12px;
-      align-items: center;
-      padding: 10px 18px;
-    }
-    .og-rep-head span {
-      font-family: var(--nx-font-mono);
-      font-size: 9.5px;
-      font-weight: 600;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--nx-text-dim);
-    }
-    .og-rep-row {
-      border-top: 1px solid var(--nx-line);
-      color: var(--nx-text);
-      text-decoration: none;
-      font-family: var(--nx-font-ui);
-      font-size: 13px;
-    }
-    .og-rep-row:hover {
-      background: var(--nx-surface-1);
-    }
-    .og-rep-name {
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-    .og-rep-title {
-      font-weight: 600;
-      overflow-wrap: anywhere;
-    }
-    .og-rep-meta {
-      display: none;
-      font-size: 11px;
-      color: var(--nx-text-mute);
-    }
-    .og-rep-avg {
-      font-family: var(--nx-font-mono);
-      font-weight: 700;
-    }
-    @container (max-width: 520px) {
-      .og-rep-kpis .og-kpi-value {
-        font-size: 22px;
-      }
-    }
-    @container (max-width: 720px) {
-      .og-rep-table {
-        --rep-cols: minmax(0, 1fr) 56px 80px;
-      }
-      .c-date,
-      .c-resp,
-      .c-weak {
-        display: none;
-      }
-      .og-rep-meta {
-        display: block;
-      }
-    }
-  `,
 })
 export class ReputacaoComponent {
   private readonly auth = inject(AuthService);
 
-  protected readonly minReviews = MIN_PUBLIC_REVIEWS;
+  protected readonly rating = formatRating;
+  protected readonly notes = notesLabel;
   protected readonly reputationReady = signal(false);
   protected readonly summariesReady = signal(false);
   protected readonly failed = signal(false);
@@ -222,7 +163,21 @@ export class ReputacaoComponent {
   });
   protected readonly average = computed(() => {
     const r = this.reputation();
-    return this.hasAverage() && r?.average != null ? `${formatRating(r.average)} ★` : '—';
+    return this.hasAverage() && r?.average != null ? formatRating(r.average) : '—';
+  });
+  protected readonly averageSub = computed(() =>
+    this.hasAverage()
+      ? aspectBasisLabel(this.reputation()?.aspects ?? null)
+      : `As notas aparecem a partir de ${MIN_PUBLIC_REVIEWS} avaliações.`,
+  );
+  private readonly totals = computed(() => reputationTotals(this.summaries()));
+  protected readonly eligibleSub = computed(() => {
+    const n = this.totals().eligible;
+    return n > 0 ? `De ${n} ${n === 1 ? 'atleta participante' : 'atletas participantes'}` : '';
+  });
+  protected readonly responseSub = computed(() => {
+    const pct = this.totals().responsePct;
+    return pct != null ? `${pct}% de taxa média de resposta` : '';
   });
   protected readonly aspects = computed(() => (this.hasAverage() ? aspectRows(this.reputation()?.aspects ?? null) : []));
   protected readonly rows = computed(() => reputationRows(this.summaries()));

@@ -2,6 +2,7 @@ import {
   REVIEWS_EMPTY_TEXT,
   TOURNAMENT_REVIEW_ASPECTS,
   anonymousReviewFromData,
+  aspectBasisLabel,
   aspectRows,
   collectingText,
   commentCards,
@@ -11,7 +12,9 @@ import {
   isReviewWindowOpen,
   reputationFromData,
   reputationRows,
+  reputationTotals,
   responseRateLabel,
+  responseRatePct,
   reviewAspectChips,
   reviewKpiLabel,
   reviewWindowLabel,
@@ -134,7 +137,9 @@ describe('tournament-reviews (organizador)', () => {
     expect(formatRating(4)).toBe('4,0');
     expect(reviewsCountLabel(1)).toBe('1 avaliação');
     expect(reviewsCountLabel(23)).toBe('23 avaliações');
-    expect(responseRateLabel(summary())).toBe('23 de 42 atletas');
+    expect(responseRateLabel(summary())).toBe('23 de 42 atletas participantes');
+    expect(responseRatePct(34, 116)).toBe(29);
+    expect(responseRatePct(0, 0)).toBeNull();
   });
 
   describe('janela', () => {
@@ -225,9 +230,32 @@ describe('tournament-reviews (organizador)', () => {
     expect(rows[0].text).toBe('3,4 · 18 notas');
     expect(rows[2].text).toBe('4,0 · 1 nota');
     expect(rows[3].pct).toBe(96);
+    expect(rows.map((r) => [r.weakest, r.best])).toEqual([
+      [true, false],
+      [true, false],
+      [false, false],
+      [false, true],
+    ]);
     expect(aspectRows(null)).toEqual([]);
     expect(weakestAspectLabel({ venue: { count: 2, average: 3 }, organization: { count: 9, average: 4 } })).toBe('Estrutura do local');
     expect(weakestAspectLabel(null)).toBeNull();
+  });
+
+  it('aspectRows: tudo empatado ou um aspecto só não tem mais fraco nem destaque', () => {
+    const tied = aspectRows({ organization: { count: 3, average: 4 }, venue: { count: 3, average: 4 } });
+    expect(tied.some((r) => r.weakest || r.best)).toBe(false);
+    const [single] = aspectRows({ venue: { count: 3, average: 2 } });
+    expect([single.weakest, single.best]).toEqual([false, false]);
+  });
+
+  it('aspectBasisLabel: contagem por aspecto, "até" quando difere', () => {
+    expect(aspectBasisLabel({ organization: { count: 60, average: 4.7 }, venue: { count: 60, average: 4.5 } })).toBe(
+      'Baseado em 60 notas por aspecto',
+    );
+    expect(aspectBasisLabel({ organization: { count: 60, average: 4.7 }, venue: { count: 41, average: 4.5 } })).toBe(
+      'Baseado em até 60 notas por aspecto',
+    );
+    expect(aspectBasisLabel(null)).toBe('');
   });
 
   it('distributionRows: de 5★ a 1★ com porcentagem inteira', () => {
@@ -255,7 +283,10 @@ describe('tournament-reviews (organizador)', () => {
   it('estrelas e aspectos marcados no card, na ordem da lista', () => {
     expect(starsText(4)).toBe('★★★★☆');
     const r: AnonymousReview = { id: 'a', overall: 4, aspects: { schedule: 2, organization: 5 }, comment: 'x', shuffleKey: 0 };
-    expect(reviewAspectChips(r)).toEqual(['Organização geral 5★', 'Cumprimento dos horários 2★']);
+    expect(reviewAspectChips(r)).toEqual([
+      { text: 'Organização geral 5★', low: false },
+      { text: 'Cumprimento dos horários 2★', low: true },
+    ]);
   });
 
   it('reputationRows: mais recente primeiro, — abaixo de 3, aspecto mais fraco', () => {
@@ -278,14 +309,37 @@ describe('tournament-reviews (organizador)', () => {
       }),
     ]);
     expect(rows).toEqual([
-      { tournamentId: 't2', name: 'Etapa Setembro', date: '20/09/2026', average: '—', reviews: '2', response: '2 de 30', weakest: '—' },
-      { tournamentId: 't1', name: 'Copa Agosto', date: '02/08/2026', average: '4,6', reviews: '23', response: '23 de 42', weakest: 'Cumprimento dos horários' },
+      { tournamentId: 't2', name: 'Etapa Setembro', date: '20/09/2026', average: '—', reviews: '2', response: '2 de 30', weakest: '—', best: false },
+      { tournamentId: 't1', name: 'Copa Agosto', date: '02/08/2026', average: '4,6', reviews: '23', response: '23 de 42', weakest: 'Cumprimento dos horários', best: false },
     ]);
   });
 
   it('reputationRows: torneio sem atletas aptos não vira "0 de 0"', () => {
     const [row] = reputationRows([summary({ count: 0, eligibleCount: 0, average: null, distribution: null, aspects: null, status: 'closed' })]);
     expect(row.response).toBe('—');
+  });
+
+  it('reputationRows: a maior média entre 2+ diferentes vira destaque', () => {
+    const rows = reputationRows([
+      summary({ tournamentId: 'a', tournamentStartAt: new Date('2026-11-28T12:00:00Z'), average: 4.7 }),
+      summary({ tournamentId: 'b', tournamentStartAt: new Date('2026-09-26T12:00:00Z'), average: 5 }),
+    ]);
+    expect(rows.map((r) => [r.tournamentId, r.best])).toEqual([
+      ['a', false],
+      ['b', true],
+    ]);
+    expect(reputationRows([summary()])[0].best).toBe(false);
+  });
+
+  it('reputationTotals: aptos somados e taxa de resposta geral', () => {
+    expect(
+      reputationTotals([
+        summary({ count: 34, eligibleCount: 116 }),
+        summary({ count: 20, eligibleCount: 90 }),
+        summary({ count: 9, eligibleCount: 35 }),
+      ]),
+    ).toEqual({ eligible: 241, responsePct: 26 });
+    expect(reputationTotals([])).toEqual({ eligible: 0, responsePct: null });
   });
 
   it('KPI: média com estrela ou —', () => {

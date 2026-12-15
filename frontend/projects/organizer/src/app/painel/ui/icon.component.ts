@@ -54,7 +54,8 @@ export type OgIconName =
   | 'trash'
   | 'eye'
   | 'arrowRight'
-  | 'receipt';
+  | 'receipt'
+  | 'review';
 
 /** Ícones de contorno do design system NexaGO — mesmo traçado do protótipo (stroke 24, 1.8–2.2px). */
 @Component({
@@ -186,6 +187,10 @@ export type OgIconName =
         }
         @case ('play') {
           <path d="M7 4.5v15l12-7.5z" />
+        }
+        @case ('review') {
+          <path d="M4.5 5.5h15v10.5H10l-5.5 4z" />
+          <path d="M8.5 9.5h7M8.5 12.5h4.5" />
         }
         @case ('star') {
           <path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.15 1 5.85L12 16.95 6.75 19.7l1-5.85L3.5 9.7l5.9-.9z" />

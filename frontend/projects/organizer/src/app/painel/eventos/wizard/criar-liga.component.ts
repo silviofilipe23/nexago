@@ -71,6 +71,9 @@ import {
   stageDisplayName,
   stageMetaLabel,
   stageStatusSummary,
+  existingGrandFinalStage,
+  grandFinalStagesCount,
+  grandFinalToggleDesc,
 } from './liga-resumo';
 
 type Step = 1 | 2 | 3 | 4 | 5 | 6;
@@ -260,7 +263,13 @@ interface RemoveTarget {
                       </og-form-field>
                     </div>
                     <div class="og-step-toggles">
-                      <og-toggle-row title="É a Grande Final" desc="Fecha a temporada — recebe os classificados do ranking." [on]="stage().isGrandFinal" (toggled)="patchStage({ isGrandFinal: $event })" />
+                      <og-toggle-row
+                        title="É a Grande Final"
+                        [desc]="grandFinalDesc()"
+                        [on]="stage().isGrandFinal"
+                        [disabled]="otherGrandFinal() !== null && !stage().isGrandFinal"
+                        (toggled)="patchStage({ isGrandFinal: $event })"
+                      />
                     </div>
                     <p class="og-liga-note">Com local e data preenchidos a etapa nasce como torneio publicado junto com a liga. Sem eles, fica planejada (pendente).</p>
                   </div>
@@ -619,6 +628,9 @@ export class CriarLigaComponent {
   protected readonly rankingView = computed(() => rankingSummary(this.draft()));
   protected readonly calendarView = computed(() => calendarSummary(this.draft()));
   protected readonly stageStatus = computed(() => stageStatusSummary(this.stage(), this.draft().name));
+  /** Outra etapa do calendário já marcada como Grande Final (a em edição não conta). */
+  protected readonly otherGrandFinal = computed(() => existingGrandFinalStage(this.draft().stages, this.stage().id));
+  protected readonly grandFinalDesc = computed(() => grandFinalToggleDesc(this.otherGrandFinal()));
   /** CTA da coluna fixa: nomeia o passo seguinte ("Continuar para Temporada"). */
   protected readonly asideCtaLabel = computed(() => {
     const next = STEP_LABELS[this.step()];
@@ -850,6 +862,10 @@ export class CriarLigaComponent {
       return;
     }
     if (this.subView() === 'etapa') {
+      if (this.stage().isGrandFinal && this.otherGrandFinal()) {
+        this.feedback.set({ ok: false, message: 'Esta liga já tem uma Grande Final. Desmarque a opção na etapa.' });
+        return;
+      }
       this.saveStageFromEditor();
       this.subView.set(null);
       return;
@@ -898,6 +914,10 @@ export class CriarLigaComponent {
     const draft = this.draft();
     if (!isValidLeagueForPublish(draft)) {
       this.feedback.set({ ok: false, message: 'Revise os passos anteriores — há campos obrigatórios faltando.' });
+      return;
+    }
+    if (grandFinalStagesCount(draft.stages) > 1) {
+      this.feedback.set({ ok: false, message: 'Só uma etapa pode ser a Grande Final. Desmarque as outras em Etapas.' });
       return;
     }
     if (!this.hasDefinedStage()) {

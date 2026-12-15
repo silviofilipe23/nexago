@@ -2,6 +2,7 @@ import { emptyLeagueDraft, emptyStageDraft, type LeagueCreateDraft, type LeagueS
 import {
   calendarSummary,
   existingGrandFinalStage,
+  grandFinalStagesCount,
   grandFinalToggleDesc,
   leaguePreview,
   maxRankingPoints,
@@ -148,5 +149,16 @@ describe('stageMetaLabel / stageStatusSummary', () => {
       'Esta liga já tem uma Grande Final: Final de Goiânia.',
     );
     expect(grandFinalToggleDesc({ ...stage(4), isGrandFinal: true })).toBe('Esta liga já tem uma Grande Final: Etapa 4.');
+  });
+
+  it('ignora a etapa em edição ao procurar a Grande Final', () => {
+    const final = { ...stage(3), id: 'final', isGrandFinal: true };
+    expect(existingGrandFinalStage([stage(1), final], 'final')).toBeNull();
+    expect(existingGrandFinalStage([stage(1), final], 'outra')).toBe(final);
+  });
+
+  it('conta as etapas marcadas como Grande Final', () => {
+    expect(grandFinalStagesCount([stage(1), stage(2)])).toBe(0);
+    expect(grandFinalStagesCount([{ ...stage(1), isGrandFinal: true }, { ...stage(2), isGrandFinal: true }])).toBe(2);
   });
 });

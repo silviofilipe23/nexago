@@ -149,9 +149,15 @@ export function stageStatusSummary(s: LeagueStageDraft, leagueName: string, inco
   };
 }
 
-/** Etapa já marcada como Grande Final — uma liga tem no máximo uma. */
-export function existingGrandFinalStage(stages: readonly LeagueStageDraft[]): LeagueStageDraft | null {
-  return stages.find((s) => s.isGrandFinal) ?? null;
+/** Etapa já marcada como Grande Final — uma liga tem no máximo uma. `exceptId` ignora a
+ *  etapa em edição: reabrir a própria final não pode travar o switch dela. */
+export function existingGrandFinalStage(stages: readonly LeagueStageDraft[], exceptId?: string): LeagueStageDraft | null {
+  return stages.find((s) => s.isGrandFinal && s.id !== exceptId) ?? null;
+}
+
+/** Quantas etapas do calendário estão marcadas como Grande Final. */
+export function grandFinalStagesCount(stages: readonly LeagueStageDraft[]): number {
+  return stages.filter((s) => s.isGrandFinal).length;
 }
 
 const GRAND_FINAL_TOGGLE_DESC = 'Fecha a temporada — recebe os classificados do ranking.';

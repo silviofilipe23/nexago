@@ -676,13 +676,41 @@ button {
   scrollbar-width: none;
 }
 
+.og-sidebar-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .og-sidebar-brand {
   display: flex;
   align-items: center;
   gap: 11px;
+  flex: 1;
+  min-width: 0;
   padding: 2px 8px 0;
   text-decoration: none;
   color: inherit;
+}
+
+/* Recolher/expandir o menu (desktop). Mora ao lado da marca pra estar sempre à vista: o
+   menu rola em tela baixa, com a barra de rolagem escondida. */
+.og-rail-toggle {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border: none;
+  border-radius: var(--nx-r-2);
+  background: transparent;
+  color: var(--nx-text-dim);
+  cursor: pointer;
+}
+
+.og-rail-toggle:hover {
+  background: var(--nx-surface-1);
+  color: var(--nx-text);
 }
 
 .og-sidebar-mark {
@@ -867,8 +895,14 @@ button {
 
 .og-nav-item-label {
   flex: 1;
+  min-width: 0;
   text-align: left;
   color: var(--nx-text);
+  /* Uma linha só: enquanto a coluna do menu anima (recolher/expandir) o rótulo
+     quebraria em duas e o menu inteiro pularia de altura. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .og-nav-item:not(.active) .og-nav-item-label {
@@ -1235,6 +1269,143 @@ button {
   .og-sidebar-brand {
     padding-right: 44px;
   }
+
+  /* Recolher é coisa de desktop: aqui o menu já é gaveta e não ocupa largura nenhuma. */
+  .og-rail-toggle {
+    display: none;
+  }
+}
+
+/* ── Painel: menu recolhido (trilho) ────────────────────────────
+   No desktop o menu pode encolher de 236px pra 68px — só os ícones — e devolver
+   168px ao conteúdo: é o que a chave, a grade de horários e a mesa de corte da
+   transmissão mais pedem. Quem liga é a classe `rail` no shell, e ela só existe
+   acima de 1024px (o `SidebarRailService` olha a mesma largura); o `@media`
+   aqui é o cinto junto do suspensório, pra gaveta nunca herdar regra de trilho.
+
+   Os rótulos NÃO saem do DOM: ficam escondidos só da vista, então o nome
+   acessível de cada item continua sendo o texto dele. Pra quem enxerga, o nome
+   aparece na etiqueta `.og-rail-tip` ao passar o mouse ou focar pelo teclado. */
+@media (min-width: 1024px) {
+  @media (prefers-reduced-motion: no-preference) {
+    .og-shell {
+      transition: grid-template-columns var(--nx-d-base) var(--nx-ease-out);
+    }
+  }
+
+  .og-shell.rail {
+    grid-template-columns: 68px 1fr;
+  }
+
+  .og-shell.rail .og-sidebar {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  /* A marca em cima, o botão de expandir logo abaixo. */
+  .og-shell.rail .og-sidebar-head {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .og-shell.rail .og-sidebar-brand {
+    flex: none;
+  }
+
+  .og-shell.rail .og-sidebar-brand > span,
+  .og-shell.rail .og-side-back > span,
+  .og-shell.rail .og-side-context-body,
+  .og-shell.rail .og-nav-item-label,
+  .og-shell.rail .og-sidebar-user-body {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .og-shell.rail .og-sidebar-brand,
+  .og-shell.rail .og-side-back,
+  .og-shell.rail .og-side-context,
+  .og-shell.rail .og-nav-item,
+  .og-shell.rail .og-sidebar-user-inner {
+    justify-content: center;
+    gap: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  /* "Geral", "Torneio"… vira um fio: separa os blocos sem precisar de texto. */
+  .og-shell.rail .og-nav-label {
+    height: 1px;
+    margin: 0 12px 9px;
+    padding: 0;
+    overflow: hidden;
+    font-size: 0;
+    background: var(--nx-line);
+  }
+
+  /* A barrinha do item ativo encosta na borda da sidebar, que aqui tem 10px de respiro. */
+  .og-shell.rail .og-nav-item.active::before {
+    left: -10px;
+  }
+
+  .og-shell.rail .og-user-caret {
+    display: none;
+  }
+
+  /* O popover do usuário (abaixo) sai da sidebar e passa por cima do conteúdo. Só que a
+     sidebar é `sticky`, que cria contexto de empilhamento: o `z-index` do popover vale
+     só lá dentro, e qualquer elemento posicionado do conteúdo — que vem depois na árvore
+     — pintaria por cima dele e levaria o clique. Enquanto o popover está aberto a sidebar
+     inteira sobe: acima do que mora nas páginas (até 46), abaixo do scrim e dos diálogos
+     (55 e 60+). */
+  .og-shell.rail.user-menu-open .og-sidebar {
+    z-index: 50;
+  }
+
+  /* O popover do usuário não cabe em 48px. `fixed` porque a sidebar rola
+     (`overflow-y: auto`) e cortaria o que saísse dela; 74px = respiro de baixo da
+     sidebar (20) + cartão do usuário (48) + folga (6). */
+  .og-shell.rail .og-user-menu {
+    position: fixed;
+    left: 10px;
+    right: auto;
+    bottom: 74px;
+    width: 208px;
+    transform-origin: bottom left;
+  }
+}
+
+/* Etiqueta com o nome do item no menu recolhido. Posicionada pelo shell em
+   coordenadas da janela (`top`/`left` inline), centrada na altura do item. */
+.og-rail-tip {
+  position: fixed;
+  z-index: 70;
+  transform: translateY(-50%);
+  max-width: 260px;
+  padding: 6px 10px;
+  border-radius: var(--nx-r-2);
+  border: 1px solid var(--nx-line-strong);
+  background: var(--nx-surface-2);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  color: var(--nx-text);
+  font-family: var(--nx-font-display);
+  font-weight: 600;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .og-rail-tip {
+    animation: og-scrim-in var(--nx-d-fast) var(--nx-ease-out);
+  }
 }
 
 /* ── Painel: alvos de toque ─────────────────────────────────────
@@ -1263,6 +1434,11 @@ button {
 
   .og-side-back {
     min-height: 44px;
+  }
+
+  .og-rail-toggle {
+    width: 44px;
+    height: 44px;
   }
 
   /* O tap highlight do sistema (lampejo cinza no iOS, azul no Android) briga com o

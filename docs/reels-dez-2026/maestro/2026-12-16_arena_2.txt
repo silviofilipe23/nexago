@@ -1,0 +1,5 @@
+# Arena · Perfil — parte 2: volta ao perfil público
+tapxy 8%,10%
+pausa 2
+rolar pouco
+pausa 2

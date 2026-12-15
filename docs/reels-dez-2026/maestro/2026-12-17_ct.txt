@@ -1,0 +1,21 @@
+# CT · Matricular aluno (CT nexaGO). Começa em Hoje. Aluno fictício "Lucas Martins" (convite por e-mail @nexago.test).
+# Nomes reais na lista de alunos e do professor saem borrados pelo OCR na edição.
+pausa 1.2
+tap Matricular aluno
+pausa 1.2
+tap Buscar aluno pelo nome
+digitar Lucas
+teclado
+pausa 0.8
+tap .*Lucas Martins.*
+pausa 1.2
+tap INICIANTE.*
+pausa 1
+tap Continuar
+pausa 1.2
+tap 2x semana.*
+pausa 1
+tap Revisar matrícula
+pausa 1.8
+tap Matricular e cobrar.*
+pausa 3

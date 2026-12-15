@@ -1,0 +1,4 @@
+# CT · Captação — parte 2 (gravada à parte e emendada): fecha a confirmação e mostra o funil
+pausa 1
+tap Fechar
+pausa 2.5

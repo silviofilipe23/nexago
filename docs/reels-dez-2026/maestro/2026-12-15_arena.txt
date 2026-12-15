@@ -1,0 +1,20 @@
+# Arena · Disponibilidade na agenda (Arena Teste, conta do dono)
+# Adaptado: "modo manutenção" no app é bloqueio de horário; a cena mostra Quadras, Disponibilidade e Agenda.
+pausa 1.5
+tap Quadras.*12 quadras.*
+pausa 1.5
+rolar
+pausa 1.5
+voltar
+pausa 1
+tap Disponibilidade na agenda.*
+pausa 1.5
+rolar
+pausa 1.5
+rolar
+pausa 1.5
+voltar
+tap Agenda
+pausa 2
+rolar pouco
+pausa 2

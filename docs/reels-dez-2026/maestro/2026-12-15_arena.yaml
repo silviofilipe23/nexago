@@ -1,0 +1,54 @@
+# Arena · Disponibilidade na agenda (Arena Teste, conta do dono)
+# Adaptado: "modo manutenção" no app é bloqueio de horário; a cena mostra Quadras, Disponibilidade e Agenda.
+appId: br.com.nexago.nexagoApp
+---
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Quadras.*12 quadras.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- swipe: {start: "50%,75%", end: "50%,35%", duration: 1200}
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: {point: "7%,9%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: "(?s)Disponibilidade na agenda.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- swipe: {start: "50%,75%", end: "50%,35%", duration: 1200}
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- swipe: {start: "50%,75%", end: "50%,35%", duration: 1200}
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: {point: "7%,9%"}
+- waitForAnimationToEnd
+- tapOn: "(?s)Agenda"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true
+- swipe: {start: "50%,70%", end: "50%,50%", duration: 900}
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true

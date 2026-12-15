@@ -1,0 +1,25 @@
+# CT · Captação (CT nexaGO, conta do dono). Começa já em Mais → Captação (a tela "Mais" mostra o nome do dono).
+# Telefone antes do nome: o teclado numérico do iOS não fecha com toque fora e cobre o botão.
+# Nomes reais (dono, alunos) saem borrados pelo OCR na edição.
+pausa 2
+tap Novo interessado
+pausa 1
+tap \(21\) 9 0000-0000
+digitar 62900000002
+tap Nome do interessado
+digitar Bruno Castro
+teclado
+tap Já joga
+tap Noite
+tap Instagram
+pausa 1.2
+tap Salvar e agendar experimental
+pausa 1
+tap Noite
+pausa 1.2
+tap Qua 16/12.*
+pausa 1
+tap Agendar experimental
+pausa 2
+rolar sobe
+pausa 2

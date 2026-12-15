@@ -1,0 +1,11 @@
+# Arena · Meta do mês (Arena Teste). Começa no Painel → Agora. Meta fictícia de R$ 3.000.
+pausa 1.2
+tap Negócio
+pausa 2.5
+tap Definir meta
+pausa 1.5
+tap Meta de faturamento.*
+digitar 3000
+pausa 1.2
+tap Definir meta
+pausa 3

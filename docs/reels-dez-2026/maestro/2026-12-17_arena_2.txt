@@ -1,0 +1,6 @@
+# Arena · Reserva de balcão — parte 2: confirma a cortesia (valor 0) e filtra as reservadas
+pausa 0.8
+tap Criar reserva
+pausa 2
+tap Reservado.*
+pausa 2.5

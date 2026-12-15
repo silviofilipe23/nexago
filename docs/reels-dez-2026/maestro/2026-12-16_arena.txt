@@ -1,0 +1,16 @@
+# Arena · Perfil da arena (Arena Teste). Começa em Ajustes.
+# Adaptado: sem envio de foto (seletor de fotos do iOS); marca a superfície "Areia" e mostra as comodidades.
+pausa 1.5
+tap Arena Teste.*PERFIL DA ARENA.*
+pausa 2
+tap Editar perfil
+pausa 1
+pausa 1
+ate Concreto
+pausa 1.2
+tap Areia
+pausa 1.5
+rolar pouco
+pausa 1.5
+tap Salvar
+pausa 2.5

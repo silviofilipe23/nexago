@@ -1,0 +1,77 @@
+# Arena · Reserva de balcão (Arena Teste). Começa na Agenda (Painel → Nova reserva abre a agenda).
+# Adaptado: os dois clientes são "sem conta" com nomes fictícios (a busca de atleta poderia listar gente real).
+appId: br.com.nexago.nexagoApp
+---
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Quadra 1 - Vôlei.*DISPONÍVEL"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1200
+    optional: true
+- tapOn: "(?s)Criar reserva.*walk-in.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: "(?s)Nome de quem vai jogar"
+- waitForAnimationToEnd
+- inputText: "Marcos Souza"
+- pressKey: Enter
+- waitForAnimationToEnd
+- tapOn: "(?s)Ex: paga no balcão"
+- waitForAnimationToEnd
+- inputText: "Paga no balcão"
+- pressKey: Enter
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: "(?s)Criar reserva"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true
+- tapOn: "(?s)Quadra 10.*DISPONÍVEL"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: "(?s)Criar reserva.*walk-in.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: "(?s)Nome de quem vai jogar"
+- waitForAnimationToEnd
+- inputText: "Julia Prado"
+- pressKey: Enter
+- waitForAnimationToEnd
+- tapOn: "(?s)60.00"
+- waitForAnimationToEnd
+- eraseText: 8
+- inputText: "0"
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: "(?s)Criar reserva"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true
+- tapOn: "(?s)Reservado.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2500
+    optional: true

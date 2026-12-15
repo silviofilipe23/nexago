@@ -1,0 +1,6 @@
+appId: br.com.nexago.nexagoApp
+---
+- tapOn: {point: "7%,9%"}
+- waitForAnimationToEnd
+- tapOn: "Ajustes"
+- waitForAnimationToEnd

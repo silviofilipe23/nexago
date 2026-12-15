@@ -127,4 +127,10 @@ describe('stageMetaLabel / stageStatusSummary', () => {
     expect(summary.rows[0]).toEqual({ label: 'Situação ao publicar', value: 'Planejada (pendente)', tone: 'dim' });
     expect(summary.rows[1]).toEqual({ label: 'Tipo', value: 'Etapa classificatória', tone: undefined });
   });
+
+  it('aceita outro rótulo para a etapa incompleta (Nova etapa não publica sem local e data)', () => {
+    const summary = stageStatusSummary(stage(2), 'Copa Goiás', 'Falta local e data');
+    expect(summary.title).toBe('Copa Goiás · Etapa 2');
+    expect(summary.rows[0]).toEqual({ label: 'Situação ao publicar', value: 'Falta local e data', tone: 'dim' });
+  });
 });

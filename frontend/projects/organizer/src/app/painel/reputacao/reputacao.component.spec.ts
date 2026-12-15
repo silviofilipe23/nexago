@@ -76,11 +76,20 @@ describe('ReputacaoComponent', () => {
         summary({ tournamentId: 't2', tournamentName: 'Etapa Setembro', tournamentStartAt: new Date('2026-09-20T12:00:00Z'), count: 2, average: null, aspects: null }),
       ],
     });
-    expect([...host.querySelectorAll('.og-rep-kpis .og-kpi-value')].map((e) => e.textContent!.trim())).toEqual(['4,7 ★', '86', '5']);
-    expect([...host.querySelectorAll('.og-rep-aspect-name')].map((e) => e.textContent!.trim())).toEqual([
+    expect([...host.querySelectorAll('.og-rep-kpis .og-kpi-value')].map((e) => e.textContent!.trim())).toEqual(['4,7', '86', '5']);
+    const kpis = textOf(host.querySelector('.og-rep-kpis') as HTMLElement);
+    expect(kpis).toContain('de 5,0');
+    expect(kpis).toContain('Baseado em até 80 notas por aspecto');
+    expect(kpis).toContain('De 84 atletas participantes');
+    expect(kpis).toContain('30% de taxa média de resposta');
+    expect([...host.querySelectorAll('.og-rep-aspect-label')].map((e) => e.textContent!.trim())).toEqual([
       'Estrutura do local',
       'Organização geral',
     ]);
+    const [weak, best] = [...host.querySelectorAll('.og-rep-aspect')];
+    expect(weak.textContent).toContain('Menor nota');
+    expect(best.classList).toContain('best');
+    expect(best.textContent).toContain('Destaque');
     const rows = [...host.querySelectorAll<HTMLAnchorElement>('a.og-rep-row')];
     expect(rows.map((r) => r.querySelector('.og-rep-title')!.textContent!.trim())).toEqual(['Etapa Setembro', 'Copa Agosto']);
     expect(rows[0].getAttribute('href')).toBe('/painel/eventos/t2/avaliacoes');
@@ -94,7 +103,8 @@ describe('ReputacaoComponent', () => {
     const host = await mount({ reputation: { reviewsCount: 2, tournamentsRated: 1, average: null, aspects: null }, summaries: [] });
     expect(host.querySelector('.og-rep-kpis .og-kpi-value')!.textContent!.trim()).toBe('—');
     expect(textOf(host)).toContain('As notas aparecem a partir de 3 avaliações.');
-    expect(host.querySelector('.og-rep-aspect-name')).toBeNull();
+    expect(textOf(host)).not.toContain('de 5,0');
+    expect(host.querySelector('.og-rep-aspect')).toBeNull();
   });
 
   it('sem nenhum torneio avaliado', async () => {

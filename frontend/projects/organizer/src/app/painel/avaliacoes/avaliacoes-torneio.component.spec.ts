@@ -106,10 +106,17 @@ describe('AvaliacoesTorneioComponent', () => {
     const host = await mount({ tournament: COPA, summary: summary() });
     expect(host.querySelector('.og-rv-average')!.textContent).toContain('4,6');
     const text = textOf(host);
-    expect(text).toContain('23 avaliações');
-    expect(text).toContain('23 de 42 atletas');
+    expect(text).toContain('23 avaliações recebidas');
+    expect(text).toContain('23 de 42 atletas participantes');
+    expect(host.querySelector('.og-rv-kpi-num')!.textContent!.trim()).toBe('55%');
+    expect(host.querySelector('.og-rv-weak-name')!.textContent!.trim()).toBe('Cumprimento dos horários');
+    expect(text).toContain('3,4 de média · 18 notas');
     expect(text).toContain('Aberta até 15/10');
-    expect(host.querySelectorAll('og-bar-row').length).toBe(5);
+    expect(host.querySelector('.og-rv-window')!.classList).toContain('open');
+    const dist = [...host.querySelectorAll('.og-rv-dist')];
+    expect(dist.length).toBe(5);
+    expect(dist.map((d) => d.classList.contains('low'))).toEqual([false, false, false, true, true]);
+    expect(host.querySelector('.og-rv-aspect.best .og-rv-aspect-name')!.textContent!.trim()).toBe('Organização geral');
     expect([...host.querySelectorAll('.og-rv-aspect-name')].map((e) => e.textContent!.trim())).toEqual([
       'Cumprimento dos horários',
       'Organização geral',
@@ -134,11 +141,19 @@ describe('AvaliacoesTorneioComponent', () => {
     });
     expect(commentTexts(host)).toEqual(['Atrasou duas horas', 'Tudo pontual']);
     expect(textOf(host)).toContain('Cumprimento dos horários 5★');
+    expect(textOf(host)).toContain('2 comentários');
+    const [lowCard, highCard] = [...host.querySelectorAll('.og-rv-comment')];
+    expect(lowCard.classList).toContain('low');
+    expect(lowCard.querySelectorAll('.og-rv-comment-stars .on').length).toBe(1);
+    expect(highCard.querySelectorAll('.og-rv-comment-stars .on').length).toBe(5);
 
     const low = [...host.querySelectorAll<HTMLButtonElement>('.og-rv-filter button')].find((b) => b.textContent!.includes('1–2'))!;
+    expect(low.textContent!.trim()).toBe('Só 1–2★ (1)');
     low.click();
     await fixture.whenStable();
     expect(commentTexts(host)).toEqual(['Atrasou duas horas']);
+    expect(low.getAttribute('aria-pressed')).toBe('true');
+    expect(textOf(host)).toContain('1 comentário');
   });
 
   it('filtro 1–2★ sem resultado tem texto próprio', async () => {

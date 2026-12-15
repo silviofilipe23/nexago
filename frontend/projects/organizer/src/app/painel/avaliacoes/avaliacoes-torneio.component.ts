@@ -10,20 +10,22 @@ import {
   distributionRows,
   formatRating,
   hasPublicNumbers,
+  isLowRating,
   isReviewWindowOpen,
+  notesLabel,
   responseRateLabel,
+  responseRatePct,
   reviewAspectChips,
   reviewWindowLabel,
   reviewsCountLabel,
   reviewsEmptyState,
-  starsText,
   type AnonymousReview,
   type CommentFilter,
   type TournamentReviewSummary,
 } from '../data/tournament-reviews';
 import { watchAnonymousReviews, watchTournamentReviewSummary } from '../data/tournament-reviews-repository';
-import { OgBarRowComponent } from '../ui/bar-row.component';
 import { OgCardComponent } from '../ui/card.component';
+import { OgIconComponent } from '../ui/icon.component';
 import { OgPageHeaderComponent } from '../ui/page-header.component';
 
 type ReviewTournament = Pick<OrganizerTournament, 'name' | 'status' | 'endAt'>;
@@ -35,7 +37,8 @@ type View = 'loading' | 'failed' | 'notFound' | 'empty' | 'collecting' | 'full';
 @Component({
   selector: 'og-avaliacoes-torneio',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [OgPageHeaderComponent, OgCardComponent, OgBarRowComponent, NxPageLoadingComponent],
+  imports: [OgPageHeaderComponent, OgCardComponent, OgIconComponent, NxPageLoadingComponent],
+  styleUrl: './avaliacoes-torneio.component.scss',
   template: `
     <og-page-header title="Avaliações" [subtitle]="headerSubtitle()" />
 
@@ -62,58 +65,110 @@ type View = 'loading' | 'failed' | 'notFound' | 'empty' | 'collecting' | 'full';
         }
         @case ('full') {
           <div class="og-rv">
-            <og-card pad="sm">
-              <div class="og-rv-top">
-                <div class="og-rv-average">{{ average() }}<span class="og-rv-star" aria-hidden="true">★</span></div>
-                <div class="og-rv-top-meta">
-                  <div class="og-rv-count">{{ countLabel() }}</div>
-                  <div>{{ responseRate() }}</div>
-                  <span class="og-rv-window" [class.open]="windowOpen()">{{ windowLabel() }}</span>
+            <section class="og-rv-kpis" aria-label="Resumo das avaliações">
+              <og-card pad="sm" class="og-rv-kpi og-rv-kpi-score">
+                <div class="og-rv-score">
+                  <span class="og-kpi-label">Nota geral do evento</span>
+                  <div class="og-rv-score-line">
+                    <span class="og-rv-average">{{ average() }}</span>
+                    <span class="og-rv-star" aria-hidden="true">★</span>
+                    <span class="og-rv-of">de 5,0</span>
+                  </div>
                 </div>
-              </div>
-            </og-card>
+                <div class="og-rv-score-side">
+                  <span class="og-rv-window" [class.open]="windowOpen()">{{ windowLabel() }}</span>
+                  <span class="og-rv-received">{{ receivedLabel() }}</span>
+                </div>
+              </og-card>
+
+              <og-card pad="sm" class="og-rv-kpi">
+                <div class="og-rv-kpi-head">
+                  <span class="og-kpi-label">Taxa de resposta</span>
+                  <span class="og-rv-kpi-num">{{ responsePctLabel() }}</span>
+                </div>
+                <div class="og-rv-track" aria-hidden="true"><span [style.width.%]="responsePct() ?? 0"></span></div>
+                <div class="og-kpi-sub">{{ responseRate() }}</div>
+              </og-card>
+
+              <og-card pad="sm" class="og-rv-kpi">
+                <div class="og-rv-kpi-head">
+                  <span class="og-kpi-label">Mais fraco</span>
+                  <og-icon class="og-rv-kpi-icon" name="alert" [size]="20" />
+                </div>
+                @if (weakest(); as w) {
+                  <div>
+                    <div class="og-rv-weak-name">{{ w.label }}</div>
+                    <div class="og-kpi-sub">{{ rating(w.average) }} de média · {{ notes(w.count) }}</div>
+                  </div>
+                } @else {
+                  <div class="og-kpi-sub">Nenhum aspecto recebeu nota.</div>
+                }
+              </og-card>
+            </section>
 
             <div class="og-rv-grid">
               <og-card kicker="Distribuição" title="Notas gerais">
-                @for (row of distribution(); track row.stars; let last = $last) {
-                  <og-bar-row [label]="row.label" [sub]="countOf(row.count)" [pct]="row.pct" [last]="last" />
-                }
+                <div class="og-rv-rows">
+                  @for (row of distribution(); track row.stars) {
+                    <div class="og-rv-dist" [class.low]="row.stars <= 2" [class.zero]="row.count === 0">
+                      <span class="og-rv-dist-stars">{{ row.stars }}<span class="og-rv-star-sm" aria-hidden="true">★</span></span>
+                      <span class="og-rv-dist-count">{{ countOf(row.count) }}</span>
+                      <div class="og-rv-track" aria-hidden="true"><span [style.width.%]="row.pct"></span></div>
+                      <span class="og-rv-dist-pct">{{ row.pct }}%</span>
+                    </div>
+                  }
+                </div>
               </og-card>
               <og-card kicker="Aspectos" title="Do mais fraco ao mais forte">
-                @for (a of aspects(); track a.key) {
-                  <div class="og-rv-aspect">
-                    <span class="og-rv-aspect-name">{{ a.label }}</span>
-                    <span class="og-rv-aspect-val">{{ a.text }}</span>
-                    <div class="og-rv-aspect-track"><span [style.width.%]="a.pct"></span></div>
-                  </div>
-                } @empty {
-                  <p class="og-rv-empty">Nenhum aspecto recebeu nota.</p>
-                }
+                <div class="og-rv-rows">
+                  @for (a of aspects(); track a.key) {
+                    <div class="og-rv-aspect" [class.best]="a.best">
+                      <span class="og-rv-aspect-name">{{ a.label }}</span>
+                      <div class="og-rv-track" aria-hidden="true"><span [style.width.%]="a.pct"></span></div>
+                      <span class="og-rv-aspect-val">
+                        <strong>{{ rating(a.average) }}</strong>
+                        <span>· {{ notes(a.count) }}</span>
+                      </span>
+                    </div>
+                  } @empty {
+                    <p class="og-rv-empty">Nenhum aspecto recebeu nota.</p>
+                  }
+                </div>
               </og-card>
             </div>
 
-            <og-card kicker="Comentários anônimos" [title]="commentsTitle()">
+            <og-card kicker="Comentários anônimos" [title]="commentsTitle()" pad="0">
               <div card-action class="og-rv-filter" role="group" aria-label="Filtrar comentários">
-                <button type="button" class="og-chip" [class.active]="filter() === 'all'" (click)="filter.set('all')">Todos</button>
-                <button type="button" class="og-chip" [class.active]="filter() === 'low'" (click)="filter.set('low')">Só 1–2★</button>
+                <button type="button" [class.active]="filter() === 'all'" [attr.aria-pressed]="filter() === 'all'" (click)="filter.set('all')">
+                  Todos
+                </button>
+                <button type="button" [class.active]="filter() === 'low'" [attr.aria-pressed]="filter() === 'low'" (click)="filter.set('low')">
+                  {{ lowFilterLabel() }}
+                </button>
               </div>
               @if (reviewsFailed()) {
-                <p class="og-rv-empty">Não foi possível carregar os comentários.</p>
+                <p class="og-rv-empty og-rv-empty-pad">Não foi possível carregar os comentários.</p>
               } @else if (reviewsLoading()) {
-                <p class="og-rv-empty">Carregando comentários…</p>
+                <p class="og-rv-empty og-rv-empty-pad">Carregando comentários…</p>
               } @else {
                 @for (r of comments(); track r.id) {
-                  <article class="og-rv-comment">
+                  <article class="og-rv-comment" [class.low]="isLow(r.overall)">
                     <div class="og-rv-comment-head">
-                      <span class="og-rv-comment-stars" [attr.aria-label]="r.overall + ' de 5 estrelas'">{{ stars(r.overall) }}</span>
-                      @for (chip of chips(r); track chip) {
-                        <span class="og-rv-chip">{{ chip }}</span>
-                      }
+                      <span class="og-rv-comment-stars" role="img" [attr.aria-label]="r.overall + ' de 5 estrelas'">
+                        @for (n of starSlots; track n) {
+                          <span [class.on]="n <= r.overall" aria-hidden="true">★</span>
+                        }
+                      </span>
+                      <span class="og-rv-chips">
+                        @for (chip of chips(r); track chip.text) {
+                          <span class="og-rv-chip" [class.low]="chip.low">{{ chip.text }}</span>
+                        }
+                      </span>
                     </div>
                     <p class="og-rv-comment-text">{{ r.comment }}</p>
                   </article>
                 } @empty {
-                  <p class="og-rv-empty">
+                  <p class="og-rv-empty og-rv-empty-pad">
                     {{ filter() === 'low' ? 'Nenhum comentário com 1 ou 2 estrelas.' : 'Nenhum atleta escreveu comentário.' }}
                   </p>
                 }
@@ -123,157 +178,6 @@ type View = 'loading' | 'failed' | 'notFound' | 'empty' | 'collecting' | 'full';
         }
       }
     </div>
-  `,
-  styles: `
-    .og-rv {
-      container-type: inline-size;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-    .og-rv-empty {
-      font-family: var(--nx-font-ui);
-      font-size: 13px;
-      color: var(--nx-text-mute);
-      padding: 8px 0;
-      margin: 0;
-    }
-    .og-rv-collecting {
-      font-family: var(--nx-font-ui);
-      font-size: 14px;
-      line-height: 1.5;
-      color: var(--nx-text);
-      margin: 0;
-    }
-    .og-rv-top {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 20px;
-    }
-    .og-rv-average {
-      font-family: var(--nx-font-display);
-      font-weight: 800;
-      font-size: 48px;
-      line-height: 1;
-      color: var(--nx-text);
-    }
-    .og-rv-star {
-      color: var(--nx-orange-500);
-      font-size: 32px;
-      margin-left: 6px;
-    }
-    .og-rv-top-meta {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      font-family: var(--nx-font-ui);
-      font-size: 13px;
-      color: var(--nx-text-mute);
-    }
-    .og-rv-count {
-      font-weight: 700;
-      font-size: 15px;
-      color: var(--nx-text);
-    }
-    .og-rv-window {
-      align-self: flex-start;
-      margin-top: 4px;
-      padding: 3px 10px;
-      border-radius: var(--nx-r-pill);
-      background: var(--nx-surface-1);
-      font-family: var(--nx-font-mono);
-      font-size: 11px;
-      color: var(--nx-text-mute);
-    }
-    .og-rv-window.open {
-      background: var(--nx-orange-500);
-      color: var(--nx-text-on-orange);
-    }
-    .og-rv-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 16px;
-      align-items: start;
-    }
-    .og-rv-aspect {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 4px 12px;
-      padding: 9px 0;
-      border-bottom: 1px solid var(--nx-line);
-    }
-    .og-rv-aspect:last-child {
-      border-bottom: none;
-    }
-    .og-rv-aspect-name {
-      font-family: var(--nx-font-display);
-      font-weight: 600;
-      font-size: 13px;
-      color: var(--nx-text);
-    }
-    .og-rv-aspect-val {
-      font-family: var(--nx-font-mono);
-      font-size: 12px;
-      color: var(--nx-text-mute);
-    }
-    .og-rv-aspect-track {
-      grid-column: 1 / -1;
-      height: 6px;
-      border-radius: 3px;
-      background: var(--nx-surface-1);
-      overflow: hidden;
-    }
-    .og-rv-aspect-track span {
-      display: block;
-      height: 100%;
-      background: var(--nx-orange-500);
-    }
-    .og-rv-filter {
-      display: flex;
-      gap: 8px;
-    }
-    .og-rv-comment {
-      padding: 12px 0;
-      border-bottom: 1px solid var(--nx-line);
-    }
-    .og-rv-comment:last-child {
-      border-bottom: none;
-    }
-    .og-rv-comment-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-      margin-bottom: 6px;
-    }
-    .og-rv-comment-stars {
-      color: var(--nx-orange-500);
-      letter-spacing: 1px;
-      font-size: 14px;
-    }
-    .og-rv-chip {
-      font-family: var(--nx-font-mono);
-      font-size: 10.5px;
-      color: var(--nx-text-mute);
-      background: var(--nx-surface-1);
-      border-radius: var(--nx-r-pill);
-      padding: 2px 8px;
-    }
-    .og-rv-comment-text {
-      margin: 0;
-      font-family: var(--nx-font-ui);
-      font-size: 14px;
-      line-height: 1.5;
-      color: var(--nx-text);
-      white-space: pre-line;
-      overflow-wrap: anywhere;
-    }
-    @container (max-width: 720px) {
-      .og-rv-grid {
-        grid-template-columns: 1fr;
-      }
-    }
   `,
 })
 export class AvaliacoesTorneioComponent {
@@ -327,22 +231,42 @@ export class AvaliacoesTorneioComponent {
     const s = this.summary();
     return s?.average != null ? formatRating(s.average) : '—';
   });
-  protected readonly countLabel = computed(() => reviewsCountLabel(this.summary()?.count ?? 0));
+  protected readonly receivedLabel = computed(() => {
+    const n = this.summary()?.count ?? 0;
+    return n === 1 ? '1 avaliação recebida' : `${n} avaliações recebidas`;
+  });
+  protected readonly responsePct = computed(() => {
+    const s = this.summary();
+    return s ? responseRatePct(s.count, s.eligibleCount) : null;
+  });
+  protected readonly responsePctLabel = computed(() => {
+    const pct = this.responsePct();
+    return pct == null ? '—' : `${pct}%`;
+  });
   protected readonly responseRate = computed(() => {
     const s = this.summary();
     return s ? responseRateLabel(s) : '';
   });
   protected readonly distribution = computed(() => distributionRows(this.summary()?.distribution ?? null));
   protected readonly aspects = computed(() => aspectRows(this.summary()?.aspects ?? null));
+  protected readonly weakest = computed(() => this.aspects()[0] ?? null);
   protected readonly comments = computed(() => commentCards(this.reviews(), this.filter()));
+  /** Conta o que está na tela: com o filtro ligado, só os de 1–2★. */
   protected readonly commentsTitle = computed(() => {
     if (this.reviewsLoading()) return '';
-    const n = commentCards(this.reviews(), 'all').length;
+    const n = this.comments().length;
     return n === 1 ? '1 comentário' : `${n} comentários`;
   });
+  protected readonly lowFilterLabel = computed(() => {
+    if (this.reviewsLoading() || this.reviewsFailed()) return 'Só 1–2★';
+    return `Só 1–2★ (${commentCards(this.reviews(), 'low').length})`;
+  });
 
+  protected readonly starSlots = [1, 2, 3, 4, 5] as const;
   protected readonly countOf = reviewsCountLabel;
-  protected readonly stars = starsText;
+  protected readonly rating = formatRating;
+  protected readonly notes = notesLabel;
+  protected readonly isLow = isLowRating;
   protected readonly chips = reviewAspectChips;
 
   constructor() {

@@ -9,6 +9,7 @@ import { PanelShellComponent } from './panel-shell.component';
 import { PanelContextService } from './panel-context.service';
 import { PlansMenuService } from './plans-menu.service';
 import { OgBellComponent } from './og-bell.component';
+import { SIDEBAR_RAIL_STORAGE_KEY } from './sidebar-rail';
 
 /** `og-bell` de verdade abre um `onSnapshot` real contra o Firestore de produção — sem sentido
  *  (e sem rede) nestes testes de gaveta e de menu, que não olham pra notificação nenhuma. */
@@ -176,6 +177,246 @@ describe('PanelShellComponent — gaveta de tablet', () => {
     await mount(true);
     fixture.destroy();
     expect(media.removedListeners()).toBe(true);
+  });
+});
+
+describe('PanelShellComponent — menu recolhido', () => {
+  let fixture: ComponentFixture<PanelShellComponent>;
+  let media: ReturnType<typeof fakeMediaQueryList>;
+
+  async function mount(compact = false): Promise<void> {
+    ({ fixture, media } = await mountShell(compact, reachStub([])));
+  }
+
+  function host(): HTMLElement {
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  function toggle(): HTMLButtonElement {
+    return host().querySelector('.og-rail-toggle')!;
+  }
+
+  function item(label: string): HTMLElement {
+    return [...host().querySelectorAll<HTMLElement>('.og-sidebar .og-nav-item')].find(
+      (el) => el.textContent!.trim() === label,
+    )!;
+  }
+
+  function tip(): string | null {
+    return host().querySelector('.og-rail-tip')?.textContent?.trim() ?? null;
+  }
+
+  /** O ponteiro chegando no item. `touch` = dedo, que não tem "passar por cima". */
+  function hover(pointerType = 'mouse'): PointerEvent {
+    return new PointerEvent('pointerenter', { pointerType });
+  }
+
+  beforeEach(() => localStorage.removeItem(SIDEBAR_RAIL_STORAGE_KEY));
+  afterEach(() => localStorage.removeItem(SIDEBAR_RAIL_STORAGE_KEY));
+
+  it('começa aberto, com o botão oferecendo recolher', async () => {
+    await mount();
+    expect(host().classList).not.toContain('rail');
+    expect(toggle().getAttribute('aria-label')).toBe('Recolher menu');
+  });
+
+  it('o botão recolhe e depois expande', async () => {
+    await mount();
+
+    toggle().click();
+    await fixture.whenStable();
+    expect(host().classList).toContain('rail');
+    expect(toggle().getAttribute('aria-label')).toBe('Expandir menu');
+
+    toggle().click();
+    await fixture.whenStable();
+    expect(host().classList).not.toContain('rail');
+  });
+
+  it('quem deixou recolhido encontra recolhido ao voltar', async () => {
+    localStorage.setItem(SIDEBAR_RAIL_STORAGE_KEY, '1');
+    await mount();
+    expect(host().classList).toContain('rail');
+  });
+
+  it('recolhido, os rótulos continuam no DOM — é deles que vem o nome acessível do item', async () => {
+    localStorage.setItem(SIDEBAR_RAIL_STORAGE_KEY, '1');
+    await mount();
+    const labels = [...host().querySelectorAll('.og-sidebar .og-nav-item-label')].map((el) => el.textContent!.trim());
+    expect(labels).toContain('Meus eventos');
+    expect(labels).toContain('Configurações');
+  });
+
+  it('abaixo de 1024px a gaveta ignora o recolhido, e ele volta quando a janela alarga', async () => {
+    localStorage.setItem(SIDEBAR_RAIL_STORAGE_KEY, '1');
+    await mount(true);
+    expect(host().classList).not.toContain('rail');
+
+    media.emit(false);
+    await fixture.whenStable();
+
+    expect(host().classList).toContain('rail');
+  });
+
+  it('recolhido, passar o mouse num item mostra o nome dele; sair apaga', async () => {
+    localStorage.setItem(SIDEBAR_RAIL_STORAGE_KEY, '1');
+    await mount();
+
+    item('Meus eventos').dispatchEvent(hover());
+    await fixture.whenStable();
+    expect(tip()).toBe('Meus eventos');
+
+    item('Meus eventos').dispatchEvent(new PointerEvent('pointerleave'));
+    await fixture.whenStable();
+    expect(tip()).toBeNull();
+  });
+
+  it('aberto, passar o mouse não mostra etiqueta nenhuma', async () => {
+    await mount();
+    item('Meus eventos').dispatchEvent(hover());
+    await fixture.whenStable();
+    expect(tip()).toBeNull();
+  });
+
+  it('a etiqueta do botão acompanha o que ele faz agora', async () => {
+    localStorage.setItem(SIDEBAR_RAIL_STORAGE_KEY, '1');
+    await mount();
+    toggle().dispatchEvent(hover());
+    await fixture.whenStable();
+    expect(tip()).toBe('Expandir menu');
+  });
+
+  it('navegar apaga a etiqueta — o menu troca de itens com a rota', async () => {
+    localStorage.setItem(SIDEBAR_RAIL_STORAGE_KEY, '1');
+    await mount();
+    item('Meus eventos').dispatchEvent(hover());
+    await fixture.whenStable();
+    expect(tip()).toBe('Meus eventos');
+
+    await TestBed.inject(Router).navigateByUrl('/painel/eventos');
+    await fixture.whenStable();
+
+    expect(tip()).toBeNull();
+  });
+
+  it('rolar o menu não apaga a etiqueta do item que continua à vista', async () => {
+    localStorage.setItem(SIDEBAR_RAIL_STORAGE_KEY, '1');
+    await mount();
+    item('Meus eventos').dispatchEvent(hover());
+    await fixture.whenStable();
+
+    host().querySelector('.og-sidebar')!.dispatchEvent(new Event('scroll'));
+    await fixture.whenStable();
+
+    expect(tip()).toBe('Meus eventos');
+  });
+
+  it('no dedo não há etiqueta — o toque a mostraria e o clique do mesmo toque a apagaria', async () => {
+    localStorage.setItem(SIDEBAR_RAIL_STORAGE_KEY, '1');
+    await mount();
+    item('Meus eventos').dispatchEvent(hover('touch'));
+    await fixture.whenStable();
+    expect(tip()).toBeNull();
+  });
+
+  it('foco pelo teclado mostra a etiqueta; foco que veio do clique, não', async () => {
+    localStorage.setItem(SIDEBAR_RAIL_STORAGE_KEY, '1');
+    await mount();
+    const alvo = item('Meus eventos');
+    const focusVisible = spyOn(alvo, 'matches').and.returnValue(false);
+
+    alvo.dispatchEvent(new FocusEvent('focus'));
+    await fixture.whenStable();
+    expect(tip()).toBeNull();
+
+    focusVisible.and.returnValue(true);
+    alvo.dispatchEvent(new FocusEvent('focus'));
+    await fixture.whenStable();
+    expect(tip()).toBe('Meus eventos');
+
+    alvo.dispatchEvent(new FocusEvent('blur'));
+    await fixture.whenStable();
+    expect(tip()).toBeNull();
+  });
+
+  it('Esc apaga a etiqueta', async () => {
+    localStorage.setItem(SIDEBAR_RAIL_STORAGE_KEY, '1');
+    await mount();
+    item('Meus eventos').dispatchEvent(hover());
+    await fixture.whenStable();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await fixture.whenStable();
+
+    expect(tip()).toBeNull();
+  });
+
+  it('estreitar a janela com a etiqueta aberta leva a etiqueta junto', async () => {
+    localStorage.setItem(SIDEBAR_RAIL_STORAGE_KEY, '1');
+    await mount();
+    item('Meus eventos').dispatchEvent(hover());
+    await fixture.whenStable();
+    expect(tip()).toBe('Meus eventos');
+
+    media.emit(true);
+    await fixture.whenStable();
+
+    expect(tip()).toBeNull();
+  });
+
+  it('o menu trocou de itens sem mudar de rota: a etiqueta não fica apontando pro vizinho', async () => {
+    localStorage.setItem(SIDEBAR_RAIL_STORAGE_KEY, '1');
+    await mount();
+    item('Meus eventos').dispatchEvent(hover());
+    await fixture.whenStable();
+    expect(tip()).toBe('Meus eventos');
+
+    const ctx = TestBed.inject(PanelContextService) as unknown as {
+      level: WritableSignal<string>;
+      leagueBase: WritableSignal<string | null>;
+    };
+    ctx.leagueBase.set('/painel/ligas/l1');
+    ctx.level.set('liga');
+    await fixture.whenStable();
+
+    expect(tip()).toBeNull();
+  });
+
+  it('abrir o menu do usuário apaga a etiqueta e marca o shell — é o que sobe a sidebar por cima do conteúdo', async () => {
+    localStorage.setItem(SIDEBAR_RAIL_STORAGE_KEY, '1');
+    await mount();
+    const usuario = host().querySelector<HTMLElement>('.og-sidebar-user-inner')!;
+    usuario.dispatchEvent(hover());
+    await fixture.whenStable();
+    expect(tip()).toBe('Organizador Teste');
+
+    usuario.click();
+    await fixture.whenStable();
+
+    expect(tip()).toBeNull();
+    expect(host().classList).toContain('user-menu-open');
+  });
+
+  it('recolhido, voltar e o card do torneio ganham etiqueta com o nome', async () => {
+    localStorage.setItem(SIDEBAR_RAIL_STORAGE_KEY, '1');
+    await mount();
+    const ctx = TestBed.inject(PanelContextService) as unknown as {
+      level: WritableSignal<string>;
+      tournamentBase: WritableSignal<string | null>;
+      tournament: WritableSignal<unknown>;
+    };
+    ctx.tournamentBase.set('/painel/eventos/t1');
+    ctx.tournament.set({ id: 't1', name: 'Copa de Teste', sportLabel: 'Vôlei de praia', categories: [] });
+    ctx.level.set('torneio');
+    await fixture.whenStable();
+
+    host().querySelector('.og-side-back')!.dispatchEvent(hover());
+    await fixture.whenStable();
+    expect(tip()).toBe('Voltar para Meus eventos');
+
+    host().querySelector('.og-side-context')!.dispatchEvent(hover());
+    await fixture.whenStable();
+    expect(tip()).toBe('Torneio: Copa de Teste');
   });
 });
 

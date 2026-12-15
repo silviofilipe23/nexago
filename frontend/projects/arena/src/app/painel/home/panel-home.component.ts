@@ -42,7 +42,7 @@ const REVIEWS_PREVIEW = 3;
  *  "Ocupação" (chart tab + KPI + card "Ocupação por quadra" do protótipo): calcular % de
  *  ocupação de verdade exige saber o horário de funcionamento/slots totais por quadra, que ainda
  *  não temos modelado em lugar nenhum — deixado de fora até isso existir, não é fabricação.
- *  Layout (dez/2026): grade 8 + 4 centrada em 1280px, KPIs com valor grande e ícone colorido. */
+ *  Layout (dez/2026): grade 8 + 4 na largura toda do painel, KPIs com valor grande e ícone colorido. */
 @Component({
   selector: 'ar-panel-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -231,9 +231,8 @@ const REVIEWS_PREVIEW = 3;
       overflow: auto;
     }
 
+    /* Largura toda da área do painel, igual à tela Reservas. */
     .content {
-      max-width: 1280px;
-      margin: 0 auto;
       padding: 24px;
       box-sizing: border-box;
       display: flex;

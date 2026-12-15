@@ -70,6 +70,16 @@ describe('OverlayLancesComponent · som', () => {
     expect(ace.tocando).toBeFalse();
   });
 
+  it('mudo (prévia do painel): a vinheta passa, mas nenhum som toca nem pede clique', async () => {
+    const { fixture, dispara } = await mount();
+    fixture.componentRef.setInput('mudo', true);
+    await dispara({ seq: 1, tipo: 'block' });
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.sh')).not.toBeNull();
+    expect([...sons.values()].some((s) => s.tocando)).toBeFalse();
+    expect(el.querySelector('button.som')).toBeNull();
+  });
+
   it('tirar do ar some com o som num fade', async () => {
     const { dispara } = await mount();
     const som = sons.get('/sons/lances/monster-block.mp3')!;

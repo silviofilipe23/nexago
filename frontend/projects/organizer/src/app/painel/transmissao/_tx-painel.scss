@@ -1,0 +1,67 @@
+/* Peças que a tela Transmissão e o seu monitor ("No ar") têm em comum: a moldura dos painéis, os
+   rótulos de seção e a tecla de atalho. Cada componente importa e o Angular escopa por componente. */
+
+.og-tx-panel {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-r-3);
+  background: var(--nx-surface-0);
+}
+.og-tx-panel-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--nx-line);
+
+  h2 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-family: var(--nx-font-display);
+    font-size: 15px;
+    font-weight: 700;
+  }
+}
+.og-tx-panel-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px 14px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--nx-line-strong) transparent;
+}
+
+/* Rótulo de seção, no mono de caixa alta do protótipo. */
+.og-tx-grupo,
+.og-tx-label {
+  margin: 16px 0 8px;
+  font-family: var(--nx-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--nx-text-dim);
+}
+.og-tx-grupo:first-child {
+  margin-top: 2px;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 1px 5px;
+  border: 1px solid var(--nx-line-strong);
+  border-radius: 4px;
+  background: var(--nx-surface-1);
+  font-family: var(--nx-font-mono);
+  font-size: 10px;
+  line-height: 1.4;
+  text-align: center;
+  color: var(--nx-text-mute);
+}

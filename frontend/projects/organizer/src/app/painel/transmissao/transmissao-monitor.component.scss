@@ -1,0 +1,269 @@
+@use './tx-painel';
+
+:host {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+.og-tx-noar {
+  flex: 1;
+}
+
+/* Prévia | Esquema */
+.og-tx-seg {
+  flex: none;
+  display: flex;
+  padding: 2px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-r-pill);
+  background: var(--nx-surface-1);
+
+  button {
+    height: 26px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: var(--nx-r-pill);
+    background: none;
+    color: var(--nx-text-mute);
+    font-family: var(--nx-font-display);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.active {
+    background: var(--nx-surface-2);
+    color: var(--nx-text);
+    box-shadow: inset 0 0 0 1px var(--nx-line-strong);
+  }
+}
+
+/* A prévia de verdade: o overlay se encaixa sozinho no quadro (canvas 1920×1080). */
+.og-tx-vivo,
+.og-tx-preview {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-r-2);
+  overflow: hidden;
+  background: #000 linear-gradient(135deg, #15151a, #050507);
+
+  /* Com o monitor numa linha própria (tela estreita), a prévia não precisa da largura toda. */
+  @media (min-width: 720px) and (max-width: 1099.98px) {
+    max-width: 560px;
+  }
+}
+.og-tx-vivo-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  pointer-events: none;
+}
+.og-tx-nota,
+.og-tx-vazio {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--nx-text-dim);
+}
+.og-tx-vazio {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* Esquema: uma caixa por gráfico no ar, na posição aproximada. */
+.og-tx-pv {
+  position: absolute;
+  z-index: 2;
+  padding: 3px 8px;
+  border: 1px solid var(--nx-orange-500);
+  border-radius: 4px;
+  background: rgba(255, 106, 26, 0.22);
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.og-tx-pv-bl { left: 4%; bottom: 6%; }
+.og-tx-pv-tr { right: 4%; top: 6%; }
+.og-tx-pv-r { right: 4%; top: 42%; }
+.og-tx-pv-tc { left: 50%; top: 6%; transform: translateX(-50%); }
+.og-tx-pv-bc { left: 50%; bottom: 6%; transform: translateX(-50%); }
+.og-tx-pv-c { left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.og-tx-pv-lxl { left: 4%; bottom: 22%; }
+.og-tx-pv-strip { left: 2%; right: 2%; bottom: 2%; text-align: center; }
+.og-tx-pv-full {
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0;
+  background: rgba(255, 106, 26, 0.35);
+}
+.og-tx-pv-mark {
+  position: absolute;
+  z-index: 3;
+  right: 3%;
+  bottom: 4%;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--nx-orange-500);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+}
+
+.og-tx-conflito {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border: 1px solid rgba(244, 197, 67, 0.34);
+  border-radius: var(--nx-r-2);
+  background: rgba(244, 197, 67, 0.08);
+  color: var(--nx-pending);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.og-tx-ativos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.og-tx-ativo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px 3px 10px;
+  border: 1px solid rgba(255, 59, 48, 0.34);
+  border-radius: var(--nx-r-pill);
+  background: rgba(255, 59, 48, 0.08);
+  font-size: 12.5px;
+  font-weight: 600;
+
+  button {
+    width: 22px;
+    height: 22px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--nx-surface-2);
+    color: var(--nx-text);
+    cursor: pointer;
+    line-height: 1;
+  }
+  button:hover {
+    background: var(--nx-live);
+    color: #fff;
+  }
+}
+
+/* Saídas: o link do OBS e a live embutida no app. */
+.og-tx-saida {
+  padding: 10px 12px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-r-2);
+  background: var(--nx-surface-1);
+}
+.og-tx-saida + .og-tx-saida {
+  margin-top: 8px;
+}
+.og-tx-saida-topo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+.og-tx-saida-nome {
+  font-family: var(--nx-font-display);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.og-tx-saida-acao {
+  margin-left: auto;
+  height: 28px;
+}
+.og-tx-estado {
+  padding: 2px 8px;
+  border-radius: var(--nx-r-pill);
+  background: var(--nx-surface-2);
+  color: var(--nx-text-dim);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.og-tx-estado.on {
+  background: var(--nx-live);
+  color: #fff;
+}
+.og-tx-obs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+
+  .og-mini-btn {
+    flex: none;
+    height: 30px;
+  }
+}
+.og-tx-url {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border-radius: var(--nx-r-2);
+  background: var(--nx-surface-0);
+  font-family: var(--nx-font-mono);
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  user-select: all;
+}
+.og-tx-help {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-left: auto;
+  border-radius: 50%;
+  border: 1px solid var(--nx-line-strong);
+  background: transparent;
+  color: var(--nx-text-dim);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.og-tx-help-pop {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--nx-text-mute);
+}
+og-tx-youtube {
+  display: block;
+  margin-top: 8px;
+}
+og-tx-youtube[hidden] {
+  display: none;
+}
+
+.og-tx-atalhos {
+  margin: 16px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--nx-line);
+  list-style: none;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--nx-text-dim);
+
+  li {
+    margin-bottom: 5px;
+  }
+  kbd {
+    margin-right: 4px;
+  }
+}

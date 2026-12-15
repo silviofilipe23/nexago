@@ -273,9 +273,8 @@ function tomorrowKey(): string {
       overflow: auto;
     }
 
+    /* Largura toda da área do painel: a tabela de reservas aproveita a tela larga. */
     .content {
-      max-width: 1280px;
-      margin: 0 auto;
       padding: 24px;
       box-sizing: border-box;
       display: flex;

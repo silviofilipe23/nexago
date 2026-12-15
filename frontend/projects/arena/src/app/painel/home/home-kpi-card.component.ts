@@ -4,8 +4,8 @@ import { IconComponent, type PanelIconName } from '../ui/icon.component';
 export type HomeKpiTone = 'green' | 'red' | 'orange' | 'muted';
 
 /** Indicador do topo do Início: rótulo + ícone colorido, valor grande e uma linha de contexto
- *  (destaque colorido + complemento apagado). Só o Início usa este desenho; as outras telas
- *  seguem com o `ar-kpi-card` compacto. */
+ *  (destaque colorido + complemento apagado). Início e Reservas usam este desenho; as outras
+ *  telas seguem com o `ar-kpi-card` compacto. */
 @Component({
   selector: 'ar-home-kpi-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -17,7 +17,7 @@ export type HomeKpiTone = 'green' | 'red' | 'orange' | 'muted';
         <ar-icon [name]="icon()" [size]="18" [filled]="iconFilled()" [class]="'tone-' + iconTone()" />
       </header>
       <div class="body">
-        <p class="value">{{ value() }}</p>
+        <p class="value" [class]="valueTone() === 'muted' ? '' : 'tone-' + valueTone()">{{ value() }}</p>
         <p class="note">
           @if (note()) {
             <span [class]="'tone-' + noteTone()">{{ note() }}</span>
@@ -150,6 +150,8 @@ export class HomeKpiCardComponent {
   readonly icon = input.required<PanelIconName>();
   readonly iconTone = input<HomeKpiTone>('muted');
   readonly iconFilled = input(false);
+  /** Cor do valor grande — `muted` mantém o texto padrão (ex.: faturamento em verde). */
+  readonly valueTone = input<HomeKpiTone>('muted');
   readonly note = input('');
   readonly noteTone = input<HomeKpiTone>('muted');
   readonly noteSuffix = input('');

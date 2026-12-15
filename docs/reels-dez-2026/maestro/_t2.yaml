@@ -1,8 +1,0 @@
-appId: br.com.nexago.nexagoApp
----
-- tapOn: {point: "50%,20%"}
-- waitForAnimationToEnd
-- extendedWaitUntil:
-    visible: "__pausa__"
-    timeout: 1000
-    optional: true

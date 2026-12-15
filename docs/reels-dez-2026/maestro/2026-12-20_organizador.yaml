@@ -1,0 +1,37 @@
+# Organizador · Pagamentos por categoria (conta seed-organizer, simulador 2), torneio seed "Qualify seed nexaGO".
+# No seed as 8 duplas já pagaram: não aparece "Cobrar todas" (não há pendente). Mostra o status de cada dupla.
+appId: br.com.nexago.nexagoApp
+---
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: {point: "84%,85%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Categorias.*2 categorias"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true
+- tapOn: {point: "40%,22%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true
+- tapOn: "(?s)Pagamentos.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 3000
+    optional: true
+- swipe: {start: "50%,70%", end: "50%,50%", duration: 900}
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 3000
+    optional: true

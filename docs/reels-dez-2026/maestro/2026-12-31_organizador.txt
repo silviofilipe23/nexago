@@ -1,0 +1,9 @@
+# Organizador · Financeiro do torneio (conta seed-organizer, simulador 2), torneio seed "Qualify seed nexaGO".
+# No seed tudo foi pago "Direto com você" (R$ 2.880, sem taxa); não há parte "Pelo app".
+pausa 1.5
+tapxy 84%,85%
+pausa 2
+tap Financeiro.*
+pausa 4
+rolar pouco
+pausa 3.5

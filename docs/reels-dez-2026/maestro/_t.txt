@@ -1,2 +1,0 @@
-tapxy 50%,20%
-pausa 1

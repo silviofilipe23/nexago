@@ -1,0 +1,53 @@
+# Parte 2: torneio seed → Categorias → prévia do King of the Court (sem publicar) → chave publicada do Open Masculino.
+appId: br.com.nexago.nexagoApp
+---
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: {point: "84%,85%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1200
+    optional: true
+- tapOn: "(?s)Categorias.*2 categorias"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Gerar chave"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 3000
+    optional: true
+- swipe: {start: "50%,70%", end: "50%,50%", duration: 900}
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true
+- tapOn: {point: "7%,9%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1200
+    optional: true
+- tapOn: {point: "40%,22%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Chave.*Chave publicada"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 3000
+    optional: true
+- swipe: {start: "50%,70%", end: "50%,50%", duration: 900}
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2500
+    optional: true

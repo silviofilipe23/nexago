@@ -1,0 +1,16 @@
+# Organizador · Formato da chave. Parte 1: no assistente "Torneio avulso" (preparado por _prep_wizard_passo3,
+# dados fictícios), abre "Adicionar categoria" e passa pelos sistemas de disputa. Nada é salvo nem publicado.
+# Parte 2 (2026-12-23_organizador_2): prévia do King of the Court e chave publicada no torneio seed.
+pausa 1.5
+tap Adicionar categoria.*
+pausa 1.5
+rolar
+pausa 1.5
+tap Mata-mata \(chave simples\).*
+pausa 1.5
+tap Dupla eliminatória.*
+pausa 1.5
+tap King of the Court.*
+pausa 2
+tap Fase de grupos \+ mata-mata.*
+pausa 2

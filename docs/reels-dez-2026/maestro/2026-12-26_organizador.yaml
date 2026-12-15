@@ -1,0 +1,41 @@
+# Organizador · Central de partidas (conta seed-organizer, simulador 2), torneio seed "Qualify seed nexaGO".
+# O seed tem 1 partida ao vivo e nenhuma encerrada: o fim mostra a fila A SEGUIR.
+appId: br.com.nexago.nexagoApp
+---
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: {point: "84%,85%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Partidas.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Central de Partidas.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 3000
+    optional: true
+- swipe: {start: "50%,70%", end: "50%,50%", duration: 900}
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true
+- swipe: {start: "50%,75%", end: "50%,35%", duration: 1200}
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true
+- swipe: {start: "50%,75%", end: "50%,35%", duration: 1200}
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2500
+    optional: true

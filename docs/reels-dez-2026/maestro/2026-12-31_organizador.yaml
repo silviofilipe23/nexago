@@ -1,0 +1,25 @@
+# Organizador · Financeiro do torneio (conta seed-organizer, simulador 2), torneio seed "Qualify seed nexaGO".
+# No seed tudo foi pago "Direto com você" (R$ 2.880, sem taxa); não há parte "Pelo app".
+appId: br.com.nexago.nexagoApp
+---
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: {point: "84%,85%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true
+- tapOn: "(?s)Financeiro.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 4000
+    optional: true
+- swipe: {start: "50%,70%", end: "50%,50%", duration: 900}
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 3500
+    optional: true

@@ -1,0 +1,41 @@
+# Prepara (fora da gravação) o assistente "Torneio avulso" até o passo 3 (Categorias), com dados fictícios.
+tap Criar
+pausa 1
+tap Torneio avulso.*
+pausa 0.8
+tap Configuração completa
+pausa 1.2
+tap Open Goiânia Beach
+digitar Copa Verão de Areia
+teclado
+tap Continuar
+pausa 1.2
+tap Arena, clube ou praia
+digitar Arena Sol Nascente
+teclado
+tapxy 50%,57%
+pausa 0.6
+tap Goiás \(GO\)
+pausa 0.6
+tapxy 50%,66%
+pausa 0.6
+tap Digite para buscar
+digitar Goiânia
+pausa 0.8
+tapxy 50%,34%
+pausa 0.8
+rolar pouco
+pausa 1
+tapxy 25%,77%
+pausa 0.8
+tap Próximo mês
+tap 16, sábado.*
+tap OK
+pausa 0.8
+tapxy 72%,77%
+pausa 0.8
+tap 17, domingo.*
+tap OK
+pausa 0.8
+tap Continuar
+pausa 1.5

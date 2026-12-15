@@ -1,0 +1,44 @@
+# Organizador · Formato da chave. Parte 1: no assistente "Torneio avulso" (preparado por _prep_wizard_passo3,
+# dados fictícios), abre "Adicionar categoria" e passa pelos sistemas de disputa. Nada é salvo nem publicado.
+# Parte 2 (2026-12-23_organizador_2): prévia do King of the Court e chave publicada no torneio seed.
+appId: br.com.nexago.nexagoApp
+---
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Adicionar categoria.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- swipe: {start: "50%,75%", end: "50%,35%", duration: 1200}
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Mata-mata \\(chave simples\\).*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Dupla eliminatória.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)King of the Court.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true
+- tapOn: "(?s)Fase de grupos \\+ mata-mata.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true

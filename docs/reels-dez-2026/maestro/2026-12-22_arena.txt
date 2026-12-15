@@ -1,0 +1,35 @@
+# Arena · Promoções (Arena Teste). Começa no Painel → Agora. Promoção "Tarde ociosa" desativada depois da gravação.
+pausa 1.2
+tap Negócio
+pausa 1.5
+ate Criar promoção.*
+pausa 1.5
+tap Criar promoção.*
+pausa 1.2
+tapxy 92%,47%
+apagar 40
+digitar Tarde ociosa
+teclado
+pausa 0.5
+tap Seg
+tap Ter
+tap Qua
+tap Qui
+tap .*Sex
+pausa 0.6
+tap 07:00
+apagar 6
+digitar 14:00
+tap 22:00
+apagar 6
+digitar 17:00
+tap Nome
+teclado
+pausa 0.8
+tap Todas as quadras
+pausa 0.6
+tap Quadra 1 - Vôlei
+tap Quadra 2 - Beach Tennis
+pausa 1.2
+tap Ativar promoção
+pausa 3

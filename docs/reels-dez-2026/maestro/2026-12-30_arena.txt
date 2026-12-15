@@ -1,0 +1,14 @@
+# Arena · Relatórios (Arena Teste). Começa em Ajustes. Período de 90 dias (mais dados).
+pausa 1.2
+tap Relatórios.*
+pausa 1.5
+tap 90 dias
+pausa 2
+rolar pouco
+pausa 1.5
+rolar pouco
+pausa 1.5
+rolar sobe
+pausa 1
+rolar sobe
+pausa 2.5

@@ -1,0 +1,28 @@
+# Organizador · Compartilhar torneio (conta seed-organizer, simulador 2), no torneio seed "Qualify seed nexaGO".
+# O app compartilha um link nexago:/// (não clicável fora do app): a edição borra o link.
+# O "card pro story" só sai do painel web; aqui fica o link de inscrição.
+appId: br.com.nexago.nexagoApp
+---
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- swipe: {start: "50%,35%", end: "50%,75%", duration: 1200}
+- tapOn: {point: "84%,85%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2500
+    optional: true
+- tapOn: {point: "94%,9%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true
+- tapOn: "(?s)Compartilhar torneio.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 3500
+    optional: true

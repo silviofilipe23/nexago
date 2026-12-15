@@ -1,0 +1,23 @@
+# Arena · Horários fixos (Arena Teste). Começa em Reservas → Horários fixos. Mensalista fictício.
+pausa 1.5
+tap Novo
+pausa 1.2
+tap Quadra 1 - Vôlei
+pausa 0.6
+tap Quadra 12
+pausa 0.8
+tap QUI
+pausa 0.8
+pausa 0.8
+tap Nome de quem fica com o horário
+digitar Pedro Alves
+teclado
+pausa 1
+ate Criar horário fixo
+pausa 1
+tap Criar horário fixo
+pausa 2.5
+tap Ver horário fixo
+pausa 1.5
+rolar pouco
+pausa 2.5

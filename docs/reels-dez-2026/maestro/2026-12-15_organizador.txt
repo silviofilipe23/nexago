@@ -1,0 +1,36 @@
+# Organizador · Criação expressa (conta seed-organizer, simulador 2). Começa na home MODO ORGANIZADOR.
+# Dados fictícios. NÃO publica: publicar põe o torneio no feed público e manda push aos seguidores.
+# A parte 2 mostra o torneio seed já publicado ("Qualify seed nexaGO").
+pausa 1.5
+tap Criar
+pausa 1.5
+tap Criação expressa.*
+pausa 1.2
+tap Open Goiânia Beach
+digitar Copa Verão de Areia
+teclado
+tap Arena, clube ou praia
+digitar Arena Sol Nascente
+teclado
+pausa 0.5
+tapxy 50%,43%
+pausa 0.6
+tap Goiás \(GO\)
+pausa 0.6
+tapxy 50%,51%
+pausa 0.6
+tap Digite para buscar
+digitar Goiânia
+pausa 0.8
+tapxy 50%,34%
+pausa 0.8
+tapxy 25%,65%
+pausa 0.8
+tap Próximo mês
+pausa 0.6
+tap 16, sábado.*
+pausa 0.5
+tap OK
+pausa 0.8
+tap Misto
+pausa 2.5

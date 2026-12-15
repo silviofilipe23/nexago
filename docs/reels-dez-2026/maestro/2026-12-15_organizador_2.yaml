@@ -1,0 +1,18 @@
+# Parte 2: torneio seed já publicado (painel do torneio, inscrições abertas). Emenda com 2026-12-15_organizador.
+appId: br.com.nexago.nexagoApp
+---
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: {point: "84%,77%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 3000
+    optional: true
+- swipe: {start: "50%,70%", end: "50%,50%", duration: 900}
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2500
+    optional: true

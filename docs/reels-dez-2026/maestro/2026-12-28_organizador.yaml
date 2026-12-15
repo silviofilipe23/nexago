@@ -1,0 +1,99 @@
+# Organizador · Mesa ao vivo (conta seed-organizer, simulador 2): partida #1 ao vivo do torneio seed.
+# Marca 5 pontos, liga e desliga o Modo sol e abre o Modo full. O "Desfazer" não voltou tudo: o placar do seed foi zerado depois (sets[0] = 0 × 0).
+# A visão da torcida precisa de conta seed de atleta (não gravada).
+appId: br.com.nexago.nexagoApp
+---
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: {point: "84%,85%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1200
+    optional: true
+- tapOn: "(?s)Partidas.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1200
+    optional: true
+- tapOn: "(?s)Central de Partidas.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2500
+    optional: true
+- tapOn: "(?s)#1 · MASC.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2500
+    optional: true
+- tapOn: {point: "50%,30%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: {point: "50%,30%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: {point: "50%,70%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: {point: "50%,30%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true
+- tapOn: {point: "90%,92%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1200
+    optional: true
+- tapOn: "(?s)Modo sol.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 3000
+    optional: true
+- tapOn: {point: "50%,70%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true
+- tapOn: {point: "90%,92%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1200
+    optional: true
+- tapOn: "(?s)Modo sol.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1200
+    optional: true
+- tapOn: {point: "90%,92%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1200
+    optional: true
+- tapOn: "(?s)Modo full"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 3500
+    optional: true

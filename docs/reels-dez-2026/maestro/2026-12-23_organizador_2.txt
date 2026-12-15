@@ -1,0 +1,18 @@
+# Parte 2: torneio seed → Categorias → prévia do King of the Court (sem publicar) → chave publicada do Open Masculino.
+pausa 1.5
+tapxy 84%,85%
+pausa 1.2
+tap Categorias.*2 categorias
+pausa 1.5
+tap Gerar chave
+pausa 3
+rolar pouco
+pausa 2
+voltar
+pausa 1.2
+tapxy 40%,22%
+pausa 1.5
+tap Chave.*Chave publicada
+pausa 3
+rolar pouco
+pausa 2.5

@@ -1,0 +1,19 @@
+# Arena · Reserva de balcão — parte 2: confirma a cortesia (valor 0) e filtra as reservadas
+appId: br.com.nexago.nexagoApp
+---
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 800
+    optional: true
+- tapOn: "(?s)Criar reserva"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true
+- tapOn: "(?s)Reservado.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2500
+    optional: true

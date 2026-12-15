@@ -1,0 +1,14 @@
+# Arena · Perfil — parte 2: volta ao perfil público
+appId: br.com.nexago.nexagoApp
+---
+- tapOn: {point: "8%,10%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true
+- swipe: {start: "50%,70%", end: "50%,50%", duration: 900}
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true

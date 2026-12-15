@@ -1,0 +1,4 @@
+appId: br.com.nexago.nexagoApp
+---
+- tapOn: "Voltar"
+- waitForAnimationToEnd

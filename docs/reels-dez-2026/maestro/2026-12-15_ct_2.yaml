@@ -1,0 +1,13 @@
+# CT · Captação — parte 2 (gravada à parte e emendada): fecha a confirmação e mostra o funil
+appId: br.com.nexago.nexagoApp
+---
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: "(?s)Fechar"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2500
+    optional: true

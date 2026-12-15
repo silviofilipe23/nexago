@@ -1,0 +1,47 @@
+# Organizador · Liga / Circuito (conta seed-organizer, simulador 2). Parte 1: home → Criar → Liga → passos 1 e 2.
+# Entre as partes, as datas da temporada (jan.–nov. 2027) são escolhidas fora da gravação.
+# Nada é publicado nem salvo: a parte 2 termina na revisão.
+appId: br.com.nexago.nexagoApp
+---
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Criar"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Liga / Circuito.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: "(?s)Criar liga"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Circuito Goiânia Beach"
+- waitForAnimationToEnd
+- inputText: "Circuito Verão de Areia"
+- pressKey: Enter
+- waitForAnimationToEnd
+- tapOn: "(?s)Federação ou produtora"
+- waitForAnimationToEnd
+- inputText: "Verão de Areia Eventos"
+- pressKey: Enter
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: "(?s)Continuar"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2500
+    optional: true

@@ -1,0 +1,6 @@
+# Parte 2: torneio seed já publicado (painel do torneio, inscrições abertas). Emenda com 2026-12-15_organizador.
+pausa 1
+tapxy 84%,77%
+pausa 3
+rolar pouco
+pausa 2.5

@@ -1,0 +1,34 @@
+# Organizador · Mesa ao vivo (conta seed-organizer, simulador 2): partida #1 ao vivo do torneio seed.
+# Marca 5 pontos, liga e desliga o Modo sol e abre o Modo full. O "Desfazer" não voltou tudo: o placar do seed foi zerado depois (sets[0] = 0 × 0).
+# A visão da torcida precisa de conta seed de atleta (não gravada).
+pausa 1.5
+tapxy 84%,85%
+pausa 1.2
+tap Partidas.*
+pausa 1.2
+tap Central de Partidas.*
+pausa 2.5
+tap #1 · MASC.*
+pausa 2.5
+tapxy 50%,30%
+pausa 1
+tapxy 50%,30%
+pausa 1
+tapxy 50%,70%
+pausa 1
+tapxy 50%,30%
+pausa 2
+tapxy 90%,92%
+pausa 1.2
+tap Modo sol.*
+pausa 3
+tapxy 50%,70%
+pausa 2
+tapxy 90%,92%
+pausa 1.2
+tap Modo sol.*
+pausa 1.2
+tapxy 90%,92%
+pausa 1.2
+tap Modo full
+pausa 3.5

@@ -1,0 +1,13 @@
+# Organizador · Torneio avulso (conta seed-organizer, simulador 2). Parte 1: home → Criar → Torneio avulso → passo 1.
+# A parte 2 (2026-12-16_organizador_2) vai do passo 3 à revisão. Nada é publicado.
+pausa 1.5
+tap Criar
+pausa 1.5
+tap Torneio avulso.*
+pausa 1
+tap Configuração completa
+pausa 1.5
+tap Open Goiânia Beach
+digitar Copa Verão de Areia
+teclado
+pausa 2

@@ -1,0 +1,62 @@
+# CT · Captação (CT nexaGO, conta do dono). Começa já em Mais → Captação (a tela "Mais" mostra o nome do dono).
+# Telefone antes do nome: o teclado numérico do iOS não fecha com toque fora e cobre o botão.
+# Nomes reais (dono, alunos) saem borrados pelo OCR na edição.
+appId: br.com.nexago.nexagoApp
+---
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true
+- tapOn: "(?s)Novo interessado"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: "(?s)\\(21\\) 9 0000-0000"
+- waitForAnimationToEnd
+- inputText: "62900000002"
+- tapOn: "(?s)Nome do interessado"
+- waitForAnimationToEnd
+- inputText: "Bruno Castro"
+- pressKey: Enter
+- waitForAnimationToEnd
+- tapOn: "(?s)Já joga"
+- waitForAnimationToEnd
+- tapOn: "(?s)Noite"
+- waitForAnimationToEnd
+- tapOn: "(?s)Instagram"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1200
+    optional: true
+- tapOn: "(?s)Salvar e agendar experimental"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: "(?s)Noite"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1200
+    optional: true
+- tapOn: "(?s)Qua 16/12.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: "(?s)Agendar experimental"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true
+- swipe: {start: "50%,35%", end: "50%,75%", duration: 1200}
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true

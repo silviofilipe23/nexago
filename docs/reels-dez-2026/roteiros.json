@@ -1,0 +1,1345 @@
+[
+ {
+  "data": "2026-12-15",
+  "horario": "07:30",
+  "perfil": "Atleta",
+  "funcionalidade": "Reservar quadra",
+  "gancho": "Ainda caçando quadra livre no grupo?",
+  "textos_tela": [
+   "Jogar → Reservar quadra",
+   "Arenas perto de você no mapa",
+   "Preço e horário livre",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "Ainda pergunta no grupo se tem quadra livre? No nexaGO é assim: abre a aba Jogar, toca em Reservar quadra e vê as arenas perto de você no mapa, já com o preço. Escolhe a arena, confere os horários livres e garante o seu. Bora parar de caçar quadra. Baixe o nexaGO.",
+  "cenas": "1) Aba Jogar → Reservar quadra (mapa com pins de preço). 2) Toca no pin de uma arena demo. 3) Abre /arena/:id/slots e seleciona um horário livre. 4) Encerramento com logo e \"Baixe o nexaGO\".",
+  "capa": "Ache quadra pelo mapa",
+  "legenda": "Chega de perguntar no grupo se tem quadra livre.\nNo nexaGO você vê arenas perto, preço e horários no mapa.\nEscolheu, reservou. Simples assim.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #esportesdeareia #reservadequadra #beachvolley #areia #goiania #nexaGO #vamosnexa",
+  "audio": "Narração"
+ },
+ {
+  "data": "2026-12-15",
+  "horario": "12:00",
+  "perfil": "CT",
+  "funcionalidade": "Captação",
+  "gancho": "Interessado no direct e você esqueceu?",
+  "textos_tela": [
+   "Cadastre o novo interessado",
+   "Agende a aula experimental",
+   "Funil mostra quem virou aluno",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "Chegou interessado pelo direct, pelo WhatsApp, na beira da quadra… e metade se perde no caminho. No nexaGO, você cadastra o novo interessado na Captação, agenda a aula experimental ali mesmo e acompanha o funil de conversão: quem veio, quem treinou e quem virou aluno. Nenhum contato esquecido no celular. Baixe o nexaGO.",
+  "cenas": "1) /centro → Mais → Captação; 2) tocar em novo interessado e preencher com nome demo; 3) agendar experimental (dia e turma); 4) voltar e mostrar o funil de conversão.",
+  "capa": "Pare de perder interessado",
+  "legenda": "Interessado que chega pelo direct não pode virar mensagem esquecida.\nNa Captação do nexaGO você registra, agenda a experimental e acompanha o funil.\nGrátis para usar. Você só paga quando recebe.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #centrodetreinamento #escoladevolei #gestaoesportiva #professordevolei #esportesdeareia #nexago #vamosnexa",
+  "audio": "Narração",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-15",
+  "horario": "18:00",
+  "perfil": "Arena",
+  "funcionalidade": "Disponibilidade na agenda",
+  "gancho": "Sua agenda ainda mora num caderno?",
+  "textos_tela": [
+   "Cadastre suas quadras",
+   "Defina os horários de cada dia",
+   "Agenda inteira aberta em minutos",
+   "Quadra em reforma? Modo manutenção",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "Sua agenda ainda mora num caderno? Bora mudar isso. No nexaGO, você cadastra as quadras da arena e define a disponibilidade de cada dia. Em poucos minutos, a agenda inteira tá aberta. Quadra em reforma? Liga o modo manutenção e ela sai da agenda. Grátis para usar: você só paga quando recebe. Baixe o nexaGO.",
+  "cenas": "1) Ajustes → Quadras: lista de quadras da conta demo. 2) Ajustes → Disponibilidade na agenda: definir horários de segunda a domingo. 3) Ativar modo manutenção numa quadra. 4) Aba Agenda já aberta e preenchida.",
+  "capa": "Adeus, caderno de reservas",
+  "legenda": "Caderno rasgado, horário anotado errado, quadra marcada duas vezes… conhece?\nNo nexaGO você cadastra as quadras, define a disponibilidade e abre a agenda inteira em minutos.\nQuadra em reforma? Modo manutenção e pronto.\nGrátis para usar. Você só paga quando recebe.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#nexaGO #arenadeareia #gestaodearena #voleidepraia #beachtennis #esportesdeareia #arenas #agendaonline #quadradeareia #vamosnexa",
+  "audio": "Narração"
+ },
+ {
+  "data": "2026-12-15",
+  "horario": "20:30",
+  "perfil": "Organizador",
+  "funcionalidade": "Criação expressa",
+  "gancho": "Torneio no ar em 1 minuto?",
+  "textos_tela": [
+   "Criar → Mais rápido",
+   "Só o essencial, sem planilha",
+   "Confere e publica",
+   "Torneio no ar!"
+  ],
+  "narracao": "Ainda monta torneio em planilha e grupo de WhatsApp? No nexaGO, toca em Criar e escolhe a Criação expressa. Preenche só o essencial, confere e publica. Em um minuto o seu torneio está no ar, pronto pra receber inscrições. E é grátis pra usar: você só paga quando recebe. Bora testar? Baixe o nexaGO.",
+  "cenas": "1) Home MODO ORGANIZADOR (conta demo). 2) Toque em Criar → tela \"O que você quer criar?\". 3) Card MAIS RÁPIDO \"Criação expressa\". 4) Preencher com dados fictícios e publicar. 5) Mostrar o torneio publicado.",
+  "capa": "Seu torneio em 1 minuto",
+  "legenda": "Planilha e grupo de WhatsApp pra montar torneio? Ficou pra trás.\nCom a Criação expressa, seu torneio fica no ar em um minuto.\nGrátis pra usar: você só paga quando recebe.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #torneiodevolei #torneiodebeachtennis #organizadordetorneio #esportesdeareia #nexago #goiania #areia #vamosnexa",
+  "audio": "Narração",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-16",
+  "horario": "07:30",
+  "perfil": "Atleta",
+  "funcionalidade": "Pagamento Pix",
+  "gancho": "Comprovante perdido no grupo? Esquece.",
+  "textos_tela": [
+   "Paga a reserva no Pix",
+   "Ticket de confirmação na tela",
+   "Adiciona ao calendário",
+   "Compartilha com a galera"
+  ],
+  "narracao": "Sabe aquele print de comprovante que some no meio do grupo? Esquece. No nexaGO você paga a reserva no Pix ali mesmo e, com o pagamento confirmado, aparece o ticket da reserva, com confete e tudo. Dali já adiciona o jogo ao calendário e compartilha com a galera. Baixe o nexaGO.",
+  "cenas": "1) Reserva demo na tela /arena/:id/book/pix (QR Code e copia e cola). 2) Simula o pagamento → /book/success com confete. 3) Toca em adicionar ao calendário. 4) Toca em compartilhar.",
+  "capa": "Pix e ticket na mão",
+  "legenda": "Pagou no Pix, o ticket aparece no app.\nAdiciona o jogo ao calendário e compartilha com a galera.\nSem print de comprovante perdido no grupo.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #esportesdeareia #pix #reservadequadra #beachvolley #areia #nexaGO #vamosnexa",
+  "audio": "Narração"
+ },
+ {
+  "data": "2026-12-16",
+  "horario": "12:00",
+  "perfil": "CT",
+  "funcionalidade": "Avaliação da aula experimental",
+  "gancho": "Aluno novo na turma errada?",
+  "textos_tela": [
+   "Avalie na hora da experimental",
+   "Registre o nível observado",
+   "Indique a turma certa",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "Aluno novo caiu na turma errada, ficou perdido e não voltou mais. Acontece. No nexaGO, o professor avalia a aula experimental na hora: registra o nível observado e indica a turma certa. Na hora de matricular, ninguém precisa adivinhar. Primeira impressão boa, aluno que fica. Baixe o nexaGO.",
+  "cenas": "1) /professor → Agenda → abrir aula experimental (aluno demo); 2) tocar em avaliar; 3) selecionar o nível observado; 4) escolher a turma indicada e salvar.",
+  "capa": "Cada aluno na turma certa",
+  "legenda": "Turma errada na primeira aula é aluno que não volta.\nCom a avaliação da experimental, o professor registra o nível e indica a turma.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #aulaexperimental #professordevolei #professordebeachtennis #centrodetreinamento #esportesdeareia #nexago #vamosnexa",
+  "audio": "Narração",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-16",
+  "horario": "18:00",
+  "perfil": "Arena",
+  "funcionalidade": "Perfil da arena",
+  "gancho": "Sua arena aparece pra quem procura quadra?",
+  "textos_tela": [
+   "Coloque sua arena no mapa",
+   "Fotos e comodidades no perfil",
+   "Vitrine pro atleta escolher",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "Sua arena aparece pra quem procura quadra? No nexaGO, ela vira vitrine. Em Ajustes, no card da arena, você monta o perfil público com fotos e comodidades. O atleta encontra sua arena no app, vê como ela é e já sabe onde vai jogar. Coloque sua arena no mapa. Baixe o nexaGO.",
+  "cenas": "1) Ajustes → card da arena: adicionar fotos e marcar comodidades (conta demo). 2) Abrir o perfil público como o atleta vê. 3) Rolar pelas fotos e comodidades.",
+  "capa": "Coloque sua arena no mapa",
+  "legenda": "Quem procura quadra precisa te achar.\nNo nexaGO, sua arena ganha um perfil público com fotos e comodidades.\nÉ a vitrine da arena para o atleta que está escolhendo onde jogar.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#nexaGO #arenadeareia #gestaodearena #voleidepraia #beachtennis #esportesdeareia #arenas #quadradeareia #marketingesportivo #vamosnexa",
+  "audio": "Narração"
+ },
+ {
+  "data": "2026-12-16",
+  "horario": "20:30",
+  "perfil": "Organizador",
+  "funcionalidade": "Torneio avulso",
+  "gancho": "Regulamento perdido no grupo do WhatsApp?",
+  "textos_tela": [
+   "Criar → Torneio avulso",
+   "Categorias e taxas de inscrição",
+   "Uniforme e premiação definidos",
+   "Regulamento em PDF anexado"
+  ],
+  "narracao": "Regulamento perdido no meio do grupo, atleta perguntando a taxa toda hora... Chega. No assistente de Torneio avulso do nexaGO, você monta as categorias, define as taxas, o uniforme e a premiação, e ainda anexa o regulamento em PDF. Fica tudo num lugar só. Menos pergunta no direct, mais tempo pra organizar. Baixe o nexaGO.",
+  "cenas": "1) Home MODO ORGANIZADOR (conta demo) → Criar → \"Torneio avulso\". 2) Passo de categorias e taxas. 3) Passo de uniforme e premiação. 4) Anexar regulamento em PDF (arquivo fictício). 5) Tela de revisão do torneio.",
+  "capa": "Torneio completo, sem bagunça",
+  "legenda": "Categorias, taxas, uniforme, premiação e regulamento em PDF.\nTudo no mesmo lugar, no assistente de Torneio avulso.\nMenos pergunta no direct, mais tempo pra organizar.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #torneiodevolei #torneiodebeachtennis #organizadordetorneio #regulamento #esportesdeareia #nexago #campeonato #vamosnexa",
+  "audio": "Narração",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-17",
+  "horario": "07:30",
+  "perfil": "Atleta",
+  "funcionalidade": "Dividir com os jogadores",
+  "gancho": "Quem vai pagar a quadra hoje?",
+  "textos_tela": [
+   "Abre o detalhe da reserva",
+   "Dividir com os jogadores",
+   "Dividir igual",
+   "Cada um acerta a sua parte"
+  ],
+  "narracao": "Todo jogo é a mesma novela: alguém paga a quadra e passa a semana cobrando a galera. No nexaGO, abre o detalhe da reserva, toca em Dividir com os jogadores e escolhe Dividir igual. O valor é rachado pelo app e cada um acerta a sua parte. Sem cobrança chata no grupo. Baixe o nexaGO.",
+  "cenas": "1) Agenda → reserva demo → detalhe da reserva. 2) Toca em \"Dividir com os jogadores\". 3) Seleciona \"Dividir igual\" e mostra o valor por pessoa. 4) Encerramento com \"Baixe o nexaGO\".",
+  "capa": "Racha a quadra no app",
+  "legenda": "Chega de pagar a quadra e ficar cobrando a galera.\nToca em Dividir com os jogadores e o app racha o valor.\nCada um acerta a sua parte.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #esportesdeareia #pelada #beachvolley #areia #amigos #nexaGO #vamosnexa",
+  "audio": "Narração"
+ },
+ {
+  "data": "2026-12-17",
+  "horario": "12:00",
+  "perfil": "CT",
+  "funcionalidade": "Matricular aluno",
+  "gancho": "Matrícula ainda no papel e na planilha?",
+  "textos_tela": [
+   "Escolha a turma",
+   "Selecione o plano",
+   "1ª cobrança sai junto",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "Ficha de papel, planilha e cobrança mandada no WhatsApp… matrícula não precisa ser assim. No nexaGO, você toca em Matricular aluno, escolhe a turma, seleciona o plano e a primeira cobrança já sai no mesmo fluxo. Sem papel, sem planilha e sem esquecer de cobrar. Em poucos toques, o aluno está dentro. Baixe o nexaGO.",
+  "cenas": "1) /centro → Alunos → Matricular aluno; 2) selecionar aluno demo; 3) escolher a turma; 4) escolher o plano; 5) confirmar e mostrar a 1ª cobrança gerada.",
+  "capa": "Matrícula em poucos toques",
+  "legenda": "Turma, plano e primeira cobrança num fluxo só.\nMatricular aluno no nexaGO é rápido para a recepção e claro para o aluno.\nGrátis para usar. Você só paga quando recebe.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #centrodetreinamento #matricula #gestaoesportiva #escoladevolei #esportesdeareia #nexago #vamosnexa",
+  "audio": "Narração",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-17",
+  "horario": "18:00",
+  "perfil": "Arena",
+  "funcionalidade": "Reserva de balcão",
+  "gancho": "Cliente pediu horário? Lança em segundos.",
+  "textos_tela": [
+   "Nova ação → Reservar",
+   "Atleta do app ou sem conta",
+   "Dá pra marcar cortesia",
+   "Tudo na mesma agenda",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "Cliente chegou no balcão ou mandou mensagem pedindo horário? Nada de rabisco no papel. Toca em Nova ação, Reservar ou bloquear horário, escolhe a quadra e pronto. Serve pra atleta que já usa o app e pra cliente sem conta. Vai dar o horário de presente? Marca como cortesia. Tudo na mesma agenda. Baixe o nexaGO.",
+  "cenas": "1) Painel → Nova ação → Reservar ou bloquear horário. 2) Escolher quadra e horário, buscar atleta demo e confirmar. 3) Repetir com cliente sem conta e marcar cortesia. 4) Aba Agenda mostrando as duas reservas.",
+  "capa": "Reserva de balcão em segundos",
+  "legenda": "Cliente pediu horário no balcão ou no WhatsApp?\nNova ação → Reservar: vale para atleta do app e para cliente sem conta.\nVai dar de presente? Marca como cortesia.\nTudo cai na mesma agenda, sem papel.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#nexaGO #arenadeareia #gestaodearena #voleidepraia #beachtennis #esportesdeareia #arenas #reservadequadra #agendaonline #vamosnexa",
+  "audio": "Narração"
+ },
+ {
+  "data": "2026-12-17",
+  "horario": "20:30",
+  "perfil": "Organizador",
+  "funcionalidade": "Liga / Circuito",
+  "gancho": "Ranking do circuito ainda na calculadora?",
+  "textos_tela": [
+   "Criar → Liga / Circuito",
+   "Temporada com várias etapas",
+   "Regra do ranking: melhor 4 de 6",
+   "Ranking da temporada no app"
+  ],
+  "narracao": "Organiza circuito e soma ponto na calculadora depois de cada etapa? No nexaGO, você cria uma Liga ou Circuito: monta a temporada, cadastra as etapas e define a regra do ranking, tipo melhor 4 de 6. O ranking da temporada fica no app, à vista da galera. Menos conta e menos discussão. Baixe o nexaGO.",
+  "cenas": "1) Home MODO ORGANIZADOR (conta demo) → Criar → \"Liga / Circuito\". 2) Configurar a temporada e as etapas. 3) Escolher a regra do ranking (\"melhor 4 de 6\"). 4) Mostrar a liga criada com o ranking.",
+  "capa": "Circuito sem calculadora",
+  "legenda": "Organiza circuito? Larga a calculadora.\nTemporada, etapas e ranking com descarte, tudo no app.\nA galera acompanha o ranking de onde estiver.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #circuitodevolei #ligadevolei #ranking #organizadordetorneio #esportesdeareia #nexago #torneiodebeachtennis #vamosnexa",
+  "audio": "Narração",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-18",
+  "horario": "07:30",
+  "perfil": "Atleta",
+  "funcionalidade": "Convite da reserva",
+  "gancho": "Faltou um pra fechar o jogo?",
+  "textos_tela": [
+   "Gera o convite da reserva",
+   "Manda o link no grupo",
+   "Quem tocar confirma a vaga",
+   "Jogo fechado. Bora!"
+  ],
+  "narracao": "Faltou gente pra fechar o jogo? No nexaGO você gera o convite da reserva e manda o link no grupo. Quem tocar no link confirma a vaga e pronto, sem ficar montando lista de nomes na conversa. Menos mensagem, mais tempo na areia. Bora fechar essa pelada? Baixe o nexaGO.",
+  "cenas": "1) Detalhe da reserva demo → convidar por link. 2) Mostra a folha de compartilhamento com o link. 3) Em outra conta demo, abre /convite/:inviteId e confirma a vaga.",
+  "capa": "Fecha o jogo num link",
+  "legenda": "Faltou um pra fechar a pelada?\nManda o convite da reserva no grupo.\nQuem tocar no link confirma a vaga.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #esportesdeareia #pelada #beachvolley #areia #convite #nexaGO #vamosnexa",
+  "audio": "Narração"
+ },
+ {
+  "data": "2026-12-18",
+  "horario": "12:00",
+  "perfil": "CT",
+  "funcionalidade": "Contratos digitais",
+  "gancho": "Contrato assinado? Cadê ele?",
+  "textos_tela": [
+   "Contrato enviado pelo app",
+   "Aluno assina no celular",
+   "Sem papel e sem gaveta",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "Contrato impresso, aluno que leva pra casa e nunca devolve, pasta perdida na recepção. Conhece? No nexaGO, o contrato é digital: o aluno recebe e assina direto no app, pelo celular. Você não precisa correr atrás de papel nem de caneta. Matrícula completa, sem gaveta e sem impressora. Baixe o nexaGO.",
+  "cenas": "1) /centro → Alunos → aluno demo → contrato; 2) mostrar o envio do contrato; 3) trocar para a conta demo do aluno e assinar no app; 4) voltar ao centro e mostrar o contrato assinado.",
+  "capa": "Contrato assinado no app",
+  "legenda": "Chega de contrato impresso que nunca volta assinado.\nNo nexaGO, o aluno assina o contrato direto no app.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #centrodetreinamento #contratodigital #gestaoesportiva #escoladebeachtennis #esportesdeareia #nexago #vamosnexa",
+  "audio": "Narração",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-18",
+  "horario": "18:00",
+  "perfil": "Arena",
+  "funcionalidade": "Horários fixos",
+  "gancho": "Mensalista ainda anotado no caderno?",
+  "textos_tela": [
+   "Reservas → Horários fixos",
+   "Mensalista entra na agenda",
+   "Toda semana, mesmo horário",
+   "Visível pra você e equipe",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "Aquela turma que joga toda terça às sete ainda tá só no caderno? Um dia alguém marca por cima e dá confusão. No nexaGO, em Reservas, Horários fixos, você cadastra o mensalista e o horário entra na agenda toda semana. Fica tudo visível, pra você e pra sua equipe. Baixe o nexaGO.",
+  "cenas": "1) Aba Reservas → Horários fixos. 2) Cadastrar um mensalista demo: quadra, dia da semana e horário. 3) Aba Agenda mostrando o horário repetido nas semanas seguintes.",
+  "capa": "Mensalista fora do caderno",
+  "legenda": "A turma de toda terça às 19h ainda mora no caderno?\nEm Reservas → Horários fixos, o mensalista entra na agenda e aparece toda semana.\nVocê e sua equipe veem tudo, ninguém marca por cima sem saber.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#nexaGO #arenadeareia #gestaodearena #voleidepraia #beachtennis #esportesdeareia #arenas #mensalista #agendaonline #vamosnexa",
+  "audio": "Narração"
+ },
+ {
+  "data": "2026-12-18",
+  "horario": "20:30",
+  "perfil": "Organizador",
+  "funcionalidade": "Compartilhar torneio",
+  "gancho": "Inscrição por áudio no WhatsApp? Chega.",
+  "textos_tela": [
+   "Abra o torneio → Compartilhar",
+   "Link de inscrição pronto",
+   "Card pronto pro story",
+   "Atleta se inscreve pelo link"
+  ],
+  "narracao": "Inscrição chegando por áudio, print e mensagem no privado? Abre o seu torneio no nexaGO e toca em Compartilhar. Você ganha o link de inscrição e um card pronto pro story. Manda no grupo, posta no Instagram, e o atleta se inscreve direto pelo link. Nada de anotar nome em papel. Baixe o nexaGO.",
+  "cenas": "1) Home MODO ORGANIZADOR (conta demo) → abrir torneio demo. 2) Tocar em \"Compartilhar torneio\". 3) Mostrar o link de inscrição. 4) Mostrar o card pro story.",
+  "capa": "Inscrição num link só",
+  "legenda": "Chega de inscrição por áudio e print no privado.\nToca em Compartilhar: link de inscrição e card pro story prontos.\nO atleta se inscreve direto pelo link.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #inscricoes #torneiodevolei #torneiodebeachtennis #organizadordetorneio #esportesdeareia #nexago #areia #vamosnexa",
+  "audio": "Narração",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-19",
+  "horario": "07:30",
+  "perfil": "Atleta",
+  "funcionalidade": "Crédito de chuva",
+  "gancho": "Choveu bem no dia do jogo?",
+  "textos_tela": [
+   "Previsão do tempo na reserva",
+   "Choveu? Entra o modo chuva",
+   "Remarca ou vira crédito",
+   "Sem custo pra você"
+  ],
+  "narracao": "Marcou a quadra e o céu fechou? No nexaGO a previsão do tempo aparece direto na sua reserva. Se chover, entra o modo chuva: você remarca o jogo ou transforma o valor em crédito de chuva, sem custo. O dinheiro não fica perdido e a pelada só muda de dia. Baixe o nexaGO.",
+  "cenas": "1) Detalhe da reserva demo com o card de previsão do tempo. 2) Abre /booking/:id/rain (modo chuva). 3) Mostra as opções remarcar ou virar crédito. 4) Tela /weather-credits com o saldo de crédito.",
+  "capa": "Choveu? Vira crédito",
+  "legenda": "Choveu no dia do jogo? Relaxa.\nA previsão do tempo já aparece na reserva.\nSe chover, você remarca ou o valor vira crédito, sem custo.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #esportesdeareia #chuva #reservadequadra #beachvolley #areia #nexaGO #vamosnexa",
+  "audio": "Narração"
+ },
+ {
+  "data": "2026-12-19",
+  "horario": "12:00",
+  "perfil": "CT",
+  "funcionalidade": "Lista de espera",
+  "gancho": "Turma lotada e fila no WhatsApp?",
+  "textos_tela": [
+   "Interessado entra na lista",
+   "Abriu vaga? Vai pro 1º",
+   "Sem você mandar mensagem",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "Turma das sete lotada e uma fila de gente pedindo vaga no WhatsApp. Aí alguém sai e você nem lembra quem pediu primeiro. No nexaGO, o interessado entra na lista de espera da turma. Abriu vaga, ela vai sozinha para o primeiro da fila. Justo pra todo mundo e sem trabalho pra recepção. Baixe o nexaGO.",
+  "cenas": "1) /centro → Agenda → turma lotada (demo) → Lista de espera; 2) mostrar a fila; 3) liberar a vaga de um aluno demo; 4) mostrar a vaga indo para o 1º da fila.",
+  "capa": "Vaga abriu, fila andou",
+  "legenda": "Turma cheia é ótimo. Fila bagunçada no WhatsApp, nem tanto.\nNa Lista de espera do nexaGO, a vaga vai sozinha para o primeiro da fila.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #centrodetreinamento #listadeespera #escoladevolei #gestaoesportiva #esportesdeareia #nexago #vamosnexa",
+  "audio": "Narração",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-19",
+  "horario": "18:00",
+  "perfil": "Arena",
+  "funcionalidade": "Reservas",
+  "gancho": "Atleta atrasado e você caçando o número?",
+  "textos_tela": [
+   "Reservas do dia numa lista",
+   "Check-in com um toque",
+   "WhatsApp do atleta num toque",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "Horário começando, atleta não chegou e você caçando o número no celular? Na aba Reservas do nexaGO, você vê a lista do dia, faz o check-in de quem chegou com um toque e, se faltar alguém, abre o WhatsApp do atleta direto dali. Sem rolar conversa, sem procurar contato. Baixe o nexaGO.",
+  "cenas": "1) Aba Reservas: lista do dia (conta demo). 2) Tocar em check-in numa reserva. 3) Tocar no WhatsApp de outra reserva e mostrar só a abertura da conversa, sem enviar.",
+  "capa": "Check-in sem caçar contato",
+  "legenda": "Horário começando e você procurando contato no meio de mil conversas?\nNa aba Reservas: lista do dia, check-in com um toque e WhatsApp do atleta direto da reserva.\nMenos tempo no celular, mais tempo cuidando da arena.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#nexaGO #arenadeareia #gestaodearena #voleidepraia #beachtennis #esportesdeareia #arenas #reservadequadra #checkin #vamosnexa",
+  "audio": "Narração"
+ },
+ {
+  "data": "2026-12-19",
+  "horario": "20:30",
+  "perfil": "Organizador",
+  "funcionalidade": "Divulgação · Instagram",
+  "gancho": "Sem designer pra fazer a arte?",
+  "textos_tela": [
+   "Divulgação · Instagram",
+   "Artes prontas do seu torneio",
+   "Toque em Postar no Stories",
+   "Divulgou direto do celular"
+  ],
+  "narracao": "Torneio bom precisa de divulgação, mas nem sempre tem designer por perto. Na área Divulgação Instagram do nexaGO, as artes do seu torneio já vêm prontas. Escolhe a que mais curtiu, toca em Postar no Stories e pronto: publicou direto do celular. Arte bonita, sem perder a noite editando. Baixe o nexaGO.",
+  "cenas": "1) Abrir torneio demo → \"DIVULGAÇÃO · INSTAGRAM\". 2) Passar pelas artes prontas. 3) Escolher uma arte. 4) Tocar em \"Postar no Stories\".",
+  "capa": "Arte pronta pro Stories",
+  "legenda": "Sem designer? Sem problema.\nAs artes do seu torneio já vêm prontas no app.\nEscolhe, toca em Postar no Stories e pronto.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #divulgacao #torneiodevolei #torneiodebeachtennis #organizadordetorneio #esportesdeareia #nexago #stories #vamosnexa",
+  "audio": "Narração",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-20",
+  "horario": "07:30",
+  "perfil": "Atleta",
+  "funcionalidade": "Clubinho",
+  "gancho": "Sem turma? Entra no jogo aberto.",
+  "textos_tela": [
+   "Jogar → Clubinho",
+   "Jogos abertos da arena",
+   "Entra na lista",
+   "Paga só a sua parte no Pix"
+  ],
+  "narracao": "Quer jogar e não tem turma fechada? Abre a aba Jogar e toca em Clubinho. Ali estão os jogos abertos da arena: você entra na lista e paga a sua parte no Pix, individual. Sem precisar montar grupo nem dividir conta com ninguém. É chegar e jogar. Baixe o nexaGO.",
+  "cenas": "1) Aba Jogar → Clubinho. 2) Mostra a lista de jogos abertos de uma arena demo. 3) Entra na lista de um jogo. 4) Tela de Pix individual e confirmação.",
+  "capa": "Jogo aberto na arena",
+  "legenda": "Não tem turma fechada? Sem problema.\nNo Clubinho você entra no jogo aberto da arena.\nEntra na lista e paga só a sua parte no Pix.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #esportesdeareia #clubinho #beachvolley #areia #jogoaberto #nexaGO #vamosnexa",
+  "audio": "Narração"
+ },
+ {
+  "data": "2026-12-20",
+  "horario": "12:00",
+  "perfil": "CT",
+  "funcionalidade": "Hoje",
+  "gancho": "Acordou, já sabe o que tem hoje.",
+  "textos_tela": [
+   "Recebido no mês na tela",
+   "Próximas aulas em ordem",
+   "Tudo em dia por aqui",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "Acordou, já sabe o que tem hoje. Abriu o nexaGO, a aba Hoje mostra quanto o centro recebeu no mês e as próximas aulas, em ordem. Quando não tem pendência, aparece a mensagem: tudo em dia por aqui. Sem abrir caderno, planilha e três grupos de WhatsApp pra entender o seu dia. Baixe o nexaGO.",
+  "cenas": "1) abrir o app no modo Centro de treinamento (/centro → Hoje); 2) destacar o card RECEBIDO NO MÊS; 3) rolar até PRÓXIMAS AULAS; 4) mostrar a mensagem \"Tudo em dia por aqui.\"",
+  "capa": "Seu CT numa tela",
+  "legenda": "Acordou, já sabe o que tem hoje.\nA aba Hoje mostra o recebido no mês e as próximas aulas do seu CT.\nGrátis para usar. Você só paga quando recebe.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #centrodetreinamento #donodect #gestaoesportiva #rotinadoct #esportesdeareia #nexago #vamosnexa",
+  "audio": "Narração",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-20",
+  "horario": "18:00",
+  "perfil": "Arena",
+  "funcionalidade": "Pagamentos",
+  "gancho": "Conferindo comprovante de Pix no WhatsApp?",
+  "textos_tela": [
+   "Ajustes → Pagamentos",
+   "Pix recebido pelo nexaGO",
+   "Saldo na carteira da arena",
+   "Saque por Pix",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "Ainda confere comprovante de Pix, print por print, no WhatsApp? No nexaGO, o pagamento via Pix passa pela plataforma e cai na carteira da arena. Em Ajustes, Pagamentos, você vê o saldo e saca por Pix. Grátis para usar: você só paga quando recebe. Sem taxa de ativação e sem fidelidade. Baixe o nexaGO.",
+  "cenas": "1) Ajustes → Pagamentos. 2) Mostrar a carteira com saldo e lista de Pix recebidos (conta demo). 3) Abrir a tela de saque por Pix, sem concluir.",
+  "capa": "Pix sem caçar comprovante",
+  "legenda": "Chega de conferir print de comprovante no WhatsApp.\nNo nexaGO, o Pix passa pela plataforma, cai na carteira da arena e você saca por Pix.\nGrátis para usar. Você só paga quando recebe.\nSem taxa de ativação e sem fidelidade.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#nexaGO #arenadeareia #gestaodearena #voleidepraia #beachtennis #esportesdeareia #arenas #pix #financasdaarena #vamosnexa",
+  "audio": "Narração"
+ },
+ {
+  "data": "2026-12-20",
+  "horario": "20:30",
+  "perfil": "Organizador",
+  "funcionalidade": "Cobrar todas",
+  "gancho": "Cobrando inscrição dupla por dupla no WhatsApp?",
+  "textos_tela": [
+   "Categorias → duplas inscritas",
+   "Veja quem ainda não pagou",
+   "Toque em Cobrar todas",
+   "Pix em lote, sem constrangimento"
+  ],
+  "narracao": "Cobrar inscrição no WhatsApp, dupla por dupla, é a pior parte de organizar. No nexaGO, você abre a categoria, vê quem ainda não pagou e toca em Cobrar todas. A cobrança via Pix vai em lote pra quem está devendo. E o app é grátis pra usar: você só paga quando recebe. Baixe o nexaGO.",
+  "cenas": "1) Abrir torneio demo → Categorias. 2) Abrir uma categoria e mostrar as duplas (nomes fictícios) com status de pagamento. 3) Tocar em \"Cobrar todas\". 4) Mostrar a confirmação da cobrança Pix em lote.",
+  "capa": "Cobre todo mundo num toque",
+  "legenda": "Cobrar inscrição no privado, um por um? Não mais.\nVeja quem não pagou e toque em Cobrar todas: Pix em lote.\nGrátis pra usar: você só paga quando recebe.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #pix #inscricoes #torneiodevolei #torneiodebeachtennis #organizadordetorneio #esportesdeareia #nexago #vamosnexa",
+  "audio": "Narração",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-21",
+  "horario": "07:30",
+  "perfil": "Atleta",
+  "funcionalidade": "Placar da pelada",
+  "gancho": "Quanto tá o jogo mesmo?",
+  "textos_tela": [
+   "Jogar → Peladas",
+   "Placar ponto a ponto",
+   "Trocar lados e desfazer ponto",
+   "Postar no story"
+  ],
+  "narracao": "Acabou a discussão de quanto tá o jogo. Em Jogar, Peladas, você abre o placar da sua reserva e marca ponto a ponto. Tem Trocar lados e Desfazer último ponto, pra quando o dedo escorrega. No final, toca em Postar no story e mostra pra geral quem ganhou. Baixe o nexaGO.",
+  "cenas": "1) Aba Jogar → Peladas → reserva demo. 2) /reservar/placar/:bookingId marcando pontos. 3) Toca em \"Trocar lados\" e em \"Desfazer último ponto\". 4) Toca em \"Postar no story\" e mostra o card.",
+  "capa": "Placar na palma da mão",
+  "legenda": "Chega de discutir quanto tá o jogo.\nMarca a pelada ponto a ponto no app.\nNo final, posta o resultado no story.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #esportesdeareia #pelada #placar #beachvolley #areia #nexaGO #vamosnexa",
+  "audio": "Narração"
+ },
+ {
+  "data": "2026-12-21",
+  "horario": "12:00",
+  "perfil": "CT",
+  "funcionalidade": "Ler carteirinha",
+  "gancho": "Fila na recepção pra marcar presença?",
+  "textos_tela": [
+   "Aluno mostra a carteirinha",
+   "Recepção lê o QR",
+   "Check-in feito na hora",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "Aluno chegando, recepção procurando o nome na lista e fila na porta. Dá pra ser mais simples. No nexaGO, o aluno abre a carteirinha no celular e a recepção toca em Ler carteirinha: o QR é lido e o check-in está feito. Rápido pra quem chega, organizado pra quem gerencia. Baixe o nexaGO.",
+  "cenas": "1) conta demo do aluno: abrir a Carteirinha com o QR; 2) /centro → Check-in → Ler carteirinha; 3) apontar para o QR; 4) mostrar a confirmação do check-in.",
+  "capa": "Check-in com QR",
+  "legenda": "Recepção sem fila e sem lista de papel.\nO aluno mostra a carteirinha no app e o check-in é feito pelo QR.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #centrodetreinamento #checkin #recepcao #gestaoesportiva #esportesdeareia #nexago #vamosnexa",
+  "audio": "Narração",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-21",
+  "horario": "18:00",
+  "perfil": "Arena",
+  "funcionalidade": "Clubinho",
+  "gancho": "Sobrou horário? Abra um clubinho.",
+  "textos_tela": [
+   "Reservas → Clubinho → Criar clubinho",
+   "Horário ocioso vira jogo aberto",
+   "Galera entra na lista",
+   "Cada atleta paga seu Pix",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "Quadra vazia às duas da tarde é dinheiro parado. Sobrou horário? Abra um clubinho. Em Reservas, Clubinho, você cria o jogo aberto, a galera entra na lista pelo app e cada atleta paga o seu Pix. Acabou aquela de um pagar a quadra e ficar cobrando o resto depois. Baixe o nexaGO.",
+  "cenas": "1) Agenda mostrando horário livre à tarde. 2) Reservas → Clubinho → Criar clubinho: quadra, horário e vagas. 3) Lista com atletas demo e status de Pix de cada um.",
+  "capa": "Horário ocioso vira jogo",
+  "legenda": "Quadra vazia à tarde é dinheiro parado.\nSobrou horário? Abra um clubinho: jogo aberto, lista no app e Pix por atleta.\nNinguém fica cobrando a parte do amigo depois.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#nexaGO #arenadeareia #gestaodearena #voleidepraia #beachtennis #esportesdeareia #arenas #clubinho #horarioocioso #vamosnexa",
+  "audio": "Narração"
+ },
+ {
+  "data": "2026-12-21",
+  "horario": "20:30",
+  "perfil": "Organizador",
+  "funcionalidade": "Encerrar inscrições",
+  "gancho": "Dupla querendo entrar na hora da chave?",
+  "textos_tela": [
+   "Abra o seu torneio",
+   "Encerrar inscrições num toque",
+   "Precisou? Reabra na hora",
+   "Você decide quando fecha"
+  ],
+  "narracao": "Vai montar a chave e ainda aparece dupla querendo entrar? No nexaGO, você encerra as inscrições num toque, direto no torneio. Ninguém entra depois da hora. E se abriu uma vaga ou você quer esticar o prazo, reabre do mesmo jeito. Quem decide quando a porta fecha é você. Baixe o nexaGO.",
+  "cenas": "1) Abrir torneio demo com inscrições abertas. 2) Tocar em encerrar inscrições e mostrar o status fechado. 3) Tocar em reabrir e mostrar o status aberto de novo.",
+  "capa": "Inscrição fechada num toque",
+  "legenda": "Fechou a lista? Encerra as inscrições num toque.\nAbriu vaga? Reabre do mesmo jeito.\nQuem decide quando a porta fecha é você.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #inscricoes #torneiodevolei #torneiodebeachtennis #organizadordetorneio #esportesdeareia #nexago #areia #vamosnexa",
+  "audio": "Narração",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-22",
+  "horario": "07:30",
+  "perfil": "Atleta",
+  "funcionalidade": "Inscrição em torneio",
+  "gancho": "Torneio sem formulário nem planilha.",
+  "textos_tela": [
+   "Hub → Torneios e ligas",
+   "Escolhe a categoria",
+   "Dupla e uniforme",
+   "Paga no Pix e tá dentro"
+  ],
+  "narracao": "Chega de formulário, planilha e comprovante no privado do organizador. No nexaGO, vai em Hub, Torneios e ligas, escolhe o torneio e toca em inscrever. Categoria, dupla, uniforme e Pix. Em poucos toques a sua inscrição tá feita. Agora é só treinar e chegar voando. Baixe o nexaGO.",
+  "cenas": "1) Hub → Torneios e ligas. 2) Abre um torneio demo → inscrever. 3) Seleciona categoria, dupla e uniforme. 4) Tela de Pix e confirmação da inscrição.",
+  "capa": "Inscrição em poucos toques",
+  "legenda": "Inscrição de torneio sem formulário nem planilha.\nCategoria, dupla, uniforme e Pix, tudo no app.\nEm poucos toques você tá dentro.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #esportesdeareia #torneio #torneiodevolei #beachvolley #areia #nexaGO #vamosnexa",
+  "audio": "Narração"
+ },
+ {
+  "data": "2026-12-22",
+  "horario": "12:00",
+  "perfil": "CT",
+  "funcionalidade": "Chamada",
+  "gancho": "Chamada no caderno ainda?",
+  "textos_tela": [
+   "Presenças marcadas no app",
+   "Confirmar e finalizar",
+   "Reposição gerada automaticamente",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "Caderno molhado de areia, nome riscado e, no fim do mês, ninguém sabe quem tem reposição. No nexaGO, o professor faz a chamada no celular, marca quem veio e toca em Confirmar e finalizar. E a reposição? Sai automática. Chega de conta de cabeça e de caderno perdido na quadra. Baixe o nexaGO.",
+  "cenas": "1) /professor → Hoje → aula do horário (turma demo) → Chamada; 2) marcar presenças e faltas; 3) tocar em Confirmar e finalizar; 4) mostrar a reposição gerada para o aluno que faltou.",
+  "capa": "Aposente o caderno de chamada",
+  "legenda": "Caderno de chamada e areia não combinam.\nNo nexaGO, a chamada é feita no celular e a reposição sai automática.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #professordevolei #professordebeachtennis #chamada #centrodetreinamento #esportesdeareia #nexago #vamosnexa",
+  "audio": "Narração",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-22",
+  "horario": "18:00",
+  "perfil": "Arena",
+  "funcionalidade": "Promoções",
+  "gancho": "Tarde de semana com quadra vazia?",
+  "textos_tela": [
+   "Painel → Criar promoção",
+   "Desconto por dia, hora e quadra",
+   "Exemplo: Tarde ociosa",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "Tarde de semana com quadra vazia de novo? Cria uma promoção. No Painel, toca em Criar promoção, escolhe o desconto em porcentagem e define dia, horário e quadra. Exemplo: Tarde ociosa, de segunda a quinta, das duas às cinco. O desconto vale só onde você definir. Baixe o nexaGO.",
+  "cenas": "1) Painel → Criar promoção. 2) Nome \"Tarde ociosa\", desconto em %, dias seg–qui, 14h–17h, escolher quadra. 3) Salvar e mostrar a promoção ativa.",
+  "capa": "Tarde vazia? Cria promoção",
+  "legenda": "Aquele horário que nunca enche tem solução.\nEm Painel → Criar promoção, você define o desconto por dia, hora e quadra.\nExemplo: \"Tarde ociosa\", de segunda a quinta, das 14h às 17h.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#nexaGO #arenadeareia #gestaodearena #voleidepraia #beachtennis #esportesdeareia #arenas #promocao #horarioocioso #vamosnexa",
+  "audio": "Narração"
+ },
+ {
+  "data": "2026-12-22",
+  "horario": "20:30",
+  "perfil": "Organizador",
+  "funcionalidade": "Cabeças de chave",
+  "gancho": "Cabeça de chave escolhida no achismo?",
+  "textos_tela": [
+   "Torneio → Cabeças de chave",
+   "Semear pelo ranking nexaGO",
+   "Critério claro pra todo mundo",
+   "Chave justa desde o começo"
+  ],
+  "narracao": "Escolher cabeça de chave no olho sempre dá reclamação. No nexaGO, abre Cabeças de chave e toca em Semear pelo ranking nexaGO. Os cabeças saem do ranking, com critério claro pra todo mundo. Menos discussão na beira da quadra e uma chave mais justa desde a primeira rodada. Baixe o nexaGO.",
+  "cenas": "1) Abrir torneio demo → categoria → \"Cabeças de chave\". 2) Tocar em \"Semear pelo ranking nexaGO\". 3) Mostrar as duplas (nomes fictícios) posicionadas como cabeças.",
+  "capa": "Cabeça de chave sem polêmica",
+  "legenda": "Cabeça de chave no achismo sempre gera reclamação.\nToca em Semear pelo ranking nexaGO e pronto.\nCritério claro e chave mais justa desde a primeira rodada.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #chaveamento #ranking #torneiodevolei #torneiodebeachtennis #organizadordetorneio #esportesdeareia #nexago #vamosnexa",
+  "audio": "Narração",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-23",
+  "horario": "07:30",
+  "perfil": "Atleta",
+  "funcionalidade": "Convite de dupla",
+  "gancho": "Sua dupla paga a parte dela.",
+  "textos_tela": [
+   "Manda o convite de dupla",
+   "Parceiro aceita pelo link",
+   "Cada um paga a sua parte",
+   "Dupla confirmada"
+  ],
+  "narracao": "Se inscreveu no torneio e ficou esperando o Pix da dupla? No nexaGO você manda o convite de dupla por link. Seu parceiro abre, aceita e paga a parte dele ali mesmo. Ninguém adianta a inscrição de ninguém e ninguém fica devendo. Dupla confirmada, foco no jogo. Baixe o nexaGO.",
+  "cenas": "1) Inscrição de torneio demo, etapa da dupla → enviar convite. 2) Folha de compartilhamento com o link. 3) Na conta demo do parceiro, abre /torneios-convite/:inviteId, aceita e paga a parte dele.",
+  "capa": "Cada um paga o seu",
+  "legenda": "Chega de adiantar a inscrição da dupla.\nManda o convite de dupla pelo link.\nSeu parceiro aceita e paga a parte dele no app.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #esportesdeareia #torneio #dupla #beachvolley #areia #nexaGO #vamosnexa",
+  "audio": "Narração"
+ },
+ {
+  "data": "2026-12-23",
+  "horario": "12:00",
+  "perfil": "CT",
+  "funcionalidade": "Modo aula",
+  "gancho": "Treino que se perde no meio?",
+  "textos_tela": [
+   "Modo aula: AO VIVO",
+   "Cronômetro em cada bloco",
+   "Toque em Próximo bloco",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "Aquecimento que estica, fundamento que fica pra depois e o treino acaba sem chegar no jogo. No nexaGO, o professor abre o Modo aula: aula AO VIVO, cronômetro rodando e treino conduzido bloco a bloco. Terminou o exercício, toca em Próximo bloco e segue o roteiro. Treino planejado, treino entregue. Baixe o nexaGO.",
+  "cenas": "1) /professor → Hoje → aula demo → Modo aula; 2) mostrar o selo AO VIVO e o cronômetro; 3) tocar em Próximo bloco duas vezes; 4) finalizar a aula.",
+  "capa": "Treino bloco a bloco",
+  "legenda": "Planejou o treino? Agora é só conduzir.\nO Modo aula do nexaGO mostra o bloco atual, o cronômetro e o próximo passo.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #professordevolei #professordebeachtennis #treinodevolei #planodeaula #esportesdeareia #nexago #vamosnexa",
+  "audio": "Narração",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-23",
+  "horario": "18:00",
+  "perfil": "Arena",
+  "funcionalidade": "Comandas",
+  "gancho": "Conta do bar num papel amassado?",
+  "textos_tela": [
+   "Comandas → Abrir comanda",
+   "Ligada à locação da quadra",
+   "Estoque baixa a cada item",
+   "Pix, cartão, dinheiro ou parcial",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "Fim do jogo, a galera quer pagar e a conta do bar tá num papel amassado? No nexaGO, você abre a comanda ligada à locação da quadra. Cada item lançado já baixa do estoque. Na hora de fechar, Pix, cartão ou dinheiro, e dá pra receber parcial, cada um pagando a sua parte. Baixe o nexaGO.",
+  "cenas": "1) Aba Comandas → Abrir comanda vinculada a uma locação demo. 2) Lançar água e açaí. 3) Fechar com pagamento parcial em Pix e o restante em cartão.",
+  "capa": "Comanda sem papel amassado",
+  "legenda": "Conta do bar em papel some, rasga e vira fiado esquecido.\nNo nexaGO, a comanda fica ligada à locação, baixa o estoque e fecha em Pix, cartão ou dinheiro.\nDá até para receber parcial, cada um pagando a sua parte.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#nexaGO #arenadeareia #gestaodearena #voleidepraia #beachtennis #esportesdeareia #arenas #comanda #pdv #vamosnexa",
+  "audio": "Narração"
+ },
+ {
+  "data": "2026-12-23",
+  "horario": "20:30",
+  "perfil": "Organizador",
+  "funcionalidade": "Gerar chave",
+  "gancho": "Madrugada montando chave na planilha?",
+  "textos_tela": [
+   "Escolha o formato da chave",
+   "Grupos, mata-mata ou dupla eliminatória",
+   "Tem King of the Court também",
+   "Confira a prévia",
+   "Chave publicada!"
+  ],
+  "narracao": "Virar a noite montando chave na planilha? Esquece. No nexaGO, você escolhe o formato: grupos, mata-mata, dupla eliminatória ou King of the Court. Confere a prévia e publica. Apareceu Chave publicada, e a chave do seu torneio já está no ar. Torneio de verdade, do sorteio à final. Baixe o nexaGO.",
+  "cenas": "1) Abrir torneio demo → categoria → gerar chave. 2) Mostrar as opções de formato. 3) Escolher um formato e abrir a prévia. 4) Publicar e mostrar a mensagem \"Chave publicada!\".",
+  "capa": "Chave pronta sem planilha",
+  "legenda": "Chega de madrugada montando chave na planilha.\nGrupos, mata-mata, dupla eliminatória ou King of the Court, com prévia.\nTorneio de verdade, do sorteio à final.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #chaveamento #kingofthecourt #torneiodevolei #torneiodebeachtennis #organizadordetorneio #esportesdeareia #nexago #vamosnexa",
+  "audio": "Narração",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-24",
+  "horario": "07:30",
+  "perfil": "Atleta",
+  "funcionalidade": "Modo Focus",
+  "gancho": "Dia de torneio, tudo numa tela.",
+  "textos_tela": [
+   "Desliza o card na Início",
+   "Contagem pra sua partida",
+   "Chave e grupo à mão",
+   "Foco só no jogo"
+  ],
+  "narracao": "Dia de torneio é correria: que horas eu jogo, contra quem, em qual grupo? No nexaGO, desliza o card na Início e entra no Modo Focus. Numa tela só tem a contagem pra sua próxima partida, a chave e o seu grupo. Você só se preocupa em jogar. Boa véspera de Natal, galera! Baixe o nexaGO.",
+  "cenas": "1) Aba Início com o card de um torneio demo. 2) Desliza o card → Modo Focus. 3) Mostra a contagem pra partida. 4) Navega até a chave e o grupo.",
+  "capa": "Dia de torneio no Focus",
+  "legenda": "Que horas eu jogo? Contra quem? Qual grupo?\nNo Modo Focus tá tudo numa tela só.\nBoa véspera de Natal, galera da areia!\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #esportesdeareia #torneio #modofocus #beachvolley #areia #nexaGO #vamosnexa",
+  "audio": "Narração"
+ },
+ {
+  "data": "2026-12-24",
+  "horario": "12:00",
+  "perfil": "CT",
+  "funcionalidade": "Cancelar aula",
+  "gancho": "Véspera de Natal: vai ter aula?",
+  "textos_tela": [
+   "Cancele a aula no app",
+   "Alunos avisados na hora",
+   "Reposição já gerada",
+   "Boas festas! Baixe o nexaGO"
+  ],
+  "narracao": "Véspera de Natal e a pergunta no grupo: professor, vai ter aula hoje? Se não vai, resolve rapidinho. No nexaGO, você toca em Cancelar aula, os alunos são avisados e a reposição já é gerada. Ninguém fica sem resposta, ninguém perde o treino. E você vai pra ceia tranquilo. Boas festas! Baixe o nexaGO.",
+  "cenas": "1) /centro → Agenda → aula de 24/12 (turma demo); 2) tocar em Cancelar aula; 3) confirmar; 4) mostrar o aviso aos alunos e a reposição gerada.",
+  "capa": "Cancelou? Todo mundo sabe",
+  "legenda": "Véspera de Natal e o grupo perguntando se vai ter aula?\nNo nexaGO, cancelar aula avisa os alunos e já gera a reposição.\nBoas festas, galera da areia!\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #centrodetreinamento #vesperadenatal #professordevolei #gestaoesportiva #esportesdeareia #nexago #vamosnexa",
+  "audio": "Narração",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-24",
+  "horario": "18:00",
+  "perfil": "Arena",
+  "funcionalidade": "Peça na quadra",
+  "gancho": "Véspera de Natal, quadra cheia, bar lotado?",
+  "textos_tela": [
+   "Atleta pede pelo app",
+   "\"Peça na quadra\"",
+   "Pedido cai direto na comanda",
+   "Ninguém sai do jogo",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "Véspera de Natal, quadra cheia e fila no bar? Com o Peça na quadra, o atleta faz o pedido pelo app do nexaGO sem sair do jogo. O pedido cai direto na comanda da arena e sua equipe já vê o que preparar. Menos fila no balcão, menos pedido perdido. Boas festas, galera! Baixe o nexaGO.",
+  "cenas": "1) Celular do atleta demo: Peça na quadra → escolher itens → enviar. 2) Celular da arena: aba Comandas com o pedido aparecendo na comanda da locação.",
+  "capa": "Peça na quadra",
+  "legenda": "Véspera de Natal é quadra cheia e bar lotado.\nCom o Peça na quadra, o atleta pede pelo app e o pedido cai direto na comanda da arena.\nMenos fila, menos pedido perdido. Boas festas, galera!\nBaixe o nexaGO — link na bio",
+  "hashtags": "#nexaGO #arenadeareia #gestaodearena #voleidepraia #beachtennis #esportesdeareia #arenas #comanda #natal #vamosnexa",
+  "audio": "Narração"
+ },
+ {
+  "data": "2026-12-24",
+  "horario": "20:30",
+  "perfil": "Organizador",
+  "funcionalidade": "Auto-programação",
+  "gancho": "Grade de jogos pronta antes da ceia",
+  "textos_tela": [
+   "Auto-programação",
+   "Grade dia × quadra sozinha",
+   "Sem conflito de atleta",
+   "Atrasou? Reagendamento dinâmico"
+  ],
+  "narracao": "É véspera de Natal e você ainda montando horário de jogo? No nexaGO, a Auto-programação monta sozinha a grade de dia por quadra e evita conflito de atleta que joga em mais de uma categoria. Se o dia atrasar, o reagendamento é dinâmico. Fecha o app e vai curtir a ceia. Baixe o nexaGO.",
+  "cenas": "1) Abrir torneio demo com chave publicada → \"Auto-programação\". 2) Gerar a grade e mostrar dia × quadra. 3) Destacar os horários sem conflito de atletas. 4) Mostrar um reagendamento.",
+  "capa": "Grade pronta antes da ceia",
+  "legenda": "Véspera de Natal não é dia de montar horário de jogo.\nA Auto-programação monta a grade dia × quadra e evita conflito de atleta.\nAtrasou? O reagendamento é dinâmico. Boas festas!\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #vesperadenatal #torneiodevolei #torneiodebeachtennis #organizadordetorneio #esportesdeareia #nexago #areia #vamosnexa",
+  "audio": "Narração",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-25",
+  "horario": "07:30",
+  "perfil": "Atleta",
+  "funcionalidade": "Sorteio de brindes",
+  "gancho": "Feliz Natal! Bora ver quem ganhou?",
+  "textos_tela": [
+   "Abre o torneio",
+   "Toca em brindes",
+   "Sorteio direto no app",
+   "Ganhou? Posta no story"
+  ],
+  "narracao": "Feliz Natal, galera da areia! E já que hoje é dia de presente: quando o torneio tem sorteio de brindes, você acompanha tudo pelo nexaGO. Abre o torneio, toca em brindes e vê o resultado ali mesmo. Saiu o seu nome? Posta no story e comemora com a galera. Baixe o nexaGO.",
+  "cenas": "1) Torneio demo → brindes. 2) Mostra o sorteio acontecendo na tela. 3) Resultado com nome de atleta demo. 4) Toca em postar no story e mostra o card.",
+  "capa": "Sorteio de brindes no app",
+  "legenda": "Feliz Natal, galera da areia!\nHoje é dia de presente, e torneio também tem.\nAcompanha o sorteio de brindes no app e posta no story.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #esportesdeareia #natal #torneio #brindes #beachvolley #nexaGO #vamosnexa",
+  "audio": "Narração"
+ },
+ {
+  "data": "2026-12-25",
+  "horario": "12:00",
+  "perfil": "CT",
+  "funcionalidade": "Cobrar agora",
+  "gancho": "Mensalidade atrasada sem climão no WhatsApp.",
+  "textos_tela": [
+   "Financeiro mostra quem atrasou",
+   "Toque em Cobrar agora",
+   "Pagou por fora? Dê baixa",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "Natal é dia de presente, não de cobrar aluno no WhatsApp. No nexaGO, a aba Financeiro mostra quem está em dia e quem atrasou. Um toque em Cobrar agora e a cobrança sai, sem climão. Recebeu em dinheiro? Dá baixa manual. E o app é grátis pra usar: você só paga quando recebe. Feliz Natal! Baixe o nexaGO.",
+  "cenas": "1) /centro → Financeiro; 2) mostrar mensalidades em atraso (alunos demo); 3) tocar em Cobrar agora; 4) em outro aluno demo, registrar a baixa manual.",
+  "capa": "Mensalidade em dia",
+  "legenda": "Feliz Natal! Que 2027 venha com mensalidade em dia.\nNo Financeiro do nexaGO, você cobra com um toque e dá baixa no que recebeu por fora.\nGrátis para usar. Você só paga quando recebe.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #centrodetreinamento #inadimplencia #gestaofinanceira #donodect #natal #esportesdeareia #nexago #vamosnexa",
+  "audio": "Narração",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-25",
+  "horario": "18:00",
+  "perfil": "Arena",
+  "funcionalidade": "Painel Agora",
+  "gancho": "Natal com a família, arena no bolso.",
+  "textos_tela": [
+   "Painel → Agora",
+   "Cada quadra com seu status",
+   "Em jogo, livre, aula, bloqueada",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "Natal com a família e a cabeça na arena? Abre o Painel do nexaGO, aba Agora. Numa tela só, cada quadra com seu status: em jogo, livre, em aula ou bloqueada. Sem ligar pra ninguém, sem pedir foto no WhatsApp. Você sabe como tá a arena e volta pro almoço de Natal. Feliz Natal! Baixe o nexaGO.",
+  "cenas": "1) Abrir o app na aba Painel → Agora (conta demo). 2) Destacar a faixa de quadras: EM JOGO, LIVRE, AULA, BLOQUEADA. 3) Tocar numa quadra para ver o detalhe.",
+  "capa": "Arena ao vivo numa tela",
+  "legenda": "Feliz Natal, galera!\nHoje é dia de família, e a arena cabe numa tela só.\nNo Painel → Agora, você vê cada quadra: em jogo, livre, em aula ou bloqueada.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#nexaGO #arenadeareia #gestaodearena #voleidepraia #beachtennis #esportesdeareia #arenas #natal #gestao #vamosnexa",
+  "audio": "Narração"
+ },
+ {
+  "data": "2026-12-25",
+  "horario": "20:30",
+  "perfil": "Organizador",
+  "funcionalidade": "Equipe",
+  "gancho": "Organizar torneio sozinho não dá, né?",
+  "textos_tela": [
+   "Torneio → Equipe",
+   "Adicione gestores",
+   "Adicione mesários",
+   "Torneio tocado em time"
+  ],
+  "narracao": "Feliz Natal, organizador! Presente bom é não precisar fazer tudo sozinho. No nexaGO, abre a aba Equipe e adiciona os gestores e os mesários do seu torneio. Assim, no dia do evento, cada um ajuda direto pelo app e você para de ser o único que resolve tudo. Bora dividir o trampo? Baixe o nexaGO.",
+  "cenas": "1) Abrir torneio demo → \"Equipe\". 2) Adicionar um gestor (conta demo). 3) Adicionar um mesário (conta demo). 4) Mostrar a lista da equipe.",
+  "capa": "Ninguém organiza sozinho",
+  "legenda": "Feliz Natal, organizador!\nAdicione gestores e mesários na aba Equipe.\nTorneio bom se faz em time.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #natal #torneiodevolei #torneiodebeachtennis #organizadordetorneio #esportesdeareia #nexago #equipe #vamosnexa",
+  "audio": "Narração",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-26",
+  "horario": "07:30",
+  "perfil": "Atleta",
+  "funcionalidade": "Chamada da mesa",
+  "gancho": "Perdeu a chamada da mesa? Nunca mais.",
+  "textos_tela": [
+   "CHAMADO PELA MESA",
+   "Toca em ESTOU INDO",
+   "Aviso na tela bloqueada do iPhone",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "",
+  "cenas": "1) Conta demo em torneio recebe o aviso \"CHAMADO PELA MESA\". 2) Toca em \"ESTOU INDO\". 3) Bloqueia o simulador e mostra a Live Activity na tela bloqueada do iPhone.",
+  "capa": "A mesa te chamou",
+  "legenda": "Chega de perder a chamada da mesa.\nO app avisa: CHAMADO PELA MESA.\nToca em ESTOU INDO, e no iPhone o aviso aparece na tela bloqueada.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #esportesdeareia #torneio #liveactivity #beachvolley #areia #nexaGO #vamosnexa",
+  "audio": "Trilha livre"
+ },
+ {
+  "data": "2026-12-26",
+  "horario": "12:00",
+  "perfil": "CT",
+  "funcionalidade": "Ganhos",
+  "gancho": "Professor, quanto você recebeu este mês?",
+  "textos_tela": [
+   "Ganhos num lugar só",
+   "Repasse das arenas aqui",
+   "Saque direto no app",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "",
+  "cenas": "1) /professor → Mais → Ganhos; 2) mostrar os repasses das arenas (conta demo); 3) tocar em saque e mostrar a tela de confirmação, sem concluir.",
+  "capa": "Seus ganhos, sem planilha",
+  "legenda": "Professor que dá aula em várias arenas sabe: controlar repasse dá trabalho.\nEm Ganhos, o repasse das arenas fica num lugar só, com saque pelo app.\nGrátis para usar. Você só paga quando recebe.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #professordevolei #professordebeachtennis #personaldebeachtennis #repasse #esportesdeareia #nexago #vamosnexa",
+  "audio": "Trilha livre",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-26",
+  "horario": "18:00",
+  "perfil": "Arena",
+  "funcionalidade": "Produtos e estoque",
+  "gancho": "Acabou a água no meio do jogo?",
+  "textos_tela": [
+   "Ajustes → Produtos",
+   "Alerta de estoque baixo",
+   "Giro dos últimos 7 dias",
+   "Reponha antes de faltar",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "",
+  "cenas": "1) Ajustes → Produtos: lista com estoque (conta demo). 2) Destacar o alerta de estoque baixo num item. 3) Mostrar o giro de 7 dias.",
+  "capa": "Estoque sem surpresa",
+  "legenda": "Calor, quadra cheia e a água acabou?\nEm Ajustes → Produtos, o nexaGO avisa quando o estoque está baixo e mostra o giro dos últimos 7 dias.\nVocê repõe antes de faltar.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#nexaGO #arenadeareia #gestaodearena #voleidepraia #beachtennis #esportesdeareia #arenas #estoque #pdv #vamosnexa",
+  "audio": "Trilha livre"
+ },
+ {
+  "data": "2026-12-26",
+  "horario": "20:30",
+  "perfil": "Organizador",
+  "funcionalidade": "Central de partidas",
+  "gancho": "Quem joga agora? Qual quadra está livre?",
+  "textos_tela": [
+   "Central de partidas",
+   "Acontecendo agora",
+   "A seguir",
+   "Encerradas",
+   "Sua torre de controle do dia"
+  ],
+  "narracao": "",
+  "cenas": "1) Abrir torneio demo em andamento → \"Central de partidas\". 2) Mostrar ACONTECENDO AGORA. 3) Rolar até A SEGUIR. 4) Rolar até ENCERRADAS.",
+  "capa": "Torre de controle do torneio",
+  "legenda": "Dia de torneio é correria: quem joga agora, quem vem depois?\nNa Central de partidas, tá tudo numa tela só.\nAcontecendo agora, a seguir e encerradas.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #diadetorneio #torneiodevolei #torneiodebeachtennis #organizadordetorneio #esportesdeareia #nexago #areia #vamosnexa",
+  "audio": "Trilha livre",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-27",
+  "horario": "07:30",
+  "perfil": "Atleta",
+  "funcionalidade": "Placar ao vivo",
+  "gancho": "A torcida acompanha de qualquer lugar.",
+  "textos_tela": [
+   "Placar ao vivo do torneio",
+   "Manda o link pra torcida",
+   "Acompanha sem login",
+   "Ponto a ponto, ao vivo"
+  ],
+  "narracao": "",
+  "cenas": "1) Torneio demo → partida em andamento → placar ao vivo. 2) Compartilha o link da transmissão. 3) Abre o link no Safari do simulador, sem login, e mostra o placar atualizando.",
+  "capa": "Torcida ao vivo, sem login",
+  "legenda": "Sua torcida não pôde ir ao torneio?\nManda o link do placar ao vivo.\nDá pra acompanhar sem login, ponto a ponto.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #esportesdeareia #torneio #aovivo #beachvolley #areia #nexaGO #vamosnexa",
+  "audio": "Trilha livre"
+ },
+ {
+  "data": "2026-12-27",
+  "horario": "12:00",
+  "perfil": "CT",
+  "funcionalidade": "Trancar e cancelar",
+  "gancho": "Aluno lesionado não precisa virar ex-aluno.",
+  "textos_tela": [
+   "Aluno envia o atestado",
+   "Você aprova a pausa",
+   "Alta médica? De volta à turma",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "",
+  "cenas": "1) /centro → Alunos → aluno demo → Trancar e cancelar; 2) mostrar o atestado enviado; 3) tocar em aprovar pausa; 4) registrar a alta médica.",
+  "capa": "Pausa, não cancelamento",
+  "legenda": "Lesão acontece. Perder o aluno não precisa acontecer.\nCom Trancar e cancelar, o afastamento fica registrado no app, sem planilha.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #centrodetreinamento #retencaodealunos #lesao #gestaoesportiva #esportesdeareia #nexago #vamosnexa",
+  "audio": "Trilha livre",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-27",
+  "horario": "18:00",
+  "perfil": "Arena",
+  "funcionalidade": "Aulas",
+  "gancho": "Mensalidade de aula cobrada no WhatsApp?",
+  "textos_tela": [
+   "Reservas → Aulas",
+   "Turmas e chamada no app",
+   "Mensalidades à vista",
+   "Nova matrícula sem papelada",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "",
+  "cenas": "1) Reservas → Aulas: lista de turmas demo. 2) Abrir uma turma e fazer a chamada. 3) Tela de mensalidades. 4) Nova matrícula de aluno demo.",
+  "capa": "Aulas organizadas no app",
+  "legenda": "Turma no grupo, chamada no papel e mensalidade cobrada no privado?\nEm Reservas → Aulas, você organiza turmas, faz a chamada, acompanha mensalidades e matricula alunos novos.\nTudo no mesmo app da arena.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#nexaGO #arenadeareia #gestaodearena #voleidepraia #beachtennis #esportesdeareia #arenas #aulasdevolei #escolinha #vamosnexa",
+  "audio": "Trilha livre"
+ },
+ {
+  "data": "2026-12-27",
+  "horario": "20:30",
+  "perfil": "Organizador",
+  "funcionalidade": "Fila de chamada",
+  "gancho": "Dupla sumida na hora do jogo?",
+  "textos_tela": [
+   "Fila de chamada",
+   "Chame a dupla: ela recebe push",
+   "Check-in na quadra",
+   "Não apareceu? Marque W.O."
+  ],
+  "narracao": "",
+  "cenas": "1) Abrir torneio demo em andamento → fila de chamada. 2) Tocar em chamar uma dupla (nomes fictícios) e mostrar a notificação push no aparelho demo. 3) Fazer o check-in. 4) Mostrar a opção de W.O.",
+  "capa": "Chame a dupla pelo app",
+  "legenda": "Chega de gritar nome na beira da quadra.\nNa Fila de chamada, você chama a dupla e ela recebe push.\nCheck-in e W.O. registrados no app.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #diadetorneio #torneiodevolei #torneiodebeachtennis #organizadordetorneio #esportesdeareia #nexago #areia #vamosnexa",
+  "audio": "Trilha livre",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-28",
+  "horario": "07:30",
+  "perfil": "Atleta",
+  "funcionalidade": "Minha campanha",
+  "gancho": "Mostra a tua campanha pra geral.",
+  "textos_tela": [
+   "Modo Focus → MINHA CAMPANHA",
+   "Vitórias, derrotas e colocação",
+   "Postar no story",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "",
+  "cenas": "1) Modo Focus de um torneio demo → MINHA CAMPANHA. 2) Mostra o card com vitórias, derrotas e colocação. 3) Toca em \"Postar no story\" e mostra o card pronto.",
+  "capa": "Sua campanha no story",
+  "legenda": "Fez bonito no torneio? Mostra pra geral.\nEm MINHA CAMPANHA o app monta o card com vitórias, derrotas e colocação.\nUm toque e vai pro story.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #esportesdeareia #torneio #campanha #beachvolley #areia #nexaGO #vamosnexa",
+  "audio": "Trilha livre"
+ },
+ {
+  "data": "2026-12-28",
+  "horario": "12:00",
+  "perfil": "CT",
+  "funcionalidade": "Avaliações",
+  "gancho": "Aluno que não vê evolução desiste.",
+  "textos_tela": [
+   "Avalie os fundamentos",
+   "Foco do próximo mês: até 3",
+   "Aluno vê em Minha evolução",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "",
+  "cenas": "1) /professor → Alunos → aluno demo → Avaliações; 2) avaliar os fundamentos; 3) escolher até 3 itens em Foco do próximo mês; 4) trocar para a conta demo do aluno → Minha evolução.",
+  "capa": "Evolução que o aluno vê",
+  "legenda": "Aluno que enxerga a própria evolução continua treinando.\nNas Avaliações do nexaGO, você registra os fundamentos e define o foco do próximo mês.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #professordevolei #professordebeachtennis #fundamentos #evolucao #retencaodealunos #esportesdeareia #nexago #vamosnexa",
+  "audio": "Trilha livre",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-28",
+  "horario": "18:00",
+  "perfil": "Arena",
+  "funcionalidade": "Repasses",
+  "gancho": "Repasse de professor feito na calculadora?",
+  "textos_tela": [
+   "Aulas → Repasses",
+   "Repasse calculado por professor",
+   "Pague pelo próprio app",
+   "Adeus, conta na calculadora",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "",
+  "cenas": "1) Reservas → Aulas → Repasses. 2) Mostrar o valor calculado por professor demo. 3) Abrir o pagamento do repasse, sem concluir.",
+  "capa": "Repasse sem calculadora",
+  "legenda": "Fim do mês, pilha de aulas e a calculadora na mão para fechar o repasse?\nNo nexaGO, o repasse de cada professor é calculado e pago pelo próprio app.\nMenos conta, menos discussão.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#nexaGO #arenadeareia #gestaodearena #voleidepraia #beachtennis #esportesdeareia #arenas #professordevolei #aulasdevolei #vamosnexa",
+  "audio": "Trilha livre"
+ },
+ {
+  "data": "2026-12-28",
+  "horario": "20:30",
+  "perfil": "Organizador",
+  "funcionalidade": "Mesa ao vivo",
+  "gancho": "Torcida perguntando o placar toda hora?",
+  "textos_tela": [
+   "Mesa ao vivo",
+   "Mesário marca ponto a ponto",
+   "Modo sol e Modo full",
+   "Torcida acompanha ao vivo"
+  ],
+  "narracao": "",
+  "cenas": "1) Abrir partida demo → Mesa ao vivo. 2) Marcar alguns pontos. 3) Alternar \"Modo sol\" e \"Modo full\". 4) Mostrar a mesma partida atualizada na visão da torcida (conta demo).",
+  "capa": "Placar ao vivo na mão",
+  "legenda": "O mesário marca ponto a ponto no celular.\nModo sol pra ler na areia e Modo full pra tela cheia.\nE a torcida acompanha tudo ao vivo.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #aovivo #placar #torneiodevolei #torneiodebeachtennis #organizadordetorneio #esportesdeareia #nexago #vamosnexa",
+  "audio": "Trilha livre",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-29",
+  "horario": "07:30",
+  "perfil": "Atleta",
+  "funcionalidade": "Ranking",
+  "gancho": "Quantas posições você subiu?",
+  "textos_tela": [
+   "Hub → Ranking",
+   "Pódio e filtros",
+   "Veja quantas posições subiu",
+   "Bora subir mais"
+  ],
+  "narracao": "",
+  "cenas": "1) Hub → Ranking com o pódio. 2) Aplica os filtros. 3) Rola até um atleta demo e destaca as posições que ele subiu.",
+  "capa": "Onde você tá no ranking?",
+  "legenda": "Cada jogo conta.\nNo Ranking você vê o pódio, usa os filtros e confere quantas posições subiu.\nBora subir mais em 2027?\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #esportesdeareia #ranking #beachvolley #areia #atleta #nexaGO #vamosnexa",
+  "audio": "Trilha livre"
+ },
+ {
+  "data": "2026-12-29",
+  "horario": "12:00",
+  "perfil": "CT",
+  "funcionalidade": "Comunicados",
+  "gancho": "Avisou no grupo e ninguém leu?",
+  "textos_tela": [
+   "Envie o comunicado",
+   "Relatório: Leu · sem resposta",
+   "Toque em Lembrar",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "",
+  "cenas": "1) /professor → Mais → Comunicados; 2) criar comunicado demo \"Horários de janeiro\" e enviar; 3) abrir o relatório Leu · sem resposta; 4) tocar em Lembrar.",
+  "capa": "Aviso que todo mundo lê",
+  "legenda": "Horário de janeiro mudou e metade da turma não viu?\nNos Comunicados do nexaGO, você vê quem leu e lembra quem ficou sem responder.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #centrodetreinamento #professordevolei #comunicacao #gestaoesportiva #esportesdeareia #nexago #vamosnexa",
+  "audio": "Trilha livre",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-29",
+  "horario": "18:00",
+  "perfil": "Arena",
+  "funcionalidade": "Reputação",
+  "gancho": "Tem avaliação esperando sua resposta?",
+  "textos_tela": [
+   "Painel → Clientes",
+   "Avaliações da arena num lugar",
+   "Responda direto pelo app",
+   "Mostre que a arena escuta",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "",
+  "cenas": "1) Painel → Clientes → avaliações (conta demo). 2) Abrir uma avaliação. 3) Escrever e publicar a resposta.",
+  "capa": "Responda suas avaliações",
+  "legenda": "Avaliação sem resposta passa a impressão de arena que não escuta.\nEm Painel → Clientes, você vê as avaliações e responde direto pelo app.\nAtleta bem atendido fala bem da arena.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#nexaGO #arenadeareia #gestaodearena #voleidepraia #beachtennis #esportesdeareia #arenas #atendimento #avaliacoes #vamosnexa",
+  "audio": "Trilha livre"
+ },
+ {
+  "data": "2026-12-29",
+  "horario": "20:30",
+  "perfil": "Organizador",
+  "funcionalidade": "Placar rápido",
+  "gancho": "Resultado anotado no papel e perdido?",
+  "textos_tela": [
+   "Placar rápido",
+   "Resultado em 2 toques",
+   "Validação do resultado",
+   "Súmula com histórico"
+  ],
+  "narracao": "",
+  "cenas": "1) Abrir partida demo encerrada → \"Placar rápido\". 2) Lançar o resultado em 2 toques. 3) Mostrar a validação. 4) Abrir a súmula com o histórico.",
+  "capa": "Resultado em 2 toques",
+  "legenda": "Papelzinho com resultado sempre some.\nNo Placar rápido, o resultado entra em 2 toques.\nCom validação e súmula com histórico.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #sumula #placar #torneiodevolei #torneiodebeachtennis #organizadordetorneio #esportesdeareia #nexago #vamosnexa",
+  "audio": "Trilha livre",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-30",
+  "horario": "07:30",
+  "perfil": "Atleta",
+  "funcionalidade": "Histórico de partidas",
+  "gancho": "Quem é o teu freguês na areia?",
+  "textos_tela": [
+   "Perfil → Histórico",
+   "Sets e ponto a ponto",
+   "Retrospecto contra cada adversário",
+   "Agora você sabe"
+  ],
+  "narracao": "",
+  "cenas": "1) Perfil de atleta demo → histórico de partidas. 2) Abre uma partida com sets e ponto a ponto. 3) Mostra o retrospecto contra um adversário demo.",
+  "capa": "Quem é teu freguês?",
+  "legenda": "Quem é o teu freguês na areia?\nNo histórico de partidas tem sets, ponto a ponto e retrospecto contra cada adversário.\nOs números não mentem.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #esportesdeareia #historico #estatisticas #beachvolley #areia #nexaGO #vamosnexa",
+  "audio": "Trilha livre"
+ },
+ {
+  "data": "2026-12-30",
+  "horario": "12:00",
+  "perfil": "CT",
+  "funcionalidade": "Mensagens",
+  "gancho": "Seu WhatsApp virou a recepção do CT?",
+  "textos_tela": [
+   "Conversas com alunos no app",
+   "Fora do seu WhatsApp pessoal",
+   "Tudo num lugar só",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "",
+  "cenas": "1) /professor → Mensagens; 2) abrir a conversa com um aluno demo; 3) responder; 4) voltar à lista de conversas.",
+  "capa": "Adeus, WhatsApp lotado",
+  "legenda": "Mensagem de aluno às onze da noite no seu WhatsApp pessoal? Não precisa.\nEm Mensagens, as conversas com os alunos ficam no nexaGO.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #centrodetreinamento #professordevolei #professordebeachtennis #atendimento #esportesdeareia #nexago #vamosnexa",
+  "audio": "Trilha livre",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-30",
+  "horario": "18:00",
+  "perfil": "Arena",
+  "funcionalidade": "Relatórios",
+  "gancho": "Ocupação da arena no chute ou no número?",
+  "textos_tela": [
+   "Ajustes → Relatórios",
+   "Ocupação por quadra",
+   "Jogadores únicos no período",
+   "No-show sem achismo",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "",
+  "cenas": "1) Ajustes → Relatórios (conta demo). 2) Gráfico de ocupação por quadra. 3) Jogadores únicos. 4) No-show.",
+  "capa": "Sua arena em números",
+  "legenda": "Qual quadra enche mais? Quantos jogadores diferentes passaram aqui? Quem marca e não aparece?\nEm Ajustes → Relatórios: ocupação por quadra, jogadores únicos e no-show.\nDecisão com número, não com chute.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#nexaGO #arenadeareia #gestaodearena #voleidepraia #beachtennis #esportesdeareia #arenas #relatorios #gestao #vamosnexa",
+  "audio": "Trilha livre"
+ },
+ {
+  "data": "2026-12-30",
+  "horario": "20:30",
+  "perfil": "Organizador",
+  "funcionalidade": "Avaliações",
+  "gancho": "O que os atletas acharam do torneio?",
+  "textos_tela": [
+   "Avaliações",
+   "Nota dos atletas",
+   "Comentários anônimos",
+   "Próximo torneio ainda melhor"
+  ],
+  "narracao": "",
+  "cenas": "1) Home MODO ORGANIZADOR (conta demo) → torneio demo encerrado → \"Avaliações\". 2) Mostrar a avaliação geral. 3) Rolar pelos comentários anônimos (textos fictícios).",
+  "capa": "O que a galera achou?",
+  "legenda": "Acabou o torneio, e agora?\nEm Avaliações você vê o que os atletas acharam, com comentários anônimos.\nFeedback sincero pro próximo ser ainda melhor.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #feedback #torneiodevolei #torneiodebeachtennis #organizadordetorneio #esportesdeareia #nexago #areia #vamosnexa",
+  "audio": "Trilha livre",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-31",
+  "horario": "07:30",
+  "perfil": "Atleta",
+  "funcionalidade": "Missões e Conquistas",
+  "gancho": "Sua meta de 2027 começa hoje.",
+  "textos_tela": [
+   "Início → Missões",
+   "Missões diárias e XP",
+   "Mantém o streak vivo",
+   "24 conquistas pra desbloquear",
+   "Feliz 2027! Baixe o nexaGO"
+  ],
+  "narracao": "",
+  "cenas": "1) Aba Início → Missões. 2) Mostra as missões diárias e o XP. 3) Destaca o streak. 4) Abre Conquistas com os 24 badges.",
+  "capa": "Metas de 2027 na areia",
+  "legenda": "Feliz Ano Novo, galera da areia!\nComeça 2027 com missões diárias, XP e streak.\nSão 24 conquistas esperando por você.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #esportesdeareia #anonovo #metas #beachvolley #areia #nexaGO #vamosnexa",
+  "audio": "Trilha livre"
+ },
+ {
+  "data": "2026-12-31",
+  "horario": "12:00",
+  "perfil": "CT",
+  "funcionalidade": "Compartilhar no story",
+  "gancho": "Último treino do ano merece story.",
+  "textos_tela": [
+   "Finalize o treino",
+   "Toque em Compartilhar no story",
+   "Alunos presentes marcados",
+   "Feliz 2027! Baixe o nexaGO"
+  ],
+  "narracao": "",
+  "cenas": "1) /professor → aula demo finalizada → Compartilhar no story; 2) mostrar a arte com os alunos presentes marcados (contas demo); 3) mostrar a prévia do story.",
+  "capa": "Último treino de 2026",
+  "legenda": "Último treino do ano tem que ir pro story.\nNo nexaGO, você compartilha o treino e marca os alunos presentes.\nFeliz 2027, galera! Bora pra areia.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #professordevolei #professordebeachtennis #ultimotreinodoano #reveillon #centrodetreinamento #esportesdeareia #nexago #vamosnexa",
+  "audio": "Trilha livre",
+  "marcacoes": "—"
+ },
+ {
+  "data": "2026-12-31",
+  "horario": "18:00",
+  "perfil": "Arena",
+  "funcionalidade": "Meta do mês",
+  "gancho": "Último dia do ano: bateu a meta?",
+  "textos_tela": [
+   "Meta do mês no Painel",
+   "\"No ritmo atual, fecha em…\"",
+   "Janeiro já começa com meta",
+   "Feliz 2027, galera!",
+   "Baixe o nexaGO"
+  ],
+  "narracao": "",
+  "cenas": "1) Painel com a conta do dono (demo). 2) Card Meta do mês com a projeção \"No ritmo atual, fecha em…\". 3) Definir a meta de janeiro.",
+  "capa": "2027 começa com meta",
+  "legenda": "Último dia de 2026: a arena bateu a meta?\nCom a Meta do mês, o nexaGO mostra a projeção: \"No ritmo atual, fecha em…\".\nJaneiro começa com meta na tela. Feliz 2027!\nBaixe o nexaGO — link na bio",
+  "hashtags": "#nexaGO #arenadeareia #gestaodearena #voleidepraia #beachtennis #esportesdeareia #arenas #metas #reveillon #vamosnexa",
+  "audio": "Trilha livre"
+ },
+ {
+  "data": "2026-12-31",
+  "horario": "20:30",
+  "perfil": "Organizador",
+  "funcionalidade": "Financeiro do torneio",
+  "gancho": "Feche o ano com o caixa batido",
+  "textos_tela": [
+   "Financeiro do torneio",
+   "Pelo app × Direto com você",
+   "Repasse líquido na tela",
+   "Caixa por categoria",
+   "Feliz 2027, organizador!"
+  ],
+  "narracao": "",
+  "cenas": "1) Abrir torneio demo encerrado → Financeiro. 2) Mostrar a divisão \"Pelo app\" × \"Direto com você\". 3) Mostrar o repasse líquido. 4) Abrir o caixa por categoria (valores fictícios).",
+  "capa": "Caixa batido no Réveillon",
+  "legenda": "Último dia do ano é dia de fechar as contas.\nNo Financeiro do torneio: pelo app × direto com você, repasse líquido e caixa por categoria.\nFeliz 2027! Bora organizar ainda mais torneios.\nBaixe o nexaGO — link na bio",
+  "hashtags": "#voleidepraia #beachtennis #reveillon #financeiro #torneiodevolei #torneiodebeachtennis #organizadordetorneio #esportesdeareia #nexago #vamosnexa",
+  "audio": "Trilha livre",
+  "marcacoes": "—"
+ }
+]

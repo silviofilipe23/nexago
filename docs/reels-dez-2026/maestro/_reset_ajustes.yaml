@@ -1,0 +1,7 @@
+appId: br.com.nexago.nexagoApp
+---
+- tapOn:
+    text: "Scrim"
+    optional: true
+- back
+- tapOn: "Ajustes"

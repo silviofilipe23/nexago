@@ -1,0 +1,19 @@
+# Organizador · Liga / Circuito (conta seed-organizer, simulador 2). Parte 1: home → Criar → Liga → passos 1 e 2.
+# Entre as partes, as datas da temporada (jan.–nov. 2027) são escolhidas fora da gravação.
+# Nada é publicado nem salvo: a parte 2 termina na revisão.
+pausa 1.5
+tap Criar
+pausa 1.5
+tap Liga / Circuito.*
+pausa 1
+tap Criar liga
+pausa 1.5
+tap Circuito Goiânia Beach
+digitar Circuito Verão de Areia
+teclado
+tap Federação ou produtora
+digitar Verão de Areia Eventos
+teclado
+pausa 1
+tap Continuar
+pausa 2.5

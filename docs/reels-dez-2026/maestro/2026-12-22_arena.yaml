@@ -1,0 +1,84 @@
+# Arena · Promoções (Arena Teste). Começa no Painel → Agora. Promoção "Tarde ociosa" desativada depois da gravação.
+appId: br.com.nexago.nexagoApp
+---
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1200
+    optional: true
+- tapOn: "(?s)Negócio"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- scrollUntilVisible: {element: "(?s)Criar promoção.*", direction: DOWN, timeout: 15000, speed: 30}
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Criar promoção.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1200
+    optional: true
+- tapOn: {point: "92%,47%"}
+- waitForAnimationToEnd
+- eraseText: 40
+- inputText: "Tarde ociosa"
+- pressKey: Enter
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 500
+    optional: true
+- tapOn: "(?s)Seg"
+- waitForAnimationToEnd
+- tapOn: "(?s)Ter"
+- waitForAnimationToEnd
+- tapOn: "(?s)Qua"
+- waitForAnimationToEnd
+- tapOn: "(?s)Qui"
+- waitForAnimationToEnd
+- tapOn: "(?s).*Sex"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 600
+    optional: true
+- tapOn: "(?s)07:00"
+- waitForAnimationToEnd
+- eraseText: 6
+- inputText: "14:00"
+- tapOn: "(?s)22:00"
+- waitForAnimationToEnd
+- eraseText: 6
+- inputText: "17:00"
+- tapOn: "(?s)Nome"
+- waitForAnimationToEnd
+- pressKey: Enter
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 800
+    optional: true
+- tapOn: "(?s)Todas as quadras"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 600
+    optional: true
+- tapOn: "(?s)Quadra 1 - Vôlei"
+- waitForAnimationToEnd
+- tapOn: "(?s)Quadra 2 - Beach Tennis"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1200
+    optional: true
+- tapOn: "(?s)Ativar promoção"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 3000
+    optional: true

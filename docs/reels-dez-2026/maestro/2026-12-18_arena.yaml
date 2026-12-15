@@ -1,0 +1,66 @@
+# Arena · Horários fixos (Arena Teste). Começa em Reservas → Horários fixos. Mensalista fictício.
+appId: br.com.nexago.nexagoApp
+---
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Novo"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1200
+    optional: true
+- tapOn: "(?s)Quadra 1 - Vôlei"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 600
+    optional: true
+- tapOn: "(?s)Quadra 12"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 800
+    optional: true
+- tapOn: "(?s)QUI"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 800
+    optional: true
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 800
+    optional: true
+- tapOn: "(?s)Nome de quem fica com o horário"
+- waitForAnimationToEnd
+- inputText: "Pedro Alves"
+- pressKey: Enter
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- scrollUntilVisible: {element: "(?s)Criar horário fixo", direction: DOWN, timeout: 15000, speed: 30}
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: "(?s)Criar horário fixo"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2500
+    optional: true
+- tapOn: "(?s)Ver horário fixo"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- swipe: {start: "50%,70%", end: "50%,50%", duration: 900}
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2500
+    optional: true

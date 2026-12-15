@@ -1,0 +1,15 @@
+# Organizador · Central de partidas (conta seed-organizer, simulador 2), torneio seed "Qualify seed nexaGO".
+# O seed tem 1 partida ao vivo e nenhuma encerrada: o fim mostra a fila A SEGUIR.
+pausa 1.5
+tapxy 84%,85%
+pausa 1.5
+tap Partidas.*
+pausa 1.5
+tap Central de Partidas.*
+pausa 3
+rolar pouco
+pausa 2
+rolar
+pausa 2
+rolar
+pausa 2.5

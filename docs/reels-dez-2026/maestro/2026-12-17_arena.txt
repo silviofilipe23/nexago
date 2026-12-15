@@ -1,0 +1,31 @@
+# Arena · Reserva de balcão (Arena Teste). Começa na Agenda (Painel → Nova reserva abre a agenda).
+# Adaptado: os dois clientes são "sem conta" com nomes fictícios (a busca de atleta poderia listar gente real).
+pausa 1.5
+tap Quadra 1 - Vôlei.*DISPONÍVEL
+pausa 1.2
+tap Criar reserva.*walk-in.*
+pausa 1
+tap Nome de quem vai jogar
+digitar Marcos Souza
+teclado
+tap Ex: paga no balcão
+digitar Paga no balcão
+teclado
+pausa 1
+tap Criar reserva
+pausa 2
+tap Quadra 10.*DISPONÍVEL
+pausa 1
+tap Criar reserva.*walk-in.*
+pausa 1
+tap Nome de quem vai jogar
+digitar Julia Prado
+teclado
+tap 60.00
+apagar 8
+digitar 0
+pausa 1
+tap Criar reserva
+pausa 2
+tap Reservado.*
+pausa 2.5

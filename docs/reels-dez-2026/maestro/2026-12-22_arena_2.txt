@@ -1,0 +1,6 @@
+# Parte 2: mostra a promoção ativa (Clientes → Promoções). Emenda com 2026-12-22_arena.
+pausa 0.8
+tap Clientes
+pausa 1.2
+tap Promoções
+pausa 3

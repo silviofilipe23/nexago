@@ -5228,6 +5228,16 @@ service cloud.firestore {
       }
     }
 
+    // Comentário → DM no Instagram (instagram-comment-webhook.ts): gatilhos,
+    // quem já recebeu e a fila de envios. Só o servidor lê e grava; os
+    // gatilhos são cadastrados por script (instagram-keyword-trigger.js).
+    match /instagramKeywordTriggers/{document=**} {
+      allow read, write: if false;
+    }
+    match /instagramCommentReplies/{commentId} {
+      allow read, write: if false;
+    }
+
     // NEGAÇÃO padrão para caminhos não mapeados.
     // ATENÇÃO à semântica do Firestore: quando vários `match` cobrem o mesmo
     // caminho, os `allow` fazem OR — um catch-all com `allow read` CONCEDE

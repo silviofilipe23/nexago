@@ -1,0 +1,63 @@
+# Parte 2 (gravada antes): do passo 3 (Categorias, já com "Masculino Intermediário") até a revisão.
+# Torneio fictício "Copa Verão de Areia"; regulamento PDF fictício no app Arquivos do simulador. Não publica.
+appId: br.com.nexago.nexagoApp
+---
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Continuar.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true
+- tapOn: "(?s)Continuar.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2200
+    optional: true
+- tapOn: "(?s)Continuar.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: "(?s)Anexar regulamento em PDF.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Explorar"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn:
+    text: "(?s)No Meu iPhone"
+    optional: true
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: "(?s)Regulamento-Copa-Verao-de-Areia, pdf.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2500
+    optional: true
+- tapOn: "(?s)Continuar.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2500
+    optional: true
+- swipe: {start: "50%,70%", end: "50%,50%", duration: 900}
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true

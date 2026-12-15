@@ -1,0 +1,21 @@
+# Parte 2 (gravada antes): do passo 3 (Categorias, já com "Masculino Intermediário") até a revisão.
+# Torneio fictício "Copa Verão de Areia"; regulamento PDF fictício no app Arquivos do simulador. Não publica.
+pausa 1.5
+tap Continuar.*
+pausa 2
+tap Continuar.*
+pausa 2.2
+tap Continuar.*
+pausa 1
+tap Anexar regulamento em PDF.*
+pausa 1.5
+tap Explorar
+pausa 1
+tapopt No Meu iPhone
+pausa 1
+tap Regulamento-Copa-Verao-de-Areia, pdf.*
+pausa 2.5
+tap Continuar.*
+pausa 2.5
+rolar pouco
+pausa 2

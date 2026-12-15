@@ -1,0 +1,15 @@
+# Parte 2: começa no passo 3 com a categoria "Masculino Intermediário" já adicionada (fora da gravação,
+# junto com as datas jan.–nov. 2027 do passo 2). Mostra a regra "4 melhores de 6 etapas" e termina na revisão.
+pausa 1.5
+tap Continuar.*
+pausa 2
+tap 4 melhores de 6 etapas
+pausa 2
+tapxy 50%,38%
+pausa 2.5
+tap Continuar
+pausa 1.5
+tap Continuar
+pausa 3
+rolar pouco
+pausa 2.5

@@ -1,0 +1,96 @@
+# Organizador · Criação expressa (conta seed-organizer, simulador 2). Começa na home MODO ORGANIZADOR.
+# Dados fictícios. NÃO publica: publicar põe o torneio no feed público e manda push aos seguidores.
+# A parte 2 mostra o torneio seed já publicado ("Qualify seed nexaGO").
+appId: br.com.nexago.nexagoApp
+---
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Criar"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Criação expressa.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1200
+    optional: true
+- tapOn: "(?s)Open Goiânia Beach"
+- waitForAnimationToEnd
+- inputText: "Copa Verão de Areia"
+- pressKey: Enter
+- waitForAnimationToEnd
+- tapOn: "(?s)Arena, clube ou praia"
+- waitForAnimationToEnd
+- inputText: "Arena Sol Nascente"
+- pressKey: Enter
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 500
+    optional: true
+- tapOn: {point: "50%,43%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 600
+    optional: true
+- tapOn: "(?s)Goiás \\(GO\\)"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 600
+    optional: true
+- tapOn: {point: "50%,51%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 600
+    optional: true
+- tapOn: "(?s)Digite para buscar"
+- waitForAnimationToEnd
+- inputText: "Goiânia"
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 800
+    optional: true
+- tapOn: {point: "50%,34%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 800
+    optional: true
+- tapOn: {point: "25%,65%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 800
+    optional: true
+- tapOn: "(?s)Próximo mês"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 600
+    optional: true
+- tapOn: "(?s)16, sábado.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 500
+    optional: true
+- tapOn: "(?s)OK"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 800
+    optional: true
+- tapOn: "(?s)Misto"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2500
+    optional: true

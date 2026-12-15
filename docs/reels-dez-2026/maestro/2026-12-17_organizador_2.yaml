@@ -1,0 +1,43 @@
+# Parte 2: começa no passo 3 com a categoria "Masculino Intermediário" já adicionada (fora da gravação,
+# junto com as datas jan.–nov. 2027 do passo 2). Mostra a regra "4 melhores de 6 etapas" e termina na revisão.
+appId: br.com.nexago.nexagoApp
+---
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Continuar.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true
+- tapOn: "(?s)4 melhores de 6 etapas"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true
+- tapOn: {point: "50%,38%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2500
+    optional: true
+- tapOn: "(?s)Continuar"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Continuar"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 3000
+    optional: true
+- swipe: {start: "50%,70%", end: "50%,50%", duration: 900}
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2500
+    optional: true

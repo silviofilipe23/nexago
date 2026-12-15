@@ -1,0 +1,35 @@
+# Organizador · Torneio avulso (conta seed-organizer, simulador 2). Parte 1: home → Criar → Torneio avulso → passo 1.
+# A parte 2 (2026-12-16_organizador_2) vai do passo 3 à revisão. Nada é publicado.
+appId: br.com.nexago.nexagoApp
+---
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Criar"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Torneio avulso.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: "(?s)Configuração completa"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)Open Goiânia Beach"
+- waitForAnimationToEnd
+- inputText: "Copa Verão de Areia"
+- pressKey: Enter
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 2000
+    optional: true

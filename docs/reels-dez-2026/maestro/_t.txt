@@ -1,0 +1,43 @@
+tap Criar
+pausa 1
+tap Liga / Circuito.*
+pausa 0.8
+tap Criar liga
+pausa 1
+tap Circuito Goiânia Beach
+digitar Circuito Verão de Areia
+teclado
+tap Federação ou produtora
+digitar Verão de Areia Eventos
+teclado
+tap Continuar
+pausa 1
+tapxy 50%,38%
+pausa 0.8
+tap Próximo mês
+tap 16, sábado.*
+tap OK
+pausa 0.8
+tapxy 50%,49%
+pausa 0.8
+tap Próximo mês
+tap Próximo mês
+tap Próximo mês
+tap Próximo mês
+tap Próximo mês
+tap Próximo mês
+tap Próximo mês
+tap Próximo mês
+tap Próximo mês
+tap Próximo mês
+tap 27, sábado.*
+tap OK
+pausa 1
+tap Continuar
+pausa 1
+tap Adicionar categoria.*
+pausa 1
+tap Intermediário
+ate Salvar categoria
+tap Salvar categoria
+pausa 1.5

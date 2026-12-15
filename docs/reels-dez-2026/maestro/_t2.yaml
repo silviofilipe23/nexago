@@ -1,0 +1,107 @@
+appId: br.com.nexago.nexagoApp
+---
+- tapOn: "(?s)Criar"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: "(?s)Liga / Circuito.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 800
+    optional: true
+- tapOn: "(?s)Criar liga"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: "(?s)Circuito Goiânia Beach"
+- waitForAnimationToEnd
+- inputText: "Circuito Verão de Areia"
+- pressKey: Enter
+- waitForAnimationToEnd
+- tapOn: "(?s)Federação ou produtora"
+- waitForAnimationToEnd
+- inputText: "Verão de Areia Eventos"
+- pressKey: Enter
+- waitForAnimationToEnd
+- tapOn: "(?s)Continuar"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: {point: "50%,38%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 800
+    optional: true
+- tapOn: "(?s)Próximo mês"
+- waitForAnimationToEnd
+- tapOn: "(?s)16, sábado.*"
+- waitForAnimationToEnd
+- tapOn: "(?s)OK"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 800
+    optional: true
+- tapOn: {point: "50%,49%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 800
+    optional: true
+- tapOn: "(?s)Próximo mês"
+- waitForAnimationToEnd
+- tapOn: "(?s)Próximo mês"
+- waitForAnimationToEnd
+- tapOn: "(?s)Próximo mês"
+- waitForAnimationToEnd
+- tapOn: "(?s)Próximo mês"
+- waitForAnimationToEnd
+- tapOn: "(?s)Próximo mês"
+- waitForAnimationToEnd
+- tapOn: "(?s)Próximo mês"
+- waitForAnimationToEnd
+- tapOn: "(?s)Próximo mês"
+- waitForAnimationToEnd
+- tapOn: "(?s)Próximo mês"
+- waitForAnimationToEnd
+- tapOn: "(?s)Próximo mês"
+- waitForAnimationToEnd
+- tapOn: "(?s)Próximo mês"
+- waitForAnimationToEnd
+- tapOn: "(?s)27, sábado.*"
+- waitForAnimationToEnd
+- tapOn: "(?s)OK"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: "(?s)Continuar"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: "(?s)Adicionar categoria.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: "(?s)Intermediário"
+- waitForAnimationToEnd
+- scrollUntilVisible: {element: "(?s)Salvar categoria", direction: DOWN, timeout: 15000, speed: 30}
+- tapOn: "(?s)Salvar categoria"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true

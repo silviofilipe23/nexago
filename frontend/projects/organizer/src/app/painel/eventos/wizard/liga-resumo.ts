@@ -148,3 +148,16 @@ export function stageStatusSummary(s: LeagueStageDraft, leagueName: string, inco
     ],
   };
 }
+
+/** Etapa já marcada como Grande Final — uma liga tem no máximo uma. */
+export function existingGrandFinalStage(stages: readonly LeagueStageDraft[]): LeagueStageDraft | null {
+  return stages.find((s) => s.isGrandFinal) ?? null;
+}
+
+const GRAND_FINAL_TOGGLE_DESC = 'Fecha a temporada — recebe os classificados do ranking.';
+
+/** Descrição do switch "É a Grande Final": com a final já definida na liga, diz qual é. */
+export function grandFinalToggleDesc(existing: LeagueStageDraft | null): string {
+  if (!existing) return GRAND_FINAL_TOGGLE_DESC;
+  return `Esta liga já tem uma Grande Final: ${existing.name.trim() || `Etapa ${existing.order}`}.`;
+}

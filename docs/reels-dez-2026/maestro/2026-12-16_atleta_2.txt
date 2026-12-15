@@ -1,0 +1,8 @@
+# Atleta · Reserva confirmada, parte 2: começa na tela "Quadra garantida" (já sem a folha de compartilhar aberta).
+pausa 1.2
+tap Compartilhar
+pausa 2.5
+tapxy 50%,8%
+pausa 1
+tap Ver na agenda
+pausa 3

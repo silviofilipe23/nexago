@@ -784,6 +784,12 @@ export {elevateToAdmin} from "./admin-ops";
 
 export {submitContactMessageSecure} from "./contact-messages";
 
+export {
+  instagramWebhook,
+  onInstagramCommentReplyCreated,
+  refreshInstagramAccessToken,
+} from "./instagram-comment-webhook";
+
 export {onArenaReviewCreatedNotifyManager} from "./arena-review-notify";
 export {sendArenaReviewRequests} from "./arena-review-request";
 export {

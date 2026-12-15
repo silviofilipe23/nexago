@@ -46,6 +46,11 @@ function matchTimeLabel(scheduledAt: Date, now: Date): string {
   return isSameDay(scheduledAt, now) ? TIME_FMT.format(scheduledAt) : SHORT_DATE_TIME_FMT.format(scheduledAt);
 }
 
+/** "1 liga" / "3 ligas" — o número sempre acompanha a palavra. */
+function plural(count: number, singular: string, pluralWord: string): string {
+  return `${count} ${count === 1 ? singular : pluralWord}`;
+}
+
 const STATUS_LABEL: Record<OrganizerTournamentStatus, string> = {
   inscricoes: 'Inscrições abertas',
   encerradas: 'Inscrições encerradas',
@@ -69,94 +74,144 @@ const STATUS_TONE: Record<OrganizerTournamentStatus, 'orange' | 'yellow' | 'gree
   imports: [RouterLink, OgPageHeaderComponent, OgCardComponent, OgIconComponent, OgPillComponent],
   template: `
     <og-page-header title="Início" subtitle="Visão geral dos seus torneios e ligas">
-      <!-- <div class="og-search-box"><og-icon name="search" [size]="15" /><span>Buscar…</span></div> -->
-      <!-- <button type="button" class="og-bell-btn"><og-icon name="bell" [size]="17" /><span class="dot"></span></button> -->
-      <a class="og-mini-btn og-mini-btn-primary" routerLink="/painel/novo-evento"><og-icon name="plus" [size]="14" />Criar evento</a>
+      <a class="og-mini-btn og-mini-btn-primary og-inicio-cta" routerLink="/painel/novo-evento"><og-icon name="plus" [size]="16" />Criar evento</a>
     </og-page-header>
 
     <div class="og-content">
       @if (loading()) {
-        <div class="og-kpi-row">
+        <div class="og-inicio-kpis" aria-hidden="true">
           @for (i of [1, 2, 3, 4]; track i) {
-            <og-card pad="sm" flex="1">
-              <div class="og-skeleton-line" style="width:70%"></div>
+            <og-card pad="sm" class="og-inicio-kpi">
+              <div class="og-skeleton-line" style="width:60%"></div>
               <div class="og-skeleton-line og-skeleton-value" style="width:40%"></div>
+              <div class="og-skeleton-line" style="width:75%"></div>
             </og-card>
           }
         </div>
-        <div class="og-inicio-grid">
-          <og-card kicker="Arrecadação" title="Receita mensal">
-            <div class="og-skeleton-line" style="width:90%"></div>
-            <div class="og-skeleton-line" style="width:75%"></div>
-            <div class="og-skeleton-line" style="width:82%"></div>
-          </og-card>
-          <og-card kicker="Agenda" title="Próximos jogos">
-            <div class="og-skeleton-line" style="width:85%"></div>
-            <div class="og-skeleton-line" style="width:60%"></div>
-          </og-card>
+        <div class="og-inicio-grid" aria-hidden="true">
+          <div class="og-inicio-col">
+            <og-card kicker="Meus eventos" title="Em andamento e inscrições">
+              <div class="og-skeleton-line og-skeleton-block"></div>
+              <div class="og-skeleton-line" style="width:82%"></div>
+            </og-card>
+          </div>
+          <div class="og-inicio-col">
+            <og-card kicker="Agenda" title="Próximos jogos">
+              <div class="og-skeleton-line" style="width:85%"></div>
+              <div class="og-skeleton-line" style="width:60%"></div>
+            </og-card>
+          </div>
         </div>
       } @else {
-        <div class="og-kpi-row">
-          <og-card pad="sm" flex="1">
-            <div class="og-kpi-label">Eventos ativos</div>
-            <div class="og-kpi-value">{{ eventosAtivos().length }}</div>
-            <div class="og-kpi-sub">{{ leagues().length }} liga(s) · {{ inscricoesAbertasCount() }} em inscrições</div>
+        <section class="og-inicio-kpis" aria-label="Indicadores principais">
+          <og-card pad="sm" class="og-inicio-kpi">
+            <div class="og-inicio-kpi-head">
+              <span class="og-kpi-label">Eventos ativos</span>
+              <og-icon class="og-inicio-kpi-icon orange" name="trophy" [size]="20" />
+            </div>
+            <div>
+              <div class="og-kpi-value">{{ eventosAtivos().length }}</div>
+              <div class="og-kpi-sub">{{ ligasLabel() }} · {{ inscricoesAbertasCount() }} com inscrições</div>
+            </div>
           </og-card>
-          <og-card pad="sm" flex="1">
-            <div class="og-kpi-label">Inscritos (eventos ativos)</div>
-            <div class="og-kpi-value">{{ totalInscritos() }}</div>
-            <div class="og-kpi-sub green">{{ inscritosSemanaLabel() }}</div>
+          <og-card pad="sm" class="og-inicio-kpi">
+            <div class="og-inicio-kpi-head">
+              <span class="og-kpi-label">Inscritos (ativos)</span>
+              <og-icon class="og-inicio-kpi-icon green" name="users" [size]="20" />
+            </div>
+            <div>
+              <div class="og-kpi-value">{{ totalInscritos() }}</div>
+              <div class="og-kpi-sub green">{{ inscritosSemanaLabel() }}</div>
+            </div>
           </og-card>
           @if (temCaixa()) {
-            <og-card pad="sm" flex="1">
-              <div class="og-kpi-label">Saldo disponível</div>
-              <div class="og-kpi-value">{{ saldoLabel() }}</div>
-              <div class="og-kpi-sub">{{ pendenteLabel() }} pendente · em {{ saldoEventosCount() }} evento(s)</div>
+            <og-card pad="sm" class="og-inicio-kpi">
+              <div class="og-inicio-kpi-head">
+                <span class="og-kpi-label">Saldo disponível</span>
+                <og-icon class="og-inicio-kpi-icon green" name="cash" [size]="20" />
+              </div>
+              <div>
+                <div class="og-kpi-value">{{ saldoLabel() }}</div>
+                <div class="og-kpi-sub">{{ pendenteLabel() }} pendente · {{ caixasLabel() }}</div>
+              </div>
             </og-card>
           }
-          <og-card pad="sm" flex="1">
-            <div class="og-kpi-label">Jogos hoje</div>
-            <div class="og-kpi-value">{{ jogosHojeCount() }}</div>
-            <div class="og-kpi-sub">{{ jogosHojeSubLabel() }}</div>
+          <og-card pad="sm" class="og-inicio-kpi">
+            <div class="og-inicio-kpi-head">
+              <span class="og-kpi-label">Jogos hoje</span>
+              <og-icon class="og-inicio-kpi-icon" name="court" [size]="20" />
+            </div>
+            <div>
+              <div class="og-kpi-value">{{ jogosHojeCount() }}</div>
+              <div class="og-kpi-sub">{{ jogosHojeSubLabel() }}</div>
+            </div>
           </og-card>
-        </div>
+        </section>
 
         <div class="og-inicio-grid">
-          <og-card kicker="Arrecadação" title="Receita mensal">
-            <!-- mock (fase 2): watchLedger é paginado (limit 30) — sem agregado mensal confiável no
-                 backend, mesma limitação documentada em financeiro.component.ts -->
-            <p class="og-empty">— em breve</p>
-            <div class="og-inicio-eventos-label">Meus eventos</div>
-            @for (t of recentTournaments(); track t.id) {
-              <a class="og-inicio-evento-row" [routerLink]="['/painel/eventos', t.id]">
-                <span class="og-inicio-evento-icon"><og-icon name="trophy" [size]="18" /></span>
-                <span class="og-inicio-evento-body">
-                  <span class="og-inicio-evento-name">{{ t.name }}</span>
-                  <span class="og-inicio-evento-meta">{{ t.sportLabel }} · {{ dateLabel(t.startAt) }}</span>
-                </span>
-                @if (t.capacity) {
-                  <span class="og-inicio-evento-progress">
-                    <span class="row">
-                      <span class="lbl">Inscritos</span>
-                      <span class="val">{{ inscritosDe(t.id) }}/{{ t.capacity }}</span>
-                    </span>
-                    <span class="og-progress"><span [style.width.%]="progressoDe(t)"></span></span>
-                  </span>
+          <div class="og-inicio-col">
+            <og-card kicker="Meus eventos" title="Em andamento e inscrições">
+              <a card-action class="og-inicio-link" routerLink="/painel/eventos">Ver todos</a>
+              <div class="og-inicio-stack">
+                @for (t of recentTournaments(); track t.id) {
+                  <article class="og-inicio-evento">
+                    <div class="og-inicio-evento-top">
+                      <span class="og-inicio-evento-icon"><og-icon name="trophy" [size]="20" /></span>
+                      <div class="og-inicio-evento-body">
+                        <div class="og-inicio-evento-title">
+                          <h3 class="og-inicio-evento-name">{{ t.name }}</h3>
+                          <og-pill [tone]="statusTone[t.status]">{{ statusLabel[t.status] }}</og-pill>
+                        </div>
+                        <p class="og-inicio-evento-meta">{{ t.sportLabel }} · {{ dateLabel(t.startAt) }} · {{ inscricoesLabel(t.id) }}</p>
+                      </div>
+                      <a class="og-mini-btn og-inicio-open" [routerLink]="['/painel/eventos', t.id]" [attr.aria-label]="'Abrir ' + t.name">
+                        Abrir<og-icon name="arrowRight" [size]="14" />
+                      </a>
+                    </div>
+                    @if (t.capacity) {
+                      <div class="og-inicio-lotacao">
+                        <div class="og-inicio-lotacao-row">
+                          <span class="lbl">Lotação das vagas</span>
+                          <span class="val">{{ lotacaoLabel(t) }}</span>
+                        </div>
+                        <span class="og-progress"><span [style.width.%]="progressoDe(t)"></span></span>
+                      </div>
+                    }
+                  </article>
+                } @empty {
+                  <p class="og-empty">Nenhum torneio em andamento ou com inscrições abertas.</p>
                 }
-                <og-pill [tone]="statusTone[t.status]">{{ statusLabel[t.status] }}</og-pill>
-                <span class="og-ghost-btn">Abrir</span>
-              </a>
-            } @empty {
-              <p class="og-empty">
-                Nenhum torneio ainda —
-                <a class="og-empty-link" routerLink="/painel/novo-evento">crie seu primeiro evento</a>
-              </p>
-            }
-          </og-card>
+                <a class="og-inicio-quick" routerLink="/painel/novo-evento">
+                  <span class="og-inicio-quick-icon"><og-icon name="plus" [size]="18" /></span>
+                  <span class="og-inicio-quick-body">
+                    <span class="og-inicio-quick-title">Criar novo torneio ou liga</span>
+                    <span class="og-inicio-quick-sub">Configure categorias, inscrições e chaves em poucos minutos</span>
+                  </span>
+                  <og-icon class="og-inicio-quick-chevron" name="chevron" [size]="18" />
+                </a>
+              </div>
+            </og-card>
 
-          <div class="og-inicio-side">
+            @if (temCaixa()) {
+              <og-card kicker="Arrecadação" title="Receita mensal">
+                <!-- Gráfico mensal fica pra fase 2: watchLedger é paginado (limit 30), sem
+                     agregado mensal confiável no backend — mesma limitação de financeiro.component.ts.
+                     Por isso o destaque é o saldo disponível, não um "acumulado do mês". -->
+                <span card-action class="og-inicio-chip">Gráfico detalhado em breve</span>
+                <div class="og-inicio-receita">
+                  <div class="og-inicio-receita-body">
+                    <span class="og-kpi-label">Disponível para saque</span>
+                    <p class="og-inicio-receita-value">{{ saldoLabel() }}</p>
+                    <p class="og-inicio-receita-sub">Repasses via Pix e cartão prontos para saque.</p>
+                  </div>
+                  <a class="og-mini-btn" routerLink="/painel/financeiro"><og-icon name="receipt" [size]="15" />Ver extrato</a>
+                </div>
+              </og-card>
+            }
+          </div>
+
+          <aside class="og-inicio-col">
             <og-card kicker="Agenda" title="Próximos jogos">
-              <button card-action type="button" class="og-ghost-btn">Ver todos</button>
               @for (j of proximosJogos(); track j.id; let last = $last) {
                 <div class="og-inicio-jogo-row" [class.last]="last">
                   <span class="time">{{ j.time }}</span>
@@ -166,209 +221,29 @@ const STATUS_TONE: Record<OrganizerTournamentStatus, 'orange' | 'yellow' | 'gree
                   </span>
                 </div>
               } @empty {
-                <p class="og-empty">Nenhum jogo agendado</p>
+                <div class="og-inicio-empty">
+                  <span class="og-inicio-empty-icon"><og-icon name="calendar" [size]="20" /></span>
+                  <p class="og-inicio-empty-title">Nenhum jogo agendado</p>
+                  <p class="og-inicio-empty-sub">Quando você gerar as chaves de um torneio, os próximos confrontos aparecem aqui.</p>
+                </div>
               }
             </og-card>
 
-            <og-card kicker="Comunicação" title="Avisos recentes" flex="1">
-              <!-- mock (fase 2): backend não persiste histórico de avisos — sendCategoryCommunication
-                   retorna só pushCount/links, sem gravar nada (ver comunicacao.component.ts) -->
-              <!-- <div class="og-inicio-aviso-row">
-                <span class="og-dot og-dot-yellow"></span>
-                <div>
-                  <div class="txt">3 inscrições pendentes de pagamento — Copa Verão</div>
-                  <div class="time">há 2 horas</div>
-                </div>
+            <og-card kicker="Comunicação" title="Avisos recentes">
+              <!-- Fase 2: o backend não persiste histórico de avisos — sendCategoryCommunication
+                   retorna só pushCount/links, sem gravar nada (ver comunicacao.component.ts). -->
+              <div class="og-inicio-empty">
+                <span class="og-inicio-empty-icon"><og-icon name="broadcast" [size]="20" /></span>
+                <p class="og-inicio-empty-title">Nenhum aviso recente</p>
+                <p class="og-inicio-empty-sub">Envie comunicados rápidos para os atletas inscritos direto pelo painel do evento.</p>
               </div>
-              <div class="og-inicio-aviso-row">
-                <span class="og-dot"></span>
-                <div>
-                  <div class="txt">Rodada 5 da Liga Beach Tennis publicada</div>
-                  <div class="time">ontem</div>
-                </div>
-              </div> -->
             </og-card>
-          </div>
+          </aside>
         </div>
       }
     </div>
   `,
-  styles: `
-    .og-inicio-grid {
-      display: grid;
-      grid-template-columns: 1.4fr 1fr;
-      gap: 16px;
-      flex: 1;
-      min-height: 0;
-    }
-    .og-inicio-eventos-label {
-      font-family: var(--nx-font-mono);
-      font-size: 9.5px;
-      font-weight: 600;
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
-      color: var(--nx-text-dim);
-      margin: 18px 0 10px;
-    }
-    .og-inicio-evento-row {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      padding: 14px 0;
-      border-bottom: 1px solid var(--nx-line);
-      text-decoration: none;
-      color: inherit;
-    }
-    .og-inicio-evento-row:last-child {
-      border-bottom: none;
-    }
-    .og-inicio-evento-icon {
-      width: 40px;
-      height: 40px;
-      border-radius: var(--nx-r-2);
-      flex: none;
-      background: var(--nx-orange-tint);
-      color: var(--nx-orange-500);
-      display: grid;
-      place-items: center;
-    }
-    .og-inicio-evento-body {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-    .og-inicio-evento-name {
-      font-family: var(--nx-font-display);
-      font-weight: 700;
-      font-size: 14px;
-      color: var(--nx-text);
-    }
-    .og-inicio-evento-meta {
-      font-family: var(--nx-font-ui);
-      font-size: 12px;
-      color: var(--nx-text-dim);
-    }
-    .og-inicio-evento-progress {
-      width: 130px;
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
-    .og-inicio-evento-progress .row {
-      display: flex;
-      justify-content: space-between;
-    }
-    .og-inicio-evento-progress .lbl {
-      font-family: var(--nx-font-mono);
-      font-size: 10px;
-      color: var(--nx-text-dim);
-    }
-    .og-inicio-evento-progress .val {
-      font-family: var(--nx-font-mono);
-      font-weight: 700;
-      font-size: 11.5px;
-      color: var(--nx-text);
-    }
-    .og-inicio-side {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      min-height: 0;
-    }
-    .og-inicio-jogo-row {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 10px 0;
-      border-bottom: 1px solid var(--nx-line);
-    }
-    .og-inicio-jogo-row.last {
-      border-bottom: none;
-    }
-    .og-inicio-jogo-row .time {
-      font-family: var(--nx-font-mono);
-      font-weight: 700;
-      font-size: 13px;
-      color: var(--nx-orange-500);
-      width: 44px;
-    }
-    .og-inicio-jogo-row .body {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-    }
-    .og-inicio-jogo-row .partida {
-      font-family: var(--nx-font-display);
-      font-weight: 600;
-      font-size: 12.5px;
-      color: var(--nx-text);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .og-inicio-jogo-row .meta {
-      font-family: var(--nx-font-ui);
-      font-size: 11px;
-      color: var(--nx-text-dim);
-      margin-top: 2px;
-    }
-    .og-inicio-aviso-row {
-      display: flex;
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-    .og-inicio-aviso-row .txt {
-      font-family: var(--nx-font-ui);
-      font-size: 12.5px;
-      color: var(--nx-text);
-    }
-    .og-inicio-aviso-row .time {
-      font-family: var(--nx-font-mono);
-      font-size: 10px;
-      color: var(--nx-text-dim);
-      margin-top: 3px;
-    }
-    .og-empty {
-      font-family: var(--nx-font-ui);
-      font-size: 13px;
-      color: var(--nx-text-mute);
-      padding: 8px 0;
-      margin: 0;
-    }
-    .og-empty-link {
-      color: var(--nx-orange-400);
-      text-decoration: underline;
-    }
-    .og-skeleton-line {
-      height: 12px;
-      border-radius: 4px;
-      background: var(--nx-surface-1);
-      margin: 8px 0;
-      position: relative;
-      overflow: hidden;
-    }
-    .og-skeleton-value {
-      height: 22px;
-    }
-    .og-skeleton-line::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(90deg, transparent, var(--nx-surface-2), transparent);
-      animation: og-shimmer 1.2s infinite;
-    }
-    @keyframes og-shimmer {
-      from {
-        transform: translateX(-100%);
-      }
-      to {
-        transform: translateX(100%);
-      }
-    }
-  `,
+  styleUrl: './panel-inicio.component.scss',
 })
 export class PanelInicioComponent {
   private readonly auth = inject(AuthService);
@@ -404,6 +279,8 @@ export class PanelInicioComponent {
    *  pessoa alcança algum caixa (dono ou gestor de ao menos um evento). */
   protected readonly temCaixa = computed(() => this.saldoEventosCount() > 0);
   protected readonly inscritosSemanaLabel = computed(() => `+${this.inscritosSemana()} esta semana`);
+  protected readonly ligasLabel = computed(() => plural(this.leagues().length, 'liga', 'ligas'));
+  protected readonly caixasLabel = computed(() => plural(this.saldoEventosCount(), 'evento', 'eventos'));
   protected readonly jogosHojeSubLabel = computed(() => {
     const proximo = this.jogosHojeProximo();
     if (proximo) return `Próximo às ${TIME_FMT.format(proximo)}`;
@@ -509,6 +386,18 @@ export class PanelInicioComponent {
 
   protected inscritosDe(tournamentId: string): number {
     return this.inscritosPorTorneio().get(tournamentId) ?? 0;
+  }
+
+  protected inscricoesLabel(tournamentId: string): string {
+    return plural(this.inscritosDe(tournamentId), 'inscrição', 'inscrições');
+  }
+
+  /** "12 / 16 (75%)" — o percentual é o real (pode passar de 100% com vaga extra); só a
+   *  barra é que trava em 100%. */
+  protected lotacaoLabel(t: OrganizerTournament): string {
+    if (!t.capacity) return '';
+    const inscritos = this.inscritosDe(t.id);
+    return `${inscritos} / ${t.capacity} (${Math.round((inscritos / t.capacity) * 100)}%)`;
   }
 
   protected progressoDe(t: OrganizerTournament): number {

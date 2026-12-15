@@ -20,7 +20,7 @@ import { BrLocationsService } from '@nexago/br-locations';
 import { PanelContextService } from '../../shell/panel-context.service';
 import { OgWizardShellComponent } from '../../ui/wizard-shell.component';
 import { OgLigaResumoComponent } from './liga-resumo.component';
-import { stageStatusSummary } from './liga-resumo';
+import { existingGrandFinalStage, grandFinalToggleDesc, stageStatusSummary } from './liga-resumo';
 
 type Step = 1 | 2 | 3;
 
@@ -182,7 +182,13 @@ export function inputToDatetime(v: string): Date | null {
                       </og-form-field>
                     </div>
                     <div class="og-step-toggles">
-                      <og-toggle-row title="É a Grande Final" desc="Fecha a temporada — recebe os classificados do ranking." [on]="stage().isGrandFinal" (toggled)="patchStage({ isGrandFinal: $event })" />
+                      <og-toggle-row
+                        title="É a Grande Final"
+                        [desc]="grandFinalDesc()"
+                        [on]="stage().isGrandFinal"
+                        [disabled]="existingGrandFinal() !== null"
+                        (toggled)="patchStage({ isGrandFinal: $event })"
+                      />
                     </div>
                     <p class="og-liga-note">Local e data de início são obrigatórios: a etapa nasce como torneio publicado, aberto às inscrições, com as categorias da liga.</p>
                   </div>
@@ -288,6 +294,10 @@ export class CriarEtapaComponent {
     title: this.stageName(),
   }));
 
+  /** Grande Final que a liga escolhida já tem; com ela, a nova etapa não pode ser outra. */
+  protected readonly existingGrandFinal = computed(() => existingGrandFinalStage(this.league()?.existingStages ?? []));
+  protected readonly grandFinalDesc = computed(() => grandFinalToggleDesc(this.existingGrandFinal()));
+
   /** CTA da coluna fixa: nomeia o passo seguinte; no último, publica. */
   protected readonly asideCtaLabel = computed(() => {
     const next = STEP_LABELS[this.step()];
@@ -341,7 +351,14 @@ export class CriarEtapaComponent {
       .then((league) => {
         this.league.set(league);
         const nextOrder = league.existingStages.length + 1;
-        this.stage.update((s) => ({ ...s, order: nextOrder, id: `stage-${nextOrder}-${Date.now()}` }));
+        // Marcada como final antes de escolher (ou trocar) a liga: desmarca se a liga já tem uma.
+        const finalTaken = existingGrandFinalStage(league.existingStages) !== null;
+        this.stage.update((s) => ({
+          ...s,
+          order: nextOrder,
+          id: `stage-${nextOrder}-${Date.now()}`,
+          isGrandFinal: s.isGrandFinal && !finalTaken,
+        }));
       })
       .catch((e) => {
         this.league.set(null);
@@ -396,6 +413,10 @@ export class CriarEtapaComponent {
     const uid = this.auth.user()?.uid;
     const league = this.league();
     if (!uid || !league || this.saving()) return;
+    if (this.stage().isGrandFinal && this.existingGrandFinal()) {
+      this.feedback.set({ ok: false, message: 'Esta liga já tem uma Grande Final. Desmarque a opção na etapa.' });
+      return;
+    }
     this.saving.set(true);
     try {
       const tournamentId = await saveLeagueStage({

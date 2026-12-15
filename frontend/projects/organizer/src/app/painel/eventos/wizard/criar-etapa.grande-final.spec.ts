@@ -3,6 +3,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { BR_STATES, BrLocationsService } from '@nexago/br-locations';
 import { AuthService } from '../../../auth/auth.service';
+import { emptyStageDraft, type PublishedLeagueForStageAdd } from '../../data/league-create.model';
 import { PanelContextService } from '../../shell/panel-context.service';
 import { CriarEtapaComponent } from './criar-etapa.component';
 
@@ -65,5 +66,54 @@ describe('CriarEtapaComponent · Grande Final', () => {
 
     expect(fixture.componentInstance['stage']().isGrandFinal).toBeFalse();
     expect(statusType()).toBe('Etapa classificatória');
+  });
+
+  /** Liga publicada com etapas já gravadas — o que `getPublishedLeagueForStageAdd` devolve. */
+  function leagueWith(stages: PublishedLeagueForStageAdd['existingStages']): PublishedLeagueForStageAdd {
+    return {
+      leagueId: 'l1',
+      leagueName: 'Copa Goiás',
+      sport: 'beachTennis',
+      sportRaw: null,
+      city: 'Goiânia',
+      state: 'GO',
+      defaultPriceCents: 22000,
+      rankingTableId: 'state_circuit',
+      paymentMode: 'appPixCard',
+      categoriesRaw: [],
+      existingStages: stages,
+    };
+  }
+
+  describe('liga que já tem Grande Final', () => {
+    beforeEach(async () => {
+      const final = { ...emptyStageDraft(3), id: 's3', name: 'Final de Goiânia', isGrandFinal: true };
+      fixture.componentInstance['league'].set(leagueWith([{ ...emptyStageDraft(1), id: 's1' }, final]));
+      await fixture.whenStable();
+    });
+
+    it('trava o switch e diz qual etapa já é a final', () => {
+      const toggle = grandFinalToggle();
+      expect(toggle.getAttribute('aria-disabled')).toBe('true');
+      expect(toggle.textContent).toContain('Esta liga já tem uma Grande Final: Final de Goiânia.');
+    });
+
+    it('clicar no switch não marca a nova etapa', async () => {
+      grandFinalToggle().click();
+      await fixture.whenStable();
+
+      expect(fixture.componentInstance['stage']().isGrandFinal).toBeFalse();
+      expect(statusType()).toBe('Etapa classificatória');
+    });
+  });
+
+  it('liga sem Grande Final deixa o switch livre', async () => {
+    fixture.componentInstance['league'].set(leagueWith([{ ...emptyStageDraft(1), id: 's1' }]));
+    await fixture.whenStable();
+
+    expect(grandFinalToggle().getAttribute('aria-disabled')).toBeNull();
+    grandFinalToggle().click();
+    await fixture.whenStable();
+    expect(fixture.componentInstance['stage']().isGrandFinal).toBeTrue();
   });
 });

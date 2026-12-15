@@ -1,6 +1,8 @@
 import { emptyLeagueDraft, emptyStageDraft, type LeagueCreateDraft, type LeagueStageDraft } from '../../data/league-create.model';
 import {
   calendarSummary,
+  existingGrandFinalStage,
+  grandFinalToggleDesc,
   leaguePreview,
   maxRankingPoints,
   rankingSummary,
@@ -132,5 +134,19 @@ describe('stageMetaLabel / stageStatusSummary', () => {
     const summary = stageStatusSummary(stage(2), 'Copa Goiás', 'Falta local e data');
     expect(summary.title).toBe('Copa Goiás · Etapa 2');
     expect(summary.rows[0]).toEqual({ label: 'Situação ao publicar', value: 'Falta local e data', tone: 'dim' });
+  });
+
+  it('encontra a Grande Final já definida na liga', () => {
+    const final = { ...stage(3), isGrandFinal: true, name: 'Final de Goiânia' };
+    expect(existingGrandFinalStage([stage(1), final, stage(2)])).toBe(final);
+    expect(existingGrandFinalStage([stage(1), stage(2)])).toBeNull();
+  });
+
+  it('descreve o switch da Grande Final conforme a liga já tenha uma', () => {
+    expect(grandFinalToggleDesc(null)).toBe('Fecha a temporada — recebe os classificados do ranking.');
+    expect(grandFinalToggleDesc({ ...stage(3), isGrandFinal: true, name: 'Final de Goiânia' })).toBe(
+      'Esta liga já tem uma Grande Final: Final de Goiânia.',
+    );
+    expect(grandFinalToggleDesc({ ...stage(4), isGrandFinal: true })).toBe('Esta liga já tem uma Grande Final: Etapa 4.');
   });
 });

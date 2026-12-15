@@ -15,6 +15,7 @@ import { OgFormFieldComponent } from '../../ui/form-field.component';
 import { OgIconComponent } from '../../ui/icon.component';
 import { OgReviewRowComponent } from '../../ui/review-row.component';
 import { OgStepperStaticComponent } from '../../ui/stepper-static.component';
+import { OgToggleRowComponent } from '../../ui/toggle-row.component';
 import { BrLocationsService } from '@nexago/br-locations';
 import { PanelContextService } from '../../shell/panel-context.service';
 import { OgWizardShellComponent } from '../../ui/wizard-shell.component';
@@ -68,6 +69,7 @@ export function inputToDatetime(v: string): Date | null {
     OgCardComponent,
     OgFormFieldComponent,
     OgStepperStaticComponent,
+    OgToggleRowComponent,
     OgReviewRowComponent,
     OgIconComponent,
     OgLigaResumoComponent,
@@ -179,6 +181,9 @@ export function inputToDatetime(v: string): Date | null {
                         <input id="og-new-stage-end" class="og-input-el og-input-mono" type="date" [value]="dateVal(stage().endAt)" (input)="patchStage({ endAt: toDateVal($any($event.target).value) })" />
                       </og-form-field>
                     </div>
+                    <div class="og-step-toggles">
+                      <og-toggle-row title="É a Grande Final" desc="Fecha a temporada — recebe os classificados do ranking." [on]="stage().isGrandFinal" (toggled)="patchStage({ isGrandFinal: $event })" />
+                    </div>
                     <p class="og-liga-note">Local e data de início são obrigatórios: a etapa nasce como torneio publicado, aberto às inscrições, com as categorias da liga.</p>
                   </div>
                 </og-card>
@@ -206,6 +211,7 @@ export function inputToDatetime(v: string): Date | null {
                   <og-review-row label="Liga" [value]="league()?.leagueName ?? '—'" />
                   <og-review-row label="Local" [value]="reviewLocal()" />
                   <og-review-row label="Datas" [value]="reviewDates()" />
+                  <og-review-row label="Tipo" [value]="stage().isGrandFinal ? 'Grande Final' : 'Etapa classificatória'" />
                   <og-review-row label="Categorias" [value]="(league()?.categoriesRaw?.length ?? 0) + ' herdadas da liga'" />
                   <og-review-row label="Quadras" [value]="courtsCount() + ' quadras'" />
                 </og-card>
@@ -276,8 +282,7 @@ export class CriarEtapaComponent {
 
   /** Coluna fixa, igual à do "Editar etapa" da liga. Aqui a etapa sem local/data não publica
    *  (o Continuar barra), então o rótulo diz o que falta em vez de "planejada". O título segue
-   *  o `stageName` da revisão. Grande Final não é escolhida neste fluxo: a etapa nasce
-   *  classificatória, como já gravava. */
+   *  o `stageName` da revisão; o tipo acompanha o switch "É a Grande Final". */
   protected readonly stageStatus = computed(() => ({
     ...stageStatusSummary(this.stage(), this.league()?.leagueName ?? '', 'Falta local e data'),
     title: this.stageName(),

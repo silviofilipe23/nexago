@@ -53,6 +53,7 @@ import {
   type TournamentCategoryDraft,
   type TournamentCreateDraft,
   type TournamentCreateStep,
+  type TournamentVisibility,
   type TournamentSport,
   canContinueFromStep,
   categoryStartError,
@@ -72,7 +73,6 @@ import {
   registrationWindowError,
   suggestCategoryName,
   totalPrizeCents,
-  totalSpots,
   REGISTRATION_HOLD_OPTIONS,
   registrationHoldLabel,
   upToLevelHint,
@@ -106,6 +106,8 @@ import { OgInscricoesResumoComponent } from './inscricoes-resumo.component';
 import { registrationSummary } from './inscricoes-resumo';
 import { OgPremiacaoResumoComponent } from './premiacao-resumo.component';
 import { categoryPrizeCents, prizeSummary } from './premiacao-resumo';
+import { OgRevisaoResumoComponent } from './revisao-resumo.component';
+import { categoriesLabel, reviewDay, reviewDayTime, reviewSummary } from './revisao-resumo';
 import {
   categoriesPanorama,
   categoryEffectivePriceCents,
@@ -166,6 +168,12 @@ const STEP_SUBTITLE: Record<TournamentCreateStep, string> = {
 
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
+/** Opções de visibilidade do passo "Revisão" (cards lado a lado). */
+const VISIBILITY_OPTIONS: readonly { value: TournamentVisibility; title: string; desc: string }[] = [
+  { value: 'publicListing', title: 'Público', desc: 'Aparece na busca e no Competir para todos.' },
+  { value: 'linkOnly', title: 'Por link', desc: 'Só quem tem o link consegue ver e se inscrever.' },
+];
+
 const CAT_START_DAY = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit' });
 const CAT_START_LABEL = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
@@ -194,6 +202,7 @@ function sameDay(a: Date, b: Date): boolean {
     OgLocalResumoComponent,
     OgInscricoesResumoComponent,
     OgPremiacaoResumoComponent,
+    OgRevisaoResumoComponent,
     OgFormFieldComponent,
     OgSelectChipsComponent,
     OgStepperStaticComponent,
@@ -875,45 +884,77 @@ function sameDay(a: Date, b: Date): boolean {
                 </div>
               }
               @case ('review') {
-                <og-card [title]="draft().name || 'Torneio'">
-                  <og-review-row label="Esporte & formato" [value]="reviewSport()" />
-                  <og-review-row label="Local & datas" [value]="reviewLocation()" />
-                  <og-review-row label="Categorias" [value]="reviewCategories()" />
-                  <og-review-row label="Inscrições" [value]="reviewRegistration()" />
-                  <og-review-row label="Premiação" [value]="reviewPrizes()" />
-                  <og-review-row label="Uniforme" [value]="reviewUniform()" />
-                  @if (autoTechnicalTimeoutOffered()) {
-                    <og-review-row label="Tempo técnico" [value]="draft().autoTechnicalTimeout ? 'Automático no 21º ponto' : 'Só quando a dupla pede'" />
-                  }
-                  <og-review-row label="Ranking" [value]="draft().rankingEnabled ? 'Vale pontos · tabela padrão nexaGO' : 'Não vale pontos no ranking'" />
-                </og-card>
-                <og-card title="Visibilidade">
-                  <div style="display:grid;gap:10px">
-                    <og-radio-row
-                      style="cursor:pointer"
-                      [selected]="draft().visibility === 'publicListing'"
-                      title="Público"
-                      desc="Aparece na busca e no Competir para todos."
-                      (click)="patch({ visibility: 'publicListing' })"
-                    />
-                    <og-radio-row
-                      style="cursor:pointer"
-                      [selected]="draft().visibility === 'linkOnly'"
-                      title="Por link"
-                      desc="Só quem tem o link consegue ver e se inscrever."
-                      (click)="patch({ visibility: 'linkOnly' })"
-                    />
+                <div class="og-step-split">
+                  <div class="og-step-split-main">
+                    @if (publishBlock(); as msg) {
+                      <div class="og-banner">{{ msg }}</div>
+                    }
+                    <section class="og-card og-review-checklist" aria-labelledby="og-review-checklist-title">
+                      <header class="og-review-checklist-head">
+                        <div class="og-review-checklist-head-text">
+                          <div class="og-step-aside-kicker">Checklist do torneio</div>
+                          <h2 id="og-review-checklist-title" class="og-card-title">{{ reviewView().title }}</h2>
+                        </div>
+                        <span class="og-review-steps-badge" [class.done]="reviewView().stepsDone === reviewView().stepsTotal">
+                          {{ reviewView().stepsDone }} de {{ reviewView().stepsTotal }} etapas completas
+                        </span>
+                      </header>
+                      <div class="og-review-rows">
+                        <og-review-row label="Esporte & formato" [value]="reviewSport()" (edit)="goToStep(1)" />
+                        <og-review-row label="Local & datas" [value]="reviewLocation()" (edit)="goToStep(2)" />
+                        <og-review-row label="Categorias" [value]="reviewCategories()" (edit)="goToStep(3)" />
+                        <og-review-row label="Inscrições" [value]="reviewRegistration()" (edit)="goToStep(4)" />
+                        <og-review-row label="Premiação" [value]="reviewPrizes()" [tone]="draft().cashPrizesEnabled ? 'win' : null" (edit)="goToStep(5)" />
+                        <og-review-row label="Uniforme" [value]="reviewUniform()" (edit)="goToStep(5)" />
+                        @if (autoTechnicalTimeoutOffered()) {
+                          <og-review-row label="Tempo técnico" [value]="draft().autoTechnicalTimeout ? 'Automático no 21º ponto' : 'Só quando a dupla pede'" (edit)="goToStep(5)" />
+                        }
+                        <og-review-row label="Ranking" [value]="draft().rankingEnabled ? 'Vale pontos · tabela padrão nexaGO' : 'Não vale pontos no ranking'" (edit)="goToStep(5)" />
+                      </div>
+                    </section>
+                    <section class="og-card og-review-visibility" aria-labelledby="og-review-visibility-title">
+                      <header class="og-card-head">
+                        <og-icon class="og-card-head-icon" name="eye" [size]="20" />
+                        <div class="og-card-head-text">
+                          <h2 id="og-review-visibility-title" class="og-card-title">Visibilidade</h2>
+                        </div>
+                      </header>
+                      <div class="og-review-visibility-options" role="radiogroup" aria-labelledby="og-review-visibility-title">
+                        @for (opt of visibilityOptions; track opt.value) {
+                          <button
+                            type="button"
+                            role="radio"
+                            class="og-radio-row"
+                            [class.selected]="draft().visibility === opt.value"
+                            [attr.aria-checked]="draft().visibility === opt.value"
+                            (click)="patch({ visibility: opt.value })"
+                          >
+                            <span class="og-radio-dot">
+                              @if (draft().visibility === opt.value) {
+                                <span></span>
+                              }
+                            </span>
+                            <span class="og-radio-body">
+                              <span class="og-radio-title">{{ opt.title }}</span>
+                              <span class="og-radio-desc">{{ opt.desc }}</span>
+                            </span>
+                          </button>
+                        }
+                      </div>
+                      <div class="og-step-toggles">
+                        <og-toggle-row
+                          title="Mostrar equipes inscritas"
+                          desc="O atleta vê quem já confirmou vaga, dupla por dupla. Desligado, a lista some do app e do portal — a contagem de inscritos continua aparecendo."
+                          [on]="draft().enrolledTeamsVisible"
+                          (toggled)="patch({ enrolledTeamsVisible: $event })"
+                        />
+                      </div>
+                    </section>
                   </div>
-                  <og-toggle-row
-                    title="Mostrar equipes inscritas"
-                    desc="O atleta vê quem já confirmou vaga, dupla por dupla. Desligado, a lista some do app e do portal — a contagem de inscritos continua aparecendo."
-                    [on]="draft().enrolledTeamsVisible"
-                    (toggled)="patch({ enrolledTeamsVisible: $event })"
-                  />
-                </og-card>
-                @if (publishBlock(); as msg) {
-                  <div class="og-banner">{{ msg }}</div>
-                }
+                  <aside class="og-step-split-aside" aria-label="Resumo da publicação">
+                    <og-revisao-resumo [summary]="reviewView()" [ctaLabel]="ctaLabel()" [ctaDisabled]="saving()" (cta)="onCta()" (saveDraft)="saveDraft()" />
+                  </aside>
+                </div>
               }
             }
           }
@@ -1277,6 +1318,12 @@ export class CriarTorneioComponent {
 
   protected readonly isEdit = computed(() => this.draft().tournamentId != null);
 
+  /** Editando torneio que já saiu do rascunho: o CTA final salva e preserva o status. */
+  private isPublishedEdit(): boolean {
+    const status = this.existingListingStatus?.toLowerCase();
+    return this.isEdit() && !!status && !['draft', 'rascunho'].includes(status);
+  }
+
   protected readonly flow = computed(() => {
     if (this.subView() === 'categoria') return 'Categoria';
     if (this.subView() === 'premio') return 'Premiação';
@@ -1303,7 +1350,7 @@ export class CriarTorneioComponent {
       return n > 0 ? `Continuar · ${n} categoria${n > 1 ? 's' : ''}` : 'Continuar';
     }
     if (this.step() === 'review') {
-      if (this.isEdit() && this.existingListingStatus && !['draft', 'rascunho'].includes(this.existingListingStatus.toLowerCase())) return 'Salvar alterações';
+      if (this.isPublishedEdit()) return 'Salvar alterações';
       return 'Publicar torneio';
     }
     return 'Continuar';
@@ -1319,6 +1366,8 @@ export class CriarTorneioComponent {
   protected readonly locSummary = computed(() => locationSummary(this.draft()));
   protected readonly regSummary = computed(() => registrationSummary(this.draft()));
   protected readonly prizeSummaryView = computed(() => prizeSummary(this.draft()));
+  protected readonly reviewView = computed(() => reviewSummary(this.draft(), this.coverPreviewUrl(), this.isPublishedEdit()));
+  protected readonly visibilityOptions = VISIBILITY_OPTIONS;
 
   protected readonly windowError = computed(() => registrationWindowError(this.draft()));
   protected readonly categoryStartError = categoryStartError;
@@ -2004,7 +2053,7 @@ export class CriarTorneioComponent {
     }
     this.saving.set(true);
     try {
-      const isPublishedEdit = this.isEdit() && this.existingListingStatus && !['draft', 'rascunho'].includes(this.existingListingStatus.toLowerCase());
+      const isPublishedEdit = this.isPublishedEdit();
       const id = await publishTournamentDraft({
         draft,
         managerId: uid,
@@ -2040,18 +2089,17 @@ export class CriarTorneioComponent {
 
   protected reviewLocation(): string {
     const d = this.draft();
-    const dates = d.startAt ? `${dateToInput(d.startAt)} a ${dateToInput(d.endAt)}` : 'Data a confirmar';
+    const dates = d.startAt ? `${reviewDay(d.startAt)} a ${reviewDay(d.endAt)}` : 'Data a confirmar';
     return `${d.locationName.trim()}, ${d.city.trim()} · ${dates} · ${d.courtsCount} quadras`;
   }
 
   protected reviewCategories(): string {
-    const d = this.draft();
-    return `${d.categories.length} categorias · ${totalSpots(d)} vagas no total`;
+    return `${categoriesLabel(this.draft())} no total`;
   }
 
   protected reviewRegistration(): string {
     const d = this.draft();
-    const period = `${datetimeToInput(d.registrationOpensAt)}–${datetimeToInput(d.registrationClosesAt)}`;
+    const period = `${reviewDayTime(d.registrationOpensAt)} → ${reviewDayTime(d.registrationClosesAt)}`;
     const payment = paymentSummaryLabel(d.paymentMode, d.onlinePaymentMethods);
     const waitlist = d.waitlistEnabled ? 'lista de espera ativa' : 'sem lista de espera';
     const hold = d.registrationHoldEnabled

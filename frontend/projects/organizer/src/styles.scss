@@ -2388,9 +2388,9 @@ button {
 
 .og-review-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 20px;
-  padding: 13px 0;
+  padding: 12px 0;
   border-bottom: 1px solid var(--nx-line);
 }
 
@@ -2411,9 +2411,44 @@ button {
 
 .og-review-value {
   flex: 1;
+  min-width: 0;
   font-family: var(--nx-font-ui);
   font-size: 13.5px;
+  line-height: 1.45;
   color: var(--nx-text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.og-review-value.win {
+  color: var(--nx-win);
+}
+
+.og-review-edit {
+  flex: none;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--nx-r-2);
+  background: var(--nx-surface-1);
+  border: 1px solid var(--nx-line);
+  color: var(--nx-text-mute);
+  font-family: var(--nx-font-display);
+  font-weight: 600;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: color var(--nx-d-fast) var(--nx-ease-out);
+}
+
+.og-review-edit:hover {
+  color: var(--nx-text);
+}
+
+.og-review-edit:focus-visible {
+  outline: 2px solid var(--nx-orange-500);
+  outline-offset: 2px;
 }
 
 .og-stepper {
@@ -3351,6 +3386,107 @@ button {
 .og-rules-pair-part + .og-rules-pair-part {
   padding-top: 16px;
   border-top: 1px solid var(--nx-line);
+}
+
+/* Passo "Revisão": checklist com "Editar" por linha + visibilidade em cards lado a lado. */
+.og-review-checklist,
+.og-review-visibility {
+  gap: 16px;
+}
+
+.og-review-checklist-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--nx-line);
+}
+
+.og-review-checklist-head-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.og-review-checklist-head .og-card-title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.og-review-steps-badge {
+  flex: none;
+  padding: 4px 12px;
+  border-radius: var(--nx-r-pill);
+  background: color-mix(in srgb, var(--nx-pending) 16%, transparent);
+  color: var(--nx-pending);
+  font-family: var(--nx-font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.og-review-steps-badge.done {
+  background: color-mix(in srgb, var(--nx-win) 16%, transparent);
+  color: var(--nx-win);
+}
+
+.og-review-rows .og-review-row:last-child {
+  padding-bottom: 0;
+}
+
+.og-review-visibility > .og-card-head {
+  margin-bottom: 0;
+}
+
+.og-review-visibility .og-card-title {
+  margin: 0;
+}
+
+.og-review-visibility-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.og-review-visibility-options .og-radio-row {
+  font: inherit;
+  color: inherit;
+}
+
+.og-review-visibility-options .og-radio-row:not(.selected):hover {
+  background: var(--nx-surface-1);
+}
+
+.og-review-visibility-options .og-radio-row:focus-visible {
+  outline: 2px solid var(--nx-orange-500);
+  outline-offset: 2px;
+}
+
+.og-review-visibility-options .og-radio-title,
+.og-review-visibility-options .og-radio-desc {
+  display: block;
+}
+
+@container (max-width: 640px) {
+  .og-review-visibility-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .og-review-checklist-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .og-review-row {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+
+  .og-review-label {
+    width: 100%;
+  }
 }
 
 @container (max-width: 1040px) {

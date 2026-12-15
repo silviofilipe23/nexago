@@ -3516,6 +3516,329 @@ button {
   }
 }
 
+/* ── Wizard de liga (Identidade, Temporada, Ranking, Etapas, Editar etapa) ──
+   Mesma grade 2/3 + 1/3 dos passos do torneio (`.og-step-split`); aqui só o que é da liga. */
+
+.og-liga-note {
+  margin: 0;
+  font-family: var(--nx-font-ui);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--nx-text-mute);
+  text-wrap: pretty;
+}
+
+/* Stepper compacto (etapas planejadas, vagas na final): caixa única com os botões dentro. */
+.og-liga-compact-stepper .og-stepper {
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-r-3);
+  background: var(--nx-bg);
+}
+
+.og-liga-compact-stepper .og-stepper-btn {
+  width: 38px;
+  height: 38px;
+  flex: none;
+}
+
+/* Temporada: etapas planejadas ao lado do switch da Grande Final, separados por uma linha. */
+.og-liga-season-row {
+  align-items: end;
+  padding-top: 16px;
+  border-top: 1px solid var(--nx-line);
+}
+
+/* Ranking: três regras de contagem lado a lado. */
+.og-liga-counting {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.og-radio-row.og-liga-counting-option {
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  font: inherit;
+  color: inherit;
+}
+
+.og-liga-counting-option .og-radio-dot {
+  margin-top: 0;
+}
+
+.og-liga-counting-option .og-radio-title {
+  font-family: var(--nx-font-ui);
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.og-liga-counting-option:focus-visible {
+  outline: 2px solid var(--nx-orange-500);
+  outline-offset: 2px;
+}
+
+.og-liga-points {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.og-liga-points .og-field {
+  min-width: 0;
+}
+
+.og-liga-final {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: center;
+}
+
+.og-liga-final-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.og-liga-final-text .og-card-title {
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.og-liga-wildcard {
+  margin-top: 16px;
+}
+
+.og-liga-wildcard-spots {
+  margin-top: 12px;
+}
+
+/* Etapas: linha por etapa; definida (local + data) ganha a borda e o número em verde. */
+.og-liga-stages {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.og-liga-stage {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--nx-r-3);
+  background: var(--nx-bg);
+  border: 1px solid var(--nx-line);
+}
+
+.og-liga-stage.defined {
+  border-color: rgba(43, 209, 126, 0.35);
+}
+
+.og-liga-stage-n {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--nx-r-2);
+  background: var(--nx-surface-1);
+  border: 1px solid var(--nx-line);
+  font-family: var(--nx-font-mono);
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--nx-text-mute);
+}
+
+.og-liga-stage.defined .og-liga-stage-n {
+  background: rgba(43, 209, 126, 0.16);
+  border-color: transparent;
+  color: var(--nx-win);
+}
+
+.og-liga-stage-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.og-liga-stage-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.og-liga-stage-name {
+  margin: 0;
+  font-family: var(--nx-font-ui);
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--nx-text);
+  overflow-wrap: anywhere;
+}
+
+.og-liga-stage-tag {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: var(--nx-r-pill);
+  background: var(--nx-surface-1);
+  border: 1px solid var(--nx-line);
+  font-family: var(--nx-font-ui);
+  font-weight: 600;
+  font-size: 11px;
+  color: var(--nx-orange-500);
+}
+
+.og-liga-stage-meta {
+  margin: 0;
+  font-family: var(--nx-font-ui);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--nx-text-mute);
+  font-variant-numeric: tabular-nums;
+}
+
+.og-liga-stage-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.og-liga-stage-remove.og-ghost-btn {
+  color: var(--nx-live);
+}
+
+.og-liga-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--nx-r-3);
+  background: var(--nx-bg);
+  border: 1px solid var(--nx-line);
+  color: var(--nx-orange-500);
+}
+
+.og-liga-info og-icon {
+  flex: none;
+  display: inline-flex;
+}
+
+.og-liga-info p {
+  margin: 0;
+  font-family: var(--nx-font-ui);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--nx-text-mute);
+}
+
+.og-liga-info strong {
+  font-weight: 600;
+  color: var(--nx-orange-500);
+}
+
+/* Identidade: o card do circuito como aparece no app. */
+.og-liga-preview {
+  overflow: hidden;
+  border-radius: var(--nx-r-4);
+  background: var(--nx-bg);
+  border: 1px solid var(--nx-line);
+  display: flex;
+  flex-direction: column;
+}
+
+.og-liga-preview-cover {
+  position: relative;
+  height: 144px;
+  background-color: var(--nx-surface-1);
+  background-image: linear-gradient(135deg, rgba(255, 106, 26, 0.35), rgba(255, 106, 26, 0.05));
+  background-size: cover;
+  background-position: center;
+}
+
+.og-liga-preview-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(10, 10, 12, 0.85), transparent 60%);
+}
+
+.og-liga-preview-sport {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 4px 12px;
+  border-radius: var(--nx-r-pill);
+  background: var(--nx-orange-500);
+  color: var(--nx-text-on-orange);
+  font-family: var(--nx-font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.og-liga-preview-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.og-liga-preview-title {
+  margin: 0;
+  font-family: var(--nx-font-display);
+  font-weight: 700;
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--nx-text);
+  overflow-wrap: anywhere;
+}
+
+.og-liga-preview-title.placeholder {
+  color: var(--nx-text-dim);
+}
+
+.og-liga-preview-sub {
+  margin: 0;
+  font-family: var(--nx-font-ui);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--nx-text-mute);
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 760px) {
+  .og-liga-counting {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .og-liga-points {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .og-liga-stage {
+    flex-wrap: wrap;
+  }
+
+  .og-liga-stage-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+@container (max-width: 640px) {
+  .og-liga-final {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ── Construtor de categoria (wizard de torneio) ────────────────
    Formulário em 2/3 e resumo fixo em 1/3; com pouca largura o resumo desce pro fim. O resumo
    gruda no topo do `.og-wizard-body`, que é quem rola. Os cortes medem a coluna do wizard (a

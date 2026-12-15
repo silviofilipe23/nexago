@@ -20,6 +20,7 @@ export type OgIconName =
   | 'bracket'
   | 'whistle'
   | 'alert'
+  | 'info'
   | 'clock'
   | 'grid'
   | 'calendar'
@@ -126,6 +127,9 @@ export type OgIconName =
         }
         @case ('alert') {
           <circle cx="12" cy="12" r="10" /><path d="M12 8v4M12 16h.01" />
+        }
+        @case ('info') {
+          <circle cx="12" cy="12" r="10" /><path d="M12 16v-4.5M12 8h.01" />
         }
         @case ('clock') {
           <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" />

@@ -60,6 +60,18 @@ import { OgStepperStaticComponent } from '../../ui/stepper-static.component';
 import { OgToggleRowComponent } from '../../ui/toggle-row.component';
 import { BrLocationsService } from '@nexago/br-locations';
 import { OgWizardShellComponent } from '../../ui/wizard-shell.component';
+import { OgLigaResumoComponent } from './liga-resumo.component';
+import {
+  type LeagueAsideSummary,
+  calendarSummary,
+  isStageDefined,
+  leaguePreview,
+  rankingSummary,
+  seasonSummary,
+  stageDisplayName,
+  stageMetaLabel,
+  stageStatusSummary,
+} from './liga-resumo';
 
 type Step = 1 | 2 | 3 | 4 | 5 | 6;
 type SubView = 'categoria' | 'etapa' | null;
@@ -78,7 +90,9 @@ const SUBTITLES = [
 ];
 
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
-const SHORT_DATE = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' });
+
+/** Cabeçalho da prévia do passo "Identidade" — o card do circuito entra projetado. */
+const PREVIEW_HEAD: LeagueAsideSummary = { title: 'Como aparece no app', rows: [] };
 
 function dateToInput(d: Date | null): string {
   if (!d) return '';
@@ -119,6 +133,7 @@ interface RemoveTarget {
     OgReviewRowComponent,
     OgIconComponent,
     OgConfirmDialogComponent,
+    OgLigaResumoComponent,
   ],
   template: `
     @if (publishedId(); as pubId) {
@@ -206,104 +221,147 @@ interface RemoveTarget {
             </og-card>
           }
           @case ('etapa') {
-            <og-card title="Etapa">
-              <div class="og-field-grid">
-                <og-form-field label="Nome (vazio = 'Liga · Etapa N')">
-                  <input class="og-input-el" [value]="stage().name" (input)="patchStage({ name: $any($event.target).value })" />
-                </og-form-field>
-                <og-form-field label="Local / arena">
-                  <input class="og-input-el" [value]="stage().locationName" (input)="patchStage({ locationName: $any($event.target).value })" />
-                </og-form-field>
+            <div class="og-step-split">
+              <div class="og-step-split-main">
+                <og-card title="Etapa" icon="calendar">
+                  <div class="og-step-stack">
+                    <div class="og-field-grid">
+                      <og-form-field label="Nome (vazio = 'Liga · Etapa N')" forId="og-stage-name">
+                        <input id="og-stage-name" class="og-input-el" [value]="stage().name" (input)="patchStage({ name: $any($event.target).value })" placeholder="Ex.: Etapa 1 — Goiânia" />
+                      </og-form-field>
+                      <og-form-field label="Local / arena" forId="og-stage-arena">
+                        <input id="og-stage-arena" class="og-input-el" [value]="stage().locationName" (input)="patchStage({ locationName: $any($event.target).value })" placeholder="Ex.: Arena ErreJota" />
+                      </og-form-field>
+                    </div>
+                    <div class="og-field-grid">
+                      <og-form-field label="UF da etapa (vazio = UF da liga)" forId="og-stage-uf">
+                        <select id="og-stage-uf" class="og-select-el" (change)="onStageStateChange($any($event.target).value)">
+                          <option value="">— usa UF da liga —</option>
+                          @for (s of brLocations.states; track s.sigla) {
+                            <option [value]="s.sigla" [selected]="s.sigla === stage().state">{{ s.name }} ({{ s.sigla }})</option>
+                          }
+                        </select>
+                      </og-form-field>
+                      <og-form-field label="Cidade (vazio = cidade da liga)" forId="og-stage-city">
+                        <select id="og-stage-city" class="og-select-el" [disabled]="!stageEffectiveState()" (change)="patchStage({ city: $any($event.target).value })">
+                          <option value="">{{ !stageEffectiveState() ? 'Defina a UF da liga primeiro' : '— usa cidade da liga —' }}</option>
+                          @for (c of citiesForStageState(); track c) {
+                            <option [value]="c" [selected]="c === stage().city">{{ c }}</option>
+                          }
+                        </select>
+                      </og-form-field>
+                    </div>
+                    <div class="og-field-grid">
+                      <og-form-field label="Início" forId="og-stage-start">
+                        <input id="og-stage-start" class="og-input-el og-input-mono" type="date" [value]="dateVal(stage().startAt)" (input)="patchStage({ startAt: toDateVal($any($event.target).value) })" />
+                      </og-form-field>
+                      <og-form-field label="Fim" forId="og-stage-end">
+                        <input id="og-stage-end" class="og-input-el og-input-mono" type="date" [value]="dateVal(stage().endAt)" (input)="patchStage({ endAt: toDateVal($any($event.target).value) })" />
+                      </og-form-field>
+                    </div>
+                    <div class="og-step-toggles">
+                      <og-toggle-row title="É a Grande Final" desc="Fecha a temporada — recebe os classificados do ranking." [on]="stage().isGrandFinal" (toggled)="patchStage({ isGrandFinal: $event })" />
+                    </div>
+                    <p class="og-liga-note">Com local e data preenchidos a etapa nasce como torneio publicado junto com a liga. Sem eles, fica planejada (pendente).</p>
+                  </div>
+                </og-card>
               </div>
-              <div class="og-field-grid" style="margin-top:16px">
-                <og-form-field label="UF da etapa (vazio = UF da liga)">
-                  <select class="og-select-el" (change)="onStageStateChange($any($event.target).value)">
-                    <option value="">— usa UF da liga —</option>
-                    @for (s of brLocations.states; track s.sigla) {
-                      <option [value]="s.sigla" [selected]="s.sigla === stage().state">{{ s.name }} ({{ s.sigla }})</option>
-                    }
-                  </select>
-                </og-form-field>
-                <og-form-field label="Cidade (vazio = cidade da liga)">
-                  <select class="og-select-el" [disabled]="!stageEffectiveState()" (change)="patchStage({ city: $any($event.target).value })">
-                    <option value="">{{ !stageEffectiveState() ? 'Defina a UF da liga primeiro' : '— usa cidade da liga —' }}</option>
-                    @for (c of citiesForStageState(); track c) {
-                      <option [value]="c" [selected]="c === stage().city">{{ c }}</option>
-                    }
-                  </select>
-                </og-form-field>
-              </div>
-              <div class="og-field-grid" style="margin-top:16px">
-                <og-form-field label="Início">
-                  <input class="og-input-el" type="date" [value]="dateVal(stage().startAt)" (input)="patchStage({ startAt: toDateVal($any($event.target).value) })" />
-                </og-form-field>
-                <og-form-field label="Fim">
-                  <input class="og-input-el" type="date" [value]="dateVal(stage().endAt)" (input)="patchStage({ endAt: toDateVal($any($event.target).value) })" />
-                </og-form-field>
-              </div>
-              <div style="margin-top:14px">
-                <og-toggle-row title="É a Grande Final" desc="Fecha a temporada — recebe os classificados do ranking." [on]="stage().isGrandFinal" (toggled)="patchStage({ isGrandFinal: $event })" />
-              </div>
-              <p class="og-wizard-hint">Com local e data preenchidos a etapa nasce como torneio publicado junto com a liga. Sem eles, fica planejada (pendente).</p>
-            </og-card>
+              <aside class="og-step-split-aside" aria-label="Status da etapa">
+                <og-liga-resumo kicker="Status da etapa" [summary]="stageStatus()" ctaLabel="Salvar etapa" ctaIcon="check" (cta)="onCta()" />
+              </aside>
+            </div>
           }
           @default {
             @switch (step()) {
               @case (1) {
-                <og-card title="Detalhes">
-                  <div class="og-field-grid">
-                    <og-form-field label="Esporte">
-                      <og-select-chips [options]="sportOptions" [active]="sportLabel[draft().sport]" (changed)="setSport($event)" />
-                    </og-form-field>
-                    <og-form-field label="Nome da liga">
-                      <input class="og-input-el" [value]="draft().name" (input)="patch({ name: $any($event.target).value })" placeholder="Ex.: Copa Goiás Beach 2026" />
-                    </og-form-field>
+                <div class="og-step-split">
+                  <div class="og-step-split-main">
+                    <og-card title="Detalhes" icon="flag">
+                      <div class="og-step-stack">
+                        <og-form-field label="Esporte">
+                          <og-select-chips [options]="sportOptions" [active]="sportLabel[draft().sport]" (changed)="setSport($event)" />
+                        </og-form-field>
+                        <div class="og-field-grid">
+                          <og-form-field label="Nome da liga" forId="og-league-name">
+                            <input id="og-league-name" class="og-input-el" [value]="draft().name" (input)="patch({ name: $any($event.target).value })" placeholder="Ex.: Copa Goiás Beach 2026" />
+                          </og-form-field>
+                          <og-form-field label="Organização (opcional)" forId="og-league-org">
+                            <input id="og-league-org" class="og-input-el" [value]="draft().organizationName" (input)="patch({ organizationName: $any($event.target).value })" placeholder="Ex.: Federação Goiana / Arena Pro" />
+                          </og-form-field>
+                        </div>
+                        <div class="og-field-grid">
+                          <og-form-field label="UF" forId="og-league-uf">
+                            <select id="og-league-uf" class="og-select-el" (change)="onStateChange($any($event.target).value)">
+                              <option value="">Selecione</option>
+                              @for (s of brLocations.states; track s.sigla) {
+                                <option [value]="s.sigla" [selected]="s.sigla === draft().state">{{ s.name }} ({{ s.sigla }})</option>
+                              }
+                            </select>
+                          </og-form-field>
+                          <og-form-field label="Cidade-sede" forId="og-league-city">
+                            <select id="og-league-city" class="og-select-el" [disabled]="!draft().state" (change)="patch({ city: $any($event.target).value })">
+                              <option value="">{{ !draft().state ? 'Selecione a UF primeiro' : (brLocations.loaded() ? 'Selecione' : 'Carregando…') }}</option>
+                              @for (c of citiesForState(); track c) {
+                                <option [value]="c" [selected]="c === draft().city">{{ c }}</option>
+                              }
+                            </select>
+                          </og-form-field>
+                        </div>
+                        <og-form-field label="Descrição (opcional)" forId="og-league-desc">
+                          <textarea
+                            id="og-league-desc"
+                            class="og-textarea-el"
+                            rows="4"
+                            placeholder="Apresente a proposta do circuito, critérios de participação e diferenciais da temporada."
+                            [value]="draft().description"
+                            (input)="patch({ description: $any($event.target).value })"
+                          ></textarea>
+                        </og-form-field>
+                      </div>
+                    </og-card>
                   </div>
-                  <div class="og-field-grid" style="margin-top:16px">
-                    <og-form-field label="Organização (opcional)">
-                      <input class="og-input-el" [value]="draft().organizationName" (input)="patch({ organizationName: $any($event.target).value })" />
-                    </og-form-field>
-                    <og-form-field label="UF">
-                      <select class="og-select-el" (change)="onStateChange($any($event.target).value)">
-                        <option value="">Selecione</option>
-                        @for (s of brLocations.states; track s.sigla) {
-                          <option [value]="s.sigla" [selected]="s.sigla === draft().state">{{ s.name }} ({{ s.sigla }})</option>
-                        }
-                      </select>
-                    </og-form-field>
-                    <og-form-field label="Cidade-sede">
-                      <select class="og-select-el" [disabled]="!draft().state" (change)="patch({ city: $any($event.target).value })">
-                        <option value="">{{ !draft().state ? 'Selecione a UF primeiro' : (brLocations.loaded() ? 'Selecione' : 'Carregando…') }}</option>
-                        @for (c of citiesForState(); track c) {
-                          <option [value]="c" [selected]="c === draft().city">{{ c }}</option>
-                        }
-                      </select>
-                    </og-form-field>
-                  </div>
-                  <div style="margin-top:16px">
-                    <og-form-field label="Descrição (opcional)">
-                      <textarea class="og-textarea-el" rows="3" [value]="draft().description" (input)="patch({ description: $any($event.target).value })"></textarea>
-                    </og-form-field>
-                  </div>
-                </og-card>
+                  <aside class="og-step-split-aside" aria-label="Prévia do circuito no app">
+                    <og-liga-resumo kicker="Prévia do circuito" [summary]="previewHead" [ctaLabel]="asideCtaLabel()" (cta)="onCta()">
+                      <article class="og-liga-preview" aria-label="Prévia do card da liga no app">
+                        <div class="og-liga-preview-cover" [style.background-image]="preview().coverUrl ? 'url(&quot;' + preview().coverUrl + '&quot;)' : null">
+                          <div class="og-liga-preview-scrim" aria-hidden="true"></div>
+                          <span class="og-liga-preview-sport">{{ preview().sport }}</span>
+                        </div>
+                        <div class="og-liga-preview-body">
+                          <h3 class="og-liga-preview-title" [class.placeholder]="!preview().hasTitle">{{ preview().title }}</h3>
+                          <p class="og-liga-preview-sub">{{ preview().subtitle }}</p>
+                        </div>
+                      </article>
+                    </og-liga-resumo>
+                  </aside>
+                </div>
               }
               @case (2) {
-                <og-card kicker="Temporada" title="Intervalo do circuito">
-                  <div class="og-field-grid">
-                    <og-form-field label="Começa em">
-                      <input class="og-input-el" type="date" [value]="dateVal(draft().seasonStartAt)" (input)="patch({ seasonStartAt: toDateVal($any($event.target).value) })" />
-                    </og-form-field>
-                    <og-form-field label="Termina em">
-                      <input class="og-input-el" type="date" [value]="dateVal(draft().seasonEndAt)" (input)="patch({ seasonEndAt: toDateVal($any($event.target).value) })" />
-                    </og-form-field>
+                <div class="og-step-split">
+                  <div class="og-step-split-main">
+                    <og-card kicker="Temporada" title="Intervalo do circuito" icon="calendar">
+                      <div class="og-step-stack">
+                        <div class="og-field-grid">
+                          <og-form-field label="Começa em" forId="og-season-start">
+                            <input id="og-season-start" class="og-input-el og-input-mono" type="date" [value]="dateVal(draft().seasonStartAt)" (input)="patch({ seasonStartAt: toDateVal($any($event.target).value) })" />
+                          </og-form-field>
+                          <og-form-field label="Termina em" forId="og-season-end">
+                            <input id="og-season-end" class="og-input-el og-input-mono" type="date" [value]="dateVal(draft().seasonEndAt)" (input)="patch({ seasonEndAt: toDateVal($any($event.target).value) })" />
+                          </og-form-field>
+                        </div>
+                        <div class="og-field-grid og-liga-season-row">
+                          <og-stepper-static class="og-liga-compact-stepper" label="Etapas planejadas" [value]="'' + draft().plannedStagesCount" suffix="etapas" (bump)="bumpPlanned($event)" />
+                          <div class="og-step-toggles">
+                            <og-toggle-row title="Grande Final" desc="Fecha a temporada com os melhores do ranking." [on]="draft().grandFinalEnabled" (toggled)="patch({ grandFinalEnabled: $event })" />
+                          </div>
+                        </div>
+                      </div>
+                    </og-card>
                   </div>
-                  <div style="margin-top:16px">
-                    <og-stepper-static label="Etapas planejadas" [value]="'' + draft().plannedStagesCount" suffix="etapas" (bump)="bumpPlanned($event)" />
-                  </div>
-                  <div style="margin-top:14px">
-                    <og-toggle-row title="Grande Final" desc="Fecha a temporada com os melhores do ranking." [on]="draft().grandFinalEnabled" (toggled)="patch({ grandFinalEnabled: $event })" />
-                  </div>
-                </og-card>
+                  <aside class="og-step-split-aside" aria-label="Resumo da temporada">
+                    <og-liga-resumo kicker="Resumo da temporada" [summary]="seasonView()" [ctaLabel]="asideCtaLabel()" (cta)="onCta()" />
+                  </aside>
+                </div>
               }
               @case (3) {
                 <og-card title="Categorias da liga">
@@ -325,67 +383,103 @@ interface RemoveTarget {
                 </og-card>
               }
               @case (4) {
-                <og-card kicker="Contagem" title="Como os pontos somam">
-                  <div style="display:grid;gap:10px">
-                    @for (mode of countingModes; track mode) {
-                      <div class="og-radio-row" [class.selected]="draft().countingStagesMode === mode" style="cursor:pointer" (click)="patch({ countingStagesMode: mode })">
-                        <span class="og-radio-dot">
-                          @if (draft().countingStagesMode === mode) {
-                            <span></span>
-                          }
-                        </span>
-                        <div class="og-radio-body">
-                          <div class="og-radio-title">{{ countingLabel[mode] }}</div>
-                        </div>
+                <div class="og-step-split">
+                  <div class="og-step-split-main">
+                    <og-card kicker="Contagem" title="Como os pontos somam">
+                      <div class="og-liga-counting" role="radiogroup" aria-label="Regra de contagem de pontos">
+                        @for (mode of countingModes; track mode) {
+                          <button
+                            type="button"
+                            role="radio"
+                            class="og-radio-row og-liga-counting-option"
+                            [class.selected]="draft().countingStagesMode === mode"
+                            [attr.aria-checked]="draft().countingStagesMode === mode"
+                            (click)="patch({ countingStagesMode: mode })"
+                          >
+                            <span class="og-radio-dot">
+                              @if (draft().countingStagesMode === mode) {
+                                <span></span>
+                              }
+                            </span>
+                            <span class="og-radio-title">{{ countingLabel[mode] }}</span>
+                          </button>
+                        }
                       </div>
-                    }
+                    </og-card>
+                    <og-card kicker="Pontuação" title="Tabela por colocação">
+                      @if (isCustomTable()) {
+                        <button card-action type="button" class="og-ghost-btn" (click)="resetPoints()">Restaurar padrão nexaGO</button>
+                      }
+                      <div class="og-liga-points">
+                        @for (key of pointKeys; track key) {
+                          <og-form-field [label]="pointFieldLabel(key)" [forId]="'og-points-' + key">
+                            <input [id]="'og-points-' + key" class="og-input-el og-input-mono" type="number" min="0" step="10" [value]="pointsOf(key)" (input)="setPoints(key, $any($event.target).value)" />
+                          </og-form-field>
+                        }
+                      </div>
+                    </og-card>
+                    <og-card>
+                      <div class="og-liga-final">
+                        <div class="og-liga-final-text">
+                          <div class="og-card-kicker">Grande Final</div>
+                          <div class="og-card-title">Classificação</div>
+                          <p class="og-liga-note">Quantidade de duplas ou atletas que garantem vaga na decisão da temporada.</p>
+                        </div>
+                        <og-stepper-static class="og-liga-compact-stepper" label="Vagas na Grande Final" [value]="'' + draft().grandFinalSpots" suffix="vagas" (bump)="bumpGrandFinalSpots($event)" />
+                      </div>
+                      <div class="og-step-toggles og-liga-wildcard">
+                        <og-toggle-row title="Convites (wildcard)" desc="Vagas extras por convite do organizador." [on]="draft().wildcardEnabled" (toggled)="patch({ wildcardEnabled: $event })" />
+                      </div>
+                      @if (draft().wildcardEnabled) {
+                        <div class="og-field-grid og-liga-wildcard-spots">
+                          <og-stepper-static class="og-liga-compact-stepper" label="Vagas por convite" [value]="'' + draft().wildcardSpots" suffix="vagas" (bump)="bumpWildcardSpots($event)" />
+                        </div>
+                      }
+                    </og-card>
                   </div>
-                </og-card>
-                <og-card kicker="Pontuação" title="Tabela por colocação">
-                  <div class="og-field-grid">
-                    @for (key of pointKeys; track key) {
-                      <og-form-field [label]="pointLabel[key] + ' (pts)'">
-                        <input class="og-input-el" type="number" min="0" step="10" [value]="pointsOf(key)" (input)="setPoints(key, $any($event.target).value)" />
-                      </og-form-field>
-                    }
-                  </div>
-                  @if (isCustomTable()) {
-                    <button type="button" class="og-ghost-btn" style="margin-top:14px" (click)="resetPoints()">Restaurar padrão nexaGO</button>
-                  }
-                </og-card>
-                <og-card kicker="Grande Final" title="Classificação">
-                  <og-stepper-static label="Vagas na Grande Final" [value]="'' + draft().grandFinalSpots" suffix="duplas" (bump)="bumpGrandFinalSpots($event)" />
-                  <div style="margin-top:14px">
-                    <og-toggle-row title="Convites (wildcard)" desc="Vagas extras por convite do organizador." [on]="draft().wildcardEnabled" (toggled)="patch({ wildcardEnabled: $event })" />
-                  </div>
-                  @if (draft().wildcardEnabled) {
-                    <div style="margin-top:14px">
-                      <og-stepper-static label="Vagas por convite" [value]="'' + draft().wildcardSpots" (bump)="bumpWildcardSpots($event)" />
-                    </div>
-                  }
-                </og-card>
+                  <aside class="og-step-split-aside" aria-label="Resumo do ranking">
+                    <og-liga-resumo kicker="Resumo do ranking" [summary]="rankingView()" [ctaLabel]="asideCtaLabel()" (cta)="onCta()" />
+                  </aside>
+                </div>
               }
               @case (5) {
-                <og-card title="Calendário de etapas">
-                  <div style="display:flex;flex-direction:column;gap:10px">
-                    @for (s of draft().stages; track s.id) {
-                      <div class="og-liga-stage" [class.defined]="stageIsDefined(s)">
-                        <span class="n">{{ s.order }}</span>
-                        <span style="flex:1;min-width:0">
-                          <div class="name">{{ s.name.trim() || (s.isGrandFinal ? 'Grande Final' : 'Etapa ' + s.order) }}</div>
-                          <div class="meta">{{ s.locationName.trim() || 'Local a definir' }} · {{ stageDateLabel(s) }}</div>
-                        </span>
-                        @if (s.isGrandFinal) {
-                          <span class="og-tag">Final</span>
-                        }
-                        <button type="button" class="og-ghost-btn" (click)="openEtapa(s.id)">Editar</button>
-                        <button type="button" class="og-ghost-btn" style="color:var(--nx-live)" (click)="removeStage(s.id)">Remover</button>
+                <div class="og-step-split">
+                  <div class="og-step-split-main">
+                    <og-card title="Calendário de etapas">
+                      <button card-action type="button" class="og-mini-btn" (click)="addStage()"><og-icon name="plus" [size]="14" />Adicionar etapa</button>
+                      <div class="og-step-stack">
+                        <div class="og-liga-stages">
+                          @for (s of draft().stages; track s.id) {
+                            <article class="og-liga-stage" [class.defined]="stageIsDefined(s)">
+                              <span class="og-liga-stage-n">{{ s.order }}</span>
+                              <div class="og-liga-stage-body">
+                                <div class="og-liga-stage-head">
+                                  <h3 class="og-liga-stage-name">{{ stageName(s) }}</h3>
+                                  @if (s.isGrandFinal) {
+                                    <span class="og-liga-stage-tag">Final</span>
+                                  }
+                                </div>
+                                <p class="og-liga-stage-meta">{{ stageMeta(s) }}</p>
+                              </div>
+                              <div class="og-liga-stage-actions">
+                                <button type="button" class="og-mini-btn" (click)="openEtapa(s.id)"><og-icon name="edit" [size]="14" />Editar</button>
+                                <button type="button" class="og-ghost-btn og-liga-stage-remove" (click)="removeStage(s.id)">Remover</button>
+                              </div>
+                            </article>
+                          }
+                          <og-add-tile label="Adicionar etapa" sub="Nome, local e data — dá pra definir depois também" (click)="addStage()" />
+                        </div>
+                        <div class="og-liga-info">
+                          <og-icon name="info" [size]="16" />
+                          <p>Etapas com <strong>local e data</strong> nascem como torneios publicados junto com a liga. As demais ficam planejadas.</p>
+                        </div>
                       </div>
-                    }
-                    <og-add-tile label="Adicionar etapa" sub="Nome, local e data — dá pra definir depois também" (click)="addStage()" />
+                    </og-card>
                   </div>
-                </og-card>
-                <div class="og-banner">Etapas com <strong>local e data</strong> nascem como torneios publicados junto com a liga. As demais ficam planejadas.</div>
+                  <aside class="og-step-split-aside" aria-label="Panorama do calendário">
+                    <og-liga-resumo kicker="Panorama do calendário" [summary]="calendarView()" [ctaLabel]="asideCtaLabel()" (cta)="onCta()" />
+                  </aside>
+                </div>
               }
               @case (6) {
                 <og-card [title]="draft().name || 'Liga'">
@@ -422,47 +516,6 @@ interface RemoveTarget {
     }
   `,
   styles: `
-    .og-liga-stage {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      padding: 12px 14px;
-      border-radius: var(--nx-r-3);
-      background: var(--nx-surface-0);
-      border: 1px solid var(--nx-line);
-    }
-    .og-liga-stage.defined {
-      border-color: rgba(43, 209, 126, 0.3);
-    }
-    .og-liga-stage .n {
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
-      flex: none;
-      display: grid;
-      place-items: center;
-      background: var(--nx-surface-1);
-      font-family: var(--nx-font-mono);
-      font-weight: 800;
-      font-size: 12px;
-      color: var(--nx-text-dim);
-    }
-    .og-liga-stage.defined .n {
-      background: var(--nx-win);
-      color: #0a0a0a;
-    }
-    .og-liga-stage .name {
-      font-family: var(--nx-font-display);
-      font-weight: 600;
-      font-size: 13.5px;
-      color: var(--nx-text);
-    }
-    .og-liga-stage .meta {
-      font-family: var(--nx-font-ui);
-      font-size: 11.5px;
-      color: var(--nx-text-dim);
-      margin-top: 2px;
-    }
     .og-wizard-hint {
       font-family: var(--nx-font-ui);
       font-size: 12px;
@@ -557,7 +610,23 @@ export class CriarLigaComponent {
    *  porque ali o cabeçalho descreve a subview, não o passo. */
   protected readonly unlockedUpTo = computed(() => (this.subView() !== null ? 0 : this.maxStepReached()));
 
-  protected readonly hasDefinedStage = computed(() => this.draft().stages.some((s) => this.stageIsDefined(s)));
+  protected readonly hasDefinedStage = computed(() => this.draft().stages.some(isStageDefined));
+
+  // ── Colunas fixas dos passos ──
+  protected readonly previewHead = PREVIEW_HEAD;
+  protected readonly preview = computed(() => leaguePreview(this.draft()));
+  protected readonly seasonView = computed(() => seasonSummary(this.draft()));
+  protected readonly rankingView = computed(() => rankingSummary(this.draft()));
+  protected readonly calendarView = computed(() => calendarSummary(this.draft()));
+  protected readonly stageStatus = computed(() => stageStatusSummary(this.stage(), this.draft().name));
+  /** CTA da coluna fixa: nomeia o passo seguinte ("Continuar para Temporada"). */
+  protected readonly asideCtaLabel = computed(() => {
+    const next = STEP_LABELS[this.step()];
+    return next ? `Continuar para ${next}` : this.ctaLabel();
+  });
+  protected readonly stageIsDefined = isStageDefined;
+  protected readonly stageName = stageDisplayName;
+  protected readonly stageMeta = stageMetaLabel;
 
   constructor() {
     void this.loadOrganizerDefaults();
@@ -582,6 +651,12 @@ export class CriarLigaComponent {
 
   protected patchStage(partial: Partial<LeagueStageDraft>): void {
     this.stage.update((s) => ({ ...s, ...partial }));
+  }
+
+  /** Colocações exatas levam "(pts)"; as faixas já dizem as posições ("Quartas (5º–8º)"). */
+  protected pointFieldLabel(key: string): string {
+    const label = this.pointLabel[key] ?? key;
+    return /^\d+$/.test(key) ? `${label} (pts)` : label.replace('-', '–');
   }
 
   protected pointsOf(key: string): number {
@@ -748,24 +823,12 @@ export class CriarLigaComponent {
   protected removeStage(id: string): void {
     const stage = this.draft().stages.find((s) => s.id === id);
     if (!stage) return;
-    const label = stage.name.trim() || (stage.isGrandFinal ? 'Grande Final' : 'Etapa ' + stage.order);
-    this.removePending.set({ kind: 'etapa', id, label });
-  }
-
-  protected stageIsDefined(s: LeagueStageDraft): boolean {
-    return s.locationName.trim().length > 0 && s.startAt != null;
-  }
-
-  protected stageDateLabel(s: LeagueStageDraft): string {
-    if (!s.startAt) return 'Data a definir';
-    const start = SHORT_DATE.format(s.startAt);
-    if (!s.endAt || s.endAt.getTime() === s.startAt.getTime()) return start;
-    return `${start} – ${SHORT_DATE.format(s.endAt)}`;
+    this.removePending.set({ kind: 'etapa', id, label: stageDisplayName(stage) });
   }
 
   private saveStageFromEditor(): void {
     const stage = this.stage();
-    const defined = this.stageIsDefined(stage);
+    const defined = isStageDefined(stage);
     const next: LeagueStageDraft = { ...stage, status: defined ? 'defined' : 'pending' };
     this.draft.update((d) => {
       const exists = d.stages.some((s) => s.id === next.id);
@@ -860,7 +923,7 @@ export class CriarLigaComponent {
 
   protected reviewStages(): string {
     const total = this.draft().stages.length;
-    const defined = this.draft().stages.filter((s) => this.stageIsDefined(s)).length;
+    const defined = this.draft().stages.filter(isStageDefined).length;
     return `${total} etapas no calendário · ${defined} definidas (viram torneio na publicação)`;
   }
 }

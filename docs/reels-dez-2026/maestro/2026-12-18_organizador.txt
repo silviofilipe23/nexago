@@ -1,0 +1,11 @@
+# Organizador · Compartilhar torneio (conta seed-organizer, simulador 2), no torneio seed "Qualify seed nexaGO".
+# O app compartilha um link nexago:/// (não clicável fora do app): a edição borra o link.
+# O "card pro story" só sai do painel web; aqui fica o link de inscrição.
+pausa 1.5
+rolar sobe
+tapxy 84%,85%
+pausa 2.5
+tapxy 94%,9%
+pausa 2
+tap Compartilhar torneio.*
+pausa 3.5

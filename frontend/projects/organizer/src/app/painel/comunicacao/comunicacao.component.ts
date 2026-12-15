@@ -13,6 +13,14 @@ import { OgIconComponent } from '../ui/icon.component';
 import { OgPageHeaderComponent } from '../ui/page-header.component';
 import { OgToggleRowComponent } from '../ui/toggle-row.component';
 import { NxSpinnerComponent } from '../../shared/loading/nx-spinner.component';
+import {
+  MESSAGE_MAX_LENGTH,
+  charCountLabel,
+  historyCountLabel,
+  isNearMessageLimit,
+  pushDeliveredLabel,
+  sentAtLabel,
+} from './comunicacao-labels';
 
 type Audience = 'all' | 'paid' | 'pending';
 
@@ -29,8 +37,6 @@ interface SentResult {
   whatsappLinks: Array<{ teamId: string; links: string[] }>;
 }
 
-const TIME = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
-
 /** Comunicação real com os atletas — espelha `organizer_category_communicate_page.dart`
  *  (Flutter): broadcast por categoria via `sendCategoryCommunication` (push pro elenco
  *  inteiro de cada inscrição — inclusive trio/quarteto e a reserva solo sem dupla — mais os
@@ -44,239 +50,194 @@ const TIME = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digi
   selector: 'og-comunicacao',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [OgPageHeaderComponent, OgCardComponent, OgIconComponent, OgFormFieldComponent, OgToggleRowComponent, NxSpinnerComponent],
+  styleUrl: './comunicacao.component.scss',
   template: `
     <og-page-header title="Comunicação" [subtitle]="headerSubtitle()" />
 
-    <div class="og-content" style="display:grid;grid-template-columns:1.2fr 1fr;gap:16px;align-items:start;align-content:start">
-      <og-card kicker="Broadcast" title="Novo aviso">
-        @if (loading()) {
-          <p class="og-comm-empty">Carregando torneio…</p>
-        } @else if (!tournament()) {
-          <p class="og-comm-empty">Torneio não encontrado.</p>
-        } @else if (categories().length === 0) {
-          <p class="og-comm-empty">Este torneio não tem categorias.</p>
-        } @else {
-          @if (lockedCategoryName(); as locked) {
-            <og-form-field label="Categoria">
-              <div class="og-comm-fixed">{{ locked }}</div>
-            </og-form-field>
-          } @else {
-            <og-form-field label="Categoria">
-              <select class="og-comm-select" (change)="onCategory($event)">
-                @for (c of categories(); track c.id) {
-                  <option [value]="c.id" [selected]="c.id === selectedCategoryId()">{{ c.name }}</option>
-                }
-              </select>
-            </og-form-field>
-          }
+    <div class="og-content">
+      <div class="og-comm">
+        <og-card pad="0" class="og-comm-panel" role="region" aria-label="Novo aviso">
+          <header class="og-comm-head">
+            <div class="og-card-head-text">
+              <div class="og-card-kicker">Broadcast</div>
+              <h2 class="og-comm-title">Novo aviso</h2>
+            </div>
+          </header>
 
-          <div style="margin-top:14px">
-            <og-form-field label="Público">
-              <div class="og-filter-bar">
-                @for (a of audiences; track a) {
-                  <button type="button" class="og-chip" [class.active]="audience() === a" (click)="audience.set(a)">{{ audienceLabel[a] }}</button>
+          <div class="og-comm-body">
+            @if (loading()) {
+              <p class="og-comm-empty">Carregando torneio…</p>
+            } @else if (!tournament()) {
+              <p class="og-comm-empty">Torneio não encontrado.</p>
+            } @else if (categories().length === 0) {
+              <p class="og-comm-empty">Este torneio não tem categorias.</p>
+            } @else {
+              <og-form-field label="Categoria" [forId]="lockedCategoryName() ? '' : 'og-comm-category'">
+                @if (lockedCategoryName(); as locked) {
+                  <div class="og-comm-fixed">{{ locked }}</div>
+                } @else {
+                  <div class="og-comm-select-wrap">
+                    <select id="og-comm-category" class="og-comm-select" (change)="onCategory($event)">
+                      @for (c of categories(); track c.id) {
+                        <option [value]="c.id" [selected]="c.id === selectedCategoryId()">{{ c.name }}</option>
+                      }
+                    </select>
+                    <og-icon class="og-comm-select-caret" name="chevronDown" [size]="16" />
+                  </div>
+                }
+              </og-form-field>
+
+              <og-form-field label="Público">
+                <div class="og-comm-audiences" role="group" aria-label="Selecionar público">
+                  @for (a of audiences; track a) {
+                    <button
+                      type="button"
+                      class="og-comm-audience"
+                      [class.active]="audience() === a"
+                      [attr.aria-pressed]="audience() === a"
+                      (click)="audience.set(a)"
+                    >
+                      {{ audienceLabel[a] }}
+                    </button>
+                  }
+                </div>
+              </og-form-field>
+
+              <div class="og-field">
+                <div class="og-comm-label-row">
+                  <label class="og-field-label" for="og-comm-message">Mensagem</label>
+                  <span class="og-comm-count" [class.near]="nearLimit()" aria-live="polite">{{ charCount() }}</span>
+                </div>
+                <textarea
+                  id="og-comm-message"
+                  class="og-comm-textarea"
+                  rows="5"
+                  [attr.maxlength]="maxLength"
+                  placeholder="Ex.: Atenção: os jogos de amanhã começam às 8h. Cheguem 30min antes."
+                  [value]="message()"
+                  (input)="message.set($any($event.target).value)"
+                ></textarea>
+              </div>
+
+              <div class="og-comm-push">
+                <og-toggle-row
+                  title="Enviar push no app"
+                  desc="Além dos links de WhatsApp, notifica os atletas no nexaGO."
+                  [on]="sendPush()"
+                  (toggled)="sendPush.set($event)"
+                />
+              </div>
+
+              @if (feedback(); as fb) {
+                <div class="og-banner" [class.win]="fb.ok" role="status">{{ fb.message }}</div>
+              }
+
+              <div class="og-comm-footer">
+                <p class="og-comm-footer-hint">O envio gera links individuais de WhatsApp{{ sendPush() ? ' e disparo imediato no app' : '' }}.</p>
+                <button type="button" class="og-mini-btn og-mini-btn-primary og-comm-send" [disabled]="sending() || !canSend()" (click)="send()">
+                  @if (sending()) {
+                    <app-nx-spinner [size]="14" tone="dark" />
+                  } @else {
+                    <og-icon name="mail" [size]="16" />
+                  }
+                  {{ sending() ? 'Enviando…' : 'Enviar aviso' }}
+                </button>
+              </div>
+            }
+          </div>
+        </og-card>
+
+        <div class="og-comm-side">
+          @if (lastResult(); as result) {
+            <og-card pad="0" class="og-comm-panel" role="region" aria-label="Links de WhatsApp">
+              <header class="og-comm-head">
+                <div class="og-card-head-text">
+                  <div class="og-card-kicker">WhatsApp</div>
+                  <h2 class="og-comm-title">Links de conversa</h2>
+                </div>
+              </header>
+              <div class="og-comm-body og-comm-body-tight">
+                @if (result.whatsappLinks.length === 0) {
+                  <p class="og-comm-empty">Nenhum telefone cadastrado entre os destinatários.</p>
+                } @else {
+                  <p class="og-comm-hint">Clique pra abrir a conversa já com a mensagem preenchida:</p>
+                  <div class="og-comm-links">
+                    @for (team of result.whatsappLinks; track team.teamId; let i = $index) {
+                      @for (link of team.links; track link; let j = $index) {
+                        <a class="og-mini-btn" [href]="link" target="_blank" rel="noopener">
+                          <og-icon name="whatsapp" [size]="14" />
+                          Inscrição {{ i + 1 }} · atleta {{ j + 1 }}
+                        </a>
+                      }
+                    }
+                  </div>
                 }
               </div>
-            </og-form-field>
-          </div>
-
-          <div style="margin-top:14px">
-            <og-form-field label="Mensagem">
-              <textarea
-                class="og-comm-textarea"
-                rows="4"
-                maxlength="500"
-                placeholder="Ex.: Atenção: os jogos de amanhã começam às 8h. Cheguem 30min antes."
-                [value]="message()"
-                (input)="message.set($any($event.target).value)"
-              ></textarea>
-            </og-form-field>
-          </div>
-
-          <div style="margin-top:10px">
-            <og-toggle-row title="Enviar push no app" desc="Além dos links de WhatsApp, notifica os atletas no nexaGO." [on]="sendPush()" (toggled)="sendPush.set($event)" />
-          </div>
-
-          @if (feedback(); as fb) {
-            <div class="og-banner" [class.win]="fb.ok" style="margin-top:12px">{{ fb.message }}</div>
+            </og-card>
           }
 
-          <div style="margin-top:14px;display:flex;justify-content:flex-end">
-            <button type="button" class="og-mini-btn og-mini-btn-primary" [disabled]="sending() || !canSend()" (click)="send()">
-              @if (sending()) {
-                <app-nx-spinner [size]="14" tone="dark" />
-              } @else {
-                <og-icon name="mail" [size]="14" />
+          <og-card pad="0" class="og-comm-panel" role="region" aria-label="Histórico de avisos">
+            <header class="og-comm-head og-comm-head-row">
+              <div class="og-card-head-text">
+                <div class="og-card-kicker">Histórico</div>
+                <h2 class="og-comm-title">Avisos enviados</h2>
+              </div>
+              @if (!historyLoadFailed() || sentLog().length > 0) {
+                <span class="og-comm-pill og-comm-count-pill">{{ historyCount() }}</span>
               }
-              {{ sending() ? 'Enviando…' : 'Enviar aviso' }}
-            </button>
-          </div>
-        }
-      </og-card>
+            </header>
 
-      <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
-        @if (lastResult(); as result) {
-          <og-card kicker="WhatsApp" title="Links de conversa">
-            @if (result.whatsappLinks.length === 0) {
-              <p class="og-comm-empty">Nenhum telefone cadastrado entre os destinatários.</p>
+            @if (sentLog().length > 0) {
+              <ul class="og-comm-history">
+                @for (s of sentLog(); track s.id) {
+                  <li class="og-comm-aviso">
+                    <div class="og-comm-aviso-top">
+                      <span class="og-comm-aviso-title">{{ categoryNameOf(s.categoryId) }}</span>
+                      <span class="og-comm-aviso-date">{{ sentAt(s.createdAt) }}</span>
+                    </div>
+                    <p class="og-comm-aviso-body">{{ s.message }}</p>
+                    <div class="og-comm-aviso-footer">
+                      <span class="og-comm-pill">{{ audienceLabel[s.audience] }}</span>
+                      @if (s.sendPush) {
+                        <span class="og-comm-pill og-comm-pill-win">Push + WhatsApp</span>
+                        <span class="og-comm-aviso-alcance">{{ pushDelivered(s.pushCount) }}</span>
+                        @if (s.pushNoChannel + s.pushFailed > 0) {
+                          <span class="og-comm-pill og-comm-pill-alert">{{ s.pushNoChannel + s.pushFailed }} sem notificação</span>
+                        }
+                      } @else {
+                        <span class="og-comm-pill">Só WhatsApp</span>
+                      }
+                    </div>
+                  </li>
+                }
+              </ul>
+              @if (historyHasMore()) {
+                <div class="og-comm-more">
+                  <button type="button" class="og-mini-btn" [disabled]="historyLoading()" (click)="loadMoreHistory()">
+                    {{ historyLoading() ? 'Carregando…' : 'Carregar mais' }}
+                  </button>
+                </div>
+              }
             } @else {
-              <p class="og-comm-hint">Clique pra abrir a conversa já com a mensagem preenchida:</p>
-              <div class="og-comm-links">
-                @for (team of result.whatsappLinks; track team.teamId; let i = $index) {
-                  @for (link of team.links; track link; let j = $index) {
-                    <a class="og-mini-btn" [href]="link" target="_blank" rel="noopener">Inscrição {{ i + 1 }} · atleta {{ j + 1 }}</a>
-                  }
+              <div class="og-comm-history-empty">
+                <span class="og-comm-history-empty-icon" [class.alert]="historyLoadFailed()">
+                  <og-icon [name]="historyLoadFailed() ? 'alert' : 'megaphone'" [size]="22" />
+                </span>
+                @if (historyLoadFailed()) {
+                  <p class="og-comm-history-empty-title">Não foi possível carregar o histórico.</p>
+                  <p class="og-comm-history-empty-desc">Recarregue a página pra tentar de novo.</p>
+                } @else {
+                  <p class="og-comm-history-empty-title">Nenhum aviso enviado ainda.</p>
+                  <p class="og-comm-history-empty-desc">
+                    Os comunicados disparados para as categorias aparecerão aqui com horário, público e canal.
+                  </p>
                 }
               </div>
             }
           </og-card>
-        }
-
-        <og-card kicker="Histórico" title="Avisos enviados">
-          @for (s of sentLog(); track s.id) {
-            <div class="og-comm-aviso">
-              <div class="og-comm-aviso-top">
-                <div class="og-comm-aviso-title">{{ categoryNameOf(s.categoryId) }}</div>
-                <span class="og-comm-aviso-date">{{ timeOf(s.createdAt) }}</span>
-              </div>
-              <div class="og-comm-aviso-body">{{ s.message }}</div>
-              <div class="og-comm-aviso-footer">
-                @if (s.sendPush) {
-                  <span class="og-comm-aviso-alcance">{{ audienceLabel[s.audience] }} · {{ s.pushCount }} push entregues</span>
-                  @if (s.pushNoChannel + s.pushFailed > 0) {
-                    <span class="og-comm-aviso-alcance og-comm-aviso-alert">{{ s.pushNoChannel + s.pushFailed }} sem notificação</span>
-                  }
-                } @else {
-                  <span class="og-comm-aviso-alcance">{{ audienceLabel[s.audience] }} · Só WhatsApp</span>
-                }
-              </div>
-            </div>
-          } @empty {
-            @if (historyLoadFailed()) {
-              <p class="og-comm-empty">Não foi possível carregar o histórico. Recarregue a página pra tentar de novo.</p>
-            } @else {
-              <p class="og-comm-empty">Nenhum aviso enviado ainda.</p>
-            }
-          }
-          @if (historyHasMore()) {
-            <div style="margin-top:12px;display:flex;justify-content:center">
-              <button type="button" class="og-mini-btn" [disabled]="historyLoading()" (click)="loadMoreHistory()">
-                {{ historyLoading() ? 'Carregando…' : 'Carregar mais' }}
-              </button>
-            </div>
-          }
-        </og-card>
+        </div>
       </div>
     </div>
-  `,
-  styles: `
-    .og-comm-select {
-      width: 100%;
-      height: 38px;
-      padding: 0 10px;
-      border-radius: var(--nx-r-2);
-      background: var(--nx-surface-0);
-      border: 1px solid var(--nx-line);
-      color: var(--nx-text);
-      font-family: var(--nx-font-display);
-      font-weight: 600;
-      font-size: 13px;
-      cursor: pointer;
-    }
-    .og-comm-fixed {
-      display: flex;
-      align-items: center;
-      height: 38px;
-      padding: 0 10px;
-      border-radius: var(--nx-r-2);
-      background: var(--nx-surface-1);
-      border: 1px solid var(--nx-line);
-      color: var(--nx-text);
-      font-family: var(--nx-font-display);
-      font-weight: 600;
-      font-size: 13px;
-    }
-    .og-comm-textarea {
-      width: 100%;
-      resize: vertical;
-      padding: 12px;
-      border-radius: var(--nx-r-2);
-      background: var(--nx-surface-0);
-      border: 1px solid var(--nx-line);
-      color: var(--nx-text);
-      font-family: var(--nx-font-ui);
-      font-size: 13px;
-      line-height: 1.5;
-    }
-    .og-comm-textarea:focus {
-      outline: 2px solid var(--nx-orange-500);
-      outline-offset: 0;
-    }
-    .og-comm-hint {
-      font-family: var(--nx-font-ui);
-      font-size: 12px;
-      color: var(--nx-text-mute);
-      margin: 0 0 10px;
-    }
-    .og-comm-links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .og-comm-empty {
-      font-family: var(--nx-font-ui);
-      font-size: 13px;
-      color: var(--nx-text-mute);
-      margin: 0;
-    }
-    .og-comm-aviso {
-      padding: 14px 16px;
-      background: var(--nx-surface-1);
-      border: 1px solid var(--nx-line);
-      border-radius: var(--nx-r-3);
-      margin-bottom: 12px;
-    }
-    .og-comm-aviso:last-of-type {
-      margin-bottom: 0;
-    }
-    .og-comm-aviso-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .og-comm-aviso-title {
-      font-family: var(--nx-font-display);
-      font-weight: 700;
-      font-size: 13px;
-      color: var(--nx-text);
-    }
-    .og-comm-aviso-date {
-      font-family: var(--nx-font-mono);
-      font-size: 10.5px;
-      color: var(--nx-text-dim);
-    }
-    .og-comm-aviso-body {
-      font-family: var(--nx-font-ui);
-      font-size: 12.5px;
-      color: var(--nx-text-mute);
-      margin-top: 6px;
-      line-height: 1.5;
-    }
-    .og-comm-aviso-footer {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .og-comm-aviso-alcance {
-      font-family: var(--nx-font-mono);
-      font-size: 10.5px;
-      color: var(--nx-text-dim);
-    }
-    .og-comm-aviso-alert {
-      color: var(--nx-orange-500);
-    }
   `,
 })
 export class ComunicacaoComponent {
@@ -285,6 +246,7 @@ export class ComunicacaoComponent {
 
   protected readonly audiences: Audience[] = ['all', 'paid', 'pending'];
   protected readonly audienceLabel = AUDIENCE_LABEL;
+  protected readonly maxLength = MESSAGE_MAX_LENGTH;
 
   protected readonly loading = signal(true);
   protected readonly sending = signal(false);
@@ -317,6 +279,10 @@ export class ComunicacaoComponent {
     const locked = this.lockedCategoryName();
     return locked ? `${t.name} · categoria ${locked}` : `${t.name} · avisos aos participantes`;
   });
+
+  protected readonly charCount = computed(() => charCountLabel(this.message().length));
+  protected readonly nearLimit = computed(() => isNearMessageLimit(this.message().length));
+  protected readonly historyCount = computed(() => historyCountLabel(this.sentLog().length, this.historyHasMore()));
 
   protected readonly canSend = computed(() => this.selectedCategoryId() != null && this.message().trim().length > 0);
 
@@ -435,8 +401,12 @@ export class ComunicacaoComponent {
     }
   }
 
-  protected timeOf(d: Date): string {
-    return TIME.format(d);
+  protected sentAt(d: Date): string {
+    return sentAtLabel(d);
+  }
+
+  protected pushDelivered(count: number): string {
+    return pushDeliveredLabel(count);
   }
 
   protected categoryNameOf(categoryId: string): string {

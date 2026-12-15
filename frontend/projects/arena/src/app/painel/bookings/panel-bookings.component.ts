@@ -3,26 +3,22 @@ import { Router, RouterLink } from '@angular/router';
 import { ArenaAccessService } from '../data/arena-access.service';
 import { ArenaContextService } from '../data/arena-context.service';
 import { arenaFirestore } from '../data/firestore';
+import { HomeKpiCardComponent } from '../home/home-kpi-card.component';
+import { pluralize } from '../home/home.model';
 import { PageHeaderComponent } from '../ui/page-header.component';
-import { PanelCardComponent } from '../ui/panel-card.component';
 import { PanelShellComponent } from '../ui/panel-shell.component';
-import { PillComponent, type PillTone } from '../ui/pill.component';
 import {
   BOOKING_VIEW_MODE_LABEL,
-  attendanceLabel,
-  bookingCourtLabel,
   bookingIsActive,
-  bookingStatusLabel,
-  displayBookingCode,
-  enrichCourtName,
   formatBRL,
-  PROFESSOR_BOOKING_TAG,
-  professorBookingLabel,
+  enrichCourtName,
   sectionTitleForDateKey,
   type ArenaBooking,
   type ArenaBookingViewMode,
 } from './arena-booking.model';
-import { resolveAthleteLabel, watchBookingsForArenaInRange } from './bookings-repository';
+import { BookingListRowComponent } from './booking-list-row.component';
+import { resolveAthleteProfile, watchBookingsForArenaInRange, type AthleteProfileSummary } from './bookings-repository';
+import { paidSplit, pendingCheckInCount, recurringCustomersNote } from './bookings-summary';
 import { bookingsListRange } from './bookings-window';
 import { fetchCourtsList } from '../courts/courts-repository';
 import type { ArenaCourt } from '../courts/court.model';
@@ -30,13 +26,6 @@ import { IconComponent } from '../ui/icon.component';
 import { ManualBookingModalComponent } from './manual-booking-modal.component';
 
 const VIEW_MODES: ArenaBookingViewMode[] = ['today', 'tomorrow', 'upcoming', 'past'];
-
-const ATTENDANCE_TONE: Record<string, PillTone | undefined> = {
-  checked_in: 'green',
-  confirmed: 'orange',
-  no_show: 'red',
-  pending: 'dim',
-};
 
 interface BookingSection {
   dateKey: string;
@@ -56,7 +45,9 @@ function tomorrowKey(): string {
 }
 
 /** Tela Reservas: reservas reais de `arenaBookings`, distinta da Agenda (grade de horários).
- *  Espelha as 4 abas do painel do gestor no Flutter (Hoje/Amanhã/Futuras/Passadas). */
+ *  Espelha as 4 abas do painel do gestor no Flutter (Hoje/Amanhã/Futuras/Passadas).
+ *  Layout (dez/2026): mesmo desenho do Início — KPIs com valor grande, tabela com avatar do
+ *  atleta (foto ampliável), horário em chip e selos de check-in/status. */
 @Component({
   selector: 'ar-panel-bookings',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -64,139 +55,140 @@ function tomorrowKey(): string {
     RouterLink,
     PanelShellComponent,
     PageHeaderComponent,
-    PanelCardComponent,
-    PillComponent,
+    HomeKpiCardComponent,
+    BookingListRowComponent,
     IconComponent,
     ManualBookingModalComponent,
   ],
   template: `
     <ar-panel-shell>
-      <ar-page-header title="Reservas" [subtitle]="headerSubtitle()">
-        <a class="ar-ghost-btn" routerLink="/painel/agenda/cancelamento" title="O que o atleta recebe quando cancela no prazo">
-          Política de cancelamento
-        </a>
-        <button
-          type="button"
-          class="ar-mini-btn ar-mini-btn-primary"
-          [disabled]="readOnly()"
-          [title]="readOnly() ? 'Seu cargo não permite criar reservas' : 'Criar reserva de balcão'"
-          (click)="openManualBooking()"
-        >
-          <ar-icon name="plus" [size]="14" />
-          Nova reserva
-        </button>
+      <ar-page-header size="lg" title="Reservas" [subtitle]="headerSubtitle()">
+        <div class="header-actions">
+          <a class="btn btn-outline" routerLink="/painel/agenda/cancelamento" title="O que o atleta recebe quando cancela no prazo">
+            Política de cancelamento
+          </a>
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="readOnly()"
+            [title]="readOnly() ? 'Seu cargo não permite criar reservas' : 'Criar reserva de balcão'"
+            (click)="openManualBooking()"
+          >
+            <ar-icon name="plus" [size]="18" [strokeWidth]="2.2" />
+            Nova reserva
+          </button>
+        </div>
       </ar-page-header>
 
       <div class="body">
-        @if (arenaNotFound()) {
-          <ar-panel-card pad="lg">
+        <div class="content">
+          @if (arenaNotFound()) {
             <p class="state-text">Nenhuma arena vinculada à sua conta ainda. Fale com o suporte para concluir o cadastro.</p>
-          </ar-panel-card>
-        } @else if (arenaLoading() || loading()) {
-          <ar-panel-card pad="lg">
+          } @else if (arenaLoading() || loading()) {
             <p class="state-text">Carregando reservas…</p>
-          </ar-panel-card>
-        } @else {
-          <div class="summary-row">
-            <ar-panel-card pad="sm" class="summary-card">
-              <div class="summary-label tone-orange">{{ modeLabel[mode()] }}</div>
-              <div class="summary-value">{{ visibleBookings().length }}</div>
-            </ar-panel-card>
-            <ar-panel-card pad="sm" class="summary-card">
-              <div class="summary-label tone-dim">Faturamento no período</div>
-              <div class="summary-value tone-green">{{ formatBRL(periodTotalReais()) }}</div>
-            </ar-panel-card>
-            <ar-panel-card pad="sm" class="summary-card">
-              <div class="summary-label tone-dim">Recorrentes (mensalista)</div>
-              <div class="summary-value">{{ recurringCount() }}</div>
-            </ar-panel-card>
-          </div>
+          } @else {
+            <section class="kpi-row" aria-label="Resumo de reservas">
+              <ar-home-kpi-card
+                [label]="modeLabel[mode()]"
+                icon="calendar"
+                iconTone="orange"
+                [value]="'' + visibleBookings().length"
+                [note]="pluralize(pendingCheckIns(), 'check-in pendente', 'check-ins pendentes')"
+                [noteTone]="pendingCheckIns() > 0 ? 'orange' : 'muted'"
+              />
+              <ar-home-kpi-card
+                label="Faturamento no período"
+                icon="cash"
+                iconTone="green"
+                valueTone="green"
+                [value]="formatBRL(periodTotalReais())"
+                [noteSuffix]="revenueNote()"
+              />
+              <ar-home-kpi-card
+                class="kpi-recurring"
+                label="Recorrentes (mensalista)"
+                icon="repeat"
+                [value]="'' + recurringBookings().length"
+                [noteSuffix]="recurringNote()"
+              />
+            </section>
 
-          <ar-panel-card [kicker]="listKicker()" title="Reservas" class="table-card">
-            <div class="ar-filter-bar" card-actions>
-              @for (m of viewModes; track m) {
-                <button type="button" class="ar-chip" [class.active]="mode() === m" (click)="mode.set(m)">{{ modeLabel[m] }}</button>
-              }
-            </div>
-
-            @if (visibleBookings().length === 0) {
-              <p class="state-text empty-text">Nenhuma reserva por aqui.</p>
-            } @else if (mode() === 'today' || mode() === 'tomorrow') {
-              <div class="table-head">
-                <span>Cliente</span>
-                <span>Quadra / horário</span>
-                <span class="right">Valor</span>
-                <span>Check-in</span>
-                <span>Status</span>
-              </div>
-              <div class="table-list">
-                @for (b of visibleBookings(); track b.id) {
-                  <div class="table-row" [class.row-canceled]="!bookingIsActive(b)" (click)="open(b.id)">
-                    <div class="cell-client">
-                      <span class="col-label">Cliente</span>
-                      @if (b.bookedAsProfessor) {
-                        <ar-pill tone="blue" [title]="professorLabel(b)">{{ professorTag }}</ar-pill>
-                      }
-                      {{ customerLabel(b) }}
-                    </div>
-                    <div class="cell-slot">
-                      <span class="col-label">Quadra / horário</span>
-                      {{ courtLabel(b) }}@if (b.sportLabel; as sport) { · {{ sport }} } · {{ b.startTime }}–{{ b.endTime }}
-                    </div>
-                    <div class="cell-amount right">
-                      <span class="col-label">Valor</span>
-                      {{ formatBRL(b.amountReais) }}
-                    </div>
-                    <div>
-                      <span class="col-label">Check-in</span>
-                      <ar-pill [tone]="attendanceTone[b.attendanceStatus] ?? 'dim'">{{ attendanceLabel(b.attendanceStatus) }}</ar-pill>
-                    </div>
-                    <div class="cell-status" [class.status-canceled]="!bookingIsActive(b)">
-                      <span class="col-label">Status</span>
-                      {{ statusLabel(b.status) }}
-                    </div>
-                  </div>
-                }
-              </div>
-            } @else {
-              @for (section of groupedSections(); track section.dateKey) {
-                <div class="section-head">
-                  <span class="section-title">{{ section.title }}</span>
-                  <span class="section-count">{{ section.bookings.length }} · {{ formatBRL(sectionTotal(section)) }}</span>
+            <section class="list-card" aria-label="Lista de reservas">
+              <div class="list-head">
+                <div class="list-titles">
+                  <span class="kicker">{{ listKicker() }}</span>
+                  <h2>Reservas</h2>
                 </div>
-                <div class="table-list section-list">
-                  @for (b of section.bookings; track b.id) {
-                    <div class="table-row" [class.row-canceled]="!bookingIsActive(b)" (click)="open(b.id)">
-                      <div class="cell-client">
-                        <span class="col-label">Cliente</span>
-                        @if (b.bookedAsProfessor) {
-                          <ar-pill tone="blue" [title]="professorLabel(b)">{{ professorTag }}</ar-pill>
-                        }
-                        {{ customerLabel(b) }}
-                      </div>
-                      <div class="cell-slot">
-                        <span class="col-label">Quadra / horário</span>
-                        {{ courtLabel(b) }}@if (b.sportLabel; as sport) { · {{ sport }} } · {{ b.startTime }}–{{ b.endTime }}
-                      </div>
-                      <div class="cell-amount right">
-                        <span class="col-label">Valor</span>
-                        {{ formatBRL(b.amountReais) }}
-                      </div>
-                      <div>
-                        <span class="col-label">Check-in</span>
-                        <ar-pill [tone]="attendanceTone[b.attendanceStatus] ?? 'dim'">{{ attendanceLabel(b.attendanceStatus) }}</ar-pill>
-                      </div>
-                      <div class="cell-status" [class.status-canceled]="!bookingIsActive(b)">
-                        <span class="col-label">Status</span>
-                        {{ statusLabel(b.status) }}
-                      </div>
-                    </div>
+                <div class="period-tabs" role="tablist" aria-label="Filtrar por período">
+                  @for (m of viewModes; track m) {
+                    <button
+                      type="button"
+                      role="tab"
+                      class="period-tab"
+                      [class.active]="mode() === m"
+                      [attr.aria-selected]="mode() === m"
+                      (click)="mode.set(m)"
+                    >
+                      {{ modeLabel[m] }}
+                    </button>
                   }
                 </div>
+              </div>
+
+              @if (visibleBookings().length === 0) {
+                <div class="empty">
+                  <div class="empty-icon"><ar-icon name="calendar" [size]="20" /></div>
+                  <p class="empty-title">Nenhuma reserva neste período.</p>
+                  <p class="empty-sub">
+                    {{ readOnly() ? 'As reservas do período aparecem aqui.' : 'Clique em Nova reserva para agendar uma quadra.' }}
+                  </p>
+                </div>
+              } @else {
+                <div class="cols-head" aria-hidden="true">
+                  <span>Cliente</span>
+                  <span>Quadra / modalidade</span>
+                  <span>Horário</span>
+                  <span class="right">Valor</span>
+                  <span>Check-in</span>
+                  <span>Status</span>
+                </div>
+                @if (mode() === 'today' || mode() === 'tomorrow') {
+                  <div class="rows">
+                    @for (b of visibleBookings(); track b.id) {
+                      <ar-booking-list-row
+                        [booking]="b"
+                        [customer]="customerLabel(b)"
+                        [photoUrl]="photoFor(b)"
+                        tabindex="0"
+                        (click)="open(b.id)"
+                        (keydown.enter)="open(b.id)"
+                      />
+                    }
+                  </div>
+                } @else {
+                  @for (section of groupedSections(); track section.dateKey) {
+                    <div class="section-head">
+                      <span class="section-title">{{ section.title }}</span>
+                      <span class="section-count">{{ section.bookings.length }} · {{ formatBRL(sectionTotal(section)) }}</span>
+                    </div>
+                    <div class="rows">
+                      @for (b of section.bookings; track b.id) {
+                        <ar-booking-list-row
+                          [booking]="b"
+                          [customer]="customerLabel(b)"
+                          [photoUrl]="photoFor(b)"
+                          tabindex="0"
+                          (click)="open(b.id)"
+                          (keydown.enter)="open(b.id)"
+                        />
+                      }
+                    </div>
+                  }
+                }
               }
-            }
-          </ar-panel-card>
-        }
+            </section>
+          }
+        </div>
       </div>
 
       @if (manualBookingOpen()) {
@@ -213,199 +205,207 @@ function tomorrowKey(): string {
   styles: `
     @use 'breakpoints' as ar;
 
+    :host {
+      /* Colunas da tabela: o cabeçalho e cada ar-booking-list-row leem daqui. */
+      --bk-cols: minmax(0, 1.6fr) minmax(0, 1.25fr) 116px 100px 136px 112px;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-radius: var(--nx-r-3);
+      font-family: var(--nx-font-display);
+      font-weight: 600;
+      font-size: 13px;
+      text-decoration: none;
+      cursor: pointer;
+      transition:
+        background var(--nx-d-fast) var(--nx-ease-out),
+        border-color var(--nx-d-fast) var(--nx-ease-out);
+    }
+
+    .btn:focus-visible {
+      outline: 2px solid var(--nx-orange-500);
+      outline-offset: 2px;
+    }
+
+    .btn-outline {
+      padding: 0 16px;
+      background: var(--nx-surface-1);
+      border: 1px solid var(--nx-line);
+      color: var(--nx-text);
+    }
+
+    .btn-outline:hover {
+      background: var(--nx-surface-2);
+    }
+
+    .btn-primary {
+      padding: 0 24px;
+      border: none;
+      background: var(--nx-orange-500);
+      color: var(--nx-text-on-orange);
+      font-size: 14px;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--nx-orange-400);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+
     .body {
       flex: 1;
-      padding: 22px 32px 28px;
+      min-height: 0;
+      overflow: auto;
+    }
+
+    .content {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px;
+      box-sizing: border-box;
       display: flex;
       flex-direction: column;
-      gap: 16px;
-      overflow: auto;
-
-      @include ar.below(sm) {
-        padding: 16px var(--ar-pad-page-x) 24px;
-        gap: 12px;
-      }
+      gap: 24px;
     }
 
     .state-text {
+      margin: 0;
       font-size: 13.5px;
       color: var(--nx-text-mute);
-      margin: 0 0 12px;
     }
 
-    .empty-text {
-      margin: 12px 0;
-    }
-
-    .summary-row {
-      display: flex;
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 16px;
-      flex: none;
+      align-items: stretch;
     }
 
-    .summary-card {
-      flex: 1;
-
-      /* Celular: dois por linha, o terceiro ocupa a linha de baixo inteira. */
-      @include ar.below(sm) {
-        flex: 1 1 140px;
-        min-width: 0;
-      }
+    .list-card {
+      background: var(--nx-surface-0);
+      border: 1px solid var(--nx-line);
+      border-radius: var(--nx-r-4);
+      overflow: hidden;
     }
 
-    .summary-label {
+    .list-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--nx-line);
+    }
+
+    .list-titles {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .kicker {
       font-family: var(--nx-font-mono);
-      font-size: 9.5px;
+      font-size: 11px;
       font-weight: 600;
-      letter-spacing: 0.16em;
+      line-height: 14px;
+      letter-spacing: 0.1em;
       text-transform: uppercase;
-    }
-
-    .summary-label.tone-orange {
-      color: var(--nx-orange-500);
-    }
-
-    .summary-label.tone-dim {
+      font-variant-numeric: tabular-nums;
       color: var(--nx-text-dim);
     }
 
-    .summary-value {
+    h2 {
+      margin: 0;
       font-family: var(--nx-font-display);
-      font-weight: 800;
-      font-size: 26px;
-      letter-spacing: -0.02em;
-      color: var(--nx-text);
-      margin-top: 8px;
-
-      @include ar.below(sm) {
-        font-size: 22px;
-      }
-    }
-
-    .summary-value.tone-green {
-      color: var(--nx-win);
-    }
-
-    .table-card {
-      flex: 1;
-      min-height: 0;
-    }
-
-    .table-head,
-    .table-row {
-      display: grid;
-      grid-template-columns: 1.3fr 1.6fr 110px 140px 110px;
-      gap: 14px;
-      align-items: center;
-    }
-
-    .table-head {
-      padding: 0 0 8px;
-      border-bottom: 1px solid var(--nx-line-strong);
-      flex: none;
-
-      @include ar.below(sm) {
-        display: none;
-      }
-    }
-
-    .table-head span {
-      font-family: var(--nx-font-mono);
-      font-size: 9.5px;
       font-weight: 600;
+      font-size: 18px;
+      line-height: 24px;
+      color: var(--nx-text);
+    }
+
+    .period-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: var(--nx-r-pill);
+      background: var(--nx-surface-1);
+      border: 1px solid var(--nx-line);
+    }
+
+    .period-tab {
+      padding: 4px 16px;
+      min-height: 28px;
+      border: none;
+      border-radius: var(--nx-r-pill);
+      background: transparent;
+      font-family: var(--nx-font-display);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--nx-text-mute);
+      cursor: pointer;
+      transition:
+        background var(--nx-d-fast) var(--nx-ease-out),
+        color var(--nx-d-fast) var(--nx-ease-out);
+    }
+
+    .period-tab:hover {
+      color: var(--nx-text);
+    }
+
+    .period-tab.active {
+      background: var(--nx-orange-500);
+      color: var(--nx-text-on-orange);
+    }
+
+    .period-tab:focus-visible {
+      outline: 2px solid var(--nx-orange-500);
+      outline-offset: 2px;
+    }
+
+    .cols-head {
+      display: grid;
+      grid-template-columns: var(--bk-cols);
+      column-gap: 16px;
+      padding: 12px 24px;
+      background: var(--nx-surface-1);
+      border-bottom: 1px solid var(--nx-line);
+    }
+
+    .cols-head span {
+      font-family: var(--nx-font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 14px;
       letter-spacing: 0.1em;
       text-transform: uppercase;
       color: var(--nx-text-dim);
-    }
-
-    .table-list {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .table-row {
-      padding: 14px 0;
-      border-bottom: 1px solid var(--nx-line);
-      cursor: pointer;
-      border-radius: var(--nx-r-2);
-      transition: background 140ms var(--nx-ease-out);
-
-      @include ar.below(sm) {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 4px;
-        padding: 12px var(--ar-pad-page-x);
-      }
-    }
-
-    /* No celular a linha vira bloco e o cabeçalho de coluna perde a função --
-       cada célula passa a carregar o próprio rótulo. */
-    .col-label {
-      display: none;
-
-      @include ar.below(sm) {
-        display: block;
-        font-family: var(--nx-font-mono);
-        font-size: 9px;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        color: var(--nx-text-dim);
-      }
-    }
-
-    .table-row:hover {
-      background: var(--nx-surface-1);
-    }
-
-    .table-row:last-child {
-      border-bottom: none;
-    }
-
-    .table-row.row-canceled {
-      opacity: 0.55;
-    }
-
-    .cell-status.status-canceled {
-      color: var(--nx-live);
-    }
-
-    .cell-client {
-      font-family: var(--nx-font-display);
-      font-weight: 700;
-      font-size: 13.5px;
-      color: var(--nx-text);
       white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 
-    /* Selo antes do nome: nome longo corta com reticências, o selo não. */
-    .cell-client ar-pill {
-      margin-right: 6px;
-      vertical-align: middle;
-    }
-
-    .cell-slot,
-    .cell-status {
-      font-size: 13px;
-      color: var(--nx-text-mute);
-    }
-
-    .cell-amount {
-      font-family: var(--nx-font-mono);
-      font-weight: 700;
-      font-size: 14px;
-      color: var(--nx-text);
-    }
-
-    .right {
+    .cols-head .right {
       text-align: right;
     }
 
-    /* Linha empilhada no celular: valor alinhado com o rótulo, à esquerda. */
-    .table-row .right {
-      @include ar.below(sm) {
-        text-align: left;
-      }
+    .rows > ar-booking-list-row + ar-booking-list-row {
+      border-top: 1px solid var(--nx-line);
     }
 
     .section-head {
@@ -414,39 +414,122 @@ function tomorrowKey(): string {
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 4px 12px;
-      margin: 18px 0 6px;
+      padding: 10px 24px;
+      background: var(--nx-surface-1);
+      border-top: 1px solid var(--nx-line);
+      border-bottom: 1px solid var(--nx-line);
     }
 
-    .section-head:first-child {
-      margin-top: 4px;
+    .cols-head + .section-head {
+      border-top: none;
     }
 
     .section-title {
       font-family: var(--nx-font-display);
-      font-weight: 700;
+      font-weight: 600;
       font-size: 13px;
       color: var(--nx-text);
     }
 
     .section-count {
       font-family: var(--nx-font-mono);
-      font-size: 10.5px;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
       color: var(--nx-text-dim);
     }
 
-    .section-list {
-      border-bottom: 1px solid var(--nx-line-strong);
-      padding-bottom: 6px;
-      margin-bottom: 4px;
+    .empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 32px 24px;
+      text-align: center;
     }
 
-    .summary-row {
-      @include ar.below(lg) {
-        flex-wrap: wrap;
+    .empty-icon {
+      width: 44px;
+      height: 44px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--nx-surface-1);
+      color: var(--nx-text-dim);
+    }
+
+    .empty-title {
+      margin: 0;
+      font-family: var(--nx-font-display);
+      font-weight: 600;
+      font-size: 15px;
+      color: var(--nx-text);
+    }
+
+    .empty-sub {
+      margin: 0;
+      font-size: 13px;
+      color: var(--nx-text-dim);
+    }
+
+    /* Mesmo corte da linha (ar-booking-list-row): abaixo de 1180px a linha vira bloco e o
+       cabeçalho de colunas perde a função. */
+    @include ar.below(lg) {
+      .cols-head {
+        display: none;
       }
 
-      @include ar.below(sm) {
+      .section-head {
+        padding: 10px var(--ar-pad-page-x, 16px);
+      }
+    }
+
+    @include ar.below(md) {
+      .kpi-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      /* Dois por linha; o terceiro ocupa a linha de baixo inteira. */
+      .kpi-recurring {
+        grid-column: 1 / -1;
+      }
+    }
+
+    @include ar.below(sm) {
+      .content {
+        padding: 16px var(--ar-pad-page-x) 24px;
+        gap: 16px;
+      }
+
+      .kpi-row {
         gap: 10px;
+      }
+
+      .list-head {
+        padding: 14px var(--ar-pad-page-x);
+      }
+
+      .period-tabs {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .period-tab {
+        flex: 1;
+        min-height: 36px;
+        padding: 4px 8px;
+      }
+
+      .header-actions {
+        width: 100%;
+      }
+
+      .btn {
+        flex: 1;
+        height: 40px;
+      }
+
+      .btn-outline {
+        padding: 0 12px;
       }
     }
   `,
@@ -463,13 +546,8 @@ export class PanelBookingsComponent {
 
   protected readonly viewModes = VIEW_MODES;
   protected readonly modeLabel = BOOKING_VIEW_MODE_LABEL;
-  protected readonly attendanceTone = ATTENDANCE_TONE;
   protected readonly formatBRL = formatBRL;
-  protected readonly courtLabel = bookingCourtLabel;
-  protected readonly attendanceLabel = attendanceLabel;
-  protected readonly statusLabel = bookingStatusLabel;
-  protected readonly bookingIsActive = bookingIsActive;
-  protected readonly displayBookingCode = displayBookingCode;
+  protected readonly pluralize = pluralize;
 
   protected readonly arenaLoading = computed(() => this.arenaContext.loading());
   protected readonly arenaNotFound = computed(() => this.arenaContext.notFound());
@@ -477,7 +555,8 @@ export class PanelBookingsComponent {
   protected readonly loading = signal(true);
   protected readonly bookings = signal<ArenaBooking[]>([]);
   protected readonly courtNames = signal<ReadonlyMap<string, string>>(new Map());
-  protected readonly athleteLabels = signal<Record<string, string>>({});
+  /** Nome e foto de `public_profiles`, por atleta — a lista mostra o avatar de cada um. */
+  protected readonly athleteProfiles = signal<Record<string, AthleteProfileSummary>>({});
   protected readonly mode = signal<ArenaBookingViewMode>('today');
 
   private unsubscribeBookings: (() => void) | null = null;
@@ -528,9 +607,23 @@ export class PanelBookingsComponent {
       .reduce((sum, b) => sum + (b.amountReais ?? 0), 0),
   );
 
-  protected readonly recurringCount = computed(() => this.visibleBookings().filter((b) => bookingIsActive(b) && b.isRecurring).length);
+  protected readonly recurringBookings = computed(() => this.visibleBookings().filter((b) => bookingIsActive(b) && b.isRecurring));
 
-  protected readonly listKicker = computed(() => `${this.visibleBookings().length} registros`);
+  protected readonly recurringNote = computed(() => {
+    const note = recurringCustomersNote(this.recurringBookings().map((b) => this.customerLabel(b)));
+    return note || 'Nenhum mensalista no período';
+  });
+
+  protected readonly pendingCheckIns = computed(() => pendingCheckInCount(this.visibleBookings()));
+
+  /** "2 reservas pagas · 2 cortesia/aula" — a parte grátis some quando não há. */
+  protected readonly revenueNote = computed(() => {
+    const { paid, free } = paidSplit(this.visibleBookings());
+    const paidLabel = pluralize(paid, 'reserva paga', 'reservas pagas');
+    return free > 0 ? `${paidLabel} · ${free} cortesia/aula` : paidLabel;
+  });
+
+  protected readonly listKicker = computed(() => pluralize(this.visibleBookings().length, 'registro', 'registros'));
 
   protected readonly headerSubtitle = computed(() => `${this.arenaContext.arenaName() ?? 'Arena'} · reservas em tempo real`);
 
@@ -551,7 +644,7 @@ export class PanelBookingsComponent {
       this.unsubscribeBookings = watchBookingsForArenaInRange(db, arenaId, bookingsListRange(), (list) => {
         this.bookings.set(list);
         this.loading.set(false);
-        this.resolveMissingAthleteLabels(list);
+        this.resolveMissingAthleteProfiles(list);
       });
     });
   }
@@ -565,29 +658,29 @@ export class PanelBookingsComponent {
 
   private sortByStartTime = (a: ArenaBooking, b: ArenaBooking): number => a.startTime.localeCompare(b.startTime);
 
-  private resolveMissingAthleteLabels(list: ArenaBooking[]): void {
-    const known = this.athleteLabels();
+  private resolveMissingAthleteProfiles(list: ArenaBooking[]): void {
+    const known = this.athleteProfiles();
     const missing = new Set(list.map((b) => b.athleteId).filter((id) => id && !(id in known)));
     if (missing.size === 0) return;
     const db = arenaFirestore();
     for (const athleteId of missing) {
-      void resolveAthleteLabel(db, athleteId).then((label) => {
-        this.athleteLabels.update((current) => ({ ...current, [athleteId]: label }));
+      void resolveAthleteProfile(db, athleteId).then((profile) => {
+        this.athleteProfiles.update((current) => ({ ...current, [athleteId]: profile }));
       });
     }
-  }
-
-  protected readonly professorTag = PROFESSOR_BOOKING_TAG;
-
-  /** "Professor · independente" — dica do selo na lista. */
-  protected professorLabel(booking: ArenaBooking): string {
-    return professorBookingLabel(booking) ?? '';
   }
 
   protected customerLabel(booking: ArenaBooking): string {
     if (booking.customerName) return booking.customerName;
     if (!booking.athleteId) return 'Cliente';
-    return this.athleteLabels()[booking.athleteId] ?? 'Carregando…';
+    return this.athleteProfiles()[booking.athleteId]?.name ?? 'Carregando…';
+  }
+
+  /** Foto do atleta dono da reserva. Bloqueio de aula fica sem foto: o nome é o da turma, e a
+   *  foto de quem criou o bloqueio passaria por aluno. */
+  protected photoFor(booking: ArenaBooking): string | null {
+    if (!booking.athleteId || booking.classSessionId) return null;
+    return this.athleteProfiles()[booking.athleteId]?.photoUrl ?? null;
   }
 
   protected sectionTotal(section: BookingSection): number {

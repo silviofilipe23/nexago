@@ -4,6 +4,8 @@ import { provideRouter, Router } from '@angular/router';
 import { AuthService } from '../../auth/auth.service';
 import { ArenaAccessService } from '../data/arena-access.service';
 import { ArenaContextService } from '../data/arena-context.service';
+import { PROFILE_PHOTO_READER } from '../data/manager-photo.service';
+import { PanelNavStateService } from './panel-nav-state.service';
 import { NAV_ITEMS } from './panel-nav.model';
 import { PanelShellComponent } from './panel-shell.component';
 import { ViewportService } from './viewport.service';
@@ -14,7 +16,16 @@ import { ViewportService } from './viewport.service';
 @Component({ selector: 'test-route-stub', template: '' })
 class RouteStubComponent {}
 
-function configure(opts: { compact: boolean; phone: boolean }): void {
+interface MountOptions {
+  compact: boolean;
+  phone: boolean;
+  /** Logo da arena selecionada (`arenaLogoUrl`). */
+  logo?: string | null;
+  /** Foto do perfil público do gestor (o que o `PROFILE_PHOTO_READER` devolve). */
+  photo?: string | null;
+}
+
+function configure(opts: MountOptions): void {
   TestBed.configureTestingModule({
     imports: [PanelShellComponent],
     providers: [
@@ -23,7 +34,7 @@ function configure(opts: { compact: boolean; phone: boolean }): void {
       {
         provide: AuthService,
         useValue: {
-          user: () => ({ email: 'dono@arena.com' }),
+          user: () => ({ uid: 'gestor-1', email: 'dono@arena.com', photoURL: null }),
           signOutUser: jasmine.createSpy('signOutUser').and.resolveTo(),
         },
       },
@@ -32,6 +43,7 @@ function configure(opts: { compact: boolean; phone: boolean }): void {
         useValue: {
           arenaId: () => 'arena-1',
           arenaName: () => 'Arena Beach Club',
+          arenaLogoUrl: () => opts.logo ?? null,
           managedArenas: () => [{ id: 'arena-1' }],
           isOwner: () => true,
           staffRole: () => null,
@@ -46,11 +58,12 @@ function configure(opts: { compact: boolean; phone: boolean }): void {
         provide: ViewportService,
         useValue: { isCompact: signal(opts.compact), isPhone: signal(opts.phone) },
       },
+      { provide: PROFILE_PHOTO_READER, useValue: () => Promise.resolve(opts.photo ?? null) },
     ],
   });
 }
 
-function mount(opts: { compact: boolean; phone: boolean }): ComponentFixture<PanelShellComponent> {
+function mount(opts: MountOptions): ComponentFixture<PanelShellComponent> {
   configure(opts);
   const fixture = TestBed.createComponent(PanelShellComponent);
   fixture.detectChanges();
@@ -256,6 +269,7 @@ describe('PanelShellComponent', () => {
           useValue: {
             arenaId,
             arenaName: () => 'Arena Beach Club',
+            arenaLogoUrl: () => null,
             managedArenas: () => [{ id: 'arena-1' }],
             isOwner: () => true,
             staffRole: () => null,
@@ -380,4 +394,115 @@ describe('PanelShellComponent', () => {
       expect(navigate).toHaveBeenCalledWith(['/entrar']);
     });
   }
+
+  describe('sidebar recolhida', () => {
+    it('o botão de recolher existe só na sidebar fixa, não no drawer', () => {
+      const desktop = mount({ compact: false, phone: false });
+      expect(desktop.nativeElement.querySelector('[data-collapse-toggle]')).toBeTruthy();
+      TestBed.resetTestingModule();
+
+      const tablet = mount({ compact: true, phone: false });
+      (tablet.nativeElement.querySelector('[data-nav-trigger]') as HTMLButtonElement).click();
+      tablet.detectChanges();
+      expect(tablet.nativeElement.querySelector('ar-drawer')).toBeTruthy();
+      expect(tablet.nativeElement.querySelector('[data-collapse-toggle]')).toBeNull();
+    });
+
+    it('recolher estreita a sidebar e mostra todos os itens como ícones com nome acessível', () => {
+      const fixture = mount({ compact: false, phone: false });
+      const botao = fixture.nativeElement.querySelector('[data-collapse-toggle]') as HTMLButtonElement;
+      expect(botao.getAttribute('aria-expanded')).toBe('true');
+
+      botao.click();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.classList).toContain('collapsed');
+      expect(botao.getAttribute('aria-expanded')).toBe('false');
+      expect(fixture.nativeElement.querySelector('.nav-group-head'))
+        .withContext('recolhido não tem cabeçalho de grupo para clicar')
+        .toBeNull();
+
+      const itens = Array.from(
+        fixture.nativeElement.querySelectorAll('.nav .nav-item[data-nav-id]'),
+      ) as HTMLElement[];
+      expect(itens.length).withContext('todos os itens do dono à vista').toBe(NAV_ITEMS.length);
+      for (const item of itens) {
+        expect(item.getAttribute('aria-label'))
+          .withContext(`${item.dataset['navId']} sem nome acessível`)
+          .toBeTruthy();
+      }
+
+      // A largura anima (transition), então medir o computado pegaria um valor intermediário: a
+      // asserção é a regra compilada do :host(.collapsed).
+      const regras = Array.from(document.querySelectorAll('style'))
+        .map((el) => el.textContent ?? '')
+        .join('\n');
+      expect(regras)
+        .withContext('a coluna da sidebar recolhida não é declarada')
+        .toMatch(/\.collapsed\[_nghost[^\]]*\]\s+\.shell[^{]*\{[^}]*grid-template-columns:\s*72px/);
+    });
+
+    it('a escolha sobrevive à navegação (shell novo nasce recolhido)', () => {
+      const fixture = mount({ compact: false, phone: false });
+      (fixture.nativeElement.querySelector('[data-collapse-toggle]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(TestBed.inject(PanelNavStateService).collapsed()).toBeTrue();
+
+      const outra = TestBed.createComponent(PanelShellComponent);
+      outra.detectChanges();
+      expect(outra.nativeElement.classList).toContain('collapsed');
+    });
+
+    it('no tablet o drawer nunca abre recolhido, mesmo com a preferência gravada', () => {
+      localStorage.setItem('ar.nav.collapsed', '1');
+      const fixture = mount({ compact: true, phone: false });
+      expect(fixture.nativeElement.classList).not.toContain('collapsed');
+    });
+  });
+
+  describe('fotos', () => {
+    it('mostra o logo da arena no seletor e a foto do gestor no rodapé', async () => {
+      const fixture = mount({
+        compact: false,
+        phone: false,
+        logo: 'https://img.test/arena.png',
+        photo: 'https://img.test/gestor.png',
+      });
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const logo = fixture.nativeElement.querySelector('.switcher-avatar img') as HTMLImageElement | null;
+      expect(logo?.getAttribute('src')).toBe('https://img.test/arena.png');
+      const foto = fixture.nativeElement.querySelector('.user-row .avatar img') as HTMLImageElement | null;
+      expect(foto?.getAttribute('src')).toBe('https://img.test/gestor.png');
+    });
+
+    it('sem foto cai nas iniciais', async () => {
+      const fixture = mount({ compact: false, phone: false });
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('.switcher-avatar img')).toBeNull();
+      expect(fixture.nativeElement.querySelector('.switcher-avatar').textContent.trim()).toBe('AC');
+      expect(fixture.nativeElement.querySelector('.user-row .avatar img')).toBeNull();
+    });
+
+    it('logo que falha ao carregar volta para as iniciais', () => {
+      const fixture = mount({ compact: false, phone: false, logo: 'https://img.test/quebrado.png' });
+      const logo = fixture.nativeElement.querySelector('.switcher-avatar img') as HTMLImageElement;
+      logo.dispatchEvent(new Event('error'));
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('.switcher-avatar img')).toBeNull();
+    });
+
+    it('a topbar do tablet também mostra a foto do gestor', async () => {
+      const fixture = mount({ compact: true, phone: false, photo: 'https://img.test/gestor.png' });
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const foto = fixture.nativeElement.querySelector('.topbar-avatar img') as HTMLImageElement | null;
+      expect(foto?.getAttribute('src')).toBe('https://img.test/gestor.png');
+    });
+  });
 });

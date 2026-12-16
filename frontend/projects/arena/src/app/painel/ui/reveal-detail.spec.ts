@@ -22,7 +22,12 @@ describe('detailNeedsReveal', () => {
   });
 });
 
+/** Fixo no topo da janela: a posição do detalhe tem de depender só do `gap`. Solto no body, ele
+ *  ficava abaixo do relatório HTML do Jasmine, que cresce uma linha a cada ~N specs da suíte — com
+ *  a janela de ~400px do Chrome headless, bastava a suíte crescer para o caso "já está à vista"
+ *  passar do limiar e falhar sem nada ter mudado no `revealDetailAfterRender`. */
 @Component({
+  host: { style: 'position: fixed; top: 0; left: 0; right: 0' },
   template: `<div [style.height.px]="gap()"></div><div #detail>detalhe</div>`,
 })
 class RevealHostComponent {

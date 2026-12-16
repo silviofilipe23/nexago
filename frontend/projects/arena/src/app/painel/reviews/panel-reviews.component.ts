@@ -1,16 +1,16 @@
-import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { AuthService } from '../../auth/auth.service';
+import { resolveAthleteProfile, type AthleteProfileSummary } from '../bookings/bookings-repository';
 import { ArenaAccessService } from '../data/arena-access.service';
 import { ArenaContextService } from '../data/arena-context.service';
 import { arenaFirestore } from '../data/firestore';
-import { resolveAthleteLabel } from '../bookings/bookings-repository';
+import { HomeKpiCardComponent } from '../home/home-kpi-card.component';
+import { pluralize } from '../home/home.model';
 import { IconComponent } from '../ui/icon.component';
 import { PageHeaderComponent } from '../ui/page-header.component';
-import { PanelCardComponent } from '../ui/panel-card.component';
 import { PanelShellComponent } from '../ui/panel-shell.component';
-import { PillComponent, type PillTone } from '../ui/pill.component';
-import { computeReviewMetrics, formatRating, formatRelativeDate, type ArenaReview } from './arena-review.model';
+import { computeReviewMetrics, formatRating, ratingTone, type ArenaReview } from './arena-review.model';
+import { ReviewCardComponent } from './review-card.component';
 import { replyToReview, updateReviewReply, watchReviewsForArena } from './reviews-repository';
 
 type ReviewFilter = 'todas' | 'pendentes' | 'respondidas' | 'negativas';
@@ -22,358 +22,357 @@ const FILTERS: { key: ReviewFilter; label: string }[] = [
   { key: 'todas', label: 'Todas' },
 ];
 
-/** Tela Avaliações: reputação real de `arena_reviews` (rating + comentário por reserva
- *  concluída), com resposta do gestor — espelha `ArenaReviewsManagementPage` (Flutter). */
+const EMPTY_TEXT: Record<ReviewFilter, string> = {
+  pendentes: 'Tudo respondido. Novas avaliações aparecem aqui.',
+  respondidas: 'Nenhuma avaliação respondida ainda.',
+  negativas: 'Nenhuma avaliação com nota 1 ou 2.',
+  todas: 'Quando os atletas avaliarem a arena, as avaliações aparecem aqui.',
+};
+
+/** Tela Avaliações: reputação real de `arena_reviews` (nota, comentário e opções marcadas por
+ *  reserva concluída), com resposta do gestor — espelha `ArenaReviewsManagementPage` (Flutter).
+ *  Layout (dez/2026): KPIs do Início, cada avaliação em card com estrelas, status, destaques
+ *  em chips e resposta inline. */
 @Component({
   selector: 'ar-panel-reviews',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PanelShellComponent, PageHeaderComponent, PanelCardComponent, PillComponent, IconComponent, DecimalPipe],
+  imports: [PanelShellComponent, PageHeaderComponent, HomeKpiCardComponent, ReviewCardComponent, IconComponent],
   template: `
     <ar-panel-shell>
-      <ar-page-header title="Avaliações" [subtitle]="headerSubtitle()" />
+      <ar-page-header size="lg" title="Avaliações" [subtitle]="headerSubtitle()">
+        @if (metrics().totalReviews > 0) {
+          <span class="header-pill" [class]="'tone-' + averageTone()">
+            <ar-icon name="star" [size]="13" [filled]="true" />
+            Nota média {{ formatRating(metrics().averageRating) }}
+          </span>
+        }
+      </ar-page-header>
 
       <div class="body">
-        @if (arenaNotFound()) {
-          <ar-panel-card pad="lg">
+        <div class="content">
+          @if (arenaNotFound()) {
             <p class="state-text">Nenhuma arena vinculada à sua conta ainda. Fale com o suporte para concluir o cadastro.</p>
-          </ar-panel-card>
-        } @else if (arenaLoading() || loading()) {
-          <ar-panel-card pad="lg">
+          } @else if (arenaLoading() || loading()) {
             <p class="state-text">Carregando avaliações…</p>
-          </ar-panel-card>
-        } @else {
-          <div class="summary-row">
-            <ar-panel-card pad="sm" class="summary-card">
-              <div class="summary-label tone-orange">Nota média</div>
-              <div class="summary-value">{{ formatRating(metrics().averageRating) }} ★</div>
-            </ar-panel-card>
-            <ar-panel-card pad="sm" class="summary-card">
-              <div class="summary-label tone-dim">Avaliações</div>
-              <div class="summary-value">{{ metrics().totalReviews }}</div>
-            </ar-panel-card>
-            <ar-panel-card pad="sm" class="summary-card">
-              <div class="summary-label tone-dim">Respondidas</div>
-              <div class="summary-value">{{ metrics().repliedPercent | number: '1.0-0' }}%</div>
-            </ar-panel-card>
-            <ar-panel-card pad="sm" class="summary-card">
-              <div class="summary-label tone-dim">Negativas pendentes</div>
-              <div class="summary-value" [class.tone-red]="metrics().negativePendingCount > 0">{{ metrics().negativePendingCount }}</div>
-            </ar-panel-card>
-          </div>
+          } @else {
+            <section class="kpi-row" aria-label="Indicadores de reputação">
+              <ar-home-kpi-card
+                label="Nota média"
+                icon="star"
+                iconTone="orange"
+                [iconFilled]="true"
+                [value]="metrics().totalReviews > 0 ? formatRating(metrics().averageRating) : '—'"
+                valueSuffix="/ 5"
+              />
+              <ar-home-kpi-card
+                label="Avaliações"
+                icon="message"
+                [value]="'' + metrics().totalReviews"
+                [noteSuffix]="withComment() + ' com comentário'"
+              />
+              <ar-home-kpi-card
+                label="Respondidas"
+                icon="check-circle"
+                iconTone="green"
+                [value]="repliedPercentLabel()"
+                [noteSuffix]="metrics().repliedReviews + ' de ' + metrics().totalReviews"
+              />
+              <ar-home-kpi-card
+                label="Negativas pendentes"
+                icon="alert-triangle"
+                [iconTone]="metrics().negativePendingCount > 0 ? 'red' : 'muted'"
+                [valueTone]="metrics().negativePendingCount > 0 ? 'red' : 'muted'"
+                [value]="'' + metrics().negativePendingCount"
+                [note]="metrics().negativePendingCount > 0 ? 'responda primeiro' : ''"
+                noteTone="red"
+                [noteSuffix]="metrics().negativePendingCount > 0 ? '' : 'nada pendente'"
+              />
+            </section>
 
-          <ar-panel-card [kicker]="listKicker()" title="Avaliações" class="list-card">
-            <div class="ar-filter-bar" card-actions>
-              @for (f of filters; track f.key) {
-                <button type="button" class="ar-chip" [class.active]="filter() === f.key" (click)="filter.set(f.key)">{{ f.label }}</button>
-              }
-            </div>
-
-            @if (filteredReviews().length === 0) {
-              <p class="state-text empty-text">Nenhuma avaliação por aqui.</p>
-            } @else {
-              <div class="review-list">
-                @for (r of filteredReviews(); track r.id) {
-                  <div class="review-item">
-                    <div class="review-head">
-                      <div class="review-avatar">{{ initialsOf(athleteLabel(r.userId)) }}</div>
-                      <div class="review-who">
-                        <div class="review-name">{{ athleteLabel(r.userId) }}</div>
-                        <div class="review-date">{{ formatRelativeDate(r.createdAt) }}</div>
-                      </div>
-                      <div class="spacer"></div>
-                      <ar-pill [tone]="r.rating <= 2 ? 'red' : r.rating === 3 ? 'yellow' : 'green'">{{ r.rating }} ★</ar-pill>
-                    </div>
-
-                    @if (r.comment) {
-                      <p class="review-comment">{{ r.comment }}</p>
-                    }
-
-                    @if (r.reply; as reply) {
-                      <div class="reply-box">
-                        <div class="reply-kicker">Sua resposta</div>
-                        <p class="reply-message">{{ reply.message }}</p>
-                        <button type="button" class="ar-ghost-btn edit-reply-btn" [disabled]="readOnly()" (click)="startReply(r, true)">Editar resposta</button>
-                      </div>
-                    } @else if (replyingId() === r.id) {
-                      <div class="reply-form">
-                        <textarea
-                          class="reply-textarea"
-                          rows="3"
-                          maxlength="300"
-                          placeholder="Responda de forma pública e cordial (5–300 caracteres)…"
-                          [value]="replyDraft()"
-                          (input)="replyDraft.set($any($event.target).value)"
-                        ></textarea>
-                        @if (replyError(); as err) {
-                          <div class="error-banner">{{ err }}</div>
-                        }
-                        <div class="reply-actions">
-                          <button type="button" class="ar-ghost-btn" [disabled]="sendingReply()" (click)="cancelReply()">Cancelar</button>
-                          <button type="button" class="ar-mini-btn ar-mini-btn-primary" [disabled]="!canSendReply()" (click)="sendReply(r)">
-                            {{ sendingReply() ? 'Enviando…' : 'Enviar resposta' }}
-                          </button>
-                        </div>
-                      </div>
-                    } @else {
-                      <button type="button" class="ar-mini-btn reply-btn" [disabled]="readOnly()" (click)="startReply(r, false)">
-                        <ar-icon name="edit" [size]="13" />
-                        Responder
-                      </button>
-                    }
-                  </div>
-                }
+            <section class="list-card" aria-label="Lista de avaliações">
+              <div class="list-head">
+                <div class="list-titles">
+                  <span class="kicker">{{ listKicker() }}</span>
+                  <h2>Avaliações dos atletas</h2>
+                </div>
+                <div class="filter-tabs" role="tablist" aria-label="Filtrar avaliações">
+                  @for (f of filters; track f.key) {
+                    <button
+                      type="button"
+                      role="tab"
+                      class="filter-tab"
+                      [class.active]="filter() === f.key"
+                      [attr.aria-selected]="filter() === f.key"
+                      (click)="filter.set(f.key)"
+                    >
+                      {{ f.label }}
+                    </button>
+                  }
+                </div>
               </div>
-            }
-          </ar-panel-card>
-        }
+
+              @if (filteredReviews().length === 0) {
+                <div class="empty">
+                  <div class="empty-icon"><ar-icon name="star" [size]="20" /></div>
+                  <p class="empty-title">Nenhuma avaliação neste filtro</p>
+                  <p class="empty-sub">{{ emptyText[filter()] }}</p>
+                </div>
+              } @else {
+                <div class="review-list">
+                  @for (r of filteredReviews(); track r.id) {
+                    <ar-review-card
+                      [review]="r"
+                      [athleteName]="athleteName(r.userId)"
+                      [photoUrl]="athletePhoto(r.userId)"
+                      [readOnly]="readOnly()"
+                      [editing]="replyingId() === r.id"
+                      [draft]="replyDraft()"
+                      [sending]="sendingReply()"
+                      [error]="replyingId() === r.id ? replyError() : null"
+                      (startReply)="startReply(r, $event)"
+                      (cancel)="cancelReply()"
+                      (draftChange)="replyDraft.set($event)"
+                      (send)="sendReply(r)"
+                    />
+                  }
+                </div>
+              }
+            </section>
+          }
+        </div>
       </div>
     </ar-panel-shell>
   `,
   styles: `
     @use 'breakpoints' as ar;
 
-    .body {
-      flex: 1;
-      padding: 22px 32px 28px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      overflow: auto;
-
-      @include ar.below(sm) {
-        padding: 16px var(--ar-pad-page-x) 24px;
-      }
-    }
-
-    .state-text {
-      font-size: 13.5px;
-      color: var(--nx-text-mute);
-      margin: 0 0 12px;
-    }
-
-    .empty-text {
-      margin: 12px 0;
-    }
-
-    .summary-row {
-      display: flex;
-      gap: 16px;
-      flex: none;
-
-      /* 4 KPIs em 360px: grade 2x2. */
-      @include ar.below(sm) {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 10px;
-      }
-    }
-
-    .summary-card {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .summary-label {
-      font-family: var(--nx-font-mono);
-      font-size: 9.5px;
+    .header-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: var(--nx-r-pill);
+      border: 1px solid transparent;
+      font-size: 12px;
       font-weight: 600;
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
+      line-height: 16px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
-    .summary-label.tone-orange {
-      color: var(--nx-orange-500);
+    .header-pill ar-icon {
+      display: inline-flex;
     }
 
-    .summary-label.tone-dim {
-      color: var(--nx-text-dim);
+    .header-pill.tone-green {
+      background: rgba(43, 209, 126, 0.12);
+      border-color: rgba(43, 209, 126, 0.3);
+      color: var(--nx-win);
     }
 
-    .summary-value {
-      font-family: var(--nx-font-display);
-      font-weight: 800;
-      font-size: 26px;
-      letter-spacing: -0.02em;
-      color: var(--nx-text);
-      margin-top: 8px;
-
-      @include ar.below(sm) {
-        font-size: 22px;
-      }
+    .header-pill.tone-yellow {
+      background: rgba(244, 197, 67, 0.12);
+      border-color: rgba(244, 197, 67, 0.3);
+      color: var(--nx-pending);
     }
 
-    .summary-value.tone-red {
+    .header-pill.tone-red {
+      background: rgba(255, 59, 48, 0.12);
+      border-color: rgba(255, 59, 48, 0.3);
       color: var(--nx-live);
     }
 
-    .list-card {
+    .body {
       flex: 1;
       min-height: 0;
+      overflow: auto;
+    }
+
+    .content {
+      padding: 24px;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .state-text {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--nx-text-mute);
+    }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .list-card {
+      background: var(--nx-surface-0);
+      border: 1px solid var(--nx-line);
+      border-radius: var(--nx-r-4);
+      overflow: hidden;
+    }
+
+    .list-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 16px;
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--nx-line);
+    }
+
+    .list-titles {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .kicker {
+      font-family: var(--nx-font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 14px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      font-variant-numeric: tabular-nums;
+      color: var(--nx-text-dim);
+    }
+
+    h2 {
+      margin: 0;
+      font-family: var(--nx-font-display);
+      font-weight: 600;
+      font-size: 18px;
+      line-height: 24px;
+      color: var(--nx-text);
+    }
+
+    .filter-tabs {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: var(--nx-r-pill);
+      background: var(--nx-surface-1);
+      border: 1px solid var(--nx-line);
+    }
+
+    .filter-tab {
+      padding: 4px 14px;
+      min-height: 28px;
+      border: none;
+      border-radius: var(--nx-r-pill);
+      background: transparent;
+      font-family: var(--nx-font-display);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--nx-text-mute);
+      cursor: pointer;
+      white-space: nowrap;
+      transition:
+        background var(--nx-d-fast) var(--nx-ease-out),
+        color var(--nx-d-fast) var(--nx-ease-out);
+    }
+
+    .filter-tab:hover {
+      color: var(--nx-text);
+    }
+
+    .filter-tab.active {
+      background: var(--nx-orange-500);
+      color: var(--nx-text-on-orange);
+    }
+
+    .filter-tab:focus-visible {
+      outline: 2px solid var(--nx-orange-500);
+      outline-offset: 2px;
     }
 
     .review-list {
       display: flex;
       flex-direction: column;
       gap: 16px;
+      padding: 24px;
     }
 
-    .review-item {
-      padding: 16px 0;
-      border-bottom: 1px solid var(--nx-line);
-    }
-
-    .review-item:last-child {
-      border-bottom: none;
-    }
-
-    .review-head {
+    .empty {
       display: flex;
+      flex-direction: column;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
+      padding: 32px 24px;
+      text-align: center;
     }
 
-    .review-avatar {
-      width: 32px;
-      height: 32px;
-      border-radius: 50%;
-      flex: none;
-      background: var(--nx-orange-tint);
-      border: 1px solid rgba(255, 106, 26, 0.35);
+    .empty-icon {
+      width: 44px;
+      height: 44px;
       display: grid;
       place-items: center;
-      font-family: var(--nx-font-display);
-      font-weight: 700;
-      font-size: 11px;
-      color: var(--nx-orange-500);
-    }
-
-    .review-who {
-      min-width: 0;
-    }
-
-    .review-name {
-      font-family: var(--nx-font-display);
-      font-weight: 700;
-      font-size: 13.5px;
-      color: var(--nx-text);
-      overflow-wrap: anywhere;
-    }
-
-    .review-date {
-      font-family: var(--nx-font-mono);
-      font-size: 10px;
+      border-radius: 50%;
+      background: var(--nx-surface-1);
       color: var(--nx-text-dim);
-
-      @include ar.below(sm) {
-        font-size: 11px;
-      }
     }
 
-    .spacer {
-      flex: 1;
-    }
-
-    .review-comment {
-      overflow-wrap: anywhere;
-      font-size: 13.5px;
-      line-height: 1.55;
-      color: var(--nx-text-mute);
-      margin: 10px 0 0;
-    }
-
-    .reply-box {
-      margin-top: 12px;
-      padding: 12px 14px;
-      border-radius: var(--nx-r-2);
-      background: var(--nx-surface-1);
-      border: 1px solid var(--nx-line);
-    }
-
-    .reply-kicker {
-      font-family: var(--nx-font-mono);
-      font-size: 9px;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--nx-orange-500);
-      margin-bottom: 6px;
-    }
-
-    .reply-message {
-      font-size: 13px;
-      line-height: 1.5;
-      color: var(--nx-text);
+    .empty-title {
       margin: 0;
-    }
-
-    .edit-reply-btn {
-      margin-top: 8px;
-      height: 30px;
-      padding: 0 10px;
-      font-size: 12px;
-
-      @include ar.touch {
-        height: 40px;
-        padding: 0 14px;
-      }
-    }
-
-    .reply-btn,
-    .reply-actions .ar-mini-btn {
-      @include ar.touch {
-        height: 40px;
-      }
-    }
-
-    .reply-btn {
-      margin-top: 12px;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .reply-form {
-      margin-top: 12px;
-    }
-
-    .reply-textarea {
-      width: 100%;
-      border-radius: var(--nx-r-2);
-      background: var(--nx-surface-1);
-      border: 1px solid var(--nx-line);
+      font-family: var(--nx-font-display);
+      font-weight: 600;
+      font-size: 15px;
       color: var(--nx-text);
-      font-family: var(--nx-font-ui);
-      font-size: 13.5px;
-      padding: 10px 12px;
-      box-sizing: border-box;
-      resize: vertical;
     }
 
-    .reply-textarea:focus {
-      outline: none;
-      border-color: var(--nx-orange-500);
-    }
-
-    .error-banner {
-      margin-top: 8px;
-      border-radius: var(--nx-r-2);
-      border: 1px solid var(--nx-live);
-      background: rgba(255, 59, 48, 0.08);
-      color: var(--nx-live);
-      padding: 8px 12px;
-      font-size: 12px;
-    }
-
-    .reply-actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 12px;
-      margin-top: 10px;
-      flex-wrap: wrap;
+    .empty-sub {
+      margin: 0;
+      font-size: 13px;
+      color: var(--nx-text-dim);
     }
 
     @include ar.below(lg) {
-      .summary-row {
-        flex-wrap: wrap;
+      .kpi-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @include ar.below(sm) {
+      .content {
+        padding: 16px var(--ar-pad-page-x) 24px;
+        gap: 16px;
+      }
+
+      .kpi-row {
+        gap: 10px;
+      }
+
+      .list-head {
+        padding: 14px var(--ar-pad-page-x);
+      }
+
+      /* 4 abas em 343px: grade 2x2 em vez de 3 + 1 quebrado. */
+      .filter-tabs {
+        width: 100%;
+        box-sizing: border-box;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        border-radius: var(--nx-r-3);
+      }
+
+      .filter-tab {
+        flex: 1;
+        min-height: 36px;
+        padding: 4px 8px;
+      }
+
+      .review-list {
+        padding: 12px;
+        gap: 12px;
       }
     }
   `,
@@ -388,15 +387,16 @@ export class PanelReviewsComponent {
   protected readonly readOnly = computed(() => !this.access.canWrite('comunidade'));
 
   protected readonly filters = FILTERS;
+  protected readonly emptyText = EMPTY_TEXT;
   protected readonly formatRating = formatRating;
-  protected readonly formatRelativeDate = formatRelativeDate;
+  protected readonly pluralize = pluralize;
 
   protected readonly arenaLoading = computed(() => this.arenaContext.loading());
   protected readonly arenaNotFound = computed(() => this.arenaContext.notFound());
 
   protected readonly loading = signal(true);
   protected readonly reviews = signal<ArenaReview[]>([]);
-  protected readonly athleteLabels = signal<Record<string, string>>({});
+  protected readonly athletes = signal<Record<string, AthleteProfileSummary>>({});
   protected readonly filter = signal<ReviewFilter>('pendentes');
 
   protected readonly replyingId = signal<string | null>(null);
@@ -407,6 +407,11 @@ export class PanelReviewsComponent {
   private unsubscribeReviews: (() => void) | null = null;
 
   protected readonly metrics = computed(() => computeReviewMetrics(this.reviews()));
+  protected readonly averageTone = computed(() => ratingTone(this.metrics().averageRating));
+  protected readonly withComment = computed(() => this.reviews().filter((r) => r.comment || r.tags.length > 0).length);
+  protected readonly repliedPercentLabel = computed(() =>
+    this.metrics().totalReviews > 0 ? `${Math.round(this.metrics().repliedPercent)}%` : '—',
+  );
 
   protected readonly filteredReviews = computed(() => {
     const list = this.reviews();
@@ -422,15 +427,11 @@ export class PanelReviewsComponent {
     }
   });
 
-  protected readonly listKicker = computed(() => `${this.filteredReviews().length} registros`);
+  protected readonly listKicker = computed(() => pluralize(this.filteredReviews().length, 'registro', 'registros'));
   protected readonly headerSubtitle = computed(() => `${this.arenaContext.arenaName() ?? 'Arena'} · reputação e resposta a avaliações`);
 
-  protected readonly canSendReply = computed(() => {
-    const len = this.replyDraft().trim().length;
-    return len >= 5 && len <= 300 && !this.sendingReply();
-  });
-
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.unsubscribeReviews?.());
     effect(() => {
       const arenaId = this.arenaContext.arenaId();
       this.unsubscribeReviews?.();
@@ -442,33 +443,29 @@ export class PanelReviewsComponent {
       this.unsubscribeReviews = watchReviewsForArena(db, arenaId, (list) => {
         this.reviews.set(list);
         this.loading.set(false);
-        this.resolveMissingAthleteLabels(list);
+        this.resolveMissingAthletes(list);
       });
     });
   }
 
-  private resolveMissingAthleteLabels(list: ArenaReview[]): void {
-    const known = this.athleteLabels();
+  private resolveMissingAthletes(list: ArenaReview[]): void {
+    const known = this.athletes();
     const missing = new Set(list.map((r) => r.userId).filter((id) => id && !(id in known)));
     if (missing.size === 0) return;
     const db = arenaFirestore();
     for (const userId of missing) {
-      void resolveAthleteLabel(db, userId).then((label) => {
-        this.athleteLabels.update((current) => ({ ...current, [userId]: label }));
+      void resolveAthleteProfile(db, userId).then((profile) => {
+        this.athletes.update((current) => ({ ...current, [userId]: profile }));
       });
     }
   }
 
-  protected athleteLabel(userId: string): string {
-    return this.athleteLabels()[userId] ?? 'Carregando…';
+  protected athleteName(userId: string): string {
+    return this.athletes()[userId]?.name ?? 'Carregando…';
   }
 
-  protected initialsOf(name: string): string {
-    const parts = name.trim().split(/\s+/).filter(Boolean);
-    if (parts.length === 0) return '?';
-    const first = parts[0]![0] ?? '';
-    const last = parts.length > 1 ? (parts[parts.length - 1]![0] ?? '') : '';
-    return (first + last).toUpperCase();
+  protected athletePhoto(userId: string): string | null {
+    return this.athletes()[userId]?.photoUrl ?? null;
   }
 
   protected startReply(review: ArenaReview, isEdit: boolean): void {
@@ -487,7 +484,7 @@ export class PanelReviewsComponent {
   protected async sendReply(review: ArenaReview): Promise<void> {
     const arenaId = this.arenaContext.arenaId();
     const uid = this.auth.user()?.uid;
-    if (!arenaId || !uid || this.readOnly()) return;
+    if (!arenaId || !uid || this.readOnly() || this.sendingReply()) return;
 
     this.sendingReply.set(true);
     this.replyError.set(null);

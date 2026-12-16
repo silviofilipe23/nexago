@@ -37,7 +37,9 @@ export type PanelIconName =
   | 'play'
   | 'school'
   | 'x'
-  | 'message';
+  | 'message'
+  | 'reply'
+  | 'check-circle';
 
 /** Ícones stroke-24 do painel da arena (protótipo Ar\*\/Bo\*\/At\* Ic\*), um componente para evitar repetir SVG. */
 @Component({
@@ -175,6 +177,12 @@ export type PanelIconName =
         }
         @case ('x') {
           <path d="M6 6l12 12M18 6 6 18" />
+        }
+        @case ('reply') {
+          <path d="M9 17 4 12l5-5" /><path d="M4 12h11a5 5 0 0 1 5 5v2" />
+        }
+        @case ('check-circle') {
+          <circle cx="12" cy="12" r="9" /><path d="m8 12.5 2.8 2.8L16.5 9.5" />
         }
       }
     </svg>

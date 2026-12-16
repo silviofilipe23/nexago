@@ -37,7 +37,7 @@ describe('Planos de horário · telas', () => {
         {
           provide: ArenaContextService,
           useValue: {
-            arenaId: () => null, arenaName: () => 'Arena Beach Club', managedArenas: () => [{ id: 'a' }], isOwner: () => true,
+            arenaId: () => null, arenaName: () => 'Arena Beach Club', arenaLogoUrl: () => null, managedArenas: () => [{ id: 'a' }], isOwner: () => true,
             staffRole: () => null, loading: () => false, notFound: () => false, hasCapability: () => true,
             arenaDocData: () => arenaDoc,
           },

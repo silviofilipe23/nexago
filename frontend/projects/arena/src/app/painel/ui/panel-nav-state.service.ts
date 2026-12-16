@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { ARENA_NAV_GROUPS, type ArenaNavGroup } from './panel-nav.model';
 
 /** `null` = nada guardado ainda (o usuário nunca escolheu); `'none'` = o
@@ -14,6 +14,16 @@ interface StoredNavState {
 }
 
 const EMPTY: StoredNavState = { openGroup: null, scrollTop: 0 };
+
+const COLLAPSED_KEY = 'ar.nav.collapsed';
+
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 function isGroup(value: unknown): value is ArenaNavGroup {
   return typeof value === 'string' && (ARENA_NAV_GROUPS as readonly string[]).includes(value);
@@ -34,6 +44,20 @@ function isStoredOpenGroup(value: unknown): value is ArenaNavGroup | 'none' {
 @Injectable({ providedIn: 'root' })
 export class PanelNavStateService {
   private readonly cache = new Map<string, StoredNavState>();
+
+  /** Sidebar recolhida (só ícones) no desktop. É preferência da pessoa, não da arena: trocar de
+   *  arena não devolve o menu largo. Signal porque o shell é recriado a cada navegação e a
+   *  próxima instância precisa nascer já no estado certo, sem piscar largo → estreito. */
+  readonly collapsed = signal(readCollapsed());
+
+  setCollapsed(value: boolean): void {
+    this.collapsed.set(value);
+    try {
+      localStorage.setItem(COLLAPSED_KEY, value ? '1' : '0');
+    } catch {
+      // storage indisponível: vale só para a sessão atual
+    }
+  }
 
   openGroup(arenaId: string | null): StoredOpenGroup {
     return this.read(arenaId).openGroup;

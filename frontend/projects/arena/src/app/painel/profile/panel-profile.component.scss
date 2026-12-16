@@ -1,0 +1,526 @@
+@use 'breakpoints' as ar;
+
+.body {
+  flex: 1;
+  padding: 22px 32px 28px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.body::-webkit-scrollbar {
+  display: none;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.state-text {
+  font-size: 13.5px;
+  color: var(--nx-text-mute);
+}
+
+.error-banner {
+  border-radius: var(--nx-r-2);
+  border: 1px solid var(--nx-live);
+  background: rgba(255, 59, 48, 0.08);
+  color: var(--nx-live);
+  padding: 10px 14px;
+  font-size: 12.5px;
+}
+
+/* ---- Faixa de identidade ---- */
+.banner {
+  border-radius: var(--nx-r-4);
+  background: var(--nx-surface-0);
+  border: 1px solid var(--nx-line);
+  overflow: hidden;
+}
+
+.cover {
+  position: relative;
+  height: 192px;
+  overflow: hidden;
+  background: var(--nx-surface-1);
+}
+
+.cover-svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+/* Funde a capa no card: a faixa de identidade embaixo parece continuação. */
+.cover-fade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, var(--nx-surface-0) 0%, rgba(11, 11, 12, 0.4) 45%, rgba(11, 11, 12, 0) 100%);
+  pointer-events: none;
+}
+
+.cover-actions {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.cover-ratio-hint {
+  padding: 4px 12px;
+  border-radius: var(--nx-r-pill);
+  background: rgba(11, 11, 12, 0.72);
+  border: 1px solid var(--nx-line-strong);
+  color: var(--nx-text);
+  font-family: var(--nx-font-display);
+  font-weight: 600;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.cover-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: var(--nx-r-2);
+  background: var(--nx-surface-1);
+  border: 1px solid var(--nx-line-strong);
+  color: var(--nx-text);
+  font-family: var(--nx-font-display);
+  font-weight: 600;
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: background-color var(--nx-d-fast) var(--nx-ease-out);
+}
+
+.cover-edit-btn:hover:not(:disabled) {
+  background: var(--nx-surface-2);
+}
+
+.cover-edit-btn:disabled {
+  cursor: default;
+}
+
+.visually-hidden-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.identity-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 24px 20px;
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.identity-avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: var(--nx-r-3);
+  flex: none;
+  position: relative;
+  overflow: hidden;
+  background-color: var(--nx-surface-2);
+  background-size: cover;
+  background-position: center;
+  border: 1px solid var(--nx-orange-500);
+  display: grid;
+  place-items: center;
+  font-family: var(--nx-font-display);
+  font-weight: 800;
+  font-size: 20px;
+  color: var(--nx-orange-400);
+}
+
+.avatar-edit-btn {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  cursor: pointer;
+  color: #fff;
+  background: rgba(10, 10, 10, 0);
+  opacity: 0;
+  transition:
+    background-color var(--nx-d-fast) var(--nx-ease-out),
+    opacity var(--nx-d-fast) var(--nx-ease-out);
+}
+
+.avatar-edit-btn:hover:not(:disabled),
+.avatar-edit-btn:focus-visible:not(:disabled),
+.avatar-edit-btn:disabled {
+  background: rgba(10, 10, 10, 0.55);
+  opacity: 1;
+}
+
+.avatar-edit-btn:disabled {
+  cursor: default;
+}
+
+.spinner-light {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  animation: ar-spin 0.7s linear infinite;
+}
+
+.spinner-light.spinner-sm {
+  width: 12px;
+  height: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner-light {
+    animation-duration: 1.6s;
+  }
+}
+
+.identity-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.identity-name {
+  font-family: var(--nx-font-display);
+  font-weight: 800;
+  font-size: 22px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--nx-text);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.identity-city {
+  font-size: 13.5px;
+  color: var(--nx-text-mute);
+}
+
+.kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.kpi {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: var(--nx-r-2);
+  background: var(--nx-surface-1);
+  border: 1px solid var(--nx-line);
+}
+
+.kpi.accent {
+  border-color: var(--nx-orange-500);
+}
+
+.kpi-icon {
+  display: inline-flex;
+  color: var(--nx-text-dim);
+}
+
+.kpi.accent .kpi-icon {
+  color: var(--nx-orange-500);
+}
+
+.kpi-icon.win {
+  color: var(--nx-win);
+}
+
+.kpi-value {
+  font-family: var(--nx-font-display);
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--nx-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-label {
+  font-family: var(--nx-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--nx-text-dim);
+}
+
+/* ---- Corpo em duas colunas (2/3 + 1/3) ---- */
+.main-grid {
+  --ar-split-aside: minmax(320px, 0.5fr);
+}
+
+.col-left,
+.col-right {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.col-right {
+  gap: 16px;
+  position: sticky;
+  top: 0;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-family: var(--nx-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--nx-text-dim);
+}
+
+.input-box {
+  width: 100%;
+  height: 42px;
+  border-radius: var(--nx-r-2);
+  background: var(--nx-surface-1);
+  border: 1px solid var(--nx-line);
+  color: var(--nx-text);
+  font-family: var(--nx-font-ui);
+  font-size: 14px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  transition: border-color var(--nx-d-fast) var(--nx-ease-out);
+}
+
+.input-box::placeholder {
+  color: var(--nx-text-dim);
+}
+
+.input-box:focus {
+  outline: none;
+  border-color: var(--nx-orange-500);
+  box-shadow: 0 0 0 1px var(--nx-orange-500);
+}
+
+.textarea {
+  height: auto;
+  padding: 12px;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.group-divided {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--nx-line);
+}
+
+.chip-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.tile-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--nx-r-2);
+  background: var(--nx-surface-1);
+  border: 1px solid var(--nx-line);
+  font-size: 14px;
+  color: var(--nx-text);
+  min-width: 0;
+}
+
+.tile-stack .tile {
+  padding: 8px 12px;
+}
+
+.text {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--nx-text-mute);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.text-sm {
+  font-size: 13px;
+  text-wrap: pretty;
+}
+
+.tile.contact {
+  justify-content: flex-start;
+  padding: 8px 12px;
+}
+
+.contact-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--nx-r-2);
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: rgba(43, 209, 126, 0.14);
+  color: var(--nx-win);
+}
+
+.contact-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.contact-label {
+  font-family: var(--nx-font-display);
+  font-weight: 600;
+  font-size: 12.5px;
+  color: var(--nx-text);
+}
+
+.contact-value {
+  font-family: var(--nx-font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--nx-text-mute);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+/* Coluna única: a trilha lateral desce para baixo do conteúdo e não
+   precisa mais grudar no topo. */
+@include ar.below(lg) {
+  .col-right {
+    position: static;
+  }
+}
+
+/* Dedo não tem hover: o botão de trocar o logo era um overlay de
+   opacidade 0 que só aparecia no :hover -- tocável, mas invisível. No
+   touch fica sempre à vista como um degradê com a câmera embaixo, e o
+   "Alterar capa" ganha alvo de 40px. */
+@include ar.touch {
+  .avatar-edit-btn {
+    opacity: 1;
+    align-items: flex-end;
+    padding-bottom: 6px;
+    background: linear-gradient(to top, rgba(10, 10, 10, 0.65), rgba(10, 10, 10, 0) 60%);
+  }
+
+  .cover-edit-btn {
+    height: 40px;
+  }
+}
+
+@include ar.below(sm) {
+  .body {
+    padding: 16px var(--ar-pad-page-x) 24px;
+  }
+
+  .page,
+  .col-left {
+    gap: 12px;
+  }
+
+  .cover {
+    height: 140px;
+  }
+
+  .identity-bar {
+    padding: 12px 16px 16px;
+  }
+
+  .identity-name {
+    font-size: 19px;
+  }
+
+  .kpis {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .kpi {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 8px 10px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .field-label,
+  .kpi-label {
+    font-size: 10.5px;
+  }
+
+  .tile-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}

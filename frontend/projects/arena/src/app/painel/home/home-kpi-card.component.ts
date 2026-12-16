@@ -17,7 +17,12 @@ export type HomeKpiTone = 'green' | 'red' | 'orange' | 'muted';
         <ar-icon [name]="icon()" [size]="18" [filled]="iconFilled()" [class]="'tone-' + iconTone()" />
       </header>
       <div class="body">
-        <p class="value" [class]="valueTone() === 'muted' ? '' : 'tone-' + valueTone()">{{ value() }}</p>
+        <p class="value" [class]="valueTone() === 'muted' ? '' : 'tone-' + valueTone()">
+          {{ value() }}
+          @if (valueSuffix()) {
+            <span class="value-suffix">{{ valueSuffix() }}</span>
+          }
+        </p>
         <p class="note">
           @if (note()) {
             <span [class]="'tone-' + noteTone()">{{ note() }}</span>
@@ -90,6 +95,15 @@ export type HomeKpiTone = 'green' | 'red' | 'orange' | 'muted';
       overflow-wrap: anywhere;
     }
 
+    .value-suffix {
+      margin-left: 2px;
+      font-family: var(--nx-font-ui);
+      font-weight: 400;
+      font-size: 13px;
+      letter-spacing: 0;
+      color: var(--nx-text-dim);
+    }
+
     .note {
       margin: 0;
       min-height: 18px;
@@ -152,6 +166,8 @@ export class HomeKpiCardComponent {
   readonly iconFilled = input(false);
   /** Cor do valor grande — `muted` mantém o texto padrão (ex.: faturamento em verde). */
   readonly valueTone = input<HomeKpiTone>('muted');
+  /** Complemento apagado ao lado do valor (ex.: "/ 5" na nota média). */
+  readonly valueSuffix = input('');
   readonly note = input('');
   readonly noteTone = input<HomeKpiTone>('muted');
   readonly noteSuffix = input('');

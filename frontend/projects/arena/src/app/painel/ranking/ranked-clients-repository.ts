@@ -1,6 +1,6 @@
 import type { Firestore } from 'firebase/firestore';
 import { bookingIsActive, type ArenaBooking } from '../bookings/arena-booking.model';
-import { resolveAthleteLabel } from '../bookings/bookings-repository';
+import { resolveAthleteProfile } from '../bookings/bookings-repository';
 import { initialsOf } from '../ui/initials';
 import type { ClientBookingStatus, RankedClient } from './ranked-client.model';
 
@@ -55,7 +55,8 @@ export async function fetchRankedClients(db: Firestore, bookings: readonly Arena
 
       const athleteId = group.find((b) => b.athleteId.trim())?.athleteId ?? '';
       const explicitName = group.find((b) => b.customerName)?.customerName ?? null;
-      const name = explicitName ?? (athleteId ? await resolveAthleteLabel(db, athleteId) : 'Cliente');
+      const profile = athleteId ? await resolveAthleteProfile(db, athleteId) : null;
+      const name = explicitName ?? profile?.name ?? 'Cliente';
 
       const history = group
         .slice()
@@ -73,6 +74,7 @@ export async function fetchRankedClients(db: Firestore, bookings: readonly Arena
         id,
         name,
         initials: initialsOf(name),
+        photoUrl: profile?.photoUrl ?? null,
         games: checkedIn.length,
         spend,
         attendance: resolvedCount > 0 ? Math.round((checkedIn.length / resolvedCount) * 100) : null,

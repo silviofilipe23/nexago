@@ -21,6 +21,8 @@ export interface ArenaReview {
   likesCount: number;
   reported: boolean;
   reply: ArenaReviewReply | null;
+  /** Opções marcadas pelo atleta (`tags`): destaques na nota 4–5, o que melhorar na 1–3. */
+  tags: string[];
 }
 
 function toDate(v: unknown): Date | null {
@@ -54,7 +56,37 @@ export function arenaReviewFromDoc(doc: QueryDocumentSnapshot): ArenaReview {
     likesCount: typeof d['likesCount'] === 'number' ? d['likesCount'] : 0,
     reported: d['reported'] === true,
     reply: replyFromMap(d['reply']),
+    tags: Array.isArray(d['tags']) ? d['tags'].filter((t): t is string => typeof t === 'string' && t.trim() !== '').map((t) => t.trim()) : [],
   };
+}
+
+/** Tom das opções da avaliação: elogio (4 e 5) ou o que melhorar (1 a 3) — mesma régua de
+ *  `arenaReviewToneFor` (Dart) e `reviewToneFor` (portal do atleta). */
+export type ArenaReviewTone = 'praise' | 'improve';
+
+export function reviewToneOf(rating: number): ArenaReviewTone {
+  return rating >= 4 ? 'praise' : 'improve';
+}
+
+export interface ArenaReviewBody {
+  tags: string[];
+  text: string | null;
+}
+
+const TAGS_LINE = /^(Destaques|A melhorar):\s*(.*)$/;
+
+/** Separa as opções do texto livre. App e portal gravam as opções duas vezes: em `tags` e na
+ *  primeira linha de `comment` ("Destaques: a, b" / "A melhorar: a, b") para os apps antigos.
+ *  O painel mostra as opções como chips, então essa linha sai do texto. Avaliação antiga, sem
+ *  `tags`, tem as opções lidas da própria linha. */
+export function splitReviewBody(review: Pick<ArenaReview, 'comment' | 'tags'>): ArenaReviewBody {
+  const lines = (review.comment ?? '').split('\n');
+  const match = TAGS_LINE.exec(lines[0]?.trim() ?? '');
+  const rest = match ? lines.slice(1) : lines;
+  const text = rest.join('\n').trim() || null;
+  if (review.tags.length > 0) return { tags: review.tags, text };
+  const parsed = match ? match[2]!.split(',').map((t) => t.trim()).filter(Boolean) : [];
+  return { tags: parsed, text };
 }
 
 export interface ArenaReviewReputationMetrics {
@@ -88,6 +120,13 @@ export function computeReviewMetrics(reviews: readonly ArenaReview[]): ArenaRevi
     repliedPercent: (replied / total) * 100,
     negativePendingCount: negativePending,
   };
+}
+
+/** Faixa de cor da nota: verde (4–5), amarela (3), vermelha (1–2). */
+export function ratingTone(rating: number): 'green' | 'yellow' | 'red' {
+  if (rating >= 4) return 'green';
+  if (rating >= 3) return 'yellow';
+  return 'red';
 }
 
 export function formatRating(value: number): string {

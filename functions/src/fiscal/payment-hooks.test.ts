@@ -54,6 +54,25 @@ describe("requestInvoiceForPaidBooking", () => {
     assert.equal(doc?.descricao, "Locação de quadra");
   });
 
+  it("copia para o pedido a classificação de IBS/CBS do serviço", async () => {
+    const fake = new FakeFirestore();
+    const ibsCbs = {situacaoTributaria: "200", classificacaoTributaria: "200027"};
+    seedConfig(fake, {
+      services: [{id: "s1", codigoMunicipal: "3.03", descricao: "Quadra", aliquotaIss: 2, ibsCbs}],
+    });
+    await requestInvoiceForPaidBooking(db(fake), input);
+    const doc = fake.store.get(invoices(fake)[0]);
+    assert.deepEqual(doc?.ibsCbs, ibsCbs);
+  });
+
+  it("grava ibsCbs nulo quando o serviço ainda não tem classificação", async () => {
+    const fake = new FakeFirestore();
+    seedConfig(fake);
+    await requestInvoiceForPaidBooking(db(fake), input);
+    const doc = fake.store.get(invoices(fake)[0]);
+    assert.equal(doc?.ibsCbs, null);
+  });
+
   it("não faz nada quando a arena não tem config fiscal", async () => {
     const fake = new FakeFirestore();
     await requestInvoiceForPaidBooking(db(fake), input);

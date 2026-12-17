@@ -91,6 +91,78 @@ describe("FocusNfeIssuer.issueServiceInvoice", () => {
     assert.equal(body.tomador.cpf, undefined);
   });
 
+  it("manda a classificação de IBS/CBS dentro de servico, com os nomes da Focus", async () => {
+    const {calls, fetchFn} = stubFetch({status: "processando_autorizacao"});
+    const issuer = new FocusNfeIssuer("https://homologacao.focusnfe.com.br", fetchFn);
+
+    await issuer.issueServiceInvoice("tok_abc", {
+      ...input,
+      servico: {
+        ...input.servico,
+        ibsCbs: {
+          situacaoTributaria: "200",
+          classificacaoTributaria: "200041",
+          codigoNbs: "1.2205.12.00",
+          codigoIndicadorOperacao: "020101",
+        },
+      },
+    });
+
+    const {servico} = JSON.parse(calls[0].init.body as string);
+    assert.equal(servico.ibs_cbs_situacao_tributaria, "200");
+    assert.equal(servico.ibs_cbs_classificacao_tributaria, "200041");
+    assert.equal(servico.codigo_nbs, "1.2205.12.00");
+    assert.equal(servico.codigo_indicador_operacao, "020101");
+  });
+
+  it("deixa NBS e indicador de fora quando o serviço não os tem", async () => {
+    const {calls, fetchFn} = stubFetch({status: "processando_autorizacao"});
+    const issuer = new FocusNfeIssuer("https://homologacao.focusnfe.com.br", fetchFn);
+
+    await issuer.issueServiceInvoice("tok_abc", {
+      ...input,
+      servico: {
+        ...input.servico,
+        ibsCbs: {situacaoTributaria: "200", classificacaoTributaria: "200027"},
+      },
+    });
+
+    const {servico} = JSON.parse(calls[0].init.body as string);
+    assert.equal(servico.ibs_cbs_classificacao_tributaria, "200027");
+    assert.equal("codigo_nbs" in servico, false);
+    assert.equal("codigo_indicador_operacao" in servico, false);
+  });
+
+  it("sem classificação, o corpo sai igual ao de antes da reforma", async () => {
+    const {calls, fetchFn} = stubFetch({status: "processando_autorizacao"});
+    const issuer = new FocusNfeIssuer("https://homologacao.focusnfe.com.br", fetchFn);
+
+    await issuer.issueServiceInvoice("tok_abc", input);
+
+    const body = JSON.parse(calls[0].init.body as string);
+    const ibsCbsKeys = Object.keys(body.servico).filter(
+      (k) => k.startsWith("ibs_") || k.startsWith("cbs_") || k.startsWith("codigo_nbs"),
+    );
+    assert.deepEqual(ibsCbsKeys, []);
+    assert.equal("intermediario" in body, false);
+  });
+
+  it("põe a nexaGO no grupo intermediario, na raiz do corpo", async () => {
+    const {calls, fetchFn} = stubFetch({status: "processando_autorizacao"});
+    const issuer = new FocusNfeIssuer("https://homologacao.focusnfe.com.br", fetchFn);
+
+    await issuer.issueServiceInvoice("tok_abc", {
+      ...input,
+      intermediario: {cnpj: "11222333000181", razaoSocial: "NexaGO Tecnologia Ltda"},
+    });
+
+    const body = JSON.parse(calls[0].init.body as string);
+    assert.deepEqual(body.intermediario, {
+      cnpj: "11222333000181",
+      razao_social: "NexaGO Tecnologia Ltda",
+    });
+  });
+
   it("data_emissao vai no fuso da arena, não em UTC", async () => {
     const {calls, fetchFn} = stubFetch({status: "processando_autorizacao"});
     const issuer = new FocusNfeIssuer("https://homologacao.focusnfe.com.br", fetchFn);

@@ -47,6 +47,25 @@ function mapStatus(raw: string): IssueServiceInvoiceResult["status"] {
   return "processing";
 }
 
+/**
+ * Campos de IBS/CBS (reforma tributária) no `servico` do `POST /v2/nfse`, com
+ * os nomes da documentação da Focus. Sem classificação, nada entra: o corpo
+ * fica igual ao de antes, e município que não lê esses campos não é afetado.
+ */
+function ibsCbsFields(
+  ibsCbs: IssueServiceInvoiceInput["servico"]["ibsCbs"],
+): Record<string, string> {
+  if (!ibsCbs) return {};
+  return {
+    ibs_cbs_situacao_tributaria: ibsCbs.situacaoTributaria,
+    ibs_cbs_classificacao_tributaria: ibsCbs.classificacaoTributaria,
+    ...(ibsCbs.codigoNbs ? {codigo_nbs: ibsCbs.codigoNbs} : {}),
+    ...(ibsCbs.codigoIndicadorOperacao ?
+      {codigo_indicador_operacao: ibsCbs.codigoIndicadorOperacao} :
+      {}),
+  };
+}
+
 export class FocusNfeIssuer implements FiscalIssuer {
   /**
    * `accountToken` é o token da conta nexaGO, usado só para cadastrar empresas.
@@ -155,7 +174,16 @@ export class FocusNfeIssuer implements FiscalIssuer {
             discriminacao: input.servico.discriminacao,
             codigo_municipio: input.servico.codigoIbge,
             aliquota: input.servico.aliquota,
+            ...ibsCbsFields(input.servico.ibsCbs),
           },
+          ...(input.intermediario ?
+            {
+              intermediario: {
+                cnpj: input.intermediario.cnpj,
+                razao_social: input.intermediario.razaoSocial.slice(0, 115),
+              },
+            } :
+            {}),
         }),
       },
     );

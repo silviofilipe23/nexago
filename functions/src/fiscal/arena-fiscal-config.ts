@@ -21,6 +21,7 @@ import {
 import type {FiscalIssuer, RegisterIssuerResult} from "./issuer-port";
 import type {FiscalAddress, FiscalMode, FiscalService} from "./types";
 import {CLIENT_FACING_REGIONS} from "../function-regions";
+import {validateServiceIbsCbs} from "./ibs-cbs";
 
 export type SaveSecretFn = (name: string, value: string) => Promise<void>;
 
@@ -79,6 +80,23 @@ function assertDefaultServicesExist(input: SaveFiscalConfigInput): void {
   }
 }
 
+/**
+ * Valida e normaliza a classificação de IBS/CBS de cada serviço. Roda antes de
+ * registrar no emissor: cadastro errado não pode consumir uma vaga do plano.
+ */
+function normalizeServices(services: FiscalService[]): FiscalService[] {
+  return services.map((service) => {
+    const result = validateServiceIbsCbs(service.ibsCbs);
+    if (!result.ok) {
+      throw new HttpsError(
+        "invalid-argument",
+        `INVALID_IBS_CBS: ${result.message} (serviço "${service.descricao}")`,
+      );
+    }
+    return {...service, ibsCbs: result.value};
+  });
+}
+
 export async function saveArenaFiscalConfigCore(
   db: Firestore,
   issuer: FiscalIssuer,
@@ -93,6 +111,7 @@ export async function saveArenaFiscalConfigCore(
     );
   }
   assertDefaultServicesExist(input);
+  const services = normalizeServices(input.services);
 
   // O emissor lança `Error` cru (ex.: `FOCUS_REGISTER_FAILED_422`); solto,
   // isso chega no wizard como um `internal` opaco. O gestor precisa de uma
@@ -130,7 +149,7 @@ export async function saveArenaFiscalConfigCore(
       inscricaoMunicipal: input.inscricaoMunicipal,
       regimeTributario: input.regimeTributario,
       enderecoFiscal: input.enderecoFiscal,
-      services: input.services,
+      services,
       defaultServiceIdBooking: input.defaultServiceIdBooking ?? null,
       defaultServiceIdClub: input.defaultServiceIdClub ?? null,
       issuerId: registered.issuerId,

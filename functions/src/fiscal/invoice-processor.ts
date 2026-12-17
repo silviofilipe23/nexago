@@ -13,6 +13,11 @@ import {
   focusFiscalSecrets,
 } from "./focus-nfe-client";
 import type {FiscalIssuer} from "./issuer-port";
+import {intermediarioFor} from "./ibs-cbs";
+import {
+  readNexagoIntermediaryFromParams,
+  type ReadNexagoIntermediary,
+} from "./nexago-intermediary";
 import type {FiscalInvoice} from "./types";
 
 export type ReadIssuerToken = (secretName: string) => Promise<string>;
@@ -56,6 +61,7 @@ export async function processInvoiceRequest(
   issuer: FiscalIssuer,
   readToken: ReadIssuerToken,
   invoiceId: string,
+  readNexagoIntermediary: ReadNexagoIntermediary = readNexagoIntermediaryFromParams,
 ): Promise<void> {
   const ref = db.doc(`fiscalInvoices/${invoiceId}`);
   const snap = await ref.get();
@@ -101,8 +107,10 @@ export async function processInvoiceRequest(
       codigoIbge: config!.enderecoFiscal.codigoIbge,
       aliquota: invoice.aliquotaIss,
       issRetido: false,
+      ibsCbs: invoice.ibsCbs ?? null,
     },
     optanteSimplesNacional: config!.regimeTributario === "simples_nacional",
+    intermediario: intermediarioFor(invoice.origin, readNexagoIntermediary()),
   });
 
   // O webhook do emissor pode ter chegado enquanto a chamada acima corria: se

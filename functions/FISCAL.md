@@ -20,6 +20,40 @@ arena, que fica no Secret Manager (`fiscal-issuer-token-{arenaId}`, gravado
 por `saveSecretToSecretManager` e lido por `readIssuerTokenFromSecretManager`)
 — nunca em Firestore.
 
+## Reforma tributária: campos de IBS/CBS (2027)
+
+A partir de 2027 a NFS-e precisa da classificação de IBS/CBS, e a nota de
+serviço intermediado por plataforma leva o grupo do intermediário a partir de
+01/03/2027 (Ato Conjunto RFB/CGIBS 4/2026). O que o módulo já manda:
+
+- **Classificação por serviço** (`FiscalService.ibsCbs`): CST (3 dígitos),
+  cClassTrib (6 dígitos, começando pelo CST) e, opcionais, código NBS e
+  indicador de operação (cIndOp). Quem define os códigos é o contador da arena;
+  `saveArenaFiscalConfig` só valida o formato. O pedido de nota copia a
+  classificação do serviço (`FiscalInvoice.ibsCbs`), como já copiava o código
+  municipal. Na Focus os campos vão dentro de `servico`:
+  `ibs_cbs_situacao_tributaria`, `ibs_cbs_classificacao_tributaria`,
+  `codigo_nbs`, `codigo_indicador_operacao`.
+- **Intermediário**: notas de reserva e clubinho (pagas pelo app) levam a
+  nexaGO no grupo `intermediario` (`cnpj`, `razao_social`). Nota manual e nota
+  de teste não levam. Os dados vêm dos parâmetros `NEXAGO_FISCAL_CNPJ` e
+  `NEXAGO_FISCAL_RAZAO_SOCIAL` (`defineString`, no `.env`); vazios ou com CNPJ
+  inválido, a nota sai sem o grupo.
+
+Serviço sem classificação emite exatamente como antes: os campos só entram
+quando a arena cadastra os códigos.
+
+Fora de propósito, por enquanto:
+
+- **Alíquotas e valores de IBS/CBS** (`ibs_cbs_base_calculo`, `cbs_aliquota`,
+  `cbs_valor` etc.). Dependem do regime da arena, da redução do cClassTrib e da
+  base de cálculo da transição, e esperam a validação do contador. No leiaute
+  nacional quem calcula os valores é o ambiente nacional, a partir do CST e do
+  cClassTrib.
+- **Endpoint nacional** (`/v2/nfsen`): arena do Simples emite pelo Emissor
+  Nacional desde 01/11/2026, e o módulo ainda usa o `/v2/nfse` municipal.
+- **Nota sem tomador** para pessoa física: o módulo ainda exige CPF válido.
+
 ## Webhook
 
 URL: `https://southamerica-east1-<PROJECT_ID>.cloudfunctions.net/fiscalIssuerWebhook`

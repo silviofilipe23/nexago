@@ -7,6 +7,7 @@ import {FieldValue, type Firestore} from "firebase-admin/firestore";
 import type {
   ArenaFiscalConfig,
   FiscalInvoiceOrigin,
+  FiscalServiceIbsCbs,
   FiscalTomador,
 } from "./types";
 
@@ -31,6 +32,8 @@ export interface CreateInvoiceRequestInput {
   serviceId: string;
   codigoMunicipal: string;
   aliquotaIss: number;
+  /** Cópia da classificação de IBS/CBS do serviço; `null` quando não há. */
+  ibsCbs?: FiscalServiceIbsCbs | null;
   descricao: string;
   tomador: FiscalTomador;
   tomadorUid: string | null;

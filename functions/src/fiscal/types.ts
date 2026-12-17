@@ -13,6 +13,24 @@ export type FiscalInvoiceStatus =
   | "cancelled"
   | "cancellation_failed";
 
+/**
+ * Classificação de IBS/CBS do serviço, exigida na NFS-e a partir de 2027.
+ * Quem define os códigos é o contador da arena; o sistema só valida o formato.
+ */
+export interface FiscalServiceIbsCbs {
+  /** CST de IBS/CBS, 3 dígitos. Ex.: "000" tributação integral, "200" redução. */
+  situacaoTributaria: string;
+  /**
+   * cClassTrib, 6 dígitos, começando pelo CST. Ex.: "200027" (locação de
+   * imóvel) para a quadra, "200041" (educação desportiva) para a aula.
+   */
+  classificacaoTributaria: string;
+  /** Código NBS, ex.: "1.2205.12.00" (educação desportiva e recreacional). */
+  codigoNbs?: string;
+  /** Indicador da operação (cIndOp), 6 dígitos. */
+  codigoIndicadorOperacao?: string;
+}
+
 export interface FiscalService {
   id: string;
   /** Código do serviço na tabela do município. */
@@ -20,6 +38,8 @@ export interface FiscalService {
   descricao: string;
   /** Alíquota de ISS em percentual, ex.: 2 para 2%. */
   aliquotaIss: number;
+  /** Ausente nos serviços cadastrados antes da reforma: a nota sai sem o grupo. */
+  ibsCbs?: FiscalServiceIbsCbs | null;
 }
 
 export interface FiscalAddress {
@@ -80,6 +100,8 @@ export interface FiscalInvoice {
   serviceId: string;
   codigoMunicipal: string;
   aliquotaIss: number;
+  /** Cópia da classificação do serviço no momento do pedido. */
+  ibsCbs?: FiscalServiceIbsCbs | null;
   descricao: string;
   tomador: FiscalTomador;
   /** Uid do atleta quando conhecido. As rules dependem dele. */

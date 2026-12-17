@@ -3,7 +3,7 @@
  * trocar de emissor é escrever outra implementação desta interface, e a NFC-e
  * do bar (fase 2) entra pela mesma porta.
  */
-import type {FiscalAddress, FiscalTomador} from "./types";
+import type {FiscalAddress, FiscalServiceIbsCbs, FiscalTomador} from "./types";
 
 export interface MunicipalRequirement {
   field: string;
@@ -45,8 +45,12 @@ export interface IssueServiceInvoiceInput {
     codigoIbge: string;
     aliquota: number;
     issRetido: boolean;
+    /** Classificação de IBS/CBS (reforma tributária). Ausente: nota sem o grupo. */
+    ibsCbs?: FiscalServiceIbsCbs | null;
   };
   optanteSimplesNacional: boolean;
+  /** Plataforma que intermediou o serviço (a nexaGO). Ausente: nota sem o grupo. */
+  intermediario?: {cnpj: string; razaoSocial: string} | null;
 }
 
 export interface IssueServiceInvoiceResult {

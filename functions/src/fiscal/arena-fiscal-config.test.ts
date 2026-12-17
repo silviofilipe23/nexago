@@ -147,6 +147,51 @@ describe("saveArenaFiscalConfigCore", () => {
       /invalid-argument|INVALID/,
     );
   });
+
+  it("grava a classificação de IBS/CBS do serviço, sem espaços", async () => {
+    const fake = new FakeFirestore();
+    seedArena(fake);
+    await saveArenaFiscalConfigCore(db(fake), new FakeIssuer(), async () => {}, {
+      ...input,
+      services: [
+        {
+          ...input.services[0],
+          ibsCbs: {situacaoTributaria: "200", classificacaoTributaria: " 200027 "},
+        },
+      ],
+    });
+    const saved = fake.store.get("arenas/arena1/fiscal/config");
+    const services = saved?.services as Array<Record<string, unknown>>;
+    assert.deepEqual(services[0].ibsCbs, {
+      situacaoTributaria: "200",
+      classificacaoTributaria: "200027",
+    });
+  });
+
+  it("recusa cClassTrib que não começa pelo CST, sem registrar no emissor", async () => {
+    const fake = new FakeFirestore();
+    seedArena(fake);
+    const issuer = new FakeIssuer();
+    let registered = false;
+    issuer.registerIssuer = async () => {
+      registered = true;
+      return {issuerId: "emp_1", token: "tok"};
+    };
+    await assert.rejects(
+      () =>
+        saveArenaFiscalConfigCore(db(fake), issuer, async () => {}, {
+          ...input,
+          services: [
+            {
+              ...input.services[0],
+              ibsCbs: {situacaoTributaria: "000", classificacaoTributaria: "200027"},
+            },
+          ],
+        }),
+      /cClassTrib/,
+    );
+    assert.equal(registered, false);
+  });
 });
 
 describe("setArenaFiscalModeCore", () => {

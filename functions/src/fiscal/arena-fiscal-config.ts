@@ -81,10 +81,14 @@ function assertDefaultServicesExist(input: SaveFiscalConfigInput): void {
 }
 
 /**
- * Valida e normaliza a classificação de IBS/CBS de cada serviço. Roda antes de
- * registrar no emissor: cadastro errado não pode consumir uma vaga do plano.
+ * Valida e normaliza a classificação de IBS/CBS de cada serviço. No assistente
+ * roda antes de registrar no emissor: cadastro errado não pode consumir uma
+ * vaga do plano.
+ *
+ * Serviço sem códigos sai sem a chave `ibsCbs`, igual ao que se gravava antes
+ * da reforma: quem lê trata ausente como "sem classificação".
  */
-function normalizeServices(services: FiscalService[]): FiscalService[] {
+export function normalizeServices(services: FiscalService[]): FiscalService[] {
   return services.map((service) => {
     const result = validateServiceIbsCbs(service.ibsCbs);
     if (!result.ok) {
@@ -93,7 +97,9 @@ function normalizeServices(services: FiscalService[]): FiscalService[] {
         `INVALID_IBS_CBS: ${result.message} (serviço "${service.descricao}")`,
       );
     }
-    return {...service, ibsCbs: result.value};
+    const rest = {...service};
+    delete rest.ibsCbs;
+    return result.value ? {...rest, ibsCbs: result.value} : rest;
   });
 }
 

@@ -168,6 +168,15 @@ describe("saveArenaFiscalConfigCore", () => {
     });
   });
 
+  it("serviço sem códigos é gravado como antes da reforma, sem a chave ibsCbs", async () => {
+    const fake = new FakeFirestore();
+    seedArena(fake);
+    await saveArenaFiscalConfigCore(db(fake), new FakeIssuer(), async () => {}, input);
+
+    const services = fake.store.get("arenas/arena1/fiscal/config")?.services as unknown[];
+    assert.deepEqual(services, input.services);
+  });
+
   it("recusa cClassTrib que não começa pelo CST, sem registrar no emissor", async () => {
     const fake = new FakeFirestore();
     seedArena(fake);

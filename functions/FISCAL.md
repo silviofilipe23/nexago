@@ -46,10 +46,11 @@ quando a arena cadastra os códigos.
 **Onde o gestor cadastra:** no portal da arena, em Configuração fiscal → passo
 2 (Catálogo de serviços), no bloco "Reforma tributária (IBS/CBS)" de cada
 serviço. A tela valida o mesmo formato que o backend e trava o "Avançar" com
-código pela metade. Serviço sem códigos é enviado sem a chave `ibsCbs`. Como
-qualquer mudança no assistente, salvar reenvia o cadastro inteiro (certificado
-incluído) e volta a config para `testing`, com a emissão desligada até a nova
-nota de teste.
+código pela metade. Serviço sem códigos é enviado e gravado sem a chave
+`ibsCbs`, igual a antes da reforma. Pelo assistente, salvar reenvia o cadastro
+inteiro (certificado incluído) e volta a config para `testing`, com a emissão
+desligada até a nova nota de teste. Para mexer só nos serviços, há
+`saveArenaFiscalServices` (abaixo), que não derruba a emissão.
 
 Fora de propósito, por enquanto:
 
@@ -95,6 +96,15 @@ subsequentes para a mesma nota (`FINAL_STATUSES`).
 
 - `saveArenaFiscalConfig` — gestor cadastra CNPJ, endereço fiscal, serviços e
   certificado; registra a empresa na Focus e grava o token no Secret Manager.
+- `saveArenaFiscalServices` — grava só o catálogo de serviços (código
+  municipal, ISS, classificação de IBS/CBS) e os serviços padrão de reserva e
+  clubinho. Não chama o emissor, não pede certificado e não mexe em `status`,
+  `mode`, `issuerId`, credencial nem aceite do termo: arena ativa continua
+  emitindo. Exige config já cadastrada (`NOT_CONFIGURED`). Padrão ausente no
+  pedido mantém o atual, `null` tira; padrão fora do catálogo é recusado
+  (`INVALID_DEFAULT_SERVICE`). Valida IBS/CBS como o assistente e grava só os
+  campos que o módulo lê. Pedidos de nota já criados guardam a cópia antiga do
+  serviço; a troca vale para os próximos.
 - `setArenaFiscalMode` — liga/desliga a emissão (`always`/`on_demand`/`off`);
   exige `status: "active"` antes de ligar.
 - `getArenaFiscalRequirements` — devolve os campos exigidos pelo município

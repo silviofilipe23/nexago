@@ -9,6 +9,7 @@ import { PageHeaderComponent } from '../ui/page-header.component';
 import { PanelCardComponent } from '../ui/panel-card.component';
 import { PanelShellComponent } from '../ui/panel-shell.component';
 import { PillComponent, type PillTone } from '../ui/pill.component';
+import { FiscalServiceTaxCodesComponent, type TaxCodeEdit } from './fiscal-service-tax-codes.component';
 import {
   emitActivationTestInvoice,
   getArenaFiscalRequirements,
@@ -22,6 +23,9 @@ import {
 import {
   FISCAL_MODE_LABEL,
   fiscalConfigStatusLabel,
+  hasIbsCbsErrors,
+  patchIbsCbs,
+  toServicePayload,
   type ArenaFiscalConfigView,
   type FiscalConfigStatus,
   type FiscalMode,
@@ -109,7 +113,14 @@ function readFileAsBase64(file: File): Promise<string> {
 @Component({
   selector: 'ar-panel-fiscal',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PanelShellComponent, PageHeaderComponent, PanelCardComponent, PillComponent, IconComponent],
+  imports: [
+    PanelShellComponent,
+    PageHeaderComponent,
+    PanelCardComponent,
+    PillComponent,
+    IconComponent,
+    FiscalServiceTaxCodesComponent,
+  ],
   template: `
     <ar-panel-shell>
       <ar-page-header title="Configuração fiscal" subtitle="Emissão de NFS-e em nome da arena">
@@ -196,7 +207,8 @@ function readFileAsBase64(file: File): Promise<string> {
               <ar-panel-card title="Catálogo de serviços" kicker="Passo 2 de 5">
                 <p class="hint">
                   Cadastre os serviços prestados pela arena (ex.: locação de quadra) com o código na tabela do município e a
-                  alíquota de ISS. Marque qual serviço é o padrão para reservas e para o clubinho.
+                  alíquota de ISS. Marque qual serviço é o padrão para reservas e para o clubinho. Os códigos da reforma
+                  tributária (IBS/CBS) ficam em cada serviço e só são preenchidos quando o contador da arena os definir.
                 </p>
                 @for (s of services(); track s.id) {
                   <div class="service-row">
@@ -231,6 +243,7 @@ function readFileAsBase64(file: File): Promise<string> {
                     <button type="button" class="ar-ghost-btn remove-service-btn" [disabled]="services().length <= 1" (click)="removeService(s.id)">
                       Remover
                     </button>
+                    <ar-fiscal-service-tax-codes [value]="s.ibsCbs" (edit)="updateServiceTaxCode(s.id, $event)" />
                   </div>
                 }
                 <button type="button" class="ar-mini-btn" (click)="addService()">
@@ -782,8 +795,12 @@ export class PanelFiscalComponent {
     );
   });
 
-  protected readonly step2Valid = computed(() =>
-    this.services().some((s) => s.codigoMunicipal.trim().length > 0 && s.descricao.trim().length > 0 && s.aliquotaIss >= 0),
+  /** Código da reforma preenchido pela metade trava o passo: o backend recusaria o envio inteiro,
+   *  e isso só apareceria no passo 4, depois de o gestor subir o certificado. */
+  protected readonly step2Valid = computed(
+    () =>
+      this.services().some((s) => s.codigoMunicipal.trim().length > 0 && s.descricao.trim().length > 0 && s.aliquotaIss >= 0) &&
+      !this.services().some((s) => hasIbsCbsErrors(s.ibsCbs)),
   );
 
   protected readonly step3Valid = computed(() => this.authorizationAccepted());
@@ -910,6 +927,12 @@ export class PanelFiscalComponent {
     this.services.update((rows) => rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   }
 
+  protected updateServiceTaxCode(id: string, edit: TaxCodeEdit): void {
+    this.services.update((rows) =>
+      rows.map((r) => (r.id === id ? { ...r, ibsCbs: patchIbsCbs(r.ibsCbs, edit.field, edit.value) } : r)),
+    );
+  }
+
   protected onCertificateSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     this.certificateFile.set(input.files?.[0] ?? null);
@@ -929,7 +952,9 @@ export class PanelFiscalComponent {
       const file = this.certificateFile();
       const certificadoBase64 = file ? await readFileAsBase64(file) : undefined;
 
-      const filteredServices = this.services().filter((s) => s.codigoMunicipal.trim() && s.descricao.trim());
+      const filteredServices = this.services()
+        .filter((s) => s.codigoMunicipal.trim() && s.descricao.trim())
+        .map(toServicePayload);
       const validServiceIds = new Set(filteredServices.map((s) => s.id));
       const defaultBooking = this.defaultServiceIdBooking();
       const defaultClub = this.defaultServiceIdClub();

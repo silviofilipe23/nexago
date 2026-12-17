@@ -43,6 +43,14 @@ serviço intermediado por plataforma leva o grupo do intermediário a partir de
 Serviço sem classificação emite exatamente como antes: os campos só entram
 quando a arena cadastra os códigos.
 
+**Onde o gestor cadastra:** no portal da arena, em Configuração fiscal → passo
+2 (Catálogo de serviços), no bloco "Reforma tributária (IBS/CBS)" de cada
+serviço. A tela valida o mesmo formato que o backend e trava o "Avançar" com
+código pela metade. Serviço sem códigos é enviado sem a chave `ibsCbs`. Como
+qualquer mudança no assistente, salvar reenvia o cadastro inteiro (certificado
+incluído) e volta a config para `testing`, com a emissão desligada até a nova
+nota de teste.
+
 Fora de propósito, por enquanto:
 
 - **Alíquotas e valores de IBS/CBS** (`ibs_cbs_base_calculo`, `cbs_aliquota`,

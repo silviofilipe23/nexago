@@ -12,6 +12,7 @@ import { PillComponent, type PillTone } from '../ui/pill.component';
 import { FiscalServiceTaxCodesComponent, type TaxCodeEdit } from './fiscal-service-tax-codes.component';
 import {
   emitActivationTestInvoice,
+  FISCAL_SERVICES_SAVER,
   getArenaFiscalRequirements,
   saveArenaFiscalConfig,
   setArenaFiscalMode,
@@ -19,6 +20,7 @@ import {
   type FiscalAddressInput,
   type FiscalRegimeTributario,
   type MunicipalRequirementView,
+  type SaveArenaFiscalServicesInput,
 } from './fiscal-repository';
 import {
   FISCAL_MODE_LABEL,
@@ -250,6 +252,17 @@ function readFileAsBase64(file: File): Promise<string> {
                   <ar-icon name="plus" [size]="14" />
                   Adicionar serviço
                 </button>
+                @if (isConfigured()) {
+                  <p class="hint services-save-hint">
+                    "Salvar serviços" grava só o catálogo, sem reenviar o certificado: a emissão continua como está.
+                    "Avançar" segue para o reenvio completo do cadastro.
+                  </p>
+                  @if (servicesError(); as serr) {
+                    <div class="error-banner" role="alert">{{ serr }}</div>
+                  } @else if (servicesSaved()) {
+                    <div class="success-banner" role="status">Serviços salvos. A emissão continua como estava.</div>
+                  }
+                }
               </ar-panel-card>
             }
             @case (3) {
@@ -378,6 +391,16 @@ function readFileAsBase64(file: File): Promise<string> {
               <div class="spacer"></div>
               @if (!isOwner()) {
                 <p class="owner-only-hint">Somente o dono da arena pode configurar os dados fiscais.</p>
+              }
+              @if (currentStep() === 2 && isConfigured()) {
+                <button
+                  type="button"
+                  class="ar-mini-btn save-services-btn"
+                  [disabled]="!step2Valid() || savingServices() || servicesSaved() || !isOwner()"
+                  (click)="saveServices()"
+                >
+                  {{ savingServices() ? 'Salvando…' : 'Salvar serviços' }}
+                </button>
               }
               <button
                 type="button"
@@ -657,6 +680,19 @@ function readFileAsBase64(file: File): Promise<string> {
       margin-top: 16px;
     }
 
+    .success-banner {
+      border-radius: var(--nx-r-2);
+      border: 1px solid var(--nx-win);
+      color: var(--nx-win);
+      padding: 10px 14px;
+      font-size: 12.5px;
+      margin-top: 16px;
+    }
+
+    .services-save-hint {
+      margin-top: 16px;
+    }
+
     .status-block {
       display: flex;
       flex-direction: column;
@@ -710,6 +746,7 @@ function readFileAsBase64(file: File): Promise<string> {
 export class PanelFiscalComponent {
   private readonly arenaContext = inject(ArenaContextService);
   private readonly access = inject(ArenaAccessService);
+  private readonly saveCatalog = inject(FISCAL_SERVICES_SAVER);
   private readonly destroyRef = inject(DestroyRef);
 
   private unsubConfig: Unsubscribe | null = null;
@@ -752,6 +789,32 @@ export class PanelFiscalComponent {
   protected readonly services = signal<FiscalServiceView[]>([newServiceRow()]);
   protected readonly defaultServiceIdBooking = signal<string | null>(null);
   protected readonly defaultServiceIdClub = signal<string | null>(null);
+
+  /** Já passou pelo cadastro completo uma vez: o doc existe e o emissor já tem a empresa. Só aí
+   *  dá para salvar o catálogo sozinho (`saveArenaFiscalServices` recusa arena sem cadastro). */
+  protected readonly isConfigured = computed(() => this.config() != null && this.currentStatus() !== 'draft');
+
+  /** Catálogo como vai para o backend: só serviços com código e descrição, e padrão que não está
+   *  mais na lista vira `null`. Usado pelo envio completo e pelo "Salvar serviços". */
+  private readonly catalogPayload = computed(() => {
+    const services = this.services()
+      .filter((s) => s.codigoMunicipal.trim() && s.descricao.trim())
+      .map(toServicePayload);
+    const ids = new Set(services.map((s) => s.id));
+    const keep = (id: string | null): string | null => (id && ids.has(id) ? id : null);
+    return {
+      services,
+      defaultServiceIdBooking: keep(this.defaultServiceIdBooking()),
+      defaultServiceIdClub: keep(this.defaultServiceIdClub()),
+    };
+  });
+
+  protected readonly savingServices = signal(false);
+  protected readonly servicesError = signal<string | null>(null);
+  /** Catálogo do último "Salvar serviços" que deu certo. Comparar com o atual some com o aviso de
+   *  salvo e libera o botão de novo na primeira edição, sem ganchos em cada campo. */
+  private readonly savedCatalog = signal<string | null>(null);
+  protected readonly servicesSaved = computed(() => this.savedCatalog() === JSON.stringify(this.catalogPayload()));
 
   // Passo 3 — termo de autorização
   protected readonly authorizationAccepted = signal(false);
@@ -952,12 +1015,7 @@ export class PanelFiscalComponent {
       const file = this.certificateFile();
       const certificadoBase64 = file ? await readFileAsBase64(file) : undefined;
 
-      const filteredServices = this.services()
-        .filter((s) => s.codigoMunicipal.trim() && s.descricao.trim())
-        .map(toServicePayload);
-      const validServiceIds = new Set(filteredServices.map((s) => s.id));
-      const defaultBooking = this.defaultServiceIdBooking();
-      const defaultClub = this.defaultServiceIdClub();
+      const catalog = this.catalogPayload();
 
       await saveArenaFiscalConfig(arenaFunctions(), {
         arenaId,
@@ -971,9 +1029,9 @@ export class PanelFiscalComponent {
           cep: onlyDigits(this.endereco().cep),
           codigoIbge: onlyDigits(this.endereco().codigoIbge),
         },
-        services: filteredServices,
-        defaultServiceIdBooking: defaultBooking && validServiceIds.has(defaultBooking) ? defaultBooking : undefined,
-        defaultServiceIdClub: defaultClub && validServiceIds.has(defaultClub) ? defaultClub : undefined,
+        services: catalog.services,
+        defaultServiceIdBooking: catalog.defaultServiceIdBooking ?? undefined,
+        defaultServiceIdClub: catalog.defaultServiceIdClub ?? undefined,
         certificadoBase64,
         senhaCertificado: this.senhaCertificado().trim() || undefined,
         authorizationAccepted: this.authorizationAccepted(),
@@ -991,6 +1049,28 @@ export class PanelFiscalComponent {
       this.saveError.set(err instanceof Error ? err.message : 'Não foi possível salvar os dados fiscais.');
     } finally {
       this.saving.set(false);
+    }
+  }
+
+  /** Grava só o catálogo de uma arena já cadastrada, sem certificado: status e modo de emissão
+   *  ficam como estão. O "Avançar" continua levando ao reenvio completo. */
+  protected async saveServices(): Promise<void> {
+    const arenaId = this.arenaContext.arenaId();
+    if (!arenaId || !this.isOwner() || !this.isConfigured() || !this.step2Valid()) return;
+    // Mesma guarda do envio da nota de teste: o `[disabled]` só vale no próximo ciclo.
+    if (this.savingServices()) return;
+
+    const catalog = this.catalogPayload();
+    const input: SaveArenaFiscalServicesInput = { arenaId, ...catalog };
+    this.savingServices.set(true);
+    this.servicesError.set(null);
+    try {
+      await this.saveCatalog(input);
+      this.savedCatalog.set(JSON.stringify(catalog));
+    } catch (err) {
+      this.servicesError.set(err instanceof Error ? err.message : 'Não foi possível salvar os serviços.');
+    } finally {
+      this.savingServices.set(false);
     }
   }
 

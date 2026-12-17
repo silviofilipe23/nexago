@@ -49,8 +49,9 @@ serviço. A tela valida o mesmo formato que o backend e trava o "Avançar" com
 código pela metade. Serviço sem códigos é enviado e gravado sem a chave
 `ibsCbs`, igual a antes da reforma. Pelo assistente, salvar reenvia o cadastro
 inteiro (certificado incluído) e volta a config para `testing`, com a emissão
-desligada até a nova nota de teste. Para mexer só nos serviços, há
-`saveArenaFiscalServices` (abaixo), que não derruba a emissão.
+desligada até a nova nota de teste. Para mexer só nos serviços, arena já
+cadastrada tem no mesmo passo o botão "Salvar serviços", que chama
+`saveArenaFiscalServices` (abaixo) e não derruba a emissão.
 
 Fora de propósito, por enquanto:
 

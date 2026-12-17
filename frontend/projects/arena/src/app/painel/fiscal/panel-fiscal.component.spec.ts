@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { AuthService } from '../../auth/auth.service';
 import { ArenaAccessService } from '../data/arena-access.service';
 import { ArenaContextService } from '../data/arena-context.service';
+import { FISCAL_SERVICES_SAVER, type SaveArenaFiscalServicesInput } from './fiscal-repository';
 import type { ArenaFiscalConfigView, FiscalConfigStatus, FiscalServiceView } from './fiscal.model';
 import { PanelFiscalComponent } from './panel-fiscal.component';
 
@@ -16,6 +17,9 @@ interface FiscalInternals {
   currentStep: WritableSignal<number>;
   maxVisitedStep: WritableSignal<number>;
   emitTestInvoice: () => Promise<void>;
+  defaultServiceIdBooking: WritableSignal<string | null>;
+  defaultServiceIdClub: WritableSignal<string | null>;
+  saveServices: () => Promise<void>;
 }
 
 function internals(fixture: ComponentFixture<PanelFiscalComponent>): FiscalInternals {
@@ -196,5 +200,213 @@ describe('PanelFiscalComponent — códigos da reforma no passo 2', () => {
 
     expect(internals(fixture).services()[0].ibsCbs).toBeNull();
     expect(advanceButton(fixture).disabled).toBeFalse();
+  });
+});
+
+/** Passo 2 com `saveArenaFiscalServices` trocado por um dublê. O `arenaId` começa `null` para o
+ *  `effect` do construtor não abrir o listener do Firestore (ver `contextStub`) e só depois passa a
+ *  valer: como é função comum, o efeito não roda de novo. */
+function setupCatalog(
+  config: ArenaFiscalConfigView | null,
+  saver: (input: SaveArenaFiscalServicesInput) => Promise<void>,
+): ComponentFixture<PanelFiscalComponent> {
+  let arenaId: string | null = null;
+  TestBed.resetTestingModule();
+  TestBed.configureTestingModule({
+    providers: [
+      provideZonelessChangeDetection(),
+      provideRouter([]),
+      { provide: ArenaContextService, useValue: { ...contextStub(), arenaId: () => arenaId } },
+      { provide: ArenaAccessService, useValue: { isOwner: () => true, canRead: () => true } },
+      { provide: AuthService, useValue: { user: signal({ email: 'dono@example.com' }) } },
+      { provide: FISCAL_SERVICES_SAVER, useValue: saver },
+    ],
+  });
+
+  const fixture = TestBed.createComponent(PanelFiscalComponent);
+  fixture.detectChanges();
+  arenaId = 'arena1';
+  const state = internals(fixture);
+  state.configLoading.set(false);
+  state.config.set(config);
+  state.services.set(config?.services ?? [QUADRA]);
+  state.defaultServiceIdBooking.set(config?.defaultServiceIdBooking ?? null);
+  state.defaultServiceIdClub.set(config?.defaultServiceIdClub ?? null);
+  state.maxVisitedStep.set(5);
+  state.currentStep.set(2);
+  fixture.detectChanges();
+  return fixture;
+}
+
+function activeConfig(): ArenaFiscalConfigView {
+  return { ...configView('active'), mode: 'always', services: [QUADRA, AULA], defaultServiceIdClub: 's2' };
+}
+
+function saveServicesButton(fixture: ComponentFixture<PanelFiscalComponent>): HTMLButtonElement | null {
+  return (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.wizard-actions .save-services-btn');
+}
+
+function codigoInput(fixture: ComponentFixture<PanelFiscalComponent>, rowIndex: number): HTMLInputElement {
+  const row = (fixture.nativeElement as HTMLElement).querySelectorAll('.service-row')[rowIndex];
+  return row.querySelector<HTMLInputElement>('input[placeholder^="Código municipal"]')!;
+}
+
+/** Espera o `saveServices` assíncrono terminar e redesenha. */
+async function settle(fixture: ComponentFixture<PanelFiscalComponent>): Promise<void> {
+  await fixture.whenStable();
+  fixture.detectChanges();
+}
+
+describe('PanelFiscalComponent — "Salvar serviços" no passo 2', () => {
+  it('arena sem cadastro fiscal não vê o botão: o catálogo só sai no envio completo', () => {
+    const fixture = setupCatalog(null, jasmine.createSpy('saver').and.resolveTo());
+
+    expect(saveServicesButton(fixture)).toBeNull();
+  });
+
+  it('arena já configurada vê o botão ao lado do Avançar, com a explicação', () => {
+    const fixture = setupCatalog(activeConfig(), jasmine.createSpy('saver').and.resolveTo());
+
+    const button = saveServicesButton(fixture);
+    expect(button?.textContent?.trim()).toBe('Salvar serviços');
+    expect(button?.disabled).toBeFalse();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('a emissão continua como está');
+  });
+
+  it('o botão só existe no passo 2', () => {
+    const fixture = setupCatalog(activeConfig(), jasmine.createSpy('saver').and.resolveTo());
+    internals(fixture).currentStep.set(1);
+    fixture.detectChanges();
+
+    expect(saveServicesButton(fixture)).toBeNull();
+  });
+
+  it('clicar envia só o catálogo e os padrões, sem certificado nem dados da empresa', async () => {
+    const saver = jasmine.createSpy('saver').and.resolveTo();
+    const fixture = setupCatalog(activeConfig(), saver);
+
+    saveServicesButton(fixture)!.click();
+    await settle(fixture);
+
+    expect(saver).toHaveBeenCalledOnceWith({
+      arenaId: 'arena1',
+      services: [QUADRA, AULA],
+      defaultServiceIdBooking: 's1',
+      defaultServiceIdClub: 's2',
+    });
+    const sent = saver.calls.mostRecent().args[0] as unknown as Record<string, unknown>;
+    expect(Object.keys(sent).sort()).toEqual(['arenaId', 'defaultServiceIdBooking', 'defaultServiceIdClub', 'services']);
+  });
+
+  it('serviço sem códigos vai sem a chave ibsCbs; com códigos, vai com eles sem espaços', async () => {
+    const saver = jasmine.createSpy('saver').and.resolveTo();
+    const config = {
+      ...activeConfig(),
+      services: [
+        { ...QUADRA, ibsCbs: null },
+        { ...AULA, ibsCbs: { situacaoTributaria: '200 ', classificacaoTributaria: ' 200041' } },
+      ],
+    };
+    const fixture = setupCatalog(config, saver);
+
+    saveServicesButton(fixture)!.click();
+    await settle(fixture);
+
+    const [quadra, aula] = (saver.calls.mostRecent().args[0] as SaveArenaFiscalServicesInput).services;
+    expect(quadra).toEqual(QUADRA);
+    expect('ibsCbs' in quadra).toBeFalse();
+    expect(aula.ibsCbs).toEqual({ situacaoTributaria: '200', classificacaoTributaria: '200041' });
+  });
+
+  it('não mexe no status nem no passo do assistente: continua no passo 2', async () => {
+    const fixture = setupCatalog(activeConfig(), jasmine.createSpy('saver').and.resolveTo());
+
+    saveServicesButton(fixture)!.click();
+    await settle(fixture);
+
+    expect(internals(fixture).currentStep()).toBe(2);
+    expect(internals(fixture).config()?.status).toBe('active');
+  });
+
+  it('depois de salvar mostra a confirmação e trava o botão até a próxima edição', async () => {
+    const saver = jasmine.createSpy('saver').and.resolveTo();
+    const fixture = setupCatalog(activeConfig(), saver);
+
+    saveServicesButton(fixture)!.click();
+    await settle(fixture);
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.success-banner')?.textContent).toContain('Serviços salvos');
+    expect(saveServicesButton(fixture)!.disabled).toBeTrue();
+
+    const input = codigoInput(fixture, 0);
+    input.value = '3.04';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(host.querySelector('.success-banner')).toBeNull();
+    expect(saveServicesButton(fixture)!.disabled).toBeFalse();
+  });
+
+  it('mostra "Salvando…" e ignora o segundo clique enquanto o primeiro não volta', async () => {
+    let release!: () => void;
+    const saver = jasmine.createSpy('saver').and.returnValue(new Promise<void>((resolve) => (release = resolve)));
+    const fixture = setupCatalog(activeConfig(), saver);
+
+    const first = internals(fixture).saveServices();
+    void internals(fixture).saveServices();
+    fixture.detectChanges();
+
+    expect(saveServicesButton(fixture)!.textContent?.trim()).toBe('Salvando…');
+    expect(saveServicesButton(fixture)!.disabled).toBeTrue();
+    release();
+    await first;
+    expect(saver).toHaveBeenCalledTimes(1);
+  });
+
+  it('erro do callable aparece na tela e o botão volta a funcionar', async () => {
+    const saver = jasmine
+      .createSpy('saver')
+      .and.rejectWith(new Error('INVALID_DEFAULT_SERVICE: o serviço padrão de reserva não está no catálogo.'));
+    const fixture = setupCatalog(activeConfig(), saver);
+
+    saveServicesButton(fixture)!.click();
+    await settle(fixture);
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('.error-banner')?.textContent).toContain('serviço padrão de reserva');
+    expect(host.querySelector('.success-banner')).toBeNull();
+    expect(saveServicesButton(fixture)!.disabled).toBeFalse();
+  });
+
+  it('código de IBS/CBS pela metade trava o botão, como trava o Avançar', () => {
+    const saver = jasmine.createSpy('saver').and.resolveTo();
+    const config = {
+      ...activeConfig(),
+      services: [{ ...QUADRA, ibsCbs: { situacaoTributaria: '200', classificacaoTributaria: '' } }],
+    };
+    const fixture = setupCatalog(config, saver);
+
+    expect(saveServicesButton(fixture)!.disabled).toBeTrue();
+    void internals(fixture).saveServices();
+    expect(saver).not.toHaveBeenCalled();
+  });
+
+  it('padrão que saiu do catálogo vai como null, para o backend não manter um serviço removido', async () => {
+    const saver = jasmine.createSpy('saver').and.resolveTo();
+    const fixture = setupCatalog(activeConfig(), saver);
+    const removeButtons = (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.remove-service-btn');
+    removeButtons[1].click();
+    fixture.detectChanges();
+
+    saveServicesButton(fixture)!.click();
+    await settle(fixture);
+
+    expect(saver).toHaveBeenCalledOnceWith({
+      arenaId: 'arena1',
+      services: [QUADRA],
+      defaultServiceIdBooking: 's1',
+      defaultServiceIdClub: null,
+    });
   });
 });

@@ -54,7 +54,7 @@ cadastrada tem no mesmo passo o botão "Salvar serviços", que chama
 `saveArenaFiscalServices` (abaixo) e não derruba a emissão. Com a emissão
 ligada (`mode` diferente de `off`), o botão trava e mostra o erro enquanto não
 houver serviço "Padrão reserva": sem ele, a nota de cada reserva paga deixaria
-de sair. A trava é só da tela; o callable aceita `null` como antes.
+de sair. O callable aplica a mesma regra (ver abaixo).
 
 Fora de propósito, por enquanto:
 
@@ -106,7 +106,11 @@ subsequentes para a mesma nota (`FINAL_STATUSES`).
   `mode`, `issuerId`, credencial nem aceite do termo: arena ativa continua
   emitindo. Exige config já cadastrada (`NOT_CONFIGURED`). Padrão ausente no
   pedido mantém o atual, `null` tira; padrão fora do catálogo é recusado
-  (`INVALID_DEFAULT_SERVICE`). Valida IBS/CBS como o assistente e grava só os
+  (`INVALID_DEFAULT_SERVICE`). Com a emissão ligada (`mode` `always` ou
+  `on_demand`), recusa salvar sem padrão de reserva, contando o que fica
+  gravado depois do pedido (`failed-precondition`,
+  `BOOKING_DEFAULT_REQUIRED`). Emissão desligada, ou config sem `mode`, salva
+  sem padrão como antes. Valida IBS/CBS como o assistente e grava só os
   campos que o módulo lê. Pedidos de nota já criados guardam a cópia antiga do
   serviço; a troca vale para os próximos.
 - `setArenaFiscalMode` — liga/desliga a emissão (`always`/`on_demand`/`off`);

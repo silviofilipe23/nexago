@@ -101,6 +101,24 @@ function resolveDefault(
   return value;
 }
 
+/**
+ * Com a emissão ligada, a nota de cada reserva paga usa o serviço padrão de
+ * reserva: gravar o catálogo sem ele faria essas notas pararem sem aviso. É a
+ * mesma regra do botão "Salvar serviços" no passo 2 do assistente; aqui ela
+ * vale também para quem chama o callable por fora da tela. Config sem `mode`
+ * conta como desligada, igual ao portal.
+ */
+function assertBookingDefaultWhileIssuing(mode: unknown, defaultServiceIdBooking: string | null): void {
+  const issuing = typeof mode === "string" && mode !== "off";
+  if (issuing && !defaultServiceIdBooking) {
+    throw new HttpsError(
+      "failed-precondition",
+      "BOOKING_DEFAULT_REQUIRED: a emissão está ligada: marque um serviço como \"Padrão reserva\" " +
+        "antes de salvar. Sem ele, as notas das reservas pagas deixam de ser emitidas.",
+    );
+  }
+}
+
 export async function saveArenaFiscalServicesCore(
   db: Firestore,
   input: SaveFiscalServicesInput,
@@ -137,6 +155,7 @@ export async function saveArenaFiscalServicesCore(
         "clubinho",
       ),
     };
+    assertBookingDefaultWhileIssuing(current.mode, result.defaultServiceIdBooking);
     // Só o catálogo. Status, modo, emissor, credencial e aceite do termo não
     // entram: a arena que já emite continua emitindo.
     tx.update(ref, {...result, updatedAt: FieldValue.serverTimestamp()});

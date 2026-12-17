@@ -209,4 +209,61 @@ describe("saveArenaFiscalServicesCore", () => {
     await assert.rejects(() => save(fake), /NOT_CONFIGURED/);
     assert.equal(fake.store.get(CONFIG_PATH), undefined);
   });
+
+  describe("padrão de reserva com a emissão ligada", () => {
+    for (const mode of ["always", "on_demand"]) {
+      it(`modo "${mode}": recusa tirar o padrão de reserva, com erro claro e sem gravar`, async () => {
+        const fake = setup({...activeConfig(), mode});
+        const before = savedConfig(fake);
+
+        await assert.rejects(
+          () => save(fake, {defaultServiceIdBooking: null}),
+          (err: unknown) => {
+            assert.equal((err as {code?: string}).code, "failed-precondition");
+            assert.match((err as Error).message, /^BOOKING_DEFAULT_REQUIRED: a emissão está ligada/);
+            assert.match((err as Error).message, /"Padrão reserva"/);
+            return true;
+          },
+        );
+        assert.deepEqual(savedConfig(fake), before);
+      });
+    }
+
+    it("recusa também quando a arena já estava sem padrão e o pedido não informa um", async () => {
+      const fake = setup({...activeConfig(), defaultServiceIdBooking: null});
+
+      await assert.rejects(() => save(fake), /BOOKING_DEFAULT_REQUIRED/);
+      assert.deepEqual(savedConfig(fake).services, [QUADRA]);
+    });
+
+    it("aceita quando o pedido marca um padrão de reserva", async () => {
+      const fake = setup({...activeConfig(), defaultServiceIdBooking: null});
+
+      await save(fake, {defaultServiceIdBooking: "s2"});
+
+      assert.equal(savedConfig(fake).defaultServiceIdBooking, "s2");
+      assert.equal(savedConfig(fake).mode, "always");
+    });
+
+    it("emissão desligada salva sem padrão de reserva, como antes", async () => {
+      const fake = setup({...activeConfig(), mode: "off"});
+
+      const result = await save(fake, {defaultServiceIdBooking: null});
+
+      assert.equal(result.defaultServiceIdBooking, null);
+      assert.equal(savedConfig(fake).defaultServiceIdBooking, null);
+      assert.deepEqual(savedConfig(fake).services, [QUADRA, AULA]);
+    });
+
+    it("config sem modo conta como desligada, igual ao portal", async () => {
+      const config = activeConfig();
+      delete config.mode;
+      const fake = setup({...config, status: "testing"});
+
+      await save(fake, {defaultServiceIdBooking: null});
+
+      assert.equal(savedConfig(fake).defaultServiceIdBooking, null);
+    });
+  });
 });
+

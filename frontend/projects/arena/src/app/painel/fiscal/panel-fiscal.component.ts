@@ -257,7 +257,12 @@ function readFileAsBase64(file: File): Promise<string> {
                     "Salvar serviços" grava só o catálogo, sem reenviar o certificado: a emissão continua como está.
                     "Avançar" segue para o reenvio completo do cadastro.
                   </p>
-                  @if (servicesError(); as serr) {
+                  @if (missingBookingDefault()) {
+                    <div class="error-banner booking-default-error" role="alert">
+                      A emissão está ligada: marque um serviço como "Padrão reserva" antes de salvar. Sem ele, as notas
+                      das reservas pagas deixam de ser emitidas.
+                    </div>
+                  } @else if (servicesError(); as serr) {
                     <div class="error-banner" role="alert">{{ serr }}</div>
                   } @else if (servicesSaved()) {
                     <div class="success-banner" role="status">Serviços salvos. A emissão continua como estava.</div>
@@ -396,7 +401,7 @@ function readFileAsBase64(file: File): Promise<string> {
                 <button
                   type="button"
                   class="ar-mini-btn save-services-btn"
-                  [disabled]="!step2Valid() || savingServices() || servicesSaved() || !isOwner()"
+                  [disabled]="!step2Valid() || missingBookingDefault() || savingServices() || servicesSaved() || !isOwner()"
                   (click)="saveServices()"
                 >
                   {{ savingServices() ? 'Salvando…' : 'Salvar serviços' }}
@@ -815,6 +820,11 @@ export class PanelFiscalComponent {
    *  salvo e libera o botão de novo na primeira edição, sem ganchos em cada campo. */
   private readonly savedCatalog = signal<string | null>(null);
   protected readonly servicesSaved = computed(() => this.savedCatalog() === JSON.stringify(this.catalogPayload()));
+  /** Com a emissão ligada, a nota de cada reserva paga usa o serviço padrão de reserva. Salvar o
+   *  catálogo sem ele faria essas notas pararem sem aviso, então o "Salvar serviços" trava. */
+  protected readonly missingBookingDefault = computed(
+    () => this.isConfigured() && this.config()?.mode !== 'off' && this.catalogPayload().defaultServiceIdBooking == null,
+  );
 
   // Passo 3 — termo de autorização
   protected readonly authorizationAccepted = signal(false);
@@ -1056,7 +1066,7 @@ export class PanelFiscalComponent {
    *  ficam como estão. O "Avançar" continua levando ao reenvio completo. */
   protected async saveServices(): Promise<void> {
     const arenaId = this.arenaContext.arenaId();
-    if (!arenaId || !this.isOwner() || !this.isConfigured() || !this.step2Valid()) return;
+    if (!arenaId || !this.isOwner() || !this.isConfigured() || !this.step2Valid() || this.missingBookingDefault()) return;
     // Mesma guarda do envio da nota de teste: o `[disabled]` só vale no próximo ciclo.
     if (this.savingServices()) return;
 

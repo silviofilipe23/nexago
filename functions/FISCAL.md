@@ -51,7 +51,10 @@ código pela metade. Serviço sem códigos é enviado e gravado sem a chave
 inteiro (certificado incluído) e volta a config para `testing`, com a emissão
 desligada até a nova nota de teste. Para mexer só nos serviços, arena já
 cadastrada tem no mesmo passo o botão "Salvar serviços", que chama
-`saveArenaFiscalServices` (abaixo) e não derruba a emissão.
+`saveArenaFiscalServices` (abaixo) e não derruba a emissão. Com a emissão
+ligada (`mode` diferente de `off`), o botão trava e mostra o erro enquanto não
+houver serviço "Padrão reserva": sem ele, a nota de cada reserva paga deixaria
+de sair. A trava é só da tela; o callable aceita `null` como antes.
 
 Fora de propósito, por enquanto:
 

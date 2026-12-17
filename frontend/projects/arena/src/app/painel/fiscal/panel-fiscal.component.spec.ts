@@ -409,4 +409,76 @@ describe('PanelFiscalComponent — "Salvar serviços" no passo 2', () => {
       defaultServiceIdClub: null,
     });
   });
+
+  describe('padrão de reserva com a emissão ligada', () => {
+    const SEM_PADRAO_RESERVA = 'marque um serviço como "Padrão reserva"';
+
+    function bookingError(fixture: ComponentFixture<PanelFiscalComponent>): Element | null {
+      return (fixture.nativeElement as HTMLElement).querySelector('.booking-default-error');
+    }
+
+    for (const mode of ['always', 'on_demand'] as const) {
+      it(`modo "${mode}" sem padrão de reserva: trava o botão e mostra o erro`, () => {
+        const saver = jasmine.createSpy('saver').and.resolveTo();
+        const fixture = setupCatalog({ ...activeConfig(), mode, defaultServiceIdBooking: null }, saver);
+
+        expect(saveServicesButton(fixture)!.disabled).toBeTrue();
+        expect(bookingError(fixture)?.textContent).toContain(SEM_PADRAO_RESERVA);
+        expect(bookingError(fixture)?.getAttribute('role')).toBe('alert');
+      });
+    }
+
+    it('não chama o callable nem por chamada direta', async () => {
+      const saver = jasmine.createSpy('saver').and.resolveTo();
+      const fixture = setupCatalog({ ...activeConfig(), defaultServiceIdBooking: null }, saver);
+
+      await internals(fixture).saveServices();
+
+      expect(saver).not.toHaveBeenCalled();
+    });
+
+    it('remover o serviço que era o padrão de reserva trava o salvamento', () => {
+      const saver = jasmine.createSpy('saver').and.resolveTo();
+      const fixture = setupCatalog(activeConfig(), saver);
+      expect(bookingError(fixture)).toBeNull();
+
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.remove-service-btn')[0].click();
+      fixture.detectChanges();
+
+      expect(saveServicesButton(fixture)!.disabled).toBeTrue();
+      expect(bookingError(fixture)?.textContent).toContain(SEM_PADRAO_RESERVA);
+    });
+
+    it('marcar um padrão de reserva some com o erro e libera o salvamento', async () => {
+      const saver = jasmine.createSpy('saver').and.resolveTo();
+      const fixture = setupCatalog({ ...activeConfig(), defaultServiceIdBooking: null }, saver);
+
+      const bookingChip = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.service-row .ar-chip'),
+      ).find((b) => b.textContent?.includes('Padrão reserva'))!;
+      bookingChip.click();
+      fixture.detectChanges();
+
+      expect(bookingError(fixture)).toBeNull();
+      saveServicesButton(fixture)!.click();
+      await settle(fixture);
+      expect(saver).toHaveBeenCalledOnceWith(jasmine.objectContaining({ defaultServiceIdBooking: 's1' }));
+    });
+
+    it('emissão desligada salva sem padrão de reserva, como antes', async () => {
+      const saver = jasmine.createSpy('saver').and.resolveTo();
+      const fixture = setupCatalog({ ...activeConfig(), mode: 'off', defaultServiceIdBooking: null }, saver);
+
+      expect(bookingError(fixture)).toBeNull();
+      saveServicesButton(fixture)!.click();
+      await settle(fixture);
+      expect(saver).toHaveBeenCalledOnceWith(jasmine.objectContaining({ defaultServiceIdBooking: null }));
+    });
+
+    it('o "Avançar" (reenvio completo) não muda: só o "Salvar serviços" trava', () => {
+      const fixture = setupCatalog({ ...activeConfig(), defaultServiceIdBooking: null }, jasmine.createSpy('saver'));
+
+      expect(advanceButton(fixture).disabled).toBeFalse();
+    });
+  });
 });

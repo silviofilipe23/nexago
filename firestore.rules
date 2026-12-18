@@ -503,41 +503,8 @@ service cloud.firestore {
         request.resource.data.roles.size() > 0;
     }
     // ── Regra "nível só sobe" (anti-sandbagging) ─────────────────────────
-    // O próprio atleta nunca reduz um nível já salvo — nem os legados
-    // (`level`, `sportProfile.level`, que clientes antigos ainda escrevem)
-    // nem o canônico por esporte (`sportOnboarding.levelsBySport`, única
-    // escrita dos clientes novos). Downgrade só via super admin (suporte).
-    // Primeira definição é livre (campo ausente/valor desconhecido →
-    // rank -1); sobrescrever nível conhecido por valor inválido é bloqueado.
-    //
-    // JANELA DE CORREÇÃO (15/08/2026): o ratchet POR ESPORTE só passa a
-    // valer depois que `sportOnboarding.levelLocked.{SPORT_CODE}` vira
-    // `true` — gravado só pelo trigger de backend na 1ª inscrição ativa
-    // naquele esporte (Task 1, `functions/src/tournament-level-lock.ts`).
-    // Antes do lock o dono pode descer livremente naquele esporte
-    // (autocorreção da autoavaliação inicial). Os campos legados globais
-    // (`level`, `sportProfile.level`) NÃO têm granularidade por esporte,
-    // então continuam ratcheted SEMPRE, lock ou não. O dono nunca escreve
-    // o próprio lock — só o backend (`levelLockedUnchanged()` abaixo).
-    // Escada de 7 níveis para TODOS os esportes: Iniciante 1/2 (0/1),
-    // Intermediário 1/2 (2/3), Avançado 1/2 (4/5), Open (6). Em 15/08/2026
-    // open foi renumerado de 5→6 (rank 4, antes vago, passou a Avançado 1)
-    // para abrir os dois degraus de Avançado; a partir daqui a numeração é
-    // fixa por compatibilidade com athleteRatings.levelRank — não reordenar
-    // de novo. Legados se comportam como o degrau inferior do split
-    // (iniciante→0, intermediario→2).
-    // Lookup por map literal (barato) em vez de cadeias de `in` sobre listas:
-    // a guarda roda para 10 esportes por update e a versão com ternários
-    // estourava o limite de expressões avaliadas por request. O literal é
-    // montado UMA vez por request (`let ranks` em athleteLevelsNotDowngraded,
-    // que o rules avalia sob demanda e reaproveita) e desce por PARÂMETRO até
-    // cada comparação. Medido no emulador em 17/08/2026: com o literal dentro
-    // da função que rankeia, 5 esportes alterados numa tacada já estouravam o
-    // teto — e QUALQUER negação estourava, mesmo em perfil de um esporte só,
-    // porque o caminho negado ainda paga os ramos `isSuperAdmin()` /
-    // pré-cadastro e o match seguinte. Montando uma vez: 9 esportes (10 com
-    // padel, depois da função única `sportLevelOk` — medido em 05/10/2026) mais os
-    // dois legados globais cabem, e a negação volta a vir da regra.
+    // Motivo, janela de correção por esporte e custo de avaliação do mapa:
+    // docs/firestore-rules-notas.md, seção "Nível só sobe".
     function athleteLevelRanks() {
       return {
     // O mapa de LOCKS (`sportOnboarding.levelLocked`) segue a mesma receita:
@@ -3797,31 +3764,11 @@ service cloud.firestore {
     }
 
     // Ligas (metadados e gestão de temporada)
-    // Ranking Escada (spec 2026-12-17): lista, rodadas e grupos são públicos
-    // (o ranking aberto substitui a planilha) e escritos só pelas Cloud
-    // Functions (`ladderOrganizerAction`, `ladderAthleteAction`, sweeper).
-    // Nada de telefone nesses docs: o contato do grupo sai por callable.
-    match /ladders/{ladderId} {
+    // Ranking Escada: leitura pública, escrita só pelas Cloud Functions.
+    // `ladderInvites` (tokens) fica na negação padrão do fim do arquivo.
+    match /ladders/{path=**} {
       allow read: if true;
       allow write: if false;
-      match /ladderEntries/{entryId} {
-        allow read: if true;
-        allow write: if false;
-      }
-      match /ladderRounds/{round} {
-        allow read: if true;
-        allow write: if false;
-      }
-      match /ladderGroups/{groupId} {
-        allow read: if true;
-        allow write: if false;
-      }
-    }
-    // Tokens de convite do Ranking Escada: quem tem o token entra no lugar
-    // importado, então só o servidor lê (cai na negação padrão; regra
-    // explícita para ninguém abrir isso por engano).
-    match /ladderInvites/{token} {
-      allow read, write: if false;
     }
 
     match /leagues/{leagueId} {

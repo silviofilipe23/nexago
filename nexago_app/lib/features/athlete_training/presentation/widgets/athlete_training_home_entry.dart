@@ -35,9 +35,14 @@ class AthleteTrainingHomeEntry extends ConsumerStatefulWidget {
     super.key,
     this.initiallyExpanded = false,
     this.bottomGap = AppSpacing.sectionGap,
+    this.showPendingItems = true,
   });
 
   final bool initiallyExpanded;
+
+  /// Convite de CT e feedback novo do professor. A Início nova os mostra na
+  /// faixa "Pra resolver" e aqui deixa só o próximo treino.
+  final bool showPendingItems;
 
   /// Respiro abaixo da entrada (a Início aperta entre os cards dinâmicos).
   final double bottomGap;
@@ -57,22 +62,25 @@ class _AthleteTrainingHomeEntryState
   bool _autoExpanded = false;
 
   Widget _wrap(Widget child) => Padding(
-    key: const Key('athlete-training-home-entry'),
-    padding: EdgeInsets.fromLTRB(
-      AppSpacing.screenH,
-      0,
-      AppSpacing.screenH,
-      widget.bottomGap,
-    ),
-    child: child,
-  );
+        key: const Key('athlete-training-home-entry'),
+        padding: EdgeInsets.fromLTRB(
+          AppSpacing.screenH,
+          0,
+          AppSpacing.screenH,
+          widget.bottomGap,
+        ),
+        child: child,
+      );
 
   @override
   Widget build(BuildContext context) {
     final invites =
         ref.watch(athleteTrainingCentersDataProvider).valueOrNull?.invites ??
-        const [];
-    final invite = invites.isEmpty ? null : _CenterInviteTile(count: invites.length, centerName: invites.first.centerName);
+            const [];
+    final invite = invites.isEmpty || !widget.showPendingItems
+        ? null
+        : _CenterInviteTile(
+            count: invites.length, centerName: invites.first.centerName);
     if (!ref.watch(athleteHasTrainingsProvider)) {
       return invite == null ? const SizedBox.shrink() : _wrap(invite);
     }
@@ -83,10 +91,11 @@ class _AthleteTrainingHomeEntryState
     final badge = ref.watch(athleteTrainingNewFeedbackCountProvider);
     final next = nextTraining(trainings, now);
     final feedbacks = trainingFeedbacks(views);
-    final fresh =
-        feedbacks.isNotEmpty && trainingFeedbackIsNew(feedbacks.first, now)
-            ? feedbacks.first
-            : null;
+    final fresh = widget.showPendingItems &&
+            feedbacks.isNotEmpty &&
+            trainingFeedbackIsNew(feedbacks.first, now)
+        ? feedbacks.first
+        : null;
     // Sem aula marcada e sem feedback novo, nada aparece (nem o respiro): o
     // atalho Treinos da linha de atalhos já leva ao hub.
     if (next == null && fresh == null) {

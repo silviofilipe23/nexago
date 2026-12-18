@@ -11,6 +11,7 @@ import '../../../../../core/ui/card_collapse_toggle.dart';
 import '../../../../../core/ui/nexa_card.dart';
 import '../../../../arenas/domain/my_booking_item.dart';
 import '../../../domain/athlete_booking_helpers.dart';
+import 'athlete_home_surface.dart';
 
 /// Card "Próxima reserva" da Home (paridade com o painel web): time-box com
 /// dia + hora, status, valor e ações "Como chegar"/"Detalhes" — e o atalho do
@@ -83,8 +84,11 @@ class _AthleteHomeNextReservationCardState
       );
     }
 
+    // Sem moldura, como os cards da Início: a cor fica no conteúdo.
     return NexaCard(
-      side: BorderSide(color: AppColors.brand.withValues(alpha: 0.3)),
+      side: BorderSide.none,
+      radius: kAthleteHomeCardRadius,
+      color: colors.surfaceRaised,
       padding: _expanded
           ? const EdgeInsets.all(AppSpacing.lg)
           : const EdgeInsets.fromLTRB(12, 10, 6, 10),
@@ -198,8 +202,8 @@ class _CompactReservation extends StatelessWidget {
             children: [
               Text(
                 'PRÓXIMA RESERVA',
-                style:
-                    AppTypography.eyebrow.copyWith(color: colors.onSurfaceMuted),
+                style: AppTypography.eyebrow
+                    .copyWith(color: colors.onSurfaceMuted),
               ),
               const SizedBox(height: 2),
               Text(
@@ -318,7 +322,8 @@ class _ReservationBody extends StatelessWidget {
   }
 
   static String _caption(MyBookingItem booking, String statusLabel) {
-    if (statusLabel == 'Pagar na arena' || statusLabel == 'Pagamento pendente') {
+    if (statusLabel == 'Pagar na arena' ||
+        statusLabel == 'Pagamento pendente') {
       return 'Leve um documento e chegue alguns minutos antes.';
     }
     if (booking.attendanceConfirmed) {

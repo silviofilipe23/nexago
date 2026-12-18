@@ -349,7 +349,9 @@ class TrainingNextCompactCard extends StatelessWidget {
       key: const Key('training-next-compact'),
       onTap: onExpand,
       padding: const EdgeInsets.fromLTRB(13, 11, 8, 11),
-      borderColor: AppColors.brand.withValues(alpha: 0.32),
+      // Só na Início: sem moldura, como os outros cards de lá.
+      borderColor: Colors.transparent,
+      backgroundColor: context.themeColors.surfaceRaised,
       child: Row(
         children: [
           Container(

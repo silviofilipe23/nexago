@@ -53,6 +53,12 @@ class AppThemeColors {
   /// Pendente, aguardando, atenção.
   Color get pending => isDark ? AppColors.pending : AppColors.pendingLight;
 
+  /// Convite, social.
+  Color get invite => isDark ? AppColors.invite : AppColors.inviteLight;
+
+  /// NexaSquad e nexaGO+.
+  Color get squad => isDark ? AppColors.squad : AppColors.squadLight;
+
   /// [tone] na versão de [win], [live], [pending] ou [brandText] do tema
   /// ativo quando é um desses tons crus do [AppColors]; qualquer outra cor
   /// volta igual. Para a cor que chega pronta de um modelo e pinta texto ou
@@ -61,6 +67,8 @@ class AppThemeColors {
     if (tone == AppColors.win) return win;
     if (tone == AppColors.live) return live;
     if (tone == AppColors.pending) return pending;
+    if (tone == AppColors.invite) return invite;
+    if (tone == AppColors.squad) return squad;
     if (tone == AppColors.brand) return brandText;
     return tone;
   }

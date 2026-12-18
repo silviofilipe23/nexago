@@ -33,6 +33,14 @@ abstract final class AppColors {
   static const Color liveLight = Color(0xFFB3261E);
   static const Color pendingLight = Color(0xFF845C00);
 
+  // Tons por função da Início: azul para convite e social, roxo para
+  // NexaSquad e nexaGO+. Cru para o escuro e fundos translúcidos; o "Light"
+  // é o mesmo matiz escurecido para texto e ícone no tema claro.
+  static const Color invite = Color(0xFF6CB8FF);
+  static const Color squad = Color(0xFFB99CFF);
+  static const Color inviteLight = Color(0xFF1F5FA8);
+  static const Color squadLight = Color(0xFF5B3FA8);
+
   // Text
   static const Color onSurface = Color(0xFFF5F5F7);
   static const Color onSurfaceMuted = Color(0xFF9A9AA3);

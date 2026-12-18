@@ -141,12 +141,8 @@ class AthleteHomeFocusCardBody extends StatelessWidget {
     return Container(
       key: ValueKey('home-focus-card-${mode.name}'),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: mode == HomeFocusCardMode.waiting
-              ? Colors.white.withValues(alpha: 0.08)
-              : accent.withValues(alpha: urgent ? 0.45 : 0.30),
-        ),
+        // Sem moldura: o brilho do tom no canto já diz o estado.
+        borderRadius: BorderRadius.circular(24),
         gradient: RadialGradient(
           center: urgent ? Alignment.topLeft : Alignment.topRight,
           radius: 1.3,

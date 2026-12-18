@@ -19,18 +19,10 @@ import '../../arenas/domain/my_booking_item.dart';
 import '../../arenas/domain/my_bookings_providers.dart';
 import '../../arenas/presentation/booking_story_page.dart';
 import '../../cashback/presentation/widgets/cashback_balance_pill.dart';
-import '../../store/application/store_providers.dart';
 import '../../tournaments/data/my_tournament_registrations_repository.dart';
 import '../../tournaments/data/tournament_partner_invite_service.dart';
 import '../../tournaments/domain/registration_progress_logic.dart';
-import '../../tournaments/domain/tournament_partner_invite_providers.dart';
-import '../../tournaments/domain/tournament_review_providers.dart';
 import '../../tournaments/domain/tournament_registration_navigation.dart';
-import '../../tournaments/presentation/widgets/my_tournaments_home_section.dart';
-import '../../tournaments/presentation/widgets/pending_tournament_invitee_invites_section.dart';
-import '../../tournaments/presentation/widgets/pending_tournament_inviter_invites_section.dart';
-import '../../tournaments/presentation/widgets/pending_tournament_reviews_section.dart';
-import '../../athlete_billing/presentation/widgets/athlete_billing_home_alert.dart';
 import '../../athlete_training/presentation/widgets/athlete_training_home_entry.dart';
 import '../../blog/presentation/widgets/home_blog_section.dart';
 import '../../home_banners/presentation/widgets/home_news_section.dart';
@@ -44,27 +36,22 @@ import '../domain/athlete_home_registration_progress_providers.dart';
 import '../domain/athlete_notifications_providers.dart';
 import '../domain/athlete_profile_providers.dart';
 import '../domain/athlete_shell_providers.dart';
-import '../domain/booking_invite_providers.dart';
 import '../domain/booking_played_today.dart';
-import '../domain/community/community_feed_providers.dart';
 import '../domain/gamification_providers.dart';
 import '../domain/sand_rank/sand_rank_providers.dart';
 import '../domain/match_history/athlete_match_history_providers.dart';
 import 'booking_details_page.dart';
-import 'daily_mission_navigation.dart';
 import 'widgets/athlete_home/athlete_account_sheet.dart';
 import 'widgets/athlete_home/athlete_home_tour.dart';
-import 'widgets/athlete_home/athlete_home_community_section.dart';
 import 'widgets/athlete_home/athlete_home_competitions_section.dart';
-import 'widgets/athlete_home/athlete_home_daily_missions_section.dart';
 import 'widgets/athlete_home/athlete_home_evolution_chart.dart';
 import 'widgets/athlete_home/athlete_home_focus_card.dart';
 import 'widgets/athlete_home/athlete_home_following_matches_section.dart';
-import 'widgets/athlete_home/athlete_home_hero.dart';
 import 'widgets/athlete_profile_avatar.dart';
-import 'widgets/pending_booking_invites_section.dart';
 import 'sand_rank/widgets/sand_rank_avatar_frame.dart';
 import 'widgets/athlete_home/athlete_home_next_reservation_card.dart';
+import 'widgets/athlete_home/athlete_home_pending_rail.dart';
+import 'widgets/athlete_home/athlete_home_top_bar.dart';
 import 'widgets/athlete_home/athlete_home_registration_tracker.dart';
 import 'widgets/athlete_home/athlete_home_shortcuts_grid.dart';
 import '../../arenas/presentation/arena_booking_navigation.dart';
@@ -72,14 +59,12 @@ import '../../year_recap/presentation/widgets/year_recap_home_card.dart';
 import '../../../core/layout/nexa_content_width.dart';
 import '../../birthday_gift/presentation/widgets/birthday_gift_home_card.dart';
 
-/// Aba Início do atleta — convites de dupla recebidos aparecem primeiro,
-/// logo após o header (pedido do dono, 27/08); em seguida convites enviados
-/// por mim (aguardando parceiro) e o próximo treino com professor. Depois o
-/// mesmo padrão de layout do painel
-/// do portal web no mobile: meus torneios (quando ativa, em destaque no
-/// topo) → Modo Focus (no dia do evento) → KPIs → acompanhamento de
-/// inscrição → competições → próxima reserva → evolução → comunidade →
-/// missões → atalhos.
+/// Aba Início do atleta, com cara de app: topo com avatar e anel de XP →
+/// "Agora" (Modo Focus no dia do evento, próximo treino, próxima reserva) →
+/// "Pra resolver" (cobranças, convites, avaliações, pagamentos, feedback, numa
+/// faixa que desliza) → inscrição em andamento → atalhos → cards do momento e
+/// novidades → acompanhando → torneios e ligas → evolução → blog. Cards sem
+/// moldura, cor por função, Sora só em títulos e números.
 class AthleteHomePage extends ConsumerWidget {
   const AthleteHomePage({super.key});
 
@@ -102,8 +87,7 @@ class AthleteHomePage extends ConsumerWidget {
           onRetry: () => ref.invalidate(gamificationSummaryProvider),
           skeleton: const _AthleteHomeSkeleton(),
           data: (summary) {
-            final bottomClearance =
-                nexaBottomNavBarHeight(context) +
+            final bottomClearance = nexaBottomNavBarHeight(context) +
                 MediaQuery.viewPaddingOf(context).bottom +
                 16;
 
@@ -112,264 +96,180 @@ class AthleteHomePage extends ConsumerWidget {
                   .watch(athleteShellScrollRegistryProvider)
                   .controllerFor(0),
               slivers: [
-                // O hero sangra até o topo e rola junto com o conteúdo, fora
-                // do NexaPageHeader: ele aplicaria o recorte da
-                // barra de status uma segunda vez (o hero já soma o seu) e
-                // faria a arte voltar inteira a cada rolagem para cima.
+                // Topo de app: avatar com anel de XP, saudação e ações. Rola
+                // junto com o conteúdo, sem arte de fundo.
                 SliverToBoxAdapter(
                   child: Consumer(
                     builder: (context, ref, _) {
-                      final profile = ref
-                          .watch(athleteProfileProvider)
-                          .valueOrNull;
+                      final profile =
+                          ref.watch(athleteProfileProvider).valueOrNull;
                       final unreadNotifications = ref.watch(
                         athleteUnreadNotificationsCountProvider,
                       );
-                      return AthleteHomeHero(
-                        name: _firstName(
-                          profile != null
-                              ? athleteDisplayName(profile)
-                              : 'Atleta',
-                        ),
-                        gender: profile?.gender,
-                        sport:
-                            profile?.primarySportFirestoreId ?? profile?.sport,
-                        // Piada do esporte do atleta, uma por dia.
-                        tagline: athleteHomeTaglineFor(
-                          sport: profile?.primarySportFirestoreId ??
-                              profile?.sport,
-                          now: DateTime.now(),
-                          seed: profile?.id ?? '',
-                        ),
-                        // O avatar não está no mockup, mas é a ÚNICA entrada
-                        // para o perfil e os ajustes em todas as cinco abas — a grade de
-                        // atalhos já não é renderizada. Sem ele o atleta fica
-                        // sem caminho para o próprio cadastro.
-                        leading: AthleteHomeTourAnchor(
-                          target: AthleteHomeTourTarget.account,
-                          child: _HeroAvatar(
-                          initials: profile != null
-                              ? athleteInitials(profile)
-                              : '?',
-                          imageUrl: profile?.avatarUrl,
-                          sandRankEnabled:
-                              ref.watch(sandRankEnabledProvider).valueOrNull ??
-                              false,
-                          sandRankFrameId: ref
-                              .watch(sandRankCosmeticsProvider)
-                              .valueOrNull
-                              ?.frameId,
-                          ),
-                        ),
-                        // Menu da conta: perfil, configurações e trocar papel
-                        // (igual ao avatar do Professor). Avatar e saudação
-                        // são um alvo só, com a seta ⌄ dizendo que abre menu.
-                        onIdentityTap: () =>
-                            openAthleteAccountMenu(context, ref, origin: 'inicio'),
-                        identitySemanticLabel: athleteAccountMenuSemanticLabel,
-                        // A primeira seção sobe para cima da arte: a caixa do
-                        // hero encolhe, a pintura não.
-                        bleedBelow: _heroOverlap,
-                        topRight: _HeroActions(
-                          unreadNotifications: unreadNotifications,
-                        ),
-                        // Pílula do cashback à esquerda da de XP; o encaixe
-                        // some sozinho com o recurso desligado ou sem saldo.
-                        bottomRight: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const CashbackHeroPillSlot(),
-                            _HeroXpPill(
-                              current: summary.xpInCurrentLevel,
-                              goal: 100,
-                              onTap: () =>
-                                  context.pushNamed(AppRouteNames.athleteQuest),
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          AthleteHomeTopBar(
+                            name: _firstName(
+                              profile != null
+                                  ? athleteDisplayName(profile)
+                                  : 'Atleta',
                             ),
-                          ],
-                        ),
+                            // Piada do esporte do atleta, uma por dia.
+                            tagline: athleteHomeTaglineFor(
+                              sport: profile?.primarySportFirestoreId ??
+                                  profile?.sport,
+                              now: DateTime.now(),
+                              seed: profile?.id ?? '',
+                            ),
+                            xpProgress: summary.xpInCurrentLevel / _xpPerLevel,
+                            // O avatar é a ÚNICA entrada para o perfil e os
+                            // ajustes em todas as cinco abas.
+                            avatar: AthleteHomeTourAnchor(
+                              target: AthleteHomeTourTarget.account,
+                              child: _HeroAvatar(
+                                initials: profile != null
+                                    ? athleteInitials(profile)
+                                    : '?',
+                                imageUrl: profile?.avatarUrl,
+                                sandRankEnabled: ref
+                                        .watch(sandRankEnabledProvider)
+                                        .valueOrNull ??
+                                    false,
+                                sandRankFrameId: ref
+                                    .watch(sandRankCosmeticsProvider)
+                                    .valueOrNull
+                                    ?.frameId,
+                              ),
+                            ),
+                            // Menu da conta: perfil, configurações e trocar
+                            // papel. Avatar e saudação são um alvo só, com a
+                            // seta ⌄ dizendo que abre menu.
+                            onIdentityTap: () => openAthleteAccountMenu(
+                              context,
+                              ref,
+                              origin: 'inicio',
+                            ),
+                            identitySemanticLabel:
+                                athleteAccountMenuSemanticLabel,
+                            actions: _HeroActions(
+                              unreadNotifications: unreadNotifications,
+                            ),
+                          ),
+                          // Desafios e cashback: o cashback some sozinho com o
+                          // recurso desligado ou sem saldo.
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpacing.screenH,
+                              14,
+                              AppSpacing.screenH,
+                              20,
+                            ),
+                            child: Row(
+                              children: [
+                                _HeroXpPill(
+                                  current: summary.xpInCurrentLevel,
+                                  goal: _xpPerLevel,
+                                  onTap: () => context.pushNamed(
+                                    AppRouteNames.athleteQuest,
+                                  ),
+                                ),
+                                const SizedBox(width: AppSpacing.sm),
+                                const CashbackHeroPillSlot(),
+                              ],
+                            ),
+                          ),
+                        ],
                       );
                     },
                   ),
                 ),
-                SliverNexaContentWidth(sliver: SliverPadding(
+                SliverNexaContentWidth(
+                    sliver: SliverPadding(
                   padding: EdgeInsets.only(bottom: bottomClearance),
                   sliver: SliverList.list(
                     children: [
-                      // Cards dinâmicos (Modo Focus, convites, avaliações,
-                      // próximo treino, próxima reserva): 12 entre eles; o
-                      // grupo fecha com o respiro de seção só quando algum
-                      // aparece.
+                      // "Agora": o que tem hora marcada (Modo Focus no dia do
+                      // evento, próximo treino, próxima reserva); 12 entre
+                      // eles e o respiro de seção só quando algum aparece.
                       TrailingGapIfVisible(
                         gap: AppSpacing.sectionGap - _dynamicCardGap,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                              // Dia do evento: o card do Modo Focus vem antes de tudo.
-                              // Fora do dia (ou eliminado), some sem deixar vão.
-                              const AthleteHomeFocusCard(
-                                bottomGap: _dynamicCardGap,
-                              ),
-                              // Cobrança vencida (aula, horário fixo…): vem logo
-                              // depois do Focus — é dinheiro atrasado com quem
-                              // recebe. Sem nada vencido, some.
-                              const AthleteBillingHomeAlert(
-                                bottomGap: _dynamicCardGap,
-                              ),
-                              // Convites para jogar numa reserva (recebidos e sem
-                              // resposta): o jogo tem hora marcada, então vêm antes
-                              // dos convites de dupla.
-                              Consumer(
-                                builder: (context, ref, _) {
-                                  final hasBookingInvites =
-                                      (ref
-                                                  .watch(pendingBookingInvitesProvider)
-                                                  .valueOrNull ??
-                                              const [])
-                                          .isNotEmpty;
-                                  if (!hasBookingInvites) {
-                                    return const SizedBox.shrink();
-                                  }
-                                  return const Padding(
-                                    padding: EdgeInsets.fromLTRB(
-                                      AppSpacing.screenH,
-                                      0,
-                                      AppSpacing.screenH,
-                                      _dynamicCardGap,
-                                    ),
-                                    child: PendingBookingInvitesSection(),
-                                  );
-                                },
-                              ),
-                              // Convites recebidos ainda pendentes — o atleta precisa
-                              // responder. Aparecem primeiro na home, logo após o
-                              // header, à frente até de "meus torneios".
-                              Consumer(
-                                builder: (context, ref, _) {
-                                  final hasReceivedInvites =
-                                      (ref
-                                                  .watch(
-                                                    pendingTournamentPartnerInvitesProvider,
-                                                  )
-                                                  .valueOrNull ??
-                                              const [])
-                                          .isNotEmpty;
-                                  if (!hasReceivedInvites) {
-                                    return const SizedBox.shrink();
-                                  }
-                                  return const Padding(
-                                    padding: EdgeInsets.fromLTRB(
-                                      AppSpacing.screenH,
-                                      0,
-                                      AppSpacing.screenH,
-                                      _dynamicCardGap,
-                                    ),
-                                    child: PendingTournamentInviteeInvitesSection(),
-                                  );
-                                },
-                              ),
-                              // Torneios esperando avaliação — perto dos convites recebidos: é a
-                              // outra coisa que só o atleta pode responder.
-                              Consumer(
-                                builder: (context, ref, _) {
-                                  final hasPendingReviews =
-                                      (ref
-                                                  .watch(
-                                                    pendingTournamentReviewsProvider,
-                                                  )
-                                                  .valueOrNull ??
-                                              const [])
-                                          .isNotEmpty;
-                                  if (!hasPendingReviews)
-                                    return const SizedBox.shrink();
-                                  return const Padding(
-                                    padding: EdgeInsets.fromLTRB(
-                                      AppSpacing.screenH,
-                                      0,
-                                      AppSpacing.screenH,
-                                      _dynamicCardGap,
-                                    ),
-                                    child: PendingTournamentReviewsSection(),
-                                  );
-                                },
-                              ),
-                              // Convites enviados por mim (aguardando parceiro ou
-                              // pagamento pendente) — logo abaixo dos recebidos,
-                              // sempre no topo quando existem.
-                              Consumer(
-                                builder: (context, ref, _) {
-                                  final hasInvites =
-                                      (ref
-                                                  .watch(
-                                                    ongoingTournamentPartnerInvitesHomeProvider,
-                                                  )
-                                                  .valueOrNull ??
-                                              const [])
-                                          .isNotEmpty;
-                                  if (!hasInvites) return const SizedBox.shrink();
-                                  return const Padding(
-                                    padding: EdgeInsets.fromLTRB(
-                                      AppSpacing.screenH,
-                                      0,
-                                      AppSpacing.screenH,
-                                      _dynamicCardGap,
-                                    ),
-                                    child: PendingTournamentInviterInvitesSection(),
-                                  );
-                                },
-                              ),
-                              // Próximo treino com o professor (aula da turma ou
-                              // particular): hora marcada, como os convites acima.
-                              // Some para quem não treina com professor.
-                              const AthleteTrainingHomeEntry(bottomGap: _dynamicCardGap),
-                              // Próxima reserva: sem reserva (ou carregando) não
-                              // aparece nem deixa vão — o atalho Reservar já cobre.
-                              Consumer(
-                                builder: (context, ref, _) {
-                                  final bookings =
-                                      ref.watch(myBookingsStreamProvider).valueOrNull ??
-                                      [];
-                                  final now = DateTime.now();
-                                  final nextBooking = findNextAthleteBooking(
-                                    bookings,
+                            // Dia do evento: o card do Modo Focus vem antes de tudo.
+                            // Fora do dia (ou eliminado), some sem deixar vão.
+                            const AthleteHomeFocusCard(
+                              bottomGap: _dynamicCardGap,
+                            ),
+                            // Próximo treino com o professor (aula da turma ou
+                            // particular). Some para quem não treina. O convite
+                            // de CT e o feedback novo vão para "Pra resolver".
+                            const AthleteTrainingHomeEntry(
+                              bottomGap: _dynamicCardGap,
+                              showPendingItems: false,
+                            ),
+                            // Próxima reserva: sem reserva (ou carregando) não
+                            // aparece nem deixa vão — o atalho Reservar já cobre.
+                            Consumer(
+                              builder: (context, ref, _) {
+                                final bookings = ref
+                                        .watch(myBookingsStreamProvider)
+                                        .valueOrNull ??
+                                    [];
+                                final now = DateTime.now();
+                                final nextBooking = findNextAthleteBooking(
+                                  bookings,
+                                  now: now,
+                                );
+                                if (nextBooking == null) {
+                                  return const SizedBox.shrink();
+                                }
+                                return Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    AppSpacing.screenH,
+                                    0,
+                                    AppSpacing.screenH,
+                                    _dynamicCardGap,
+                                  ),
+                                  child: AthleteHomeNextReservationCard(
+                                    key: const Key('home-next-booking'),
+                                    booking: nextBooking,
                                     now: now,
-                                  );
-                                  if (nextBooking == null) {
-                                    return const SizedBox.shrink();
-                                  }
-                                  return Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      AppSpacing.screenH,
-                                      0,
-                                      AppSpacing.screenH,
-                                      _dynamicCardGap,
+                                    // Compacto na Início; a seta expande.
+                                    initiallyExpanded: false,
+                                    onDetailsTap: () => _openBookingDetails(
+                                      context,
+                                      nextBooking,
                                     ),
-                                    child: AthleteHomeNextReservationCard(
-                                      key: const Key('home-next-booking'),
-                                      booking: nextBooking,
-                                      now: now,
-                                      // Compacto na Início; a seta expande.
-                                      initiallyExpanded: false,
-                                      onDetailsTap: () => _openBookingDetails(
-                                        context,
-                                        nextBooking,
-                                      ),
-                                      onReserveTap: () =>
-                                          openCourtBookingTab(ref.read),
-                                      onStoryTap:
-                                          isBookingStoryShareable(nextBooking.rawStatus)
-                                          ? () => openBookingStory(
+                                    onReserveTap: () =>
+                                        openCourtBookingTab(ref.read),
+                                    onStoryTap: isBookingStoryShareable(
+                                            nextBooking.rawStatus)
+                                        ? () => openBookingStory(
                                               context,
-                                              BookingStoryArgs.fromBooking(nextBooking),
+                                              BookingStoryArgs.fromBooking(
+                                                  nextBooking),
                                             )
-                                          : null,
-                                    ),
-                                  );
-                                },
-                              ),
+                                        : null,
+                                  ),
+                                );
+                              },
+                            ),
                           ],
                         ),
                       ),
-                      // Atalhos abaixo do que é dinâmico.
+                      // Pra resolver: cobrança vencida, convites, avaliações,
+                      // pagamento de inscrição e feedback do professor numa
+                      // faixa só, do mais urgente ao menos.
+                      const AthleteHomePendingRail(),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: AppSpacing.screenH,
+                        ),
+                        child: _HomeRegistrationTrackerSection(),
+                      ),
+                      // Atalhos abaixo do que pede ação.
                       Padding(
                         padding: const EdgeInsets.fromLTRB(
                           AppSpacing.screenH,
@@ -378,8 +278,7 @@ class AthleteHomePage extends ConsumerWidget {
                           AppSpacing.sectionGap,
                         ),
                         child: AthleteHomeShortcutsGrid(
-                          onReserveTap: () =>
-                              openCourtBookingTab(ref.read),
+                          onReserveTap: () => openCourtBookingTab(ref.read),
                         ),
                       ),
                       // Aniversário: o presente da nexaGO enquanto vale.
@@ -395,15 +294,7 @@ class AthleteHomePage extends ConsumerWidget {
                       // o atleta não respondeu.
                       const AthletePlusWaitlistCard(),
                       const AthleteHomeFollowingMatchesSection(),
-                      const Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: AppSpacing.screenH,
-                        ),
-                        child: _HomeRegistrationTrackerSection(),
-                      ),
                       const AthleteHomeCompetitionsSection(),
-                      // Blog: os posts mais recentes; sem post, some.
-                      const HomeBlogSection(),
                       // Loja: sem card na Home — fica na aba da barra.
                       // NexaSquad: na Home, só o atalho da linha de atalhos
                       // (o card segue no perfil).
@@ -411,8 +302,7 @@ class AthleteHomePage extends ConsumerWidget {
                       // card vazio para quem ainda não jogou.
                       Consumer(
                         builder: (context, ref, _) {
-                          final matches =
-                              ref
+                          final matches = ref
                                   .watch(
                                     currentAthleteMatchHistoryBundleProvider,
                                   )
@@ -442,6 +332,8 @@ class AthleteHomePage extends ConsumerWidget {
                           );
                         },
                       ),
+                      // Blog: os posts mais recentes; sem post, some.
+                      const HomeBlogSection(),
                       // Mesmo racional dos convites: comunidade vazia não
                       // deixa gap duplo entre evolução e missões.
                       // Consumer(
@@ -610,7 +502,7 @@ class _HomeRegistrationTrackerSectionState
   Widget build(BuildContext context) {
     final items =
         ref.watch(athleteHomeInProgressRegistrationsProvider).valueOrNull ??
-        const <RegistrationProgress>[];
+            const <RegistrationProgress>[];
     if (items.isEmpty) return const SizedBox.shrink();
 
     return Padding(
@@ -681,8 +573,8 @@ class _AthleteHomeSkeleton extends StatelessWidget {
 /// reserva) — mais justo que o respiro entre seções.
 const double _dynamicCardGap = AppSpacing.md;
 
-/// Quanto a primeira seção da home sobe para cima da arte do hero.
-const double _heroOverlap = 56;
+/// XP de cada nível: enche o anel do avatar e a pílula dos Desafios.
+const int _xpPerLevel = 100;
 
 /// Primeiro nome do atleta, mesma regra que o header antigo usava.
 String _firstName(String displayName) {
@@ -691,13 +583,7 @@ String _firstName(String displayName) {
   return parts.first;
 }
 
-/// Mensagens com os professores (fase 7) e sino numa cápsula só, com um
-/// divisor fino no meio: colados, ocupam menos que dois botões soltos e o
-/// alvo de cada um continua de 40×42.
-///
-/// Fundo preto translúcido em vez de `surfaceRaised`: a cápsula cai sobre a
-/// parte mais clara da arte (medi p95 164 no masculino) e no tema claro uma
-/// superfície de tema clarearia ainda mais.
+/// Mensagens com os professores e sino: dois botões redondos, sem moldura.
 class _HeroActions extends ConsumerWidget {
   const _HeroActions({required this.unreadNotifications});
 
@@ -706,41 +592,30 @@ class _HeroActions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final unreadMessages = ref.watch(unreadMessagesCountProvider);
-    return Material(
-      color: AppColors.black.withValues(alpha: 0.45),
-      shape: StadiumBorder(
-        side: BorderSide(color: AppColors.white.withValues(alpha: 0.14)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _HeroActionButton(
-            key: const Key('athlete-home-messages'),
-            icon: Icons.chat_bubble_outline_rounded,
-            iconSize: 20,
-            semanticLabel: 'Mensagens',
-            unreadCount: unreadMessages,
-            onTap: () => context.pushNamed(AppRouteNames.athleteMessages),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _HeroActionButton(
+          key: const Key('athlete-home-messages'),
+          icon: Icons.chat_bubble_outline_rounded,
+          iconSize: 20,
+          semanticLabel: 'Mensagens',
+          unreadCount: unreadMessages,
+          onTap: () => context.pushNamed(AppRouteNames.athleteMessages),
+        ),
+        const SizedBox(width: 8),
+        AthleteHomeTourAnchor(
+          target: AthleteHomeTourTarget.notifications,
+          child: _HeroActionButton(
+            key: const Key('athlete-home-notifications'),
+            icon: Icons.notifications_outlined,
+            iconSize: 22,
+            semanticLabel: 'Notificações',
+            unreadCount: unreadNotifications,
+            onTap: () => context.pushNamed(AppRouteNames.athleteNotifications),
           ),
-          Container(
-            width: 1,
-            height: 20,
-            color: AppColors.white.withValues(alpha: 0.14),
-          ),
-          AthleteHomeTourAnchor(
-            target: AthleteHomeTourTarget.notifications,
-            child: _HeroActionButton(
-              key: const Key('athlete-home-notifications'),
-              icon: Icons.notifications_outlined,
-              iconSize: 22,
-              semanticLabel: 'Notificações',
-              unreadCount: unreadNotifications,
-              onTap: () =>
-                  context.pushNamed(AppRouteNames.athleteNotifications),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -763,40 +638,41 @@ class _HeroActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // O badge fica no canto de cima, montado na borda da cápsula: dentro dela
-    // ele cobria o ícone — era assim no header antigo e com duas casas
-    // ficava ilegível.
-    return InkWell(
-      onTap: onTap,
-      customBorder: const StadiumBorder(),
-      child: SizedBox(
-        width: 40,
-        height: 42,
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.center,
-          children: [
-            Icon(
-              icon,
-              size: iconSize,
-              color: AppColors.white,
-              semanticLabel: semanticLabel,
-            ),
-            if (unreadCount > 0)
-              Positioned(
-                right: 0,
-                top: -6,
-                child: _HeroNotificationBadge(count: unreadCount),
+    final colors = context.themeColors;
+    return Material(
+      color: colors.surfaceRaised,
+      shape: const CircleBorder(),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: SizedBox(
+          width: 44,
+          height: 44,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              Icon(
+                icon,
+                size: iconSize,
+                color: colors.onSurface,
+                semanticLabel: semanticLabel,
               ),
-          ],
+              if (unreadCount > 0)
+                Positioned(
+                  right: -2,
+                  top: -2,
+                  child: _HeroNotificationBadge(count: unreadCount),
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// Contador de não lidas — mesmo desenho do header antigo, para o atleta não
-/// estranhar a troca.
+/// Contador de não lidas, com um anel da cor do fundo para descolar do botão.
 class _HeroNotificationBadge extends StatelessWidget {
   const _HeroNotificationBadge({required this.count});
 
@@ -811,7 +687,7 @@ class _HeroNotificationBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.brand,
         borderRadius: AppRadii.smAll,
-        border: Border.all(color: AppColors.black, width: 1.5),
+        border: Border.all(color: context.themeColors.canvas, width: 2),
       ),
       child: Text(
         count > 99 ? '99+' : '$count',
@@ -858,38 +734,28 @@ class _HeroXpPillState extends State<_HeroXpPill> {
         scale: _pressed ? 0.94 : 1,
         duration: AppMotion.fast,
         curve: AppMotion.curve,
-        // No claro o pé da capa é o canvas: a 55% o selo vira cinza médio e
-        // o raio laranja some (1,7:1). Mais fechado lá, ele passa de 4:1.
         child: Material(
-          color: AppColors.black.withValues(
-            alpha: context.themeColors.isDark ? 0.55 : 0.8,
-          ),
+          color: context.themeColors.surfaceRaised,
           borderRadius: AppRadii.pillAll,
           child: InkWell(
             onTap: widget.onTap,
             onHighlightChanged: _setPressed,
             borderRadius: AppRadii.pillAll,
-            child: Container(
+            child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                borderRadius: AppRadii.pillAll,
-                border: Border.all(
-                  color: AppColors.brand.withValues(alpha: 0.55),
-                ),
-              ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.bolt_rounded,
                     size: 16,
-                    color: AppColors.brand,
+                    color: context.themeColors.brandText,
                   ),
                   const SizedBox(width: 5),
                   Text(
                     '${widget.current}/${widget.goal}',
                     style: AppTypography.titleS.copyWith(
-                      color: AppColors.white,
+                      color: context.themeColors.onSurface,
                       fontSize: 13,
                     ),
                   ),
@@ -897,16 +763,16 @@ class _HeroXpPillState extends State<_HeroXpPill> {
                   const SizedBox(width: 6),
                   Text(
                     'Desafios',
-                    style: AppTypography.bodyS.copyWith(
-                      color: AppColors.white.withValues(alpha: 0.72),
-                      fontSize: 12,
+                    style: AppTypography.ui(
+                      color: context.themeColors.onSurfaceMuted,
+                      fontSize: 13,
                     ),
                   ),
                   const SizedBox(width: 2),
                   Icon(
                     Icons.chevron_right_rounded,
                     size: 16,
-                    color: AppColors.white.withValues(alpha: 0.72),
+                    color: context.themeColors.onSurfaceMuted,
                   ),
                 ],
               ),
@@ -920,7 +786,7 @@ class _HeroXpPillState extends State<_HeroXpPill> {
 
 /// Avatar do hero, com a moldura do Sand Rank quando ele está ligado. Sem o
 /// escudo de nível no canto (pedido do dono): o nível já aparece no perfil e
-/// na pílula de XP. O toque é do hero ([AthleteHomeHero.onIdentityTap]):
+/// na pílula de XP. O toque é do topo ([AthleteHomeTopBar.onIdentityTap]):
 /// avatar e nome abrem o menu da conta juntos.
 class _HeroAvatar extends StatelessWidget {
   const _HeroAvatar({
@@ -930,7 +796,7 @@ class _HeroAvatar extends StatelessWidget {
     this.sandRankFrameId,
   });
 
-  static const double _avatarSize = 48;
+  static const double _avatarSize = 46;
 
   final String initials;
   final String? imageUrl;
@@ -956,4 +822,3 @@ class _HeroAvatar extends StatelessWidget {
     );
   }
 }
-

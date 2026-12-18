@@ -11,7 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { AuthService } from '../../auth/auth.service';
 import { ArenaAccessService } from '../data/arena-access.service';
@@ -21,6 +21,7 @@ import { DrawerComponent } from './drawer.component';
 import { IconComponent } from './icon.component';
 import { initialsOf } from './initials';
 import {
+  HELP_ROUTE,
   NAV_ITEMS,
   buildNavSections,
   findActiveId,
@@ -43,7 +44,7 @@ function pathOnly(url: string): string {
 @Component({
   selector: 'ar-panel-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, IconComponent, NgTemplateOutlet, DrawerComponent, PersonPhotoComponent],
+  imports: [RouterLink, RouterLinkActive, IconComponent, NgTemplateOutlet, DrawerComponent, PersonPhotoComponent],
   host: {
     '[class.compact]': 'viewport.isCompact()',
     '[class.phone]': 'viewport.isPhone()',
@@ -213,6 +214,19 @@ function pathOnly(url: string): string {
 
       <div class="spacer"></div>
 
+      <a
+        class="nav-item"
+        data-nav-id="ajuda"
+        [routerLink]="helpRoute"
+        routerLinkActive="active"
+        [attr.title]="collapsed() ? 'Documentação' : null"
+        [attr.aria-label]="collapsed() ? 'Documentação' : null"
+        (click)="drawerOpen.set(false)"
+      >
+        <ar-icon name="help" [size]="17" [strokeWidth]="1.9" />
+        <span>Documentação</span>
+      </a>
+
       <div class="nav-item disabled" [attr.title]="collapsed() ? 'Configurações (em breve)' : 'Em breve'">
         <ar-icon name="gear" [size]="17" [strokeWidth]="1.9" />
         <span>Configurações</span>
@@ -283,6 +297,7 @@ export class PanelShellComponent implements OnDestroy {
   protected readonly viewport = inject(ViewportService);
   private readonly managerPhoto = inject(ManagerPhotoService);
 
+  protected readonly helpRoute = HELP_ROUTE;
   protected readonly drawerOpen = signal(false);
   protected readonly signingOut = signal(false);
 

@@ -1,3 +1,4 @@
+import type { HelpSection as SharedHelpSection } from '@nexago/help-docs';
 import type { CenterArea } from '../../domain/roles';
 import type { IconName } from '../../ui/icon.component';
 import { CENTER_SECTIONS } from './sections/center.sections';
@@ -7,29 +8,10 @@ import { START_SECTIONS } from './sections/start.sections';
 
 export type HelpGroup = 'start' | 'operation' | 'commercial' | 'center';
 
-export interface HelpTopic {
-  id: string;
-  title: string;
-  body: string;
-  steps?: readonly string[];
-}
+export type { HelpTopic } from '@nexago/help-docs';
 
-export interface HelpSection {
-  id: string;
-  group: HelpGroup;
-  title: string;
-  icon: IconName;
-  /** Área do painel que a seção descreve; `null` = vale para todos (primeiros passos etc.). */
-  area: CenterArea | null;
-  /** Caminho depois de `/centro/:centerId/` para o botão "Abrir tela". */
-  path?: string;
-  /** Quem acessa, em texto para o leitor. */
-  roles: string;
-  summary: string;
-  /** Sinônimos que o usuário pode digitar e não aparecem no texto. */
-  keywords?: readonly string[];
-  topics: readonly HelpTopic[];
-}
+/** Seção da documentação do CT: grupo do menu, área de permissão (`null` = todos) e ícone. */
+export type HelpSection = SharedHelpSection<HelpGroup, CenterArea | null, IconName>;
 
 export const HELP_GROUPS: { value: HelpGroup; label: string }[] = [
   { value: 'start', label: 'Primeiros passos' },

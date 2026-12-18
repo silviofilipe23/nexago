@@ -1,7 +1,7 @@
 import { routes } from '../../app.routes';
 import { NAV_GROUPS } from '../../shell/nav';
 import { HELP_GROUPS, HELP_SECTIONS } from './help-content';
-import { searchHelp } from './help-search';
+import { searchHelp } from '@nexago/help-docs';
 
 const centerChildPaths = (routes.find((r) => r.path === 'centro/:centerId')?.children ?? []).map((r) => r.path);
 

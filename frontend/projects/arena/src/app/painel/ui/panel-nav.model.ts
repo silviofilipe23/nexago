@@ -13,6 +13,9 @@ export const ARENA_NAV_GROUP_LABEL: Record<ArenaNavGroup, string> = {
   conta: 'Conta',
 };
 
+/** Documentação do painel: link fixo no rodapé do menu, fora de `NAV_ITEMS` (vale para todo cargo). */
+export const HELP_ROUTE = '/painel/ajuda';
+
 export interface PanelNavItem {
   id: string;
   label: string;

@@ -5,7 +5,7 @@ import { canAccessArea } from '../../domain/roles';
 import { IconComponent } from '../../ui/icon.component';
 import { PageHeaderComponent } from '../../ui/kit';
 import { HELP_GROUPS, HELP_SECTIONS, HELP_SUGGESTIONS, type HelpGroup, type HelpSection } from './help-content';
-import { countTopics, highlightParts, searchHelp } from './help-search';
+import { countTopics, highlightParts, searchHelp } from '@nexago/help-docs';
 
 type GroupFilter = HelpGroup | 'all';
 

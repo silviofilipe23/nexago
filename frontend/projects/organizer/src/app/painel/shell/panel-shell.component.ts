@@ -504,14 +504,14 @@ export class PanelShellComponent {
     }
     return [
       { label: 'Início', icon: 'home', link: '/painel/inicio' },
-      { label: 'Meus eventos', icon: 'trophy', link: '/painel/eventos', matchPrefixes: ['/painel/eventos', '/painel/ligas'] },
+      { label: 'Meus eventos', icon: 'trophy', link: '/painel/eventos', matchPrefixes: ['/painel/eventos', '/painel/ligas', '/painel/escadas'] },
       // Os três wizards acendem "Criar evento", não "Meus eventos": chega-se neles por aqui,
       // e enquanto se cria alguma coisa é este o ramo em que se está.
       {
         label: 'Criar evento',
         icon: 'plus',
         link: '/painel/novo-evento',
-        matchPrefixes: ['/painel/novo-evento', '/painel/novo-torneio', '/painel/nova-liga', '/painel/nova-etapa'],
+        matchPrefixes: ['/painel/novo-evento', '/painel/novo-torneio', '/painel/nova-liga', '/painel/nova-etapa', '/painel/nova-escada'],
       },
       ...(this.plansMenu.enabled()
         ? [{ label: 'Planos & Sponsors', icon: 'video' as OgIconName, link: '/painel/planos', matchPrefixes: ['/painel/planos'] }]

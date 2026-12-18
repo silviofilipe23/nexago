@@ -201,6 +201,21 @@ export const routes: Routes = [
         loadComponent: () => import('./painel/eventos/wizard/criar-etapa.component').then((m) => m.CriarEtapaComponent),
       },
       {
+        path: 'nova-escada',
+        title: 'Criar Ranking Escada — NexaGO Organizador',
+        loadComponent: () => import('./painel/escadas/criar-escada.component').then((m) => m.CriarEscadaComponent),
+      },
+      {
+        path: 'escadas',
+        title: 'Rankings Escada — NexaGO Organizador',
+        loadComponent: () => import('./painel/escadas/escadas-list.component').then((m) => m.EscadasListComponent),
+      },
+      {
+        path: 'escadas/:ladderId',
+        title: 'Ranking Escada — NexaGO Organizador',
+        loadComponent: () => import('./painel/escadas/escada-detalhe.component').then((m) => m.EscadaDetalheComponent),
+      },
+      {
         path: 'links',
         title: 'Links — NexaGO Organizador',
         loadComponent: () => import('./painel/links/links.component').then((m) => m.LinksComponent),

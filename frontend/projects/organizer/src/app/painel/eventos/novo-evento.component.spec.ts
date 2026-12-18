@@ -25,13 +25,13 @@ describe('NovoEventoComponent (destinos)', () => {
     return [...host.querySelectorAll(selector)].map((a) => a.getAttribute('href') ?? '');
   }
 
-  it('oferece torneio e liga como formatos, nessa ordem', () => {
+  it('oferece torneio, liga e Ranking Escada como formatos, nessa ordem', () => {
     const titles = [...host.querySelectorAll('.og-format-title')].map((el) => el.textContent!.trim());
-    expect(titles).toEqual(['Torneio avulso', 'Liga / Circuito']);
+    expect(titles).toEqual(['Torneio avulso', 'Liga / Circuito', 'Ranking Escada']);
   });
 
   it('leva cada formato ao seu wizard', () => {
-    expect(hrefs('.og-format-card')).toEqual(['/painel/novo-torneio', '/painel/nova-liga']);
+    expect(hrefs('.og-format-card')).toEqual(['/painel/novo-torneio', '/painel/nova-liga', '/painel/nova-escada']);
   });
 
   it('leva a ação secundária ao wizard de etapa', () => {

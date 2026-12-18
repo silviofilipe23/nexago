@@ -84,6 +84,7 @@ interface EventoCard {
   styleUrl: './eventos-list.component.scss',
   template: `
     <og-page-header title="Meus eventos" subtitle="Ligas e torneios que você organiza">
+      <a class="og-mini-btn" routerLink="/painel/escadas"><og-icon name="grid" [size]="14" />Rankings Escada</a>
       <a class="og-mini-btn" routerLink="/painel/nova-liga"><og-icon name="flag" [size]="14" />Criar liga</a>
       <a class="og-mini-btn og-mini-btn-primary" routerLink="/painel/novo-torneio"><og-icon name="plus" [size]="14" />Criar torneio</a>
     </og-page-header>

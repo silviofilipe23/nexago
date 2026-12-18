@@ -171,7 +171,7 @@ class AthleteHomeFocusCardBody extends StatelessWidget {
     final mode = homeFocusCardModeOf(match);
     final asset = backgroundAsset;
 
-    return ClipRRect(
+    final card = ClipRRect(
       key: ValueKey('home-focus-card-${mode.name}'),
       borderRadius: BorderRadius.circular(28),
       child: SizedBox(
@@ -248,6 +248,18 @@ class AthleteHomeFocusCardBody extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+    // O card inteiro abre o Modo Focus, não só o botão — igual aos cards de
+    // reserva e treino do "Agora".
+    return Semantics(
+      button: true,
+      label: 'Modo Focus: $tournamentName. Abrir o Modo Focus',
+      child: GestureDetector(
+        key: const Key('home-focus-card-tap'),
+        behavior: HitTestBehavior.opaque,
+        onTap: onOpen,
+        child: card,
       ),
     );
   }

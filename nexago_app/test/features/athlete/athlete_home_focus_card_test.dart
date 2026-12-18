@@ -251,6 +251,26 @@ void main() {
       expect(taps(), 1);
     });
 
+    testWidgets('tocar em qualquer parte do card abre o Focus', (
+      tester,
+    ) async {
+      final taps = await pump(tester, _match(queueStatus: 'waiting'));
+      // Título, foto (topo) e chip do torneio: todos levam ao Focus.
+      await tester.tap(find.text('Jogo 14 · Quadra 3'));
+      await tester.pump();
+      expect(taps(), 1);
+      final card = find.byKey(const Key('home-focus-card-tap'));
+      await tester.tapAt(tester.getTopLeft(card) + const Offset(200, 140));
+      await tester.pump();
+      expect(taps(), 2);
+      await tester.tap(find.text('Hoje · Open Goiânia Beach'));
+      await tester.pump();
+      expect(taps(), 3);
+      // O botão continua abrindo uma vez só (não soma com o toque no card).
+      await enter(tester);
+      expect(taps(), 4);
+    });
+
     testWidgets('não estoura em tela estreita', (tester) async {
       await pump(
         tester,

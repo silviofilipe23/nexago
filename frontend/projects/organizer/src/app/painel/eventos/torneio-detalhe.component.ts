@@ -27,7 +27,6 @@ import { reviewKpiLabel, type TournamentReviewSummary } from '../data/tournament
 import { watchTournamentReviewSummary } from '../data/tournament-reviews-repository';
 import { tournamentUsesUniform } from '../data/uniforms';
 import { addTournamentSponsor, getTournament, removeTournamentSponsor, validateSponsorLogoFile } from '../data/tournaments-repository';
-import { OgCardComponent } from '../ui/card.component';
 import { OgConfirmDialogComponent } from '../ui/confirm-dialog.component';
 import { OgFormFieldComponent } from '../ui/form-field.component';
 import { OgIconComponent, type OgIconName } from '../ui/icon.component';
@@ -133,14 +132,13 @@ interface QualifyNested {
     OgCompartilharTorneioDialogComponent,
     OgCompartilharPodioDialogComponent,
     OgConfirmDialogComponent,
-    OgCardComponent,
     OgFormFieldComponent,
   ],
   template: `
     <og-page-header [title]="tournament()?.name ?? 'Torneio'" [subtitle]="headerSubtitle()">
       @if (tournament(); as t) {
         @if (canShare()) {
-          <button type="button" class="og-mini-btn og-mini-btn-primary og-torneio-hdr-act" (click)="shareOpen.set(true)">
+          <button type="button" class="og-mini-btn og-mini-btn-primary og-torneio-hdr-act og-torneio-share" (click)="shareOpen.set(true)">
             <og-icon name="share" [size]="14" />Compartilhar
           </button>
         }
@@ -185,12 +183,23 @@ interface QualifyNested {
       } @else if (!tournament()) {
         <div class="og-card" style="color:var(--nx-text-dim);font-family:var(--nx-font-ui);font-size:13px">Torneio não encontrado.</div>
       } @else {
-        @if (cover(); as capa) {
-          @if (!coverFailed()) {
-            <div class="og-torneio-hero" aria-hidden="true">
-              <img [src]="capa" alt="" (error)="coverFailed.set(true)" />
+        @if (tournament(); as t) {
+          <div class="og-torneio-hero">
+            @if (cover(); as capa) {
+              @if (!coverFailed()) {
+                <img [src]="capa" alt="" aria-hidden="true" (error)="coverFailed.set(true)" />
+              }
+            }
+            <div class="og-torneio-hero-bar">
+              <div class="og-torneio-hero-chips">
+                <span class="og-torneio-hero-status" [attr.data-status]="t.status">{{ statusLabel() }}</span>
+                <span class="og-torneio-hero-chip">{{ heroPlaceDate() }}</span>
+              </div>
+              @if (fillPct() !== null) {
+                <span class="og-torneio-hero-chip">{{ fillPct() }}% das vagas preenchidas</span>
+              }
             </div>
-          }
+          </div>
         }
         <!-- Só no telefone (o CSS acende): o subtítulo do cabeçalho some abaixo de 1024px e as
              ações do cabeçalho abaixo de 640px — status, data, local e ações voltam aqui, com
@@ -245,31 +254,46 @@ interface QualifyNested {
         @if (feedback(); as fb) {
           <div class="og-banner" [class.win]="fb.ok">{{ fb.message }}</div>
         }
-        <div class="og-kpi-row og-torneio-kpis" [class.over-hero]="cover() && !coverFailed()">
+        <section class="og-torneio-kpis" aria-label="Resumo do torneio">
           <a class="og-card og-card-pad-sm og-torneio-kpi og-torneio-kpi-link" [routerLink]="['/painel/eventos', id(), 'inscricoes']">
-            <div class="og-kpi-label">Inscritos</div>
-            <div class="og-kpi-value sm">{{ inscritosCount() }}</div>
+            <div class="og-torneio-kpi-head">
+              <span class="og-kpi-label">Inscritos</span>
+              <og-icon class="og-torneio-kpi-icon" name="users" [size]="20" />
+            </div>
+            <div class="og-kpi-value">{{ inscritosCount() }}</div>
           </a>
           <a class="og-card og-card-pad-sm og-torneio-kpi og-torneio-kpi-link" [routerLink]="['/painel/eventos', id(), 'inscricoes']">
-            <div class="og-kpi-label">Pendentes</div>
-            <div class="og-kpi-value sm og-torneio-kpi-pend">{{ pendentesCount() }}</div>
+            <div class="og-torneio-kpi-head">
+              <span class="og-kpi-label">Pendentes</span>
+              <og-icon class="og-torneio-kpi-icon orange" name="clock" [size]="20" />
+            </div>
+            <div class="og-kpi-value orange">{{ pendentesCount() }}</div>
           </a>
           <div class="og-card og-card-pad-sm og-torneio-kpi">
-            <div class="og-kpi-label">Categorias</div>
-            <div class="og-kpi-value sm">{{ categoriasCount() }}</div>
+            <div class="og-torneio-kpi-head">
+              <span class="og-kpi-label">Categorias</span>
+              <og-icon class="og-torneio-kpi-icon" name="grid" [size]="20" />
+            </div>
+            <div class="og-kpi-value">{{ categoriasCount() }}</div>
           </div>
           <div class="og-card og-card-pad-sm og-torneio-kpi">
-            <div class="og-kpi-label">Arrecadado</div>
-            <div class="og-kpi-value sm og-torneio-kpi-win">{{ money(collected().totalCents) }}</div>
+            <div class="og-torneio-kpi-head">
+              <span class="og-kpi-label">Arrecadado</span>
+              <og-icon class="og-torneio-kpi-icon green" name="cash" [size]="20" />
+            </div>
+            <div class="og-kpi-value green">{{ money(collected().totalCents) }}</div>
             @if (collectedSplit(); as split) {
               <div class="og-torneio-kpi-split">{{ split }}</div>
             }
           </div>
           <a class="og-card og-card-pad-sm og-torneio-kpi og-torneio-kpi-link" [routerLink]="['/painel/eventos', id(), 'avaliacoes']">
-            <div class="og-kpi-label">Avaliação</div>
-            <div class="og-kpi-value sm">{{ reviewKpi() }}</div>
+            <div class="og-torneio-kpi-head">
+              <span class="og-kpi-label">Avaliação</span>
+              <og-icon class="og-torneio-kpi-icon" name="star" [size]="20" />
+            </div>
+            <div class="og-kpi-value" [class.dim]="reviewKpi() === '—'">{{ reviewKpi() }}</div>
           </a>
-        </div>
+        </section>
 
         <!-- Só no telefone: a sidebar contextual vira gaveta, e as ferramentas do torneio
              ficavam a dois toques. Aqui ficam na tela, com o número de pendentes. -->
@@ -288,22 +312,25 @@ interface QualifyNested {
           </div>
         </nav>
 
-        <div class="og-torneio-cats-head">
-          <div>
-            <div class="og-torneio-cats-kicker">CATEGORIAS · passo 2</div>
-            <div class="og-torneio-cats-title">Categorias — selecione para gerenciar</div>
+        <section class="og-card og-torneio-section" aria-labelledby="og-torneio-cats-title">
+        <div class="og-torneio-section-head">
+          <div class="og-card-head-text">
+            <div class="og-card-kicker og-torneio-kicker-orange">Categorias · passo 2</div>
+            <h2 id="og-torneio-cats-title" class="og-torneio-section-title">Categorias — selecione para gerenciar</h2>
           </div>
           <div class="og-page-header-spacer"></div>
           <!-- mock (fase 2): adicionar categoria depois do torneio criado ainda não existe no app -->
-          <button type="button" class="og-ghost-btn og-torneio-cats-add"><og-icon name="plus" [size]="13" />Adicionar categoria</button>
+          <button type="button" class="og-mini-btn og-torneio-add-btn og-torneio-cats-add">
+            <og-icon name="plus" [size]="14" />Adicionar categoria
+          </button>
         </div>
 
         <div class="og-torneio-cats-grid">
           @for (c of categoriaRows(); track c.id) {
-            <div class="og-torneio-cat" [class.highlight]="c.full">
+            <article class="og-torneio-cat">
               <a class="og-torneio-cat-body" [routerLink]="['/painel/eventos', id(), 'categorias', c.id]">
                 <div class="og-torneio-cat-top">
-                  <div class="og-torneio-cat-name">{{ c.name }}</div>
+                  <h3 class="og-torneio-cat-name">{{ c.name }}</h3>
                   <og-pill [tone]="c.hasMatches || c.total == null ? 'dim' : c.full ? 'green' : 'orange'">
                     {{ c.hasMatches ? 'Chave gerada' : c.total == null ? 'Sem limite' : c.full ? 'Lotado' : 'Abertas' }}
                   </og-pill>
@@ -311,26 +338,26 @@ interface QualifyNested {
                 @if (c.total != null) {
                   <div class="og-torneio-cat-progress">
                     <div class="row">
-                      <span class="frac">{{ c.taken }}<em>/{{ c.total }} {{ c.unit }}</em></span>
-                      <span class="pct" [style.color]="c.full ? 'var(--nx-win)' : 'var(--nx-orange-500)'">{{ pct(c) }}%</span>
+                      <span class="frac"><strong>{{ c.taken }}</strong>/{{ c.total }} {{ c.unit }}</span>
+                      <span class="pct" [class.full]="c.full">{{ pct(c) }}%</span>
                     </div>
-                    <div class="og-progress" [class.win]="c.full"><span [style.width.%]="pct(c)"></span></div>
+                    <div class="og-torneio-cat-bar" [class.full]="c.full"><span [style.width.%]="pct(c)"></span></div>
                   </div>
                 } @else {
                   <div class="og-torneio-cat-progress">
-                    <div class="row"><span class="frac">{{ c.taken }}<em> {{ c.unit }} inscritas</em></span></div>
+                    <div class="row"><span class="frac"><strong>{{ c.taken }}</strong> {{ c.unit }} inscritas</span></div>
                   </div>
                 }
-                @if (c.gate.state === 'waiting') {
-                  <div class="og-torneio-cat-qwait">Aguardando {{ c.gate.spots }} classificados do qualify</div>
-                }
-                <div class="og-torneio-cat-footer">
-                  <span class="paid">{{ c.pagas }} pagas</span>
+                <div class="og-torneio-cat-pay">
+                  <span class="paid"><og-icon name="check" [size]="14" [strokeWidth]="2.4" />{{ c.pagas }} pagas</span>
                   @if (c.pend > 0) {
-                    <span class="pend">{{ c.pend }} pend.</span>
+                    <span class="pend"><og-icon name="clock" [size]="14" />{{ c.pend }} pend.</span>
                   }
                   <og-icon class="og-torneio-cat-chev" name="chevron" [size]="16" />
                 </div>
+                @if (c.gate.state === 'waiting') {
+                  <div class="og-torneio-cat-qwait">Aguardando {{ c.gate.spots }} classificados do qualify</div>
+                }
               </a>
               @if (c.qualify; as q) {
                 <a class="og-torneio-cat-qualify" [routerLink]="['/painel/eventos', id(), 'categorias', q.id]">
@@ -345,45 +372,52 @@ interface QualifyNested {
               <div class="og-torneio-cat-cta" [class.link-only]="(!c.full || c.hasMatches) && !c.hasPodium">
                 <a class="og-torneio-cat-cta-link" [routerLink]="['/painel/eventos', id(), 'categorias', c.id]">
                   Gerenciar categoria
-                  <og-icon name="chevron" [size]="13" />
+                  <og-icon name="chevron" [size]="14" />
                 </a>
                 <div class="og-page-header-spacer"></div>
                 <!-- Some quando a chave já foi gerada (categoria com jogos) — regerar apagaria resultados. -->
                 @if (c.full && !c.hasMatches) {
                   @if (c.gate.state === 'waiting') {
                     <button type="button" class="og-mini-btn og-mini-btn-primary" disabled [title]="drawWaitingTitle">
-                      <og-icon name="bracket" [size]="13" />Gerar chave
+                      <og-icon name="bracket" [size]="14" />Gerar chave
                     </button>
                   } @else {
                     <a class="og-mini-btn og-mini-btn-primary" [routerLink]="['/painel/eventos', id(), 'categorias', c.id, 'seeds']">
-                      <og-icon name="bracket" [size]="13" />Gerar chave
+                      <og-icon name="bracket" [size]="14" />Gerar chave
                     </a>
                   }
                 }
                 @if (c.hasPodium) {
                   <button type="button" class="og-mini-btn og-mini-btn-primary" (click)="openPodium(c.id)">
-                    <og-icon name="trophy" [size]="13" />Pódio
+                    <og-icon name="trophy" [size]="14" />Pódio
                   </button>
                 }
               </div>
-            </div>
+            </article>
           } @empty {
             <p class="og-empty">Nenhuma categoria cadastrada ainda</p>
           }
         </div>
+        </section>
 
-        <og-card title="Patrocinadores" kicker="MARKETING">
-          @if (!addingSponsor()) {
-            <button
-              card-action
-              type="button"
-              class="og-ghost-btn og-sponsor-add-btn"
-              aria-label="Adicionar patrocinador"
-              (click)="startAddSponsor()"
-            >
-              <og-icon name="plus" [size]="13" />Adicionar<span class="og-sponsor-add-btn-long">&nbsp;patrocinador</span>
-            </button>
-          }
+        <section class="og-card og-torneio-section" aria-labelledby="og-torneio-sponsors-title">
+          <div class="og-torneio-section-head">
+            <div class="og-card-head-text">
+              <div class="og-card-kicker">Marketing</div>
+              <h2 id="og-torneio-sponsors-title" class="og-torneio-section-title">Patrocinadores</h2>
+            </div>
+            <div class="og-page-header-spacer"></div>
+            @if (!addingSponsor()) {
+              <button
+                type="button"
+                class="og-mini-btn og-torneio-add-btn og-sponsor-add-btn"
+                aria-label="Adicionar patrocinador"
+                (click)="startAddSponsor()"
+              >
+                <og-icon name="plus" [size]="14" /><span>Adicionar<span class="og-sponsor-add-btn-long"> patrocinador</span></span>
+              </button>
+            }
+          </div>
 
           @if (addingSponsor()) {
             <button type="button" class="og-sponsor-scrim" aria-label="Fechar" (click)="cancelAddSponsor()"></button>
@@ -435,11 +469,17 @@ interface QualifyNested {
               </div>
             } @empty {
               @if (!addingSponsor()) {
-                <p class="og-empty">Nenhum patrocinador cadastrado ainda.</p>
+                <div class="og-sponsor-empty">
+                  <span class="og-sponsor-empty-ico"><og-icon name="store" [size]="20" /></span>
+                  <span class="og-sponsor-empty-text">
+                    <strong>Nenhum patrocinador cadastrado ainda.</strong>
+                    <small>Adicione marcas parceiras para exibir nos placares e na transmissão do torneio.</small>
+                  </span>
+                </div>
               }
             }
           </div>
-        </og-card>
+        </section>
       }
     </div>
 
@@ -536,797 +576,7 @@ interface QualifyNested {
       }
     }
   `,
-  styles: `
-    .og-torneio-kpi {
-      flex: 1;
-      min-width: 0;
-    }
-    .og-torneio-kpi-pend {
-      color: var(--nx-pending);
-    }
-    .og-torneio-kpi-win {
-      color: var(--nx-win);
-    }
-    .og-torneio-kpi-split {
-      font-family: var(--nx-font-ui);
-      font-size: 11px;
-      color: var(--nx-text-dim);
-      margin-top: 3px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    /* ── Hero de capa — background full-bleed que desvanece no fundo da página ──
-       Margens negativas cancelam o padding do .og-content (22px 32px) e puxam a
-       linha de KPIs 60px pra cima (gap 18 − 78), fazendo os cards flutuarem sobre
-       a foto. Altura fixa: nada de layout shift quando a imagem chega. */
-    .og-torneio-hero {
-      position: relative;
-      z-index: 0;
-      height: 236px;
-      flex: none;
-      margin: -22px -32px -78px;
-      overflow: hidden;
-      pointer-events: none;
-    }
-    .og-torneio-hero img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-      transform-origin: 50% 30%;
-    }
-    /* Scrim: vinheta no topo (profundidade sob o cabeçalho) + fade pro fundo da
-       página embaixo, onde os KPIs pousam. */
-    .og-torneio-hero::before {
-      content: '';
-      position: absolute;
-      inset: 0;
-      z-index: 1;
-      background:
-        linear-gradient(180deg, rgba(10, 10, 10, 0.62), rgba(10, 10, 10, 0.14) 36%, transparent 58%),
-        linear-gradient(180deg, transparent 42%, var(--nx-bg) 97%);
-    }
-    /* Brilho ambiente laranja — assinatura da marca emergindo do canto inferior. */
-    .og-torneio-hero::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      z-index: 1;
-      background: radial-gradient(72% 88% at 10% 100%, rgba(255, 106, 26, 0.2), transparent 62%);
-    }
-    /* Animação premium: revelação com "settle" de zoom + deriva Ken Burns lenta
-       contínua — só transform/opacity (GPU), e nada disso com reduced-motion. */
-    @media (prefers-reduced-motion: no-preference) {
-      .og-torneio-hero img {
-        opacity: 0;
-        animation:
-          og-hero-reveal 1100ms var(--nx-ease-out) 60ms forwards,
-          og-hero-drift 38s ease-in-out 1200ms infinite alternate;
-      }
-    }
-    @keyframes og-hero-reveal {
-      from {
-        opacity: 0;
-        transform: scale(1.06);
-      }
-      to {
-        opacity: 1;
-        transform: scale(1);
-      }
-    }
-    @keyframes og-hero-drift {
-      from {
-        transform: scale(1);
-      }
-      to {
-        transform: scale(1.07) translateY(-6px);
-      }
-    }
-    /* KPIs e banner de feedback pousam SOBRE a área do hero. */
-    .og-torneio-kpis {
-      position: relative;
-      z-index: 2;
-      flex-wrap: wrap;
-    }
-    .og-torneio-kpis.over-hero .og-card {
-      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35);
-    }
-    .og-banner {
-      position: relative;
-      z-index: 2;
-    }
-    .og-torneio-cats-head {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex: none;
-      flex-wrap: wrap;
-    }
-    .og-torneio-cats-kicker {
-      font-family: var(--nx-font-mono);
-      font-size: 9px;
-      font-weight: 600;
-      letter-spacing: 0.18em;
-      text-transform: uppercase;
-      color: var(--nx-orange-500);
-    }
-    .og-torneio-cats-title {
-      font-family: var(--nx-font-display);
-      font-weight: 700;
-      font-size: 15px;
-      color: var(--nx-text);
-      margin-top: 3px;
-    }
-    /* Ver og-eventos-grid: a contagem de colunas sai da largura real, não de um número fixo. */
-    .og-torneio-cats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 16px;
-    }
-    .og-torneio-cat {
-      border-radius: var(--nx-r-3);
-      overflow: hidden;
-      background: var(--nx-surface-0);
-      border: 1px solid var(--nx-line);
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-      transition: border-color 140ms var(--nx-ease-out);
-    }
-    .og-torneio-cat:hover {
-      border-color: var(--nx-line-strong);
-    }
-    .og-torneio-cat.highlight {
-      background: var(--nx-orange-tint);
-      border-color: rgba(255, 106, 26, 0.3);
-    }
-    .og-torneio-cat-body {
-      padding: 16px;
-      flex: 1;
-      text-decoration: none;
-      color: inherit;
-      cursor: pointer;
-    }
-    .og-torneio-cat-top {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .og-torneio-cat-name {
-      font-family: var(--nx-font-display);
-      font-weight: 700;
-      font-size: 16px;
-      color: var(--nx-text);
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
-    .og-torneio-cat-progress {
-      margin-top: 14px;
-    }
-    .og-torneio-cat-progress .row {
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 6px;
-    }
-    .og-torneio-cat-progress .frac {
-      font-family: var(--nx-font-display);
-      font-weight: 700;
-      font-size: 13.5px;
-      color: var(--nx-text);
-      min-width: 0;
-    }
-    .og-torneio-cat-progress .frac em {
-      font-style: normal;
-      color: var(--nx-text-dim);
-    }
-    .og-torneio-cat-progress .pct {
-      font-family: var(--nx-font-mono);
-      font-size: 10.5px;
-      font-weight: 700;
-      flex: none;
-    }
-    .og-torneio-cat-qwait {
-      margin-top: 10px;
-      font-family: var(--nx-font-ui);
-      font-size: 11.5px;
-      color: var(--nx-pending);
-    }
-    .og-torneio-cat-qualify {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 9px 16px;
-      border-top: 1px solid var(--nx-line);
-      background: var(--nx-surface-1);
-      text-decoration: none;
-      color: var(--nx-text-dim);
-      font-family: var(--nx-font-ui);
-      font-size: 12px;
-      min-width: 0;
-    }
-    .og-torneio-cat-qualify-name {
-      color: var(--nx-text);
-      font-weight: 600;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .og-torneio-cat-qualify-meta {
-      flex: 1;
-      min-width: 0;
-      text-align: right;
-    }
-    .og-torneio-cat-footer {
-      margin-top: 14px;
-      padding-top: 13px;
-      border-top: 1px solid var(--nx-line);
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      flex-wrap: wrap;
-      font-family: var(--nx-font-mono);
-      font-size: 11.5px;
-      font-weight: 700;
-    }
-    .og-torneio-cat-footer .paid {
-      color: var(--nx-win);
-    }
-    .og-torneio-cat-footer .pend {
-      color: var(--nx-pending);
-    }
-    .og-torneio-cat-cta {
-      padding: 11px 16px;
-      border-top: 1px solid var(--nx-line);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .og-torneio-cat.highlight .og-torneio-cat-cta {
-      border-top-color: rgba(255, 106, 26, 0.2);
-    }
-    .og-torneio-cat-cta-link {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-family: var(--nx-font-display);
-      font-weight: 700;
-      font-size: 12.5px;
-      color: var(--nx-orange-500);
-      text-decoration: none;
-    }
-    .og-torneio-cat-cta-link:hover {
-      text-decoration: underline;
-    }
-    .og-empty {
-      grid-column: 1 / -1;
-      font-family: var(--nx-font-ui);
-      font-size: 13px;
-      color: var(--nx-text-mute);
-      padding: 8px 0;
-      margin: 0;
-    }
-    .og-torneio-danger {
-      color: var(--nx-live);
-    }
-
-    .og-sponsor-grid {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-top: 14px;
-    }
-    .og-sponsor-chip {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 8px 6px 6px;
-      border: 1px solid var(--nx-line);
-      border-radius: var(--nx-r-3);
-      background: var(--nx-surface-1);
-    }
-    .og-sponsor-logo {
-      width: 32px;
-      height: 32px;
-      border-radius: var(--nx-r-2);
-      object-fit: cover;
-      flex: none;
-    }
-    .og-sponsor-name {
-      font-family: var(--nx-font-ui);
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--nx-text);
-    }
-    .og-sponsor-add {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-start;
-      gap: 14px;
-      padding-bottom: 16px;
-      margin-bottom: 14px;
-      border-bottom: 1px solid var(--nx-line);
-    }
-    .og-sponsor-add-logo {
-      width: 56px;
-      height: 56px;
-      flex: none;
-      border-radius: var(--nx-r-3);
-      border: 1px solid var(--nx-line);
-      display: grid;
-      place-items: center;
-      overflow: hidden;
-      background: var(--nx-surface-1);
-    }
-    .og-sponsor-add-logo img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-    .og-sponsor-add-logo-empty {
-      font-family: var(--nx-font-ui);
-      font-size: 11px;
-      color: var(--nx-text-dim);
-    }
-    .og-sponsor-add-fields {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 8px;
-      flex: 1;
-      min-width: 200px;
-    }
-    .og-sponsor-error {
-      flex-basis: 100%;
-      font-family: var(--nx-font-ui);
-      font-size: 12.5px;
-      color: var(--nx-live);
-      margin: 0;
-    }
-    .og-sponsor-add-actions {
-      flex-basis: 100%;
-      display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-    }
-
-    /* Tablet largo (sidebar ainda aberta): KPIs em 2×2 pra não esmagar rótulos. */
-    @media (max-width: 1100px) {
-      .og-torneio-kpi {
-        flex: 1 1 calc(50% - 8px);
-        min-width: 140px;
-      }
-      .og-torneio-cats-grid {
-        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      }
-    }
-
-    /* Gaveta do painel: padding do .og-content vira 16/20 — o hero precisa
-       espelhar senão sobra faixa lateral e os KPIs não pousam na foto. */
-    @media (max-width: 1023.98px) {
-      .og-torneio-hero {
-        height: 200px;
-        margin: -16px -20px -64px;
-      }
-    }
-
-    /* ── Peças só do telefone (acesas no @media abaixo) ── */
-    .og-torneio-m,
-    .og-torneio-tools,
-    .og-torneio-cat-chev,
-    .og-sponsor-scrim,
-    .og-sponsor-add-title {
-      display: none;
-    }
-    .og-torneio-kpi-link {
-      display: block;
-      color: inherit;
-      text-decoration: none;
-      transition: border-color 140ms var(--nx-ease-out);
-    }
-    .og-torneio-kpi-link:hover {
-      border-color: var(--nx-line-strong);
-    }
-
-    /* Folha "Mais ações" — só o botão ⋯ do telefone abre. */
-    .og-torneio-sheet-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 60;
-      display: flex;
-      align-items: flex-end;
-      background: rgba(7, 7, 8, 0.66);
-    }
-    .og-torneio-sheet {
-      width: 100%;
-      padding: 8px 16px calc(24px + env(safe-area-inset-bottom));
-      background: var(--nx-surface-1);
-      border-top: 1px solid var(--nx-line-strong);
-      border-radius: 22px 22px 0 0;
-      display: flex;
-      flex-direction: column;
-    }
-    .og-torneio-sheet-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .og-torneio-sheet-head h2 {
-      margin: 0;
-      font-family: var(--nx-font-display);
-      font-size: 18px;
-      color: var(--nx-text);
-    }
-    .og-torneio-sheet-close {
-      width: 44px;
-      height: 44px;
-      margin-right: -10px;
-      display: grid;
-      place-items: center;
-      background: none;
-      border: none;
-      color: var(--nx-text-mute);
-      cursor: pointer;
-    }
-    .og-torneio-sheet-item {
-      min-height: 64px;
-      padding: 8px 0;
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      background: none;
-      border: none;
-      border-bottom: 1px solid var(--nx-line);
-      color: var(--nx-text);
-      text-align: left;
-      cursor: pointer;
-    }
-    .og-torneio-sheet-item > span:last-child,
-    .og-torneio-m-alert > span {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      min-width: 0;
-    }
-    .og-torneio-sheet-item strong,
-    .og-torneio-m-alert strong {
-      font-family: var(--nx-font-display);
-      font-weight: 600;
-      font-size: 15px;
-    }
-    .og-torneio-sheet-item small,
-    .og-torneio-m-alert small {
-      font-family: var(--nx-font-ui);
-      font-size: 12.5px;
-      color: var(--nx-text-mute);
-    }
-    .og-torneio-sheet-ico {
-      width: 40px;
-      height: 40px;
-      flex: none;
-      display: grid;
-      place-items: center;
-      border-radius: 12px;
-      background: var(--nx-surface-2);
-    }
-    .og-torneio-sheet-ico.pend {
-      color: var(--nx-pending);
-    }
-    .og-torneio-sheet-kicker {
-      margin: 20px 0 8px;
-      font-family: var(--nx-font-mono);
-      font-size: 10.5px;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--nx-text-dim);
-    }
-    .og-torneio-sheet-item.danger {
-      padding: 8px 14px;
-      border: 1px solid rgba(255, 59, 48, 0.28);
-      border-radius: var(--nx-r-3);
-      background: rgba(255, 59, 48, 0.08);
-      color: #ff6b61;
-    }
-    .og-torneio-sheet-item.danger .og-torneio-sheet-ico {
-      background: rgba(255, 59, 48, 0.14);
-    }
-
-    /* Telefone: o cabeçalho perde as ações (voltam no bloco .og-torneio-m, com 48px),
-       KPIs em 2×2, ferramentas do torneio na tela, categoria = um alvo só. */
-    @media (max-width: 640px) {
-      .og-torneio-hdr-act,
-      .og-torneio-cats-add,
-      .og-torneio-cat-cta-link {
-        display: none;
-      }
-      .og-torneio-hero {
-        height: 160px;
-        margin: -16px -20px -64px;
-      }
-      .og-torneio-m {
-        position: relative;
-        z-index: 2;
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-      }
-      .og-torneio-m-status {
-        align-self: flex-start;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        height: 26px;
-        padding: 0 10px;
-        border-radius: var(--nx-r-pill);
-        background: var(--nx-surface-2);
-        color: var(--nx-text-mute);
-        font-family: var(--nx-font-display);
-        font-weight: 600;
-        font-size: 12px;
-      }
-      .og-torneio-m-status::before {
-        content: '';
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background: currentColor;
-      }
-      .og-torneio-m-status[data-status='inscricoes'] {
-        background: rgba(43, 209, 126, 0.14);
-        color: var(--nx-win);
-      }
-      .og-torneio-m-status[data-status='andamento'] {
-        background: var(--nx-orange-tint);
-        color: var(--nx-orange-400);
-      }
-      .og-torneio-m-meta {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        font-family: var(--nx-font-ui);
-        font-size: 14px;
-        color: var(--nx-text);
-      }
-      .og-torneio-m-meta > span {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        min-width: 0;
-        overflow-wrap: anywhere;
-      }
-      .og-torneio-m-meta og-icon {
-        flex: none;
-        color: var(--nx-orange-400);
-      }
-      .og-torneio-m-actions {
-        display: flex;
-        gap: 8px;
-      }
-      .og-torneio-m-btn {
-        height: 48px;
-        padding: 0 16px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        border-radius: 12px;
-        border: 1px solid var(--nx-line-strong);
-        background: var(--nx-surface-1);
-        color: var(--nx-text);
-        font-family: var(--nx-font-display);
-        font-weight: 600;
-        font-size: 14px;
-        text-decoration: none;
-        cursor: pointer;
-      }
-      .og-torneio-m-btn.primary {
-        flex: 1;
-        border: none;
-        background: var(--nx-orange-500);
-        color: var(--nx-text-on-orange);
-        font-weight: 700;
-        font-size: 15px;
-      }
-      .og-torneio-m-btn.icon {
-        width: 48px;
-        padding: 0;
-        flex: none;
-      }
-      /* Sem Compartilhar (concluído/cancelado), Editar ocupa a linha. */
-      .og-torneio-m-btn:first-child {
-        flex: 1;
-      }
-      .og-torneio-m-alert {
-        min-height: 56px;
-        padding: 10px 12px;
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        border-radius: var(--nx-r-3);
-        background: rgba(244, 197, 67, 0.1);
-        border: 1px solid rgba(244, 197, 67, 0.28);
-        color: var(--nx-text);
-        text-decoration: none;
-      }
-      .og-torneio-m-alert > og-icon:first-child {
-        flex: none;
-        color: var(--nx-pending);
-      }
-      .og-torneio-m-alert > span {
-        flex: 1;
-      }
-      .og-torneio-m-alert > og-icon:last-child {
-        flex: none;
-        color: var(--nx-text-dim);
-      }
-      .og-torneio-kpis {
-        gap: 10px;
-      }
-      .og-torneio-kpi {
-        flex: 1 1 calc(50% - 5px);
-        min-width: 0;
-      }
-      .og-torneio-kpi-split {
-        white-space: normal;
-      }
-      .og-torneio-tools {
-        display: block;
-        flex: none;
-      }
-      .og-torneio-m-title {
-        margin: 6px 0 12px;
-        font-family: var(--nx-font-display);
-        font-weight: 700;
-        font-size: 17px;
-        color: var(--nx-text);
-      }
-      .og-torneio-tools-grid {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 10px;
-      }
-      .og-torneio-tool {
-        position: relative;
-        min-height: 84px;
-        padding: 12px 6px 10px;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        border-radius: var(--nx-r-3);
-        background: var(--nx-surface-0);
-        border: 1px solid var(--nx-line);
-        color: var(--nx-text);
-        text-decoration: none;
-        font-family: var(--nx-font-display);
-        font-weight: 600;
-        font-size: 12.5px;
-        text-align: center;
-      }
-      .og-torneio-tool > og-icon {
-        color: var(--nx-orange-400);
-      }
-      .og-torneio-tool-badge {
-        position: absolute;
-        top: 8px;
-        right: 8px;
-        min-width: 20px;
-        height: 20px;
-        padding: 0 6px;
-        border-radius: var(--nx-r-pill);
-        background: var(--nx-pending);
-        color: var(--nx-text-on-orange);
-        font-family: var(--nx-font-mono);
-        font-size: 11px;
-        font-weight: 700;
-        display: grid;
-        place-items: center;
-      }
-      .og-torneio-cats-head {
-        align-items: flex-start;
-      }
-      .og-torneio-cats-grid {
-        grid-template-columns: 1fr;
-        gap: 10px;
-      }
-      .og-torneio-cat-chev {
-        display: block;
-        margin-left: auto;
-        color: var(--nx-text-dim);
-      }
-      .og-torneio-cat-cta {
-        padding: 0 12px 12px;
-        border-top: none;
-      }
-      .og-torneio-cat-cta.link-only {
-        display: none;
-      }
-      .og-torneio-cat-cta > .og-page-header-spacer {
-        display: none;
-      }
-      .og-torneio-cat-cta > .og-mini-btn {
-        width: 100%;
-        height: 44px;
-        justify-content: center;
-        font-size: 14px;
-      }
-      .og-sponsor-add-btn {
-        height: 44px;
-        margin-left: auto;
-      }
-      .og-sponsor-add-btn-long {
-        display: none;
-      }
-      .og-sponsor-chip {
-        flex: 1 1 100%;
-      }
-      .og-sponsor-name {
-        flex: 1;
-        min-width: 0;
-      }
-      .og-sponsor-chip .og-mini-btn,
-      .og-sponsor-add-actions > button {
-        height: 44px;
-      }
-      /* O formulário de patrocinador vira folha presa na base da tela. */
-      .og-sponsor-scrim {
-        display: block;
-        position: fixed;
-        inset: 0;
-        z-index: 60;
-        border: none;
-        background: rgba(7, 7, 8, 0.66);
-      }
-      .og-sponsor-add {
-        position: fixed;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        z-index: 61;
-        max-height: 85vh;
-        overflow-y: auto;
-        margin: 0;
-        padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
-        background: var(--nx-surface-1);
-        border-top: 1px solid var(--nx-line-strong);
-        border-bottom: none;
-        border-radius: 22px 22px 0 0;
-      }
-      .og-sponsor-add-title {
-        display: block;
-        flex-basis: 100%;
-        font-family: var(--nx-font-display);
-        font-weight: 700;
-        font-size: 18px;
-        color: var(--nx-text);
-      }
-      .og-sponsor-add-fields {
-        min-width: 0;
-      }
-      .og-sponsor-add-fields og-form-field,
-      .og-sponsor-add-fields > button {
-        display: flex;
-        width: 100%;
-      }
-      .og-sponsor-add-fields > button {
-        height: 44px;
-        justify-content: center;
-      }
-      .og-sponsor-add .og-input-el {
-        height: 48px;
-        font-size: 16px;
-      }
-      .og-sponsor-add-actions > button {
-        flex: 1;
-        justify-content: center;
-      }
-    }
-  `,
+  styleUrl: './torneio-detalhe.component.scss',
 })
 export class TorneioDetalheComponent {
   private readonly injector = inject(Injector);
@@ -1449,6 +699,29 @@ export class TorneioDetalheComponent {
     if (!t) return '';
     const local = t.location ?? t.city ?? 'Local a definir';
     return `Torneio · ${local} · ${this.dateRangeLabel(t.startAt, t.endAt)} · ${STATUS_LABEL[t.status]}`;
+  });
+
+  /** Selo do banner: "Local · data", com o mesmo fallback do cabeçalho. */
+  protected readonly heroPlaceDate = computed(() => {
+    const place = this.sharePlace() ?? 'Local a definir';
+    return `${place} · ${this.shareDateLabel() ?? 'data a definir'}`;
+  });
+
+  /** Lotação somada das categorias com limite; `null` quando nenhuma tem teto. */
+  protected readonly fillPct = computed<number | null>(() => {
+    const t = this.tournament();
+    if (!t) return null;
+    const limited = t.categories.filter((c) => c.maxTeams != null && c.maxTeams > 0);
+    if (limited.length === 0) return null;
+    const insc = this.inscriptions();
+    let total = 0;
+    let taken = 0;
+    for (const c of limited) {
+      const max = c.maxTeams ?? 0;
+      total += max;
+      taken += Math.min(max, insc.filter((i) => i.categoryId === c.id).length);
+    }
+    return Math.round((taken / total) * 100);
   });
 
   protected readonly inscritosCount = computed(() => this.inscriptions().length);

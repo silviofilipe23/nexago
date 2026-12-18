@@ -58,7 +58,8 @@ export type OgIconName =
   | 'review'
   | 'megaphone'
   | 'sidebarCollapse'
-  | 'sidebarExpand';
+  | 'sidebarExpand'
+  | 'store';
 
 /** Ícones de contorno do design system NexaGO — mesmo traçado do protótipo (stroke 24, 1.8–2.2px). */
 @Component({
@@ -94,6 +95,9 @@ export type OgIconName =
         }
         @case ('bell') {
           <path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6" /><path d="M10 20a2.2 2.2 0 0 0 4 0" />
+        }
+        @case ('store') {
+          <path d="M4 10.5V20h16v-9.5" /><path d="M3 4h18l-1.2 4.4a2.4 2.4 0 0 1-4.6.1 2.4 2.4 0 0 1-4.4 0 2.4 2.4 0 0 1-4.4 0 2.4 2.4 0 0 1-4.6-.1L3 4z" /><path d="M10 20v-5h4v5" />
         }
         @case ('search') {
           <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" />

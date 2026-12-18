@@ -326,4 +326,26 @@ void main() {
       expect(values.every((v) => !v.isNaN), isTrue);
     });
   });
+
+  group('totais da evolução', () {
+    test('soma jogos e vitórias da série', () {
+      const series = AthleteEvolutionSeries(
+        monthLabels: ['jan', 'fev', 'mar'],
+        games: [4, 0, 6],
+        wins: [3, 0, 2],
+        winRatePct: [75, 0, 33],
+      );
+      expect(evolutionTotalGames(series), 10);
+      expect(evolutionTotalWins(series), 5);
+    });
+
+    test('série sem vitórias por mês tira as vitórias da porcentagem', () {
+      const series = AthleteEvolutionSeries(
+        monthLabels: ['jan', 'fev'],
+        games: [4, 10],
+        winRatePct: [50, 30],
+      );
+      expect(evolutionTotalWins(series), 5);
+    });
+  });
 }

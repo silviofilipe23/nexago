@@ -7,8 +7,8 @@ import '../../../../../core/theme/app_spacing.dart';
 import '../../../../../core/theme/app_theme_colors.dart';
 import '../../../../../core/theme/app_typography.dart';
 
-/// Topo da Início: avatar com o anel de XP, "Oi, Nome ⌄" e a frase do dia,
-/// e à direita mensagens e sino. Sem arte de fundo: o topo é de app, não de
+/// Topo da Início: avatar com o anel de XP, "Oi, Nome ⌄" e, à direita,
+/// mensagens e sino; a frase do dia vem embaixo, na largura toda. Sem arte de fundo: o topo é de app, não de
 /// página, e o primeiro card aparece logo abaixo.
 class AthleteHomeTopBar extends StatelessWidget {
   const AthleteHomeTopBar({
@@ -25,7 +25,7 @@ class AthleteHomeTopBar extends StatelessWidget {
   final String name;
   final String tagline;
 
-  /// Avatar de 48 (com a moldura do Sand Rank quando ligada).
+  /// Avatar de 38 (com a moldura do Sand Rank quando ligada), dentro do anel.
   final Widget avatar;
 
   /// Progresso no nível atual, de 0 a 1: pinta o anel em volta do avatar.
@@ -46,69 +46,71 @@ class AthleteHomeTopBar extends StatelessWidget {
         AppSpacing.screenH,
         0,
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Semantics(
-              button: true,
-              label: identitySemanticLabel,
-              excludeSemantics: true,
-              child: InkWell(
-                key: const Key('athlete-home-identity'),
-                onTap: onIdentityTap,
-                borderRadius: BorderRadius.circular(32),
-                child: Row(
-                  children: [
-                    _XpRing(progress: xpProgress, child: avatar),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
+          SizedBox(
+            height: 48,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    label: identitySemanticLabel,
+                    excludeSemantics: true,
+                    child: InkWell(
+                      key: const Key('athlete-home-identity'),
+                      onTap: onIdentityTap,
+                      borderRadius: BorderRadius.circular(32),
+                      child: Row(
                         children: [
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  'Oi, $name',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTypography.soraRegular(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w700,
-                                    color: colors.onSurface,
-                                    letterSpacing: -0.4,
-                                    height: 1.2,
-                                  ),
-                                ),
-                              ),
-                              Icon(
-                                Icons.keyboard_arrow_down_rounded,
-                                size: 22,
-                                color: colors.onSurfaceMuted,
-                              ),
-                            ],
-                          ),
-                          if (tagline.isNotEmpty)
-                            Text(
-                              tagline,
+                          _XpRing(progress: xpProgress, child: avatar),
+                          const SizedBox(width: 12),
+                          Flexible(
+                            child: Text(
+                              'Oi, $name',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: AppTypography.ui(
-                                fontSize: 13,
-                                color: colors.onSurfaceMuted,
+                              style: AppTypography.soraRegular(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w700,
+                                color: colors.onSurface,
+                                letterSpacing: -0.3,
+                                height: 28 / 22,
                               ),
                             ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 18,
+                            color: colors.onSurfaceMuted,
+                          ),
                         ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
+                const SizedBox(width: 12),
+                actions,
+              ],
             ),
           ),
-          const SizedBox(width: 8),
-          actions,
+          // A frase do dia vem embaixo, na largura toda: inteira, sem "…".
+          if (tagline.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              tagline,
+              key: const Key('athlete-home-tagline'),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.ui(
+                fontSize: 13,
+                height: 18 / 13,
+                color: colors.onSurfaceMuted,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -119,7 +121,7 @@ class AthleteHomeTopBar extends StatelessWidget {
 class _XpRing extends StatelessWidget {
   const _XpRing({required this.progress, required this.child});
 
-  static const double _size = 56;
+  static const double _size = 48;
 
   final double progress;
   final Widget child;

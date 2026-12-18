@@ -11,7 +11,7 @@ import '../../../../../core/theme/app_typography.dart';
 const double kAthleteHomeCardRadius = 22;
 
 /// Título de seção da Início ("Pra resolver 6", "Torneios e ligas · Ver tudo").
-/// O título e o contador são Sora; o link usa a fonte do sistema.
+/// Título e link na fonte do sistema; o contador em Sora.
 class AthleteHomeSectionTitle extends StatelessWidget {
   const AthleteHomeSectionTitle({
     super.key,
@@ -21,9 +21,13 @@ class AthleteHomeSectionTitle extends StatelessWidget {
     this.live = false,
     this.actionLabel,
     this.onAction,
+    this.note,
   });
 
   final String title;
+
+  /// Nota cinza à direita, no lugar do link ("últimos 12 meses").
+  final String? note;
   final int? count;
 
   /// Texto curto ao lado do título, no tom da marca ("1 de 6").
@@ -48,11 +52,11 @@ class AthleteHomeSectionTitle extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTypography.soraRegular(
+                  style: AppTypography.ui(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
                     color: colors.onSurface,
-                    letterSpacing: -0.2,
+                    height: 24 / 18,
                   ),
                 ),
               ),
@@ -110,6 +114,14 @@ class AthleteHomeSectionTitle extends StatelessWidget {
             ],
           ),
         ),
+        if (note != null)
+          Text(
+            note!,
+            style: AppTypography.ui(
+              fontSize: 13,
+              color: colors.onSurfaceMuted,
+            ),
+          ),
         if (actionLabel != null && onAction != null)
           TextButton(
             onPressed: onAction,

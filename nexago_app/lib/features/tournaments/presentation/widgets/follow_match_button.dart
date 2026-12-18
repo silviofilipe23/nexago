@@ -104,9 +104,13 @@ class UnfollowMatchButton extends ConsumerWidget {
     super.key,
     required this.followed,
     this.compact = false,
+    this.color,
   });
 
   final FollowedMatch followed;
+
+  /// Cor do ícone; sem ela, a do tema (cinza no compacto).
+  final Color? color;
 
   /// Ícone menor, sem a folga de 48px: cabe na linha de cima de um card
   /// compacto. O alvo de toque continua com 32px.
@@ -120,7 +124,7 @@ class UnfollowMatchButton extends ConsumerWidget {
       padding: compact ? EdgeInsets.zero : null,
       constraints:
           compact ? const BoxConstraints.tightFor(width: 32, height: 32) : null,
-      color: compact ? context.themeColors.onSurfaceMuted : null,
+      color: color ?? (compact ? context.themeColors.onSurfaceMuted : null),
       icon: const Icon(Icons.notifications_off_outlined),
       onPressed: () async {
         final uid = ref.read(authProvider).valueOrNull?.uid.trim() ?? '';

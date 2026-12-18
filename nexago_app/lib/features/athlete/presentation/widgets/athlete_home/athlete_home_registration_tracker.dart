@@ -1,17 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../../../../../core/theme/app_colors.dart';
-import '../../../../../core/theme/app_radii.dart';
-import '../../../../../core/theme/app_spacing.dart';
+import '../../../../../core/theme/app_theme_colors.dart';
 import '../../../../../core/theme/app_typography.dart';
-import 'package:nexago_app/core/theme/app_theme_colors.dart';
-import '../../../../../core/ui/nexa_card.dart';
 import '../../../../tournaments/domain/registration_progress_logic.dart';
+import 'athlete_home_surface.dart';
 
-/// Card de acompanhamento de inscrição em andamento (porte do tracker do
-/// painel web): trilha Categoria → [Uniforme] → Dupla/Equipe → Pagamento →
-/// Confirmada, com CTA pro próximo passo e cancelamento quando não há
-/// pagamento.
+/// "Continue sua inscrição" da Início: um card por inscrição em andamento,
+/// com a trilha Categoria → [Uniforme] → Dupla/Equipe → Pagamento em
+/// segmentos (verde feito, amarelo o passo da vez), o botão do próximo passo
+/// e o cancelamento quando não há pagamento.
 class AthleteHomeRegistrationTracker extends StatelessWidget {
   const AthleteHomeRegistrationTracker({
     super.key,
@@ -27,35 +25,30 @@ class AthleteHomeRegistrationTracker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (items.isEmpty) return const SizedBox.shrink();
-    final colors = context.themeColors;
 
-    return NexaCard(
-      side: BorderSide(color: AppColors.brand.withValues(alpha: 0.35)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            items.length == 1
-                ? 'Continue sua inscrição'
-                : 'Continue suas inscrições',
-            style: AppTypography.titleM.copyWith(color: colors.onSurface),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AthleteHomeSectionTitle(
+          title: items.length == 1
+              ? 'Continue sua inscrição'
+              : 'Continue suas inscrições',
+        ),
+        for (final item in items) ...[
+          const SizedBox(height: 12),
+          _TrackerCard(
+            item: item,
+            onContinue: () => onContinue(item),
+            onCancel: item.canCancel ? () => onCancel(item) : null,
           ),
-          for (final item in items) ...[
-            const SizedBox(height: AppSpacing.lg),
-            _TrackerBlock(
-              item: item,
-              onContinue: () => onContinue(item),
-              onCancel: item.canCancel ? () => onCancel(item) : null,
-            ),
-          ],
         ],
-      ),
+      ],
     );
   }
 }
 
-class _TrackerBlock extends StatelessWidget {
-  const _TrackerBlock({
+class _TrackerCard extends StatelessWidget {
+  const _TrackerCard({
     required this.item,
     required this.onContinue,
     this.onCancel,
@@ -68,97 +61,106 @@ class _TrackerBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
+    final steps = item.steps;
 
     return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: colors.surfaceRaised.withValues(alpha: 0.55),
-        borderRadius: AppRadii.mdAll,
+        color: colors.surfaceRaised,
+        borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${item.tournamentName} · ${item.categoryName}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.monoMeta
-                          .copyWith(color: colors.onSurfaceMuted),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      item.pendingLabel,
-                      style:
-                          AppTypography.titleS.copyWith(color: colors.onSurface),
-                    ),
-                  ],
+                child: Text(
+                  '${item.tournamentName} · ${item.categoryName}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.ui(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: colors.onSurface,
+                  ),
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: AppSpacing.xs,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.brand.withValues(alpha: 0.14),
-                  borderRadius: AppRadii.pillAll,
-                ),
-                child: Text(
-                  'PASSO ${item.currentStep}/${item.totalSteps}',
-                  style: AppTypography.eyebrow.copyWith(
-                    color: colors.brandText,
-                  ),
+              const SizedBox(width: 12),
+              Text(
+                '${item.currentStep}/${item.totalSteps}',
+                style: AppTypography.soraRegular(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: colors.onSurfaceMuted,
                 ),
               ),
             ],
           ),
           if (item.waitlist) ...[
-            const SizedBox(height: AppSpacing.xs),
+            const SizedBox(height: 4),
             Text(
               'Lista de espera',
-              style: AppTypography.labelS.copyWith(color: context.themeColors.pending),
+              style: AppTypography.ui(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: colors.pending,
+              ),
             ),
           ],
-          const SizedBox(height: AppSpacing.md),
-          for (var i = 0; i < item.steps.length; i++)
-            _TrackerStepRow(
-              step: item.steps[i],
-              index: i,
-              isLast: i == item.steps.length - 1,
+          const SizedBox(height: 14),
+          _StepGrid(
+            steps: steps,
+            builder: (step) => Container(
+              height: 6,
+              decoration: BoxDecoration(
+                color: _segmentColor(context, step.state),
+                borderRadius: BorderRadius.circular(3),
+              ),
             ),
-          const SizedBox(height: AppSpacing.md),
+          ),
+          const SizedBox(height: 8),
+          _StepGrid(
+            steps: steps,
+            builder: (step) {
+              final current = step.state == RegistrationStepState.current;
+              return Text(
+                step.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.ui(
+                  fontSize: 11,
+                  fontWeight: current ? FontWeight.w600 : FontWeight.w400,
+                  color: current ? colors.pending : colors.onSurfaceMuted,
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
-                child: FilledButton(
-                  onPressed: onContinue,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.brand,
-                    foregroundColor: AppColors.black,
-                    minimumSize: const Size(0, 44),
-                    textStyle: AppTypography.labelL,
-                  ),
-                  child: const Text('Continuar inscrição'),
+                child: _Button(
+                  key: const Key('home-registration-continue'),
+                  label: 'Continuar inscrição',
+                  background: AppColors.brand,
+                  foreground: AppColors.black,
+                  bold: true,
+                  onTap: onContinue,
                 ),
               ),
               if (onCancel != null) ...[
-                const SizedBox(width: AppSpacing.sm),
-                TextButton(
-                  onPressed: onCancel,
-                  style: TextButton.styleFrom(
-                    foregroundColor: colors.onSurfaceMuted,
-                    minimumSize: const Size(0, 44),
-                    textStyle: AppTypography.labelL,
+                const SizedBox(width: 8),
+                _Button(
+                  key: const Key('home-registration-cancel'),
+                  label: 'Cancelar',
+                  background: Color.alphaBlend(
+                    colors.onSurface.withValues(alpha: 0.06),
+                    colors.surfaceRaised,
                   ),
-                  child: const Text('Cancelar'),
+                  foreground: colors.onSurfaceMuted,
+                  onTap: onCancel!,
                 ),
               ],
             ],
@@ -167,95 +169,77 @@ class _TrackerBlock extends StatelessWidget {
       ),
     );
   }
+
+  Color _segmentColor(BuildContext context, RegistrationStepState state) =>
+      switch (state) {
+        RegistrationStepState.done => context.themeColors.readableTone(
+            AppColors.win,
+          ),
+        RegistrationStepState.current => context.themeColors.pending,
+        _ => context.themeColors.onSurface.withValues(alpha: 0.12),
+      };
 }
 
-class _TrackerStepRow extends StatelessWidget {
-  const _TrackerStepRow({
-    required this.step,
-    required this.index,
-    required this.isLast,
-  });
+/// Os passos em colunas iguais, com 4 de vão (os segmentos e os rótulos
+/// alinham um embaixo do outro).
+class _StepGrid extends StatelessWidget {
+  const _StepGrid({required this.steps, required this.builder});
 
-  final RegistrationProgressStep step;
-  final int index;
-  final bool isLast;
+  final List<RegistrationProgressStep> steps;
+  final Widget Function(RegistrationProgressStep step) builder;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    final isDone = step.state == RegistrationStepState.done;
-    final isCurrent = step.state == RegistrationStepState.current;
+    return Row(
+      children: [
+        for (var i = 0; i < steps.length; i++) ...[
+          if (i > 0) const SizedBox(width: 4),
+          Expanded(child: builder(steps[i])),
+        ],
+      ],
+    );
+  }
+}
 
-    final bulletColor = isDone
-        ? AppColors.win
-        : isCurrent
-            ? AppColors.brand
-            : colors.surfaceRaised;
-    final bulletFg = isDone || isCurrent ? AppColors.black : colors.onSurfaceMuted;
+class _Button extends StatelessWidget {
+  const _Button({
+    super.key,
+    required this.label,
+    required this.background,
+    required this.foreground,
+    required this.onTap,
+    this.bold = false,
+  });
 
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Column(
-            children: [
-              Container(
-                width: 22,
-                height: 22,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: bulletColor,
-                  shape: BoxShape.circle,
-                ),
-                child: isDone
-                    ? Icon(Icons.check_rounded, size: 14, color: bulletFg)
-                    : Text(
-                        '${index + 1}',
-                        style: AppTypography.mono(
-                          fontSize: 11,
-                          color: bulletFg,
-                          height: 1,
-                        ),
-                      ),
-              ),
-              if (!isLast)
-                Expanded(
-                  child: Container(
-                    width: 2,
-                    margin: const EdgeInsets.symmetric(vertical: 2),
-                    color: isDone
-                        ? AppColors.win.withValues(alpha: 0.45)
-                        : colors.surfaceRaised,
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(bottom: isLast ? 0 : AppSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    step.label,
-                    style: AppTypography.labelL.copyWith(
-                      color:
-                          isCurrent ? colors.onSurface : colors.onSurfaceMuted,
-                    ),
-                  ),
-                  Text(
-                    step.caption,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.bodyS
-                        .copyWith(color: colors.onSurfaceMuted),
-                  ),
-                ],
-              ),
+  final String label;
+  final Color background;
+  final Color foreground;
+  final VoidCallback onTap;
+  final bool bold;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: background,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          height: 46,
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.ui(
+              fontSize: 15,
+              fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+              color: foreground,
             ),
           ),
-        ],
+        ),
       ),
     );
   }

@@ -18,6 +18,10 @@ Future<void> _pump(
   List<MyBookingItem> bookings, {
   AthleteFocusHomeTarget? focus,
 }) async {
+  // Tela alta: o hero do Focus tem 440 de altura e os atalhos vêm embaixo.
+  tester.view.physicalSize = const Size(390, 2000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -74,10 +78,12 @@ void main() {
       ),
     );
 
-    final focusTop = tester.getTopLeft(find.text('MODO FOCUS')).dy;
+    final focusTop =
+        tester.getTopLeft(find.byKey(const Key('home-focus-card-cta'))).dy;
     expect(
       focusTop,
-      lessThan(tester.getTopLeft(find.byKey(const Key('home-next-booking'))).dy),
+      lessThan(
+          tester.getTopLeft(find.byKey(const Key('home-next-booking'))).dy),
     );
     expect(
       focusTop,
@@ -87,7 +93,7 @@ void main() {
 
   testWidgets('fora do dia do evento: sem card do Focus', (tester) async {
     await _pump(tester, [_futureBooking()]);
-    expect(find.text('MODO FOCUS'), findsNothing);
+    expect(find.byKey(const Key('home-focus-card-cta')), findsNothing);
   });
 }
 

@@ -1,24 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_theme_colors.dart';
 import '../../../../../core/theme/app_typography.dart';
 import '../../../../tournaments/presentation/widgets/tournament_cover_image.dart';
+import '../../../domain/athlete_home_competitions_logic.dart';
 import 'athlete_home_surface.dart';
 
 /// Largura do card de torneio/liga na faixa da Início.
 const double kAthleteHomeCompetitionCardWidth = 220;
 const double _coverHeight = 140;
 
-/// Altura da faixa: capa + nome em até duas linhas + cidade.
-const double kAthleteHomeCompetitionRailHeight = 232;
+/// Altura da faixa: capa + nome em até duas linhas + cidade + preço e vagas.
+const double kAthleteHomeCompetitionRailHeight = 262;
 
 /// Selo da data sobre a capa: fica sempre escuro, a capa é que muda.
 const Color _badgeFill = Color(0xC7050505);
 const Color _badgeInk = Color(0xFFF5F5F7);
 const Color _badgeMonth = Color(0xFFFF8A4A);
 
-/// Card de torneio ou liga da Início: capa com a data, nome e cidade.
+/// Card de torneio ou liga da Início: capa com a data, nome, cidade e
+/// esporte e, no torneio aberto, o preço e o selo de vagas.
 class AthleteHomeCompetitionCard extends StatelessWidget {
   const AthleteHomeCompetitionCard({
     super.key,
@@ -28,7 +31,15 @@ class AthleteHomeCompetitionCard extends StatelessWidget {
     required this.imageUrl,
     required this.sport,
     required this.onTap,
+    this.priceLabel,
+    this.priceUnit = '',
+    this.spotsBadge,
   });
+
+  /// "R\$ 120"; `null` = sem a linha de preço e vagas.
+  final String? priceLabel;
+  final String priceUnit;
+  final AthleteHomeSpotsBadge? spotsBadge;
 
   final String title;
   final String subtitle;
@@ -97,6 +108,14 @@ class AthleteHomeCompetitionCard extends StatelessWidget {
                         color: colors.onSurfaceMuted,
                       ),
                     ),
+                    if (priceLabel != null) ...[
+                      const SizedBox(height: 10),
+                      _PriceRow(
+                        price: priceLabel!,
+                        unit: priceUnit,
+                        spots: spotsBadge,
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -104,6 +123,73 @@ class AthleteHomeCompetitionCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _PriceRow extends StatelessWidget {
+  const _PriceRow({required this.price, required this.unit, this.spots});
+
+  final String price;
+  final String unit;
+  final AthleteHomeSpotsBadge? spots;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    final badge = spots;
+    final tone = badge == null
+        ? null
+        : badge.scarce
+            ? colors.pending
+            : colors.readableTone(AppColors.win);
+    return Row(
+      children: [
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              text: price,
+              children: [
+                if (unit.isNotEmpty)
+                  TextSpan(
+                    text: ' $unit',
+                    style: AppTypography.ui(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w400,
+                      color: colors.onSurfaceMuted,
+                    ),
+                  ),
+              ],
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.ui(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: colors.onSurface,
+            ),
+          ),
+        ),
+        if (badge != null && tone != null)
+          Container(
+            height: 22,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: tone.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Text(
+              badge.label,
+              style: AppTypography.ui(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: tone,
+                height: 1,
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

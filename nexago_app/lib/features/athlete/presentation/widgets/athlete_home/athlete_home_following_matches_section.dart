@@ -11,7 +11,9 @@ import '../../../../tournaments/domain/tournament_match.dart';
 import '../../../../tournaments/domain/tournament_match_card_view_model.dart';
 import '../../../../tournaments/domain/tournament_match_status.dart';
 import '../../../../tournaments/presentation/widgets/follow_match_button.dart';
+import '../../../domain/athlete_profile_providers.dart';
 import 'athlete_home_followed_match_card.dart';
+import 'athlete_home_moment_card.dart' show athleteHomeMomentArt;
 import 'athlete_home_rail.dart';
 import 'athlete_home_surface.dart';
 
@@ -172,6 +174,13 @@ class _FollowedMatchesOfTournament extends ConsumerWidget {
     );
     if (visible.isEmpty) return const SizedBox.shrink();
 
+    // A foto de fundo é a da dupla do esporte do atleta, como nos cards de
+    // momento: o card da partida não traz o esporte do torneio.
+    final profile = ref.watch(athleteProfileProvider).valueOrNull;
+    final background = athleteHomeMomentArt(
+      profile?.primarySportFirestoreId ?? profile?.sport,
+    );
+
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -182,7 +191,12 @@ class _FollowedMatchesOfTournament extends ConsumerWidget {
               key: Key('athlete-home-followed-${match.matchId}'),
               viewModel: cards[match.matchId]!,
               onTap: () => _openMatch(context, match.matchId),
-              trailing: UnfollowMatchButton(followed: match, compact: true),
+              backgroundAsset: background,
+              trailing: UnfollowMatchButton(
+                followed: match,
+                compact: true,
+                color: kAthleteHomeFollowedInkSoft,
+              ),
             ),
           ),
       ],

@@ -77,25 +77,39 @@ Future<_FakeRepository> pump(
 
 void main() {
   testWidgets(
-      'carrossel: título, contador e o primeiro card marcado como visto', (
-    tester,
-  ) async {
+      'faixa: título, cards com foto e os que aparecem marcados como '
+      'vistos', (tester) async {
     final repo = await pump(tester, [banner('a'), banner('b')]);
 
     expect(find.text('Novidades no app'), findsOneWidget);
-    expect(find.text('1 de 2'), findsOneWidget);
     expect(find.text('Novidade a'), findsOneWidget);
-    expect(repo.calls, ['a:seen']);
+    expect(find.text('Novidade b'), findsOneWidget);
+    expect(
+      tester.getSize(find.byKey(const Key('home-news-card-a'))),
+      const Size(kHomeNewsCardWidth, kHomeNewsCardHeight),
+    );
+    // Sem contador nem pontos: é uma faixa, não um carrossel.
+    expect(find.text('1 de 2'), findsNothing);
+    expect(repo.calls, unorderedEquals(['a:seen', 'b:seen']));
   });
 
-  testWidgets('troca sozinho a cada 5 s e marca o novo card', (tester) async {
-    final repo = await pump(tester, [banner('a'), banner('b')]);
+  testWidgets('card fora da tela só conta como visto quando aparece', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repo = await pump(tester, [banner('a'), banner('b'), banner('c')]);
 
-    await tester.pump(const Duration(seconds: 5));
-    await tester.pump(const Duration(milliseconds: 600));
+    expect(repo.calls, isNot(contains('c:seen')));
 
-    expect(find.text('2 de 2'), findsOneWidget);
-    expect(repo.calls, ['a:seen', 'b:seen']);
+    await tester.drag(
+      find.byKey(const Key('home-news-rail')),
+      const Offset(-600, 0),
+    );
+    await tester.pumpAndSettle();
+
+    expect(repo.calls, contains('c:seen'));
   });
 
   testWidgets('X dispensa: grava a marca e o card some na hora', (
@@ -107,23 +121,19 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(repo.calls, containsAllInOrder(['a:seen', 'a:dismissed']));
+    expect(repo.calls, containsAll(['a:seen', 'a:dismissed']));
     expect(find.byKey(const Key('home-news-card-a')), findsNothing);
     expect(find.text('Novidade b'), findsOneWidget);
-    // Um card só: sem contador.
-    expect(find.text('1 de 1'), findsNothing);
-    expect(repo.calls.last, 'b:seen');
   });
 
-  testWidgets('botão abre o destino: Reservar troca para a aba e marca o toque',
-      (
-    tester,
-  ) async {
+  testWidgets(
+      'tocar no card abre o destino: Reservar troca para a aba e '
+      'marca o toque', (tester) async {
     final repo = await pump(tester, [
       banner('r', destination: HomeBannerDestination.reservar),
     ]);
 
-    await tester.tap(find.text('Abrir r'));
+    await tester.tap(find.byKey(const Key('home-news-card-r')));
     await tester.pump();
 
     final container = ProviderScope.containerOf(

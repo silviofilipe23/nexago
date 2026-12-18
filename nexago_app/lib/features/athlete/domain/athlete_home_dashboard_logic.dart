@@ -107,10 +107,15 @@ class AthleteEvolutionSeries {
     required this.monthLabels,
     required this.games,
     required this.winRatePct,
+    this.wins = const [],
   });
 
   final List<String> monthLabels;
   final List<int> games;
+
+  /// Vitórias no mês. Vazio em séries montadas à mão (testes antigos): aí os
+  /// totais saem da porcentagem.
+  final List<int> wins;
 
   /// % de vitórias no mês; 0 quando não houve jogos.
   final List<int> winRatePct;
@@ -147,11 +152,28 @@ AthleteEvolutionSeries buildAthleteEvolutionSeries({
   return AthleteEvolutionSeries(
     monthLabels: [for (final key in keys) labelOf(key)],
     games: [for (final key in keys) games[key]!],
+    wins: [for (final key in keys) wins[key]!],
     winRatePct: [
       for (final key in keys)
         games[key]! > 0 ? (wins[key]! / games[key]! * 100).round() : 0,
     ],
   );
+}
+
+/// Jogos somados nos meses da série.
+int evolutionTotalGames(AthleteEvolutionSeries series) =>
+    series.games.fold(0, (sum, g) => sum + g);
+
+/// Vitórias somadas nos meses da série.
+int evolutionTotalWins(AthleteEvolutionSeries series) {
+  if (series.wins.length == series.games.length) {
+    return series.wins.fold(0, (sum, w) => sum + w);
+  }
+  var total = 0;
+  for (var i = 0; i < series.games.length; i++) {
+    total += (series.games[i] * series.winRatePct[i] / 100).round();
+  }
+  return total;
 }
 
 /// Escala do gráfico com folga no topo (15%) e na base (25%). Série constante

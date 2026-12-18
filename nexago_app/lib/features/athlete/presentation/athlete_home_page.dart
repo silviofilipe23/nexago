@@ -5,10 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../core/layout/nexa_bottom_nav_bar.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_radii.dart';
 import '../../../core/theme/app_spacing.dart';
-import '../../../core/theme/app_typography.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../../core/ui/app_snackbar.dart';
 import '../../../core/ui/nexa_async_view.dart';
@@ -18,7 +16,7 @@ import '../../arenas/domain/booking_story.dart';
 import '../../arenas/domain/my_booking_item.dart';
 import '../../arenas/domain/my_bookings_providers.dart';
 import '../../arenas/presentation/booking_story_page.dart';
-import '../../cashback/presentation/widgets/cashback_balance_pill.dart';
+import '../../cashback/application/cashback_providers.dart';
 import '../../tournaments/data/my_tournament_registrations_repository.dart';
 import '../../tournaments/data/tournament_partner_invite_service.dart';
 import '../../tournaments/domain/registration_progress_logic.dart';
@@ -156,29 +154,7 @@ class AthleteHomePage extends ConsumerWidget {
                               unreadNotifications: unreadNotifications,
                             ),
                           ),
-                          // Desafios e cashback: o cashback some sozinho com o
-                          // recurso desligado ou sem saldo.
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                              AppSpacing.screenH,
-                              14,
-                              AppSpacing.screenH,
-                              20,
-                            ),
-                            child: Row(
-                              children: [
-                                _HeroXpPill(
-                                  current: summary.xpInCurrentLevel,
-                                  goal: _xpPerLevel,
-                                  onTap: () => context.pushNamed(
-                                    AppRouteNames.athleteQuest,
-                                  ),
-                                ),
-                                const SizedBox(width: AppSpacing.sm),
-                                const CashbackHeroPillSlot(),
-                              ],
-                            ),
-                          ),
+                          const SizedBox(height: 16),
                         ],
                       );
                     },
@@ -281,25 +257,22 @@ class AthleteHomePage extends ConsumerWidget {
                           onReserveTap: () => openCourtBookingTab(ref.read),
                         ),
                       ),
-                      // Aniversário: o presente da nexaGO enquanto vale.
-                      // Sem presente, some.
+                      // Momento, logo abaixo dos atalhos: aniversário (o
+                      // presente enquanto vale), retrospectiva (campanha em
+                      // `appConfig/yearRecap`) e nexaGO+ (lista de espera).
+                      // Cada um some sozinho quando não vale.
                       const BirthdayGiftHomeCard(),
-                      // Novidades do app (backoffice): segundo assunto da
-                      // Home, logo abaixo dos atalhos. Sem novidade, some.
-                      const HomeNewsSection(),
-                      // Retrospectiva anual: só com a campanha ligada em
-                      // `appConfig/yearRecap`.
                       const YearRecapHomeCard(),
-                      // nexaGO+ (lista de espera): só com a flag e enquanto
-                      // o atleta não respondeu.
                       const AthletePlusWaitlistCard(),
+                      // Novidades do app (backoffice). Sem novidade, some.
+                      const HomeNewsSection(),
                       const AthleteHomeFollowingMatchesSection(),
                       const AthleteHomeCompetitionsSection(),
                       // Loja: sem card na Home — fica na aba da barra.
                       // NexaSquad: na Home, só o atalho da linha de atalhos
                       // (o card segue no perfil).
-                      // Evolução só quando há histórico de partidas — evita
-                      // card vazio para quem ainda não jogou.
+                      // Evolução: jogos e vitórias só com histórico de
+                      // partidas; Desafios e cashback sempre.
                       Consumer(
                         builder: (context, ref, _) {
                           final matches = ref
@@ -309,26 +282,31 @@ class AthleteHomePage extends ConsumerWidget {
                                   .valueOrNull
                                   ?.matches ??
                               const [];
-                          if (matches.isEmpty) {
-                            return const SizedBox.shrink();
-                          }
-                          final evolution = buildAthleteEvolutionSeries(
-                            matches: matches,
-                            now: DateTime.now(),
-                          );
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: AppSpacing.screenH,
-                                ),
-                                child: AthleteHomeEvolutionChart(
-                                  series: evolution,
-                                ),
+                          return Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpacing.screenH,
+                              0,
+                              AppSpacing.screenH,
+                              AppSpacing.sectionGap,
+                            ),
+                            child: AthleteHomeEvolutionChart(
+                              series: matches.isEmpty
+                                  ? null
+                                  : buildAthleteEvolutionSeries(
+                                      matches: matches,
+                                      now: DateTime.now(),
+                                    ),
+                              xpCurrent: summary.xpInCurrentLevel,
+                              xpGoal: _xpPerLevel,
+                              onChallengesTap: () => context.pushNamed(
+                                AppRouteNames.athleteQuest,
                               ),
-                              const SizedBox(height: AppSpacing.sectionGap),
-                            ],
+                              cashbackCents:
+                                  ref.watch(cashbackPillCentsProvider),
+                              onCashbackTap: () => context.pushNamed(
+                                AppRouteNames.athleteCashback,
+                              ),
+                            ),
                           );
                         },
                       ),
@@ -702,88 +680,6 @@ class _HeroNotificationBadge extends StatelessWidget {
   }
 }
 
-/// Pílula de XP do hero — leva aos Desafios, como levava no header.
-class _HeroXpPill extends StatefulWidget {
-  const _HeroXpPill({
-    required this.current,
-    required this.goal,
-    required this.onTap,
-  });
-
-  final int current;
-  final int goal;
-  final VoidCallback onTap;
-
-  @override
-  State<_HeroXpPill> createState() => _HeroXpPillState();
-}
-
-class _HeroXpPillState extends State<_HeroXpPill> {
-  var _pressed = false;
-
-  void _setPressed(bool value) {
-    if (_pressed == value) return;
-    setState(() => _pressed = value);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: 'Ver seus Desafios',
-      child: AnimatedScale(
-        scale: _pressed ? 0.94 : 1,
-        duration: AppMotion.fast,
-        curve: AppMotion.curve,
-        child: Material(
-          color: context.themeColors.surfaceRaised,
-          borderRadius: AppRadii.pillAll,
-          child: InkWell(
-            onTap: widget.onTap,
-            onHighlightChanged: _setPressed,
-            borderRadius: AppRadii.pillAll,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.bolt_rounded,
-                    size: 16,
-                    color: context.themeColors.brandText,
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    '${widget.current}/${widget.goal}',
-                    style: AppTypography.titleS.copyWith(
-                      color: context.themeColors.onSurface,
-                      fontSize: 13,
-                    ),
-                  ),
-                  // Só o "30/100" não dizia pra onde a pílula levava.
-                  const SizedBox(width: 6),
-                  Text(
-                    'Desafios',
-                    style: AppTypography.ui(
-                      color: context.themeColors.onSurfaceMuted,
-                      fontSize: 13,
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 16,
-                    color: context.themeColors.onSurfaceMuted,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Avatar do hero, com a moldura do Sand Rank quando ele está ligado. Sem o
 /// escudo de nível no canto (pedido do dono): o nível já aparece no perfil e
 /// na pílula de XP. O toque é do topo ([AthleteHomeTopBar.onIdentityTap]):
@@ -796,7 +692,7 @@ class _HeroAvatar extends StatelessWidget {
     this.sandRankFrameId,
   });
 
-  static const double _avatarSize = 46;
+  static const double _avatarSize = 38;
 
   final String initials;
   final String? imageUrl;

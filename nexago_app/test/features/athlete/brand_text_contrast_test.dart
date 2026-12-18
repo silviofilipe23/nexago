@@ -451,7 +451,9 @@ final _screens = <_Screen>[
       ),
     ),
     _pieceFinder,
-    ['PASSO 2/3'],
+    // O laranja aqui é só o fundo do botão (texto preto); o passo da vez é
+    // amarelo, conferido em athlete_state_tones_contrast_test.
+    const [],
   ),
   _Screen(
     'Home: convite para jogar, avaliação e loja',

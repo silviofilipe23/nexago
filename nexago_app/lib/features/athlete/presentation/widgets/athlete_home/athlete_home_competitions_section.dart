@@ -80,6 +80,9 @@ class AthleteHomeCompetitionsSection extends ConsumerWidget {
               date: item.sortDate,
               imageUrl: item.imageUrl,
               sport: item.coverSport,
+              priceLabel: item.priceLabel,
+              priceUnit: item.priceUnit,
+              spotsBadge: item.spotsBadge,
               onTap: () => _openItem(context, item),
             );
           },

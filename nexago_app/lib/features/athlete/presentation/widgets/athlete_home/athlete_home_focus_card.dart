@@ -6,26 +6,25 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../../core/router/routes.dart';
 import '../../../../../core/theme/app_colors.dart';
-import '../../../../../core/theme/app_radii.dart';
 import '../../../../../core/theme/app_spacing.dart';
 import '../../../../../core/theme/app_typography.dart';
-import '../../../../../core/ui/nexa_slide_to_confirm.dart';
 import '../../../../tournaments/domain/athlete_tournament_day_logic.dart';
 import '../../../../tournaments/domain/athlete_tournament_day_providers.dart';
-import '../../../../tournaments/domain/focus/focus_views_logic.dart';
 import '../../../../tournaments/domain/tournament_discovery_providers.dart';
 import '../../../../tournaments/domain/tournament_match.dart';
 import '../../../../tournaments/domain/tournament_match_card_view_model.dart';
 import '../../../../tournaments/domain/tournament_match_display.dart';
 import '../../../../tournaments/presentation/widgets/nexa_duo_avatars.dart';
 import '../../../domain/athlete_home_focus_card_logic.dart';
+import '../../../domain/athlete_profile_providers.dart';
+import 'athlete_home_hero.dart' show athleteHomeHeroAssetFor;
 import 'athlete_home_tour.dart';
 
-/// Card do Modo Focus na Home, no dia do evento: um mini "Agora".
+/// Card do Modo Focus na Início, no dia do evento: o "Agora" do protótipo.
 ///
-/// Substitui o botão "MODO FOCUS" solto. Mostra o que mais importa no momento
-/// (contagem até a partida, chamada da mesa, jogo ao vivo ou intervalo) e
-/// leva ao Focus. Some quando [athleteFocusHomeTargetProvider] devolve null
+/// Foto do esporte do atleta de fundo, o torneio na pílula, a partida em
+/// letra grande, o adversário, uma linha de estado (contagem, fila da mesa,
+/// chamada, ao vivo) e o botão que leva ao Focus. Some quando [athleteFocusHomeTargetProvider] devolve null
 /// (fora do dia do evento ou atleta eliminado no mata-mata).
 class AthleteHomeFocusCard extends ConsumerWidget {
   const AthleteHomeFocusCard({
@@ -64,6 +63,12 @@ class AthleteHomeFocusCard extends ConsumerWidget {
     }
     final match = card?.match ?? picked?.match;
 
+    final profile = ref.watch(athleteProfileProvider).valueOrNull;
+    final background = athleteHomeHeroAssetFor(
+      profile?.gender,
+      sport: profile?.primarySportFirestoreId ?? profile?.sport,
+    );
+
     final registrations =
         ref.watch(athleteEventDayContextProvider).valueOrNull?.registrations ??
             const [];
@@ -84,6 +89,7 @@ class AthleteHomeFocusCard extends ConsumerWidget {
         target: AthleteHomeTourTarget.focus,
         child: AthleteHomeFocusCardBody(
           tournamentName: target.tournamentName,
+          backgroundAsset: background,
           match: match,
           opponent: match == null ? null : _opponentOf(match, card, myTeamIds),
           onOpen: () => context.pushNamed(
@@ -114,6 +120,15 @@ TournamentMatchCardTeamViewModel? _opponentOf(
   );
 }
 
+/// Altura do card: a foto precisa de espaço acima do texto.
+const double kAthleteHomeFocusCardHeight = 440;
+
+/// O card é sempre escuro, como o próprio Focus: as cores são as do tema
+/// escuro em qualquer tema.
+const Color _ink = Color(0xFFF5F5F7);
+const Color _inkSoft = Color(0xFFC9C9D0);
+const Color _night = Color(0xFF050505);
+
 /// O card em si, sem providers: recebe a partida já escolhida.
 @visibleForTesting
 class AthleteHomeFocusCardBody extends StatelessWidget {
@@ -123,6 +138,7 @@ class AthleteHomeFocusCardBody extends StatelessWidget {
     required this.match,
     required this.opponent,
     required this.onOpen,
+    this.backgroundAsset,
   });
 
   final String tournamentName;
@@ -130,185 +146,192 @@ class AthleteHomeFocusCardBody extends StatelessWidget {
   final TournamentMatchCardTeamViewModel? opponent;
   final VoidCallback onOpen;
 
+  /// Foto de fundo (arte do esporte do atleta). Sem ela, fundo liso escuro.
+  final String? backgroundAsset;
+
   @override
   Widget build(BuildContext context) {
     final mode = homeFocusCardModeOf(match);
-    final urgent =
-        mode == HomeFocusCardMode.called || mode == HomeFocusCardMode.live;
-    final accent = urgent ? AppColors.live : AppColors.brand;
+    final asset = backgroundAsset;
 
-    // Sempre escuro, como o próprio Focus: o card é a porta de entrada dele.
-    return Container(
+    return ClipRRect(
       key: ValueKey('home-focus-card-${mode.name}'),
-      decoration: BoxDecoration(
-        // Sem moldura: o brilho do tom no canto já diz o estado.
-        borderRadius: BorderRadius.circular(24),
-        gradient: RadialGradient(
-          center: urgent ? Alignment.topLeft : Alignment.topRight,
-          radius: 1.3,
-          // Com gradiente o `color` não pinta: o fundo opaco vem do fim dele.
-          colors: [
-            Color.alphaBlend(
-              accent.withValues(alpha: urgent ? 0.26 : 0.18),
-              AppColors.surfaceCard,
-            ),
-            AppColors.surfaceCard,
-          ],
-          stops: const [0, 0.6],
-        ),
-      ),
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _Header(mode: mode, tournamentName: tournamentName),
-          const SizedBox(height: 14),
-          ...switch (mode) {
-            HomeFocusCardMode.called => _called(match!),
-            HomeFocusCardMode.live => _live(match!),
-            HomeFocusCardMode.countdown ||
-            HomeFocusCardMode.unscheduled =>
-              _upcoming(match!, mode),
-            HomeFocusCardMode.waiting => _waiting(),
-          },
-          const SizedBox(height: 14),
-          _Cta(mode: mode, onPressed: onOpen),
-        ],
-      ),
-    );
-  }
-
-  List<Widget> _called(TournamentMatch match) {
-    final court = matchCourtLabelForCard(match);
-    return [
-      Text(
-        court.isEmpty ? 'Vá para a quadra agora' : 'Vá para a $court agora',
-        style: AppTypography.soraRegular(
-          fontSize: 22,
-          fontWeight: FontWeight.w800,
-          color: AppColors.onSurface,
-          letterSpacing: -0.4,
-          height: 1.15,
-        ),
-      ),
-      const SizedBox(height: 6),
-      Text(
-        opponent == null
-            ? 'A mesa chamou sua dupla. Confirme que está a caminho.'
-            : 'A mesa chamou sua partida contra ${opponent!.displayName}.',
-        style: _dim(13),
-      ),
-    ];
-  }
-
-  List<Widget> _live(TournamentMatch match) => [
-        Text(
-          'Sua partida está rolando',
-          style: AppTypography.soraRegular(
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-            color: AppColors.onSurface,
-            letterSpacing: -0.4,
-          ),
-        ),
-        const SizedBox(height: 14),
-        _OpponentRow(match: match, opponent: opponent),
-      ];
-
-  List<Widget> _upcoming(TournamentMatch match, HomeFocusCardMode mode) => [
-        Text.rich(
-          TextSpan(
-            children: [
-              const TextSpan(text: 'O '),
-              TextSpan(
-                text: 'Modo Focus',
-                style: _dim(13).copyWith(
-                  color: AppColors.onSurface,
-                  fontWeight: FontWeight.w600,
+      borderRadius: BorderRadius.circular(28),
+      child: SizedBox(
+        height: kAthleteHomeFocusCardHeight,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const ColoredBox(color: AppColors.surfaceCard),
+            if (asset != null)
+              Image.asset(
+                asset,
+                fit: BoxFit.cover,
+                alignment: const Alignment(0.24, 0),
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0x8C050505),
+                    Color(0x00050505),
+                    Color(0x59050505),
+                    Color(0xF5050505),
+                  ],
+                  stops: [0, 0.3, 0.5, 0.82],
                 ),
               ),
-              const TextSpan(
-                text: ' deixa o app só com o que importa hoje: sua partida, a '
-                    'quadra e as chamadas da mesa.',
-              ),
-            ],
-          ),
-          style: _dim(13),
-        ),
-        const SizedBox(height: 14),
-        if (mode == HomeFocusCardMode.countdown)
-          _Countdown(scheduleTime: match.scheduleTime!)
-        else ...[
-          Text('SUA PRÓXIMA PARTIDA', style: _eyebrow),
-          const SizedBox(height: 6),
-          Text(
-            'Aguardando horário da mesa',
-            style: AppTypography.soraRegular(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: AppColors.onSurface,
-              letterSpacing: -0.4,
             ),
-          ),
-        ],
-        const SizedBox(height: 14),
-        _OpponentRow(match: match, opponent: opponent, divider: true),
-      ];
-
-  List<Widget> _waiting() => [
-        Text(
-          'Sem partida marcada agora',
-          style: AppTypography.soraRegular(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: AppColors.onSurface,
-            letterSpacing: -0.3,
-          ),
+            Positioned(
+              top: 16,
+              left: 16,
+              right: 16,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: _TournamentPill(
+                  mode: mode,
+                  tournamentName: tournamentName,
+                ),
+              ),
+            ),
+            Positioned(
+              left: 20,
+              right: 20,
+              bottom: 20,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(_eyebrowOf(mode), style: _eyebrowStyle),
+                  const SizedBox(height: 6),
+                  Text(
+                    _titleOf(mode, match),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.soraRegular(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w700,
+                      color: _ink,
+                      letterSpacing: -0.5,
+                      height: 34 / 30,
+                    ),
+                  ),
+                  if (match != null) ...[
+                    const SizedBox(height: 10),
+                    _OpponentRow(opponent: opponent),
+                  ],
+                  const SizedBox(height: 12),
+                  _StatusLine(mode: mode, match: match),
+                  const SizedBox(height: 20),
+                  _Cta(mode: mode, onPressed: onOpen),
+                ],
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 6),
-        Text(
-          'O Modo Focus avisa quando a mesa chamar e mostra seu grupo e a '
-          'chave ao vivo.',
-          style: _dim(13),
-        ),
-      ];
+      ),
+    );
+  }
 }
 
-TextStyle _dim(double size) => AppTypography.soraRegular(
-      fontSize: size,
-      fontWeight: FontWeight.w400,
-      color: AppColors.onSurface.withValues(alpha: 0.6),
-      height: 1.45,
-    );
+String _eyebrowOf(HomeFocusCardMode mode) => switch (mode) {
+      HomeFocusCardMode.called => 'A mesa chamou sua dupla',
+      HomeFocusCardMode.live => 'Sua partida está rolando',
+      HomeFocusCardMode.waiting => 'Modo Focus',
+      _ => 'Sua próxima partida',
+    };
 
-final TextStyle _eyebrow = AppTypography.eyebrow.copyWith(
-  color: AppColors.onSurface.withValues(alpha: 0.45),
+String _titleOf(HomeFocusCardMode mode, TournamentMatch? match) {
+  if (match == null) return 'Sem partida marcada agora';
+  if (mode == HomeFocusCardMode.called) {
+    final court = matchCourtLabelForCard(match);
+    return court.isEmpty ? 'Vá para a quadra agora' : 'Vá para a $court agora';
+  }
+  return homeFocusHeroTitle(match);
+}
+
+final TextStyle _eyebrowStyle = AppTypography.ui(
+  fontSize: 13,
+  color: _inkSoft,
 );
 
-class _Header extends StatelessWidget {
-  const _Header({required this.mode, required this.tournamentName});
+/// "🔥 Hoje · Nome do torneio" no canto de cima; vermelha quando chama.
+class _TournamentPill extends StatelessWidget {
+  const _TournamentPill({required this.mode, required this.tournamentName});
 
   final HomeFocusCardMode mode;
   final String tournamentName;
 
   @override
   Widget build(BuildContext context) {
-    final chip = switch (mode) {
-      HomeFocusCardMode.called => const _Chip.live('CHAMADO PELA MESA'),
-      HomeFocusCardMode.live => const _Chip.live('AO VIVO'),
-      _ => const _Chip.brand('MODO FOCUS'),
+    final urgent =
+        mode == HomeFocusCardMode.called || mode == HomeFocusCardMode.live;
+    final label = switch (mode) {
+      HomeFocusCardMode.called => 'Chamado pela mesa',
+      HomeFocusCardMode.live => 'Ao vivo · $tournamentName',
+      _ => 'Hoje · $tournamentName',
     };
+    final fg = urgent ? AppColors.white : _night;
+    return Container(
+      height: 28,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color:
+            urgent ? AppColors.live : AppColors.brand.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.local_fire_department_rounded, size: 14, color: fg),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.ui(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: fg,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _OpponentRow extends StatelessWidget {
+  const _OpponentRow({required this.opponent});
+
+  final TournamentMatchCardTeamViewModel? opponent;
+
+  @override
+  Widget build(BuildContext context) {
+    final players = opponent?.players ?? const [];
+    final name = opponent?.displayName.trim() ?? '';
     return Row(
       children: [
-        chip,
-        const SizedBox(width: 10),
+        if (players.isNotEmpty) ...[
+          NexaDuoAvatars(players: players),
+          const SizedBox(width: 10),
+        ],
         Expanded(
           child: Text(
-            tournamentName.toUpperCase(),
-            textAlign: TextAlign.right,
+            name.isEmpty
+                ? 'Adversário a definir'
+                : 'vs ${homeFocusOpponentName(name)}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: _eyebrow,
+            style: AppTypography.ui(
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+              color: _ink,
+            ),
           ),
         ),
       ],
@@ -316,66 +339,43 @@ class _Header extends StatelessWidget {
   }
 }
 
-class _Chip extends StatelessWidget {
-  const _Chip.brand(this.label) : live = false;
-  const _Chip.live(this.label) : live = true;
+/// Ponto colorido e o estado da partida. Com horário, a contagem anda a cada
+/// segundo.
+class _StatusLine extends StatefulWidget {
+  const _StatusLine({required this.mode, required this.match});
 
-  final String label;
-  final bool live;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = live ? Colors.white : AppColors.brand;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: live ? AppColors.live : AppColors.brand.withValues(alpha: 0.10),
-        borderRadius: AppRadii.pillAll,
-        border: live
-            ? null
-            : Border.all(color: AppColors.brand.withValues(alpha: 0.30)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (live)
-            Container(
-              width: 6,
-              height: 6,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-              ),
-            )
-          else
-            Icon(Icons.local_fire_department_rounded, size: 13, color: fg),
-          const SizedBox(width: 5),
-          Text(label, style: AppTypography.eyebrow.copyWith(color: fg)),
-        ],
-      ),
-    );
-  }
-}
-
-/// "42:18" grande, batendo a cada segundo; atrasada vira "30 min" em palavras.
-class _Countdown extends StatefulWidget {
-  const _Countdown({required this.scheduleTime});
-
-  final DateTime scheduleTime;
+  final HomeFocusCardMode mode;
+  final TournamentMatch? match;
 
   @override
-  State<_Countdown> createState() => _CountdownState();
+  State<_StatusLine> createState() => _StatusLineState();
 }
 
-class _CountdownState extends State<_Countdown> {
+class _StatusLineState extends State<_StatusLine> {
   Timer? _ticker;
 
   @override
   void initState() {
     super.initState();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
+    _syncTicker();
+  }
+
+  @override
+  void didUpdateWidget(_StatusLine old) {
+    super.didUpdateWidget(old);
+    _syncTicker();
+  }
+
+  void _syncTicker() {
+    final ticking = widget.mode == HomeFocusCardMode.countdown;
+    if (ticking && _ticker == null) {
+      _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    } else if (!ticking) {
+      _ticker?.cancel();
+      _ticker = null;
+    }
   }
 
   @override
@@ -387,116 +387,40 @@ class _CountdownState extends State<_Countdown> {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    final clock = countdownClockOf(widget.scheduleTime, now);
-    final spoken = countdownLabelOf(widget.scheduleTime, now) ?? '';
-    final overdue = clock == null;
-    final progress =
-        overdue ? null : homeFocusFinalHourProgress(widget.scheduleTime, now);
-
-    return Semantics(
-      // O relógio muda a cada segundo; o leitor de tela ouve a frase.
-      label: 'Sua próxima partida $spoken',
-      excludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            overdue ? 'SUA PARTIDA ESTÁ ATRASADA' : 'SUA PRÓXIMA PARTIDA EM',
-            style: _eyebrow,
+    final mode = widget.mode;
+    final time = widget.match?.scheduleTime;
+    final overdue = mode == HomeFocusCardMode.countdown &&
+        time != null &&
+        time.isBefore(now);
+    final color = switch (mode) {
+      HomeFocusCardMode.called || HomeFocusCardMode.live => AppColors.live,
+      HomeFocusCardMode.countdown when !overdue => AppColors.brand,
+      HomeFocusCardMode.waiting => _inkSoft,
+      _ => AppColors.pending,
+    };
+    return Row(
+      key: const Key('home-focus-card-status'),
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            homeFocusStatusLine(mode, widget.match, now),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTypography.ui(fontSize: 14, color: color),
           ),
-          const SizedBox(height: 6),
-          Text(
-            overdue ? spoken.replaceFirst('atrasada ', '') : clock,
-            style: AppTypography.mono(
-              fontSize: overdue ? 30 : 42,
-              fontWeight: FontWeight.w800,
-              color: overdue ? AppColors.pending : AppColors.onSurface,
-              letterSpacing: -0.8,
-              height: 1,
-            ),
-          ),
-          if (progress != null) ...[
-            const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: AppRadii.pillAll,
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 4,
-                color: AppColors.brand,
-                backgroundColor: AppColors.brand.withValues(alpha: 0.18),
-              ),
-            ),
-          ],
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-class _OpponentRow extends StatelessWidget {
-  const _OpponentRow({
-    required this.match,
-    required this.opponent,
-    this.divider = false,
-  });
-
-  final TournamentMatch match;
-  final TournamentMatchCardTeamViewModel? opponent;
-  final bool divider;
-
-  @override
-  Widget build(BuildContext context) {
-    final meta = homeFocusMatchMeta(match);
-    final players = opponent?.players ?? const [];
-    return Container(
-      padding: EdgeInsets.only(top: divider ? 12 : 0),
-      decoration: divider
-          ? BoxDecoration(
-              border: Border(
-                top: BorderSide(color: Colors.white.withValues(alpha: 0.07)),
-              ),
-            )
-          : null,
-      child: Row(
-        children: [
-          if (players.isNotEmpty) ...[
-            NexaDuoAvatars(players: players, size: 30),
-            const SizedBox(width: 10),
-          ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  opponent == null
-                      ? 'Adversário a definir'
-                      : 'vs ${opponent!.displayName}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.soraRegular(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.onSurface,
-                  ),
-                ),
-                if (meta.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    meta,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: _dim(12),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
+/// "Entrar no Modo Focus →". Chamado pela mesa, vira "Estou indo" em vermelho.
 class _Cta extends StatelessWidget {
   const _Cta({required this.mode, required this.onPressed});
 
@@ -505,38 +429,39 @@ class _Cta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Entrar no Focus é deslizar (protótipo D): vira um modo, não um link.
-    // A chamada da mesa é a exceção — urgência pede um toque só.
-    if (mode != HomeFocusCardMode.called) {
-      return NexaSlideToConfirm(
-        key: const Key('home-focus-card-slide'),
-        label: 'DESLIZE PARA O MODO FOCUS',
-        semanticLabel: 'Ativar Modo Focus',
-        onConfirmed: onPressed,
-      );
-    }
+    final called = mode == HomeFocusCardMode.called;
+    final fg = called ? AppColors.white : _night;
     return SizedBox(
-      height: 48,
-      child: FilledButton.icon(
+      height: 52,
+      child: FilledButton(
         key: const Key('home-focus-card-cta'),
         onPressed: onPressed,
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.live,
-          foregroundColor: Colors.white,
-          shape: const RoundedRectangleBorder(borderRadius: AppRadii.mdAll),
-        ),
-        icon: const Icon(
-          Icons.local_fire_department_rounded,
-          size: 18,
-          color: Colors.white,
-        ),
-        label: Text(
-          'ESTOU INDO',
-          style: AppTypography.soraRegular(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.5,
+          backgroundColor: called ? AppColors.live : AppColors.brand,
+          foregroundColor: fg,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
           ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                called ? 'Estou indo' : 'Entrar no Modo Focus',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.ui(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: fg,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(Icons.arrow_forward_rounded, size: 18, color: fg),
+          ],
         ),
       ),
     );

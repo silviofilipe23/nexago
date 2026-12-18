@@ -9,7 +9,8 @@ import { placeLabel, sessionMoveChecks, type PlaceCheck } from '../../domain/loc
 import { LOCATION_TYPES, type ClassSession, type Court } from '../../domain/models';
 import { endTime, overlaps } from '../../domain/schedule';
 import { IconComponent } from '../../ui/icon.component';
-import { ModalComponent } from '../../ui/kit';
+import { ModalComponent, PersonComponent } from '../../ui/kit';
+import { AccountPhotosService } from '../../data/account-photos.service';
 
 type Action = 'cancel' | 'time' | 'coach' | 'court' | 'location';
 
@@ -25,7 +26,7 @@ const ACTIONS: { value: Action; label: string }[] = [
 @Component({
   selector: 'ct-session-modal',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ModalComponent, IconComponent],
+  imports: [ModalComponent, PersonComponent, IconComponent],
   templateUrl: './session-modal.component.html',
   styles: `
     .move { display: grid; grid-template-columns: 1fr 24px 1fr; align-items: center; gap: 8px; }
@@ -47,6 +48,7 @@ const ACTIONS: { value: Action; label: string }[] = [
 })
 export class SessionModalComponent implements OnInit {
   private readonly ctx = inject(CenterContextService);
+  protected readonly photos = inject(AccountPhotosService);
   protected readonly store = inject(CenterStore);
   private readonly actions = inject(ClassesActions);
 

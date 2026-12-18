@@ -211,7 +211,7 @@ export class SegmentedComponent {
   readonly disabled = input(false);
 }
 
-/** Modal (CtModal). O conteúdo e o rodapé (`[footer]`) vêm por projeção. */
+/** Modal (CtModal). O conteúdo, o rodapé (`[footer]`) e o avatar antes do título (`[lead]`) vêm por projeção. */
 @Component({
   selector: 'ct-modal',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -221,6 +221,7 @@ export class SegmentedComponent {
     <div class="backdrop" (click)="closed.emit()"></div>
     <div class="modal" role="dialog" aria-modal="true" [attr.aria-label]="title()" [style.max-width.px]="width()">
       <div class="head">
+        <ng-content select="[lead]" />
         <div class="ct-grow">
           @if (kicker()) {
             <div class="ct-kick">{{ kicker() }}</div>

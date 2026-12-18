@@ -45,16 +45,17 @@ export const PROFILE_PHOTO_LOADER = new InjectionToken<ProfilePhotoLoader>('PROF
 });
 
 /**
- * Foto do atleta no portal. A foto mora na conta NexaGO, e o centro só a lê pelo espelho público
- * `public_profiles/{uid}` (sem PII) — nunca por `users`. Aluno só convidado por e-mail não tem
- * conta, então fica com as iniciais.
+ * Foto de quem tem conta NexaGO no portal — aluno, interessado, professor ou equipe. A foto mora
+ * na conta, e o centro só a lê pelo espelho público `public_profiles/{uid}` (sem PII) — nunca por
+ * `users`. Aluno só convidado por e-mail e convite de equipe ainda não aceito não têm conta, então
+ * ficam com as iniciais.
  *
  * Leitura preguiçosa: quem pede um uid ainda não visto agenda a busca, e os pedidos da mesma
  * passada de renderização (uma lista inteira) saem juntos em lotes. Cada uid é buscado uma vez
  * por sessão — a foto trocada no app aparece na próxima abertura do portal.
  */
 @Injectable({ providedIn: 'root' })
-export class AthletePhotosService {
+export class AccountPhotosService {
   private readonly store = inject(CenterStore);
   private readonly load = inject(PROFILE_PHOTO_LOADER);
   private readonly photos = signal<ReadonlyMap<string, string | null>>(new Map());

@@ -1,7 +1,7 @@
 import { provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { Student } from '../domain/models';
-import { AthletePhotosService, PROFILE_PHOTO_LOADER, chunk, photoFromProfile, type ProfilePhotoLoader } from './athlete-photos.service';
+import { AccountPhotosService, PROFILE_PHOTO_LOADER, chunk, photoFromProfile, type ProfilePhotoLoader } from './account-photos.service';
 import { CenterStore } from './center-store.service';
 
 function student(id: string, name: string, uid: string | null): Student {
@@ -30,12 +30,12 @@ describe('chunk', () => {
   });
 });
 
-describe('AthletePhotosService', () => {
+describe('AccountPhotosService', () => {
   let calls: string[][];
   let loader: ProfilePhotoLoader;
   const students = signal<Student[]>([]);
 
-  function setup(): AthletePhotosService {
+  function setup(): AccountPhotosService {
     TestBed.configureTestingModule({
       providers: [
         provideZonelessChangeDetection(),
@@ -43,7 +43,7 @@ describe('AthletePhotosService', () => {
         { provide: CenterStore, useValue: { students } },
       ],
     });
-    return TestBed.inject(AthletePhotosService);
+    return TestBed.inject(AccountPhotosService);
   }
 
   beforeEach(() => {

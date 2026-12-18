@@ -14,7 +14,8 @@
           <div class="ct-thead"><span>Pessoa</span><span>Papel</span><span>Modalidades</span><span>Situação</span><span>Desde</span></div>
           @for (r of rows(); track r.key) {
             <button type="button" class="ct-tr" [class.hi]="selected()?.key === r.key" [attr.aria-pressed]="selected()?.key === r.key" (click)="select(r.key)">
-              <ct-person [name]="r.name" [sub]="r.email" [colorKey]="r.kind === 'member' ? r.member.uid : r.email" />
+              <ct-person [name]="r.name" [sub]="r.email" [colorKey]="r.kind === 'member' ? r.member.uid : r.email"
+                [photoUrl]="r.kind === 'member' ? photos.byUid(r.member.uid) : null" [zoomable]="true" [zoomRole]="roleLabels[r.role]" />
               <span><span class="ct-tag" [class]="'ct-tag ' + roleTone[r.role]">{{ roleLabels[r.role] }}</span></span>
               <span class="ct-ellipsis">
                 <span style="color: var(--nx-text)">{{ programNames(r.programIds) || '—' }}</span>
@@ -36,6 +37,8 @@
       @if (selected(); as r) {
         <section class="ct-card">
           <div class="ct-card-head">
+            <ct-person avatarOnly [name]="r.name" [colorKey]="r.kind === 'member' ? r.member.uid : r.email" [size]="40"
+              [photoUrl]="r.kind === 'member' ? photos.byUid(r.member.uid) : null" [zoomable]="true" [zoomRole]="roleLabels[r.role]" />
             <div class="ct-grow">
               <div class="ct-kick">{{ r.kind === 'invite' ? 'Convite pendente · ' : '' }}{{ roleLabels[r.role] }}{{ selectedPrograms() ? ' · ' + selectedPrograms() : '' }}</div>
               <div class="ct-card-title">{{ r.name }}</div>

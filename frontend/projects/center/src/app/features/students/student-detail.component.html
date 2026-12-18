@@ -36,7 +36,14 @@
                     }
                     <div class="ct-kv"><span>Plano</span><span>{{ e.contract?.planName || '—' }}</span></div>
                     <div class="ct-kv mono"><span>Preço contratado</span><span>{{ price(e) }}</span></div>
-                    <div class="ct-kv"><span>Professor</span><span>{{ coach(e) }}</span></div>
+                    <div class="ct-kv">
+                      <span>Professor</span>
+                      @if (coach(e); as k) {
+                        <ct-person [name]="k.name" [colorKey]="k.uid" [size]="22" [photoUrl]="photos.byUid(k.uid)" [zoomable]="true" zoomRole="Professor" />
+                      } @else {
+                        <span>—</span>
+                      }
+                    </div>
                     <div class="ct-kv mono"><span>Horário</span><span>{{ schedule(e) }}</span></div>
                     @if (e.creditsLeft !== null) {
                       <div class="ct-kv mono"><span>Créditos do pacote</span><span>{{ e.creditsLeft }}</span></div>

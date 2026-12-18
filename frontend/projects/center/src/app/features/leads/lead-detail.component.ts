@@ -26,7 +26,7 @@ import {
 import { LeadFormComponent } from './lead-form.component';
 import { LeadsService } from './leads.service';
 import { ScheduleTrialComponent } from './schedule-trial.component';
-import { AthletePhotosService } from '../../data/athlete-photos.service';
+import { AccountPhotosService } from '../../data/account-photos.service';
 
 const LOST_REASONS = Object.entries(LOST_LABEL) as [LostReason, string][];
 
@@ -248,7 +248,7 @@ export class LeadDetailComponent implements OnInit {
   readonly agendar = input<string>();
 
   protected readonly ctx = inject(CenterContextService);
-  protected readonly photos = inject(AthletePhotosService);
+  protected readonly photos = inject(AccountPhotosService);
   protected readonly store = inject(CenterStore);
   protected readonly leads = inject(LeadsService);
   private readonly router = inject(Router);

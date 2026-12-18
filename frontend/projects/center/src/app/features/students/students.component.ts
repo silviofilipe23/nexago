@@ -9,7 +9,7 @@ import { PageHeaderComponent, PersonComponent } from '../../ui/kit';
 import { downloadCsv, toCsv } from '../../ui/csv';
 import { AddStudentModalComponent } from './add-student-modal.component';
 import { buildStudentRows, FINANCE_LABEL, matchesFilter, matchesSearch, type StudentFilter } from './student-rows';
-import { AthletePhotosService } from '../../data/athlete-photos.service';
+import { AccountPhotosService } from '../../data/account-photos.service';
 
 const CHIPS: { value: StudentFilter; label: string; dot?: string }[] = [
   { value: 'all', label: 'Todos' },
@@ -38,7 +38,7 @@ const CHIPS: { value: StudentFilter; label: string; dot?: string }[] = [
 })
 export class StudentsComponent {
   protected readonly ctx = inject(CenterContextService);
-  protected readonly photos = inject(AthletePhotosService);
+  protected readonly photos = inject(AccountPhotosService);
   protected readonly store = inject(CenterStore);
   private readonly router = inject(Router);
 

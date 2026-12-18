@@ -33,26 +33,26 @@ async function tabsFor(isSuperAdmin: boolean): Promise<string[]> {
 
   const fixture = TestBed.createComponent(EventosListComponent);
   fixture.detectChanges();
-  return Array.from(fixture.nativeElement.querySelectorAll('.og-chart-tabs button')).map((b) =>
+  return Array.from(fixture.nativeElement.querySelectorAll('.og-eventos-filter button')).map((b) =>
     (b as HTMLButtonElement).textContent!.trim(),
   );
 }
 
 describe('EventosListComponent — aba Plataforma', () => {
   it('não mostra a aba para organizador comum', async () => {
-    expect(await tabsFor(false)).toEqual(['todos', 'ativos', 'encerrados']);
+    expect(await tabsFor(false)).toEqual(['Todos', 'Ativos', 'Encerrados']);
   });
 
   it('mostra a aba para super admin, depois das abas próprias', async () => {
-    expect(await tabsFor(true)).toEqual(['todos', 'ativos', 'encerrados', 'plataforma']);
+    expect(await tabsFor(true)).toEqual(['Todos', 'Ativos', 'Encerrados', 'Plataforma']);
   });
 
   it('abre em "todos" — a lista pesada da plataforma nunca carrega sozinha', async () => {
     await tabsFor(true);
     const fixture = TestBed.createComponent(EventosListComponent);
     fixture.detectChanges();
-    const active = fixture.nativeElement.querySelector('.og-chart-tabs button.active') as HTMLButtonElement;
-    expect(active.textContent!.trim()).toBe('todos');
+    const active = fixture.nativeElement.querySelector('.og-eventos-filter button.active') as HTMLButtonElement;
+    expect(active.textContent!.trim()).toBe('Todos');
   });
 });
 

@@ -1,0 +1,994 @@
+/* ── Banner de capa ──
+   Caixa contida (borda + canto), não mais full-bleed: os KPIs vêm abaixo, sem sobrepor.
+   Altura fixa — nada de layout shift quando a imagem chega; sem capa, fica o fundo. */
+.og-torneio-hero {
+  position: relative;
+  height: 176px;
+  flex: none;
+  border-radius: var(--nx-r-4);
+  border: 1px solid var(--nx-line);
+  background: var(--nx-surface-0);
+  overflow: hidden;
+}
+.og-torneio-hero img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transform-origin: 50% 30%;
+}
+/* Scrim: fundo da página subindo da base (onde os selos pousam) até sumir no topo. */
+.og-torneio-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(0deg, var(--nx-bg) 0%, rgba(5, 5, 5, 0.5) 50%, transparent 100%);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .og-torneio-hero img {
+    opacity: 0;
+    animation:
+      og-hero-reveal 1100ms var(--nx-ease-out) 60ms forwards,
+      og-hero-drift 38s ease-in-out 1200ms infinite alternate;
+  }
+}
+@keyframes og-hero-reveal {
+  from {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes og-hero-drift {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.07) translateY(-6px);
+  }
+}
+.og-torneio-hero-bar {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: 16px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.og-torneio-hero-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.og-torneio-hero-chip,
+.og-torneio-hero-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 12px;
+  border-radius: var(--nx-r-pill);
+  font-family: var(--nx-font-ui);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.og-torneio-hero-chip {
+  background: var(--nx-surface-1);
+  border: 1px solid var(--nx-line);
+  color: var(--nx-text);
+}
+.og-torneio-hero-status {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  background: var(--nx-surface-1);
+  border: 1px solid var(--nx-line);
+  color: var(--nx-text-mute);
+}
+.og-torneio-hero-status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.og-torneio-hero-status[data-status='inscricoes'] {
+  background: rgba(43, 209, 126, 0.16);
+  border-color: rgba(43, 209, 126, 0.3);
+  color: var(--nx-win);
+}
+.og-torneio-hero-status[data-status='andamento'] {
+  background: var(--nx-orange-tint);
+  border-color: rgba(255, 106, 26, 0.3);
+  color: var(--nx-orange-400);
+}
+.og-torneio-hero-status[data-status='cancelado'] {
+  background: rgba(255, 59, 48, 0.12);
+  border-color: rgba(255, 59, 48, 0.3);
+  color: var(--nx-live);
+}
+
+/* ── KPIs: 5 numa linha, rótulo + ícone em cima, número grande embaixo ── */
+.og-torneio-kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+  flex: none;
+}
+.og-torneio-kpi {
+  gap: 8px;
+  min-width: 0;
+}
+.og-torneio-kpi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.og-torneio-kpi-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--nx-text-dim);
+}
+.og-torneio-kpi-icon.orange {
+  color: var(--nx-orange-500);
+}
+.og-torneio-kpi-icon.green {
+  color: var(--nx-win);
+}
+.og-torneio-kpi .og-kpi-value {
+  margin-top: 0;
+  font-size: 34px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.og-torneio-kpi .og-kpi-value.orange {
+  color: var(--nx-orange-500);
+}
+.og-torneio-kpi .og-kpi-value.green {
+  color: var(--nx-win);
+}
+.og-torneio-kpi .og-kpi-value.dim {
+  color: var(--nx-text-dim);
+}
+.og-torneio-kpi-split {
+  font-family: var(--nx-font-ui);
+  font-size: 11px;
+  color: var(--nx-text-dim);
+  margin-top: -4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.og-banner {
+  position: relative;
+  z-index: 2;
+}
+
+/* ── Seções em card (Categorias, Patrocinadores): padding 24, cabeçalho kicker + título ── */
+.og-torneio-section {
+  padding: 24px;
+  gap: 16px;
+  flex: none;
+}
+.og-torneio-section-title {
+  margin: 0;
+  font-family: var(--nx-font-display);
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+  color: var(--nx-text);
+}
+.og-torneio-section-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.og-torneio-kicker-orange {
+  color: var(--nx-orange-400);
+}
+/* Botão "Adicionar …": borda + ícone laranja, como no protótipo. */
+.og-torneio-add-btn {
+  height: 36px;
+  padding: 0 16px;
+  background: var(--nx-bg);
+}
+.og-torneio-add-btn og-icon {
+  color: var(--nx-orange-500);
+}
+.og-torneio-share {
+  border-radius: var(--nx-r-pill);
+  padding: 0 16px;
+}
+
+/* ── Categorias: 2 por linha ── */
+.og-torneio-cats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+.og-torneio-cat {
+  border-radius: var(--nx-r-4);
+  overflow: hidden;
+  background: var(--nx-surface-1);
+  border: 1px solid var(--nx-line);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  transition: border-color 140ms var(--nx-ease-out);
+}
+.og-torneio-cat:hover {
+  border-color: var(--nx-line-strong);
+}
+.og-torneio-cat-body {
+  padding: 24px 24px 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+}
+.og-torneio-cat-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.og-torneio-cat-name {
+  margin: 0;
+  font-family: var(--nx-font-display);
+  font-weight: 700;
+  font-size: 18px;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--nx-text);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.og-torneio-cat-top og-pill {
+  flex: none;
+}
+.og-torneio-cat-progress .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.og-torneio-cat-progress .frac {
+  font-family: var(--nx-font-ui);
+  font-size: 14px;
+  color: var(--nx-text);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.og-torneio-cat-progress .frac strong {
+  font-weight: 600;
+}
+.og-torneio-cat-progress .pct {
+  font-family: var(--nx-font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  flex: none;
+  color: var(--nx-orange-500);
+  font-variant-numeric: tabular-nums;
+}
+.og-torneio-cat-progress .pct.full {
+  color: var(--nx-win);
+}
+.og-torneio-cat-bar {
+  height: 8px;
+  border-radius: var(--nx-r-pill);
+  background: var(--nx-surface-2);
+  overflow: hidden;
+}
+.og-torneio-cat-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--nx-orange-500);
+}
+.og-torneio-cat-bar.full > span {
+  background: var(--nx-win);
+}
+.og-torneio-cat-pay {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  font-family: var(--nx-font-ui);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.og-torneio-cat-pay > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.og-torneio-cat-pay .paid {
+  color: var(--nx-win);
+}
+.og-torneio-cat-pay .pend {
+  color: var(--nx-pending);
+}
+.og-torneio-cat-qwait {
+  font-family: var(--nx-font-ui);
+  font-size: 12px;
+  color: var(--nx-pending);
+}
+.og-torneio-cat-qualify {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 24px 0;
+  padding: 10px 12px;
+  border-radius: var(--nx-r-2);
+  border: 1px solid var(--nx-line);
+  background: var(--nx-surface-0);
+  text-decoration: none;
+  color: var(--nx-text-dim);
+  font-family: var(--nx-font-ui);
+  font-size: 12px;
+  min-width: 0;
+}
+.og-torneio-cat-qualify:hover {
+  border-color: var(--nx-line-strong);
+}
+.og-torneio-cat-qualify-name {
+  color: var(--nx-text);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.og-torneio-cat-qualify-meta {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+}
+.og-torneio-cat-cta {
+  margin: 16px 24px 0;
+  padding: 12px 0 20px;
+  border-top: 1px solid var(--nx-line);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.og-torneio-cat-cta-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  font-family: var(--nx-font-display);
+  font-weight: 600;
+  font-size: 12.5px;
+  color: var(--nx-orange-400);
+  text-decoration: none;
+  transition: color 120ms var(--nx-ease-out);
+}
+.og-torneio-cat-cta-link:hover {
+  color: var(--nx-orange-500);
+}
+.og-torneio-cat-cta .og-mini-btn {
+  height: 36px;
+  padding: 0 16px;
+}
+.og-empty {
+  grid-column: 1 / -1;
+  font-family: var(--nx-font-ui);
+  font-size: 13px;
+  color: var(--nx-text-mute);
+  padding: 8px 0;
+  margin: 0;
+}
+.og-torneio-danger {
+  color: var(--nx-live);
+}
+
+/* Patrocinadores vazio: caixa com ícone + duas linhas. */
+.og-sponsor-empty {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 24px;
+  border-radius: var(--nx-r-3);
+  border: 1px solid var(--nx-line);
+  background: var(--nx-surface-1);
+}
+.og-sponsor-empty-ico {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--nx-r-3);
+  border: 1px solid var(--nx-line);
+  background: var(--nx-surface-2);
+  color: var(--nx-text-dim);
+}
+.og-sponsor-empty-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.og-sponsor-empty-text strong {
+  font-family: var(--nx-font-ui);
+  font-weight: 400;
+  font-size: 14px;
+  color: var(--nx-text);
+}
+.og-sponsor-empty-text small {
+  font-family: var(--nx-font-ui);
+  font-size: 13px;
+  color: var(--nx-text-dim);
+}
+
+.og-sponsor-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.og-sponsor-grid:empty {
+  display: none;
+}
+.og-sponsor-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 6px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-r-3);
+  background: var(--nx-surface-1);
+}
+.og-sponsor-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--nx-r-2);
+  object-fit: cover;
+  flex: none;
+}
+.og-sponsor-name {
+  font-family: var(--nx-font-ui);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--nx-text);
+}
+.og-sponsor-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px;
+  padding-bottom: 16px;
+  margin-bottom: 0;
+  border-bottom: 1px solid var(--nx-line);
+}
+.og-sponsor-add-logo {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  border-radius: var(--nx-r-3);
+  border: 1px solid var(--nx-line);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--nx-surface-1);
+}
+.og-sponsor-add-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.og-sponsor-add-logo-empty {
+  font-family: var(--nx-font-ui);
+  font-size: 11px;
+  color: var(--nx-text-dim);
+}
+.og-sponsor-add-fields {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  flex: 1;
+  min-width: 200px;
+}
+.og-sponsor-error {
+  flex-basis: 100%;
+  font-family: var(--nx-font-ui);
+  font-size: 12.5px;
+  color: var(--nx-live);
+  margin: 0;
+}
+.og-sponsor-add-actions {
+  flex-basis: 100%;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Tablet largo (sidebar aberta): 5 KPIs não cabem — viram 3 + 2. */
+@media (max-width: 1279.98px) {
+  .og-torneio-kpis {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .og-torneio-kpi {
+    grid-column: span 2;
+  }
+  .og-torneio-kpi:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+}
+
+/* Categorias numa coluna quando o card ficaria estreito demais. */
+@media (max-width: 899.98px) {
+  .og-torneio-cats-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── Peças só do telefone (acesas no @media abaixo) ── */
+.og-torneio-m,
+.og-torneio-tools,
+.og-torneio-cat-chev,
+.og-sponsor-scrim,
+.og-sponsor-add-title {
+  display: none;
+}
+.og-torneio-kpi-link {
+  display: flex;
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 140ms var(--nx-ease-out);
+}
+.og-torneio-kpi-link:hover {
+  border-color: var(--nx-line-strong);
+}
+
+/* Folha "Mais ações" — só o botão ⋯ do telefone abre. */
+.og-torneio-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(7, 7, 8, 0.66);
+}
+.og-torneio-sheet {
+  width: 100%;
+  padding: 8px 16px calc(24px + env(safe-area-inset-bottom));
+  background: var(--nx-surface-1);
+  border-top: 1px solid var(--nx-line-strong);
+  border-radius: 22px 22px 0 0;
+  display: flex;
+  flex-direction: column;
+}
+.og-torneio-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.og-torneio-sheet-head h2 {
+  margin: 0;
+  font-family: var(--nx-font-display);
+  font-size: 18px;
+  color: var(--nx-text);
+}
+.og-torneio-sheet-close {
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  display: grid;
+  place-items: center;
+  background: none;
+  border: none;
+  color: var(--nx-text-mute);
+  cursor: pointer;
+}
+.og-torneio-sheet-item {
+  min-height: 64px;
+  padding: 8px 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--nx-line);
+  color: var(--nx-text);
+  text-align: left;
+  cursor: pointer;
+}
+.og-torneio-sheet-item > span:last-child,
+.og-torneio-m-alert > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.og-torneio-sheet-item strong,
+.og-torneio-m-alert strong {
+  font-family: var(--nx-font-display);
+  font-weight: 600;
+  font-size: 15px;
+}
+.og-torneio-sheet-item small,
+.og-torneio-m-alert small {
+  font-family: var(--nx-font-ui);
+  font-size: 12.5px;
+  color: var(--nx-text-mute);
+}
+.og-torneio-sheet-ico {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--nx-surface-2);
+}
+.og-torneio-sheet-ico.pend {
+  color: var(--nx-pending);
+}
+.og-torneio-sheet-kicker {
+  margin: 20px 0 8px;
+  font-family: var(--nx-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--nx-text-dim);
+}
+.og-torneio-sheet-item.danger {
+  padding: 8px 14px;
+  border: 1px solid rgba(255, 59, 48, 0.28);
+  border-radius: var(--nx-r-3);
+  background: rgba(255, 59, 48, 0.08);
+  color: #ff6b61;
+}
+.og-torneio-sheet-item.danger .og-torneio-sheet-ico {
+  background: rgba(255, 59, 48, 0.14);
+}
+
+/* Telefone: o cabeçalho perde as ações (voltam no bloco .og-torneio-m, com 48px),
+   KPIs em 2×2, ferramentas do torneio na tela, categoria = um alvo só. */
+@media (max-width: 640px) {
+  .og-torneio-hdr-act,
+  .og-torneio-cats-add,
+  .og-torneio-cat-cta-link {
+    display: none;
+  }
+  /* Status, data e local já estão no bloco .og-torneio-m logo abaixo. */
+  .og-torneio-hero {
+    height: 140px;
+  }
+  .og-torneio-hero-bar {
+    display: none;
+  }
+  .og-torneio-m {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .og-torneio-m-status {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 10px;
+    border-radius: var(--nx-r-pill);
+    background: var(--nx-surface-2);
+    color: var(--nx-text-mute);
+    font-family: var(--nx-font-display);
+    font-weight: 600;
+    font-size: 12px;
+  }
+  .og-torneio-m-status::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  .og-torneio-m-status[data-status='inscricoes'] {
+    background: rgba(43, 209, 126, 0.14);
+    color: var(--nx-win);
+  }
+  .og-torneio-m-status[data-status='andamento'] {
+    background: var(--nx-orange-tint);
+    color: var(--nx-orange-400);
+  }
+  .og-torneio-m-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-family: var(--nx-font-ui);
+    font-size: 14px;
+    color: var(--nx-text);
+  }
+  .og-torneio-m-meta > span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .og-torneio-m-meta og-icon {
+    flex: none;
+    color: var(--nx-orange-400);
+  }
+  .og-torneio-m-actions {
+    display: flex;
+    gap: 8px;
+  }
+  .og-torneio-m-btn {
+    height: 48px;
+    padding: 0 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: 12px;
+    border: 1px solid var(--nx-line-strong);
+    background: var(--nx-surface-1);
+    color: var(--nx-text);
+    font-family: var(--nx-font-display);
+    font-weight: 600;
+    font-size: 14px;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .og-torneio-m-btn.primary {
+    flex: 1;
+    border: none;
+    background: var(--nx-orange-500);
+    color: var(--nx-text-on-orange);
+    font-weight: 700;
+    font-size: 15px;
+  }
+  .og-torneio-m-btn.icon {
+    width: 48px;
+    padding: 0;
+    flex: none;
+  }
+  /* Sem Compartilhar (concluído/cancelado), Editar ocupa a linha. */
+  .og-torneio-m-btn:first-child {
+    flex: 1;
+  }
+  .og-torneio-m-alert {
+    min-height: 56px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-radius: var(--nx-r-3);
+    background: rgba(244, 197, 67, 0.1);
+    border: 1px solid rgba(244, 197, 67, 0.28);
+    color: var(--nx-text);
+    text-decoration: none;
+  }
+  .og-torneio-m-alert > og-icon:first-child {
+    flex: none;
+    color: var(--nx-pending);
+  }
+  .og-torneio-m-alert > span {
+    flex: 1;
+  }
+  .og-torneio-m-alert > og-icon:last-child {
+    flex: none;
+    color: var(--nx-text-dim);
+  }
+  .og-torneio-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .og-torneio-kpi,
+  .og-torneio-kpi:nth-child(n + 4) {
+    grid-column: auto;
+  }
+  .og-torneio-kpi:last-child {
+    grid-column: 1 / -1;
+  }
+  .og-torneio-kpi .og-kpi-value {
+    font-size: 28px;
+  }
+  .og-torneio-section {
+    padding: 16px;
+  }
+  .og-sponsor-empty {
+    padding: 16px;
+  }
+  .og-torneio-kpi-split {
+    white-space: normal;
+  }
+  .og-torneio-tools {
+    display: block;
+    flex: none;
+  }
+  .og-torneio-m-title {
+    margin: 6px 0 12px;
+    font-family: var(--nx-font-display);
+    font-weight: 700;
+    font-size: 17px;
+    color: var(--nx-text);
+  }
+  .og-torneio-tools-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .og-torneio-tool {
+    position: relative;
+    min-height: 84px;
+    padding: 12px 6px 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: var(--nx-r-3);
+    background: var(--nx-surface-0);
+    border: 1px solid var(--nx-line);
+    color: var(--nx-text);
+    text-decoration: none;
+    font-family: var(--nx-font-display);
+    font-weight: 600;
+    font-size: 12.5px;
+    text-align: center;
+  }
+  .og-torneio-tool > og-icon {
+    color: var(--nx-orange-400);
+  }
+  .og-torneio-tool-badge {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: var(--nx-r-pill);
+    background: var(--nx-pending);
+    color: var(--nx-text-on-orange);
+    font-family: var(--nx-font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+  }
+  .og-torneio-section-head {
+    align-items: flex-start;
+  }
+  .og-torneio-cats-grid {
+    gap: 10px;
+  }
+  .og-torneio-cat-body {
+    padding: 16px 16px 0;
+  }
+  .og-torneio-cat-body::after {
+    content: '';
+    height: 4px;
+  }
+  .og-torneio-cat-qualify {
+    margin: 12px 12px 0;
+  }
+  .og-torneio-cat-chev {
+    display: block;
+    margin-left: auto;
+    color: var(--nx-text-dim);
+  }
+  .og-torneio-cat-cta {
+    margin: 0;
+    padding: 12px;
+    border-top: none;
+  }
+  .og-torneio-cat-cta.link-only {
+    display: none;
+  }
+  .og-torneio-cat-cta > .og-page-header-spacer {
+    display: none;
+  }
+  .og-torneio-cat-cta > .og-mini-btn {
+    width: 100%;
+    height: 44px;
+    justify-content: center;
+    font-size: 14px;
+  }
+  .og-sponsor-add-btn {
+    height: 44px;
+    margin-left: auto;
+  }
+  .og-sponsor-add-btn-long {
+    display: none;
+  }
+  .og-sponsor-chip {
+    flex: 1 1 100%;
+  }
+  .og-sponsor-name {
+    flex: 1;
+    min-width: 0;
+  }
+  .og-sponsor-chip .og-mini-btn,
+  .og-sponsor-add-actions > button {
+    height: 44px;
+  }
+  /* O formulário de patrocinador vira folha presa na base da tela. */
+  .og-sponsor-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    border: none;
+    background: rgba(7, 7, 8, 0.66);
+  }
+  .og-sponsor-add {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 61;
+    max-height: 85vh;
+    overflow-y: auto;
+    margin: 0;
+    padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+    background: var(--nx-surface-1);
+    border-top: 1px solid var(--nx-line-strong);
+    border-bottom: none;
+    border-radius: 22px 22px 0 0;
+  }
+  .og-sponsor-add-title {
+    display: block;
+    flex-basis: 100%;
+    font-family: var(--nx-font-display);
+    font-weight: 700;
+    font-size: 18px;
+    color: var(--nx-text);
+  }
+  .og-sponsor-add-fields {
+    min-width: 0;
+  }
+  .og-sponsor-add-fields og-form-field,
+  .og-sponsor-add-fields > button {
+    display: flex;
+    width: 100%;
+  }
+  .og-sponsor-add-fields > button {
+    height: 44px;
+    justify-content: center;
+  }
+  .og-sponsor-add .og-input-el {
+    height: 48px;
+    font-size: 16px;
+  }
+  .og-sponsor-add-actions > button {
+    flex: 1;
+    justify-content: center;
+  }
+}

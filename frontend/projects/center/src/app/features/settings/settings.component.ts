@@ -28,6 +28,7 @@ import { BillingSettingsComponent } from './billing-settings.component';
 import { NotificationSettingsComponent } from './notification-settings.component';
 import { ReceivingAccountComponent } from './receiving-account.component';
 import { ShowcaseSettingsComponent } from './showcase-settings.component';
+import { CenterIdentityComponent } from './center-identity.component';
 import { LeadSettingsComponent } from '../leads/lead-settings.component';
 import { SubscriptionCardComponent } from './subscription-card.component';
 
@@ -86,7 +87,8 @@ function profileOf(c: TrainingCenter): CenterProfilePatch {
 @Component({
   selector: 'ct-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, ReactiveFormsModule, RouterLink, PageHeaderComponent, SegmentedComponent, BannerComponent, AuditTrailComponent, SubscriptionCardComponent, BillingSettingsComponent, NotificationSettingsComponent, ReceivingAccountComponent, JoinCodeCardComponent, ShowcaseSettingsComponent, LeadSettingsComponent],
+  imports: [NgTemplateOutlet, ReactiveFormsModule, RouterLink, PageHeaderComponent, SegmentedComponent, BannerComponent, AuditTrailComponent, SubscriptionCardComponent, BillingSettingsComponent, NotificationSettingsComponent, ReceivingAccountComponent, JoinCodeCardComponent, ShowcaseSettingsComponent,
+    CenterIdentityComponent, LeadSettingsComponent],
   templateUrl: './settings.component.html',
   styles: `
     .body { padding: 20px var(--ct-gutter) 26px; display: flex; flex-direction: column; gap: 16px; }

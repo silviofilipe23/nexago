@@ -4816,9 +4816,10 @@ service cloud.firestore {
         ctChanged().hasOnly([
           'name', 'legalName', 'cnpj', 'slug', 'timezone', 'sports', 'contactEmail',
           'contactPhone', 'city', 'state', 'address', 'policies', 'billing', 'notifications', 'activationRequestedAt',
-          'showcase'
+          'showcase', 'logoUrl'
         ]) &&
-        (!ctChanged().hasAny(['showcase']) || ctShowcaseValid(request.resource.data.showcase))
+        (!ctChanged().hasAny(['showcase']) || ctShowcaseValid(request.resource.data.showcase)) &&
+        (!ctChanged().hasAny(['logoUrl']) || request.resource.data.logoUrl == null || request.resource.data.logoUrl.matches('https://.{1,990}'))
       );
       allow delete: if false;
 

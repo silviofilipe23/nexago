@@ -441,6 +441,22 @@ test('vitrine no app: gestor salva capa, descrição e experimental no formato c
   await denied(updateDoc(doc(as(OWNER), 'trainingCenters', C), { showcase: { ...ok, extra: true } }));
 });
 
+test('avatar e capa do centro: gestor grava/remove (só https); professor e recepção não', async () => {
+  const logo = 'https://firebasestorage.googleapis.com/v0/b/x/o/trainingCenters%2Fmare%2Flogo';
+  await assertSucceeds(updateDoc(doc(as(OWNER), 'trainingCenters', C), { logoUrl: logo }));
+  await assertSucceeds(updateDoc(doc(as(ADMIN), 'trainingCenters', C), { logoUrl: null }));
+  await denied(updateDoc(doc(as(COACH), 'trainingCenters', C), { logoUrl: logo }));
+  await denied(updateDoc(doc(as(RECEP), 'trainingCenters', C), { logoUrl: logo }));
+  await denied(updateDoc(doc(as(OWNER), 'trainingCenters', C), { logoUrl: 'http://x/a.png' }));
+  await denied(updateDoc(doc(as(OWNER), 'trainingCenters', C), { logoUrl: 'https://' + 'x'.repeat(1000) }));
+  await denied(updateDoc(doc(as(OWNER), 'trainingCenters', C), { logoUrl: 42 }));
+  // Capa pelo cartão de identidade: só o campo da capa dentro da vitrine.
+  await assertSucceeds(updateDoc(doc(as(ADMIN), 'trainingCenters', C), { 'showcase.coverUrl': logo.replace('logo', 'cover-1') }));
+  await assertSucceeds(updateDoc(doc(as(OWNER), 'trainingCenters', C), { 'showcase.coverUrl': null }));
+  await denied(updateDoc(doc(as(OWNER), 'trainingCenters', C), { 'showcase.coverUrl': 'http://x/a.jpg' }));
+  await denied(updateDoc(doc(as(COACH), 'trainingCenters', C), { 'showcase.coverUrl': logo }));
+});
+
 test('contratos: gestor cria e publica modelo (versão não volta); recepção lê; contrato do aluno só o servidor grava', async () => {
   const tpl = { name: 'Matrícula · adulto', kind: 'enrollment', status: 'draft', version: 0, body: '', draftBody: 'Texto {{aluno.nome}}', optional: false };
   const ref = (uid, id = 't1') => doc(as(uid), 'trainingCenters', C, 'contractTemplates', id);

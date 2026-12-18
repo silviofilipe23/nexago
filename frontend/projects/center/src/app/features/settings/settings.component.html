@@ -20,6 +20,7 @@
   @if (ctx.center(); as c) {
     @switch (tab()) {
       @case ('dados') {
+        <ct-center-identity [editable]="editable()" />
         <div class="ct-grid-aside">
           <form class="ct-card" [formGroup]="form" (ngSubmit)="saveProfile()">
             <div class="ct-card-head">

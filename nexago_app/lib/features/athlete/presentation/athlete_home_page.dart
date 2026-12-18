@@ -22,7 +22,6 @@ import '../../home_banners/presentation/widgets/home_news_section.dart';
 import '../../athlete_plus/presentation/widgets/athlete_plus_waitlist_card.dart';
 import '../../messages/application/messages_providers.dart';
 import '../domain/athlete_display_name.dart';
-import '../domain/athlete_home_taglines.dart';
 import '../domain/athlete_home_dashboard_logic.dart';
 import '../domain/athlete_home_registration_progress_providers.dart';
 import '../domain/athlete_notifications_providers.dart';
@@ -105,13 +104,6 @@ class AthleteHomePage extends ConsumerWidget {
                               profile != null
                                   ? athleteDisplayName(profile)
                                   : 'Atleta',
-                            ),
-                            // Piada do esporte do atleta, uma por dia.
-                            tagline: athleteHomeTaglineFor(
-                              sport: profile?.primarySportFirestoreId ??
-                                  profile?.sport,
-                              now: DateTime.now(),
-                              seed: profile?.id ?? '',
                             ),
                             xpProgress: summary.xpInCurrentLevel / _xpPerLevel,
                             // O avatar é a ÚNICA entrada para o perfil e os

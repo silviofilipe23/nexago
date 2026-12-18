@@ -6,6 +6,7 @@ import 'package:nexago_app/core/theme/app_theme.dart';
 import 'package:nexago_app/features/arenas/domain/my_booking_item.dart';
 import 'package:nexago_app/features/arenas/domain/my_booking_payment.dart';
 import 'package:nexago_app/features/arenas/domain/my_bookings_providers.dart';
+import 'package:nexago_app/features/athlete/domain/athlete_home_taglines.dart';
 import 'package:nexago_app/features/athlete/domain/gamification_models.dart';
 import 'package:nexago_app/features/athlete/domain/gamification_providers.dart';
 import 'package:nexago_app/features/athlete/presentation/athlete_home_page.dart';
@@ -54,6 +55,14 @@ Future<void> _pump(
 
 void main() {
   setUpAll(() => initializeDateFormatting('pt_BR'));
+
+  testWidgets('topo sem frase do dia embaixo do nome', (tester) async {
+    await _pump(tester, const []);
+    expect(find.textContaining('Oi, '), findsOneWidget);
+    for (final phrase in athleteHomeTaglines.values.expand((p) => p)) {
+      expect(find.text(phrase), findsNothing, reason: phrase);
+    }
+  });
 
   testWidgets('sem reserva: o card não aparece', (tester) async {
     await _pump(tester, const []);

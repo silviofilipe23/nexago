@@ -8,13 +8,12 @@ import '../../../../../core/theme/app_theme_colors.dart';
 import '../../../../../core/theme/app_typography.dart';
 
 /// Topo da Início: avatar com o anel de XP, "Oi, Nome ⌄" e, à direita,
-/// mensagens e sino; a frase do dia vem embaixo, na largura toda. Sem arte de fundo: o topo é de app, não de
-/// página, e o primeiro card aparece logo abaixo.
+/// mensagens e sino. Sem arte de fundo: o topo é de app, não de página, e o
+/// primeiro card aparece logo abaixo.
 class AthleteHomeTopBar extends StatelessWidget {
   const AthleteHomeTopBar({
     super.key,
     required this.name,
-    required this.tagline,
     required this.avatar,
     required this.xpProgress,
     required this.onIdentityTap,
@@ -23,7 +22,6 @@ class AthleteHomeTopBar extends StatelessWidget {
   });
 
   final String name;
-  final String tagline;
 
   /// Avatar de 38 (com a moldura do Sand Rank quando ligada), dentro do anel.
   final Widget avatar;
@@ -96,21 +94,6 @@ class AthleteHomeTopBar extends StatelessWidget {
               ],
             ),
           ),
-          // A frase do dia vem embaixo, na largura toda: inteira, sem "…".
-          if (tagline.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(
-              tagline,
-              key: const Key('athlete-home-tagline'),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.ui(
-                fontSize: 13,
-                height: 18 / 13,
-                color: colors.onSurfaceMuted,
-              ),
-            ),
-          ],
         ],
       ),
     );

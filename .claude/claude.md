@@ -53,3 +53,10 @@ Instalado no escopo do projeto, versionado. Detalhes em `docs/ecc.md`.
 - Regras em `.claude/rules/ecc/`: `common` (sempre), `dart`, `typescript`, `angular` (só nos arquivos do tipo).
 - Regra de negócio da Nexa (`nexago-*`, `.claude/docs/`) vence qualquer regra genérica do ECC.
 - Não instalar o ECC por outro caminho (manual, `install.sh`, `/plugin install`): duplica skills e hooks.
+
+Impeccable (skill de design)
+
+Versionado em `.claude/skills/impeccable/` + `.claude/agents/impeccable-*.md`, sem o hook. Detalhes em `docs/impeccable.md`.
+
+- `/impeccable critique|audit|polish <alvo>` para revisar telas existentes; `nexago-design-system` e regras do produto vencem.
+- Não instalar também pelo plugin: duplica a skill.

@@ -7,6 +7,7 @@ import {
   groupPlan,
   groupPlanLabel,
   identityErrors,
+  accountRow,
   importPayloadRows,
   isMondayKey,
   parseImportText,
@@ -128,17 +129,40 @@ describe('escada.model · lista colada', () => {
     expect(parseImportText('Bia', ['Única'])[0]!.category).toBe('Única');
   });
 
-  it('não deixa a mesma conta em duas linhas', () => {
-    const rows = parseImportText('Ana ; A\nAna Maria ; A', ['A']).map((r) => ({ ...r, athleteId: 'u1', athleteName: 'Ana' }));
-    expect(withDuplicateErrors(rows).map((r) => r.error)).toEqual([null, 'Mesma conta da linha 1.']);
+  it('não deixa a mesma conta em duas linhas e aponta o nº da primeira', () => {
+    const rows = parseImportText('Ana ; A\n\nAna Maria ; A', ['A']).map((r) => ({ ...r, athleteId: 'u1', athleteName: 'Ana' }));
+    expect(withDuplicateErrors(rows).map((r) => r.error)).toEqual([null, 'Mesma conta do nº 1.']);
   });
 
-  it('manda a conta quando vinculada e o nome quando vira convite', () => {
-    const [linked, invite] = parseImportText('Ana ; A\nBia ; B ; novo', ['A', 'B']);
-    expect(importPayloadRows([{ ...linked!, athleteId: 'u1', athleteName: 'Ana' }, invite!])).toEqual([
-      { athleteId: 'u1', category: 'A', newcomer: false },
-      { name: 'Bia', category: 'B', newcomer: true },
+  it('linha colada começa sem conta', () => {
+    expect(parseImportText('Ana ; A', ['A'])[0]!.athleteId).toBeNull();
+  });
+
+  it('atleta escolhido pela busca entra com a conta e pede a categoria quando há mais de uma', () => {
+    const one = accountRow({ uid: 'u9', name: 'Bia' }, ['Única'], 7);
+    expect([one.line, one.name, one.athleteId, one.athleteName, one.category, one.error]).toEqual([
+      7, 'Bia', 'u9', 'Bia', 'Única', null,
     ]);
+    const many = accountRow({ uid: 'u9', name: 'Bia' }, ['A', 'B'], 1);
+    expect([many.category, many.error]).toEqual(['', 'Informe a categoria.']);
+  });
+
+  it('manda só a conta de cada atleta, nunca o nome', () => {
+    const [ana, bia] = parseImportText('Ana ; A\nBia ; B ; novo', ['A', 'B']);
+    expect(
+      importPayloadRows([
+        { ...ana!, athleteId: 'u1', athleteName: 'Ana' },
+        { ...bia!, athleteId: 'u2', athleteName: 'Bia' },
+      ]),
+    ).toEqual([
+      { athleteId: 'u1', category: 'A', newcomer: false },
+      { athleteId: 'u2', category: 'B', newcomer: true },
+    ]);
+  });
+
+  it('recusa montar o envio com linha sem conta', () => {
+    const [ana] = parseImportText('Ana ; A', ['A']);
+    expect(() => importPayloadRows([ana!])).toThrowError(/sem conta/);
   });
 });
 

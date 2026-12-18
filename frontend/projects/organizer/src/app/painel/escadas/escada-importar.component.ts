@@ -1,11 +1,20 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
-import { athleteDisplayName, searchAthletes, type AthleteSearchResult } from '../data/athlete-search-repository';
-import { importLadderEntries, type LadderInvite } from '../data/ladders-repository';
+import { NgTemplateOutlet } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import {
+  athleteIdentity,
+  athleteIdentityLabel,
+  type AthleteSearchResult,
+} from '../data/athlete-search-repository';
+import type { LadderInvite } from '../data/ladders-repository';
+import { initialsOf } from '../data/mock-data';
+import { OgAvatarComponent } from '../ui/avatar.component';
 import { OgCardComponent } from '../ui/card.component';
 import { OgIconComponent } from '../ui/icon.component';
+import { EscadaImportarApi } from './escada-importar.api';
 import { friendlyLadderError } from './escada-errors';
 import {
   MAX_IMPORT_ROWS,
+  accountRow,
   importPayloadRows,
   parseImportText,
   withDuplicateErrors,
@@ -13,21 +22,26 @@ import {
   type LadderDivision,
 } from './escada.model';
 
-/** Colar a lista do ano anterior, conferir linha a linha e vincular quem tem conta.
+/** Onde a busca de conta está aberta: numa linha da lista, ou no fim para adicionar atleta. */
+type SearchTarget = number | 'new';
+
+/** Monta a lista inicial da divisão. Todo atleta entra pela conta nexaGO: o organizador cola a
+ *  lista do ano anterior (para manter a ordem) e escolhe a conta de cada linha na busca, ou monta
+ *  a lista direto pela busca. Linha sem conta não entra: ou ganha a conta, ou sai da lista.
  *
- *  Vincular é manual de propósito: buscar 100 nomes sozinho seria 100 consultas e casaria
- *  homônimos errado. Sem conta vinculada, a linha vira convite (o servidor gera o token e o
- *  atleta guarda a posição se aceitar antes da 1ª rodada). */
+ *  Escolher a conta é manual de propósito: buscar 100 nomes sozinho seria 100 consultas e casaria
+ *  homônimos errado. */
 @Component({
   selector: 'og-escada-importar',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [OgCardComponent, OgIconComponent],
+  imports: [NgTemplateOutlet, OgAvatarComponent, OgCardComponent, OgIconComponent],
   template: `
     <og-card [title]="'Importar lista · ' + division().label" icon="users">
-      @if (rows().length === 0) {
+      @if (!reviewing()) {
         <p class="og-imp-help">
-          Cole a lista na ordem do ranking anterior, um atleta por linha: <code>Nome ; Categoria</code>. A numeração da planilha
-          pode vir junto. Marque <code>novato</code> numa terceira coluna para quem entra agora: ele vai para o fim do bloco da
+          Todo atleta do ranking precisa ter conta na nexaGO. Cole a lista na ordem do ranking anterior, um atleta por
+          linha: <code>Nome ; Categoria</code>, e depois escolha a conta de cada um na busca. A numeração da planilha pode
+          vir junto. Marque <code>novato</code> numa terceira coluna para quem entra agora: ele vai para o fim do bloco da
           categoria. Categorias desta divisão: <strong>{{ division().categories.join(', ') }}</strong>.
         </p>
         <textarea
@@ -38,30 +52,43 @@ import {
           placeholder="1. João Silva ; A&#10;2. Pedro Souza ; A&#10;3. Carlos Lima ; B&#10;Marcos Dias ; C ; novato"
         ></textarea>
         <div class="og-imp-actions">
+          <button type="button" class="og-ghost-btn" (click)="startByAccount()">Escolher atletas pela conta</button>
           <button type="button" class="og-mini-btn og-mini-btn-primary" [disabled]="text().trim() === ''" (click)="read()">
             Conferir lista
           </button>
         </div>
       } @else {
         <div class="og-imp-summary">
-          <span><strong>{{ rows().length }}</strong> linhas</span>
+          <span><strong>{{ rows().length }}</strong> {{ rows().length === 1 ? 'atleta' : 'atletas' }}</span>
           <span><strong>{{ linkedCount() }}</strong> com conta</span>
-          <span><strong>{{ rows().length - linkedCount() }}</strong> viram convite</span>
+          @if (missingCount() > 0) {
+            <span class="og-imp-warn"><strong>{{ missingCount() }}</strong> sem conta</span>
+          }
           @if (errorCount() > 0) {
             <span class="og-imp-bad"><strong>{{ errorCount() }}</strong> com erro</span>
           }
         </div>
+        @if (missingCount() > 0) {
+          <p class="og-imp-note">
+            Escolha a conta nexaGO de cada atleta ou tire da lista quem ainda não tem conta. Quem não tem cria a conta no app
+            nexaGO e depois entra pela busca.
+          </p>
+        }
         <div class="og-imp-list">
           @for (row of rows(); track row.line; let i = $index) {
             <div class="og-imp-row" [class.bad]="row.error">
               <span class="og-imp-pos">{{ i + 1 }}</span>
               <span class="og-imp-name">
                 <span>{{ row.name }}</span>
-                @if (row.athleteName) {
-                  <span class="og-imp-linked"><og-icon name="check" [size]="12" />{{ row.athleteName }}</span>
+                @if (row.athleteId) {
+                  <span class="og-imp-linked">
+                    <og-icon name="check" [size]="12" />{{ row.athleteName === row.name ? 'Conta nexaGO' : row.athleteName }}
+                  </span>
+                } @else {
+                  <span class="og-imp-missing">Sem conta nexaGO</span>
                 }
                 @if (row.error) {
-                  <span class="og-imp-err">Linha {{ row.line }}: {{ row.error }}</span>
+                  <span class="og-imp-err">{{ row.error }}</span>
                 }
               </span>
               <select class="og-select-el og-imp-cat" [attr.aria-label]="'Categoria de ' + row.name" (change)="setCategory(i, $any($event.target).value)">
@@ -74,42 +101,29 @@ import {
                 <input type="checkbox" [checked]="row.newcomer" (change)="setNewcomer(i, $any($event.target).checked)" />
                 Novato
               </label>
-              @if (row.athleteId) {
-                <button type="button" class="og-ghost-btn" (click)="unlink(i)">Desvincular</button>
-              } @else {
-                <button type="button" class="og-ghost-btn" (click)="openSearch(i)">Vincular conta</button>
-              }
+              <span class="og-imp-acts">
+                <button type="button" class="og-ghost-btn" (click)="openSearch(i)">
+                  {{ row.athleteId ? 'Trocar conta' : 'Escolher conta' }}
+                </button>
+                <button type="button" class="og-ghost-btn" [attr.aria-label]="'Tirar ' + row.name + ' da lista'" (click)="remove(i)">
+                  Tirar
+                </button>
+              </span>
             </div>
-            @if (searchIndex() === i) {
-              <div class="og-imp-search">
-                <input
-                  class="og-input-el"
-                  [value]="searchTerm()"
-                  (input)="searchTerm.set($any($event.target).value)"
-                  (keydown.enter)="runSearch()"
-                  [attr.aria-label]="'Buscar conta de ' + row.name"
-                />
-                <button type="button" class="og-mini-btn" [disabled]="searching()" (click)="runSearch()">Buscar</button>
-                <button type="button" class="og-ghost-btn" (click)="closeSearch()">Fechar</button>
-                <div class="og-imp-results">
-                  @if (searching()) {
-                    <span class="og-imp-muted">Buscando…</span>
-                  } @else if (searchDone() && results().length === 0) {
-                    <span class="og-imp-muted">Nenhuma conta com esse nome. Sem conta, a linha vira convite.</span>
-                  }
-                  @for (a of results(); track a.uid) {
-                    <button type="button" class="og-imp-result" (click)="link(i, a)">
-                      {{ nameOf(a) }}
-                      @if (a.nickname) {
-                        <span class="og-imp-muted">· {{ a.nickname }}</span>
-                      }
-                    </button>
-                  }
-                </div>
-              </div>
+            @if (searchTarget() === i) {
+              <ng-container *ngTemplateOutlet="searchPanel; context: { $implicit: i, label: 'Buscar conta de ' + row.name }" />
             }
           }
         </div>
+        @if (searchTarget() === 'new') {
+          <ng-container *ngTemplateOutlet="searchPanel; context: { $implicit: 'new', label: 'Buscar atleta pelo nome ou apelido' }" />
+        } @else {
+          <div class="og-imp-add">
+            <button type="button" class="og-ghost-btn" (click)="openSearch('new')">
+              <og-icon name="plus" [size]="14" /> Adicionar atleta
+            </button>
+          </div>
+        }
         @if (rows().length > maxRows) {
           <div class="og-alert" role="alert">Envie no máximo {{ maxRows }} atletas por vez.</div>
         }
@@ -119,11 +133,51 @@ import {
         <div class="og-imp-actions">
           <button type="button" class="og-ghost-btn" [disabled]="saving()" (click)="reset()">Voltar ao texto</button>
           <button type="button" class="og-mini-btn og-mini-btn-primary" [disabled]="!canImport() || saving()" (click)="submit()">
-            {{ saving() ? 'Importando…' : 'Importar ' + rows().length + ' atletas' }}
+            {{ saving() ? 'Importando…' : 'Importar ' + rows().length + (rows().length === 1 ? ' atleta' : ' atletas') }}
           </button>
         </div>
       }
     </og-card>
+
+    <ng-template #searchPanel let-target let-label="label">
+      <div class="og-imp-search" [class.add]="target === 'new'">
+        @if (target === 'new') {
+          <span class="og-imp-search-label">Só aparecem atletas com conta na nexaGO.</span>
+        }
+        <input
+          class="og-input-el"
+          [value]="searchTerm()"
+          (input)="searchTerm.set($any($event.target).value)"
+          (keydown.enter)="runSearch()"
+          [attr.aria-label]="label"
+          [placeholder]="label"
+        />
+        <button type="button" class="og-mini-btn" [disabled]="searching()" (click)="runSearch()">Buscar</button>
+        <button type="button" class="og-ghost-btn" (click)="closeSearch()">Fechar</button>
+        <div class="og-imp-results">
+          @if (searching()) {
+            <span class="og-imp-muted">Buscando…</span>
+          } @else if (searchDone() && results().length === 0) {
+            <span class="og-imp-muted">
+              Nenhuma conta com esse nome. Sem conta na nexaGO o atleta não entra no ranking: ele cria a conta no app e
+              depois você o adiciona aqui.
+            </span>
+          }
+          @for (a of results(); track a.uid) {
+            @let who = identityOf(a);
+            <button type="button" class="og-imp-result" (click)="pick(target, a)">
+              <og-avatar [initials]="initials(who.fullName)" [photoUrl]="a.photoUrl" [size]="28" />
+              <span>
+                {{ who.fullName }}
+                @if (who.nickname) {
+                  <span class="og-imp-muted">· {{ who.nickname }}</span>
+                }
+              </span>
+            </button>
+          }
+        </div>
+      </div>
+    </ng-template>
   `,
   styles: `
     .og-imp-help {
@@ -175,7 +229,7 @@ import {
     }
     .og-imp-row {
       display: grid;
-      grid-template-columns: 36px minmax(0, 1fr) 88px 88px 132px;
+      grid-template-columns: 36px minmax(0, 1fr) 88px 88px 190px;
       align-items: center;
       gap: 10px;
       padding: 8px 0;
@@ -209,6 +263,29 @@ import {
     .og-imp-err {
       font-size: 12px;
     }
+    .og-imp-missing {
+      font-size: 12px;
+      color: var(--nx-pending);
+    }
+    .og-imp-warn,
+    .og-imp-warn strong {
+      color: var(--nx-pending);
+    }
+    .og-imp-note {
+      margin: 0 0 12px;
+      font-family: var(--nx-font-ui);
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--nx-pending);
+    }
+    .og-imp-acts {
+      display: inline-flex;
+      gap: 4px;
+      justify-content: flex-end;
+    }
+    .og-imp-add {
+      padding: 10px 0 0;
+    }
     .og-imp-cat {
       width: 88px;
     }
@@ -228,6 +305,16 @@ import {
       padding: 10px 0 12px 46px;
       border-bottom: 1px solid var(--nx-line);
     }
+    .og-imp-search.add {
+      padding-left: 0;
+      border-bottom: 0;
+    }
+    .og-imp-search-label {
+      flex-basis: 100%;
+      font-family: var(--nx-font-ui);
+      font-size: 12px;
+      color: var(--nx-text-mute);
+    }
     .og-imp-search .og-input-el {
       flex: 1;
       min-width: 200px;
@@ -239,6 +326,9 @@ import {
       gap: 4px;
     }
     .og-imp-result {
+      display: flex;
+      align-items: center;
+      gap: 10px;
       text-align: left;
       padding: 8px 10px;
       border-radius: var(--nx-r-2);
@@ -260,6 +350,8 @@ import {
   `,
 })
 export class EscadaImportarComponent {
+  private readonly api = inject(EscadaImportarApi);
+
   readonly ladderId = input.required<string>();
   readonly division = input.required<LadderDivision>();
   /** Contas já na lista desta divisão: a busca não as oferece de novo. */
@@ -268,15 +360,22 @@ export class EscadaImportarComponent {
 
   protected readonly maxRows = MAX_IMPORT_ROWS;
   protected readonly text = signal('');
+  /** Revisando a lista (colada ou montada pela busca) em vez do texto. */
+  protected readonly reviewing = signal(false);
   private readonly parsed = signal<ImportRow[]>([]);
   protected readonly rows = computed(() => withDuplicateErrors(this.parsed()));
   protected readonly linkedCount = computed(() => this.rows().filter((r) => r.athleteId).length);
+  protected readonly missingCount = computed(() => this.rows().length - this.linkedCount());
   protected readonly errorCount = computed(() => this.rows().filter((r) => r.error).length);
   protected readonly canImport = computed(
-    () => this.rows().length > 0 && this.rows().length <= MAX_IMPORT_ROWS && this.errorCount() === 0,
+    () =>
+      this.rows().length > 0 &&
+      this.rows().length <= MAX_IMPORT_ROWS &&
+      this.missingCount() === 0 &&
+      this.errorCount() === 0,
   );
 
-  protected readonly searchIndex = signal<number | null>(null);
+  protected readonly searchTarget = signal<SearchTarget | null>(null);
   protected readonly searchTerm = signal('');
   protected readonly searching = signal(false);
   protected readonly searchDone = signal(false);
@@ -285,17 +384,25 @@ export class EscadaImportarComponent {
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
 
-  protected nameOf(a: AthleteSearchResult): string {
-    return athleteDisplayName(a);
-  }
+  protected readonly identityOf = athleteIdentity;
+  protected readonly initials = initialsOf;
 
   protected read(): void {
     this.error.set(null);
     this.parsed.set(parseImportText(this.text(), this.division().categories));
+    this.reviewing.set(true);
+  }
+
+  protected startByAccount(): void {
+    this.error.set(null);
+    this.parsed.set([]);
+    this.reviewing.set(true);
+    this.openSearch('new');
   }
 
   protected reset(): void {
     this.parsed.set([]);
+    this.reviewing.set(false);
     this.closeSearch();
   }
 
@@ -315,16 +422,21 @@ export class EscadaImportarComponent {
     this.patchRow(index, (r) => ({ ...r, newcomer }));
   }
 
-  protected openSearch(index: number): void {
-    this.searchIndex.set(index);
-    this.searchTerm.set(this.parsed()[index]?.name ?? '');
+  protected remove(index: number): void {
+    this.parsed.update((rows) => rows.filter((_, i) => i !== index));
+    this.closeSearch();
+  }
+
+  protected openSearch(target: SearchTarget): void {
+    this.searchTarget.set(target);
     this.results.set([]);
     this.searchDone.set(false);
-    void this.runSearch();
+    this.searchTerm.set(target === 'new' ? '' : this.parsed()[target]?.name ?? '');
+    if (target !== 'new') void this.runSearch();
   }
 
   protected closeSearch(): void {
-    this.searchIndex.set(null);
+    this.searchTarget.set(null);
     this.results.set([]);
   }
 
@@ -334,7 +446,7 @@ export class EscadaImportarComponent {
     this.searching.set(true);
     try {
       const exclude = [...this.takenUids(), ...this.parsed().map((r) => r.athleteId).filter((id): id is string => !!id)];
-      this.results.set(await searchAthletes(term, exclude));
+      this.results.set(await this.api.search(term, exclude));
     } catch {
       this.results.set([]);
     } finally {
@@ -343,13 +455,19 @@ export class EscadaImportarComponent {
     }
   }
 
-  protected link(index: number, athlete: AthleteSearchResult): void {
-    this.patchRow(index, (r) => ({ ...r, athleteId: athlete.uid, athleteName: athleteDisplayName(athlete) }));
+  protected pick(target: SearchTarget, athlete: AthleteSearchResult): void {
+    const name = athleteIdentityLabel(athleteIdentity(athlete));
+    if (target === 'new') {
+      const line = Math.max(0, ...this.parsed().map((r) => r.line)) + 1;
+      this.parsed.update((rows) => [...rows, accountRow({ uid: athlete.uid, name }, this.division().categories, line)]);
+      // Continua aberta para adicionar o próximo.
+      this.searchTerm.set('');
+      this.results.set([]);
+      this.searchDone.set(false);
+      return;
+    }
+    this.patchRow(target, (r) => ({ ...r, athleteId: athlete.uid, athleteName: name }));
     this.closeSearch();
-  }
-
-  protected unlink(index: number): void {
-    this.patchRow(index, (r) => ({ ...r, athleteId: null, athleteName: null }));
   }
 
   protected async submit(): Promise<void> {
@@ -357,9 +475,10 @@ export class EscadaImportarComponent {
     this.saving.set(true);
     this.error.set(null);
     try {
-      const out = await importLadderEntries(this.ladderId(), this.division().id, importPayloadRows(this.rows()));
+      const out = await this.api.importEntries(this.ladderId(), this.division().id, importPayloadRows(this.rows()));
       this.parsed.set([]);
       this.text.set('');
+      this.reviewing.set(false);
       this.imported.emit(out);
     } catch (e) {
       this.error.set(friendlyLadderError(e, 'Não foi possível importar a lista. Confira a lista do ranking antes de tentar de novo.'));

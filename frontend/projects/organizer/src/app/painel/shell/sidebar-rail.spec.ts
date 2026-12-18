@@ -1,6 +1,7 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { SIDEBAR_RAIL_STORAGE_KEY, SidebarRailService } from './sidebar-rail';
+import { SidebarRailService, provideSidebarRail } from '@nexago/sidebar-rail';
+import { SIDEBAR_RAIL_STORAGE_KEY } from './sidebar-rail';
 
 interface FakeRect {
   top: number;
@@ -21,7 +22,7 @@ function viewportBetween(top: number, bottom: number): HTMLElement {
 
 describe('SidebarRailService', () => {
   function create(): SidebarRailService {
-    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), SidebarRailService] });
+    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection(), provideSidebarRail(SIDEBAR_RAIL_STORAGE_KEY)] });
     return TestBed.inject(SidebarRailService);
   }
 

@@ -41,7 +41,7 @@
     </div>
   }
   @default {
-    <div class="shell" [class.collapsed]="collapsed()">
+    <div class="shell" [class.rail]="rail.active()">
       <header class="topbar">
         <button type="button" class="icon-btn" aria-label="Abrir menu" aria-controls="ct-nav" [attr.aria-expanded]="menuOpen()" (click)="menuOpen.set(!menuOpen())">
           <ct-icon name="menu" [size]="20" />
@@ -54,13 +54,30 @@
         <div class="backdrop" (click)="closeAll()" aria-hidden="true"></div>
       }
 
-      <aside id="ct-nav" class="sidebar" [class.open]="menuOpen()">
-        <div class="brand">
-          <img class="mark" src="/brand/logo.png" alt="" width="30" height="30" />
-          <div class="wordmark">
-            <div class="name">nexa<span>GO</span></div>
-            <div class="tag">Centro de Treinamento</div>
+      <!-- (scroll): a etiqueta do menu recolhido é fixa na janela; rolou, ela acompanha o item. -->
+      <aside #sidebar id="ct-nav" class="sidebar" [class.open]="menuOpen()" (scroll)="rail.followScroll(sidebar)">
+        <div class="sidebar-head">
+          <div class="brand">
+            <img class="mark" src="/brand/logo.png" alt="" width="30" height="30" />
+            <div class="wordmark">
+              <div class="name">nexa<span>GO</span></div>
+              <div class="tag">Centro de Treinamento</div>
+            </div>
           </div>
+          <!-- Mesmo padrão dos outros painéis: no topo, ao lado da marca, pra nunca ficar abaixo
+               da dobra. Só no desktop (o CSS esconde onde o menu vira gaveta). O nome diz o que o
+               botão faz agora, por isso não leva aria-expanded. -->
+          <button
+            type="button"
+            class="rail-toggle"
+            aria-controls="ct-nav"
+            [attr.aria-label]="railToggleLabel()"
+            [attr.title]="rail.active() ? null : railToggleLabel()"
+            [nxRailTip]="railToggleLabel()"
+            (click)="toggleRail()"
+          >
+            <ct-icon [name]="rail.active() ? 'sidebarExpand' : 'sidebarCollapse'" [size]="17" />
+          </button>
         </div>
 
         <div class="switch-wrap">
@@ -69,8 +86,7 @@
             class="switcher"
             [class.open]="switcherOpen()"
             [attr.aria-expanded]="switcherOpen()"
-            [attr.aria-label]="collapsed() ? 'Trocar de centro · ' + center()!.name : null"
-            [attr.title]="collapsed() ? center()!.name : null"
+            [nxRailTip]="center()!.name"
             (click)="switcherOpen.set(!switcherOpen())"
           >
             <ct-center-avatar [id]="centerId()" [name]="center()!.name" [size]="28" />
@@ -113,8 +129,7 @@
                   class="nav-item"
                   [routerLink]="['/centro', centerId(), item.path]"
                   routerLinkActive="active"
-                  [attr.aria-label]="collapsed() ? item.label + (item.badge > 0 ? ' · ' + item.badge + ' pendentes' : '') : null"
-                  [attr.title]="collapsed() ? item.label : null"
+                  [nxRailTip]="item.label"
                   (click)="closeAll()"
                 >
                   <ct-icon [name]="item.icon" [size]="17" />
@@ -132,8 +147,7 @@
               class="nav-item"
               [routerLink]="['/centro', centerId(), 'ajuda']"
               routerLinkActive="active"
-              [attr.aria-label]="collapsed() ? 'Documentação' : null"
-              [attr.title]="collapsed() ? 'Documentação' : null"
+              nxRailTip="Documentação"
               (click)="closeAll()"
             >
               <ct-icon name="help" [size]="17" />
@@ -144,26 +158,13 @@
 
         <div class="spacer"></div>
 
-        <button
-          type="button"
-          class="nav-item collapse-btn"
-          aria-controls="ct-nav"
-          [attr.aria-expanded]="!collapsed()"
-          [attr.aria-label]="collapsed() ? 'Expandir menu' : 'Recolher menu'"
-          [attr.title]="collapsed() ? 'Expandir menu' : 'Recolher menu'"
-          (click)="toggleCollapsed()"
-        >
-          <ct-icon name="sidebar" [size]="17" class="collapse-icon" />
-          <span class="ct-grow label">Recolher menu</span>
-        </button>
-
         <div class="user-row">
-          <span class="avatar" aria-hidden="true" [attr.title]="collapsed() ? displayName() + ' · ' + roleLabel() : null">{{ initials() }}</span>
+          <span class="avatar" aria-hidden="true" [nxRailTip]="displayName() + ' · ' + roleLabel()">{{ initials() }}</span>
           <span class="who">
             <span class="who-name">{{ displayName() }}</span>
             <span class="ct-kick">{{ roleLabel() }}</span>
           </span>
-          <button type="button" class="icon-btn small" aria-label="Sair" title="Sair" (click)="signOut()">
+          <button type="button" class="icon-btn small" aria-label="Sair" [attr.title]="rail.active() ? null : 'Sair'" nxRailTip="Sair" (click)="signOut()">
             <ct-icon name="logout" [size]="15" />
           </button>
         </div>
@@ -184,6 +185,8 @@
         }
         <router-outlet />
       </main>
+      <!-- Nome do item no menu recolhido: fora da sidebar, que cortaria o que saísse dela. -->
+      <nx-rail-tip />
       <ct-photo-viewer />
     </div>
   }

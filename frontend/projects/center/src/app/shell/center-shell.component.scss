@@ -21,7 +21,15 @@
   display: flex; flex-direction: column; padding: 18px 14px;
 }
 
-.brand { display: flex; align-items: center; gap: 11px; padding: 2px 8px 0; }
+.sidebar-head { display: flex; align-items: center; gap: 6px; }
+.brand { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; padding: 2px 8px 0; }
+
+/* Recolher/expandir o menu (desktop): ao lado da marca, igual aos outros painéis. */
+.rail-toggle {
+  width: 32px; height: 32px; flex: none; display: grid; place-items: center; cursor: pointer;
+  border: none; border-radius: var(--nx-r-2); background: transparent; color: var(--nx-text-dim);
+  &:hover { background: var(--nx-surface-1); color: var(--nx-text); }
+}
 .mark { width: 30px; height: 30px; object-fit: contain; }
 .wordmark { display: flex; flex-direction: column; gap: 1px; }
 .wordmark .name { font-family: var(--nx-font-display); font-weight: 800; font-size: 14.5px; letter-spacing: -0.02em; color: var(--nx-text); }
@@ -73,10 +81,6 @@
 
 .spacer { flex: 1; min-height: 16px; }
 
-.collapse-btn {
-  width: 100%; margin-bottom: 10px; background: transparent; border: 0; cursor: pointer; text-align: left;
-  &:focus-visible { outline: 2px solid var(--nx-orange-500); outline-offset: -2px; }
-}
 
 .user-row { border-top: 1px solid var(--nx-line); display: flex; align-items: center; gap: 10px; padding: 14px 8px 4px; }
 .avatar {
@@ -98,40 +102,9 @@
 
 .topbar, .backdrop { display: none; }
 
-/* Recolhido (só desktop): trilho de ícones; rótulos viram dica (title) e os grupos, divisórias. */
-@media (min-width: 901px) {
-  .shell.collapsed {
-    grid-template-columns: 68px minmax(0, 1fr);
-
-    .sidebar { padding: 18px 10px; overflow-x: hidden; scrollbar-width: none; }
-    .brand { justify-content: center; padding: 2px 0 0; }
-    .wordmark { display: none; }
-
-    .switcher { justify-content: center; padding: 7px 0; }
-    .sw-body { display: none; }
-    .sw-chev { display: none !important; } // o host do ct-icon fixa display inline
-    .pop { position: fixed; top: 64px; left: 76px; }
-
-    .nav { gap: 10px; }
-    .group-kick { display: none; }
-    .group + .group { border-top: 1px solid var(--nx-line); padding-top: 10px; }
-
-    .nav-item { position: relative; justify-content: center; padding: 0; }
-    .label { display: none; }
-    .badge {
-      position: absolute; top: 3px; right: 6px; min-width: 16px; height: 16px; padding: 0 4px;
-      font-size: 9px; box-shadow: 0 0 0 2px #070708;
-    }
-
-    .collapse-icon { transform: scaleX(-1); }
-
-    .user-row { flex-direction: column; gap: 8px; padding: 14px 0 4px; }
-    .who { display: none; }
-  }
-}
-
 @media (max-width: 900px) {
-  .collapse-btn { display: none; }
+  /* Recolher é coisa de desktop: aqui o menu já é gaveta e não ocupa largura nenhuma. */
+  .rail-toggle { display: none; }
   .shell { grid-template-columns: 1fr; }
   .topbar {
     display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 30; padding: 10px 16px;
@@ -141,4 +114,57 @@
   .sidebar { position: fixed; z-index: 50; left: 0; top: 0; width: 264px; transform: translateX(-100%); transition: transform 200ms var(--nx-ease-out); }
   .sidebar.open { transform: none; }
   .backdrop { display: block; position: fixed; inset: 0; z-index: 45; background: rgba(0, 0, 0, 0.55); }
+}
+
+/* ── Menu recolhido (trilho) ─────────────────────────────────────
+   Mesmo padrão do painel do organizador, com o mesmo @nexago/sidebar-rail: no desktop o menu
+   encolhe pra 68px, só os ícones. Quem liga é a classe `rail`, que só existe fora da gaveta (o
+   shell olha a mesma largura); o `@media` é o cinto junto do suspensório.
+
+   Os rótulos NÃO saem do DOM: ficam escondidos só da vista, então o nome acessível de cada item
+   continua sendo o texto dele. Pra quem enxerga, o nome aparece no `<nx-rail-tip>`. */
+@media (min-width: 901px) {
+  @media (prefers-reduced-motion: no-preference) {
+    .shell { transition: grid-template-columns var(--nx-d-base) var(--nx-ease-out); }
+  }
+
+  .shell.rail {
+    grid-template-columns: 68px minmax(0, 1fr);
+
+    /* Sem barra de rolagem: ela roubaria a largura e descentraria os ícones. */
+    .sidebar { padding-left: 10px; padding-right: 10px; scrollbar-width: none; }
+    .sidebar::-webkit-scrollbar { display: none; }
+
+    /* A marca em cima, o botão de expandir logo abaixo. */
+    .sidebar-head { flex-direction: column; gap: 10px; }
+    .brand { flex: none; justify-content: center; padding: 2px 0 0; }
+
+    .wordmark, .sw-body, .label, .who {
+      position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+      overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+    }
+
+    .switcher { justify-content: center; gap: 0; padding: 7px 0; }
+    .sw-chev { display: none !important; } // o host do ct-icon fixa display inline
+    /* O seletor não cabe em 48px: `fixed` porque a sidebar rola e cortaria o que saísse dela. */
+    .pop { position: fixed; top: 64px; left: 76px; }
+
+    /* "Operação", "Comercial"… vira um fio: separa os blocos sem precisar de texto. */
+    .group-kick {
+      height: 1px; margin: 0 12px 9px; padding: 0; overflow: hidden; font-size: 0; background: var(--nx-line);
+    }
+
+    .nav-item { position: relative; justify-content: center; gap: 0; padding: 0; }
+    .badge {
+      position: absolute; top: 2px; right: 4px; min-width: 15px; height: 15px; padding: 0 4px;
+      font-size: 9px; box-shadow: 0 0 0 2px #070708;
+    }
+
+    .user-row { flex-direction: column; gap: 8px; padding: 14px 0 4px; }
+  }
+}
+
+/* Alvo de toque: eixo do ponteiro, não da largura. */
+@media (pointer: coarse) {
+  .rail-toggle { width: 44px; height: 44px; }
 }

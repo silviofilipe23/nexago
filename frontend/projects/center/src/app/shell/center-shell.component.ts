@@ -14,6 +14,7 @@ import { BannerComponent } from '../ui/kit';
 import { PhotoViewerComponent } from '../ui/photo-viewer';
 import { CenterAvatarComponent } from './center-avatar.component';
 import { NAV_GROUPS } from './nav';
+import { readSidebarCollapsed, storeSidebarCollapsed } from './sidebar-collapse';
 import { needsReview } from '../features/requests/request-view';
 
 /**
@@ -39,6 +40,8 @@ export class CenterShellComponent {
 
   protected readonly switcherOpen = signal(false);
   protected readonly menuOpen = signal(false);
+  /** Sidenav recolhido (só ícones) no desktop; o menu do celular sempre abre inteiro. */
+  protected readonly collapsed = signal(readSidebarCollapsed());
   protected readonly roleLabels = ROLE_LABELS;
 
   protected readonly me = this.ctx.me;
@@ -116,6 +119,13 @@ export class CenterShellComponent {
   protected closeAll(): void {
     this.switcherOpen.set(false);
     this.menuOpen.set(false);
+  }
+
+  protected toggleCollapsed(): void {
+    const next = !this.collapsed();
+    this.collapsed.set(next);
+    this.switcherOpen.set(false);
+    storeSidebarCollapsed(next);
   }
 
   protected switchTo(centerId: string): void {

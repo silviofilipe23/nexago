@@ -1255,3 +1255,9 @@ export {
   sweepArenaWeatherCredits,
   withdrawArenaWeatherRequest,
 } from "./arena-weather";
+// Ranking Escada (spec 2026-12-17): lista única, grupos de 4 e sobe e desce por rodada.
+export {
+  ladderAthleteAction,
+  ladderDeadlineSweeper,
+  ladderOrganizerAction,
+} from "./ladder/ladder-callables";

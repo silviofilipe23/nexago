@@ -1,0 +1,160 @@
+import {describe, it} from "node:test";
+import assert from "node:assert/strict";
+import {Timestamp, type Firestore} from "firebase-admin/firestore";
+import {FakeFirestore, type DocData} from "../fake-firestore.test-helper";
+import {ATHLETE_ACTIONS, ORGANIZER_ACTIONS, dispatchLadderAction} from "./ladder-callables";
+import {roundWindow} from "./ladder-calendar";
+import {sweepLadder} from "./ladder-sweeper";
+
+const ORGANIZER = {roles: ["organizer"]};
+const ATHLETE = {roles: ["athlete"]};
+const W1 = roundWindow("2027-02-01", 21, "America/Sao_Paulo");
+const BEFORE_START = Date.UTC(2027, 0, 20, 15);
+const HOUR = 3600_000;
+
+function db(fake: FakeFirestore): Firestore {
+  return fake as unknown as Firestore;
+}
+
+function organizer(fake: FakeFirestore, action: string, input: DocData, nowMs = BEFORE_START) {
+  return dispatchLadderAction(ORGANIZER_ACTIONS, db(fake), "org", ORGANIZER, {action, ...input}, nowMs);
+}
+
+function athlete(fake: FakeFirestore, uid: string, action: string, input: DocData, nowMs: number) {
+  return dispatchLadderAction(ATHLETE_ACTIONS, db(fake), uid, ATHLETE, {action, ...input}, nowMs);
+}
+
+function doc(fake: FakeFirestore, path: string): DocData {
+  const data = fake.store.get(path);
+  assert.ok(data, `doc ausente: ${path}`);
+  return data;
+}
+
+const ATHLETES = ["a1", "a2", "a3", "a4", "a5", "a6", "a7", "a8"];
+
+async function setup(): Promise<{fake: FakeFirestore; ladderId: string}> {
+  const fake = new FakeFirestore();
+  for (const uid of ATHLETES) {
+    fake.seedDoc(`public_profiles/${uid}`, {fullName: `Atleta ${uid}`});
+    fake.seedDoc(`users/${uid}`, {phoneNumber: "(62) 99999-0000"});
+  }
+  const created = await organizer(fake, "create", {
+    name: "Ranking Teste",
+    sport: "padel",
+    divisions: [{label: "Masculino", categories: ["A", "B", "C"]}],
+    firstRoundStartsOn: "2027-02-01",
+  });
+  const ladderId = String(created.result.ladderId);
+  await organizer(fake, "importEntries", {
+    ladderId,
+    divisionId: "masculino",
+    rows: ATHLETES.map((uid, i) => ({athleteId: uid, category: i < 2 ? "A" : "C"})),
+  });
+  return {fake, ladderId};
+}
+
+describe("ladder · fluxo de ponta a ponta (fake)", () => {
+  it("só organizador cria; o perfil de placar é o do padel com set único", async () => {
+    const fake = new FakeFirestore();
+    await assert.rejects(
+      dispatchLadderAction(ORGANIZER_ACTIONS, db(fake), "x", ATHLETE, {action: "create"}, BEFORE_START),
+      /organizadores/);
+    const {fake: f2, ladderId} = await setup();
+    const ladder = doc(f2, `ladders/${ladderId}`);
+    assert.equal(ladder.status, "draft");
+    assert.deepEqual((ladder.scoringProfile as DocData).bestOf, 1);
+    assert.equal((ladder.scoringProfile as DocData).noAd, true);
+    assert.equal(doc(f2, `ladders/${ladderId}/ladderEntries/a8`).position, 8);
+  });
+
+  it("convite sem conta guarda a posição se aceito antes da 1ª rodada", async () => {
+    const {fake, ladderId} = await setup();
+    const out = await organizer(fake, "importEntries", {
+      ladderId, divisionId: "masculino", rows: [{name: "Sem Conta", category: "C"}],
+    });
+    const [invite] = out.result.invites as {token: string; entryId: string}[];
+    fake.seedDoc("public_profiles/novo", {fullName: "Novo"});
+    await athlete(fake, "novo", "join", {token: invite!.token}, BEFORE_START + HOUR);
+    const entry = doc(fake, `ladders/${ladderId}/ladderEntries/novo`);
+    assert.equal(entry.status, "active");
+    assert.equal(entry.position, 9);
+    assert.equal(fake.store.has(`ladders/${ladderId}/ladderEntries/${invite!.entryId}`), false);
+    await assert.rejects(athlete(fake, "a1", "join", {token: invite!.token}, BEFORE_START + HOUR), /Convite/);
+  });
+
+  it("rodada completa: agendamento, placar, contestação, W.O. automático e fechamento", async () => {
+    const {fake, ladderId} = await setup();
+    const published = await organizer(fake, "publishFirstRound", {ladderId}, W1.startsAtMs - HOUR);
+    assert.equal(published.notifications.length, 8);
+    const g1 = `ladders/${ladderId}/ladderGroups/1_masculino_1`;
+    const g2 = `ladders/${ladderId}/ladderGroups/1_masculino_2`;
+    assert.deepEqual(doc(fake, g1).athleteIds, ["a1", "a2", "a3", "a4"]);
+    assert.equal((doc(fake, g1).games as unknown[]).length, 3);
+    assert.equal(doc(fake, g1).responsibleId, "a4");
+
+    // Grupo 1: a4 propõe, todos aceitam, a data fica marcada por consenso.
+    const day2 = W1.startsAtMs + 30 * HOUR;
+    const gameAt = W1.startsAtMs + 4 * 24 * HOUR + 19 * HOUR;
+    await athlete(fake, "a4", "proposeDate", {ladderId, groupId: "1_masculino_1", startsAtMs: gameAt, place: "Arena"}, day2);
+    const proposalId = String(((doc(fake, g1).proposals as DocData[])[0]!).id);
+    for (const uid of ["a1", "a2", "a3"]) {
+      await athlete(fake, uid, "answerProposal", {ladderId, groupId: "1_masculino_1", proposalId, answer: "yes"}, day2 + HOUR);
+    }
+    assert.deepEqual(doc(fake, g1).fixed, {proposalId, by: "consensus"});
+
+    const score = [
+      {sets: [{a: 6, b: 3}]},
+      {sets: [{a: 6, b: 4}]},
+      {sets: [{a: 5, b: 3}], interrupted: true},
+    ];
+    await assert.rejects(
+      athlete(fake, "a1", "reportResult", {ladderId, groupId: "1_masculino_1", games: score}, gameAt - HOUR), /depois da data/);
+    await assert.rejects(
+      athlete(fake, "a5", "reportResult", {ladderId, groupId: "1_masculino_1", games: score}, gameAt + 3 * HOUR), /não está neste grupo/);
+    await athlete(fake, "a1", "reportResult", {ladderId, groupId: "1_masculino_1", games: score}, gameAt + 3 * HOUR);
+    assert.equal(doc(fake, g1).resultStatus, "reported");
+    await athlete(fake, "a3", "contestResult", {ladderId, groupId: "1_masculino_1", reason: "foi 6x2"}, gameAt + 4 * HOUR);
+    assert.equal(doc(fake, g1).resultStatus, "contested");
+    await organizer(fake, "setResult", {ladderId, groupId: "1_masculino_1", games: score}, gameAt + 5 * HOUR);
+    assert.equal(doc(fake, g1).resultStatus, "confirmed");
+
+    // Grupo 2: ninguém propõe. Dia 3 lembra a8; fim do dia 5, a8 leva W.O.
+    const reminder = await sweepLadder(db(fake), ladderId, W1.reminderAtMs + HOUR);
+    assert.ok(reminder.some((n) => n.userId === "a8" && n.type === "ladder_schedule_reminder"));
+    const wo = await sweepLadder(db(fake), ladderId, W1.proposalDeadlineMs + HOUR);
+    assert.ok(wo.some((n) => n.userId === "a8" && n.type === "ladder_walkover"));
+    assert.deepEqual(doc(fake, g2).walkovers, [{uid: "a8", reason: "no_proposal"}]);
+    assert.equal(doc(fake, g2).nextSweepAt, null);
+
+    // Aviso de pendências e fechamento automático às 12:00 da segunda seguinte.
+    const pending = await sweepLadder(db(fake), ladderId, W1.pendingNoticeAtMs + HOUR);
+    assert.deepEqual(pending.filter((n) => n.type === "ladder_round_pending"), []);
+    const closed = await sweepLadder(db(fake), ladderId, W1.closesAtMs + 60_000);
+    assert.ok(closed.some((n) => n.type === "ladder_round_published"));
+    assert.equal(doc(fake, `ladders/${ladderId}`).currentRound, 2);
+    assert.equal(doc(fake, `ladders/${ladderId}/ladderRounds/1`).status, "closed");
+    assert.equal(doc(fake, g1).status, "closed");
+
+    const a8 = doc(fake, `ladders/${ladderId}/ladderEntries/a8`);
+    assert.equal(a8.consecutiveWalkovers, 1);
+    assert.equal((a8.history as DocData[])[0]!.walkover, true);
+    const positions = ATHLETES.map((uid) => doc(fake, `ladders/${ladderId}/ladderEntries/${uid}`).position as number);
+    assert.deepEqual([...positions].sort((x, y) => x - y), [1, 2, 3, 4, 5, 6, 7, 8]);
+    assert.ok(doc(fake, `ladders/${ladderId}/ladderGroups/2_masculino_1`));
+    // Trava: com a rodada 2 já sendo fechada (sweeper), o botão do organizador recusa.
+    const r2 = `ladders/${ladderId}/ladderRounds/2`;
+    fake.seedDoc(r2, {...doc(fake, r2), status: "closing", closingAt: Timestamp.fromMillis(W1.closesAtMs + 2 * HOUR - 60_000)});
+    await assert.rejects(organizer(fake, "closeRound", {ladderId}, W1.closesAtMs + 2 * HOUR), /sendo fechada/);
+  });
+
+  it("contatos do grupo só para quem é do grupo e para o organizador", async () => {
+    const {fake, ladderId} = await setup();
+    await organizer(fake, "publishFirstRound", {ladderId}, W1.startsAtMs - HOUR);
+    const own = await athlete(fake, "a1", "groupContacts", {ladderId, groupId: "1_masculino_1"}, W1.startsAtMs);
+    assert.equal((own.result.contacts as unknown[]).length, 3);
+    await assert.rejects(athlete(fake, "a5", "groupContacts", {ladderId, groupId: "1_masculino_1"}, W1.startsAtMs), /só para o grupo/);
+    const org = await dispatchLadderAction(ATHLETE_ACTIONS, db(fake), "org", ORGANIZER,
+      {action: "groupContacts", ladderId, groupId: "1_masculino_1"}, W1.startsAtMs);
+    assert.equal((org.result.contacts as unknown[]).length, 4);
+  });
+});

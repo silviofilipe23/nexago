@@ -1,6 +1,8 @@
 # Ranking Escada: lista única, grupos de 4 e sobe e desce por rodada
 
-**Data:** 2026-12-17 · **Status:** rascunho, aguarda o dono confirmar os pontos pendentes
+**Data:** 2026-12-17 · **Status:** aprovada. Os pontos P1 a P5 e as decisões marcadas
+"trocável" seguem as propostas do documento de dúvidas enviado ao organizador; a Fase 1
+está em implementação (núcleo e backend primeiro).
 
 ## Por quê
 
@@ -298,6 +300,21 @@ O núcleo (rodízio, classificação, sobe e desce, prazos) fica em **funções 
 em `functions/src/ladder/`, testadas sem Firestore. As callables só leem,
 chamam o núcleo e gravam numa transação.
 
+**Como ficou na implementação (backend da Fase 1):**
+- As ações da tabela acima viraram **duas callables com `action`**:
+  `ladderOrganizerAction` (`create`, `update`, `importEntries`, `listInvites`,
+  `setCategory`, `markPaid`, `removeEntry`, `publishFirstRound`, `closeRound`,
+  `setResult`, `setManualOrder`, `setWalkover`, `fixDate`) e `ladderAthleteAction`
+  (`join`, `proposeDate`, `answerProposal`, `fixDate`, `reportResult`,
+  `contestResult`, `reportTiebreak`, `groupContacts`). O agendado é
+  `ladderDeadlineSweeper` (a cada 15 min). Menos endpoints para deployar.
+- As subcoleções se chamam `ladderEntries`, `ladderRounds` e `ladderGroups`, e os
+  tokens de convite ficam em `ladderInvites/{token}`, que só o servidor lê.
+- No grupo, os W.O. são gravados como lista `[{uid, reason}]` (lista é trocada
+  inteira no merge; num mapa o W.O. anulado não sumiria). O sweeper acha os grupos
+  pelo campo `nextSweepAt`, sem índice composto.
+- Avisos sem `url` até o app ter a tela do ranking (o app abre `url` como está).
+
 ## Atleta sem conta e a lista inicial
 
 Entrar no ranking exige conta nexaGO, com o cadastro básico do onboarding. Na
@@ -333,7 +350,10 @@ app** antes da 1ª rodada da próxima temporada (a de 2026 abriu em 01/02, entã
 de 2027 deve abrir no começo de fevereiro), contando a revisão da loja. O portal web já serve de
 página pública enquanto o build não sai.
 
-## Pontos pendentes (confirmar com o dono)
+## Decisões (antes pontos pendentes)
+
+Todas seguem a recomendação abaixo. Se o organizador corrigir alguma no documento
+de dúvidas, a mudança entra no núcleo (`functions/src/ladder/`).
 
 **P1. Rating e ranking global: recomendo que NÃO contem na Fase 1.**
 O cálculo de rating (`rating-engine.ts`) e o ranking global
@@ -353,7 +373,8 @@ Alternativas descartadas:
   deixa gente 21 dias parada.
 - Grupo de 3: não fecha jogo de duplas.
 
-Custo do grupo de 5: 5 jogos pedem mais tempo de quadra, cerca de 2h30.
+Custo do grupo de 5: 5 jogos pedem mais tempo de quadra, cerca de 3h (contra as
+2h que o regulamento usa de exemplo no item 10.1).
 
 **P3. Taxa da Nexa: recomendo 8% sobre cada parcela paga pelo app, como no
 torneio** (`TOURNAMENT_FEE_PERCENT`, com a comissão negociada do organizador até

@@ -3797,6 +3797,33 @@ service cloud.firestore {
     }
 
     // Ligas (metadados e gestão de temporada)
+    // Ranking Escada (spec 2026-12-17): lista, rodadas e grupos são públicos
+    // (o ranking aberto substitui a planilha) e escritos só pelas Cloud
+    // Functions (`ladderOrganizerAction`, `ladderAthleteAction`, sweeper).
+    // Nada de telefone nesses docs: o contato do grupo sai por callable.
+    match /ladders/{ladderId} {
+      allow read: if true;
+      allow write: if false;
+      match /ladderEntries/{entryId} {
+        allow read: if true;
+        allow write: if false;
+      }
+      match /ladderRounds/{round} {
+        allow read: if true;
+        allow write: if false;
+      }
+      match /ladderGroups/{groupId} {
+        allow read: if true;
+        allow write: if false;
+      }
+    }
+    // Tokens de convite do Ranking Escada: quem tem o token entra no lugar
+    // importado, então só o servidor lê (cai na negação padrão; regra
+    // explícita para ninguém abrir isso por engano).
+    match /ladderInvites/{token} {
+      allow read, write: if false;
+    }
+
     match /leagues/{leagueId} {
       allow read: if true;
       allow create: if request.auth != null && (

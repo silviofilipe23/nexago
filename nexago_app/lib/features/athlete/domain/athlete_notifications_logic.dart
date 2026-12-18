@@ -502,6 +502,24 @@ AthleteNotificationPresentation _basePresentation(
         iconBackground: AppColors.brand.withValues(alpha: 0.15),
         routePath: resolveNotificationRoute({...data, 'type': type}),
       );
+    // Ranking Escada: sem `url`; o tipo e os ids decidem (grupo ou ranking).
+    case 'ladder_round_published':
+    case 'ladder_date_proposed':
+    case 'ladder_date_fixed':
+    case 'ladder_schedule_reminder':
+    case 'ladder_walkover':
+    case 'ladder_group_walkover':
+    case 'ladder_result_reported':
+    case 'ladder_result_contested':
+    case 'ladder_round_pending':
+    case 'ladder_excluded':
+    case 'ladder_excluded_manager':
+      return AthleteNotificationPresentation(
+        icon: Icons.stairs_outlined,
+        iconColor: AppColors.brand,
+        iconBackground: AppColors.brand.withValues(alpha: 0.15),
+        routePath: resolveNotificationRoute({...data, 'type': type}),
+      );
     case 'tournament_review_request':
     case 'tournament_review_reminder':
       final reviewTournamentId = data['tournamentId'] ?? '';

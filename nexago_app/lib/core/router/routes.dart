@@ -473,6 +473,14 @@ abstract final class AppRoutes {
   static const String raffles = '/sorteios';
   static const String raffleDetail = '/sorteios/:raffleId';
 
+  /// Ranking Escada (lista que sobe e desce, grupos de 4 por rodada): meus
+  /// rankings, o ranking da divisão e o grupo da rodada. Destino dos pushes
+  /// `ladder_*`, que vêm sem `url` (resolvidos pelo tipo).
+  static const String ladders = '/ranking-escada';
+  static const String ladderDetail = '/ranking-escada/:ladderId';
+  static const String ladderGroup =
+      '/ranking-escada/:ladderId/grupos/:groupId';
+
   /// Meu cashback (saldo, regras e extrato). Mesmo caminho do portal e do
   /// `url` dos pushes `cashback_released` / `cashback_expiring`.
   static const String athleteCashback = '/cashback';
@@ -1379,6 +1387,9 @@ abstract final class AppRouteNames {
   static const String benefitsPartnerLead = 'benefitsPartnerLead';
   static const String raffles = 'raffles';
   static const String raffleDetail = 'raffleDetail';
+  static const String ladders = 'ladders';
+  static const String ladderDetail = 'ladderDetail';
+  static const String ladderGroup = 'ladderGroup';
   static const String athleteCashback = 'athleteCashback';
   static const String bookingWeatherChoice = 'bookingWeatherChoice';
   static const String bookingArenaReview = 'bookingArenaReview';

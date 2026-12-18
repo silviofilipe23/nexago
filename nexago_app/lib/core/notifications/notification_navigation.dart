@@ -630,6 +630,21 @@ String? resolveNotificationRoute(Map<String, dynamic> data) {
         .replaceAll(':raffleId', Uri.encodeComponent(raffleId));
   }
 
+  // Ranking Escada (`ladder_*`): o push vem sem `url`. Com `groupId`, abre o
+  // grupo da rodada; só com `ladderId`, o ranking; sem os dois, a lista.
+  if (type.startsWith('ladder_')) {
+    final ladderId = (data['ladderId'] as String?)?.trim() ?? '';
+    final groupId = (data['groupId'] as String?)?.trim() ?? '';
+    if (ladderId.isEmpty) return AppRoutes.ladders;
+    final ladderPath = Uri.encodeComponent(ladderId);
+    if (groupId.isEmpty) {
+      return AppRoutes.ladderDetail.replaceAll(':ladderId', ladderPath);
+    }
+    return AppRoutes.ladderGroup
+        .replaceAll(':ladderId', ladderPath)
+        .replaceAll(':groupId', Uri.encodeComponent(groupId));
+  }
+
   // Post do blog (e resposta à dúvida nele): sem `url`, monta pelo `postId`;
   // sem os dois, o feed.
   if (type == blogPostNotificationType ||

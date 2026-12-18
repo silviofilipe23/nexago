@@ -189,6 +189,9 @@ import '../../features/benefits_club/presentation/my_benefits_page.dart';
 import '../../features/benefits_club/presentation/benefits_search_page.dart';
 import '../../features/benefits_club/presentation/partner_lead_form_page.dart';
 import '../../features/cashback/presentation/cashback_page.dart';
+import '../../features/ladder/presentation/ladder_group_page.dart';
+import '../../features/ladder/presentation/ladder_list_page.dart';
+import '../../features/ladder/presentation/ladder_page.dart';
 import '../../features/raffle/presentation/raffle_detail_page.dart';
 import '../../features/raffle/presentation/raffle_list_page.dart';
 import '../../features/weather/presentation/booking_weather_choice_page.dart';
@@ -1772,6 +1775,26 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       ),
       // Sorteio nexaGO: `?ref=` é o código de indicação do amigo que mandou o
       // link (vai no `joinRaffle`).
+      GoRoute(
+        path: AppRoutes.ladders,
+        name: AppRouteNames.ladders,
+        builder: (context, state) => const LadderListPage(),
+      ),
+      GoRoute(
+        path: AppRoutes.ladderDetail,
+        name: AppRouteNames.ladderDetail,
+        builder: (context, state) => LadderPage(
+          ladderId: state.pathParameters['ladderId']?.trim() ?? '',
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.ladderGroup,
+        name: AppRouteNames.ladderGroup,
+        builder: (context, state) => LadderGroupPage(
+          ladderId: state.pathParameters['ladderId']?.trim() ?? '',
+          groupId: state.pathParameters['groupId']?.trim() ?? '',
+        ),
+      ),
       GoRoute(
         path: AppRoutes.raffles,
         name: AppRouteNames.raffles,

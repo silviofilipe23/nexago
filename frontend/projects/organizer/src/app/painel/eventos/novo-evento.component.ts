@@ -14,9 +14,11 @@ interface EventFormat {
   link: string;
 }
 
-/** Descrições iguais às do app (`organizer_create_chooser_page.dart`) — as duas superfícies
- *  explicam o mesmo formato com as mesmas palavras. Os selos e os destaques seguem o protótipo
- *  do painel: os dois selos têm o mesmo peso visual, então nenhum formato é empurrado. */
+/** Descrições de torneio e liga iguais às do app (`organizer_create_chooser_page.dart`) — as
+ *  duas superfícies explicam o mesmo formato com as mesmas palavras. O Ranking Escada ainda
+ *  não existe no app (spec 2026-12-17: o organizador gerencia pelo portal). Os selos e os
+ *  destaques seguem o protótipo do painel: todos têm o mesmo peso visual, então nenhum
+ *  formato é empurrado. */
 const FORMATS: readonly EventFormat[] = [
   {
     icon: 'trophy',
@@ -35,6 +37,15 @@ const FORMATS: readonly EventFormat[] = [
     highlights: ['Pontuação automática e descarte de etapas', 'Classificação automática para a Grande Final'],
     example: 'Ex: Copa Goiás · 6 etapas',
     link: '/painel/nova-liga',
+  },
+  {
+    icon: 'grid',
+    title: 'Ranking Escada',
+    badge: 'Temporada por rodadas',
+    description: 'Lista única por posição. A cada rodada, grupos de 4 jogam com parceiro girando e sobem ou descem.',
+    highlights: ['Agendamento pelo grupo e W.O. automático', 'Sobe e desce calculado no fechamento'],
+    example: 'Ex: Ranking Padel 2027 · 15 rodadas',
+    link: '/painel/nova-escada',
   },
 ];
 
@@ -108,7 +119,7 @@ const FORMATS: readonly EventFormat[] = [
 
     .og-format-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 24px;
       align-items: stretch;
     }
@@ -345,8 +356,8 @@ const FORMATS: readonly EventFormat[] = [
       color: var(--nx-orange-500);
     }
 
-    /* Abaixo do ponto em que os dois cards deixam de caber lado a lado sem espremer o texto. */
-    @media (max-width: 900px) {
+    /* Abaixo do ponto em que os três cards deixam de caber lado a lado sem espremer o texto. */
+    @media (max-width: 1100px) {
       .og-format-grid {
         grid-template-columns: minmax(0, 1fr);
       }

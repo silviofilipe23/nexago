@@ -38,6 +38,12 @@ describe('app.routes', () => {
     expect(findRoute(routes, ['painel', 'eventos/:id', 'avaliacoes'])).not.toBeNull();
   });
 
+  it('serve o Ranking Escada no nível global do painel: criar, lista e tela do ranking', () => {
+    expect(findRoute(routes, ['painel', 'nova-escada'])).not.toBeNull();
+    expect(findRoute(routes, ['painel', 'escadas'])).not.toBeNull();
+    expect(findRoute(routes, ['painel', 'escadas/:ladderId'])).not.toBeNull();
+  });
+
   it('serve a reputação no nível global do painel', () => {
     expect(findRoute(routes, ['painel', 'reputacao'])).not.toBeNull();
   });

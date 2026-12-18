@@ -41,7 +41,7 @@
     </div>
   }
   @default {
-    <div class="shell">
+    <div class="shell" [class.collapsed]="collapsed()">
       <header class="topbar">
         <button type="button" class="icon-btn" aria-label="Abrir menu" aria-controls="ct-nav" [attr.aria-expanded]="menuOpen()" (click)="menuOpen.set(!menuOpen())">
           <ct-icon name="menu" [size]="20" />
@@ -64,7 +64,15 @@
         </div>
 
         <div class="switch-wrap">
-          <button type="button" class="switcher" [class.open]="switcherOpen()" [attr.aria-expanded]="switcherOpen()" (click)="switcherOpen.set(!switcherOpen())">
+          <button
+            type="button"
+            class="switcher"
+            [class.open]="switcherOpen()"
+            [attr.aria-expanded]="switcherOpen()"
+            [attr.aria-label]="collapsed() ? 'Trocar de centro · ' + center()!.name : null"
+            [attr.title]="collapsed() ? center()!.name : null"
+            (click)="switcherOpen.set(!switcherOpen())"
+          >
             <ct-center-avatar [id]="centerId()" [name]="center()!.name" [size]="28" />
             <span class="sw-body">
               <span class="sw-name">{{ center()!.name }}</span>
@@ -101,9 +109,16 @@
             <div class="group">
               <div class="ct-kick group-kick">{{ g.title }}</div>
               @for (item of g.items; track item.area) {
-                <a class="nav-item" [routerLink]="['/centro', centerId(), item.path]" routerLinkActive="active" (click)="closeAll()">
+                <a
+                  class="nav-item"
+                  [routerLink]="['/centro', centerId(), item.path]"
+                  routerLinkActive="active"
+                  [attr.aria-label]="collapsed() ? item.label + (item.badge > 0 ? ' · ' + item.badge + ' pendentes' : '') : null"
+                  [attr.title]="collapsed() ? item.label : null"
+                  (click)="closeAll()"
+                >
                   <ct-icon [name]="item.icon" [size]="17" />
-                  <span class="ct-grow">{{ item.label }}</span>
+                  <span class="ct-grow label">{{ item.label }}</span>
                   @if (item.badge > 0) {
                     <span class="badge">{{ item.badge }}</span>
                   }
@@ -113,17 +128,37 @@
           }
           <div class="group">
             <div class="ct-kick group-kick">Ajuda</div>
-            <a class="nav-item" [routerLink]="['/centro', centerId(), 'ajuda']" routerLinkActive="active" (click)="closeAll()">
+            <a
+              class="nav-item"
+              [routerLink]="['/centro', centerId(), 'ajuda']"
+              routerLinkActive="active"
+              [attr.aria-label]="collapsed() ? 'Documentação' : null"
+              [attr.title]="collapsed() ? 'Documentação' : null"
+              (click)="closeAll()"
+            >
               <ct-icon name="help" [size]="17" />
-              <span class="ct-grow">Documentação</span>
+              <span class="ct-grow label">Documentação</span>
             </a>
           </div>
         </nav>
 
         <div class="spacer"></div>
 
+        <button
+          type="button"
+          class="nav-item collapse-btn"
+          aria-controls="ct-nav"
+          [attr.aria-expanded]="!collapsed()"
+          [attr.aria-label]="collapsed() ? 'Expandir menu' : 'Recolher menu'"
+          [attr.title]="collapsed() ? 'Expandir menu' : 'Recolher menu'"
+          (click)="toggleCollapsed()"
+        >
+          <ct-icon name="sidebar" [size]="17" class="collapse-icon" />
+          <span class="ct-grow label">Recolher menu</span>
+        </button>
+
         <div class="user-row">
-          <span class="avatar" aria-hidden="true">{{ initials() }}</span>
+          <span class="avatar" aria-hidden="true" [attr.title]="collapsed() ? displayName() + ' · ' + roleLabel() : null">{{ initials() }}</span>
           <span class="who">
             <span class="who-name">{{ displayName() }}</span>
             <span class="ct-kick">{{ roleLabel() }}</span>

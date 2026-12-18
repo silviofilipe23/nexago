@@ -73,6 +73,11 @@
 
 .spacer { flex: 1; min-height: 16px; }
 
+.collapse-btn {
+  width: 100%; margin-bottom: 10px; background: transparent; border: 0; cursor: pointer; text-align: left;
+  &:focus-visible { outline: 2px solid var(--nx-orange-500); outline-offset: -2px; }
+}
+
 .user-row { border-top: 1px solid var(--nx-line); display: flex; align-items: center; gap: 10px; padding: 14px 8px 4px; }
 .avatar {
   width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center;
@@ -93,7 +98,40 @@
 
 .topbar, .backdrop { display: none; }
 
+/* Recolhido (só desktop): trilho de ícones; rótulos viram dica (title) e os grupos, divisórias. */
+@media (min-width: 901px) {
+  .shell.collapsed {
+    grid-template-columns: 68px minmax(0, 1fr);
+
+    .sidebar { padding: 18px 10px; overflow-x: hidden; scrollbar-width: none; }
+    .brand { justify-content: center; padding: 2px 0 0; }
+    .wordmark { display: none; }
+
+    .switcher { justify-content: center; padding: 7px 0; }
+    .sw-body { display: none; }
+    .sw-chev { display: none !important; } // o host do ct-icon fixa display inline
+    .pop { position: fixed; top: 64px; left: 76px; }
+
+    .nav { gap: 10px; }
+    .group-kick { display: none; }
+    .group + .group { border-top: 1px solid var(--nx-line); padding-top: 10px; }
+
+    .nav-item { position: relative; justify-content: center; padding: 0; }
+    .label { display: none; }
+    .badge {
+      position: absolute; top: 3px; right: 6px; min-width: 16px; height: 16px; padding: 0 4px;
+      font-size: 9px; box-shadow: 0 0 0 2px #070708;
+    }
+
+    .collapse-icon { transform: scaleX(-1); }
+
+    .user-row { flex-direction: column; gap: 8px; padding: 14px 0 4px; }
+    .who { display: none; }
+  }
+}
+
 @media (max-width: 900px) {
+  .collapse-btn { display: none; }
   .shell { grid-template-columns: 1fr; }
   .topbar {
     display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 30; padding: 10px 16px;

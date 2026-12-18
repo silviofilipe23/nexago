@@ -35,7 +35,9 @@ const PATHS = {
   bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0',
   trash: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6',
   menu: 'M4 7h16M4 12h16M4 17h16',
-  sidebar: 'M3 4h18v16H3zM9 4v16M16 10l-2 2 2 2',
+  // Mesmo desenho do painel do organizador (recolher/expandir o menu lateral).
+  sidebarCollapse: 'M5.5 4h13A2.5 2.5 0 0 1 21 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-11A2.5 2.5 0 0 1 5.5 4zM9 4v16M16 9.5 13.5 12l2.5 2.5',
+  sidebarExpand: 'M5.5 4h13A2.5 2.5 0 0 1 21 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-11A2.5 2.5 0 0 1 5.5 4zM9 4v16M13.5 9.5 16 12l-2.5 2.5',
   arrowLeft: 'M19 12H5M12 19l-7-7 7-7',
   pin: 'M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5',
   message: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',

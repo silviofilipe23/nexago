@@ -203,7 +203,7 @@ describe('PanelShellComponent — menu recolhido', () => {
   }
 
   function tip(): string | null {
-    return host().querySelector('.og-rail-tip')?.textContent?.trim() ?? null;
+    return host().querySelector('.nx-rail-tip')?.textContent?.trim() ?? null;
   }
 
   /** O ponteiro chegando no item. `touch` = dedo, que não tem "passar por cima". */

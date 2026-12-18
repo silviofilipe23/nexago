@@ -1285,7 +1285,7 @@ button {
 
    Os rótulos NÃO saem do DOM: ficam escondidos só da vista, então o nome
    acessível de cada item continua sendo o texto dele. Pra quem enxerga, o nome
-   aparece na etiqueta `.og-rail-tip` ao passar o mouse ou focar pelo teclado. */
+   aparece na etiqueta `<nx-rail-tip>` (@nexago/sidebar-rail) ao passar o mouse ou focar pelo teclado. */
 @media (min-width: 1024px) {
   @media (prefers-reduced-motion: no-preference) {
     .og-shell {
@@ -1377,34 +1377,6 @@ button {
     bottom: 74px;
     width: 208px;
     transform-origin: bottom left;
-  }
-}
-
-/* Etiqueta com o nome do item no menu recolhido. Posicionada pelo shell em
-   coordenadas da janela (`top`/`left` inline), centrada na altura do item. */
-.og-rail-tip {
-  position: fixed;
-  z-index: 70;
-  transform: translateY(-50%);
-  max-width: 260px;
-  padding: 6px 10px;
-  border-radius: var(--nx-r-2);
-  border: 1px solid var(--nx-line-strong);
-  background: var(--nx-surface-2);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
-  color: var(--nx-text);
-  font-family: var(--nx-font-display);
-  font-weight: 600;
-  font-size: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  pointer-events: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .og-rail-tip {
-    animation: og-scrim-in var(--nx-d-fast) var(--nx-ease-out);
   }
 }
 

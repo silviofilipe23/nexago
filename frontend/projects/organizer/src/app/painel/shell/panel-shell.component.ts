@@ -29,7 +29,8 @@ import { FinanceiroReachService } from './financeiro-reach.service';
 import { OgBellComponent } from './og-bell.component';
 import { PanelContextService } from './panel-context.service';
 import { PlansMenuService } from './plans-menu.service';
-import { OgRailTipDirective, SidebarRailService } from './sidebar-rail';
+import { RailTipComponent, RailTipDirective, SidebarRailService, provideSidebarRail } from '@nexago/sidebar-rail';
+import { SIDEBAR_RAIL_STORAGE_KEY } from './sidebar-rail';
 import { tournamentMenuFor } from '../data/media-access';
 
 /** Só pergunta uma vez por navegador — negou ou aceitou, não insiste de novo a cada login. */
@@ -93,8 +94,8 @@ function initialsOfName(name: string): string {
 @Component({
   selector: 'og-panel-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, RouterOutlet, OgIconComponent, OgAvatarComponent, OgPersonPhotoComponent, OgBellComponent, OgRailTipDirective],
-  providers: [SidebarRailService],
+  imports: [RouterLink, RouterOutlet, OgIconComponent, OgAvatarComponent, OgPersonPhotoComponent, OgBellComponent, RailTipDirective, RailTipComponent],
+  providers: [provideSidebarRail(SIDEBAR_RAIL_STORAGE_KEY)],
   host: {
     class: 'og-shell',
     '[class.drawer-open]': 'drawerOpen()',
@@ -123,7 +124,7 @@ function initialsOfName(name: string): string {
       </button>
 
       <div class="og-sidebar-head">
-        <a class="og-sidebar-brand" routerLink="/painel/inicio" ogRailTip="Início">
+        <a class="og-sidebar-brand" routerLink="/painel/inicio" nxRailTip="Início">
           <img class="og-sidebar-mark" src="/brand/logo.png" alt="" width="32" height="32" />
           <span>
             <div class="og-sidebar-name">nexa<em>GO</em></div>
@@ -140,7 +141,7 @@ function initialsOfName(name: string): string {
           aria-controls="og-sidebar"
           [attr.aria-label]="railToggleLabel()"
           [attr.title]="rail.active() ? null : railToggleLabel()"
-          [ogRailTip]="railToggleLabel()"
+          [nxRailTip]="railToggleLabel()"
           (click)="rail.toggle()"
         >
           <og-icon [name]="rail.active() ? 'sidebarExpand' : 'sidebarCollapse'" [size]="17" [strokeWidth]="1.9" />
@@ -148,11 +149,11 @@ function initialsOfName(name: string): string {
       </div>
 
       @if (ctx.level() !== 'global') {
-        <a class="og-side-back" [routerLink]="backLink()" [ogRailTip]="'Voltar para ' + backLabel()">
+        <a class="og-side-back" [routerLink]="backLink()" [nxRailTip]="'Voltar para ' + backLabel()">
           <og-icon name="back" [size]="14" />
           <span>{{ backLabel() }}</span>
         </a>
-        <div class="og-side-context" [ogRailTip]="contextKicker() + ': ' + contextName()">
+        <div class="og-side-context" [nxRailTip]="contextKicker() + ': ' + contextName()">
           <span class="og-side-context-icon">
             <og-icon [name]="contextIcon()" [size]="14" />
           </span>
@@ -167,7 +168,7 @@ function initialsOfName(name: string): string {
       <div class="og-nav" [style.margin-top.px]="ctx.level() === 'global' ? 26 : 18">
         <div class="og-nav-label">{{ sectionLabel() }}</div>
         @for (item of nav(); track item.link) {
-          <a class="og-nav-item" [class.active]="isActive(item)" [routerLink]="item.link" [ogRailTip]="item.label">
+          <a class="og-nav-item" [class.active]="isActive(item)" [routerLink]="item.link" [nxRailTip]="item.label">
             <og-icon [name]="item.icon" [size]="17" [strokeWidth]="1.9" />
             <span class="og-nav-item-label">{{ item.label }}</span>
           </a>
@@ -178,12 +179,12 @@ function initialsOfName(name: string): string {
 
       <div class="og-nav">
         @if (ctx.level() === 'torneio' && podeEditarTorneio()) {
-          <a class="og-nav-item" routerLink="/painel/novo-torneio" [queryParams]="{ editar: ctx.tournamentId() }" ogRailTip="Editar torneio">
+          <a class="og-nav-item" routerLink="/painel/novo-torneio" [queryParams]="{ editar: ctx.tournamentId() }" nxRailTip="Editar torneio">
             <og-icon name="edit" [size]="17" [strokeWidth]="1.9" />
             <span class="og-nav-item-label">Editar torneio</span>
           </a>
         } @else if (ctx.level() === 'global') {
-          <a class="og-nav-item" routerLink="/painel/config" [class.active]="url().startsWith('/painel/config')" ogRailTip="Configurações">
+          <a class="og-nav-item" routerLink="/painel/config" [class.active]="url().startsWith('/painel/config')" nxRailTip="Configurações">
             <og-icon name="gear" [size]="17" [strokeWidth]="1.9" />
             <span class="og-nav-item-label">Configurações</span>
           </a>
@@ -207,7 +208,7 @@ function initialsOfName(name: string): string {
           class="og-sidebar-user-inner"
           aria-haspopup="menu"
           [attr.aria-expanded]="userMenuOpen()"
-          [ogRailTip]="userName()"
+          [nxRailTip]="userName()"
           (click)="toggleUserMenu($event)"
         >
           <og-avatar [initials]="userInitials()" [photoUrl]="userPhoto()" [size]="32" />
@@ -272,9 +273,7 @@ function initialsOfName(name: string): string {
 
     <!-- Nome do item no menu recolhido. Mora aqui, e não dentro do <nav>, porque a rolagem
          da sidebar cortaria o que saísse dela. Decorativo: o rótulo de verdade segue no item. -->
-    @if (rail.tip(); as tip) {
-      <div class="og-rail-tip" aria-hidden="true" [style.top.px]="tip.top" [style.left.px]="tip.left">{{ tip.text }}</div>
-    }
+    <nx-rail-tip />
 
     <!-- Único visualizador de foto do painel: qualquer og-avatar com zoomable abre aqui. -->
     <og-person-photo />

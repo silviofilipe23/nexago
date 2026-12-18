@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
+import { RailTipComponent, RailTipDirective, SidebarRailService, provideSidebarRail } from '@nexago/sidebar-rail';
 import { AuthService } from '../auth/auth.service';
 import { CenterContextService } from '../core/center-context.service';
 import { CenterStore } from '../data/center-store.service';
@@ -14,8 +15,11 @@ import { BannerComponent } from '../ui/kit';
 import { PhotoViewerComponent } from '../ui/photo-viewer';
 import { CenterAvatarComponent } from './center-avatar.component';
 import { NAV_GROUPS } from './nav';
-import { readSidebarCollapsed, storeSidebarCollapsed } from './sidebar-collapse';
+import { SIDEBAR_RAIL_STORAGE_KEY } from './sidebar-rail';
 import { needsReview } from '../features/requests/request-view';
+
+/** Mesma largura do `@media (max-width: 900px)` do SCSS: abaixo dela a sidebar vira gaveta. */
+const DRAWER_QUERY = '(max-width: 900px)';
 
 /**
  * Layout de `/centro/:centerId/**`: fixa o centro ativo a partir da URL, monta a sidebar do
@@ -25,7 +29,8 @@ import { needsReview } from '../features/requests/request-view';
 @Component({
   selector: 'ct-center-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent, BannerComponent, CenterAvatarComponent, PhotoViewerComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent, BannerComponent, CenterAvatarComponent, PhotoViewerComponent, RailTipDirective, RailTipComponent],
+  providers: [provideSidebarRail(SIDEBAR_RAIL_STORAGE_KEY)],
   host: { '(document:keydown.escape)': 'closeAll()' },
   templateUrl: './center-shell.component.html',
   styleUrl: './center-shell.component.scss',
@@ -40,8 +45,10 @@ export class CenterShellComponent {
 
   protected readonly switcherOpen = signal(false);
   protected readonly menuOpen = signal(false);
-  /** Sidenav recolhido (só ícones) no desktop; o menu do celular sempre abre inteiro. */
-  protected readonly collapsed = signal(readSidebarCollapsed());
+  /** Menu recolhido (só ícones) no desktop — o mesmo de `@nexago/sidebar-rail` dos outros painéis.
+   *  Na gaveta (celular/tablet) a escolha fica guardada mas não vale: o menu abre inteiro. */
+  protected readonly rail = inject(SidebarRailService);
+  protected readonly railToggleLabel = computed(() => (this.rail.active() ? 'Expandir menu' : 'Recolher menu'));
   protected readonly roleLabels = ROLE_LABELS;
 
   protected readonly me = this.ctx.me;
@@ -93,6 +100,17 @@ export class CenterShellComponent {
   private migratedFor = '';
 
   constructor() {
+    const mq = window.matchMedia(DRAWER_QUERY);
+    this.rail.narrow.set(mq.matches);
+    const onDrawerChange = (e: MediaQueryListEvent) => this.rail.narrow.set(e.matches);
+    mq.addEventListener('change', onDrawerChange);
+    inject(DestroyRef).onDestroy(() => mq.removeEventListener('change', onDrawerChange));
+    // O menu troca de itens sem a rota mudar (papel, permissões): a etiqueta ficaria no vizinho.
+    effect(() => {
+      this.groups();
+      this.rail.hideTip();
+    });
+
     effect(() => this.ctx.activeCenterId.set(this.centerId()));
     // Centro de antes dos locais: o gestor que abrir o painel pendura quadras/turmas numa "Sede".
     effect(() => {
@@ -119,13 +137,12 @@ export class CenterShellComponent {
   protected closeAll(): void {
     this.switcherOpen.set(false);
     this.menuOpen.set(false);
+    this.rail.hideTip();
   }
 
-  protected toggleCollapsed(): void {
-    const next = !this.collapsed();
-    this.collapsed.set(next);
+  protected toggleRail(): void {
     this.switcherOpen.set(false);
-    storeSidebarCollapsed(next);
+    this.rail.toggle();
   }
 
   protected switchTo(centerId: string): void {

@@ -1,6 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { truncateName } from '../data/mock-data';
 import { buildGroupStandings, groupStandingColumns, type GroupStanding, type GroupStandingColumns, type TournamentMatch } from '../data/matches-repository';
 import { spDayLabel, spTimeLabel } from '../data/schedule-format';
 import { effectiveExtraQualifiers, effectiveOverallQualifiers, effectiveQualifiersPerGroup } from '../data/tournaments-repository';
@@ -10,6 +9,7 @@ import { OgCardComponent } from '../ui/card.component';
 import { OgIconComponent } from '../ui/icon.component';
 import { OgPageHeaderComponent } from '../ui/page-header.component';
 import { ChaveamentoContextService } from './chaveamento-context.service';
+import { countByFilter, emptyFilterMessage, isMatchScheduled, isMatchUpcoming, matchScoreLabel, matchesFilter, type GroupMatchFilter } from './grupos-match-filter';
 
 interface GrupoReal {
   label: string;
@@ -22,6 +22,14 @@ interface GrupoReal {
   standings: GroupStanding[];
   columns: GroupStandingColumns;
   matches: TournamentMatch[];
+  /** `matches` depois do filtro do topo (Todos / Agendados / Sem horário). */
+  visibleMatches: TournamentMatch[];
+}
+
+interface FilterOption {
+  id: GroupMatchFilter;
+  label: string;
+  count: number;
 }
 
 /** Fase de grupos — jogos reais agrupados por pool + CLASSIFICAÇÃO ao vivo (V/D, saldo de
@@ -36,6 +44,22 @@ interface GrupoReal {
   imports: [RouterLink, OgPageHeaderComponent, OgCardComponent, OgIconComponent],
   template: `
     <og-page-header title="Fase de grupos" [subtitle]="headerSubtitle()">
+      @if (grupos().length > 0) {
+        <div class="og-grupos-filter" role="tablist" aria-label="Filtrar confrontos">
+          @for (f of filterOptions(); track f.id) {
+            <button
+              type="button"
+              role="tab"
+              [attr.data-filter]="f.id"
+              [class.active]="filter() === f.id"
+              [attr.aria-selected]="filter() === f.id"
+              (click)="filter.set(f.id)"
+            >
+              {{ f.label }} ({{ f.count }})
+            </button>
+          }
+        </div>
+      }
       @if (seedsLink(); as link) {
         <a class="og-mini-btn og-mini-btn-primary" [routerLink]="link"><og-icon name="whistle" [size]="14" />Sortear grupos & gerar chave</a>
       }
@@ -53,6 +77,12 @@ interface GrupoReal {
         <div class="og-grupos-grid">
           @for (g of grupos(); track g.label) {
             <og-card [kicker]="g.kicker" [title]="g.label" pad="0">
+              @if (g.qualifiers > 0) {
+                <span card-action class="og-grupos-badge" data-testid="qualifiers-badge">
+                  <span class="dot" aria-hidden="true"></span>{{ qualifiersLabel(g.qualifiers) }}
+                </span>
+              }
+              <div class="og-grupos-table">
               <div class="og-grupos-head">
                 <span style="width:22px">#</span>
                 <span style="flex:1">Dupla</span>
@@ -67,7 +97,7 @@ interface GrupoReal {
               @for (s of g.standings; track s.teamId; let i = $index) {
                 <div class="og-grupos-row" [class.classified]="i < g.qualifiers">
                   <span class="og-grupos-pos" [class.top]="i < g.qualifiers">{{ i + 1 }}</span>
-                  <span class="og-grupos-team-name" [title]="s.teamLabel">{{ truncate(s.teamLabel) }}</span>
+                  <span class="og-grupos-team-name" [title]="s.teamLabel">{{ s.teamLabel }}</span>
                   <span class="og-grupos-cell num">{{ s.wins }}</span>
                   <span class="og-grupos-cell num dim">{{ s.losses }}</span>
                   <span class="og-grupos-cell num wide dim">{{ s.setsWon }}-{{ s.setsLost }}</span>
@@ -77,27 +107,41 @@ interface GrupoReal {
                   <span class="og-grupos-cell num strong">{{ s.points }}</span>
                 </div>
               }
-              <div class="og-grupos-subhead">
-                <span style="flex:1">Confronto</span>
-                <span style="width:74px">Quando</span>
-                <span style="width:70px;text-align:center">Placar</span>
-                <span style="width:70px">Quadra</span>
               </div>
-              @for (m of g.matches; track m.id) {
-                <div class="og-grupos-row">
-                  <span class="og-grupos-teams" [title]="m.team1Label + ' × ' + m.team2Label">{{ truncate(m.team1Label, 18) }} <em>×</em> {{ truncate(m.team2Label, 18) }}</span>
-                  <span class="og-grupos-when" style="width:74px">
-                    @if (m.scheduledAt) {
-                      <span class="time">{{ timeLabel(m.scheduledAt) }}</span>
-                      <span class="day">{{ dayLabel(m.scheduledAt) }}</span>
-                    } @else {
-                      <span class="day">Sem horário</span>
-                    }
-                  </span>
-                  <span class="og-grupos-cell" style="width:70px;text-align:center">{{ m.score ?? 'Não jogado' }}</span>
-                  <span class="og-grupos-cell dim" style="width:70px">{{ m.court ?? '—' }}</span>
-                </div>
-              }
+              <div class="og-grupos-subhead">
+                <span>Confrontos · {{ matchesCountLabel(g.matches.length) }}</span>
+                <span>Quando · Placar · Quadra</span>
+              </div>
+              <div class="og-grupos-matches">
+                @for (m of g.visibleMatches; track m.id) {
+                  <article class="og-grupos-match" [class.upcoming]="isUpcoming(m)" [attr.data-status]="isScheduled(m) ? 'scheduled' : 'pending'">
+                    <div class="og-grupos-match-teams" [title]="m.team1Label + ' × ' + m.team2Label">
+                      <span>{{ m.team1Label }}</span>
+                      <span>{{ m.team2Label }}</span>
+                    </div>
+                    <div class="og-grupos-match-meta">
+                      @if (m.scheduledAt) {
+                        <span class="og-grupos-when">
+                          <span class="time">{{ timeLabel(m.scheduledAt) }}</span>
+                          <span class="day">{{ dayLabel(m.scheduledAt) }}</span>
+                        </span>
+                      } @else {
+                        <span class="og-grupos-no-time">Sem horário</span>
+                      }
+                      @if (scoreLabel(m); as score) {
+                        <span class="og-grupos-score">{{ score }}</span>
+                      } @else {
+                        <span class="og-grupos-chip">Não jogado</span>
+                      }
+                      @if (m.court) {
+                        <span class="og-grupos-chip court">{{ m.court }}</span>
+                      }
+                    </div>
+                  </article>
+                } @empty {
+                  <p class="og-grupos-empty">{{ emptyMessage() }}</p>
+                }
+              </div>
             </og-card>
           }
         </div>
@@ -141,8 +185,167 @@ interface GrupoReal {
       color: var(--nx-text-dim);
     }
     .og-grupos-subhead {
+      justify-content: space-between;
       border-top: 1px solid var(--nx-line);
       background: var(--nx-surface-1);
+    }
+    /* Filtro dos confrontos — pílula segmentada no topo, ativo em laranja cheio. */
+    .og-grupos-filter {
+      display: inline-flex;
+      gap: 4px;
+      padding: 3px;
+      border: 1px solid var(--nx-line);
+      border-radius: var(--nx-r-pill);
+      background: var(--nx-surface-1);
+    }
+    .og-grupos-filter button {
+      height: 28px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: var(--nx-r-pill);
+      background: transparent;
+      color: var(--nx-text-mute);
+      font-family: var(--nx-font-ui);
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background var(--nx-d-fast) var(--nx-ease-out), color var(--nx-d-fast) var(--nx-ease-out);
+    }
+    .og-grupos-filter button:hover {
+      color: var(--nx-text);
+    }
+    .og-grupos-filter button.active {
+      background: var(--nx-orange-500);
+      color: var(--nx-text-on-orange);
+    }
+    .og-grupos-filter button:focus-visible {
+      outline: 2px solid var(--nx-orange-500);
+      outline-offset: 1px;
+    }
+    .og-grupos-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex: none;
+      padding: 4px 12px;
+      border-radius: var(--nx-r-pill);
+      background: rgba(43, 209, 126, 0.14);
+      color: var(--nx-win);
+      font-family: var(--nx-font-ui);
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .og-grupos-badge .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--nx-win);
+    }
+    /* Confrontos em cartões: duplas empilhadas à esquerda, quando/placar/quadra à direita. */
+    .og-grupos-matches {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 16px;
+    }
+    .og-grupos-match {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border: 1px solid var(--nx-line);
+      border-radius: var(--nx-r-2);
+      background: var(--nx-surface-1);
+    }
+    .og-grupos-match.upcoming {
+      border-color: var(--nx-orange-500);
+    }
+    .og-grupos-match-teams {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      font-family: var(--nx-font-display);
+      font-weight: 500;
+      font-size: 13px;
+      color: var(--nx-text);
+    }
+    .og-grupos-match-teams span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .og-grupos-match-meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: none;
+    }
+    .og-grupos-no-time {
+      font-family: var(--nx-font-ui);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--nx-text-dim);
+    }
+    .og-grupos-score {
+      padding: 3px 10px;
+      border: 1px solid var(--nx-line);
+      border-radius: var(--nx-r-2);
+      background: var(--nx-surface-2);
+      font-family: var(--nx-font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--nx-text);
+      white-space: nowrap;
+    }
+    .og-grupos-chip {
+      padding: 3px 10px;
+      border: 1px solid var(--nx-line);
+      border-radius: var(--nx-r-pill);
+      background: var(--nx-surface-0);
+      font-family: var(--nx-font-ui);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--nx-text-dim);
+      white-space: nowrap;
+    }
+    .og-grupos-chip.court {
+      color: var(--nx-orange-400);
+    }
+    /* Abaixo do desktop um grupo por linha; no celular o quando/placar/quadra desce
+       para baixo das duplas em vez de espremer os nomes. */
+    @media (max-width: 1023px) {
+      .og-grupos-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 599px) {
+      .og-grupos-match {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+      }
+      .og-grupos-match-meta {
+        justify-content: flex-end;
+      }
+    }
+    /* Classificação rola na horizontal no celular em vez de sumir com o nome da dupla. */
+    .og-grupos-table {
+      overflow-x: auto;
+    }
+    .og-grupos-table > div {
+      min-width: 440px;
+    }
+    .og-grupos-empty {
+      margin: 0;
+      padding: 20px 0;
+      text-align: center;
+      font-family: var(--nx-font-ui);
+      font-size: 13px;
+      color: var(--nx-text-dim);
     }
     .og-grupos-head .num,
     .og-grupos-cell.num {
@@ -188,26 +391,11 @@ interface GrupoReal {
       min-width: 0;
       font-family: var(--nx-font-display);
       font-weight: 600;
-      font-size: 12.5px;
+      font-size: 13px;
       color: var(--nx-text);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-    }
-    .og-grupos-teams {
-      flex: 1;
-      font-family: var(--nx-font-display);
-      font-weight: 500;
-      font-size: 12.5px;
-      color: var(--nx-text);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .og-grupos-teams em {
-      font-style: normal;
-      color: var(--nx-text-dim);
-      margin: 0 3px;
     }
     .og-grupos-cell {
       font-family: var(--nx-font-mono);
@@ -233,17 +421,18 @@ interface GrupoReal {
       flex: none;
       display: flex;
       flex-direction: column;
-      gap: 1px;
+      align-items: flex-end;
+      gap: 2px;
     }
     .og-grupos-when .time {
       font-family: var(--nx-font-mono);
       font-weight: 700;
-      font-size: 11.5px;
+      font-size: 13px;
       color: var(--nx-text);
     }
     .og-grupos-when .day {
-      font-family: var(--nx-font-mono);
-      font-size: 9.5px;
+      font-family: var(--nx-font-ui);
+      font-size: 11px;
       font-weight: 600;
       color: var(--nx-text-dim);
       white-space: nowrap;
@@ -254,7 +443,20 @@ export class GruposComponent {
   protected readonly ctx = inject(ChaveamentoContextService);
   protected readonly timeLabel = spTimeLabel;
   protected readonly dayLabel = spDayLabel;
-  protected readonly truncate = truncateName;
+  protected readonly isScheduled = isMatchScheduled;
+  protected readonly isUpcoming = isMatchUpcoming;
+  protected readonly scoreLabel = matchScoreLabel;
+
+  protected readonly filter = signal<GroupMatchFilter>('all');
+  protected readonly emptyMessage = computed(() => emptyFilterMessage(this.filter()));
+
+  protected qualifiersLabel(n: number): string {
+    return n === 1 ? 'Top 1 classifica' : `Top ${n} classificam`;
+  }
+
+  protected matchesCountLabel(n: number): string {
+    return n === 1 ? '1 partida' : `${n} partidas`;
+  }
 
   /** Saldo de pontos (gamesWon − gamesLost) — 2º critério da classificação (após vitórias). */
   protected pointDiff(s: GroupStanding): number {
@@ -304,8 +506,20 @@ export class GruposComponent {
     return category ? effectiveQualifiersPerGroup(category) : 2;
   });
 
+  private readonly groupMatches = computed(() => this.ctx.matchesFiltered().filter((m) => m.round?.startsWith('Grupo ')));
+
+  protected readonly filterOptions = computed<FilterOption[]>(() => {
+    const counts = countByFilter(this.groupMatches());
+    return [
+      { id: 'all', label: 'Todos', count: counts.all },
+      { id: 'scheduled', label: 'Agendados', count: counts.scheduled },
+      { id: 'pending', label: 'Sem horário', count: counts.pending },
+    ];
+  });
+
   protected readonly grupos = computed<GrupoReal[]>(() => {
-    const groupMatches = this.ctx.matchesFiltered().filter((m) => m.round?.startsWith('Grupo '));
+    const groupMatches = this.groupMatches();
+    const filter = this.filter();
     // Agrupa por categoria + pool: "Grupo A" existe em TODA categoria, então com "todas as
     // categorias" selecionadas os pools homônimos não podem se fundir numa tabela só.
     const categories = this.ctx.tournament()?.categories ?? [];
@@ -332,13 +546,17 @@ export class GruposComponent {
     }
     return [...byKey.values()]
       .sort((a, b) => a.label.localeCompare(b.label))
-      .map(({ label, overall, extra, matches }) => ({
+      .map(({ label, overall, extra, matches }) => {
+        const sorted = [...matches].sort((a, b) => a.matchNumber - b.matchNumber);
+        return {
         label,
         kicker: overall > 0 ? overallVagasLabel(overall) : extra && extra.extra > 0 ? extraQualifiersLabel(extra.place, extra.extra) : 'Fase de grupos',
         qualifiers: overall > 0 ? 0 : extra && extra.extra > 0 ? extra.place - 1 : qualifiersPerGroup,
         standings: buildGroupStandings(matches),
         columns: groupStandingColumns(matches),
-        matches: [...matches].sort((a, b) => a.matchNumber - b.matchNumber),
-      }));
+        matches: sorted,
+        visibleMatches: sorted.filter((m) => matchesFilter(m, filter)),
+        };
+      });
   });
 }

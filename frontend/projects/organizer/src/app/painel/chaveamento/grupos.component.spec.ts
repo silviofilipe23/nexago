@@ -110,4 +110,63 @@ describe('GruposComponent · destaque de classificadas', () => {
     // O aviso do topo é da categoria selecionada; aqui não há uma só.
     expect(note(el)).toBeNull();
   });
+
+  it('selo "Top N classificam" só no modo por grupo', async () => {
+    const perGroup = await mount([category('c1')], groupA('c1'), 'c1');
+    expect(perGroup.querySelector('[data-testid="qualifiers-badge"]')?.textContent).toContain('Top 2 classificam');
+    TestBed.resetTestingModule();
+    const overall = await mount([category('c1', { overallQualifiers: 16 })], groupA('c1'), 'c1');
+    expect(overall.querySelector('[data-testid="qualifiers-badge"]')).toBeNull();
+  });
+});
+
+describe('GruposComponent · filtro de confrontos', () => {
+  async function mount(matches: TournamentMatch[]): Promise<{ el: HTMLElement; stable: () => Promise<void> }> {
+    const ctx = new CtxStub();
+    ctx.tournament.set({ id: 't1', name: 'Copa Teste', categories: [category('c1')] } as OrganizerTournament);
+    ctx.matches.set(matches);
+    ctx.selectedCategoryId.set('c1');
+    await TestBed.configureTestingModule({
+      imports: [GruposComponent],
+      providers: [provideZonelessChangeDetection(), provideRouter([]), { provide: ChaveamentoContextService, useValue: ctx }],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(GruposComponent);
+    await fixture.whenStable();
+    return { el: fixture.nativeElement as HTMLElement, stable: () => fixture.whenStable() };
+  }
+
+  const at = new Date('2026-12-11T10:37:00Z');
+  const matches = (): TournamentMatch[] =>
+    groupA('c1').map((m, i) => ({ ...m, status: 'scheduled', score: null, sets: [], scheduledAt: i === 0 ? at : null, court: i === 0 ? 'Quadra 3' : null }) as TournamentMatch);
+
+  const button = (el: HTMLElement, id: string): HTMLButtonElement => el.querySelector(`.og-grupos-filter [data-filter="${id}"]`)!;
+  const cards = (el: HTMLElement): number => el.querySelectorAll('.og-grupos-match').length;
+
+  it('mostra as contagens e filtra os cartões de confronto', async () => {
+    const { el, stable } = await mount(matches());
+    expect(button(el, 'all').textContent).toContain('Todos (3)');
+    expect(button(el, 'scheduled').textContent).toContain('Agendados (1)');
+    expect(button(el, 'pending').textContent).toContain('Sem horário (2)');
+    expect(cards(el)).toBe(3);
+    expect(el.querySelectorAll('.og-grupos-match.upcoming').length).toBe(1);
+
+    button(el, 'scheduled').click();
+    await stable();
+    expect(cards(el)).toBe(1);
+    expect(el.querySelector('.og-grupos-match')?.textContent).toContain('Quadra 3');
+    expect(button(el, 'scheduled').getAttribute('aria-selected')).toBe('true');
+
+    button(el, 'pending').click();
+    await stable();
+    expect(cards(el)).toBe(2);
+    expect(el.querySelector('.og-grupos-match')?.textContent).toContain('Não jogado');
+  });
+
+  it('grupo sem confronto no filtro mostra o aviso de vazio', async () => {
+    const { el, stable } = await mount(matches().map((m) => ({ ...m, scheduledAt: null })));
+    button(el, 'scheduled').click();
+    await stable();
+    expect(cards(el)).toBe(0);
+    expect(el.querySelector('.og-grupos-empty')?.textContent).toContain('Nenhum confronto agendado neste grupo ainda.');
+  });
 });

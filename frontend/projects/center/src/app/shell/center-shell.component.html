@@ -111,6 +111,13 @@
               }
             </div>
           }
+          <div class="group">
+            <div class="ct-kick group-kick">Ajuda</div>
+            <a class="nav-item" [routerLink]="['/centro', centerId(), 'ajuda']" routerLinkActive="active" (click)="closeAll()">
+              <ct-icon name="help" [size]="17" />
+              <span class="ct-grow">Documentação</span>
+            </a>
+          </div>
         </nav>
 
         <div class="spacer"></div>

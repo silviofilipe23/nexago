@@ -22,6 +22,9 @@ import { showcaseImageError, showcaseToFirestore, trialLabel, type CenterShowcas
 import { callCenterFunction } from './invoices.actions';
 import { CenterActionsBase } from './actor';
 
+/** Imagens do centro no Storage. */
+export type CenterImageKind = 'logo' | 'cover';
+
 export interface NewCenterInput {
   name: string;
   legalName: string;
@@ -182,7 +185,7 @@ export class CenterActions extends CenterActionsBase {
     await b.commit();
   }
 
-  /** Vitrine no app do atleta. A capa já subiu pelo [uploadShowcaseCover]; aqui só a URL. */
+  /** Vitrine no app do atleta. A capa sobe por [uploadCenterImage] e grava por [updateCover]. */
   async updateShowcase(next: CenterShowcase): Promise<void> {
     const value = showcaseToFirestore(next);
     const b = writeBatch(db());
@@ -197,13 +200,35 @@ export class CenterActions extends CenterActionsBase {
     await b.commit();
   }
 
-  /** Sobe a capa para `trainingCenters/{centerId}/cover` (nome fixo: o novo envio substitui). */
-  async uploadShowcaseCover(file: File): Promise<string> {
+  /**
+   * Sobe uma imagem do centro em `trainingCenters/{centerId}/{kind}-{ms}`. Nome único por envio:
+   * sobrescrever troca o token de download e a URL antiga (copiada em outros lugares) dá 403.
+   * A anterior fica no bucket pelo mesmo motivo.
+   */
+  async uploadCenterImage(kind: CenterImageKind, file: File): Promise<string> {
     const error = showcaseImageError(file);
     if (error) throw new Error(error);
-    const fileRef = ref(storage(), `${CENTERS}/${this.centerId()}/cover`);
+    const fileRef = ref(storage(), `${CENTERS}/${this.centerId()}/${kind}-${Date.now()}`);
     await uploadBytes(fileRef, file, { contentType: file.type });
     return getDownloadURL(fileRef);
+  }
+
+  /** Avatar (logo) do centro; `null` volta às iniciais. Grava na hora, com auditoria. */
+  async updateLogo(url: string | null): Promise<void> {
+    const b = writeBatch(db());
+    b.update(this.centerRef(), { logoUrl: url });
+    const audit = this.auditDoc({ action: 'center.logo', entity: 'center', entityId: this.centerId(), detail: url ? 'Avatar do centro trocado' : 'Avatar do centro removido' });
+    b.set(audit.ref, audit.data);
+    await b.commit();
+  }
+
+  /** Capa do centro (a mesma da vitrine no app); só o campo da capa, o resto da vitrine fica. */
+  async updateCover(url: string | null): Promise<void> {
+    const b = writeBatch(db());
+    b.update(this.centerRef(), { 'showcase.coverUrl': url });
+    const audit = this.auditDoc({ action: 'center.cover', entity: 'center', entityId: this.centerId(), detail: url ? 'Capa do centro trocada' : 'Capa do centro removida' });
+    b.set(audit.ref, audit.data);
+    await b.commit();
   }
 
   /** Políticas valem para NOVOS contratos — matrículas guardam a cópia do dia da contratação. */

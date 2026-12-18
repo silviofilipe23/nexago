@@ -140,6 +140,12 @@ export function readPolicies(raw: Data | null): CenterPolicies {
   return p;
 }
 
+/** Só URL https (a rule também exige): qualquer outra coisa vira `null` (iniciais). */
+export function httpsUrlOrNull(v: unknown): string | null {
+  const t = typeof v === 'string' ? v.trim() : '';
+  return t.startsWith('https://') ? t : null;
+}
+
 export function readCenter(id: string, d: Data): TrainingCenter {
   const sub = obj(d, 'subscription');
   const status = str(d, 'status');
@@ -162,6 +168,7 @@ export function readCenter(id: string, d: Data): TrainingCenter {
     policies: readPolicies(obj(d, 'policies')),
     billing: readBilling(obj(d, 'billing')),
     notifications: readNotificationSettings(obj(d, 'notifications')),
+    logoUrl: httpsUrlOrNull(d['logoUrl']),
     showcase: readShowcase(obj(d, 'showcase')),
     receivingConnected: bool(d, 'receivingConnected'),
     receivingStatus: readReceivingStatus(d['receivingStatus'], bool(d, 'receivingConnected')),

@@ -14,8 +14,8 @@ import {
 } from '../../domain/showcase';
 import { ToggleComponent } from '../../ui/kit';
 
-/** Configurações › Vitrine no app — capa, descrição e aula experimental que o atleta vê em
- *  Hub › Aulas e treinos. Grava o campo `showcase` do centro (rules: só owner/admin). */
+/** Configurações › Vitrine no app — descrição e aula experimental que o atleta vê em Hub › Aulas e
+ *  treinos, com a capa do centro (enviada em Dados). Grava o campo `showcase` (rules: só owner/admin). */
 @Component({
   selector: 'ct-showcase-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -31,7 +31,7 @@ import { ToggleComponent } from '../../ui/kit';
             </div>
           </div>
           <div class="ct-field wide">
-            <label>Capa</label>
+            <label>Capa do centro</label>
             <div class="cover" [class.empty]="!draft().coverUrl">
               @if (draft().coverUrl; as url) {
                 <img [src]="url" alt="Capa da vitrine do centro" />
@@ -39,18 +39,7 @@ import { ToggleComponent } from '../../ui/kit';
                 <span>Sem capa — o app usa uma arte padrão</span>
               }
             </div>
-            @if (editable()) {
-              <div class="row">
-                <button type="button" class="ct-mini-btn" [disabled]="uploading() || busy()" (click)="file.click()">
-                  {{ uploading() ? 'Enviando…' : draft().coverUrl ? 'Trocar capa' : 'Enviar capa' }}
-                </button>
-                @if (draft().coverUrl) {
-                  <button type="button" class="ct-ghost-btn" [disabled]="uploading() || busy()" (click)="patch({ coverUrl: null })">Remover</button>
-                }
-                <input #file type="file" accept="image/jpeg,image/png,image/webp" hidden (change)="onFile($event)" />
-              </div>
-            }
-            <span class="ct-dim hint">Foto na horizontal, de preferência com gente treinando. JPG, PNG ou WebP até 5 MB.</span>
+            <span class="ct-dim hint">É a capa do centro: troque ou remova em Configurações › Dados, junto com o avatar.</span>
           </div>
           <div class="ct-field wide">
             <label for="sc-desc">Descrição</label>
@@ -86,7 +75,7 @@ import { ToggleComponent } from '../../ui/kit';
 
         @if (editable()) {
           <div class="save">
-            <button type="button" class="ct-mini-btn ct-mini-btn-primary" [disabled]="busy() || uploading() || !dirty() || !!formError()" (click)="save()">
+            <button type="button" class="ct-mini-btn ct-mini-btn-primary" [disabled]="busy() || !dirty() || !!formError()" (click)="save()">
               {{ busy() ? 'Salvando…' : 'Salvar vitrine' }}
             </button>
             @if (dirty()) {
@@ -138,7 +127,6 @@ import { ToggleComponent } from '../../ui/kit';
     .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .cover.empty { display: grid; place-items: center; border-style: dashed; }
     .cover.empty span { font-size: 12.5px; color: var(--nx-text-dim); padding: 0 16px; text-align: center; }
-    .row { display: flex; gap: 8px; margin-top: 10px; }
     .hint { display: block; font-size: 11.5px; margin-top: 6px; }
     .counter { text-align: right; }
     .lead { font-size: 12.5px; margin: 8px 0 0; }
@@ -172,7 +160,6 @@ export class ShowcaseSettingsComponent {
   protected readonly draft = signal<CenterShowcase>(EMPTY_SHOWCASE);
   protected readonly priceText = signal('0');
   protected readonly busy = signal(false);
-  protected readonly uploading = signal(false);
   protected readonly error = signal('');
   protected readonly saved = signal(false);
 
@@ -222,28 +209,13 @@ export class ShowcaseSettingsComponent {
     this.error.set('');
   }
 
-  protected async onFile(event: Event): Promise<void> {
-    const el = event.target as HTMLInputElement;
-    const file = el.files?.[0];
-    el.value = '';
-    if (!file) return;
-    this.uploading.set(true);
-    this.error.set('');
-    try {
-      this.patch({ coverUrl: await this.actions.uploadShowcaseCover(file) });
-    } catch (err) {
-      this.error.set(err instanceof Error ? err.message : 'Não foi possível enviar a capa.');
-    } finally {
-      this.uploading.set(false);
-    }
-  }
-
   protected async save(): Promise<void> {
     if (!this.editable() || this.formError() || this.busy()) return;
     this.busy.set(true);
     this.error.set('');
     try {
-      await this.actions.updateShowcase(this.draft());
+      // A capa é trocada em Dados e grava na hora: aqui vale sempre a que está gravada.
+      await this.actions.updateShowcase({ ...this.draft(), coverUrl: this.stored().coverUrl });
       this.saved.set(true);
     } catch (err) {
       this.error.set(writeErrorMessage(err));

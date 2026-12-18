@@ -132,7 +132,9 @@ export interface TrainingCenter {
   billing: CenterBilling;
   /** Preferências de aviso (Configurações › Notificações). */
   notifications: NotificationSettings;
-  /** Vitrine no app do atleta (capa, descrição, aula experimental). */
+  /** Avatar do centro (logo): portal, contrato e diretório de aulas no app. `null` = iniciais. */
+  logoUrl: string | null;
+  /** Vitrine no app do atleta (capa, descrição, aula experimental). A capa é também a do portal. */
   showcase: CenterShowcase;
   /** Passos de ativação que dependem de terceiros (marcados pelo backoffice). */
   receivingConnected: boolean;

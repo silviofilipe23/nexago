@@ -100,14 +100,27 @@ class FollowMatchButton extends ConsumerWidget {
 /// Botão a partir de um [FollowedMatch] — usado onde só existe o follow, sem a
 /// partida carregada (a seção "Acompanhando").
 class UnfollowMatchButton extends ConsumerWidget {
-  const UnfollowMatchButton({super.key, required this.followed});
+  const UnfollowMatchButton({
+    super.key,
+    required this.followed,
+    this.compact = false,
+  });
 
   final FollowedMatch followed;
+
+  /// Ícone menor, sem a folga de 48px: cabe na linha de cima de um card
+  /// compacto. O alvo de toque continua com 32px.
+  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return IconButton(
       tooltip: 'Deixar de seguir',
+      iconSize: compact ? 18 : null,
+      padding: compact ? EdgeInsets.zero : null,
+      constraints:
+          compact ? const BoxConstraints.tightFor(width: 32, height: 32) : null,
+      color: compact ? context.themeColors.onSurfaceMuted : null,
       icon: const Icon(Icons.notifications_off_outlined),
       onPressed: () async {
         final uid = ref.read(authProvider).valueOrNull?.uid.trim() ?? '';

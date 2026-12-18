@@ -18,6 +18,7 @@ class AthleteHomeSectionTitle extends StatelessWidget {
     required this.title,
     this.count,
     this.accent,
+    this.live = false,
     this.actionLabel,
     this.onAction,
   });
@@ -27,6 +28,9 @@ class AthleteHomeSectionTitle extends StatelessWidget {
 
   /// Texto curto ao lado do título, no tom da marca ("1 de 6").
   final String? accent;
+
+  /// Ponto vermelho ao lado do título: tem coisa ao vivo na seção.
+  final bool live;
   final String? actionLabel;
   final VoidCallback? onAction;
 
@@ -71,6 +75,24 @@ class AthleteHomeSectionTitle extends StatelessWidget {
                       color: colors.brandText,
                       height: 1,
                     ),
+                  ),
+                ),
+              ],
+              if (live) ...[
+                const SizedBox(width: 8),
+                Container(
+                  key: const Key('athlete-home-section-live'),
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: colors.live,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: colors.live.withValues(alpha: 0.2),
+                        spreadRadius: 4,
+                      ),
+                    ],
                   ),
                 ),
               ],

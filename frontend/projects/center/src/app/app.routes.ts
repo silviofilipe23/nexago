@@ -254,6 +254,12 @@ export const routes: Routes = [
         data: { area: 'settings' },
         loadComponent: () => import('./features/settings/activation.component').then((m) => m.ActivationComponent),
       },
+      // Documentação do portal: aberta a qualquer membro ativo (o shell já barra quem não tem vínculo).
+      {
+        path: 'ajuda',
+        title: T('Documentação'),
+        loadComponent: () => import('./features/help/help.component').then((m) => m.HelpComponent),
+      },
       {
         path: 'acesso-negado',
         title: T('Acesso negado'),

@@ -77,10 +77,13 @@ class AthleteHomeShortcutsGrid extends ConsumerWidget {
         ),
     ];
 
+    // Cada atalho ocupa a coluna inteira: o primeiro encosta na margem
+    // esquerda e o último na direita, alinhados com as outras seções.
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (var i = 0; i < shortcuts.length; i++) ...[
-          if (i > 0) const SizedBox(width: 6),
+          if (i > 0) const SizedBox(width: _shortcutGap),
           Expanded(child: _ShortcutTile(shortcut: shortcuts[i])),
         ],
       ],
@@ -112,10 +115,16 @@ class _Shortcut {
   final bool filled;
 }
 
+/// Espaço entre os atalhos.
+const double _shortcutGap = 8;
+
 class _ShortcutTile extends StatelessWidget {
   const _ShortcutTile({required this.shortcut});
 
-  static const double _iconBox = 52;
+  /// Altura do quadrado colorido: a largura é a da coluna (62 com cinco
+  /// atalhos, 80 com quatro numa tela de 390).
+  static const double _tileHeight = 64;
+  static const double _tileRadius = 20;
 
   final _Shortcut shortcut;
 
@@ -134,59 +143,59 @@ class _ShortcutTile extends StatelessWidget {
       child: InkWell(
         key: shortcut.key,
         onTap: shortcut.onTap,
-        borderRadius: BorderRadius.circular(18),
-        // Altura fixa: com cinco na linha "Meus torneios" quebra em duas.
-        child: SizedBox(
-          height: 92,
-          // Tile estreito (telas de 320px) cai de tamanho: "Reservar" e
-          // "Torneios" medem ~52px a 11px na Sora.
-          child: LayoutBuilder(
-            builder: (context, box) => Column(
-              children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      width: box.maxWidth < _iconBox ? box.maxWidth : _iconBox,
-                      height: _iconBox,
-                      decoration: BoxDecoration(
-                        color: shortcut.filled
-                            ? shortcut.tone
-                            : shortcut.tone.withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: Icon(shortcut.icon, size: 24, color: iconColor),
+        borderRadius: BorderRadius.circular(_tileRadius),
+        child: LayoutBuilder(
+          builder: (context, box) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // passthrough: o quadrado ocupa a largura da coluna; o selo
+              // fica por cima, sem empurrar nada.
+              Stack(
+                clipBehavior: Clip.none,
+                fit: StackFit.passthrough,
+                children: [
+                  Container(
+                    height: _tileHeight,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: shortcut.filled
+                          ? shortcut.tone
+                          : shortcut.tone.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(_tileRadius),
                     ),
-                    if (highlighted)
-                      Positioned(
-                        top: -5,
-                        right: -5,
-                        child: _Badge(
-                          key: Key(
-                            '${(shortcut.key as ValueKey<String>).value}-badge',
-                          ),
-                          count: shortcut.badge,
-                          ring: colors.canvas,
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 7),
-                Text(
-                  shortcut.label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: AppTypography.labelS.copyWith(
-                    color: colors.onSurface,
-                    fontSize: box.maxWidth < 56 ? 9.5 : 11,
-                    height: 1.15,
-                    letterSpacing: 0,
-                    fontWeight: FontWeight.w600,
+                    child: Icon(shortcut.icon, size: 26, color: iconColor),
                   ),
+                  if (highlighted)
+                    Positioned(
+                      top: -6,
+                      right: -4,
+                      child: _Badge(
+                        key: Key(
+                          '${(shortcut.key as ValueKey<String>).value}-badge',
+                        ),
+                        count: shortcut.badge,
+                        ring: colors.canvas,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              // Coluna estreita (telas de 320px) cai de tamanho: "Reservar"
+              // e "Torneios" medem ~52px a 11px na Sora.
+              Text(
+                shortcut.label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: AppTypography.labelS.copyWith(
+                  color: colors.onSurface,
+                  fontSize: box.maxWidth < 56 ? 10 : 12,
+                  height: 1.25,
+                  letterSpacing: 0,
+                  fontWeight: FontWeight.w600,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

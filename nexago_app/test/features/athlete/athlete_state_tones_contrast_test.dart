@@ -58,7 +58,6 @@ import 'package:nexago_app/features/athlete/presentation/widgets/agenda/agenda_t
 import 'package:nexago_app/features/athlete/presentation/widgets/arena_search/arena_search_flexible_banner.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/athlete_home/athlete_home_daily_missions_section.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/athlete_home/athlete_home_kpi_grid.dart';
-import 'package:nexago_app/features/athlete/presentation/widgets/athlete_home/athlete_home_next_reservation_card.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/athlete_home/athlete_home_registration_tracker.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/athlete_notifications/athlete_notification_card.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/athlete_notifications/athlete_notification_toggle_tile.dart';
@@ -242,17 +241,6 @@ const _booking = MyBookingItem(
   amountReais: 120,
   paymentDisplay: MyBookingPaymentDisplay(label: 'PIX'),
 );
-
-MyBookingItem _bookingWithStatus(String rawStatus) => MyBookingItem(
-      id: 'b-$rawStatus',
-      arenaName: 'Arena Sol',
-      courtName: 'Quadra 2',
-      dateRaw: '2026-10-23',
-      startTime: '19:00',
-      endTime: '20:00',
-      rawStatus: rawStatus,
-      paymentDisplay: const MyBookingPaymentDisplay(label: 'PIX'),
-    );
 
 const _missions = DailyMissionBundle(
   dayKey: '2026-10-20',
@@ -717,29 +705,6 @@ final _screens = <_Screen>[
     ),
     find.byType(AthleteHomeKpiGrid),
     [Icons.arrow_upward_rounded, '+2', '3V · 1D'],
-  ),
-  _Screen(
-    'Home: próxima reserva confirmada e a pagar',
-    (tester, theme) => _pumpPiece(
-      tester,
-      theme,
-      Column(
-        children: [
-          for (final status in ['confirmed', 'pay_at_arena', 'pending_payment'])
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: AthleteHomeNextReservationCard(
-                booking: _bookingWithStatus(status),
-                now: DateTime(2026, 10, 22, 12),
-                onDetailsTap: () {},
-                onReserveTap: () {},
-              ),
-            ),
-        ],
-      ),
-    ),
-    _pieceFinder,
-    ['Confirmada', 'Pagar na arena', 'Pagamento pendente'],
   ),
   _Screen(
     'Home: inscrição na lista de espera',

@@ -18,6 +18,8 @@ import '../../../../tournaments/presentation/widgets/nexa_duo_avatars.dart';
 import '../../../domain/athlete_home_focus_card_logic.dart';
 import '../../../domain/athlete_profile_providers.dart';
 import 'athlete_home_hero.dart' show athleteHomeHeroAssetFor;
+import 'athlete_home_now_hero.dart'
+    show AthleteHomeNowTopRow, kAthleteHomeNowHeroHeight;
 import 'athlete_home_tour.dart';
 
 /// Card do Modo Focus na Início, no dia do evento: o "Agora" do protótipo.
@@ -30,9 +32,17 @@ class AthleteHomeFocusCard extends ConsumerWidget {
   const AthleteHomeFocusCard({
     super.key,
     this.bottomGap = AppSpacing.sectionGap,
+    this.counterLabel,
+    this.padded = true,
   });
 
   final double bottomGap;
+
+  /// "1 de 3" no carrossel do "Agora".
+  final String? counterLabel;
+
+  /// `false` no carrossel: a página já dá as margens.
+  final bool padded;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -77,6 +87,22 @@ class AthleteHomeFocusCard extends ConsumerWidget {
         if (r.tournamentId == tournamentId) r.teamId?.trim() ?? '',
     }..remove('');
 
+    // Alvo do passo do Focus no tour, quando o tour cai no dia do torneio.
+    final hero = AthleteHomeTourAnchor(
+      target: AthleteHomeTourTarget.focus,
+      child: AthleteHomeFocusCardBody(
+        tournamentName: target.tournamentName,
+        backgroundAsset: background,
+        counterLabel: counterLabel,
+        match: match,
+        opponent: match == null ? null : _opponentOf(match, card, myTeamIds),
+        onOpen: () => context.pushNamed(
+          AppRouteNames.tournamentFocus,
+          pathParameters: {'tournamentId': tournamentId},
+        ),
+      ),
+    );
+    if (!padded) return hero;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         AppSpacing.screenH,
@@ -84,20 +110,7 @@ class AthleteHomeFocusCard extends ConsumerWidget {
         AppSpacing.screenH,
         bottomGap,
       ),
-      // Alvo do passo do Focus no tour, quando o tour cai no dia do torneio.
-      child: AthleteHomeTourAnchor(
-        target: AthleteHomeTourTarget.focus,
-        child: AthleteHomeFocusCardBody(
-          tournamentName: target.tournamentName,
-          backgroundAsset: background,
-          match: match,
-          opponent: match == null ? null : _opponentOf(match, card, myTeamIds),
-          onOpen: () => context.pushNamed(
-            AppRouteNames.tournamentFocus,
-            pathParameters: {'tournamentId': tournamentId},
-          ),
-        ),
-      ),
+      child: hero,
     );
   }
 }
@@ -121,7 +134,7 @@ TournamentMatchCardTeamViewModel? _opponentOf(
 }
 
 /// Altura do card: a foto precisa de espaço acima do texto.
-const double kAthleteHomeFocusCardHeight = 440;
+const double kAthleteHomeFocusCardHeight = kAthleteHomeNowHeroHeight;
 
 /// O card é sempre escuro, como o próprio Focus: as cores são as do tema
 /// escuro em qualquer tema.
@@ -139,7 +152,11 @@ class AthleteHomeFocusCardBody extends StatelessWidget {
     required this.opponent,
     required this.onOpen,
     this.backgroundAsset,
+    this.counterLabel,
   });
+
+  /// "1 de 3" no canto de cima, no carrossel do "Agora".
+  final String? counterLabel;
 
   final String tournamentName;
   final TournamentMatch? match;
@@ -189,9 +206,9 @@ class AthleteHomeFocusCardBody extends StatelessWidget {
               top: 16,
               left: 16,
               right: 16,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: _TournamentPill(
+              child: AthleteHomeNowTopRow(
+                counterLabel: counterLabel,
+                chip: _TournamentPill(
                   mode: mode,
                   tournamentName: tournamentName,
                 ),

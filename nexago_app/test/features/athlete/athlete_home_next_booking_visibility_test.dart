@@ -61,13 +61,20 @@ void main() {
     expect(find.text('Sem próxima reserva agendada.'), findsNothing);
   });
 
-  testWidgets('com reserva futura: o card compacto aparece', (tester) async {
+  testWidgets('com reserva futura: o card grande aparece, sem "1 de N"', (
+    tester,
+  ) async {
     await _pump(tester, [_futureBooking()]);
     expect(find.byKey(const Key('home-next-booking')), findsOneWidget);
-    expect(find.text('Arena Sol · Quadra 2'), findsOneWidget);
+    expect(find.text('Arena Sol'), findsOneWidget);
+    expect(find.textContaining('Quadra 2'), findsOneWidget);
+    expect(find.byKey(const Key('home-booking-maps')), findsOneWidget);
+    // Um card só: sem contador nem pontinhos.
+    expect(find.byKey(const Key('home-now-counter')), findsNothing);
+    expect(find.byKey(const Key('home-now-pager')), findsNothing);
   });
 
-  testWidgets('dia do evento: card do Modo Focus no topo, acima da reserva',
+  testWidgets('dia do evento: o Focus é o 1º card e a reserva vem depois',
       (tester) async {
     await _pump(
       tester,
@@ -78,17 +85,23 @@ void main() {
       ),
     );
 
-    final focusTop =
-        tester.getTopLeft(find.byKey(const Key('home-focus-card-cta'))).dy;
+    expect(find.byKey(const Key('home-focus-card-cta')), findsOneWidget);
+    expect(find.text('1 de 2'), findsOneWidget);
+    expect(find.textContaining('Depois: reserva'), findsOneWidget);
     expect(
-      focusTop,
-      lessThan(
-          tester.getTopLeft(find.byKey(const Key('home-next-booking'))).dy),
-    );
-    expect(
-      focusTop,
+      tester.getTopLeft(find.byKey(const Key('home-focus-card-cta'))).dy,
       lessThan(tester.getTopLeft(find.byType(AthleteHomeShortcutsGrid)).dy),
     );
+
+    // Desliza: a reserva é o 2º card, e no último não há "Depois".
+    await tester.drag(
+      find.byKey(const Key('home-now-carousel')),
+      const Offset(-400, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('home-next-booking')), findsOneWidget);
+    expect(find.text('2 de 2'), findsOneWidget);
+    expect(find.byKey(const Key('home-now-later')), findsNothing);
   });
 
   testWidgets('fora do dia do evento: sem card do Focus', (tester) async {

@@ -10,23 +10,17 @@ import '../../../core/theme/app_spacing.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../../core/ui/app_snackbar.dart';
 import '../../../core/ui/nexa_async_view.dart';
-import '../../../core/ui/trailing_gap_if_visible.dart';
 import '../../../core/ui/nexa_skeleton.dart';
-import '../../arenas/domain/booking_story.dart';
 import '../../arenas/domain/my_booking_item.dart';
-import '../../arenas/domain/my_bookings_providers.dart';
-import '../../arenas/presentation/booking_story_page.dart';
 import '../../cashback/application/cashback_providers.dart';
 import '../../tournaments/data/my_tournament_registrations_repository.dart';
 import '../../tournaments/data/tournament_partner_invite_service.dart';
 import '../../tournaments/domain/registration_progress_logic.dart';
 import '../../tournaments/domain/tournament_registration_navigation.dart';
-import '../../athlete_training/presentation/widgets/athlete_training_home_entry.dart';
 import '../../blog/presentation/widgets/home_blog_section.dart';
 import '../../home_banners/presentation/widgets/home_news_section.dart';
 import '../../athlete_plus/presentation/widgets/athlete_plus_waitlist_card.dart';
 import '../../messages/application/messages_providers.dart';
-import '../domain/athlete_booking_helpers.dart';
 import '../domain/athlete_display_name.dart';
 import '../domain/athlete_home_taglines.dart';
 import '../domain/athlete_home_dashboard_logic.dart';
@@ -43,11 +37,10 @@ import 'widgets/athlete_home/athlete_account_sheet.dart';
 import 'widgets/athlete_home/athlete_home_tour.dart';
 import 'widgets/athlete_home/athlete_home_competitions_section.dart';
 import 'widgets/athlete_home/athlete_home_evolution_chart.dart';
-import 'widgets/athlete_home/athlete_home_focus_card.dart';
+import 'widgets/athlete_home/athlete_home_now_carousel.dart';
 import 'widgets/athlete_home/athlete_home_following_matches_section.dart';
 import 'widgets/athlete_profile_avatar.dart';
 import 'sand_rank/widgets/sand_rank_avatar_frame.dart';
-import 'widgets/athlete_home/athlete_home_next_reservation_card.dart';
 import 'widgets/athlete_home/athlete_home_pending_rail.dart';
 import 'widgets/athlete_home/athlete_home_top_bar.dart';
 import 'widgets/athlete_home/athlete_home_registration_tracker.dart';
@@ -165,75 +158,12 @@ class AthleteHomePage extends ConsumerWidget {
                   padding: EdgeInsets.only(bottom: bottomClearance),
                   sliver: SliverList.list(
                     children: [
-                      // "Agora": o que tem hora marcada (Modo Focus no dia do
-                      // evento, próximo treino, próxima reserva); 12 entre
-                      // eles e o respiro de seção só quando algum aparece.
-                      TrailingGapIfVisible(
-                        gap: AppSpacing.sectionGap - _dynamicCardGap,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // Dia do evento: o card do Modo Focus vem antes de tudo.
-                            // Fora do dia (ou eliminado), some sem deixar vão.
-                            const AthleteHomeFocusCard(
-                              bottomGap: _dynamicCardGap,
-                            ),
-                            // Próximo treino com o professor (aula da turma ou
-                            // particular). Some para quem não treina. O convite
-                            // de CT e o feedback novo vão para "Pra resolver".
-                            const AthleteTrainingHomeEntry(
-                              bottomGap: _dynamicCardGap,
-                              showPendingItems: false,
-                            ),
-                            // Próxima reserva: sem reserva (ou carregando) não
-                            // aparece nem deixa vão — o atalho Reservar já cobre.
-                            Consumer(
-                              builder: (context, ref, _) {
-                                final bookings = ref
-                                        .watch(myBookingsStreamProvider)
-                                        .valueOrNull ??
-                                    [];
-                                final now = DateTime.now();
-                                final nextBooking = findNextAthleteBooking(
-                                  bookings,
-                                  now: now,
-                                );
-                                if (nextBooking == null) {
-                                  return const SizedBox.shrink();
-                                }
-                                return Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    AppSpacing.screenH,
-                                    0,
-                                    AppSpacing.screenH,
-                                    _dynamicCardGap,
-                                  ),
-                                  child: AthleteHomeNextReservationCard(
-                                    key: const Key('home-next-booking'),
-                                    booking: nextBooking,
-                                    now: now,
-                                    // Compacto na Início; a seta expande.
-                                    initiallyExpanded: false,
-                                    onDetailsTap: () => _openBookingDetails(
-                                      context,
-                                      nextBooking,
-                                    ),
-                                    onReserveTap: () =>
-                                        openCourtBookingTab(ref.read),
-                                    onStoryTap: isBookingStoryShareable(
-                                            nextBooking.rawStatus)
-                                        ? () => openBookingStory(
-                                              context,
-                                              BookingStoryArgs.fromBooking(
-                                                  nextBooking),
-                                            )
-                                        : null,
-                                  ),
-                                );
-                              },
-                            ),
-                          ],
-                        ),
+                      // "Agora": Modo Focus, próxima reserva e próximo treino
+                      // num card só que desliza ("1 de 3"), do mais urgente ao
+                      // menos. Sem nada marcado, some sem deixar vão.
+                      AthleteHomeNowCarousel(
+                        onBookingDetails: (booking) =>
+                            _openBookingDetails(context, booking),
                       ),
                       // Pra resolver: cobrança vencida, convites, avaliações,
                       // pagamento de inscrição e feedback do professor numa
@@ -546,10 +476,6 @@ class _AthleteHomeSkeleton extends StatelessWidget {
     );
   }
 }
-
-/// Espaço entre os cards dinâmicos do topo da Home (convites, treino,
-/// reserva) — mais justo que o respiro entre seções.
-const double _dynamicCardGap = AppSpacing.md;
 
 /// XP de cada nível: enche o anel do avatar e a pílula dos Desafios.
 const int _xpPerLevel = 100;

@@ -40,7 +40,6 @@ import 'package:nexago_app/features/athlete/presentation/widgets/arena_search/ar
 import 'package:nexago_app/features/athlete/presentation/widgets/arena_search/arena_search_section_header.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/arena_search/arena_search_unclaimed_card.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/athlete_home/athlete_home_kpi_grid.dart';
-import 'package:nexago_app/features/athlete/presentation/widgets/athlete_home/athlete_home_next_reservation_card.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/athlete_home/athlete_home_registration_tracker.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/athlete_home/athlete_home_section_header.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/athlete_profile_main_view.dart';
@@ -393,26 +392,6 @@ final _screens = <_Screen>[
       Icons.local_fire_department_rounded,
     ],
   ),
-  for (final (status, label) in [
-    ('CHECKIN_OPEN', 'Check-in aberto'),
-    ('PENDING', 'Em processamento'),
-  ])
-    _Screen(
-      'Home: próxima reserva, $label',
-      (tester, theme) => _pump(
-        tester,
-        theme,
-        AthleteHomeNextReservationCard(
-          booking: _booking(status),
-          onDetailsTap: () {},
-          onReserveTap: () {},
-          onStoryTap: () {},
-          now: _now,
-        ),
-      ),
-      _pieceFinder,
-      ['AMANHÃ', label, 'Story', Icons.amp_stories_outlined],
-    ),
   _Screen(
     'Home: inscrição em andamento',
     (tester, theme) => _pump(
@@ -778,12 +757,6 @@ void main() {
                   ),
                 ],
               ),
-              AthleteHomeNextReservationCard(
-                booking: _booking('confirmed'),
-                onDetailsTap: () {},
-                onReserveTap: () {},
-                now: _now,
-              ),
               const CompeteHubRankingCard(
                 ranking: CompeteHubUserRanking(
                   rank: 7,
@@ -799,8 +772,7 @@ void main() {
         final checked = expectStateTonesLegible(tester, _pieceFinder);
         expect(
           checked,
-          containsAll(
-              <Object>['+2', 'Confirmada', '5', Icons.arrow_upward_rounded]),
+          containsAll(<Object>['+2', '5', Icons.arrow_upward_rounded]),
         );
       });
     });

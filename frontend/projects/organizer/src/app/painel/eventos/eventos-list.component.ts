@@ -7,12 +7,11 @@ import { listMyLeagues } from '../data/leagues-repository';
 import { countInscriptions, idsMissingFrom, listInscriptions } from '../data/inscriptions-repository';
 import type { OrganizerTournament, OrganizerTournamentStatus } from '../data/tournament.model';
 import { formatCentsShort, sumCollected, type TournamentCollected } from '../data/tournament-collected';
+import { eventCountLabel, inscritosLabel, matchesEventName } from './eventos-list-view';
 import { listAllTournaments, listMyTournaments, listOrganizerNames } from '../data/tournaments-repository';
 import type { DocumentData, QueryDocumentSnapshot } from 'firebase/firestore';
-import { OgChartTabsComponent } from '../ui/chart-tabs.component';
 import { OgIconComponent } from '../ui/icon.component';
 import { OgPageHeaderComponent } from '../ui/page-header.component';
-import { OgPillComponent } from '../ui/pill.component';
 
 /** `plataforma` só existe pra super admin — ver `tabs()`. */
 type Tab = 'todos' | 'ativos' | 'encerrados' | 'plataforma';
@@ -42,6 +41,13 @@ const STATUS_TONE: Record<OrganizerTournamentStatus, Tone> = {
   cancelado: 'red',
 };
 
+const TAB_LABEL: Record<Tab, string> = {
+  todos: 'Todos',
+  ativos: 'Ativos',
+  encerrados: 'Encerrados',
+  plataforma: 'Plataforma',
+};
+
 const LEAGUE_STATUS_TONE: Record<LeagueListingStatus, Tone> = {
   draft: 'yellow',
   open: 'green',
@@ -62,6 +68,8 @@ interface EventoCard {
   etapas: number | null;
   link: string[] | null;
   bucket: Bucket;
+  /** Evento recebendo inscrição agora: borda laranja e arrecadado em verde, como no protótipo. */
+  highlight: boolean;
   /** Dono do torneio, só nos cards da aba Plataforma (torneio alheio). */
   ownerLabel: string | null;
   /** `null` em liga: quem arrecada é cada etapa, que já entra na lista como torneio próprio. */
@@ -72,7 +80,8 @@ interface EventoCard {
 @Component({
   selector: 'og-eventos-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, OgPageHeaderComponent, OgChartTabsComponent, OgIconComponent, OgPillComponent],
+  imports: [RouterLink, OgPageHeaderComponent, OgIconComponent],
+  styleUrl: './eventos-list.component.scss',
   template: `
     <og-page-header title="Meus eventos" subtitle="Ligas e torneios que você organiza">
       <a class="og-mini-btn" routerLink="/painel/nova-liga"><og-icon name="flag" [size]="14" />Criar liga</a>
@@ -80,57 +89,87 @@ interface EventoCard {
     </og-page-header>
 
     <div class="og-content">
-      <og-chart-tabs [tabs]="tabs()" [active]="tab()" (changed)="onTabChange($event)" />
-
-      @if (tab() === 'plataforma') {
-        <div class="og-plataforma-bar">
-          <input
-            type="search"
-            class="og-plataforma-search"
-            placeholder="Buscar torneio pelo nome…"
-            aria-label="Buscar torneio pelo nome"
-            [value]="termDraft()"
-            (input)="termDraft.set($any($event.target).value)"
-            (keyup.enter)="searchPlatform()"
-          />
-          <button type="button" class="og-mini-btn" (click)="searchPlatform()">
-            <og-icon name="search" [size]="14" />Buscar
-          </button>
-        </div>
-        <p class="og-plataforma-hint">
-          Torneios de todos os organizadores, para suporte. A lista por data não traz torneios sem data
-          de início — esses aparecem na busca pelo nome.
-        </p>
-      }
-
       @if (showSummary()) {
-        <div class="og-arrecad-row">
-          <div class="og-arrecad-tile">
-            <div class="og-arrecad-label">Na plataforma</div>
-            <div class="og-arrecad-value">{{ money(summary().viaAppCents) }}</div>
-            <div class="og-arrecad-hint">Pix e cartão pelo app</div>
+        <section class="og-eventos-summary" aria-label="Resumo financeiro dos eventos">
+          <div class="og-card og-card-pad-sm og-eventos-kpi">
+            <div class="og-eventos-kpi-head">
+              <span class="og-kpi-label">Na plataforma</span>
+              <og-icon class="og-eventos-kpi-icon orange" name="smartphone" [size]="20" />
+            </div>
+            <div class="og-eventos-kpi-value">{{ money(summary().viaAppCents) }}</div>
+            <div class="og-eventos-kpi-hint">Pix e cartão pelo app</div>
           </div>
-          <div class="og-arrecad-tile">
-            <div class="og-arrecad-label">Por fora</div>
-            <div class="og-arrecad-value">{{ money(summary().viaOrganizerCents) }}</div>
+          <div class="og-card og-card-pad-sm og-eventos-kpi">
+            <div class="og-eventos-kpi-head">
+              <span class="og-kpi-label">Por fora</span>
+              <og-icon class="og-eventos-kpi-icon" name="cash" [size]="20" />
+            </div>
+            <div class="og-eventos-kpi-value">{{ money(summary().viaOrganizerCents) }}</div>
             @if (summary().toVerifyCents > 0) {
-              <div class="og-arrecad-hint warn">{{ money(summary().toVerifyCents) }} a conferir</div>
+              <div class="og-eventos-kpi-hint warn">{{ money(summary().toVerifyCents) }} a conferir</div>
             } @else {
-              <div class="og-arrecad-hint">Direto com você</div>
+              <div class="og-eventos-kpi-hint">Direto com você</div>
             }
           </div>
-        </div>
+          <div class="og-card og-card-pad-sm og-eventos-kpi">
+            <div class="og-eventos-kpi-head">
+              <span class="og-kpi-label">Total arrecadado</span>
+              <og-icon class="og-eventos-kpi-icon green" name="trendingUp" [size]="20" />
+            </div>
+            <div class="og-eventos-kpi-value green">{{ money(summary().totalCents) }}</div>
+            <div class="og-eventos-kpi-hint">{{ summaryFootnote() }}</div>
+          </div>
+        </section>
         @if (summary().estimated && summary().totalCents > 0) {
-          <p class="og-arrecad-note">
+          <p class="og-eventos-note">
             Alguns torneios ainda não têm o valor separado por canal — neles a divisão seguiu a
             forma de pagamento escolhida no torneio. O total continua exato.
           </p>
         }
       }
 
+      <section class="og-eventos-toolbar" aria-label="Filtros de eventos">
+        <div class="og-eventos-filter" role="tablist" aria-label="Status dos eventos">
+          @for (t of tabs(); track t) {
+            <button
+              type="button"
+              role="tab"
+              [class.active]="t === tab()"
+              [attr.aria-selected]="t === tab()"
+              (click)="onTabChange(t)"
+            >
+              {{ tabLabel(t) }}
+            </button>
+          }
+        </div>
+        <div class="og-eventos-toolbar-right">
+          @if (!showSkeleton()) {
+            <span class="og-eventos-count">{{ countLabel() }}</span>
+          }
+          <label class="og-eventos-search">
+            <og-icon name="search" [size]="15" />
+            <input
+              type="search"
+              [placeholder]="tab() === 'plataforma' ? 'Buscar torneio… (Enter busca em todos)' : 'Buscar evento…'"
+              aria-label="Buscar evento pelo nome"
+              [value]="query()"
+              (input)="query.set($any($event.target).value)"
+              (keyup.enter)="onSearchEnter()"
+            />
+          </label>
+        </div>
+      </section>
+
+      @if (tab() === 'plataforma') {
+        <p class="og-eventos-note">
+          Torneios de todos os organizadores, para suporte. Digite o nome e tecle Enter para buscar na
+          base inteira — a lista por data não traz torneios sem data de início.
+        </p>
+      }
+
       @if (showSkeleton()) {
         <div class="og-eventos-grid">
-          @for (i of [1, 2, 3]; track i) {
+          @for (i of [1, 2, 3, 4]; track i) {
             <div class="og-evento-card">
               <div class="og-evento-card-cover og-skeleton-cover"></div>
               <div class="og-evento-card-body">
@@ -142,75 +181,92 @@ interface EventoCard {
           }
         </div>
       } @else {
-        <div class="og-eventos-grid">
-          @for (e of filtered(); track e.key) {
-            <a class="og-evento-card" [class.og-evento-card-disabled]="!e.link" [routerLink]="e.link">
-              <div class="og-evento-card-cover">
-                @if (e.coverUrl && !coverFailed(e.key)) {
-                  <img [src]="e.coverUrl" alt="" loading="lazy" (error)="onCoverError(e.key)" />
-                } @else {
-                  <span class="og-evento-card-cover-fallback">
-                    <og-icon [name]="e.kind === 'Liga' ? 'flag' : 'trophy'" [size]="28" [strokeWidth]="1.6" />
-                  </span>
-                }
-                <span class="og-evento-card-cover-pill">
-                  <og-pill [tone]="e.statusTone">{{ e.statusLabel }}</og-pill>
-                </span>
-              </div>
-              <div class="og-evento-card-body">
-                <div>
-                  <div class="og-evento-card-name">{{ e.name }}</div>
-                  <div class="og-evento-card-meta">{{ e.metaLabel }}</div>
-                  @if (e.ownerLabel) {
-                    <div class="og-evento-card-owner">
-                      <og-icon name="users" [size]="12" [strokeWidth]="1.9" />{{ e.ownerLabel }}
+        @if (visible().length > 0) {
+          <div class="og-eventos-grid">
+            @for (e of visible(); track e.key) {
+              <a
+                class="og-evento-card"
+                [class.highlight]="e.highlight"
+                [class.og-evento-card-disabled]="!e.link"
+                [routerLink]="e.link"
+              >
+                <div class="og-evento-card-cover">
+                  @if (e.coverUrl && !coverFailed(e.key)) {
+                    <img [src]="e.coverUrl" alt="" loading="lazy" (error)="onCoverError(e.key)" />
+                  } @else {
+                    <span class="og-evento-card-cover-fallback">
+                      <og-icon [name]="e.kind === 'Liga' ? 'flag' : 'trophy'" [size]="28" [strokeWidth]="1.6" />
+                    </span>
+                  }
+                  <span class="og-evento-card-scrim" aria-hidden="true"></span>
+                  <span class="og-evento-status" [class]="'tone-' + e.statusTone">{{ e.statusLabel }}</span>
+                </div>
+                <div class="og-evento-card-body">
+                  <div>
+                    <h2 class="og-evento-card-name">{{ e.name }}</h2>
+                    <div class="og-evento-card-meta">{{ e.metaLabel }}</div>
+                    @if (e.ownerLabel) {
+                      <div class="og-evento-card-owner">
+                        <og-icon name="users" [size]="12" [strokeWidth]="1.9" />{{ e.ownerLabel }}
+                      </div>
+                    }
+                  </div>
+                  @if (e.kind === 'Torneio') {
+                    <div>
+                      <div class="og-evento-card-progress-row">
+                        <span>Inscritos</span>
+                        <span class="val">{{ e.inscritos ?? '—' }}{{ e.vagas ? '/' + e.vagas : '' }}</span>
+                      </div>
+                      <div class="og-evento-card-progress" [class.red]="e.statusTone === 'red'">
+                        <span [style.width.%]="progressPct(e)"></span>
+                      </div>
+                    </div>
+                  } @else {
+                    <div class="og-evento-card-progress-row">
+                      <span>Etapas</span>
+                      <span class="val">{{ e.etapas }}</span>
                     </div>
                   }
                 </div>
-                @if (e.kind === 'Torneio') {
-                  <div>
-                    <div class="og-evento-card-progress-row">
-                      <span>Inscritos</span>
-                      <span class="val">{{ e.inscritos ?? '—' }}{{ e.vagas ? '/' + e.vagas : '' }}</span>
-                    </div>
-                    <div class="og-progress"><span [style.width.%]="progressPct(e)"></span></div>
-                  </div>
-                } @else {
-                  <div class="og-evento-card-progress-row">
-                    <span>Etapas</span>
-                    <span class="val">{{ e.etapas }}</span>
-                  </div>
-                }
                 <div class="og-evento-card-footer">
-                  <div>
+                  <div class="og-evento-card-footer-money">
                     <div class="og-evento-card-footer-label">Arrecadado</div>
-                    <div class="og-evento-card-footer-value">{{ e.collected ? money(e.collected.totalCents) : '—' }}</div>
+                    <div class="og-evento-card-footer-value" [class.green]="e.highlight">
+                      {{ e.collected ? money(e.collected.totalCents) : '—' }}
+                    </div>
                     @if (splitLabel(e); as split) {
                       <div class="og-evento-card-footer-split">{{ split }}</div>
                     }
                   </div>
-                  <span class="og-ghost-btn">{{ e.link ? 'Gerenciar' : 'Indisponível' }}</span>
+                  <span class="og-evento-card-manage">
+                    {{ e.link ? 'Gerenciar' : 'Indisponível' }}
+                    @if (e.link) {
+                      <og-icon name="chevron" [size]="14" />
+                    }
+                  </span>
                 </div>
-              </div>
-            </a>
-          } @empty {
-            @if (tab() === 'plataforma') {
-              @if (allError()) {
-                <p class="og-empty">
-                  Não foi possível carregar os torneios da plataforma.
-                  <button type="button" class="og-link-btn" (click)="searchPlatform()">Tentar de novo</button>
-                </p>
-              } @else {
-                <p class="og-empty">Nenhum torneio encontrado.</p>
-              }
-            } @else {
-              <p class="og-empty">
-                Nenhum torneio ou liga ainda —
-                <a class="og-link-btn" routerLink="/painel/novo-evento">crie seu primeiro evento</a>
-              </p>
+              </a>
             }
-          }
-        </div>
+          </div>
+        } @else if (tab() === 'plataforma' && allError()) {
+          <div class="og-eventos-empty">
+            <og-icon name="alert" [size]="28" [strokeWidth]="1.6" />
+            <p class="og-eventos-empty-title">Não foi possível carregar os torneios da plataforma</p>
+            <button type="button" class="og-mini-btn" (click)="searchPlatform()">Tentar de novo</button>
+          </div>
+        } @else if (tab() !== 'plataforma' && cards().length === 0) {
+          <div class="og-eventos-empty">
+            <og-icon name="calendar" [size]="28" [strokeWidth]="1.6" />
+            <p class="og-eventos-empty-title">Nenhum torneio ou liga ainda</p>
+            <a class="og-mini-btn og-mini-btn-primary" routerLink="/painel/novo-evento">Criar meu primeiro evento</a>
+          </div>
+        } @else {
+          <div class="og-eventos-empty">
+            <og-icon name="calendar" [size]="28" [strokeWidth]="1.6" />
+            <p class="og-eventos-empty-title">Nenhum evento encontrado</p>
+            <p class="og-eventos-empty-hint">Tente ajustar o filtro ou o termo de busca.</p>
+          </div>
+        }
 
         @if (tab() === 'plataforma' && allHasMore()) {
           <div class="og-plataforma-more">
@@ -222,262 +278,12 @@ interface EventoCard {
       }
     </div>
   `,
-  styles: `
-    /* Três colunas fixas viravam cartões de ~170px num tablet em retrato. Com auto-fit
-       a contagem sai da largura real: 3 no desktop, 2 no iPad retrato, 1 no mais estreito. */
-    .og-eventos-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 16px;
-    }
-    /* Dois totalizadores lado a lado; abaixo de ~520px empilham em vez de espremer o valor. */
-    .og-arrecad-row {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 12px;
-      margin: 14px 0 16px;
-    }
-    .og-arrecad-tile {
-      background: var(--nx-surface-0);
-      border: 1px solid var(--nx-line);
-      border-radius: var(--nx-r-4);
-      padding: 14px 16px;
-    }
-    .og-arrecad-label {
-      font-family: var(--nx-font-mono);
-      font-size: 9.5px;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--nx-text-dim);
-    }
-    .og-arrecad-value {
-      font-family: var(--nx-font-display);
-      font-weight: 700;
-      font-size: 26px;
-      color: var(--nx-text);
-      margin-top: 4px;
-    }
-    .og-arrecad-hint {
-      font-family: var(--nx-font-ui);
-      font-size: 12px;
-      color: var(--nx-text-dim);
-      margin-top: 2px;
-    }
-    .og-arrecad-hint.warn {
-      color: var(--nx-pending);
-    }
-    .og-arrecad-note {
-      font-family: var(--nx-font-ui);
-      font-size: 12px;
-      color: var(--nx-text-dim);
-      margin: -8px 0 16px;
-    }
-    .og-evento-card-footer-split {
-      font-family: var(--nx-font-ui);
-      font-size: 11px;
-      color: var(--nx-text-dim);
-      margin-top: 2px;
-    }
-    .og-plataforma-bar {
-      display: flex;
-      gap: 8px;
-      margin: 14px 0 8px;
-    }
-    .og-plataforma-search {
-      flex: 1;
-      min-width: 0;
-      padding: 8px 12px;
-      border-radius: var(--nx-r-3);
-      border: 1px solid var(--nx-line);
-      background: var(--nx-surface-0);
-      color: inherit;
-      font: inherit;
-    }
-    .og-plataforma-search:focus-visible {
-      outline: none;
-      border-color: var(--nx-line-strong);
-    }
-    .og-plataforma-hint {
-      margin: 0 0 14px;
-      font-size: 12px;
-      color: var(--nx-text-dim);
-    }
-    .og-plataforma-more {
-      display: flex;
-      justify-content: center;
-      margin-top: 16px;
-    }
-    .og-link-btn {
-      margin-left: 6px;
-      padding: 0;
-      border: 0;
-      background: none;
-      color: var(--nx-orange-400);
-      font: inherit;
-      text-decoration: underline;
-      cursor: pointer;
-    }
-    .og-evento-card-owner {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      margin-top: 4px;
-      font-size: 12px;
-      color: var(--nx-text-dim);
-    }
-    .og-evento-card {
-      background: var(--nx-surface-0);
-      border: 1px solid var(--nx-line);
-      border-radius: var(--nx-r-4);
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      text-decoration: none;
-      color: inherit;
-      transition: border-color 140ms var(--nx-ease-out);
-    }
-    .og-evento-card:not(.og-evento-card-disabled):hover {
-      border-color: var(--nx-line-strong);
-    }
-    .og-evento-card-disabled {
-      opacity: 0.6;
-      cursor: default;
-    }
-    /* Capa do evento — altura fixa reserva o espaço (sem layout shift ao carregar). */
-    .og-evento-card-cover {
-      position: relative;
-      height: 116px;
-      flex: none;
-      background: linear-gradient(135deg, rgba(255, 106, 26, 0.14), var(--nx-surface-1) 70%);
-    }
-    .og-evento-card-cover img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-    .og-evento-card-cover-fallback {
-      position: absolute;
-      inset: 0;
-      display: grid;
-      place-items: center;
-      color: var(--nx-orange-500);
-      opacity: 0.55;
-    }
-    /* Scrim atrás da pill garante contraste sobre qualquer foto. */
-    .og-evento-card-cover-pill {
-      position: absolute;
-      top: 10px;
-      right: 10px;
-      display: inline-flex;
-      padding: 2px;
-      border-radius: var(--nx-r-pill);
-      background: rgba(7, 7, 8, 0.62);
-      backdrop-filter: blur(6px);
-    }
-    .og-evento-card-body {
-      padding: 14px 18px 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      flex: 1;
-    }
-    .og-evento-card-name {
-      font-family: var(--nx-font-display);
-      font-weight: 700;
-      font-size: 16px;
-      color: var(--nx-text);
-    }
-    .og-evento-card-meta {
-      font-family: var(--nx-font-ui);
-      font-size: 12.5px;
-      color: var(--nx-text-dim);
-      margin-top: 3px;
-    }
-    .og-evento-card-progress-row {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      margin-bottom: 6px;
-      font-family: var(--nx-font-mono);
-      font-size: 10.5px;
-      color: var(--nx-text-dim);
-    }
-    .og-evento-card-progress-row .val {
-      font-weight: 700;
-      font-size: 12.5px;
-      color: var(--nx-text);
-    }
-    .og-evento-card-footer {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding-top: 10px;
-      border-top: 1px solid var(--nx-line);
-    }
-    .og-evento-card-footer-label {
-      font-family: var(--nx-font-mono);
-      font-size: 9.5px;
-      color: var(--nx-text-dim);
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-    }
-    .og-evento-card-footer-value {
-      font-family: var(--nx-font-display);
-      font-weight: 700;
-      font-size: 15px;
-      color: var(--nx-text);
-      margin-top: 2px;
-    }
-    .og-empty {
-      grid-column: 1 / -1;
-      font-family: var(--nx-font-ui);
-      font-size: 13px;
-      color: var(--nx-text-mute);
-      padding: 8px 0;
-      margin: 0;
-    }
-    .og-skeleton-cover {
-      position: relative;
-      overflow: hidden;
-    }
-    .og-skeleton-cover::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(90deg, transparent, var(--nx-surface-2), transparent);
-      animation: og-shimmer 1.2s infinite;
-    }
-    .og-skeleton-line {
-      height: 12px;
-      border-radius: 4px;
-      background: var(--nx-surface-1);
-      margin: 8px 0;
-      position: relative;
-      overflow: hidden;
-    }
-    .og-skeleton-line::after {
-      content: '';
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(90deg, transparent, var(--nx-surface-2), transparent);
-      animation: og-shimmer 1.2s infinite;
-    }
-    @keyframes og-shimmer {
-      from {
-        transform: translateX(-100%);
-      }
-      to {
-        transform: translateX(100%);
-      }
-    }
-  `,
 })
 export class EventosListComponent {
   private readonly auth = inject(AuthService);
 
   /** A aba Plataforma só aparece pra super admin — as demais são os eventos do próprio usuário. */
-  protected readonly tabs = computed(() =>
+  protected readonly tabs = computed<Tab[]>(() =>
     this.auth.isSuperAdmin() ? ['todos', 'ativos', 'encerrados', 'plataforma'] : ['todos', 'ativos', 'encerrados'],
   );
   protected readonly tab = signal<Tab>('todos');
@@ -492,8 +298,9 @@ export class EventosListComponent {
    *  permissão ou de rede é lido como base vazia. */
   protected readonly allError = signal(false);
   protected readonly allTerm = signal('');
-  /** Rascunho do campo de busca; só vira `allTerm` ao confirmar (Enter/botão). */
-  protected readonly termDraft = signal('');
+  /** Campo de busca: filtra os cards pelo nome enquanto digita. Na aba Plataforma, o Enter
+   *  também leva o termo ao servidor (`allTerm`), pra achar torneio fora das páginas carregadas. */
+  protected readonly query = signal('');
   /** Inscritos dos torneios da aba Plataforma, por id. Separado de `inscritosPorTorneio`
    *  porque `load()` substitui aquele mapa inteiro e apagaria estas contagens. */
   protected readonly platformInscritos = signal<ReadonlyMap<string, number>>(new Map());
@@ -523,6 +330,7 @@ export class EventosListComponent {
       etapas: null,
       link: ['/painel/eventos', t.id],
       bucket: t.status === 'concluido' || t.status === 'cancelado' ? 'encerrados' : 'ativos',
+      highlight: t.status === 'inscricoes',
       ownerLabel: null,
       collected: t.collected,
     }));
@@ -540,6 +348,7 @@ export class EventosListComponent {
       etapas: l.stages.length,
       link: ['/painel/ligas', l.id],
       bucket: l.listingStatus === 'closed' || l.listingStatus === 'cancelled' ? 'encerrados' : 'ativos',
+      highlight: l.listingStatus === 'open',
       ownerLabel: null,
       collected: null,
     }));
@@ -566,6 +375,7 @@ export class EventosListComponent {
       etapas: null,
       link: ['/painel/eventos', t.id],
       bucket: t.status === 'concluido' || t.status === 'cancelado' ? 'encerrados' : 'ativos',
+      highlight: t.status === 'inscricoes',
       ownerLabel: t.managerId === myUid ? 'Você' : (names.get(t.managerId) ?? 'Organizador não identificado'),
       collected: t.collected,
     }));
@@ -583,6 +393,14 @@ export class EventosListComponent {
     return this.cards().filter((c) => c.bucket === t);
   });
 
+  /** O que a grade mostra: a aba filtrada, recortada pela busca por nome. */
+  protected readonly visible = computed<EventoCard[]>(() => {
+    const q = this.query();
+    return this.filtered().filter((c) => matchesEventName(c.name, q));
+  });
+
+  protected readonly countLabel = computed(() => eventCountLabel(this.visible().length).toUpperCase());
+
   /** Arrecadação somada dos torneios da aba atual. Escondida na aba Plataforma de propósito —
    *  lá os torneios são de OUTROS organizadores, e um total ali seria dinheiro alheio somado
    *  como se fosse seu. */
@@ -591,6 +409,14 @@ export class EventosListComponent {
   );
 
   protected readonly showSummary = computed(() => this.tab() !== 'plataforma' && !this.showSkeleton());
+
+  /** "7 eventos · 222 inscritos" — mesmo recorte da aba que soma o dinheiro acima. Liga não
+   *  entra nos inscritos: quem tem inscrição é cada etapa, que já é torneio da lista. */
+  protected readonly summaryFootnote = computed(() => {
+    const cards = this.filtered();
+    const counts = cards.filter((c) => c.kind === 'Torneio').map((c) => c.inscritos);
+    return `${eventCountLabel(cards.length)} · ${inscritosLabel(counts)}`;
+  });
 
   constructor() {
     const uid = this.auth.user()?.uid;
@@ -620,16 +446,26 @@ export class EventosListComponent {
   }
 
   /** A aba Plataforma carrega sob demanda: nunca na abertura da tela. */
-  protected onTabChange(next: string): void {
-    this.tab.set(next as Tab);
+  protected onTabChange(next: Tab): void {
+    this.tab.set(next);
     if (next === 'plataforma' && !this.allLoaded) {
       this.allLoaded = true;
       void this.loadPlatformPage(true);
     }
   }
 
+  protected tabLabel(t: Tab): string {
+    return TAB_LABEL[t];
+  }
+
+  /** Nas abas próprias a lista já está toda na tela e o filtro é instantâneo; só a Plataforma
+   *  precisa ir ao servidor. */
+  protected onSearchEnter(): void {
+    if (this.tab() === 'plataforma') this.searchPlatform();
+  }
+
   protected searchPlatform(): void {
-    this.allTerm.set(this.termDraft().trim());
+    this.allTerm.set(this.query().trim());
     void this.loadPlatformPage(true);
   }
 

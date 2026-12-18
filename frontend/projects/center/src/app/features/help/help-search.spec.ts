@@ -1,5 +1,5 @@
 import type { HelpSection } from './help-content';
-import { highlightParts, normalizeText, queryTokens, searchHelp } from './help-search';
+import { highlightParts, normalizeText, queryTokens, searchHelp } from '@nexago/help-docs';
 
 const sections: HelpSection[] = [
   {

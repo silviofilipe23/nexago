@@ -679,6 +679,13 @@ export const routes: Routes = [
         (m) => m.PanelProfileContactsComponent,
       ),
   },
+  // Documentação do painel: qualquer cargo (só precisa de arena selecionada).
+  {
+    path: 'painel/ajuda',
+    title: 'Documentação — NexaGO Arena',
+    canActivate: [authGuard, arenaSelectionGuard],
+    loadComponent: () => import('./painel/help/panel-help.component').then((m) => m.PanelHelpComponent),
+  },
   {
     path: 'convite/:inviteId',
     title: 'Convite de equipe — NexaGO Arena',

@@ -1,8 +1,41 @@
-import type { HelpSection, HelpTopic } from './help-content';
+/**
+ * Busca da documentação dos portais (CT, arena): tipos do conteúdo e funções puras de busca e
+ * destaque. Cada portal tem a própria tela e o próprio conteúdo; o que é igual mora aqui.
+ */
+
+export interface HelpTopic {
+  id: string;
+  title: string;
+  body: string;
+  steps?: readonly string[];
+}
+
+/**
+ * Seção da documentação: uma tela (ou um assunto) do portal. `G` é o grupo, `A` a área de
+ * permissão do portal (ou `null` quando vale para todos) e `I` o nome do ícone.
+ */
+export interface HelpSection<G extends string = string, A = unknown, I extends string = string> {
+  id: string;
+  group: G;
+  title: string;
+  icon: I;
+  area: A;
+  /** Caminho da tela, para o botão "Abrir tela". */
+  path?: string;
+  /** Quem acessa, em texto para o leitor. */
+  roles: string;
+  summary: string;
+  /** Sinônimos que o usuário pode digitar e não aparecem no texto. */
+  keywords?: readonly string[];
+  topics: readonly HelpTopic[];
+}
+
+/** O mínimo que a busca lê de uma seção. */
+export type HelpSearchable = Pick<HelpSection, 'title' | 'summary' | 'keywords' | 'topics'>;
 
 /** Resultado da busca: a seção e os tópicos dela que batem com a consulta. */
-export interface HelpHit {
-  section: HelpSection;
+export interface HelpHit<S extends HelpSearchable> {
+  section: S;
   topics: readonly HelpTopic[];
   score: number;
 }
@@ -45,11 +78,11 @@ function topicText(topic: HelpTopic): string {
   return [topic.title, topic.body, ...(topic.steps ?? [])].join(' ');
 }
 
-function sectionHeader(section: HelpSection): string {
+function sectionHeader(section: HelpSearchable): string {
   return [section.title, section.summary, ...(section.keywords ?? [])].join(' ');
 }
 
-function matchSection(section: HelpSection, tokens: readonly string[]): HelpHit | null {
+function matchSection<S extends HelpSearchable>(section: S, tokens: readonly string[]): HelpHit<S> | null {
   const header = normalizeText(sectionHeader(section));
   const title = normalizeText([section.title, ...(section.keywords ?? [])].join(' '));
   const titleScore = countIn(title, tokens) * SECTION_TITLE_WEIGHT;
@@ -76,20 +109,20 @@ function matchSection(section: HelpSection, tokens: readonly string[]): HelpHit 
  * no tópico ou no cabeçalho da seção. Se o cabeçalho sozinho bate, a seção vem inteira; senão,
  * só com os tópicos que batem. Título pesa mais que corpo. Consulta vazia devolve tudo.
  */
-export function searchHelp(sections: readonly HelpSection[], query: string): HelpHit[] {
+export function searchHelp<S extends HelpSearchable>(sections: readonly S[], query: string): HelpHit<S>[] {
   const tokens = queryTokens(query);
   if (!tokens.length) {
     return sections.map((section) => ({ section, topics: section.topics, score: 0 }));
   }
   return sections
     .map((section, index) => ({ hit: matchSection(section, tokens), index }))
-    .filter((r): r is { hit: HelpHit; index: number } => r.hit !== null)
+    .filter((r): r is { hit: HelpHit<S>; index: number } => r.hit !== null)
     .sort((a, b) => b.hit.score - a.hit.score || a.index - b.index)
     .map((r) => r.hit);
 }
 
 /** Total de tópicos nos resultados. */
-export function countTopics(hits: readonly HelpHit[]): number {
+export function countTopics(hits: readonly { topics: readonly HelpTopic[] }[]): number {
   return hits.reduce((sum, h) => sum + h.topics.length, 0);
 }
 

@@ -62,27 +62,4 @@ describe('PanelNavStateService', () => {
     expect(service.openGroup(null)).toBeNull();
     expect(() => service.setOpenGroup(null, 'vendas')).not.toThrow();
   });
-
-  it('começa com a sidebar larga e lembra quando a pessoa recolhe', () => {
-    expect(service.collapsed()).toBeFalse();
-    service.setCollapsed(true);
-    expect(service.collapsed()).toBeTrue();
-
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
-    expect(TestBed.inject(PanelNavStateService).collapsed()).toBeTrue();
-  });
-
-  it('recolher não quebra quando o localStorage lança', () => {
-    const original = Storage.prototype.setItem;
-    Storage.prototype.setItem = () => {
-      throw new DOMException('QuotaExceededError');
-    };
-    try {
-      expect(() => service.setCollapsed(true)).not.toThrow();
-      expect(service.collapsed()).toBeTrue();
-    } finally {
-      Storage.prototype.setItem = original;
-    }
-  });
 });

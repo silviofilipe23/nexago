@@ -8,6 +8,8 @@ import { invoiceDisplayStatus } from '../../domain/enrollment';
 import { centsToInput, formatBRL, parseBRL } from '../../domain/money';
 import { ENROLLMENT_STATUS, INVOICE_STATUS, PAYMENT_METHOD_LABELS, type Invoice, type PaymentMethod } from '../../domain/models';
 import { IconComponent } from '../../ui/icon.component';
+import { PersonComponent } from '../../ui/kit';
+import { AthletePhotosService } from '../../data/athlete-photos.service';
 
 type Panel = 'confirm' | 'refund' | 'cancel' | 'note' | 'cpf';
 type OnlineAction = 'issue' | 'query' | 'resend';
@@ -32,13 +34,14 @@ const PROVIDER_STATUS: Record<string, string> = {
 @Component({
   selector: 'ct-invoice-drawer',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [IconComponent],
+  imports: [IconComponent, PersonComponent],
   host: { '(document:keydown.escape)': 'closed.emit()' },
   templateUrl: './invoice-drawer.component.html',
   styles: `
     .backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,0.5); }
     .drawer { position: fixed; z-index: 41; top: 0; right: 0; bottom: 0; width: min(480px, 100vw); background: var(--nx-surface-1); border-left: 1px solid var(--nx-line-strong); box-shadow: var(--nx-elev-3); display: flex; flex-direction: column; }
     .head { padding: 20px 22px 16px; border-bottom: 1px solid var(--nx-line); }
+    .payer { gap: 12px; margin-top: 8px; } .payer .amount { margin-top: 0; }
     .amount { margin-top: 8px; font-family: var(--nx-font-display); font-weight: 800; font-size: 20px; color: var(--nx-text); }
     .ref { margin-top: 4px; font-family: var(--nx-font-mono); font-size: 10.5px; color: var(--nx-text-dim); text-transform: uppercase; }
     .body { padding: 22px; display: flex; flex-direction: column; gap: 16px; flex: 1; overflow-y: auto; }
@@ -61,6 +64,7 @@ export class InvoiceDrawerComponent {
   readonly closed = output<void>();
 
   private readonly ctx = inject(CenterContextService);
+  protected readonly photos = inject(AthletePhotosService);
   private readonly store = inject(CenterStore);
   private readonly actions = inject(InvoicesActions);
 

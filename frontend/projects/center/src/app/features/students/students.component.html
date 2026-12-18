@@ -36,7 +36,7 @@
         </div>
         @for (r of filtered(); track r.student.id) {
           <a class="ct-tr" [routerLink]="['/centro', centerId(), 'alunos', r.student.id]">
-            <ct-person [name]="r.student.name" [colorKey]="r.student.id" [sub]="r.student.isMinor && r.student.guardian ? 'Resp. ' + r.student.guardian.name : r.student.email">
+            <ct-person [name]="r.student.name" [colorKey]="r.student.id" [photoUrl]="photos.byUid(r.student.uid)" [zoomable]="true" [sub]="r.student.isMinor && r.student.guardian ? 'Resp. ' + r.student.guardian.name : r.student.email">
               @if (r.student.isMinor) {
                 <span class="ct-tag blue">Menor</span>
               }

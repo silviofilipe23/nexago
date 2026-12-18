@@ -26,6 +26,7 @@ import {
 import { LeadFormComponent } from './lead-form.component';
 import { LeadsService } from './leads.service';
 import { ScheduleTrialComponent } from './schedule-trial.component';
+import { AthletePhotosService } from '../../data/athlete-photos.service';
 
 const LOST_REASONS = Object.entries(LOST_LABEL) as [LostReason, string][];
 
@@ -48,6 +49,7 @@ const LOST_REASONS = Object.entries(LOST_LABEL) as [LostReason, string][];
   template: `
     @if (lead(); as l) {
       <ct-page-header [title]="l.name" [subtitle]="subtitle()">
+        <ct-person lead avatarOnly [name]="l.name" [colorKey]="l.id" [size]="56" [photoUrl]="photos.byUid(l.athleteId) ?? photos.byStudent(l.studentId)" [zoomable]="true" zoomRole="Interessado" />
         <a class="ct-ghost-btn" [routerLink]="['/centro', ctx.activeCenterId(), 'captacao']">Voltar ao funil</a>
         @if (l.stage !== 'won' && l.stage !== 'lost') {
           <button type="button" class="ct-mini-btn" [disabled]="!ctx.canWrite()" (click)="showLost.set(true)">Marcar como perdido</button>
@@ -246,6 +248,7 @@ export class LeadDetailComponent implements OnInit {
   readonly agendar = input<string>();
 
   protected readonly ctx = inject(CenterContextService);
+  protected readonly photos = inject(AthletePhotosService);
   protected readonly store = inject(CenterStore);
   protected readonly leads = inject(LeadsService);
   private readonly router = inject(Router);

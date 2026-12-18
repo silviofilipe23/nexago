@@ -11,9 +11,10 @@ import { canTransition } from '../../domain/enrollment';
 import { formatBRL } from '../../domain/money';
 import { DEFAULT_BILLING, SUBSCRIPTION_METHOD, SUBSCRIPTION_STATUS } from '../../domain/models';
 import { IconComponent } from '../../ui/icon.component';
-import { BannerComponent, ModalComponent, PageHeaderComponent } from '../../ui/kit';
+import { BannerComponent, ModalComponent, PageHeaderComponent, PersonComponent } from '../../ui/kit';
 import { ChangePlanComponent } from './change-plan.component';
 import { cycleLines, invoiceTitle, ladderView, nextCycleLine, oldestLate } from './subscription-view';
+import { AthletePhotosService } from '../../data/athlete-photos.service';
 
 type Dialog = 'pause' | 'cancel' | 'charge' | 'plan' | 'undo';
 
@@ -21,7 +22,7 @@ type Dialog = 'pause' | 'cancel' | 'charge' | 'plan' | 'undo';
 @Component({
   selector: 'ct-subscription-detail',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageHeaderComponent, BannerComponent, ModalComponent, IconComponent, RouterLink, ChangePlanComponent],
+  imports: [PageHeaderComponent, PersonComponent, BannerComponent, ModalComponent, IconComponent, RouterLink, ChangePlanComponent],
   templateUrl: './subscription-detail.component.html',
   styles: `
     .page { padding: 20px var(--ct-gutter) 26px; display: flex; flex-direction: column; gap: 16px; }
@@ -57,6 +58,7 @@ export class SubscriptionDetailComponent {
   readonly subscriptionId = input('');
 
   protected readonly ctx = inject(CenterContextService);
+  protected readonly photos = inject(AthletePhotosService);
   protected readonly store = inject(CenterStore);
   private readonly subsActions = inject(SubscriptionsActions);
   private readonly enrActions = inject(EnrollmentsActions);

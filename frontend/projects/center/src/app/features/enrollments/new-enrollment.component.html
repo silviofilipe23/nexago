@@ -82,7 +82,7 @@
           @for (s of students(); track s.id) {
             <button type="button" class="pick" [class.on]="s.id === studentId()" (click)="pickStudent(s.id)">
               <span class="opt">
-                <ct-person class="ct-grow" [name]="s.name" [colorKey]="s.id" [size]="28" [sub]="s.isMinor && s.guardian ? 'Menor · responsável ' + s.guardian.name : s.email" />
+                <ct-person class="ct-grow" [name]="s.name" [colorKey]="s.id" [size]="28" [photoUrl]="photos.byUid(s.uid)" [zoomable]="true" [sub]="s.isMinor && s.guardian ? 'Menor · responsável ' + s.guardian.name : s.email" />
                 @if (s.status === 'invited') {
                   <span class="ct-tag orange">Convidado</span>
                 }

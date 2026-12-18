@@ -1,5 +1,6 @@
 @if (sub(); as s) {
   <ct-page-header [title]="s.payerName" [subtitle]="'Assinatura · ' + s.planName + ' · ' + s.className">
+    <ct-person lead avatarOnly [name]="s.payerName" [colorKey]="s.studentId || s.payerName" [size]="56" [photoUrl]="photos.byPayer(s.studentId, s.payerName)" [zoomable]="true" />
     <a class="ct-ghost-btn" [routerLink]="['/centro', cid(), 'assinaturas']"><ct-icon name="chevron-left" [size]="14" /> Assinaturas</a>
     <span [class]="'ct-pill ' + STATUS[s.status][1]">{{ STATUS[s.status][0] }}</span>
     @if (canAct()) {

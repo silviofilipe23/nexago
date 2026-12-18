@@ -19,6 +19,7 @@ import {
   type RequestFilter,
   needsReview,
 } from './request-view';
+import { AthletePhotosService } from '../../data/athlete-photos.service';
 
 /** T1 — trancamentos, pausas por lesão e cancelamentos pedidos pelo app ou registrados no balcão. */
 @Component({
@@ -58,7 +59,7 @@ import {
           <div class="ct-thead"><span>Aluno</span><span>Tipo</span><span>Motivo</span><span>Período</span><span>Situação</span><span>Pedido</span></div>
           @for (r of rows(); track r.id) {
             <a class="ct-tr" [class.hi]="review(r)" [routerLink]="['/centro', centerId(), 'pedidos', r.id]">
-              <ct-person [name]="r.studentName" [sub]="r.className" [colorKey]="r.studentId" [size]="28" />
+              <ct-person [name]="r.studentName" [sub]="r.className" [colorKey]="r.studentId" [size]="28" [photoUrl]="photos.byUid(r.studentUid)" [zoomable]="true" />
               <span><span [class]="'ct-pill ' + TYPE[r.type][1]">{{ TYPE[r.type][0] }}</span></span>
               <span class="ct-ellipsis">{{ reason(r) }}</span>
               <span class="ct-mono">{{ period(r) }}</span>
@@ -98,6 +99,7 @@ export class RequestsComponent {
   readonly centerId = input.required<string>();
 
   protected readonly ctx = inject(CenterContextService);
+  protected readonly photos = inject(AthletePhotosService);
   protected readonly store = inject(CenterStore);
   private readonly router = inject(Router);
 

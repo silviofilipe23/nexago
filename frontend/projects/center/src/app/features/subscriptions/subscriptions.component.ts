@@ -8,6 +8,7 @@ import { downloadCsv, toCsv } from '../../ui/csv';
 import { IconComponent } from '../../ui/icon.component';
 import { PageHeaderComponent, PersonComponent, StatComponent } from '../../ui/kit';
 import { SUB_FILTERS, countByFilter, filterSubscriptions, subscriptionRow, subscriptionStats, subscriptionsCsv, type SubFilter } from './subscription-view';
+import { AthletePhotosService } from '../../data/athlete-photos.service';
 
 /** R2 — Assinaturas: cobrança recorrente dos planos mensais. */
 @Component({
@@ -49,7 +50,7 @@ import { SUB_FILTERS, countByFilter, filterSubscriptions, subscriptionRow, subsc
           <div class="ct-thead"><span>Pagador</span><span>Plano</span><span>Valor</span><span>Método</span><span>Próxima</span><span>Situação</span></div>
           @for (r of rows(); track r.sub.id) {
             <a class="ct-tr" [routerLink]="['/centro', cid(), 'assinaturas', r.sub.id]">
-              <ct-person [name]="r.sub.payerName" [colorKey]="r.sub.studentId || r.sub.payerName" [size]="28" />
+              <ct-person [name]="r.sub.payerName" [colorKey]="r.sub.studentId || r.sub.payerName" [size]="28" [photoUrl]="photos.byPayer(r.sub.studentId, r.sub.payerName)" [zoomable]="true" />
               <span class="two">
                 <span class="ct-disp ct-ellipsis">{{ r.sub.planName }}</span>
                 <span class="ct-mono ct-ellipsis">{{ r.planLine }}</span>
@@ -93,6 +94,7 @@ export class SubscriptionsComponent {
   readonly centerId = input('');
 
   protected readonly ctx = inject(CenterContextService);
+  protected readonly photos = inject(AthletePhotosService);
   protected readonly store = inject(CenterStore);
 
   protected readonly filters = SUB_FILTERS;

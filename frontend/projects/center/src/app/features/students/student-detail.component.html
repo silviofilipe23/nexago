@@ -1,5 +1,6 @@
 @if (student(); as s) {
   <ct-page-header [title]="s.name" [subtitle]="subtitle()">
+    <ct-person lead avatarOnly [name]="s.name" [colorKey]="s.id" [size]="56" [photoUrl]="photos.byUid(s.uid)" [zoomable]="true" />
     @if (s.isMinor && s.guardian?.email) {
       <a class="ct-mini-btn" [href]="'mailto:' + s.guardian!.email"><ct-icon name="mail" [size]="14" />E-mail ao responsável</a>
     }

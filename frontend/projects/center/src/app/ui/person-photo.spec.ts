@@ -18,7 +18,7 @@ describe('ct-person com foto', () => {
 
   it('sem foto: iniciais e nada de botão', () => {
     const el: HTMLElement = make({ name: 'Ana Souza', zoomable: true }).nativeElement;
-    expect(el.querySelector('button')).toBeNull();
+    expect(el.querySelector('[role=button]')).toBeNull();
     expect(el.querySelector('img')).toBeNull();
     expect(el.textContent).toContain('AS');
   });
@@ -26,13 +26,13 @@ describe('ct-person com foto', () => {
   it('com foto e sem zoom: só mostra a foto', () => {
     const el: HTMLElement = make({ name: 'Ana Souza', photoUrl: 'https://x/a.jpg' }).nativeElement;
     expect(el.querySelector('img')?.getAttribute('src')).toBe('https://x/a.jpg');
-    expect(el.querySelector('button')).toBeNull();
+    expect(el.querySelector('[role=button]')).toBeNull();
   });
 
   it('com foto e zoom: clique abre o visualizador; Esc fecha', () => {
     const el: HTMLElement = make({ name: 'Ana Souza', photoUrl: 'https://x/a.jpg', zoomable: true }).nativeElement;
     const viewer = TestBed.inject(PhotoViewerService);
-    (el.querySelector('button') as HTMLButtonElement).click();
+    (el.querySelector('[role=button]') as HTMLElement).click();
     expect(viewer.current()).toEqual({ url: 'https://x/a.jpg', name: 'Ana Souza', role: 'Atleta' });
 
     const v = TestBed.createComponent(PhotoViewerComponent);
@@ -51,7 +51,52 @@ describe('ct-person com foto', () => {
     const img = (f.nativeElement as HTMLElement).querySelector('img')!;
     img.dispatchEvent(new Event('error'));
     f.detectChanges();
-    expect((f.nativeElement as HTMLElement).querySelector('button')).toBeNull();
+    expect((f.nativeElement as HTMLElement).querySelector('[role=button]')).toBeNull();
     expect((f.nativeElement as HTMLElement).textContent).toContain('AS');
+  });
+
+  it('dentro de uma linha clicável: amplia a foto sem acionar a linha', () => {
+    const el: HTMLElement = make({ name: 'Ana Souza', photoUrl: 'https://x/a.jpg', zoomable: true }).nativeElement;
+    const row = document.createElement('a');
+    row.href = '#linha';
+    let rowClicks = 0;
+    row.addEventListener('click', () => rowClicks++);
+    row.appendChild(el);
+    document.body.appendChild(row);
+    const ev = new MouseEvent('click', { bubbles: true, cancelable: true });
+    el.querySelector('[role=button]')!.dispatchEvent(ev);
+    row.remove();
+    expect(rowClicks).toBe(0);
+    expect(ev.defaultPrevented).toBeTrue();
+    expect(TestBed.inject(PhotoViewerService).current()?.url).toBe('https://x/a.jpg');
+  });
+
+  it('teclado: Enter no avatar abre a foto', () => {
+    const el: HTMLElement = make({ name: 'Ana Souza', photoUrl: 'https://x/a.jpg', zoomable: true }).nativeElement;
+    el.querySelector('[role=button]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(TestBed.inject(PhotoViewerService).current()?.name).toBe('Ana Souza');
+  });
+
+  it('avatarOnly: só o avatar, o nome segue no rótulo', () => {
+    const el: HTMLElement = make({ name: 'Ana Souza', photoUrl: 'https://x/a.jpg', zoomable: true, avatarOnly: true }).nativeElement;
+    expect(el.querySelector('.nm')).toBeNull();
+    expect(el.querySelector('[role=button]')?.getAttribute('aria-label')).toBe('Ver foto de Ana Souza');
+  });
+
+  it('Esc com a foto aberta fecha só a foto, não o modal de baixo', () => {
+    const v = TestBed.createComponent(PhotoViewerComponent);
+    v.detectChanges();
+    let modalClosed = 0;
+    const modalEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') modalClosed++; };
+    document.addEventListener('keydown', modalEsc);
+    const viewer = TestBed.inject(PhotoViewerService);
+    viewer.open({ url: 'https://x/a.jpg', name: 'Ana Souza', role: 'Atleta' });
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(viewer.current()).toBeNull();
+    expect(modalClosed).toBe(0);
+    // Sem foto aberta o Esc volta a ser do modal.
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(modalClosed).toBe(1);
+    document.removeEventListener('keydown', modalEsc);
   });
 });

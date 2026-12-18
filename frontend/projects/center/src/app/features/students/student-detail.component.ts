@@ -17,6 +17,7 @@ import { AuditTrailComponent, BannerComponent, ModalComponent, PageHeaderCompone
 import { SendContractModalComponent } from '../contracts/send-contract-modal.component';
 import { ageOn, recentAttendance } from './student-rows';
 import { REQUEST_TYPE, openRequestFor, requestSituation } from '../requests/request-view';
+import { AthletePhotosService } from '../../data/athlete-photos.service';
 
 type Tab = 'overview' | 'enrollments' | 'attendance' | 'invoices' | 'history';
 
@@ -57,6 +58,7 @@ interface StatusAction {
 })
 export class StudentDetailComponent {
   protected readonly ctx = inject(CenterContextService);
+  protected readonly photos = inject(AthletePhotosService);
   protected readonly store = inject(CenterStore);
   private readonly actions = inject(StudentsActions);
   private readonly router = inject(Router);

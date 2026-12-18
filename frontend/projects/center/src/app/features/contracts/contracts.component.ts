@@ -16,6 +16,7 @@ import { DEFAULT_TIMEZONE, todayKey } from '../../domain/dates';
 import { IconComponent } from '../../ui/icon.component';
 import { PageHeaderComponent, PersonComponent, StatComponent } from '../../ui/kit';
 import { SendContractModalComponent } from './send-contract-modal.component';
+import { AthletePhotosService } from '../../data/athlete-photos.service';
 
 const CHIPS: { value: ContractFilter; label: string }[] = [
   { value: 'all', label: 'Todos' },
@@ -71,7 +72,7 @@ const CHIPS: { value: ContractFilter; label: string }[] = [
             <div class="ct-thead"><span>Aluno</span><span>Modelo</span><span>Plano</span><span>Vigência</span><span>Assinatura</span><span>Situação</span></div>
             @for (r of rows(); track r.c.id) {
               <a class="ct-tr" [routerLink]="['/centro', centerId(), 'contratos', r.c.id]">
-                <ct-person [name]="r.c.studentName" [colorKey]="r.c.studentId" [size]="28">
+                <ct-person [name]="r.c.studentName" [colorKey]="r.c.studentId" [size]="28" [photoUrl]="photos.byUid(r.c.studentUid)" [zoomable]="true">
                   @if (r.c.isMinor) {
                     <span class="ct-tag blue">Menor</span>
                   }
@@ -107,6 +108,7 @@ const CHIPS: { value: ContractFilter; label: string }[] = [
 })
 export class ContractsComponent {
   protected readonly ctx = inject(CenterContextService);
+  protected readonly photos = inject(AthletePhotosService);
   protected readonly store = inject(CenterStore);
   private readonly router = inject(Router);
 

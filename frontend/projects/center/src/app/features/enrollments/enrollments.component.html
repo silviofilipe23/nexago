@@ -21,7 +21,7 @@
         <div class="ct-thead"><span>Aluno</span><span>Turma</span><span>Plano</span><span>Situação</span><span>Início</span><span>Detalhe</span></div>
         @for (r of rows(); track r.e.id) {
           <button type="button" class="ct-tr" [class.hi]="r.e.id === selectedId()" (click)="select(r.e.id)">
-            <ct-person [name]="r.e.studentName" [colorKey]="r.e.studentId" [size]="28" />
+            <ct-person [name]="r.e.studentName" [colorKey]="r.e.studentId" [size]="28" [photoUrl]="photos.byStudent(r.e.studentId)" [zoomable]="true" />
             <span class="ct-ellipsis" style="color: var(--nx-text)">{{ r.e.className }}</span>
             <span class="ct-ellipsis">{{ r.plan }}</span>
             <span><span [class]="'ct-pill ' + STATUS[r.e.status][1]">{{ STATUS[r.e.status][0] }}</span></span>
@@ -58,7 +58,7 @@
             <div class="ct-list-row">
               <span class="pos">{{ ordinal(i + 1) }}</span>
               <div class="ct-grow">
-                <ct-person [name]="w.studentName" [colorKey]="w.studentId" [size]="28" [sub]="'desde ' + formatInstant(w.waitlistedAt, tz()).slice(0, 6) + (w.planId && store.planById(w.planId) ? ' · ' + store.planById(w.planId)!.name : '')" />
+                <ct-person [name]="w.studentName" [colorKey]="w.studentId" [size]="28" [photoUrl]="photos.byStudent(w.studentId)" [zoomable]="true" [sub]="'desde ' + formatInstant(w.waitlistedAt, tz()).slice(0, 6) + (w.planId && store.planById(w.planId) ? ' · ' + store.planById(w.planId)!.name : '')" />
               </div>
               @if (i === 0 && g.free > 0 && !enrollBlock()) {
                 <button type="button" class="ct-mini-btn" [disabled]="offerBusy() === w.id" (click)="offerSeat(w)">
@@ -79,6 +79,7 @@
       @if (selected(); as e) {
         <div class="ct-card">
           <div class="ct-card-head">
+            <ct-person avatarOnly [name]="e.studentName" [colorKey]="e.studentId" [size]="40" [photoUrl]="photos.byStudent(e.studentId)" [zoomable]="true" />
             <div class="ct-grow">
               <div class="ct-kick">Matrícula {{ STATUS[e.status][0].toLowerCase() }}</div>
               <div class="ct-card-title">{{ e.studentName }}</div>

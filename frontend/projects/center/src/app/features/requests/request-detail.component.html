@@ -1,5 +1,6 @@
 @if (request(); as r) {
   <ct-page-header [title]="title()" [subtitle]="subtitle()">
+    <ct-person lead avatarOnly [name]="r.studentName" [colorKey]="r.studentId" [size]="56" [photoUrl]="photos.byUid(r.studentUid)" [zoomable]="true" />
     @if (r.type === 'cancel') {
       @if (telLink(); as tel) {
         <a class="ct-mini-btn" [href]="tel">Ligar para o aluno</a>
@@ -115,7 +116,7 @@
               @for (e of queue(); track e.id; let i = $index) {
                 <div class="queue">
                   <span class="pos">{{ i + 1 }}º</span>
-                  <ct-person class="ct-grow" [name]="e.studentName" [sub]="waitingSince(e)" [colorKey]="e.studentId" [size]="28" />
+                  <ct-person class="ct-grow" [name]="e.studentName" [sub]="waitingSince(e)" [colorKey]="e.studentId" [size]="28" [photoUrl]="photos.byStudent(e.studentId)" [zoomable]="true" />
                 </div>
               } @empty {
                 <div class="ct-dim">Ninguém na lista de espera desta turma.</div>

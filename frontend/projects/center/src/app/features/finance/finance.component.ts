@@ -12,6 +12,7 @@ import { downloadCsv, toCsv } from '../../ui/csv';
 import { InvoiceDrawerComponent } from './invoice-drawer.component';
 import { countByDisplayStatus, invoiceDetail, invoicesCsv, invoicesOfMonth, type InvoiceFilter } from './invoice-view';
 import { NewInvoiceComponent } from './new-invoice.component';
+import { AthletePhotosService } from '../../data/athlete-photos.service';
 
 const FILTERS: (InvoiceStatus | 'late')[] = ['approved', 'pending', 'late', 'disputed', 'failed', 'refunded', 'cancelled'];
 
@@ -33,6 +34,7 @@ export class FinanceComponent {
   readonly centerId = input('');
 
   protected readonly ctx = inject(CenterContextService);
+  protected readonly photos = inject(AthletePhotosService);
   protected readonly store = inject(CenterStore);
 
   protected readonly STATUS = INVOICE_STATUS;

@@ -9,6 +9,7 @@ import { formatBRL } from '../../domain/money';
 import { ENROLLMENT_STATUS, type Enrollment } from '../../domain/models';
 import { IconComponent } from '../../ui/icon.component';
 import { BannerComponent, ModalComponent, PersonComponent, SegmentedComponent } from '../../ui/kit';
+import { AthletePhotosService } from '../../data/athlete-photos.service';
 
 /** Matrícula que aceita contrato: em andamento e com o contrato (snapshot) já congelado. */
 const SENDABLE_ENROLLMENT = new Set<Enrollment['status']>(['pending', 'active', 'paused']);
@@ -46,7 +47,7 @@ interface TemplateRow {
         <!-- Aluno -->
         @if (student(); as s) {
           <div class="ct-row">
-            <ct-person class="ct-grow" [name]="s.name" [colorKey]="s.id" [size]="34" [sub]="s.isMinor ? 'Menor · responsável ' + (s.guardian?.name || 'não informado') : s.email">
+            <ct-person class="ct-grow" [name]="s.name" [colorKey]="s.id" [size]="34" [photoUrl]="photos.byUid(s.uid)" [zoomable]="true" [sub]="s.isMinor ? 'Menor · responsável ' + (s.guardian?.name || 'não informado') : s.email">
               @if (s.isMinor) {
                 <span class="ct-tag blue">Menor</span>
               }
@@ -61,7 +62,7 @@ interface TemplateRow {
           <div class="list">
             @for (s of students(); track s.id) {
               <button type="button" class="pick" (click)="pickStudent(s.id)">
-                <ct-person [name]="s.name" [colorKey]="s.id" [size]="28" [sub]="s.isMinor && s.guardian ? 'Menor · responsável ' + s.guardian.name : s.email" />
+                <ct-person [name]="s.name" [colorKey]="s.id" [size]="28" [photoUrl]="photos.byUid(s.uid)" [zoomable]="true" [sub]="s.isMinor && s.guardian ? 'Menor · responsável ' + s.guardian.name : s.email" />
               </button>
             } @empty {
               <div class="ct-dim">{{ query() ? 'Nenhum aluno encontrado.' : 'Nenhum aluno ativo.' }}</div>
@@ -178,6 +179,7 @@ export class SendContractModalComponent {
   readonly sent = output<SendContractsResult>();
 
   private readonly ctx = inject(CenterContextService);
+  protected readonly photos = inject(AthletePhotosService);
   private readonly store = inject(CenterStore);
   private readonly actions = inject(ContractsActions);
 

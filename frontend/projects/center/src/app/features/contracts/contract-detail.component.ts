@@ -21,6 +21,7 @@ import { IconComponent } from '../../ui/icon.component';
 import { AuditTrailComponent, BannerComponent, ModalComponent, PageHeaderComponent, PersonComponent, type AuditRow } from '../../ui/kit';
 import { printSheet } from '../../ui/print';
 import { ContractPaperComponent, type PaperSignature } from './contract-paper.component';
+import { AthletePhotosService } from '../../data/athlete-photos.service';
 
 /** K4 — um contrato: a folha congelada do envio, quem assinou e as evidências. */
 @Component({
@@ -30,6 +31,7 @@ import { ContractPaperComponent, type PaperSignature } from './contract-paper.co
   template: `
     @if (contract(); as c) {
       <ct-page-header [title]="c.studentName + ' · ' + c.number" [subtitle]="subtitle()">
+        <ct-person lead avatarOnly [name]="c.studentName" [colorKey]="c.studentId" [size]="56" [photoUrl]="photos.byUid(c.studentUid)" [zoomable]="true" />
         @if (canRemind()) {
           <button type="button" class="ct-mini-btn" [disabled]="busy() || !c.studentUid" [title]="c.studentUid ? '' : 'Aluno sem conta NexaGO vinculada'" (click)="remind(c)">
             <ct-icon name="bell" [size]="14" />Reenviar lembrete
@@ -72,7 +74,8 @@ import { ContractPaperComponent, type PaperSignature } from './contract-paper.co
             <div class="ct-card">
               <div class="ct-card-head"><div class="ct-grow"><div class="ct-kick">{{ signedCount() }} de 2 assinaram</div><div class="ct-card-title">Signatários</div></div></div>
               <div class="ct-list-row">
-                <ct-person class="ct-grow" [name]="c.signer.name || c.studentName" [sub]="signerSub(c)" [size]="30" [colorKey]="c.studentId" />
+                <ct-person class="ct-grow" [name]="c.signer.name || c.studentName" [sub]="signerSub(c)" [size]="30" [colorKey]="c.studentId"
+                  [photoUrl]="c.signer.role === 'guardian' ? null : photos.byUid(c.studentUid)" [zoomable]="true" />
                 <span class="ct-pill" [class]="'ct-pill ' + signerTone(c)">{{ signerStatus(c) }}</span>
               </div>
               <div class="ct-list-row">
@@ -157,6 +160,7 @@ import { ContractPaperComponent, type PaperSignature } from './contract-paper.co
 })
 export class ContractDetailComponent {
   protected readonly ctx = inject(CenterContextService);
+  protected readonly photos = inject(AthletePhotosService);
   protected readonly store = inject(CenterStore);
   private readonly actions = inject(ContractsActions);
 

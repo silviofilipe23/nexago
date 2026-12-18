@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Injectable, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DOCUMENT, DestroyRef, Injectable, effect, inject, signal } from '@angular/core';
 import { IconComponent } from './icon.component';
 
 export interface OpenPhoto {
@@ -25,13 +25,13 @@ export class PhotoViewerService {
 /**
  * Visualizador da foto inteira (`object-fit: contain` — o círculo do avatar já mostra o recorte).
  * Montado UMA vez no shell, fora das listas: evita stacking context de card/`position: fixed`.
- * Fecha no X, no fundo ou no Esc.
+ * Fecha no X, no fundo ou no Esc. A foto abre por cima de modal e de gaveta (que também fecham no
+ * Esc): o Esc é ouvido na captura e consumido aqui, senão fecharia a foto e o modal de baixo juntos.
  */
 @Component({
   selector: 'ct-photo-viewer',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [IconComponent],
-  host: { '(document:keydown.escape)': 'viewer.close()' },
   template: `
     @if (viewer.current(); as p) {
       <div class="backdrop" (click)="viewer.close()"></div>
@@ -70,6 +70,16 @@ export class PhotoViewerComponent {
   protected readonly failed = signal(false);
 
   constructor() {
+    const doc = inject(DOCUMENT);
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== 'Escape' || !this.viewer.current()) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      this.viewer.close();
+    };
+    doc.addEventListener('keydown', onKey, true);
+    inject(DestroyRef).onDestroy(() => doc.removeEventListener('keydown', onKey, true));
+
     // Foto nova = tenta carregar de novo.
     effect(() => {
       this.viewer.current();

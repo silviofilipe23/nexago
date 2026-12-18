@@ -9,6 +9,7 @@ import type { AttendanceMark } from '../../domain/models';
 import { endTime } from '../../domain/schedule';
 import { AuditTrailComponent, ModalComponent, PersonComponent, SegmentedComponent, type AuditRow } from '../../ui/kit';
 import { applyAttendanceDraft, attendanceRoster, EMPTY_DRAFT, effectLabel, rsvpLabel, type AttendanceDraft } from './attendance-roster';
+import { AthletePhotosService } from '../../data/athlete-photos.service';
 
 const MARK_OPTIONS = [
   { value: 'present', label: 'P' },
@@ -35,6 +36,7 @@ const MARK_OPTIONS = [
 })
 export class AttendanceModalComponent {
   private readonly ctx = inject(CenterContextService);
+  protected readonly photos = inject(AthletePhotosService);
   private readonly store = inject(CenterStore);
   private readonly actions = inject(AttendanceActions);
 

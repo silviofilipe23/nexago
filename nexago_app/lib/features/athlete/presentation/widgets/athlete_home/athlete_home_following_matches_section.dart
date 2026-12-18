@@ -12,7 +12,7 @@ import '../../../../tournaments/domain/tournament_match_card_view_model.dart';
 import '../../../../tournaments/domain/tournament_match_status.dart';
 import '../../../../tournaments/presentation/focus/widgets/focus_match_card.dart';
 import '../../../../tournaments/presentation/widgets/follow_match_button.dart';
-import 'athlete_home_section_header.dart';
+import 'athlete_home_surface.dart';
 
 /// Agrupa os follows por torneio, preservando a ordem em que chegaram (mais
 /// recentes primeiro, como `watch` devolve).
@@ -99,7 +99,7 @@ class AthleteHomeFollowingMatchesSection extends ConsumerWidget {
       children: [
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
-          child: AthleteHomeSectionHeader(title: 'Acompanhando'),
+          child: AthleteHomeSectionTitle(title: 'Acompanhando'),
         ),
         const SizedBox(height: AppSpacing.md),
         for (final entry in activeByTournament.entries)

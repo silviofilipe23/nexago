@@ -17,62 +17,83 @@ class AthleteHomeSectionTitle extends StatelessWidget {
     super.key,
     required this.title,
     this.count,
+    this.accent,
     this.actionLabel,
     this.onAction,
   });
 
   final String title;
   final int? count;
+
+  /// Texto curto ao lado do título, no tom da marca ("1 de 6").
+  final String? accent;
   final String? actionLabel;
   final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
+    // O título encolhe antes do contador e do "1 de 6"; o link fica na direita.
     return Row(
       children: [
-        Flexible(
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.soraRegular(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: colors.onSurface,
-              letterSpacing: -0.2,
-            ),
+        Expanded(
+          child: Row(
+            children: [
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTypography.soraRegular(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: colors.onSurface,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+              ),
+              if (count != null && count! > 0) ...[
+                const SizedBox(width: 8),
+                Container(
+                  key: const Key('athlete-home-section-count'),
+                  height: 20,
+                  padding: const EdgeInsets.symmetric(horizontal: 7),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppColors.brand.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    '$count',
+                    style: AppTypography.soraRegular(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: colors.brandText,
+                      height: 1,
+                    ),
+                  ),
+                ),
+              ],
+              if (accent != null) ...[
+                const SizedBox(width: 8),
+                Text(
+                  accent!,
+                  style: AppTypography.ui(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: colors.brandText,
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
-        if (count != null && count! > 0) ...[
-          const SizedBox(width: 8),
-          Container(
-            key: const Key('athlete-home-section-count'),
-            height: 20,
-            padding: const EdgeInsets.symmetric(horizontal: 7),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: AppColors.brand.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              '$count',
-              style: AppTypography.soraRegular(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: colors.brandText,
-                height: 1,
-              ),
-            ),
-          ),
-        ],
-        const Spacer(),
         if (actionLabel != null && onAction != null)
           TextButton(
             onPressed: onAction,
             style: TextButton.styleFrom(
               foregroundColor: colors.brandText,
-              padding: const EdgeInsets.symmetric(horizontal: 4),
+              padding: EdgeInsets.zero,
               minimumSize: const Size(44, 32),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),

@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../data/year_recap_repository.dart';
@@ -29,7 +28,7 @@ class YearRecapHomeCard extends ConsumerWidget {
         AppSpacing.sectionGap,
       ),
       child: Material(
-        borderRadius: AppRadii.lgAll,
+        borderRadius: BorderRadius.circular(24),
         clipBehavior: Clip.antiAlias,
         // Cores fixas (o "Brasa" dos stories): a peça é da campanha, não
         // segue o tema do app.
@@ -46,48 +45,70 @@ class YearRecapHomeCard extends ConsumerWidget {
             key: const Key('year-recap-home-card'),
             onTap: () => context.push(AppRoutes.yearRecapFor(year)),
             child: Padding(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.fromLTRB(20, 18, 18, 18),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'RETROSPECTIVA $year',
-                          style: AppTypography.mono(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.6,
-                            color: _ink,
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _ink.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            'Retrospectiva $year',
+                            style: AppTypography.ui(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: _ink,
+                              height: 1,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 8),
                         Text(
                           'Seu $year na areia',
                           style: AppTypography.soraRegular(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.7,
-                            height: 1.05,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.4,
+                            height: 1.27,
                             color: _ink,
                           ),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 2),
                         Text(
                           'Seu ano em números, pronto para postar.',
-                          style: AppTypography.soraRegular(
+                          style: AppTypography.ui(
                             fontSize: 13,
-                            fontWeight: FontWeight.w500,
                             height: 1.35,
-                            color: _ink.withValues(alpha: 0.86),
+                            color: _ink.withValues(alpha: 0.8),
                           ),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Icon(Icons.arrow_forward_rounded, color: _ink),
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: const BoxDecoration(
+                      color: AppColors.brand,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.arrow_forward_rounded,
+                      color: AppColors.black,
+                      size: 22,
+                    ),
+                  ),
                 ],
               ),
             ),

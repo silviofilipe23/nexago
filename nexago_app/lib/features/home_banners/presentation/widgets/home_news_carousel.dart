@@ -10,7 +10,7 @@ import '../../../../core/theme/app_radii.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme_colors.dart';
 import '../../../../core/theme/app_typography.dart';
-import '../../../athlete/presentation/widgets/athlete_home/athlete_home_section_header.dart';
+import '../../../athlete/presentation/widgets/athlete_home/athlete_home_surface.dart';
 import '../../domain/home_banner.dart';
 import '../home_banner_navigation.dart';
 
@@ -189,11 +189,11 @@ class _HomeNewsCarouselState extends State<HomeNewsCarousel> {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
-            child: AthleteHomeSectionHeader(
+            child: AthleteHomeSectionTitle(
               title: 'Novidades no app',
-              trailingAccent: count > 1 ? '${current + 1} de $count' : null,
-              trailingLabel: widget.onSeeAll == null ? null : 'Ver tudo',
-              onTrailingTap: widget.onSeeAll,
+              accent: count > 1 ? '${current + 1} de $count' : null,
+              actionLabel: 'Ver tudo',
+              onAction: widget.onSeeAll,
             ),
           ),
           const SizedBox(height: 12),
@@ -439,8 +439,7 @@ class _Art extends StatelessWidget {
     // Sem imagem (ou enquanto carrega): o ícone do destino num fundo da marca.
     final fallback = DecoratedBox(
       decoration: BoxDecoration(
-        color: AppColors.brand.withValues(alpha: 0.08),
-        border: Border.all(color: AppColors.brand.withValues(alpha: 0.18)),
+        color: AppColors.brand.withValues(alpha: 0.10),
         borderRadius: const BorderRadius.all(Radius.circular(18)),
       ),
       child: Center(

@@ -34,6 +34,10 @@ class _AthleteHomeEvolutionChartState extends State<AthleteHomeEvolutionChart> {
         : widget.series.winRatePct;
 
     return NexaCard(
+      side: BorderSide.none,
+      radius: 24,
+      color: colors.surfaceRaised,
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -45,15 +49,21 @@ class _AthleteHomeEvolutionChartState extends State<AthleteHomeEvolutionChart> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'ÚLTIMOS 12 MESES',
-                      style: AppTypography.eyebrow
-                          .copyWith(color: colors.onSurfaceMuted),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
                       'Sua evolução',
-                      style: AppTypography.titleM
-                          .copyWith(color: colors.onSurface),
+                      style: AppTypography.soraRegular(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'últimos 12 meses',
+                      style: AppTypography.ui(
+                        fontSize: 13,
+                        color: colors.onSurfaceMuted,
+                      ),
                     ),
                   ],
                 ),
@@ -100,11 +110,10 @@ class _AthleteHomeEvolutionChartState extends State<AthleteHomeEvolutionChart> {
                     month,
                     textAlign: TextAlign.center,
                     maxLines: 1,
-                    style: AppTypography.mono(
+                    style: AppTypography.ui(
                       fontSize: 10,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                       color: colors.onSurfaceMuted,
-                      letterSpacing: 0,
                     ),
                   ),
                 ),

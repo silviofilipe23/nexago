@@ -5,15 +5,14 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../../core/router/routes.dart';
 import '../../../../../core/theme/app_theme_colors.dart';
-import '../../../../tournaments/presentation/widgets/compete_hub/compete_hub_section_header.dart';
-import '../../../../tournaments/presentation/widgets/competition_carousel/competition_carousel_strip.dart';
-import '../../../../tournaments/presentation/widgets/competition_carousel/competition_carousel_tile.dart';
 import '../../../domain/athlete_home_competitions_logic.dart';
 import '../../../domain/athlete_home_competitions_providers.dart';
 import '../../../../tournaments/domain/tournament_discovery_providers.dart';
+import 'athlete_home_competition_card.dart';
+import 'athlete_home_rail.dart';
+import 'athlete_home_surface.dart';
 
-/// Alias para compatibilidade com [`athlete_home_page.dart`].
-const athleteHomeHorizontalPadding = competitionCarouselHorizontalPadding;
+const athleteHomeHorizontalPadding = AppSpacing.screenH;
 
 class AthleteHomeCompetitionsSection extends ConsumerWidget {
   const AthleteHomeCompetitionsSection({super.key});
@@ -61,23 +60,24 @@ class AthleteHomeCompetitionsSection extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(
             horizontal: athleteHomeHorizontalPadding,
           ),
-          child: CompeteHubSectionHeader(
+          child: AthleteHomeSectionTitle(
             title: 'Torneios e ligas',
-            actionLabel: 'VER TODOS',
-            onActionTap: () => context.pushNamed(
+            actionLabel: 'Ver todos',
+            onAction: () => context.pushNamed(
               AppRouteNames.tournamentDiscoveryList,
             ),
           ),
         ),
-        SizedBox(height: 10),
-        CompetitionCarouselStrip(
+        const SizedBox(height: AppSpacing.md),
+        AthleteHomeRail(
+          height: kAthleteHomeCompetitionRailHeight,
           itemCount: preview.length,
           itemBuilder: (context, index) {
             final item = preview[index];
-            return CompetitionCarouselTile(
+            return AthleteHomeCompetitionCard(
               title: item.title,
               subtitle: item.subtitle,
-              sortDate: item.sortDate,
+              date: item.sortDate,
               imageUrl: item.imageUrl,
               sport: item.coverSport,
               onTap: () => _openItem(context, item),
@@ -146,16 +146,15 @@ class _AthleteHomeCompetitionsSectionSkeletonState
               padding: EdgeInsets.symmetric(
                 horizontal: athleteHomeHorizontalPadding,
               ),
-              child: CompeteHubSectionHeader(
-                title: 'Torneios e ligas',
-                actionLabel: 'VER TODOS',
-              ),
+              child: AthleteHomeSectionTitle(title: 'Torneios e ligas'),
             ),
-            SizedBox(height: 10),
-            CompetitionCarouselStrip(
+            const SizedBox(height: AppSpacing.md),
+            AthleteHomeRail(
+              height: kAthleteHomeCompetitionRailHeight,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: 3,
-              itemBuilder: (_, __) => CompetitionCarouselTileSkeleton(pulse: t),
+              itemBuilder: (_, _) =>
+                  AthleteHomeCompetitionCardSkeleton(pulse: t),
             ),
           ],
         );

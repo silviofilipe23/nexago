@@ -14,7 +14,10 @@ import { OgConfirmDialogComponent } from '../ui/confirm-dialog.component';
 import { OgPageHeaderComponent } from '../ui/page-header.component';
 import { OgPillComponent } from '../ui/pill.component';
 import { friendlyLadderError } from './escada-errors';
+import { EscadaHistoricoComponent } from './escada-historico.component';
 import { EscadaImportarComponent } from './escada-importar.component';
+import { EscadaRodadaComponent } from './escada-rodada.component';
+import { deltaLabel, deltaTone } from './escada-rodada.model';
 import {
   LADDER_STATUS_LABEL,
   MIN_GROUP_ATHLETES,
@@ -31,16 +34,26 @@ import {
   type LadderSummary,
 } from './escada.model';
 
-/** Tela do Ranking Escada no rascunho: importar a lista por divisão, acompanhar os convites e
- *  publicar a 1ª rodada. Com o ranking rodando, mostra a lista atual (o painel da rodada vem
- *  na próxima fatia).
+/** Tela do Ranking Escada. No rascunho: importar a lista por divisão, acompanhar os convites e
+ *  publicar a 1ª rodada. Com o ranking rodando: o painel da rodada (grupos, agendamento,
+ *  placares, W.O., fechar), a lista atual com o último movimento e o histórico das rodadas.
  *
  *  Lê o Firestore direto (leitura pública) e recarrega depois de cada ação, em vez de
  *  escutar: as mudanças aqui são sempre do próprio organizador, por callable. */
+type LadderView = 'rodada' | 'lista' | 'historico';
+
 @Component({
   selector: 'og-escada-detalhe',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [OgPageHeaderComponent, OgCardComponent, OgPillComponent, OgConfirmDialogComponent, EscadaImportarComponent],
+  imports: [
+    OgPageHeaderComponent,
+    OgCardComponent,
+    OgPillComponent,
+    OgConfirmDialogComponent,
+    EscadaImportarComponent,
+    EscadaRodadaComponent,
+    EscadaHistoricoComponent,
+  ],
   template: `
     <og-page-header [title]="ladder()?.name ?? 'Ranking Escada'" [subtitle]="subtitle()">
       @if (ladder()?.status === 'draft') {
@@ -129,16 +142,37 @@ import {
           </div>
         }
 
+        @if (l.status !== 'draft') {
+          <div class="og-escada-tabs" role="tablist" aria-label="Seções do ranking">
+            @for (v of views(); track v.key) {
+              <button type="button" class="og-chip" role="tab" [class.active]="v.key === view()" [attr.aria-selected]="v.key === view()" (click)="chosenView.set(v.key)">
+                {{ v.label }}
+              </button>
+            }
+          </div>
+          @if (division(); as d) {
+            @if (view() === 'rodada') {
+              <og-escada-rodada [ladder]="l" [divisionId]="d.id" [entries]="entries()" (closed)="onRoundClosed($event)" />
+            } @else if (view() === 'historico') {
+              <og-escada-historico [ladder]="l" [divisionId]="d.id" />
+            }
+          }
+        }
+
         @if (l.status === 'draft' && division(); as d) {
           <og-escada-importar [ladderId]="l.id" [division]="d" [takenUids]="takenUids()" (imported)="onImported($event)" />
         }
 
+        @if (l.status === 'draft' || view() === 'lista') {
         <og-card [title]="'Lista · ' + (division()?.label ?? '')" pad="0">
           <div class="og-table-head">
             <span style="width:56px">Pos.</span>
             <span style="flex:1">Atleta</span>
             <span style="width:90px">Categoria</span>
             <span style="width:150px">Situação</span>
+            @if (l.status !== 'draft') {
+              <span style="width:110px">Última rodada</span>
+            }
             @if (l.status === 'draft') {
               <span style="width:96px"></span>
             }
@@ -152,6 +186,15 @@ import {
                 <span style="width:150px">
                   <og-pill [tone]="statusTone(e)">{{ statusLabel(e) }}</og-pill>
                 </span>
+                @if (l.status !== 'draft') {
+                  <span style="width:110px">
+                    @if (lastMove(e); as m) {
+                      <og-pill [tone]="m.tone">{{ m.label }}</og-pill>
+                    } @else {
+                      <span class="og-escada-cat">—</span>
+                    }
+                  </span>
+                }
                 @if (l.status === 'draft') {
                   <span style="width:96px">
                     <button type="button" class="og-ghost-btn" [disabled]="busyEntry() === e.id" (click)="remove(e)">Remover</button>
@@ -163,6 +206,7 @@ import {
             }
           </div>
         </og-card>
+        }
 
         @if (l.status === 'draft' && invites().length > 0) {
           <og-card title="Convites pendentes">
@@ -270,6 +314,21 @@ export class EscadaDetalheComponent {
   /** Erro de uma ação (remover, trocar data): fica acima da lista, sem esconder a tela. */
   protected readonly actionError = signal<string | null>(null);
   protected readonly divisionId = signal('');
+  /** Seção com o ranking rodando; `null` segue o padrão do status (rodada ou lista). */
+  protected readonly chosenView = signal<LadderView | null>(null);
+  protected readonly view = computed<LadderView>(() => {
+    const running = this.ladder()?.status === 'running';
+    const chosen = this.chosenView();
+    if (chosen && (chosen !== 'rodada' || running)) return chosen;
+    return running ? 'rodada' : 'lista';
+  });
+  protected readonly views = computed(() => {
+    const l = this.ladder();
+    const list: { key: LadderView; label: string }[] = [];
+    if (l?.status === 'running') list.push({ key: 'rodada', label: `Rodada ${l.currentRound}` });
+    list.push({ key: 'lista', label: 'Lista' }, { key: 'historico', label: 'Histórico' });
+    return list;
+  });
   protected readonly busyEntry = signal<string | null>(null);
   protected readonly confirmingPublish = signal(false);
   protected readonly publishing = signal(false);
@@ -338,6 +397,24 @@ export class EscadaDetalheComponent {
       }
       void this.load(id);
     });
+  }
+
+  protected lastMove(e: LadderEntry): { label: string; tone: 'green' | 'red' | 'dim' | 'yellow' | 'orange' } | null {
+    const last = e.history[e.history.length - 1];
+    if (!last) return null;
+    if (last.outcome === 'idle') return { label: 'Sem grupo', tone: 'dim' };
+    const delta = last.delta ?? 0;
+    return { label: `${last.walkover ? 'W.O. ' : ''}${deltaLabel(delta)}`, tone: deltaTone(delta) };
+  }
+
+  protected async onRoundClosed(out: { closedRound: number; nextRound: number | null }): Promise<void> {
+    this.actionError.set(null);
+    this.notice.set(
+      out.nextRound == null
+        ? `Rodada ${out.closedRound} fechada. Era a última: o ranking foi encerrado com a lista final.`
+        : `Rodada ${out.closedRound} fechada. A rodada ${out.nextRound} foi publicada e os atletas foram avisados.`,
+    );
+    await this.reload(this.ladderId()).catch(() => undefined);
   }
 
   protected formatDay(key: string): string {

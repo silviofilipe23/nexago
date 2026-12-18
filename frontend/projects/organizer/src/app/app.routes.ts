@@ -216,6 +216,11 @@ export const routes: Routes = [
         loadComponent: () => import('./painel/escadas/escada-detalhe.component').then((m) => m.EscadaDetalheComponent),
       },
       {
+        path: 'escadas/:ladderId/grupos/:groupId',
+        title: 'Grupo do Ranking Escada — NexaGO Organizador',
+        loadComponent: () => import('./painel/escadas/escada-grupo.component').then((m) => m.EscadaGrupoComponent),
+      },
+      {
         path: 'links',
         title: 'Links — NexaGO Organizador',
         loadComponent: () => import('./painel/links/links.component').then((m) => m.LinksComponent),

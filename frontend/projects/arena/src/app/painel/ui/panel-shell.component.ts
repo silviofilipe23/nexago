@@ -13,6 +13,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
+import { RailTipComponent, RailTipDirective, SidebarRailService } from '@nexago/sidebar-rail';
 import { AuthService } from '../../auth/auth.service';
 import { ArenaAccessService } from '../data/arena-access.service';
 import { ArenaContextService } from '../data/arena-context.service';
@@ -30,6 +31,7 @@ import {
 } from './panel-nav.model';
 import { PanelNavStateService, type StoredOpenGroup } from './panel-nav-state.service';
 import { PersonPhotoComponent } from './person-photo.component';
+import { provideArenaSidebarRail } from './sidebar-rail';
 import { ViewportService } from './viewport.service';
 
 function pathOnly(url: string): string {
@@ -44,11 +46,21 @@ function pathOnly(url: string): string {
 @Component({
   selector: 'ar-panel-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, RouterLinkActive, IconComponent, NgTemplateOutlet, DrawerComponent, PersonPhotoComponent],
+  imports: [
+    RouterLink,
+    RouterLinkActive,
+    IconComponent,
+    NgTemplateOutlet,
+    DrawerComponent,
+    PersonPhotoComponent,
+    RailTipDirective,
+    RailTipComponent,
+  ],
+  providers: [provideArenaSidebarRail()],
   host: {
     '[class.compact]': 'viewport.isCompact()',
     '[class.phone]': 'viewport.isPhone()',
-    '[class.collapsed]': 'collapsed()',
+    '[class.rail]': 'rail.active()',
     '[class.animate-width]': 'animateWidth()',
   },
   template: `
@@ -73,7 +85,7 @@ function pathOnly(url: string): string {
 
     <div class="shell">
       @if (!viewport.isCompact()) {
-        <aside class="sidebar">
+        <aside id="ar-nav" class="sidebar">
           <ng-container [ngTemplateOutlet]="navTree" />
         </aside>
       }
@@ -82,6 +94,9 @@ function pathOnly(url: string): string {
         <ng-content />
       </div>
     </div>
+
+    <!-- Nome do item no menu recolhido: fora da sidebar, que cortaria o que saísse dela. -->
+    <nx-rail-tip />
 
     @if (viewport.isCompact() && drawerOpen()) {
       <ar-drawer side="left" ariaLabel="Menu de navegação" (close)="drawerOpen.set(false)">
@@ -122,16 +137,19 @@ function pathOnly(url: string): string {
           <div class="tag">Arena</div>
         </div>
         @if (!viewport.isCompact()) {
+          <!-- Mesmo padrão dos outros painéis: no topo, ao lado da marca, pra nunca ficar abaixo da
+               dobra. O nome diz o que o botão faz agora, por isso não leva aria-expanded. -->
           <button
             type="button"
-            class="collapse-toggle"
-            data-collapse-toggle
-            [attr.aria-label]="collapsed() ? 'Expandir menu' : 'Recolher menu'"
-            [attr.title]="collapsed() ? 'Expandir menu' : 'Recolher menu'"
-            [attr.aria-expanded]="!collapsed()"
-            (click)="toggleCollapsed()"
+            class="rail-toggle"
+            data-rail-toggle
+            aria-controls="ar-nav"
+            [attr.aria-label]="railToggleLabel()"
+            [attr.title]="rail.active() ? null : railToggleLabel()"
+            [nxRailTip]="railToggleLabel()"
+            (click)="toggleRail()"
           >
-            <ar-icon [name]="collapsed() ? 'chevron-right' : 'chevron-left'" [size]="14" [strokeWidth]="2" />
+            <ar-icon [name]="rail.active() ? 'sidebarExpand' : 'sidebarCollapse'" [size]="17" [strokeWidth]="1.9" />
           </button>
         } @else {
           <button
@@ -148,8 +166,8 @@ function pathOnly(url: string): string {
       <a
         class="switcher"
         routerLink="/painel/perfil"
-        [attr.title]="collapsed() ? arenaName() : 'Ver perfil'"
-        [attr.aria-label]="collapsed() ? arenaName() : null"
+        [attr.title]="rail.active() ? null : 'Ver perfil'"
+        [nxRailTip]="arenaName()"
         (click)="drawerOpen.set(false)"
       >
         <div class="switcher-avatar" aria-hidden="true">
@@ -169,8 +187,7 @@ function pathOnly(url: string): string {
         <a
           class="switch-arena-link"
           routerLink="/painel/selecionar-arena"
-          [attr.title]="collapsed() ? 'Trocar arena' : null"
-          [attr.aria-label]="collapsed() ? 'Trocar arena' : null"
+          nxRailTip="Trocar arena"
           (click)="drawerOpen.set(false)"
         >
           <ar-icon name="repeat" [size]="12" />
@@ -178,11 +195,13 @@ function pathOnly(url: string): string {
         </a>
       }
 
-      <nav class="nav" #navEl (scroll)="rememberScroll(navEl.scrollTop)">
+      <!-- (scroll): a etiqueta do menu recolhido é fixa na janela; rolou, ela acompanha o item. -->
+      <nav class="nav" #navEl (scroll)="rememberScroll(navEl.scrollTop); rail.followScroll(navEl)">
         @for (section of sections(); track section.group) {
-          @if (collapsed()) {
+          @if (rail.active()) {
             <!-- Recolhido não há rótulo de grupo para clicar: todos os itens ficam à vista como
-                 ícones, com um traço separando os grupos. -->
+                 ícones, e o título do grupo vira um fio separando os blocos. O grupo aberto
+                 guardado não muda: volta a valer ao expandir. -->
             @if (section.group !== null) {
               <div class="nav-group-rule" role="separator" [attr.aria-label]="section.label"></div>
             }
@@ -219,15 +238,18 @@ function pathOnly(url: string): string {
         data-nav-id="ajuda"
         [routerLink]="helpRoute"
         routerLinkActive="active"
-        [attr.title]="collapsed() ? 'Documentação' : null"
-        [attr.aria-label]="collapsed() ? 'Documentação' : null"
+        nxRailTip="Documentação"
         (click)="drawerOpen.set(false)"
       >
         <ar-icon name="help" [size]="17" [strokeWidth]="1.9" />
         <span>Documentação</span>
       </a>
 
-      <div class="nav-item disabled" [attr.title]="collapsed() ? 'Configurações (em breve)' : 'Em breve'">
+      <div
+        class="nav-item disabled"
+        [attr.title]="rail.active() ? null : 'Em breve'"
+        nxRailTip="Configurações (em breve)"
+      >
         <ar-icon name="gear" [size]="17" [strokeWidth]="1.9" />
         <span>Configurações</span>
       </div>
@@ -236,7 +258,8 @@ function pathOnly(url: string): string {
         <a
           class="user-link"
           routerLink="/painel/perfil"
-          [attr.title]="collapsed() ? displayName() : 'Ver perfil'"
+          [attr.title]="rail.active() ? null : 'Ver perfil'"
+          [nxRailTip]="displayName()"
           (click)="drawerOpen.set(false)"
         >
           <div class="avatar" aria-hidden="true"><ng-container [ngTemplateOutlet]="userPhoto" /></div>
@@ -249,8 +272,9 @@ function pathOnly(url: string): string {
           type="button"
           class="signout"
           data-signout
-          title="Sair da conta"
           aria-label="Sair da conta"
+          [attr.title]="rail.active() ? null : 'Sair da conta'"
+          nxRailTip="Sair da conta"
           [disabled]="signingOut()"
           (click)="signOut()"
         >
@@ -271,8 +295,7 @@ function pathOnly(url: string): string {
       <a
         class="nav-item"
         [attr.data-nav-id]="item.id"
-        [attr.title]="collapsed() ? item.label : null"
-        [attr.aria-label]="collapsed() ? item.label : null"
+        [nxRailTip]="item.label"
         [class.active]="activeId() === item.id"
         [attr.aria-current]="activeId() === item.id ? 'page' : null"
         [routerLink]="item.route"
@@ -296,6 +319,9 @@ export class PanelShellComponent implements OnDestroy {
   private readonly navState = inject(PanelNavStateService);
   protected readonly viewport = inject(ViewportService);
   private readonly managerPhoto = inject(ManagerPhotoService);
+  /** Menu recolhido (só ícones) no desktop — o mesmo `@nexago/sidebar-rail` dos outros painéis.
+   *  A instância é da raiz (ver `sidebar-rail.ts`): este shell é recriado a cada navegação. */
+  protected readonly rail = inject(SidebarRailService);
 
   protected readonly helpRoute = HELP_ROUTE;
   protected readonly drawerOpen = signal(false);
@@ -391,6 +417,18 @@ export class PanelShellComponent implements OnDestroy {
     // trocar só parâmetro da URL (aba, mês) reaproveita o shell e não pula.
     if (this.viewport.isPhone()) inject(DOCUMENT).defaultView?.scrollTo(0, 0);
 
+    // Recolher só existe na sidebar fixa: no drawer (tablet/celular) o menu já some sozinho, e um
+    // drawer só de ícones esconderia os rótulos de quem mais precisa deles. A escolha fica guardada
+    // e volta a valer quando a janela alarga. Escrito já aqui (e não só no efeito) pra o shell
+    // nascer no estado certo, sem um quadro largo → estreito.
+    this.rail.narrow.set(this.viewport.isCompact());
+    effect(() => this.rail.narrow.set(this.viewport.isCompact()));
+    // O menu troca de itens sem a rota mudar (cargo, permissões): a etiqueta ficaria no vizinho.
+    effect(() => {
+      this.sections();
+      this.rail.hideTip();
+    });
+
     effect(() => {
       this.storedGroup.set(this.navState.openGroup(this.arenaContext.arenaId()));
     });
@@ -441,16 +479,14 @@ export class PanelShellComponent implements OnDestroy {
   protected readonly userInitials = computed(() => initialsOf(this.displayName()));
   protected readonly arenaInitials = computed(() => initialsOf(this.arenaName()));
 
-  /** Recolher só existe na sidebar fixa: no drawer (tablet/celular) o menu já some sozinho, e
-   *  um drawer só de ícones esconderia os rótulos de quem mais precisa deles. */
-  protected readonly collapsed = computed(() => !this.viewport.isCompact() && this.navState.collapsed());
+  protected readonly railToggleLabel = computed(() => (this.rail.active() ? 'Expandir menu' : 'Recolher menu'));
 
   /** Liga a transição de largura só depois do primeiro clique neste shell (ver o SCSS). */
   protected readonly animateWidth = signal(false);
 
-  protected toggleCollapsed(): void {
+  protected toggleRail(): void {
     this.animateWidth.set(true);
-    this.navState.setCollapsed(!this.navState.collapsed());
+    this.rail.toggle();
   }
 
   /** URL que falhou ao carregar (link quebrado, arquivo removido): volta para as iniciais. Guarda

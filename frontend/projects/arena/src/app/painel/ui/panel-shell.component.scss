@@ -20,9 +20,10 @@
   transition: grid-template-columns 180ms var(--nx-ease-out);
 }
 
-/* Sidebar recolhida: 44px de trilho útil (72 - 2 x 14 de padding) -- o mesmo alvo de toque
-   (--ar-tap) dos botões do drawer. */
-:host(.collapsed) .shell {
+/* Menu recolhido (trilho): 44px úteis (72 - 2 x 14 de padding) -- o mesmo alvo de toque
+   (--ar-tap) dos botões do drawer. A classe `rail` vem do `@nexago/sidebar-rail` e só existe
+   fora do drawer (o shell escreve `narrow` a partir do `ViewportService`). */
+:host(.rail) .shell {
   grid-template-columns: 72px 1fr;
 }
 
@@ -99,16 +100,17 @@
   white-space: nowrap;
 }
 
-.collapse-toggle {
-  width: 28px;
-  height: 28px;
+/* Recolher/expandir o menu (desktop): ao lado da marca, igual aos outros painéis. */
+.rail-toggle {
+  width: 32px;
+  height: 32px;
   margin-left: auto;
   flex: none;
   display: grid;
   place-items: center;
-  border: 1px solid var(--nx-line);
+  border: none;
   border-radius: var(--nx-r-2);
-  background: var(--nx-surface-1);
+  background: transparent;
   color: var(--nx-text-dim);
   cursor: pointer;
   transition:
@@ -116,7 +118,7 @@
     color 140ms var(--nx-ease-out);
 }
 
-.collapse-toggle:hover {
+.rail-toggle:hover {
   background: var(--nx-surface-2);
   color: var(--nx-text);
 }
@@ -630,15 +632,18 @@ a.nav-item:hover {
     min-height: var(--ar-tap);
   }
 
-  .signout {
+  .signout,
+  .rail-toggle {
     width: var(--ar-tap);
     height: var(--ar-tap);
   }
 }
 
-/* ---------- Sidebar recolhida (desktop) ----------
-   Só ícones; o nome de cada item vai no title/aria-label (template). */
-:host(.collapsed) {
+/* ---------- Menu recolhido (trilho, desktop) ----------
+   Mesmo padrão do painel do organizador e do CT. Os rótulos NÃO saem do DOM: ficam escondidos só
+   da vista, então o nome acessível de cada item continua sendo o texto dele. Pra quem enxerga, o
+   nome aparece no `<nx-rail-tip>` ao passar o mouse ou focar pelo teclado. */
+:host(.rail) {
   .brand {
     flex-direction: column;
     gap: 10px;
@@ -647,24 +652,37 @@ a.nav-item:hover {
 
   .wordmark,
   .switcher-body,
-  .switcher > ar-icon,
   .switch-arena-label,
   .who,
   .nav-item > span:not(.badge) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* Seta decorativa do seletor (aria-hidden): não cabe no trilho. */
+  .switcher > ar-icon {
     display: none;
   }
 
-  .collapse-toggle {
+  .rail-toggle {
     margin-left: 0;
   }
 
   .switcher {
     justify-content: center;
+    gap: 0;
     padding: 7px 0;
   }
 
   .switch-arena-link {
     justify-content: center;
+    gap: 0;
     padding: 6px 0;
   }
 
@@ -680,6 +698,7 @@ a.nav-item:hover {
 
   .nav-item {
     justify-content: center;
+    gap: 0;
     padding: 0;
   }
 
@@ -693,6 +712,7 @@ a.nav-item:hover {
     font-size: 9px;
   }
 
+  /* "Operação", "Vendas"… vira um fio: separa os blocos sem precisar de texto. */
   .nav-group-rule {
     flex: none;
     height: 1px;
@@ -709,4 +729,3 @@ a.nav-item:hover {
     justify-content: center;
   }
 }
-

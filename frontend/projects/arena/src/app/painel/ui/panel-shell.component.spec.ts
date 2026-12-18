@@ -1,13 +1,14 @@
 import { Component, provideZonelessChangeDetection, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { SidebarRailService } from '@nexago/sidebar-rail';
 import { AuthService } from '../../auth/auth.service';
 import { ArenaAccessService } from '../data/arena-access.service';
 import { ArenaContextService } from '../data/arena-context.service';
 import { PROFILE_PHOTO_READER } from '../data/manager-photo.service';
-import { PanelNavStateService } from './panel-nav-state.service';
 import { NAV_ITEMS } from './panel-nav.model';
 import { PanelShellComponent } from './panel-shell.component';
+import { SIDEBAR_RAIL_STORAGE_KEY } from './sidebar-rail';
 import { ViewportService } from './viewport.service';
 
 /** Destino genérico pro roteador de teste: só precisa existir pra alguma rota
@@ -395,68 +396,153 @@ describe('PanelShellComponent', () => {
     });
   }
 
-  describe('sidebar recolhida', () => {
+  describe('menu recolhido (trilho)', () => {
+    function railToggle(fixture: ComponentFixture<PanelShellComponent>): HTMLButtonElement {
+      return fixture.nativeElement.querySelector('[data-rail-toggle]') as HTMLButtonElement;
+    }
+
+    function hover(el: HTMLElement): void {
+      el.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+    }
+
     it('o botão de recolher existe só na sidebar fixa, não no drawer', () => {
       const desktop = mount({ compact: false, phone: false });
-      expect(desktop.nativeElement.querySelector('[data-collapse-toggle]')).toBeTruthy();
+      expect(railToggle(desktop)).toBeTruthy();
       TestBed.resetTestingModule();
 
       const tablet = mount({ compact: true, phone: false });
       (tablet.nativeElement.querySelector('[data-nav-trigger]') as HTMLButtonElement).click();
       tablet.detectChanges();
       expect(tablet.nativeElement.querySelector('ar-drawer')).toBeTruthy();
-      expect(tablet.nativeElement.querySelector('[data-collapse-toggle]')).toBeNull();
+      expect(railToggle(tablet)).toBeNull();
     });
 
-    it('recolher estreita a sidebar e mostra todos os itens como ícones com nome acessível', () => {
+    it('recolher estreita a sidebar e mostra todos os itens como ícones, com o rótulo só fora da vista', () => {
       const fixture = mount({ compact: false, phone: false });
-      const botao = fixture.nativeElement.querySelector('[data-collapse-toggle]') as HTMLButtonElement;
-      expect(botao.getAttribute('aria-expanded')).toBe('true');
+      const botao = railToggle(fixture);
+      expect(botao.getAttribute('aria-label')).toBe('Recolher menu');
+      expect(botao.getAttribute('aria-controls')).toBe('ar-nav');
 
       botao.click();
       fixture.detectChanges();
 
-      expect(fixture.nativeElement.classList).toContain('collapsed');
-      expect(botao.getAttribute('aria-expanded')).toBe('false');
+      expect(fixture.nativeElement.classList).toContain('rail');
+      expect(botao.getAttribute('aria-label')).toBe('Expandir menu');
+      expect(botao.getAttribute('title')).withContext('no trilho o nome vem da etiqueta, não do title').toBeNull();
       expect(fixture.nativeElement.querySelector('.nav-group-head'))
         .withContext('recolhido não tem cabeçalho de grupo para clicar')
         .toBeNull();
+      expect(fixture.nativeElement.querySelectorAll('.nav-group-rule').length)
+        .withContext('cada grupo vira um fio')
+        .toBe(5);
 
       const itens = Array.from(
         fixture.nativeElement.querySelectorAll('.nav .nav-item[data-nav-id]'),
       ) as HTMLElement[];
       expect(itens.length).withContext('todos os itens do dono à vista').toBe(NAV_ITEMS.length);
       for (const item of itens) {
-        expect(item.getAttribute('aria-label'))
-          .withContext(`${item.dataset['navId']} sem nome acessível`)
-          .toBeTruthy();
+        const rotulo = item.querySelector('span') as HTMLElement;
+        // O nome acessível é o próprio texto: escondido só da vista, nunca display:none.
+        expect(rotulo.textContent?.trim()).withContext(`${item.dataset['navId']} sem rótulo`).toBeTruthy();
+        expect(getComputedStyle(rotulo).display)
+          .withContext(`${item.dataset['navId']}: rótulo saiu da árvore de acessibilidade`)
+          .not.toBe('none');
+        expect(getComputedStyle(rotulo).position).toBe('absolute');
       }
 
       // A largura anima (transition), então medir o computado pegaria um valor intermediário: a
-      // asserção é a regra compilada do :host(.collapsed).
+      // asserção é a regra compilada do :host(.rail).
       const regras = Array.from(document.querySelectorAll('style'))
         .map((el) => el.textContent ?? '')
         .join('\n');
       expect(regras)
         .withContext('a coluna da sidebar recolhida não é declarada')
-        .toMatch(/\.collapsed\[_nghost[^\]]*\]\s+\.shell[^{]*\{[^}]*grid-template-columns:\s*72px/);
+        .toMatch(/\.rail\[_nghost[^\]]*\]\s+\.shell[^{]*\{[^}]*grid-template-columns:\s*72px/);
     });
 
-    it('a escolha sobrevive à navegação (shell novo nasce recolhido)', () => {
+    it('no trilho, passar o mouse num item mostra a etiqueta com o nome dele', () => {
       const fixture = mount({ compact: false, phone: false });
-      (fixture.nativeElement.querySelector('[data-collapse-toggle]') as HTMLButtonElement).click();
-      fixture.detectChanges();
-      expect(TestBed.inject(PanelNavStateService).collapsed()).toBeTrue();
+      // Recolher troca o ramo do @if do menu: o item é outro elemento depois do clique.
+      const inicioAtual = () =>
+        fixture.nativeElement.querySelector('.nav-item[data-nav-id="inicio"]') as HTMLElement;
 
+      hover(inicioAtual());
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.nx-rail-tip'))
+        .withContext('menu aberto: o nome já está escrito, sem etiqueta')
+        .toBeNull();
+
+      railToggle(fixture).click();
+      fixture.detectChanges();
+      const inicio = inicioAtual();
+      hover(inicio);
+      fixture.detectChanges();
+
+      const tip = fixture.nativeElement.querySelector('.nx-rail-tip') as HTMLElement | null;
+      expect(tip).withContext('etiqueta não apareceu no hover').toBeTruthy();
+      expect(tip!.textContent?.trim()).toBe(NAV_ITEMS.find((i) => i.id === 'inicio')!.label);
+
+      inicio.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('.nx-rail-tip')).toBeNull();
+    });
+
+    it('a escolha sobrevive à navegação: o shell novo nasce recolhido e sem animar', () => {
+      const fixture = mount({ compact: false, phone: false });
+      expect(fixture.nativeElement.classList).not.toContain('animate-width');
+
+      railToggle(fixture).click();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.classList)
+        .withContext('a largura anima depois do clique')
+        .toContain('animate-width');
+      const rail = fixture.debugElement.injector.get(SidebarRailService);
+      expect(rail.preferred()).toBeTrue();
+      expect(localStorage.getItem(SIDEBAR_RAIL_STORAGE_KEY)).toBe('1');
+
+      fixture.destroy();
       const outra = TestBed.createComponent(PanelShellComponent);
       outra.detectChanges();
-      expect(outra.nativeElement.classList).toContain('collapsed');
+      expect(outra.debugElement.injector.get(SidebarRailService))
+        .withContext('o shell novo usa a mesma instância (da raiz), não uma nova')
+        .toBe(rail);
+      expect(outra.nativeElement.classList).toContain('rail');
+      expect(outra.nativeElement.classList)
+        .withContext('shell novo nasce no estado guardado, sem a transição de largura')
+        .not.toContain('animate-width');
+    });
+
+    it('expandir de novo devolve os grupos como estavam', () => {
+      const fixture = mount({ compact: false, phone: false });
+      const vendas = () =>
+        fixture.nativeElement.querySelectorAll('.nav .nav-group-head')[1] as HTMLButtonElement;
+      vendas().click();
+      fixture.detectChanges();
+      expect(vendas().getAttribute('aria-expanded')).toBe('true');
+
+      railToggle(fixture).click();
+      fixture.detectChanges();
+      railToggle(fixture).click();
+      fixture.detectChanges();
+
+      expect(vendas().getAttribute('aria-expanded')).toBe('true');
     });
 
     it('no tablet o drawer nunca abre recolhido, mesmo com a preferência gravada', () => {
-      localStorage.setItem('ar.nav.collapsed', '1');
+      localStorage.setItem(SIDEBAR_RAIL_STORAGE_KEY, '1');
       const fixture = mount({ compact: true, phone: false });
-      expect(fixture.nativeElement.classList).not.toContain('collapsed');
+      expect(fixture.nativeElement.classList).not.toContain('rail');
+      expect(fixture.debugElement.injector.get(SidebarRailService).preferred())
+        .withContext('a escolha fica guardada pra quando a janela alargar')
+        .toBeTrue();
+
+      (fixture.nativeElement.querySelector('[data-nav-trigger]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const drawer = fixture.nativeElement.querySelector('ar-drawer') as HTMLElement;
+      expect(drawer.querySelectorAll('.nav-group-head').length)
+        .withContext('drawer inteiro, com os grupos')
+        .toBe(5);
+      expect(drawer.querySelector('.nav-group-rule')).toBeNull();
     });
   });
 

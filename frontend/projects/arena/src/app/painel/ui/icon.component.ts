@@ -40,7 +40,9 @@ export type PanelIconName =
   | 'message'
   | 'reply'
   | 'check-circle'
-  | 'help';
+  | 'help'
+  | 'sidebarCollapse'
+  | 'sidebarExpand';
 
 /** Ícones stroke-24 do painel da arena (protótipo Ar\*\/Bo\*\/At\* Ic\*), um componente para evitar repetir SVG. */
 @Component({
@@ -187,6 +189,12 @@ export type PanelIconName =
         }
         @case ('help') {
           <circle cx="12" cy="12" r="9" /><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3" /><path d="M12 17h.01" />
+        }
+        @case ('sidebarCollapse') {
+          <rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M9 4v16" /><path d="m16 9.5-2.5 2.5 2.5 2.5" />
+        }
+        @case ('sidebarExpand') {
+          <rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M9 4v16" /><path d="m13.5 9.5 2.5 2.5-2.5 2.5" />
         }
       }
     </svg>

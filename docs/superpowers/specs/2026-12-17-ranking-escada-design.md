@@ -287,7 +287,7 @@ ladders/{ladderId}/groups/{round}_{divisionId}_{index}
 | Callable | Quem chama |
 |---|---|
 | `ladderCreate` / `ladderUpdate` (só em rascunho) | organizador |
-| `ladderImportEntries` (ordem inicial, categoria, convite por link) | organizador |
+| `ladderImportEntries` (ordem inicial e categoria; cada atleta pela conta nexaGO) | organizador |
 | `ladderJoin` (aceitar convite / se inscrever pelo link) | atleta |
 | `ladderSetCategory`, `ladderRemoveEntry`, `ladderMarkPaid` | organizador |
 | `ladderProposeDate`, `ladderAnswerProposal`, `ladderFixDate` | atleta do grupo |
@@ -317,17 +317,26 @@ chamam o núcleo e gravam numa transação.
 
 ## Atleta sem conta e a lista inicial
 
-Entrar no ranking exige conta nexaGO, com o cadastro básico do onboarding. Na
-importação, quem tem conta é casado pela busca de atleta. Quem não tem vira
-`invited`, com link de convite para mandar no WhatsApp.
+Entrar no ranking exige conta nexaGO, com o cadastro básico do onboarding.
+
+**Regra vigente (18/12/2026, decisão do dono):** o organizador escolhe cada atleta
+**pela conta**, na busca de atleta do painel, e não só pelo nome. Atleta sem conta
+não entra. O painel aceita colar a lista do ano anterior para manter a ordem, mas
+cada linha só é importada depois de ganhar uma conta; a linha sem conta trava a
+importação até ser vinculada ou tirada da lista. Também dá para montar a lista
+direto pela busca ("Adicionar atleta"). O servidor (`importEntries`) recusa linha
+sem `athleteId` e não gera mais convite. Quem ainda não tem conta cria no app e
+depois entra pela busca.
+
+**Antes dessa regra** a linha sem conta virava `invited`, com link de convite para
+mandar no WhatsApp. Esses convites continuam valendo (retrocompatibilidade):
 
 - **Antes da rodada 1**, o convidado guarda a posição importada. Se não aceitar
   até a geração da rodada 1, perde a posição: quando aceitar, entra como novato,
-  no fim da lista. *(Decisão minha, trocável.)*
+  no fim da lista.
 - Convidado não entra em grupo.
-
-Risco: com 100+ jogadores, todos precisam criar conta antes da 1ª rodada. O
-organizador vê no painel quantos convites faltam.
+- O painel continua mostrando "Convites pendentes" enquanto existir algum, e o
+  `join` com token segue aceitando o link.
 
 ## Superfícies (Fase 1)
 

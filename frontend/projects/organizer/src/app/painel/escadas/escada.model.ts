@@ -211,7 +211,7 @@ export interface ImportRow {
   category: string;
   /** Novato da abertura: entra no fim do bloco da categoria. */
   newcomer: boolean;
-  /** Conta nexaGO vinculada pela busca. Sem conta, vira convite. */
+  /** Conta nexaGO escolhida na busca. Sem conta a linha não entra: o servidor recusa. */
   athleteId: string | null;
   athleteName: string | null;
   error: string | null;
@@ -246,26 +246,45 @@ export function parseImportText(text: string, categories: readonly string[]): Im
   return rows;
 }
 
-/** Erro de duplicidade: a mesma conta vinculada a duas linhas. */
+/** Atleta escolhido direto na busca, sem passar pela lista colada. `line` só identifica a
+ *  linha na tela (o `track` do `@for`). */
+export function accountRow(
+  athlete: { uid: string; name: string },
+  categories: readonly string[],
+  line: number,
+): ImportRow {
+  const category = categories.length === 1 ? categories[0]! : '';
+  return {
+    line,
+    name: athlete.name,
+    category,
+    newcomer: false,
+    athleteId: athlete.uid,
+    athleteName: athlete.name,
+    error: category ? null : 'Informe a categoria.',
+  };
+}
+
+/** Erro de duplicidade: a mesma conta em duas linhas. Aponta o nº da primeira na lista. */
 export function withDuplicateErrors(rows: readonly ImportRow[]): ImportRow[] {
   const seen = new Map<string, number>();
-  return rows.map((r) => {
+  return rows.map((r, i) => {
     if (!r.athleteId) return r;
     const first = seen.get(r.athleteId);
     if (first == null) {
-      seen.set(r.athleteId, r.line);
+      seen.set(r.athleteId, i + 1);
       return r;
     }
-    return { ...r, error: r.error ?? `Mesma conta da linha ${first}.` };
+    return { ...r, error: r.error ?? `Mesma conta do nº ${first}.` };
   });
 }
 
+/** O envio leva só a conta: atleta sem conta nexaGO não entra no ranking. */
 export function importPayloadRows(rows: readonly ImportRow[]): Record<string, unknown>[] {
-  return rows.map((r) =>
-    r.athleteId
-      ? { athleteId: r.athleteId, category: r.category, newcomer: r.newcomer }
-      : { name: r.name, category: r.category, newcomer: r.newcomer },
-  );
+  return rows.map((r) => {
+    if (!r.athleteId) throw new Error(`Linha sem conta: ${r.name}`);
+    return { athleteId: r.athleteId, category: r.category, newcomer: r.newcomer };
+  });
 }
 
 // ── Publicar a 1ª rodada ──────────────────────────────────────────────────────
@@ -341,7 +360,7 @@ export function publishReadiness(
   if (!counts.some((c) => c.active >= MIN_GROUP_ATHLETES)) {
     return {
       canPublish: false,
-      blocker: `Nenhuma divisão tem ${MIN_GROUP_ATHLETES} atletas com conta. Importe a lista ou espere os convites serem aceitos.`,
+      blocker: `Nenhuma divisão tem ${MIN_GROUP_ATHLETES} atletas com conta. Importe a lista escolhendo a conta de cada atleta.`,
       warnings: [],
     };
   }

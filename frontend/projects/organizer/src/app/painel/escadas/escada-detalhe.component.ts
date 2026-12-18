@@ -38,8 +38,8 @@ import {
   type LadderSummary,
 } from './escada.model';
 
-/** Tela do Ranking Escada. No rascunho: importar a lista por divisão, acompanhar os convites e
- *  publicar a 1ª rodada. Com o ranking rodando: o painel da rodada (grupos, agendamento,
+/** Tela do Ranking Escada. No rascunho: importar a lista por divisão (cada atleta pela conta
+ *  nexaGO), acompanhar convites criados antes dessa regra e publicar a 1ª rodada. Com o ranking rodando: o painel da rodada (grupos, agendamento,
  *  placares, W.O., fechar), a lista atual com o último movimento e o histórico das rodadas.
  *
  *  Lê o Firestore direto (leitura pública) e recarrega depois de cada ação, em vez de

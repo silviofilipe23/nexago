@@ -67,19 +67,31 @@ describe("ladder · fluxo de ponta a ponta (fake)", () => {
     assert.equal(doc(f2, `ladders/${ladderId}/ladderEntries/a8`).position, 8);
   });
 
-  it("convite sem conta guarda a posição se aceito antes da 1ª rodada", async () => {
+  it("importar exige conta nexaGO: linha só com nome é recusada e não gera convite", async () => {
     const {fake, ladderId} = await setup();
-    const out = await organizer(fake, "importEntries", {
-      ladderId, divisionId: "masculino", rows: [{name: "Sem Conta", category: "C"}],
+    await assert.rejects(
+      organizer(fake, "importEntries", {
+        ladderId, divisionId: "masculino", rows: [{name: "Sem Conta", category: "C"}],
+      }),
+      /conta na nexaGO/);
+    assert.equal([...fake.store.keys()].some((k) => k.startsWith("ladderInvites/")), false);
+    assert.equal(fake.store.has(`ladders/${ladderId}/ladderEntries/a8`), true);
+  });
+
+  it("convite criado antes da regra ainda guarda a posição se aceito antes da 1ª rodada", async () => {
+    const {fake, ladderId} = await setup();
+    fake.seedDoc(`ladders/${ladderId}/ladderEntries/inv_antigo`, {
+      uid: null, divisionId: "masculino", category: "C", status: "invited", name: "Sem Conta",
+      photoUrl: null, consecutiveWalkovers: 0, paidManually: false, history: [], position: 9,
     });
-    const [invite] = out.result.invites as {token: string; entryId: string}[];
+    fake.seedDoc("ladderInvites/tok-antigo", {ladderId, entryId: "inv_antigo", createdBy: "org"});
     fake.seedDoc("public_profiles/novo", {fullName: "Novo"});
-    await athlete(fake, "novo", "join", {token: invite!.token}, BEFORE_START + HOUR);
+    await athlete(fake, "novo", "join", {token: "tok-antigo"}, BEFORE_START + HOUR);
     const entry = doc(fake, `ladders/${ladderId}/ladderEntries/novo`);
     assert.equal(entry.status, "active");
     assert.equal(entry.position, 9);
-    assert.equal(fake.store.has(`ladders/${ladderId}/ladderEntries/${invite!.entryId}`), false);
-    await assert.rejects(athlete(fake, "a1", "join", {token: invite!.token}, BEFORE_START + HOUR), /Convite/);
+    assert.equal(fake.store.has(`ladders/${ladderId}/ladderEntries/inv_antigo`), false);
+    await assert.rejects(athlete(fake, "a1", "join", {token: "tok-antigo"}, BEFORE_START + HOUR), /Convite/);
   });
 
   it("rodada completa: agendamento, placar, contestação, W.O. automático e fechamento", async () => {

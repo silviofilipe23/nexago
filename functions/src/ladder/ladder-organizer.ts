@@ -1,7 +1,6 @@
 /**
  * Ranking Escada: ações do organizador (gestor do ranking ou admin).
  */
-import {randomBytes} from "node:crypto";
 import {HttpsError} from "firebase-functions/v2/https";
 import {Timestamp, type Firestore} from "firebase-admin/firestore";
 import {hasRoleInClaims, isSuperAdminClaim} from "../auth-roles";
@@ -168,15 +167,14 @@ export async function updateLadderCore(db: Firestore, uid: string, claims: Claim
   return {result: {ladderId}, notifications: []};
 }
 
-function newInviteToken(): string {
-  return randomBytes(16).toString("base64url");
-}
-
 /**
- * Importa a lista inicial (só em rascunho). Linha com `athleteId` entra
- * ativa; sem conta vira convite com token, para o organizador mandar no
- * WhatsApp. A ordem da divisão é refeita: veteranos na ordem importada e
- * novatos no fim do bloco da categoria.
+ * Importa a lista inicial (só em rascunho). Todo atleta entra pela conta
+ * nexaGO (`athleteId`, escolhida na busca do painel): linha só com nome é
+ * recusada, sem convite. A ordem da divisão é refeita: veteranos na ordem
+ * importada e novatos no fim do bloco da categoria.
+ *
+ * Convites criados antes dessa regra (`ladderInvites`) continuam valendo:
+ * `listInvitesCore` e o `join` com token seguem atendendo quem já tem link.
  */
 export async function importEntriesCore(db: Firestore, uid: string, claims: Claims, input: Data, nowMs: number): Promise<OrganizerResult> {
   const ladderId = String(input.ladderId ?? "");
@@ -192,7 +190,6 @@ export async function importEntriesCore(db: Firestore, uid: string, claims: Clai
   const existing = (await loadEntries(db, ladderId)).filter((e) => e.data.divisionId === division.id);
   const takenUids = new Set(existing.map((e) => e.id));
   const writes: {path: string; data: Data; merge: boolean}[] = [];
-  const invites: Data[] = [];
   const imported: {id: string; category: string; newcomer: boolean}[] = [];
 
   for (const row of rows) {
@@ -201,41 +198,24 @@ export async function importEntriesCore(db: Firestore, uid: string, claims: Clai
       throw new HttpsError("invalid-argument", `Categoria inválida: ${category || "(vazia)"}.`);
     }
     const athleteId = typeof row.athleteId === "string" ? row.athleteId.trim() : "";
-    const newcomer = row.newcomer === true;
-    if (athleteId) {
-      if (takenUids.has(athleteId)) throw new HttpsError("already-exists", "Atleta repetido na lista.");
-      const profile = await db.doc(`public_profiles/${athleteId}`).get();
-      if (!profile.exists) throw new HttpsError("not-found", "Atleta não encontrado.");
-      takenUids.add(athleteId);
-      imported.push({id: athleteId, category, newcomer});
-      writes.push({
-        path: `${LADDERS}/${ladderId}/${ENTRIES}/${athleteId}`, merge: false,
-        data: {
-          uid: athleteId, divisionId: division.id, category, status: "active",
-          name: displayNameOf(profile.data() as Data), photoUrl: photoUrlOf(profile.data() as Data),
-          consecutiveWalkovers: 0, paidManually: false, history: [], position: null,
-          joinedAt: Timestamp.fromMillis(nowMs), importedNewcomer: newcomer,
-        },
-      });
-      continue;
+    if (!athleteId) {
+      throw new HttpsError("invalid-argument", "Todo atleta precisa ter conta na nexaGO. Escolha a conta de cada um na busca.");
     }
-    const name = text(row.name, "Nome do atleta");
-    const token = newInviteToken();
-    const entryId = `inv_${token.slice(0, 12)}`;
-    imported.push({id: entryId, category, newcomer});
+    const newcomer = row.newcomer === true;
+    if (takenUids.has(athleteId)) throw new HttpsError("already-exists", "Atleta repetido na lista.");
+    const profile = await db.doc(`public_profiles/${athleteId}`).get();
+    if (!profile.exists) throw new HttpsError("not-found", "Atleta não encontrado.");
+    takenUids.add(athleteId);
+    imported.push({id: athleteId, category, newcomer});
     writes.push({
-      path: `${LADDERS}/${ladderId}/${ENTRIES}/${entryId}`, merge: false,
+      path: `${LADDERS}/${ladderId}/${ENTRIES}/${athleteId}`, merge: false,
       data: {
-        uid: null, divisionId: division.id, category, status: "invited", name, photoUrl: null,
+        uid: athleteId, divisionId: division.id, category, status: "active",
+        name: displayNameOf(profile.data() as Data), photoUrl: photoUrlOf(profile.data() as Data),
         consecutiveWalkovers: 0, paidManually: false, history: [], position: null,
         joinedAt: Timestamp.fromMillis(nowMs), importedNewcomer: newcomer,
       },
     });
-    writes.push({
-      path: `${INVITES}/${token}`, merge: false,
-      data: {ladderId, entryId, createdBy: uid, createdAt: Timestamp.fromMillis(nowMs)},
-    });
-    invites.push({entryId, name, token});
   }
 
   const previous = existing
@@ -248,7 +228,8 @@ export async function importEntriesCore(db: Firestore, uid: string, claims: Clai
     else writes.push({path: `${LADDERS}/${ladderId}/${ENTRIES}/${id}`, merge: true, data: {position: i + 1}});
   });
   await commitWrites(db, writes);
-  return {result: {imported: imported.length, invites}, notifications: []};
+  // `invites` fica vazio: o painel publicado antes da regra ainda lê o campo.
+  return {result: {imported: imported.length, invites: []}, notifications: []};
 }
 
 /** Tokens de convite pendentes, para o organizador reenviar o link. */

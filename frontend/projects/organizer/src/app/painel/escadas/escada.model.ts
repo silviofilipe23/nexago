@@ -7,6 +7,7 @@
  * escrita do cliente, e as regras de verdade (segunda-feira, semanas inteiras, categorias
  * válidas, mínimo de 4 atletas) moram no servidor. Aqui só se evita mandar o que ele recusaria.
  */
+import { scoringProfileFromRaw, type ScoringProfile } from '@nexago/sports';
 
 export type LadderStatus = 'draft' | 'running' | 'closed' | 'cancelled';
 export type LadderEntryStatus = 'invited' | 'active' | 'excluded' | 'withdrawn';
@@ -31,6 +32,21 @@ export interface LadderSummary {
   currentRound: number;
   finalRound: number | null;
   acceptsNewcomers: boolean;
+  /** Perfil de placar do esporte com set único (`bestOf: 1`), gravado na criação. */
+  scoringProfile: ScoringProfile | null;
+}
+
+/** Uma rodada fechada na ficha do atleta (`history` do entry, gravado no fechamento). */
+export interface LadderHistoryItem {
+  round: number;
+  /** Grupo da rodada fechada; `null` se ficou sem grupo. */
+  group: number | null;
+  place: number | null;
+  /** Deslocamento em grupos; negativo sobe. */
+  delta: number | null;
+  position: number | null;
+  walkover: boolean;
+  outcome: 'played' | 'walkover' | 'not_played' | 'idle';
 }
 
 export interface LadderEntry {
@@ -44,6 +60,7 @@ export interface LadderEntry {
   /** 1..N; `null` para convidado sem conta e para novato que ainda não entrou numa rodada. */
   position: number | null;
   paidManually: boolean;
+  history: readonly LadderHistoryItem[];
 }
 
 export const LADDER_STATUS_LABEL: Record<LadderStatus, string> = {
@@ -113,6 +130,7 @@ export function parseLadderSummary(id: string, raw: Record<string, unknown> | un
     currentRound: int(data['currentRound']) ?? 0,
     finalRound: int(data['finalRound']),
     acceptsNewcomers: data['acceptsNewcomers'] === true,
+    scoringProfile: scoringProfileFromRaw(data['scoringProfile']),
   };
 }
 
@@ -128,7 +146,28 @@ export function parseLadderEntry(id: string, raw: Record<string, unknown> | unde
     photoUrl: str(data['photoUrl']) || null,
     position: int(data['position']),
     paidManually: data['paidManually'] === true,
+    history: parseHistory(data['history']),
   };
+}
+
+function parseHistory(raw: unknown): LadderHistoryItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((h) => (h ?? {}) as Record<string, unknown>)
+    .map((h) => {
+      const outcome = h['outcome'];
+      return {
+        round: int(h['round']) ?? 0,
+        group: int(h['group']),
+        place: int(h['place']),
+        delta: int(h['delta']),
+        position: int(h['position']),
+        walkover: h['walkover'] === true,
+        outcome: outcome === 'walkover' || outcome === 'not_played' || outcome === 'idle' ? outcome : 'played',
+      } as LadderHistoryItem;
+    })
+    .filter((h) => h.round > 0)
+    .sort((x, y) => x.round - y.round);
 }
 
 export function ladderSportLabel(code: string): string {

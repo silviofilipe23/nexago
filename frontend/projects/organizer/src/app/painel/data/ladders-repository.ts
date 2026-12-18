@@ -6,6 +6,14 @@ import {
   type LadderEntry,
   type LadderSummary,
 } from '../escadas/escada.model';
+import {
+  parseLadderGroup,
+  parseLadderRound,
+  sortGroups,
+  type LadderGroup,
+  type LadderRound,
+} from '../escadas/escada-rodada.model';
+import type { ScoreSet } from '@nexago/sports';
 import { organizerFirestore } from './firestore';
 import { organizerFunctions } from './functions';
 
@@ -15,6 +23,8 @@ import { organizerFunctions } from './functions';
 
 const LADDERS = 'ladders';
 const ENTRIES = 'ladderEntries';
+const ROUNDS = 'ladderRounds';
+const GROUPS = 'ladderGroups';
 
 function organizerAction<T>(action: string, payload: Record<string, unknown>): Promise<T> {
   const callable = httpsCallable(organizerFunctions(), 'ladderOrganizerAction');
@@ -71,4 +81,48 @@ export function removeLadderEntry(ladderId: string, entryId: string): Promise<vo
 
 export function publishLadderFirstRound(ladderId: string): Promise<{ round: number }> {
   return organizerAction('publishFirstRound', { ladderId });
+}
+
+// ── Rodada em andamento ───────────────────────────────────────────────────────
+
+/** Rodadas do ranking (uma por doc; ~15 por temporada), da mais recente para a mais antiga. */
+export async function listLadderRounds(ladderId: string): Promise<LadderRound[]> {
+  const snap = await getDocs(collection(organizerFirestore(), LADDERS, ladderId, ROUNDS));
+  return snap.docs.map((d) => parseLadderRound(d.id, d.data())).sort((x, y) => y.round - x.round);
+}
+
+/** Grupos de uma rodada, todas as divisões. Uma igualdade só (`round`), sem índice composto. */
+export async function listRoundGroups(ladderId: string, round: number): Promise<LadderGroup[]> {
+  const snap = await getDocs(query(collection(organizerFirestore(), LADDERS, ladderId, GROUPS), where('round', '==', round)));
+  return sortGroups(snap.docs.map((d) => parseLadderGroup(d.id, d.data())));
+}
+
+export async function getLadderGroup(ladderId: string, groupId: string): Promise<LadderGroup | null> {
+  const snap = await getDoc(doc(organizerFirestore(), LADDERS, ladderId, GROUPS, groupId));
+  return snap.exists() ? parseLadderGroup(snap.id, snap.data()) : null;
+}
+
+export type LadderGameInput = { sets: ScoreSet[]; interrupted: boolean };
+
+/** Placar do organizador: grava os jogos e já marca o grupo como confirmado. */
+export function setLadderGroupResult(ladderId: string, groupId: string, games: LadderGameInput[]): Promise<void> {
+  return organizerAction('setResult', { ladderId, groupId, games }).then(() => undefined);
+}
+
+/** `null` volta para a classificação calculada. */
+export function setLadderManualOrder(ladderId: string, groupId: string, order: readonly string[] | null): Promise<void> {
+  return organizerAction('setManualOrder', { ladderId, groupId, order }).then(() => undefined);
+}
+
+export function setLadderWalkover(ladderId: string, groupId: string, athleteId: string, walkover: boolean): Promise<void> {
+  return organizerAction('setWalkover', { ladderId, groupId, athleteId, walkover }).then(() => undefined);
+}
+
+export function fixLadderGroupDate(ladderId: string, groupId: string, proposalId: string): Promise<void> {
+  return organizerAction('fixDate', { ladderId, groupId, proposalId }).then(() => undefined);
+}
+
+/** Fecha a rodada atual, aplica o sobe e desce e publica a próxima (`nextRound` nulo na última). */
+export function closeLadderRound(ladderId: string): Promise<{ closedRound: number; nextRound: number | null }> {
+  return organizerAction('closeRound', { ladderId });
 }

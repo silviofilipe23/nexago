@@ -226,6 +226,12 @@ export const routes: Routes = [
         loadComponent: () => import('./painel/links/links.component').then((m) => m.LinksComponent),
       },
       {
+        // Documentação do painel: todo organizador, inclusive quem só é mídia de um torneio.
+        path: 'ajuda',
+        title: 'Documentação — NexaGO Organizador',
+        loadComponent: () => import('./painel/help/panel-help.component').then((m) => m.PanelHelpComponent),
+      },
+      {
         path: 'config',
         title: 'Configurações — NexaGO Organizador',
         loadComponent: () => import('./painel/config/config.component').then((m) => m.ConfigComponent),

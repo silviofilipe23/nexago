@@ -32,17 +32,11 @@ import { PlansMenuService } from './plans-menu.service';
 import { RailTipComponent, RailTipDirective, SidebarRailService, provideSidebarRail } from '@nexago/sidebar-rail';
 import { SIDEBAR_RAIL_STORAGE_KEY } from './sidebar-rail';
 import { tournamentMenuFor } from '../data/media-access';
+import { HELP_ROUTE, categoryNav, globalNav, leagueNav, tournamentNav, type OgNavEntry } from './panel-nav.model';
 
 /** Só pergunta uma vez por navegador — negou ou aceitou, não insiste de novo a cada login. */
 const PUSH_PROMPT_KEY = 'nexago-organizer-push-prompted';
 
-interface OgNavEntry {
-  label: string;
-  icon: OgIconName;
-  link: string;
-  /** Prefixos de URL que marcam o item como ativo; vazio = só a URL exata do link. */
-  matchPrefixes?: string[];
-}
 
 const SECTION_LABEL = { global: 'Geral', liga: 'Liga', torneio: 'Torneio', categoria: 'Categoria' } as const;
 
@@ -178,6 +172,10 @@ function initialsOfName(name: string): string {
       <div class="og-nav-spacer"></div>
 
       <div class="og-nav">
+        <a class="og-nav-item" [routerLink]="helpRoute" [class.active]="url().startsWith(helpRoute)" ogRailTip="Documentação">
+          <og-icon name="help" [size]="17" [strokeWidth]="1.9" />
+          <span class="og-nav-item-label">Documentação</span>
+        </a>
         @if (ctx.level() === 'torneio' && podeEditarTorneio()) {
           <a class="og-nav-item" routerLink="/painel/novo-torneio" [queryParams]="{ editar: ctx.tournamentId() }" nxRailTip="Editar torneio">
             <og-icon name="edit" [size]="17" [strokeWidth]="1.9" />
@@ -432,100 +430,37 @@ export class PanelShellComponent {
   protected readonly nav = computed<OgNavEntry[]>(() => {
     const level = this.ctx.level();
     if (level === 'categoria') {
-      const base = this.ctx.categoryBase()!;
       // Cabeças + sorteio só enquanto a chave ainda não existe — depois de gerada
       // (categoria com jogos), o fluxo passa a ser grupos/chave/jogos.
-      const preBracket = this.chav.matchesFiltered().length === 0;
+      const matches = this.chav.matchesFiltered();
       // Grupos só com fase de pools de verdade. O `bracketFormat` da categoria
       // pode ficar desatualizado: na geração o organizador escolhe SE/DE sem
       // gravar de volta o override — então, com chave publicada, a fonte da
       // verdade são os jogos (`round` "Grupo …"), não o campo do doc.
-      const matches = this.chav.matchesFiltered();
       const system = bracketSystemFromRaw(this.ctx.category()?.bracketFormat ?? '');
-      const formatHasGroups =
-        system === 'groupsThenKnockout' || system === 'groupsWithRepechage';
-      const hasGroups = matches.length > 0
-        ? matches.some((m) => (m.round ?? '').startsWith('Grupo '))
-        : formatHasGroups;
-      return [
-        { label: 'Equipes', icon: 'users', link: `${base}/duplas` },
-        ...(preBracket
-          ? [
-              { label: 'Cabeças de chave', icon: 'flag' as OgIconName, link: `${base}/seeds` },
-              // Entre as cabeças e os grupos: é onde o sorteio cai na cronologia real
-              // do organizador — depois de definir a força das duplas, antes de a
-              // chave existir.
-              {
-                label: 'Sorteio ao vivo',
-                icon: 'tv' as OgIconName,
-                link: `${base}/sorteio`,
-                matchPrefixes: [`${base}/sorteio`],
-              },
-            ]
-          : []),
-        ...(hasGroups ? [{ label: 'Grupos', icon: 'grid' as OgIconName, link: `${base}/grupos` }] : []),
-        { label: 'Chaveamento', icon: 'bracket', link: `${base}/chave` },
-        { label: 'Jogos & placares', icon: 'whistle', link: `${base}/jogos`, matchPrefixes: [`${base}/jogos`, `${base}/placar`, `${base}/ao-vivo`] },
-        { label: 'Agendamento', icon: 'calendar', link: `${base}/agendamento` },
-        { label: 'Comunicação', icon: 'mail', link: `${base}/comunicacao` },
-      ];
+      const formatHasGroups = system === 'groupsThenKnockout' || system === 'groupsWithRepechage';
+      const hasGroups = matches.length > 0 ? matches.some((m) => (m.round ?? '').startsWith('Grupo ')) : formatHasGroups;
+      return categoryNav(this.ctx.categoryBase()!, { preBracket: matches.length === 0, hasGroups });
     }
     if (level === 'torneio') {
-      const base = this.ctx.tournamentBase()!;
-      // Mídia só opera a transmissão — o guard já desvia as outras rotas; o menu não as oferece.
-      if (tournamentMenuFor(this.ctx.myRole()) === 'transmissao') {
-        return [{ label: 'Transmissão', icon: 'broadcast', link: `${base}/transmissao` }];
-      }
-      return [
-        { label: 'Visão geral', icon: 'grid', link: base },
-        { label: 'Inscrições', icon: 'users', link: `${base}/inscricoes` },
-        // Só torneio com uniforme incluso — sem kit, a tela não teria o que consolidar. O doc
-        // chega assíncrono (contexto busca o torneio), então o item aparece junto com ele.
-        ...(tournamentUsesUniform(this.ctx.tournament())
-          ? [{ label: 'Uniformes', icon: 'shirt' as OgIconName, link: `${base}/uniformes` }]
-          : []),
-        { label: 'Agendamento', icon: 'calendar', link: `${base}/agendamento` },
-        { label: 'Telão', icon: 'tv', link: `${base}/telao` },
-        { label: 'Transmissão', icon: 'broadcast', link: `${base}/transmissao` },
-        { label: 'Sorteio de brindes', icon: 'trophy', link: `${base}/brindes`, matchPrefixes: [`${base}/brindes`] },
-        { label: 'Comunicação', icon: 'mail', link: `${base}/comunicacao` },
-        { label: 'Equipe', icon: 'team', link: `${base}/equipe` },
-        { label: 'Avaliações', icon: 'star', link: `${base}/avaliacoes` },
-      ];
+      return tournamentNav(this.ctx.tournamentBase()!, {
+        onlyBroadcast: tournamentMenuFor(this.ctx.myRole()) === 'transmissao',
+        // O doc chega assíncrono (contexto busca o torneio), então o item aparece junto com ele.
+        uniform: tournamentUsesUniform(this.ctx.tournament()),
+      });
     }
-    if (level === 'liga') {
-      const base = this.ctx.leagueBase()!;
-      return [
-        { label: 'Visão geral', icon: 'grid', link: base },
-        { label: 'Etapas', icon: 'calendar', link: `${base}/etapas`, matchPrefixes: [`${base}/etapas`, `${base}/nova-etapa`] },
-        { label: 'Ranking', icon: 'trophy', link: `${base}/ranking` },
-      ];
-    }
-    return [
-      { label: 'Início', icon: 'home', link: '/painel/inicio' },
-      { label: 'Meus eventos', icon: 'trophy', link: '/painel/eventos', matchPrefixes: ['/painel/eventos', '/painel/ligas', '/painel/escadas'] },
-      // Os três wizards acendem "Criar evento", não "Meus eventos": chega-se neles por aqui,
-      // e enquanto se cria alguma coisa é este o ramo em que se está.
-      {
-        label: 'Criar evento',
-        icon: 'plus',
-        link: '/painel/novo-evento',
-        matchPrefixes: ['/painel/novo-evento', '/painel/novo-torneio', '/painel/nova-liga', '/painel/nova-etapa', '/painel/nova-escada'],
-      },
-      ...(this.plansMenu.enabled()
-        ? [{ label: 'Planos & Sponsors', icon: 'video' as OgIconName, link: '/painel/planos', matchPrefixes: ['/painel/planos'] }]
-        : []),
+    if (level === 'liga') return leagueNav(this.ctx.leagueBase()!);
+    return globalNav({
+      plans: this.plansMenu.enabled(),
       // Só dono/gestor de ao menos um evento — administrador do evento não vê o item.
       // Enquanto o alcance é desconhecido (carregando ou falhou) o item APARECE: a rota
       // não é bloqueada, então quem não alcança caixa cai na tela que explica de quem é o
       // Financeiro — muito melhor que esconder o dinheiro do dono por rede instável.
-      ...(showsFinanceiroMenuItem(this.financeiroReach.status(), this.financeiroReach.tournaments())
-        ? [{ label: 'Financeiro', icon: 'cash' as OgIconName, link: '/painel/financeiro' }]
-        : []),
-      { label: 'Reputação', icon: 'star', link: '/painel/reputacao' },
-      { label: 'Links', icon: 'share', link: '/painel/links' },
-    ];
+      financeiro: showsFinanceiroMenuItem(this.financeiroReach.status(), this.financeiroReach.tournaments()),
+    });
   });
+
+  protected readonly helpRoute = HELP_ROUTE;
 
   /** Um nível acima: categoria → torneio, torneio de etapa → liga, resto → Meus eventos. */
   protected readonly backLink = computed(() => {

@@ -10,6 +10,7 @@ import { IconComponent } from '../../ui/icon.component';
 import { PageHeaderComponent, PersonComponent, SegmentedComponent } from '../../ui/kit';
 import { ClassFormModalComponent } from './class-form-modal.component';
 import { CoachClassEditComponent } from './coach-class-edit.component';
+import { AccountPhotosService } from '../../data/account-photos.service';
 
 type StatusTab = 'active' | 'draft' | 'closed';
 
@@ -42,6 +43,7 @@ type StatusTab = 'active' | 'draft' | 'closed';
 })
 export class ClassesComponent {
   protected readonly ctx = inject(CenterContextService);
+  protected readonly photos = inject(AccountPhotosService);
   protected readonly store = inject(CenterStore);
   private readonly router = inject(Router);
 

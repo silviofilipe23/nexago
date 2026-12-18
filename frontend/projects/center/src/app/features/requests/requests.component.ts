@@ -19,7 +19,7 @@ import {
   type RequestFilter,
   needsReview,
 } from './request-view';
-import { AthletePhotosService } from '../../data/athlete-photos.service';
+import { AccountPhotosService } from '../../data/account-photos.service';
 
 /** T1 — trancamentos, pausas por lesão e cancelamentos pedidos pelo app ou registrados no balcão. */
 @Component({
@@ -99,7 +99,7 @@ export class RequestsComponent {
   readonly centerId = input.required<string>();
 
   protected readonly ctx = inject(CenterContextService);
-  protected readonly photos = inject(AthletePhotosService);
+  protected readonly photos = inject(AccountPhotosService);
   protected readonly store = inject(CenterStore);
   private readonly router = inject(Router);
 

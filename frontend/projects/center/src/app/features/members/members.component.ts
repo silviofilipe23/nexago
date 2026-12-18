@@ -10,6 +10,7 @@ import { IconComponent } from '../../ui/icon.component';
 import { BannerComponent, ModalComponent, PageHeaderComponent, PersonComponent, ToggleComponent } from '../../ui/kit';
 import { InviteModalComponent } from './invite-modal.component';
 import { buildTeamRows, MEMBER_STATUS, permissionView, teamSummary, toggleExtra, type TeamRow } from './members.utils';
+import { AccountPhotosService } from '../../data/account-photos.service';
 
 const ROLE_TONE: Record<CenterRole, string> = { center_owner: 'orange', center_admin: 'green', coach: 'blue', receptionist: '' };
 
@@ -31,6 +32,7 @@ export class MembersComponent {
   readonly centerId = input.required<string>();
 
   protected readonly ctx = inject(CenterContextService);
+  protected readonly photos = inject(AccountPhotosService);
   protected readonly store = inject(CenterStore);
   private readonly team = inject(TeamActions);
 

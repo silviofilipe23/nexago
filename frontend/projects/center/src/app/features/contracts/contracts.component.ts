@@ -16,7 +16,7 @@ import { DEFAULT_TIMEZONE, todayKey } from '../../domain/dates';
 import { IconComponent } from '../../ui/icon.component';
 import { PageHeaderComponent, PersonComponent, StatComponent } from '../../ui/kit';
 import { SendContractModalComponent } from './send-contract-modal.component';
-import { AthletePhotosService } from '../../data/athlete-photos.service';
+import { AccountPhotosService } from '../../data/account-photos.service';
 
 const CHIPS: { value: ContractFilter; label: string }[] = [
   { value: 'all', label: 'Todos' },
@@ -108,7 +108,7 @@ const CHIPS: { value: ContractFilter; label: string }[] = [
 })
 export class ContractsComponent {
   protected readonly ctx = inject(CenterContextService);
-  protected readonly photos = inject(AthletePhotosService);
+  protected readonly photos = inject(AccountPhotosService);
   protected readonly store = inject(CenterStore);
   private readonly router = inject(Router);
 

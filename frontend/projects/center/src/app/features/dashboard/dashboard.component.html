@@ -89,7 +89,7 @@
                   <span class="ct-strong-mono">{{ r.s.startTime }}</span>
                   <span class="ct-disp ct-ellipsis" [class.cancel]="r.state === 'cancelled'">{{ r.s.className }}</span>
                   @if (r.s.coachName) {
-                    <ct-person [name]="r.coachFirst" [colorKey]="r.s.coachUid" [size]="24" />
+                    <ct-person [name]="r.coachFirst" [colorKey]="r.s.coachUid" [size]="24" [photoUrl]="photos.byUid(r.s.coachUid)" [zoomable]="true" zoomRole="Professor" />
                   } @else {
                     <span class="ct-dim">—</span>
                   }

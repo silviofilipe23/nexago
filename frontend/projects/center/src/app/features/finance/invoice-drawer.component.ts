@@ -9,7 +9,7 @@ import { centsToInput, formatBRL, parseBRL } from '../../domain/money';
 import { ENROLLMENT_STATUS, INVOICE_STATUS, PAYMENT_METHOD_LABELS, type Invoice, type PaymentMethod } from '../../domain/models';
 import { IconComponent } from '../../ui/icon.component';
 import { PersonComponent } from '../../ui/kit';
-import { AthletePhotosService } from '../../data/athlete-photos.service';
+import { AccountPhotosService } from '../../data/account-photos.service';
 
 type Panel = 'confirm' | 'refund' | 'cancel' | 'note' | 'cpf';
 type OnlineAction = 'issue' | 'query' | 'resend';
@@ -64,7 +64,7 @@ export class InvoiceDrawerComponent {
   readonly closed = output<void>();
 
   private readonly ctx = inject(CenterContextService);
-  protected readonly photos = inject(AthletePhotosService);
+  protected readonly photos = inject(AccountPhotosService);
   private readonly store = inject(CenterStore);
   private readonly actions = inject(InvoicesActions);
 

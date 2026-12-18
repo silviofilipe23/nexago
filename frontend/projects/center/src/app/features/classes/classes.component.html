@@ -46,7 +46,7 @@
             <div class="warn"><ct-icon name="alert" [size]="12" />{{ x.placeWarn }}</div>
           }
           <div class="ct-row" style="margin-top: 14px">
-            <ct-person class="ct-grow" [name]="x.c.coachName || 'Sem professor'" [colorKey]="x.c.coachUid" [size]="24" />
+            <ct-person class="ct-grow" [name]="x.c.coachName || 'Sem professor'" [colorKey]="x.c.coachUid" [size]="24" [photoUrl]="photos.byUid(x.c.coachUid)" [zoomable]="true" zoomRole="Professor" />
             <div class="ct-bar bar" [class.full]="x.full"><span [style.width.%]="x.pct"></span></div>
             <span class="seats" [class.full]="x.full">{{ x.c.seatsTaken }}/{{ x.c.capacity }}</span>
           </div>

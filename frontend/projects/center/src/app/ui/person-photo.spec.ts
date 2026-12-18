@@ -1,6 +1,6 @@
-import { provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { PersonComponent } from './kit';
+import { ModalComponent, PersonComponent } from './kit';
 import { PhotoViewerComponent, PhotoViewerService } from './photo-viewer';
 
 function make(inputs: Record<string, unknown>) {
@@ -98,5 +98,26 @@ describe('ct-person com foto', () => {
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(modalClosed).toBe(1);
     document.removeEventListener('keydown', modalEsc);
+  });
+
+  it('modal: avatar do professor no cabeçalho ([lead]) amplia sem fechar o modal', () => {
+    @Component({
+      imports: [ModalComponent, PersonComponent],
+      template: `<ct-modal title="Ana Souza" (closed)="closed = closed + 1">
+        <ct-person lead avatarOnly name="Ana Souza" photoUrl="https://x/a.jpg" [zoomable]="true" zoomRole="Professor" />
+        corpo
+      </ct-modal>`,
+    })
+    class Host {
+      closed = 0;
+    }
+    const f = TestBed.createComponent(Host);
+    f.detectChanges();
+    const head = (f.nativeElement as HTMLElement).querySelector('.modal .head')!;
+    const av = head.querySelector('ct-person [role=button]') as HTMLElement;
+    expect(av).not.toBeNull();
+    av.click();
+    expect(TestBed.inject(PhotoViewerService).current()).toEqual({ url: 'https://x/a.jpg', name: 'Ana Souza', role: 'Professor' });
+    expect(f.componentInstance.closed).toBe(0);
   });
 });

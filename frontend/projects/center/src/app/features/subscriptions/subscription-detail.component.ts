@@ -14,7 +14,7 @@ import { IconComponent } from '../../ui/icon.component';
 import { BannerComponent, ModalComponent, PageHeaderComponent, PersonComponent } from '../../ui/kit';
 import { ChangePlanComponent } from './change-plan.component';
 import { cycleLines, invoiceTitle, ladderView, nextCycleLine, oldestLate } from './subscription-view';
-import { AthletePhotosService } from '../../data/athlete-photos.service';
+import { AccountPhotosService } from '../../data/account-photos.service';
 
 type Dialog = 'pause' | 'cancel' | 'charge' | 'plan' | 'undo';
 
@@ -58,7 +58,7 @@ export class SubscriptionDetailComponent {
   readonly subscriptionId = input('');
 
   protected readonly ctx = inject(CenterContextService);
-  protected readonly photos = inject(AthletePhotosService);
+  protected readonly photos = inject(AccountPhotosService);
   protected readonly store = inject(CenterStore);
   private readonly subsActions = inject(SubscriptionsActions);
   private readonly enrActions = inject(EnrollmentsActions);

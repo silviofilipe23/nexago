@@ -17,7 +17,7 @@ import { AuditTrailComponent, BannerComponent, ModalComponent, PageHeaderCompone
 import { SendContractModalComponent } from '../contracts/send-contract-modal.component';
 import { ageOn, recentAttendance } from './student-rows';
 import { REQUEST_TYPE, openRequestFor, requestSituation } from '../requests/request-view';
-import { AthletePhotosService } from '../../data/athlete-photos.service';
+import { AccountPhotosService } from '../../data/account-photos.service';
 
 type Tab = 'overview' | 'enrollments' | 'attendance' | 'invoices' | 'history';
 
@@ -58,7 +58,7 @@ interface StatusAction {
 })
 export class StudentDetailComponent {
   protected readonly ctx = inject(CenterContextService);
-  protected readonly photos = inject(AthletePhotosService);
+  protected readonly photos = inject(AccountPhotosService);
   protected readonly store = inject(CenterStore);
   private readonly actions = inject(StudentsActions);
   private readonly router = inject(Router);
@@ -243,8 +243,9 @@ export class StudentDetailComponent {
     return c ? `${weekdaysLabel(c.weekdays)} ${c.startTime} · ${placeLabel(c)}` : '—';
   }
 
-  protected coach(e: Enrollment): string {
-    return this.store.classById(e.classId)?.coachName || '—';
+  protected coach(e: Enrollment): { name: string; uid: string } | null {
+    const c = this.store.classById(e.classId);
+    return c?.coachName ? { name: c.coachName, uid: c.coachUid } : null;
   }
 
   protected newEnrollment(): void {

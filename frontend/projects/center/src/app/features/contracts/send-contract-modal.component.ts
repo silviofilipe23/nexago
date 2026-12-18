@@ -9,7 +9,7 @@ import { formatBRL } from '../../domain/money';
 import { ENROLLMENT_STATUS, type Enrollment } from '../../domain/models';
 import { IconComponent } from '../../ui/icon.component';
 import { BannerComponent, ModalComponent, PersonComponent, SegmentedComponent } from '../../ui/kit';
-import { AthletePhotosService } from '../../data/athlete-photos.service';
+import { AccountPhotosService } from '../../data/account-photos.service';
 
 /** Matrícula que aceita contrato: em andamento e com o contrato (snapshot) já congelado. */
 const SENDABLE_ENROLLMENT = new Set<Enrollment['status']>(['pending', 'active', 'paused']);
@@ -179,7 +179,7 @@ export class SendContractModalComponent {
   readonly sent = output<SendContractsResult>();
 
   private readonly ctx = inject(CenterContextService);
-  protected readonly photos = inject(AthletePhotosService);
+  protected readonly photos = inject(AccountPhotosService);
   private readonly store = inject(CenterStore);
   private readonly actions = inject(ContractsActions);
 

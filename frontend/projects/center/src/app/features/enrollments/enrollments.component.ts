@@ -13,7 +13,7 @@ import { planRule } from '../plans/plan-view';
 import { enrollmentDetail, ordinal, payerNameFor, queuePositions, statusCounts, waitlistGroups } from './enrollment-view';
 import { SendContractModalComponent } from '../contracts/send-contract-modal.component';
 import { NewEnrollmentComponent } from './new-enrollment.component';
-import { AthletePhotosService } from '../../data/athlete-photos.service';
+import { AccountPhotosService } from '../../data/account-photos.service';
 
 type Filter = EnrollmentStatus | 'all';
 type ActionKind = 'activate' | 'pause' | 'resume' | 'cancel' | 'complete';
@@ -43,7 +43,7 @@ export class EnrollmentsComponent {
   readonly aluno = input<string | undefined>();
 
   protected readonly ctx = inject(CenterContextService);
-  protected readonly photos = inject(AthletePhotosService);
+  protected readonly photos = inject(AccountPhotosService);
   protected readonly store = inject(CenterStore);
   private readonly actions = inject(EnrollmentsActions);
 

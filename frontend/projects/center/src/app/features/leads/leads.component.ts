@@ -23,7 +23,7 @@ import {
 import { LeadFormComponent } from './lead-form.component';
 import { LeadsService } from './leads.service';
 import { ScheduleTrialComponent } from './schedule-trial.component';
-import { AthletePhotosService } from '../../data/athlete-photos.service';
+import { AccountPhotosService } from '../../data/account-photos.service';
 
 /** Cartões por coluna antes do "+ N". */
 const COLUMN_CAP = 12;
@@ -133,7 +133,7 @@ const COLUMN_CAP = 12;
 })
 export class LeadsComponent implements OnInit {
   protected readonly ctx = inject(CenterContextService);
-  protected readonly photos = inject(AthletePhotosService);
+  protected readonly photos = inject(AccountPhotosService);
   protected readonly store = inject(CenterStore);
   protected readonly leads = inject(LeadsService);
   private readonly router = inject(Router);

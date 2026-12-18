@@ -21,7 +21,7 @@ import { IconComponent } from '../../ui/icon.component';
 import { AuditTrailComponent, BannerComponent, ModalComponent, PageHeaderComponent, PersonComponent, type AuditRow } from '../../ui/kit';
 import { printSheet } from '../../ui/print';
 import { ContractPaperComponent, type PaperSignature } from './contract-paper.component';
-import { AthletePhotosService } from '../../data/athlete-photos.service';
+import { AccountPhotosService } from '../../data/account-photos.service';
 
 /** K4 — um contrato: a folha congelada do envio, quem assinou e as evidências. */
 @Component({
@@ -160,7 +160,7 @@ import { AthletePhotosService } from '../../data/athlete-photos.service';
 })
 export class ContractDetailComponent {
   protected readonly ctx = inject(CenterContextService);
-  protected readonly photos = inject(AthletePhotosService);
+  protected readonly photos = inject(AccountPhotosService);
   protected readonly store = inject(CenterStore);
   private readonly actions = inject(ContractsActions);
 

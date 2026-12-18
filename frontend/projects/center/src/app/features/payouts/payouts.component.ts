@@ -30,6 +30,7 @@ import { IconComponent } from '../../ui/icon.component';
 import { BannerComponent, ModalComponent, PageHeaderComponent, PersonComponent, SegmentedComponent, StatComponent, ToggleComponent } from '../../ui/kit';
 import { ReportsService } from '../reports/reports.service';
 import { canClose, payoutRows, payoutTotals, payoutsCsv, type PayoutRow } from './payout-view';
+import { AccountPhotosService } from '../../data/account-photos.service';
 
 /** Repasses aos professores (fase 1: calculado aqui, pago por fora e marcado como pago). */
 @Component({
@@ -86,7 +87,7 @@ import { canClose, payoutRows, payoutTotals, payoutsCsv, type PayoutRow } from '
           <div class="ct-thead"><span>Professor</span><span>Regra</span><span>Aulas</span><span>Repasse</span><span>Situação</span><span></span></div>
           @for (r of rows(); track r.coachUid) {
             <div class="ct-tr" [class.hi]="r.coachUid === openUid()">
-              <button type="button" class="link" (click)="openUid.set(r.coachUid)"><ct-person [name]="r.coachName" [colorKey]="r.coachUid" [size]="28" /></button>
+              <button type="button" class="link" (click)="openUid.set(r.coachUid)"><ct-person [name]="r.coachName" [colorKey]="r.coachUid" [size]="28" [photoUrl]="photos.byUid(r.coachUid)" [zoomable]="true" zoomRole="Professor" /></button>
               <span class="ct-row rule">
                 <span class="ct-ellipsis" [class.ct-dim]="r.rule.kind === 'none'">{{ r.ruleLabel }}</span>
                 @if (canWrite() && r.status !== 'paid' && !locked(r)) {
@@ -169,6 +170,7 @@ import { canClose, payoutRows, payoutTotals, payoutsCsv, type PayoutRow } from '
 
     @if (detail(); as d) {
       <ct-modal [kicker]="monthTitle() + ' · ' + STATUS[d.status][0]" [title]="d.coachName" [width]="620" (closed)="openUid.set(null)">
+        <ct-person lead avatarOnly [name]="d.coachName" [colorKey]="d.coachUid" [size]="44" [photoUrl]="photos.byUid(d.coachUid)" [zoomable]="true" zoomRole="Professor" />
         <div class="ct-kv"><span>Regra</span><span>{{ d.ruleLabel }}</span></div>
         @if (d.rule.kind === 'percent') {
           <div class="ct-kv mono"><span>Base (pago no mês)</span><span>{{ formatBRL(d.baseCents) }}</span></div>
@@ -347,6 +349,7 @@ export class PayoutsComponent {
   readonly centerId = input.required<string>();
 
   protected readonly ctx = inject(CenterContextService);
+  protected readonly photos = inject(AccountPhotosService);
   protected readonly store = inject(CenterStore);
   private readonly actions = inject(PayoutsActions);
   private readonly reports = inject(ReportsService);

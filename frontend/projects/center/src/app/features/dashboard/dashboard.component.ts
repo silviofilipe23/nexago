@@ -11,6 +11,7 @@ import { PageHeaderComponent, PersonComponent, StatComponent } from '../../ui/ki
 import { SubscriptionCardComponent } from '../settings/subscription-card.component';
 import { placeLabel } from '../../domain/locations';
 import { TODAY_STATE_LABEL, buildPendencies, coachLocationHops, todayHeadcount, todayState } from './dashboard.utils';
+import { AccountPhotosService } from '../../data/account-photos.service';
 
 /** O que a suspensão bloqueia e o que continua liberado (W5). */
 const SUSPENSION_POLICY: [string, boolean, string][] = [
@@ -53,6 +54,7 @@ export class DashboardComponent {
   readonly centerId = input.required<string>();
 
   protected readonly ctx = inject(CenterContextService);
+  protected readonly photos = inject(AccountPhotosService);
   protected readonly store = inject(CenterStore);
   private readonly auth = inject(AuthService);
 

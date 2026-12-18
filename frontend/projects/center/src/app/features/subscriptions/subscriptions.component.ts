@@ -8,7 +8,7 @@ import { downloadCsv, toCsv } from '../../ui/csv';
 import { IconComponent } from '../../ui/icon.component';
 import { PageHeaderComponent, PersonComponent, StatComponent } from '../../ui/kit';
 import { SUB_FILTERS, countByFilter, filterSubscriptions, subscriptionRow, subscriptionStats, subscriptionsCsv, type SubFilter } from './subscription-view';
-import { AthletePhotosService } from '../../data/athlete-photos.service';
+import { AccountPhotosService } from '../../data/account-photos.service';
 
 /** R2 — Assinaturas: cobrança recorrente dos planos mensais. */
 @Component({
@@ -94,7 +94,7 @@ export class SubscriptionsComponent {
   readonly centerId = input('');
 
   protected readonly ctx = inject(CenterContextService);
-  protected readonly photos = inject(AthletePhotosService);
+  protected readonly photos = inject(AccountPhotosService);
   protected readonly store = inject(CenterStore);
 
   protected readonly filters = SUB_FILTERS;

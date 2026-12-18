@@ -9,7 +9,14 @@
     </div>
   } @else if (!editable()) {
     <div class="ct-box">
-      <div class="ct-kv"><span>Professor</span><span>{{ session().coachName || '—' }}</span></div>
+      <div class="ct-kv">
+        <span>Professor</span>
+        @if (session().coachName) {
+          <ct-person [name]="session().coachName" [colorKey]="session().coachUid" [size]="22" [photoUrl]="photos.byUid(session().coachUid)" [zoomable]="true" zoomRole="Professor" />
+        } @else {
+          <span>—</span>
+        }
+      </div>
       <div class="ct-kv"><span>Local</span><span>{{ place() }}</span></div>
       @if (session().locationAddress) {
         <div class="ct-kv"><span>Endereço</span><span>{{ session().locationAddress }}</span></div>

@@ -13,7 +13,7 @@ import { IconComponent } from '../../ui/icon.component';
 import { ModalComponent, PersonComponent, ToggleComponent } from '../../ui/kit';
 import { planRule, priceSuffix } from '../plans/plan-view';
 import { alternativeClasses, payerNameFor, plansForProgram } from './enrollment-view';
-import { AthletePhotosService } from '../../data/athlete-photos.service';
+import { AccountPhotosService } from '../../data/account-photos.service';
 
 const STEPS = ['Aluno', 'Turma', 'Plano', 'Condições', 'Confirmar'];
 
@@ -59,7 +59,7 @@ export class NewEnrollmentComponent implements OnInit {
   readonly sendContract = output<{ studentId: string; enrollmentId: string }>();
 
   private readonly ctx = inject(CenterContextService);
-  protected readonly photos = inject(AthletePhotosService);
+  protected readonly photos = inject(AccountPhotosService);
   protected readonly store = inject(CenterStore);
   private readonly actions = inject(EnrollmentsActions);
 

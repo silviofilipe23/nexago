@@ -60,7 +60,8 @@ export type OgIconName =
   | 'sidebarCollapse'
   | 'sidebarExpand'
   | 'store'
-  | 'trendingUp';
+  | 'trendingUp'
+  | 'help';
 
 /** Ícones de contorno do design system NexaGO — mesmo traçado do protótipo (stroke 24, 1.8–2.2px). */
 @Component({
@@ -147,6 +148,9 @@ export type OgIconName =
         }
         @case ('alert') {
           <circle cx="12" cy="12" r="10" /><path d="M12 8v4M12 16h.01" />
+        }
+        @case ('help') {
+          <circle cx="12" cy="12" r="10" /><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01" />
         }
         @case ('info') {
           <circle cx="12" cy="12" r="10" /><path d="M12 16v-4.5M12 8h.01" />

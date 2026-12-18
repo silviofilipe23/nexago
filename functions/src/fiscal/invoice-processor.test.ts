@@ -42,6 +42,8 @@ function seedAll(fake: FakeFirestore, overrides: Record<string, unknown> = {}): 
 }
 
 const readToken = async () => "tok_teste";
+const nexago = {cnpj: "11.222.333/0001-81", razaoSocial: "NexaGO Tecnologia Ltda"};
+const noIntermediary = () => ({cnpj: "", razaoSocial: ""});
 
 describe("processInvoiceRequest", () => {
   it("autoriza e grava número, PDF e XML", async () => {
@@ -58,6 +60,56 @@ describe("processInvoiceRequest", () => {
     assert.equal(issuer.issued.length, 1);
     assert.equal(issuer.issued[0].servico.valorServicos, 100);
     assert.equal(issuer.issued[0].servico.itemListaServico, "3.03");
+  });
+
+  it("leva ao emissor a classificação de IBS/CBS copiada no pedido", async () => {
+    const fake = new FakeFirestore();
+    seedAll(fake);
+    const ibsCbs = {situacaoTributaria: "200", classificacaoTributaria: "200027"};
+    fake.seedDoc("fiscalInvoices/inv1", {...fake.store.get("fiscalInvoices/inv1"), ibsCbs});
+    const issuer = new FakeIssuer();
+
+    await processInvoiceRequest(db(fake), issuer, readToken, "inv1", noIntermediary);
+
+    assert.deepEqual(issuer.issued[0].servico.ibsCbs, ibsCbs);
+  });
+
+  it("pedido antigo, sem classificação, segue sem o grupo de IBS/CBS", async () => {
+    const fake = new FakeFirestore();
+    seedAll(fake);
+    const issuer = new FakeIssuer();
+
+    await processInvoiceRequest(db(fake), issuer, readToken, "inv1", noIntermediary);
+
+    assert.equal(issuer.issued[0].servico.ibsCbs, null);
+  });
+
+  it("põe a nexaGO como intermediária na nota da reserva paga pelo app", async () => {
+    const fake = new FakeFirestore();
+    seedAll(fake);
+    const issuer = new FakeIssuer();
+
+    await processInvoiceRequest(db(fake), issuer, readToken, "inv1", () => nexago);
+
+    assert.deepEqual(issuer.issued[0].intermediario, {
+      cnpj: "11222333000181",
+      razaoSocial: "NexaGO Tecnologia Ltda",
+    });
+  });
+
+  it("não põe intermediário na nota de teste da ativação", async () => {
+    const fake = new FakeFirestore();
+    seedAll(fake, {status: "testing", mode: "off"});
+    fake.seedDoc("fiscalInvoices/inv1", {
+      ...fake.store.get("fiscalInvoices/inv1"),
+      origin: "activation_test",
+      originId: null,
+    });
+    const issuer = new FakeIssuer();
+
+    await processInvoiceRequest(db(fake), issuer, readToken, "inv1", () => nexago);
+
+    assert.equal(issuer.issued[0].intermediario, null);
   });
 
   it("marca rejeitada com a mensagem crua do emissor", async () => {

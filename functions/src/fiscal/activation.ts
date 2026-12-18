@@ -80,6 +80,7 @@ export async function emitActivationTestInvoiceCore(
             serviceId: freshService.id,
             codigoMunicipal: freshService.codigoMunicipal,
             aliquotaIss: freshService.aliquotaIss,
+            ibsCbs: freshService.ibsCbs ?? null,
           },
           {merge: true},
         );
@@ -126,6 +127,7 @@ export async function emitActivationTestInvoiceCore(
     serviceId: service.id,
     codigoMunicipal: service.codigoMunicipal,
     aliquotaIss: service.aliquotaIss,
+    ibsCbs: service.ibsCbs ?? null,
     descricao: "Nota de teste — ativação",
     tomador: ACTIVATION_TOMADOR,
     tomadorUid: null,

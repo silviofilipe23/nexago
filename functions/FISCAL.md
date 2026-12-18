@@ -20,6 +20,53 @@ arena, que fica no Secret Manager (`fiscal-issuer-token-{arenaId}`, gravado
 por `saveSecretToSecretManager` e lido por `readIssuerTokenFromSecretManager`)
 — nunca em Firestore.
 
+## Reforma tributária: campos de IBS/CBS (2027)
+
+A partir de 2027 a NFS-e precisa da classificação de IBS/CBS, e a nota de
+serviço intermediado por plataforma leva o grupo do intermediário a partir de
+01/03/2027 (Ato Conjunto RFB/CGIBS 4/2026). O que o módulo já manda:
+
+- **Classificação por serviço** (`FiscalService.ibsCbs`): CST (3 dígitos),
+  cClassTrib (6 dígitos, começando pelo CST) e, opcionais, código NBS e
+  indicador de operação (cIndOp). Quem define os códigos é o contador da arena;
+  `saveArenaFiscalConfig` só valida o formato. O pedido de nota copia a
+  classificação do serviço (`FiscalInvoice.ibsCbs`), como já copiava o código
+  municipal. Na Focus os campos vão dentro de `servico`:
+  `ibs_cbs_situacao_tributaria`, `ibs_cbs_classificacao_tributaria`,
+  `codigo_nbs`, `codigo_indicador_operacao`.
+- **Intermediário**: notas de reserva e clubinho (pagas pelo app) levam a
+  nexaGO no grupo `intermediario` (`cnpj`, `razao_social`). Nota manual e nota
+  de teste não levam. Os dados vêm dos parâmetros `NEXAGO_FISCAL_CNPJ` e
+  `NEXAGO_FISCAL_RAZAO_SOCIAL` (`defineString`, no `.env`); vazios ou com CNPJ
+  inválido, a nota sai sem o grupo.
+
+Serviço sem classificação emite exatamente como antes: os campos só entram
+quando a arena cadastra os códigos.
+
+**Onde o gestor cadastra:** no portal da arena, em Configuração fiscal → passo
+2 (Catálogo de serviços), no bloco "Reforma tributária (IBS/CBS)" de cada
+serviço. A tela valida o mesmo formato que o backend e trava o "Avançar" com
+código pela metade. Serviço sem códigos é enviado e gravado sem a chave
+`ibsCbs`, igual a antes da reforma. Pelo assistente, salvar reenvia o cadastro
+inteiro (certificado incluído) e volta a config para `testing`, com a emissão
+desligada até a nova nota de teste. Para mexer só nos serviços, arena já
+cadastrada tem no mesmo passo o botão "Salvar serviços", que chama
+`saveArenaFiscalServices` (abaixo) e não derruba a emissão. Com a emissão
+ligada (`mode` diferente de `off`), o botão trava e mostra o erro enquanto não
+houver serviço "Padrão reserva": sem ele, a nota de cada reserva paga deixaria
+de sair. O callable aplica a mesma regra (ver abaixo).
+
+Fora de propósito, por enquanto:
+
+- **Alíquotas e valores de IBS/CBS** (`ibs_cbs_base_calculo`, `cbs_aliquota`,
+  `cbs_valor` etc.). Dependem do regime da arena, da redução do cClassTrib e da
+  base de cálculo da transição, e esperam a validação do contador. No leiaute
+  nacional quem calcula os valores é o ambiente nacional, a partir do CST e do
+  cClassTrib.
+- **Endpoint nacional** (`/v2/nfsen`): arena do Simples emite pelo Emissor
+  Nacional desde 01/11/2026, e o módulo ainda usa o `/v2/nfse` municipal.
+- **Nota sem tomador** para pessoa física: o módulo ainda exige CPF válido.
+
 ## Webhook
 
 URL: `https://southamerica-east1-<PROJECT_ID>.cloudfunctions.net/fiscalIssuerWebhook`
@@ -53,6 +100,19 @@ subsequentes para a mesma nota (`FINAL_STATUSES`).
 
 - `saveArenaFiscalConfig` — gestor cadastra CNPJ, endereço fiscal, serviços e
   certificado; registra a empresa na Focus e grava o token no Secret Manager.
+- `saveArenaFiscalServices` — grava só o catálogo de serviços (código
+  municipal, ISS, classificação de IBS/CBS) e os serviços padrão de reserva e
+  clubinho. Não chama o emissor, não pede certificado e não mexe em `status`,
+  `mode`, `issuerId`, credencial nem aceite do termo: arena ativa continua
+  emitindo. Exige config já cadastrada (`NOT_CONFIGURED`). Padrão ausente no
+  pedido mantém o atual, `null` tira; padrão fora do catálogo é recusado
+  (`INVALID_DEFAULT_SERVICE`). Com a emissão ligada (`mode` `always` ou
+  `on_demand`), recusa salvar sem padrão de reserva, contando o que fica
+  gravado depois do pedido (`failed-precondition`,
+  `BOOKING_DEFAULT_REQUIRED`). Emissão desligada, ou config sem `mode`, salva
+  sem padrão como antes. Valida IBS/CBS como o assistente e grava só os
+  campos que o módulo lê. Pedidos de nota já criados guardam a cópia antiga do
+  serviço; a troca vale para os próximos.
 - `setArenaFiscalMode` — liga/desliga a emissão (`always`/`on_demand`/`off`);
   exige `status: "active"` antes de ligar.
 - `getArenaFiscalRequirements` — devolve os campos exigidos pelo município

@@ -1,5 +1,7 @@
+import { InjectionToken } from '@angular/core';
 import { doc, onSnapshot, type Firestore, type Unsubscribe } from 'firebase/firestore';
 import { httpsCallable, type Functions } from 'firebase/functions';
+import { arenaFunctions } from '../data/functions';
 import { mapFiscalConfig, type ArenaFiscalConfigView, type FiscalMode, type FiscalServiceView } from './fiscal.model';
 
 /** Espelha `functions/src/fiscal/arena-fiscal-config.ts` (Task 7) — as três únicas
@@ -71,6 +73,35 @@ export async function saveArenaFiscalConfig(functions: Functions, input: SaveAre
     throw mapFunctionsError(err, 'Não foi possível salvar os dados fiscais.');
   }
 }
+
+/** Espelha `functions/src/fiscal/arena-fiscal-services.ts`. Padrão `null` tira o padrão; o
+ *  callable também aceita ausente (mantém o atual), mas a tela sempre manda o que está marcado. */
+export interface SaveArenaFiscalServicesInput {
+  arenaId: string;
+  services: FiscalServiceView[];
+  defaultServiceIdBooking: string | null;
+  defaultServiceIdClub: string | null;
+}
+
+/** Grava só o catálogo de serviços: não reenvia o certificado nem volta a config para `testing`,
+ *  então a arena que já emite continua emitindo. */
+export async function saveArenaFiscalServices(functions: Functions, input: SaveArenaFiscalServicesInput): Promise<void> {
+  const call = httpsCallable(functions, 'saveArenaFiscalServices');
+  try {
+    await call(input);
+  } catch (err) {
+    throw mapFunctionsError(err, 'Não foi possível salvar os serviços.');
+  }
+}
+
+export type FiscalServicesSaver = (input: SaveArenaFiscalServicesInput) => Promise<void>;
+
+/** Ponto de troca para os testes: o assistente salva o catálogo por aqui, e o spec injeta um
+ *  dublê no lugar do callable. */
+export const FISCAL_SERVICES_SAVER = new InjectionToken<FiscalServicesSaver>('FISCAL_SERVICES_SAVER', {
+  providedIn: 'root',
+  factory: () => (input) => saveArenaFiscalServices(arenaFunctions(), input),
+});
 
 export async function setArenaFiscalMode(functions: Functions, arenaId: string, mode: FiscalMode): Promise<void> {
   const call = httpsCallable(functions, 'setArenaFiscalMode');

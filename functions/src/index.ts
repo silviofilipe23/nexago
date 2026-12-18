@@ -1027,6 +1027,8 @@ export {
   setArenaFiscalMode,
   getArenaFiscalRequirements,
 } from "./fiscal/arena-fiscal-config";
+// Catálogo de serviços sem reenviar o cadastro: não derruba a emissão ativa.
+export {saveArenaFiscalServices} from "./fiscal/arena-fiscal-services";
 export {onFiscalInvoiceRequested} from "./fiscal/invoice-processor";
 export {fiscalIssuerWebhook} from "./fiscal/invoice-webhook";
 export {emitActivationTestInvoice, onActivationTestInvoiceResolved} from "./fiscal/activation";

@@ -17,13 +17,16 @@ import {
   type ScoreSet,
   type ScoringProfile,
 } from '@nexago/sports';
+import { LADDER_TIMEZONE, millisOf } from '@nexago/ladders';
 import { addDaysKey } from './escada.model';
+
+export type { LadderRound, RoundStatus } from '@nexago/ladders';
+export { LADDER_TIMEZONE, millisOf, parseLadderRound } from '@nexago/ladders';
 
 export type GroupResultStatus = 'none' | 'reported' | 'confirmed' | 'contested';
 export type WalkoverReason = 'no_proposal' | 'no_answer' | 'refused_fixed_date' | 'organizer';
 export type FixedBy = 'consensus' | 'first' | 'server' | 'organizer';
 export type GroupOutcomeKind = 'played' | 'walkover' | 'not_played';
-export type RoundStatus = 'open' | 'closing' | 'closed';
 
 export interface GroupAthlete {
   uid: string;
@@ -83,22 +86,8 @@ export interface LadderGroup {
   closedWithDispute: boolean;
 }
 
-export interface LadderRound {
-  round: number;
-  /** Segunda-feira de início, `YYYY-MM-DD`. */
-  startDate: string;
-  startsAtMs: number | null;
-  endsAtMs: number | null;
-  closesAtMs: number | null;
-  status: RoundStatus;
-  /** Quem ficou sem grupo na rodada, por divisão. */
-  idle: Readonly<Record<string, readonly string[]>>;
-  closedAtMs: number | null;
-}
-
 /** Prazo para contestar o placar lançado, igual ao `CONTEST_WINDOW_MS` do servidor. */
 export const CONTEST_WINDOW_MS = 24 * 60 * 60 * 1000;
-export const LADDER_TIMEZONE = 'America/Sao_Paulo';
 
 // ── Leitura defensiva dos docs ────────────────────────────────────────────────
 
@@ -119,16 +108,6 @@ function pair(raw: unknown): [string, string] {
 
 function num(raw: unknown, fallback: number): number {
   return typeof raw === 'number' && Number.isFinite(raw) ? raw : fallback;
-}
-
-/** Timestamp do Firestore (cliente), Date ou número em ms. */
-export function millisOf(raw: unknown): number | null {
-  if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
-  if (raw instanceof Date) return raw.getTime();
-  if (raw && typeof (raw as { toMillis?: unknown }).toMillis === 'function') {
-    return (raw as { toMillis: () => number }).toMillis();
-  }
-  return null;
 }
 
 function parseSets(raw: unknown): ScoreSet[] {
@@ -227,24 +206,6 @@ export function parseLadderGroup(id: string, raw: Raw | undefined): LadderGroup 
       walkover: s?.['walkover'] === true,
     })),
     closedWithDispute: data['closedWithDispute'] === true,
-  };
-}
-
-export function parseLadderRound(id: string, raw: Raw | undefined): LadderRound {
-  const data = raw ?? {};
-  const idleRaw = (data['idle'] && typeof data['idle'] === 'object' ? data['idle'] : {}) as Raw;
-  const idle: Record<string, string[]> = {};
-  for (const [div, list] of Object.entries(idleRaw)) idle[div] = strList(list);
-  const status = data['status'];
-  return {
-    round: num(data['round'], Number(id) || 0),
-    startDate: str(data['startDate']),
-    startsAtMs: millisOf(data['startsAt']),
-    endsAtMs: millisOf(data['endsAt']),
-    closesAtMs: millisOf(data['closesAt']),
-    status: status === 'closing' || status === 'closed' ? status : 'open',
-    idle,
-    closedAtMs: millisOf(data['closedAt']),
   };
 }
 

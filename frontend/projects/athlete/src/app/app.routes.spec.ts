@@ -25,6 +25,8 @@ const PUBLIC_PATHS = new Set([
   'loja',
   // Link público do sorteio nexaGO; a lista tem guard na filha.
   'sorteios',
+  // Página pública do Ranking Escada; o convite tem guard na filha.
+  'ranking-escada',
   '**',
 ]);
 
@@ -65,6 +67,16 @@ describe('app.routes', () => {
     const guarded = (path: string) => SORTEIOS_ROUTES.find((r) => r.path === path)?.canActivate ?? [];
     expect(guarded('')).toEqual([authGuard, onboardingGuard]);
     expect(guarded(':raffleId')).toEqual([]);
+  });
+
+  it('Ranking Escada: página aberta, convite leva ao cadastro e exige onboarding', async () => {
+    const route = routes.find((r) => r.path === 'ranking-escada');
+    expect(route?.canActivate).toBeUndefined();
+    expect(routes.indexOf(route!)).toBeLessThan(routes.findIndex((r) => r.path === '**'));
+    const { ESCADA_ROUTES } = await import('./escada/escada.routes');
+    const guarded = (path: string) => ESCADA_ROUTES.find((r) => r.path === path)?.canActivate ?? [];
+    expect(guarded(':ladderId')).toEqual([]);
+    expect(guarded(':ladderId/convite/:token')).toEqual([signupFirstGuard, authGuard, onboardingGuard]);
   });
 
   // As três abas leem UM store (a rota vazia componentless provê): trocar de aba não relê a callable.

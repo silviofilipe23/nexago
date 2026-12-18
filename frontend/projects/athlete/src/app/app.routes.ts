@@ -366,6 +366,13 @@ export const routes: Routes = [
     loadChildren: () => import('./sorteios/sorteios.routes').then((m) => m.SORTEIOS_ROUTES),
   },
   {
+    // Ranking Escada: a página pública (`/ranking-escada/:ladderId`) abre SEM login, e o convite
+    // do organizador (`…/convite/:token`) leva ao cadastro. Fora dos prefixos que o app reivindica
+    // como App Link: o link abre sempre no navegador. Telas em `escada/escada.routes.ts`.
+    path: 'ranking-escada',
+    loadChildren: () => import('./escada/escada.routes').then((m) => m.ESCADA_ROUTES),
+  },
+  {
     // Área do professor: vínculos com arenas (Minhas arenas e o detalhe de cada vínculo). Mora no
     // portal do atleta porque é a mesma conta global — não existe portal do professor.
     path: 'professor',

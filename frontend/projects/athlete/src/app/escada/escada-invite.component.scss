@@ -1,0 +1,99 @@
+@use 'escada-ui';
+
+:host {
+  display: block;
+}
+
+.li-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 560px;
+  padding: 22px 24px 40px;
+
+  @media (max-width: 640px) {
+    padding: 12px 0 32px;
+  }
+}
+
+.li-card {
+  gap: 14px;
+  padding: 22px;
+
+  h1 {
+    margin: 0;
+    font-family: var(--nx-font-display);
+    font-weight: 800;
+    font-size: 22px;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    color: var(--nx-text);
+    overflow-wrap: anywhere;
+  }
+}
+
+.li-facts {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+
+  div {
+    flex: 1 1 140px;
+    padding: 12px 14px;
+    border-radius: var(--nx-r-3);
+    background: var(--nx-surface-1);
+    border: 1px solid var(--nx-line);
+  }
+
+  dt {
+    font-family: var(--nx-font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--nx-text-dim);
+  }
+
+  dd {
+    margin: 4px 0 0;
+    font-family: var(--nx-font-display);
+    font-weight: 700;
+    font-size: 16px;
+    color: var(--nx-text);
+    overflow-wrap: anywhere;
+  }
+}
+
+.li-account {
+  margin: 0;
+  font-family: var(--nx-font-ui);
+  font-size: 13px;
+  color: var(--nx-text-mute);
+
+  strong {
+    color: var(--nx-text);
+  }
+
+  span {
+    color: var(--nx-text-dim);
+  }
+}
+
+.li-done {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border-radius: var(--nx-r-3);
+  background: color-mix(in srgb, var(--nx-win) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--nx-win) 30%, transparent);
+}
+
+.li-done-title {
+  margin: 0;
+  font-family: var(--nx-font-display);
+  font-weight: 800;
+  font-size: 16px;
+  color: var(--nx-win);
+}

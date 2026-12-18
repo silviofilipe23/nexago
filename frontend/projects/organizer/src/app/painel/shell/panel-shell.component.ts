@@ -29,7 +29,7 @@ import { FinanceiroReachService } from './financeiro-reach.service';
 import { OgBellComponent } from './og-bell.component';
 import { PanelContextService } from './panel-context.service';
 import { PlansMenuService } from './plans-menu.service';
-import { RailTipComponent, RailTipDirective, SidebarRailService, provideSidebarRail } from '@nexago/sidebar-rail';
+import { RailItemComponent, RailTipComponent, RailTipDirective, SidebarRailService, provideSidebarRail } from '@nexago/sidebar-rail';
 import { SIDEBAR_RAIL_STORAGE_KEY } from './sidebar-rail';
 import { tournamentMenuFor } from '../data/media-access';
 import { HELP_ROUTE, categoryNav, globalNav, leagueNav, tournamentNav, type OgNavEntry } from './panel-nav.model';
@@ -88,7 +88,7 @@ function initialsOfName(name: string): string {
 @Component({
   selector: 'og-panel-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, RouterOutlet, OgIconComponent, OgAvatarComponent, OgPersonPhotoComponent, OgBellComponent, RailTipDirective, RailTipComponent],
+  imports: [RouterLink, RouterOutlet, OgIconComponent, OgAvatarComponent, OgPersonPhotoComponent, OgBellComponent, RailTipDirective, RailTipComponent, RailItemComponent],
   providers: [provideSidebarRail(SIDEBAR_RAIL_STORAGE_KEY)],
   host: {
     class: 'og-shell',
@@ -162,7 +162,7 @@ function initialsOfName(name: string): string {
       <div class="og-nav" [style.margin-top.px]="ctx.level() === 'global' ? 26 : 18">
         <div class="og-nav-label">{{ sectionLabel() }}</div>
         @for (item of nav(); track item.link) {
-          <a class="og-nav-item" [class.active]="isActive(item)" [routerLink]="item.link" [nxRailTip]="item.label">
+          <a class="og-nav-item" nxRailItem [class.active]="isActive(item)" [routerLink]="item.link" [nxRailTip]="item.label">
             <og-icon [name]="item.icon" [size]="17" [strokeWidth]="1.9" />
             <span class="og-nav-item-label">{{ item.label }}</span>
           </a>
@@ -177,12 +177,12 @@ function initialsOfName(name: string): string {
           <span class="og-nav-item-label">Documentação</span>
         </a>
         @if (ctx.level() === 'torneio' && podeEditarTorneio()) {
-          <a class="og-nav-item" routerLink="/painel/novo-torneio" [queryParams]="{ editar: ctx.tournamentId() }" nxRailTip="Editar torneio">
+          <a class="og-nav-item" nxRailItem routerLink="/painel/novo-torneio" [queryParams]="{ editar: ctx.tournamentId() }" nxRailTip="Editar torneio">
             <og-icon name="edit" [size]="17" [strokeWidth]="1.9" />
             <span class="og-nav-item-label">Editar torneio</span>
           </a>
         } @else if (ctx.level() === 'global') {
-          <a class="og-nav-item" routerLink="/painel/config" [class.active]="url().startsWith('/painel/config')" nxRailTip="Configurações">
+          <a class="og-nav-item" nxRailItem routerLink="/painel/config" [class.active]="url().startsWith('/painel/config')" nxRailTip="Configurações">
             <og-icon name="gear" [size]="17" [strokeWidth]="1.9" />
             <span class="og-nav-item-label">Configurações</span>
           </a>

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
-import { RailTipComponent, RailTipDirective, SidebarRailService, provideSidebarRail } from '@nexago/sidebar-rail';
+import { RailItemComponent, RailTipComponent, RailTipDirective, SidebarRailService, provideSidebarRail } from '@nexago/sidebar-rail';
 import { AuthService } from '../auth/auth.service';
 import { CenterContextService } from '../core/center-context.service';
 import { CenterStore } from '../data/center-store.service';
@@ -29,7 +29,7 @@ const DRAWER_QUERY = '(max-width: 900px)';
 @Component({
   selector: 'ct-center-shell',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent, BannerComponent, CenterAvatarComponent, PhotoViewerComponent, RailTipDirective, RailTipComponent],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent, BannerComponent, CenterAvatarComponent, PhotoViewerComponent, RailTipDirective, RailTipComponent, RailItemComponent],
   providers: [provideSidebarRail(SIDEBAR_RAIL_STORAGE_KEY)],
   host: { '(document:keydown.escape)': 'closeAll()' },
   templateUrl: './center-shell.component.html',

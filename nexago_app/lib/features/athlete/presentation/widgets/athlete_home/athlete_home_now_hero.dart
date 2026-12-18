@@ -147,19 +147,11 @@ class AthleteHomeNowTopRow extends StatelessWidget {
 }
 
 /// Etiqueta do topo ("Amanhã · 07:00–08:30", "Check-in aberto").
-/// Fundo do chip escuro do "Agora" (dia e hora): um grafite sólido, mais
-/// claro que o topo de uma foto escura, para o chip não sumir nela.
-const Color kNowChipDark = Color(0xE61E1E23);
-
-/// Contorno do chip escuro: a borda clara marca o chip sobre foto escura;
-/// sobre foto clara quem marca é o próprio fundo.
-const Color kNowChipDarkBorder = Color(0x47FFFFFF);
-
 class AthleteHomeNowChip extends StatelessWidget {
   const AthleteHomeNowChip({
     super.key,
     required this.label,
-    this.background = kNowChipDark,
+    this.background = const Color(0xB3050505),
     this.foreground = kNowInk,
     this.icon,
   });
@@ -172,25 +164,12 @@ class AthleteHomeNowChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final icon = this.icon;
-    // Só o chip escuro ganha contorno e sombra: os coloridos (check-in,
-    // pagamento) já se destacam em qualquer foto.
-    final dark = background == kNowChipDark;
     return Container(
       height: 28,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(14),
-        border: dark ? Border.all(color: kNowChipDarkBorder) : null,
-        boxShadow: dark
-            ? const [
-                BoxShadow(
-                  color: Color(0x59000000),
-                  blurRadius: 10,
-                  offset: Offset(0, 2),
-                ),
-              ]
-            : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

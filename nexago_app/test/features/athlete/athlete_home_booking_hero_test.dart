@@ -7,7 +7,6 @@ import 'package:nexago_app/features/arenas/domain/my_booking_item.dart';
 import 'package:nexago_app/features/arenas/domain/my_booking_payment.dart';
 import 'package:nexago_app/features/athlete/domain/athlete_profile_providers.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/athlete_home/athlete_home_booking_hero.dart';
-import 'package:nexago_app/features/athlete/presentation/widgets/athlete_home/athlete_home_now_hero.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/booking_details/booking_details_team_providers.dart';
 
 // Quarta-feira, 21/10/2026; a reserva é amanhã.
@@ -142,36 +141,5 @@ void main() {
     final taps = await _pump(tester, 'CONFIRMED');
     await tester.tap(find.text('Arena Sol'));
     expect(taps, ['details']);
-  });
-
-  BoxDecoration chipDecoration(WidgetTester tester) {
-    final chip = find.byType(AthleteHomeNowChip);
-    final box = tester.widget<Container>(
-      find.descendant(of: chip, matching: find.byType(Container)).first,
-    );
-    return box.decoration! as BoxDecoration;
-  }
-
-  testWidgets(
-      'chip escuro tem contorno claro e fundo sólido, não some em '
-      'foto escura', (tester) async {
-    await _pump(tester, 'CONFIRMED');
-    final deco = chipDecoration(tester);
-    expect(deco.color, kNowChipDark);
-    expect(deco.color!.a, greaterThan(0.85));
-    expect(deco.border, isNotNull);
-    expect(deco.boxShadow, isNotEmpty);
-    // O grafite do fundo fica visivelmente acima do preto da foto.
-    expect(
-      deco.color!.computeLuminance(),
-      greaterThan(const Color(0xFF050505).computeLuminance() * 2),
-    );
-  });
-
-  testWidgets('chip colorido (check-in) fica sem contorno', (tester) async {
-    await _pump(tester, 'CHECKIN_OPEN');
-    final deco = chipDecoration(tester);
-    expect(deco.color, isNot(kNowChipDark));
-    expect(deco.border, isNull);
   });
 }

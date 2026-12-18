@@ -38,7 +38,7 @@
       <div class="ct-thead"><span>Pagador</span><span>Referência</span><span>Valor</span><span>Venc.</span><span>Situação</span><span>Detalhe</span></div>
       @for (r of rows(); track r.inv.id) {
         <button type="button" class="ct-tr" [class.hi]="r.inv.id === selectedId()" (click)="selectedId.set(r.inv.id)">
-          <ct-person [name]="r.inv.payerName" [colorKey]="r.inv.studentId || r.inv.payerName" [size]="28" />
+          <ct-person [name]="r.inv.payerName" [colorKey]="r.inv.studentId || r.inv.payerName" [size]="28" [photoUrl]="photos.byPayer(r.inv.studentId, r.inv.payerName)" [zoomable]="true" />
           <span class="ct-ellipsis">{{ r.inv.reference }}</span>
           <span class="val">{{ formatBRL(r.inv.amountCents) }}</span>
           <span class="ct-mono">{{ formatDayKey(r.inv.dueDate) }}</span>

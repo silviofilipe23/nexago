@@ -23,6 +23,7 @@ import {
 import { LeadFormComponent } from './lead-form.component';
 import { LeadsService } from './leads.service';
 import { ScheduleTrialComponent } from './schedule-trial.component';
+import { AthletePhotosService } from '../../data/athlete-photos.service';
 
 /** Cartões por coluna antes do "+ N". */
 const COLUMN_CAP = 12;
@@ -71,7 +72,7 @@ const COLUMN_CAP = 12;
               @for (l of col.items; track l.id) {
                 <a class="card" [class.hot]="flag(l) === 'hot'" [routerLink]="['/centro', ctx.activeCenterId(), 'captacao', l.id]">
                   <div class="row">
-                    <ct-person class="ct-grow" [name]="l.name" [colorKey]="l.id" [size]="26" />
+                    <ct-person class="ct-grow" [name]="l.name" [colorKey]="l.id" [size]="26" [photoUrl]="photos.byUid(l.athleteId) ?? photos.byStudent(l.studentId)" [zoomable]="true" zoomRole="Interessado" />
                     <span class="ct-mono when">{{ when(l) }}</span>
                   </div>
                   <div class="int">{{ interestLine(l) }}</div>
@@ -132,6 +133,7 @@ const COLUMN_CAP = 12;
 })
 export class LeadsComponent implements OnInit {
   protected readonly ctx = inject(CenterContextService);
+  protected readonly photos = inject(AthletePhotosService);
   protected readonly store = inject(CenterStore);
   protected readonly leads = inject(LeadsService);
   private readonly router = inject(Router);

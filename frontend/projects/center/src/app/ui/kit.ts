@@ -1,14 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, model, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, booleanAttribute, computed, inject, input, model, output, signal } from '@angular/core';
 import { personColor, initialsOf } from '../domain/models';
 import { IconComponent } from './icon.component';
 import { PhotoViewerService } from './photo-viewer';
 
-/** Cabeçalho da página (protótipo BoPageHeader): título, subtítulo e ações à direita. */
+/** Cabeçalho da página (protótipo BoPageHeader): título, subtítulo e ações à direita; `[lead]` entra antes do título (avatar). */
 @Component({
   selector: 'ct-page-header',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="head">
+      <ng-content select="[lead]" />
       <div class="titles">
         <h1>{{ title() }}</h1>
         @if (subtitle()) {
@@ -63,16 +64,18 @@ export class StatComponent {
 /**
  * Avatar redondo (CtAv) + nome e linha de apoio (CtPerson). Com `photoUrl` mostra a foto (iniciais
  * se ela não carregar); com `zoomable` e foto, o avatar vira botão que abre a foto inteira. Sem
- * foto não vira botão — nada de afordância falsa.
+ * foto não vira botão — nada de afordância falsa. O botão é um `span role="button"` porque o
+ * avatar aparece dentro de linhas que já são `<a>`/`<button>` (e botão dentro de botão é inválido).
  */
 @Component({
   selector: 'ct-person',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (canZoom()) {
-      <button type="button" class="av zoom" [attr.aria-label]="'Ver foto de ' + name()" [style.width.px]="size()" [style.height.px]="size()" [style.border-color]="color() + '55'" (click)="zoom()">
+      <span role="button" tabindex="0" class="av zoom" [attr.aria-label]="'Ver foto de ' + name()" [style.width.px]="size()" [style.height.px]="size()" [style.border-color]="color() + '55'"
+        (click)="zoom($event)" (keydown.enter)="zoom($event)" (keydown.space)="zoom($event)">
         <img [src]="photoUrl()" alt="" (error)="broken.set(true)" />
-      </button>
+      </span>
     } @else if (showPhoto()) {
       <span class="av" [style.width.px]="size()" [style.height.px]="size()" [style.border-color]="color() + '55'">
         <img [src]="photoUrl()" alt="" (error)="broken.set(true)" />
@@ -80,7 +83,7 @@ export class StatComponent {
     } @else {
       <span class="av" [style.width.px]="size()" [style.height.px]="size()" [style.font-size.px]="size() * 0.34" [style.color]="color()" [style.background]="color() + '1F'" [style.border-color]="color() + '55'">{{ ini() }}</span>
     }
-    @if (name()) {
+    @if (name() && !avatarOnly()) {
       <span class="txt">
         <span class="line"><span class="nm">{{ name() }}</span><ng-content /></span>
         @if (sub()) {
@@ -112,6 +115,8 @@ export class PersonComponent {
   readonly zoomable = input(false);
   /** Kicker do visualizador. */
   readonly zoomRole = input('Atleta');
+  /** Só o avatar (o nome já está ao lado, no título): o nome segue valendo pro rótulo e pro visualizador. */
+  readonly avatarOnly = input(false, { transform: booleanAttribute });
   private readonly viewer = inject(PhotoViewerService);
   protected readonly broken = signal(false);
   protected readonly ini = computed(() => initialsOf(this.name() || '·'));
@@ -119,7 +124,11 @@ export class PersonComponent {
   protected readonly showPhoto = computed(() => !!this.photoUrl() && !this.broken());
   protected readonly canZoom = computed(() => this.zoomable() && this.showPhoto());
 
-  protected zoom(): void {
+  protected zoom(event: Event): void {
+    // O avatar costuma morar dentro da linha clicável (link ou botão da tabela): o clique na foto
+    // amplia a foto e não navega nem seleciona a linha.
+    event.preventDefault();
+    event.stopPropagation();
     const url = this.photoUrl();
     if (url) this.viewer.open({ url, name: this.name(), role: this.zoomRole() });
   }

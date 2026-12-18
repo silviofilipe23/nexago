@@ -31,6 +31,7 @@ import {
   retentionRows,
   waitlistFor,
 } from './request-view';
+import { AthletePhotosService } from '../../data/athlete-photos.service';
 
 interface DecisionCopy {
   title: string;
@@ -123,6 +124,7 @@ export class RequestDetailComponent {
   readonly requestId = input.required<string>();
 
   protected readonly ctx = inject(CenterContextService);
+  protected readonly photos = inject(AthletePhotosService);
   protected readonly store = inject(CenterStore);
   private readonly actions = inject(RequestsActions);
   private readonly sanitizer = inject(DomSanitizer);

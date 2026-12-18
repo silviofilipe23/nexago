@@ -18,7 +18,7 @@
     }
     @for (h of hits(); track h.uid) {
       <button type="button" class="hit" [class.on]="selected()?.uid === h.uid" [disabled]="isLinked(h)" (click)="selected.set(h)">
-        <ct-person class="ct-grow" [name]="h.name" [sub]="h.sub" [colorKey]="h.uid" />
+        <ct-person class="ct-grow" [name]="h.name" [sub]="h.sub" [colorKey]="h.uid" [photoUrl]="h.photoUrl" [zoomable]="true" />
         <span class="ct-tag" [class.green]="!isLinked(h)">{{ isLinked(h) ? 'Já é aluno aqui' : selected()?.uid === h.uid ? 'Selecionado' : 'Vincular' }}</span>
       </button>
     }

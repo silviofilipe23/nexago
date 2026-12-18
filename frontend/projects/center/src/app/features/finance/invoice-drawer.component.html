@@ -7,7 +7,10 @@
       <span [class]="'ct-pill ' + STATUS[status()][1]">{{ STATUS[status()][0] }}</span>
       <button type="button" class="ct-ghost-btn" aria-label="Fechar" (click)="closed.emit()"><ct-icon name="x" [size]="14" /></button>
     </div>
-    <div class="amount">{{ formatBRL(invoice().amountCents) }} · {{ invoice().payerName }}</div>
+    <div class="ct-row payer">
+      <ct-person avatarOnly [name]="invoice().payerName" [colorKey]="invoice().studentId || invoice().payerName" [size]="40" [photoUrl]="photos.byPayer(invoice().studentId, invoice().payerName)" [zoomable]="true" />
+      <div class="amount">{{ formatBRL(invoice().amountCents) }} · {{ invoice().payerName }}</div>
+    </div>
     <div class="ref">{{ invoice().reference }} · vence {{ formatDayKey(invoice().dueDate, true) }}</div>
     @if (invoice().discount; as dc) {
       <div class="ref">{{ dc.reason === 'retention' ? 'Desconto de retenção' : 'Desconto' }} · {{ dc.percent }}%{{ dc.fullCents ? ' (cheio ' + formatBRL(dc.fullCents) + ')' : '' }}</div>

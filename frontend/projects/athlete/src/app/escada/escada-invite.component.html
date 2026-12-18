@@ -1,0 +1,99 @@
+<app-at-panel-shell [userName]="accountLabel()">
+  <div class="li-page">
+    @if (loadError(); as error) {
+      <div class="ld-state ld-state--error" role="alert">
+        <p>{{ error }}</p>
+        <button type="button" class="ld-btn" (click)="reload()">Tentar de novo</button>
+      </div>
+    } @else if (ladder() === undefined) {
+      <div class="ld-state" role="status" aria-live="polite">
+        <span class="ld-spinner" aria-hidden="true"></span>
+        <span>Abrindo o convite…</span>
+      </div>
+    } @else if (ladder() === null) {
+      <div class="ld-state">
+        <p class="ld-state-title">Convite não encontrado</p>
+        <p>O link pode estar incompleto. Peça ao organizador para mandar de novo.</p>
+        <a class="ld-btn" routerLink="/painel">Ir para o início</a>
+      </div>
+    } @else {
+      @let l = ladder()!;
+
+      <section class="ld-card li-card">
+        <span class="ld-kicker">{{ kicker() }}</span>
+        <h1>{{ outcome() ? l.name : 'Convite para o ' + l.name }}</h1>
+
+        @switch (outcome()?.kind) {
+          @case ('joined') {
+            <div class="li-done" role="status">
+              <p class="li-done-title">Você entrou no ranking</p>
+              <p class="ld-fine">{{ joinedNote() }}</p>
+              <p class="ld-fine">
+                Os jogos se marcam pelo app nexaGO: lá você vê o seu grupo, propõe datas e lança o placar.
+              </p>
+            </div>
+            <div class="ld-actions">
+              <a class="ld-btn ld-btn--primary" [routerLink]="publicPath">Ver o ranking</a>
+              <a class="ld-btn" [href]="appDownloadUrl" target="_blank" rel="noopener">Baixar o app</a>
+            </div>
+          }
+          @case ('already_member') {
+            <p class="ld-fine" role="status">Você já está neste ranking com esta conta.</p>
+            <div class="ld-actions">
+              <a class="ld-btn ld-btn--primary" [routerLink]="publicPath">Ver o ranking</a>
+            </div>
+          }
+          @default {
+            @if (ended()) {
+              <p class="ld-fine">Este ranking já terminou. Não dá mais para aceitar o convite.</p>
+              <div class="ld-actions">
+                <a class="ld-btn" [routerLink]="publicPath">Ver a classificação</a>
+              </div>
+            } @else {
+              @if (invited(); as entry) {
+                <dl class="li-facts">
+                  <div>
+                    <dt>Na lista como</dt>
+                    <dd>{{ entry.name }}</dd>
+                  </div>
+                  @if (entry.position) {
+                    <div>
+                      <dt>Posição</dt>
+                      <dd>{{ entry.position }}º</dd>
+                    </div>
+                  }
+                  <div>
+                    <dt>Categoria</dt>
+                    <dd>{{ entry.category }}{{ divisionLabel() ? ' · ' + divisionLabel() : '' }}</dd>
+                  </div>
+                </dl>
+              }
+              <p class="ld-fine">
+                @if (l.status === 'draft') {
+                  Aceite antes da 1ª rodada para garantir a sua posição. Depois dela, quem aceita entra no fim da lista.
+                } @else {
+                  O ranking já começou: ao aceitar, você entra no fim da lista e ganha um grupo na próxima rodada.
+                }
+              </p>
+              <p class="li-account">
+                Você vai entrar com a conta <strong>{{ accountLabel() }}</strong>
+                @if (accountEmail(); as email) {
+                  <span>({{ email }})</span>
+                }
+              </p>
+              <div class="ld-actions">
+                <button type="button" class="ld-btn ld-btn--primary" [disabled]="accepting()" (click)="accept()">
+                  {{ accepting() ? 'Aceitando…' : 'Aceitar convite' }}
+                </button>
+                <a class="ld-btn" [routerLink]="publicPath">Ver o ranking</a>
+              </div>
+              @if (acceptError(); as error) {
+                <p class="ld-error" role="alert">{{ error }}</p>
+              }
+            }
+          }
+        }
+      </section>
+    }
+  </div>
+</app-at-panel-shell>

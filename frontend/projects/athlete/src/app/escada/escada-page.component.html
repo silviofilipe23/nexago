@@ -1,0 +1,224 @@
+<app-at-panel-shell [userName]="accountLabel()" [guest]="guest()">
+  <div class="ld-page">
+    @if (loadError(); as error) {
+      <div class="ld-state ld-state--error" role="alert">
+        <p>{{ error }}</p>
+        <button type="button" class="ld-btn" (click)="reload()">Tentar de novo</button>
+      </div>
+    } @else if (ladder() === undefined) {
+      <div class="ld-state" role="status" aria-live="polite">
+        <span class="ld-spinner" aria-hidden="true"></span>
+        <span>Carregando o ranking…</span>
+      </div>
+    } @else if (ladder() === null) {
+      <div class="ld-state">
+        <p class="ld-state-title">Ranking não encontrado</p>
+        <p>O link pode estar incompleto, ou o organizador apagou o ranking.</p>
+        <a class="ld-btn" [routerLink]="guest() ? '/cadastro' : '/painel'">
+          {{ guest() ? 'Conhecer o nexaGO' : 'Ir para o início' }}
+        </a>
+      </div>
+    } @else {
+      @let l = ladder()!;
+
+      <header class="ld-hero">
+        <span class="ld-kicker">{{ kicker() }}</span>
+        <h1>{{ l.name }}</h1>
+        <p class="ld-headline">
+          <span class="ld-pill" [class.ld-pill--live]="l.status === 'running'">{{ statusLabel() }}</span>
+          {{ headline() }}
+        </p>
+        <dl class="ld-stats">
+          <div>
+            <dt>Atletas</dt>
+            <dd>{{ athletes() }}</dd>
+          </div>
+          @if (l.status === 'running' || l.status === 'closed') {
+            <div>
+              <dt>Rodada</dt>
+              <dd>{{ l.currentRound }}{{ l.finalRound ? ' de ' + l.finalRound : '' }}</dd>
+            </div>
+          }
+          <div>
+            <dt>Duração da rodada</dt>
+            <dd>{{ l.roundDurationDays / 7 }} {{ l.roundDurationDays === 7 ? 'semana' : 'semanas' }}</dd>
+          </div>
+        </dl>
+      </header>
+
+      @if (myRow(); as me) {
+        <section class="ld-card ld-me" aria-label="Sua situação">
+          <span class="ld-section-title">Você no ranking</span>
+          <p class="ld-me-line">
+            <strong>{{ me.position ? me.position + 'º' : 'Sem posição ainda' }}</strong>
+            <span>Categoria {{ me.category }}</span>
+            @if (me.groupIndex !== null) {
+              <span>Grupo {{ me.groupIndex }} da rodada</span>
+            }
+            @if (me.move; as move) {
+              <span [class]="'ld-move ld-move--' + move.tone" [attr.aria-label]="moveLabel(move.delta)">{{ move.label }}</span>
+            }
+          </p>
+          <p class="ld-fine">
+            Marque o jogo, responda às datas do grupo e lance o placar pelo app nexaGO, na aba Competir.
+          </p>
+          <a class="ld-btn ld-btn--small" [href]="appDownloadUrl" target="_blank" rel="noopener">Baixar o app</a>
+        </section>
+      } @else if (joinedNote(); as note) {
+        <section class="ld-card ld-me" role="status">
+          <span class="ld-section-title">Você entrou no ranking</span>
+          <p class="ld-fine">{{ note }}</p>
+        </section>
+      } @else if (canJoin()) {
+        <section class="ld-card" aria-label="Entrar no ranking">
+          <span class="ld-section-title">Quer jogar?</span>
+          <p class="ld-fine">
+            Este ranking aceita novos atletas. Quem entra começa no fim da lista e ganha um grupo quando a próxima
+            rodada começar.
+          </p>
+          @if (guest()) {
+            <div class="ld-actions">
+              <button type="button" class="ld-btn ld-btn--primary" (click)="goToSignup()">Criar conta e entrar</button>
+              <a class="ld-btn" routerLink="/entrar" [queryParams]="loginQuery()">Já tenho conta</a>
+            </div>
+          } @else {
+            @if (l.divisions.length > 1) {
+              <div class="ld-chips" role="radiogroup" aria-label="Divisão">
+                @for (d of l.divisions; track d.id) {
+                  <button
+                    type="button"
+                    class="ld-chip"
+                    role="radio"
+                    [attr.aria-checked]="joinDivisionId() === d.id"
+                    (click)="onJoinDivision(d.id)"
+                  >
+                    {{ d.label }}
+                  </button>
+                }
+              </div>
+            }
+            <div class="ld-actions">
+              <button type="button" class="ld-btn ld-btn--primary" [disabled]="joining()" (click)="join()">
+                {{ joining() ? 'Entrando…' : 'Entrar no ranking' }}
+              </button>
+            </div>
+            @if (joinError(); as error) {
+              <p class="ld-error" role="alert">{{ error }}</p>
+            }
+          }
+        </section>
+      }
+
+      <section class="ld-card ld-list-card" aria-label="Classificação">
+        @if (l.divisions.length > 1) {
+          <div class="ld-chips" role="tablist" aria-label="Divisão">
+            @for (d of l.divisions; track d.id) {
+              <button
+                type="button"
+                class="ld-chip"
+                role="tab"
+                [attr.aria-selected]="divisionId() === d.id"
+                (click)="selectDivision(d.id)"
+              >
+                {{ d.label }}
+              </button>
+            }
+          </div>
+        }
+        @if (division(); as d) {
+          @if (d.categories.length > 1) {
+            <div class="ld-chips ld-chips--small" role="radiogroup" aria-label="Categoria">
+              <button
+                type="button"
+                class="ld-chip"
+                role="radio"
+                [attr.aria-checked]="category() === null"
+                (click)="selectCategory(null)"
+              >
+                Todas
+              </button>
+              @for (c of d.categories; track c) {
+                <button
+                  type="button"
+                  class="ld-chip"
+                  role="radio"
+                  [attr.aria-checked]="category() === c"
+                  (click)="selectCategory(c)"
+                >
+                  {{ c }}
+                </button>
+              }
+            </div>
+          }
+        }
+
+        @if (rows().length === 0) {
+          <p class="ld-empty">Ninguém nesta lista ainda.</p>
+        } @else {
+          <ol class="ld-list">
+            @for (r of rows(); track r.entryId) {
+              <li class="ld-row-item" [class.ld-row-item--me]="r.isMe">
+                <button
+                  type="button"
+                  class="ld-row"
+                  [attr.aria-expanded]="openEntry() === r.entryId"
+                  [attr.aria-controls]="'ld-hist-' + r.entryId"
+                  (click)="toggleEntry(r.entryId)"
+                >
+                  <span class="ld-pos">{{ r.position ?? '—' }}</span>
+                  <span class="ld-avatar" aria-hidden="true">
+                    <span>{{ r.initials }}</span>
+                    @if (r.photoUrl; as photo) {
+                      <img [src]="photo" alt="" loading="lazy" />
+                    }
+                  </span>
+                  <span class="ld-who">
+                    <span class="ld-name">{{ r.name }}@if (r.isMe) {<span class="ld-you"> (você)</span>}</span>
+                    <span class="ld-meta">
+                      Cat. {{ r.category }}
+                      @if (r.invited) {
+                        · Convite pendente
+                      } @else if (r.groupIndex !== null) {
+                        · Grupo {{ r.groupIndex }}
+                      }
+                    </span>
+                  </span>
+                  @if (r.move; as move) {
+                    @if (move.walkover) {
+                      <span class="ld-tag ld-tag--wo">W.O.</span>
+                    }
+                    <span [class]="'ld-move ld-move--' + move.tone" [attr.aria-label]="moveLabel(move.delta)">
+                      {{ move.label }}
+                    </span>
+                  }
+                </button>
+                @if (openEntry() === r.entryId) {
+                  <div class="ld-history" [id]="'ld-hist-' + r.entryId">
+                    @if (r.history.length === 0) {
+                      <p class="ld-fine">Ainda sem rodada fechada.</p>
+                    } @else {
+                      <ul>
+                        @for (h of r.history; track h.round) {
+                          <li>
+                            <span class="ld-hist-round">Rodada {{ h.round }}</span>
+                            <span class="ld-hist-text">{{ h.text }}</span>
+                            @if (h.move; as move) {
+                              <span [class]="'ld-move ld-move--' + move.tone">{{ move.label }}</span>
+                            }
+                          </li>
+                        }
+                      </ul>
+                    }
+                  </div>
+                }
+              </li>
+            }
+          </ol>
+        }
+        <p class="ld-fine ld-legend">
+          ▲ sobe e ▼ desce na lista, pela colocação no grupo da última rodada. Toque num atleta para ver o histórico.
+        </p>
+      </section>
+    }
+  </div>
+</app-at-panel-shell>

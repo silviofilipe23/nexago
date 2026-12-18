@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, input, signal } from '@angular/core';
+import { ladderInviteMessage, ladderInviteUrl, ladderPublicUrl, whatsAppShareUrl } from '@nexago/ladders';
+import { environment } from '../../../environments/environment';
 import { spDayKey } from '../data/auto-schedule-preview';
 import {
   getLadder,
@@ -11,6 +13,7 @@ import {
 } from '../data/ladders-repository';
 import { OgCardComponent } from '../ui/card.component';
 import { OgConfirmDialogComponent } from '../ui/confirm-dialog.component';
+import { OgIconComponent } from '../ui/icon.component';
 import { OgPageHeaderComponent } from '../ui/page-header.component';
 import { OgPillComponent } from '../ui/pill.component';
 import { friendlyLadderError } from './escada-errors';
@@ -42,6 +45,8 @@ import {
  *  escutar: as mudanças aqui são sempre do próprio organizador, por callable. */
 type LadderView = 'rodada' | 'lista' | 'historico';
 
+const COPIED_FEEDBACK_MS = 2000;
+
 @Component({
   selector: 'og-escada-detalhe',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -50,12 +55,18 @@ type LadderView = 'rodada' | 'lista' | 'historico';
     OgCardComponent,
     OgPillComponent,
     OgConfirmDialogComponent,
+    OgIconComponent,
     EscadaImportarComponent,
     EscadaRodadaComponent,
     EscadaHistoricoComponent,
   ],
   template: `
     <og-page-header [title]="ladder()?.name ?? 'Ranking Escada'" [subtitle]="subtitle()">
+      @if (ladder(); as l) {
+        <a class="og-mini-btn" [href]="publicUrl()" target="_blank" rel="noopener">
+          <og-icon name="link" [size]="14" />Página pública
+        </a>
+      }
       @if (ladder()?.status === 'draft') {
         <button
           type="button"
@@ -208,16 +219,39 @@ type LadderView = 'rodada' | 'lista' | 'historico';
         </og-card>
         }
 
-        @if (l.status === 'draft' && invites().length > 0) {
+        @if ((l.status === 'draft' || l.status === 'running') && invites().length > 0) {
           <og-card title="Convites pendentes">
             <p class="og-escada-note">
-              Estes atletas ainda não têm conta vinculada. O link de convite para mandar no WhatsApp sai junto com a página do
-              ranking no portal do atleta. Quem não aceitar até a publicação da 1ª rodada perde a posição importada e, quando
-              aceitar, entra no fim da lista.
+              Estes atletas ainda não têm conta vinculada. Mande o link de cada um: quem abre cria a conta e aceita o convite.
+              @if (l.status === 'draft') {
+                Quem não aceitar até a publicação da 1ª rodada perde a posição importada e, quando aceitar, entra no fim da
+                lista.
+              } @else {
+                A 1ª rodada já saiu: quem aceitar agora entra no fim da lista e ganha um grupo na próxima rodada.
+              }
             </p>
             <ul class="og-escada-invites">
               @for (i of invites(); track i.token) {
-                <li>{{ i.name }}</li>
+                <li>
+                  <span class="og-escada-invite-name">{{ i.name }}</span>
+                  <button
+                    type="button"
+                    class="og-mini-btn"
+                    [attr.aria-label]="'Copiar o link de convite de ' + i.name"
+                    (click)="copyInvite(i)"
+                  >
+                    <og-icon name="copy" [size]="14" />{{ copiedToken() === i.token ? 'Copiado' : 'Copiar link' }}
+                  </button>
+                  <a
+                    class="og-mini-btn"
+                    [href]="inviteWhatsApp(i)"
+                    target="_blank"
+                    rel="noopener"
+                    [attr.aria-label]="'Mandar o convite de ' + i.name + ' no WhatsApp'"
+                  >
+                    <og-icon name="whatsapp" [size]="14" />WhatsApp
+                  </a>
+                </li>
               }
             </ul>
           </og-card>
@@ -293,11 +327,29 @@ type LadderView = 'rodada' | 'lista' | 'historico';
     }
     .og-escada-invites {
       margin: 0;
-      padding-left: 18px;
-      columns: 2;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
       font-family: var(--nx-font-ui);
       font-size: 13px;
       color: var(--nx-text);
+    }
+    .og-escada-invites li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 0;
+    }
+    .og-escada-invites li + li {
+      border-top: 1px solid var(--nx-line);
+    }
+    .og-escada-invite-name {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
   `,
 })
@@ -330,6 +382,9 @@ export class EscadaDetalheComponent {
     return list;
   });
   protected readonly busyEntry = signal<string | null>(null);
+  /** Convite cujo link acabou de ir para a área de transferência. */
+  protected readonly copiedToken = signal<string | null>(null);
+  protected readonly publicUrl = computed(() => ladderPublicUrl(environment.athleteAppUrl, this.ladderId()));
   protected readonly confirmingPublish = signal(false);
   protected readonly publishing = signal(false);
   protected readonly publishError = signal<string | null>(null);
@@ -459,7 +514,7 @@ export class EscadaDetalheComponent {
     this.entries.set(entries);
     if (!ladder.divisions.some((d) => d.id === this.divisionId())) this.divisionId.set(ladder.divisions[0]?.id ?? '');
     // Os tokens só o servidor lê: a callable confere que quem pede é o gestor.
-    if (ladder.status === 'draft' && entries.some((e) => e.status === 'invited')) {
+    if ((ladder.status === 'draft' || ladder.status === 'running') && entries.some((e) => e.status === 'invited')) {
       this.invites.set((await listLadderInvites(id).catch(() => ({ invites: [] }))).invites);
     } else {
       this.invites.set([]);
@@ -473,6 +528,28 @@ export class EscadaDetalheComponent {
         (invited > 0 ? `, ${invited} ${invited === 1 ? 'como convite' : 'como convites'}.` : '.'),
     );
     await this.reload(this.ladderId()).catch(() => undefined);
+  }
+
+  private inviteUrl(invite: LadderInvite): string {
+    return ladderInviteUrl(environment.athleteAppUrl, this.ladderId(), invite.token);
+  }
+
+  protected inviteWhatsApp(invite: LadderInvite): string {
+    const ladder = this.ladder();
+    return whatsAppShareUrl(ladderInviteMessage(invite.name, ladder?.name ?? 'Ranking Escada', this.inviteUrl(invite)));
+  }
+
+  protected async copyInvite(invite: LadderInvite): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(this.inviteUrl(invite));
+      this.copiedToken.set(invite.token);
+      setTimeout(() => {
+        if (this.copiedToken() === invite.token) this.copiedToken.set(null);
+      }, COPIED_FEEDBACK_MS);
+    } catch {
+      // Clipboard negado (contexto inseguro, permissão): o botão do WhatsApp segue levando o link.
+      this.copiedToken.set(null);
+    }
   }
 
   protected async remove(entry: LadderEntry): Promise<void> {

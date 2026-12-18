@@ -1,0 +1,160 @@
+// Peças comuns das telas do Ranking Escada: cartão, título de seção, botões, estados e spinner.
+// Incluído pelos componentes com `@use` — cada um leva a sua cópia escopada.
+
+.ld-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-radius: var(--nx-r-4);
+  background: var(--nx-surface-0);
+  border: 1px solid var(--nx-line);
+}
+
+.ld-section-title {
+  font-family: var(--nx-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--nx-text-dim);
+}
+
+.ld-kicker {
+  font-family: var(--nx-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--nx-orange-500);
+}
+
+.ld-fine {
+  margin: 0;
+  font-family: var(--nx-font-ui);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--nx-text-mute);
+}
+
+.ld-error {
+  margin: 0;
+  font-family: var(--nx-font-ui);
+  font-size: 13px;
+  color: var(--nx-live);
+}
+
+.ld-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ld-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--nx-r-2);
+  border: 1px solid var(--nx-line-strong);
+  background: var(--nx-surface-1);
+  color: var(--nx-text);
+  font-family: var(--nx-font-display);
+  font-weight: 700;
+  font-size: 14px;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: var(--nx-text-dim);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.ld-btn--primary {
+  border-color: var(--nx-orange-500);
+  background: var(--nx-orange-500);
+  color: var(--nx-text-on-orange);
+
+  &:hover:not(:disabled) {
+    border-color: var(--nx-orange-400);
+    background: var(--nx-orange-400);
+  }
+}
+
+.ld-btn--small {
+  align-self: flex-start;
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.ld-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 560px;
+  padding: 22px;
+  border-radius: var(--nx-r-4);
+  background: var(--nx-surface-0);
+  border: 1px solid var(--nx-line);
+  font-family: var(--nx-font-ui);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--nx-text-mute);
+
+  p {
+    margin: 0;
+  }
+}
+
+.ld-state[role='status'] {
+  flex-direction: row;
+  align-items: center;
+}
+
+.ld-state--error {
+  border-color: color-mix(in srgb, var(--nx-live) 35%, transparent);
+}
+
+.ld-state-title {
+  font-family: var(--nx-font-display);
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--nx-text);
+}
+
+.ld-spinner {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid var(--nx-line-strong);
+  border-top-color: var(--nx-orange-500);
+  animation: ld-spin 0.8s linear infinite;
+}
+
+@keyframes ld-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ld-spinner {
+    animation-duration: 2.4s;
+  }
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--nx-orange-500);
+  outline-offset: 3px;
+}

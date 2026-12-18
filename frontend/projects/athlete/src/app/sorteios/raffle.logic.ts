@@ -23,8 +23,7 @@ import {
  */
 
 export const ATHLETE_PORTAL_ORIGIN = 'https://atleta.nexago.com.br';
-/** A página "Baixar o app" do site: leva cada aparelho à loja certa (`projects/site`, `/baixar`). */
-export const APP_DOWNLOAD_URL = 'https://nexago.com.br/baixar';
+export { APP_DOWNLOAD_URL } from '../shared/app-download';
 const TIME_ZONE = 'America/Sao_Paulo';
 const RAFFLE_ID_PATTERN = /^[A-Za-z0-9]{10}$/;
 const REF_CODE_PATTERN = /^[A-Z0-9]{6}$/;

@@ -7,172 +7,39 @@
  * escrita do cliente, e as regras de verdade (segunda-feira, semanas inteiras, categorias
  * válidas, mínimo de 4 atletas) moram no servidor. Aqui só se evita mandar o que ele recusaria.
  */
-import { scoringProfileFromRaw, type ScoringProfile } from '@nexago/sports';
+import {
+  DEFAULT_ROUND_WEEKS,
+  LADDER_SPORTS,
+  type LadderDivision,
+  type LadderEntry,
+  type LadderSummary,
+} from '@nexago/ladders';
 
-export type LadderStatus = 'draft' | 'running' | 'closed' | 'cancelled';
-export type LadderEntryStatus = 'invited' | 'active' | 'excluded' | 'withdrawn';
-
-export interface LadderDivision {
-  id: string;
-  label: string;
-  /** Da mais forte para a mais fraca. */
-  categories: readonly string[];
-}
-
-export interface LadderSummary {
-  id: string;
-  name: string;
-  sport: string;
-  status: LadderStatus;
-  seasonYear: number | null;
-  divisions: readonly LadderDivision[];
-  roundDurationDays: number;
-  /** `YYYY-MM-DD`, sempre uma segunda-feira. */
-  firstRoundStartsOn: string;
-  currentRound: number;
-  finalRound: number | null;
-  acceptsNewcomers: boolean;
-  /** Perfil de placar do esporte com set único (`bestOf: 1`), gravado na criação. */
-  scoringProfile: ScoringProfile | null;
-}
-
-/** Uma rodada fechada na ficha do atleta (`history` do entry, gravado no fechamento). */
-export interface LadderHistoryItem {
-  round: number;
-  /** Grupo da rodada fechada; `null` se ficou sem grupo. */
-  group: number | null;
-  place: number | null;
-  /** Deslocamento em grupos; negativo sobe. */
-  delta: number | null;
-  position: number | null;
-  walkover: boolean;
-  outcome: 'played' | 'walkover' | 'not_played' | 'idle';
-}
-
-export interface LadderEntry {
-  id: string;
-  uid: string | null;
-  divisionId: string;
-  category: string;
-  status: LadderEntryStatus;
-  name: string;
-  photoUrl: string | null;
-  /** 1..N; `null` para convidado sem conta e para novato que ainda não entrou numa rodada. */
-  position: number | null;
-  paidManually: boolean;
-  history: readonly LadderHistoryItem[];
-}
-
-export const LADDER_STATUS_LABEL: Record<LadderStatus, string> = {
-  draft: 'Rascunho',
-  running: 'Em andamento',
-  closed: 'Encerrado',
-  cancelled: 'Cancelado',
-};
-
-/** Esportes de raquete em duplas, com placar por games: o formato (parceiro girando e set
- *  único) foi desenhado para eles. O servidor aceita qualquer esporte com placar, mas o
- *  portal só oferece os que fazem sentido. */
-export const LADDER_SPORTS: readonly { code: string; label: string }[] = [
-  { code: 'padel', label: 'Padel' },
-  { code: 'beachTennis', label: 'Beach tennis' },
-  { code: 'tennis', label: 'Tênis' },
-];
+// Leitura dos docs: mora em `@nexago/ladders`, compartilhada com o portal do atleta.
+export type {
+  LadderDivision,
+  LadderEntry,
+  LadderEntryStatus,
+  LadderHistoryItem,
+  LadderStatus,
+  LadderSummary,
+} from '@nexago/ladders';
+export {
+  DEFAULT_ROUND_WEEKS,
+  LADDER_SPORTS,
+  LADDER_STATUS_LABEL,
+  ladderSportLabel,
+  parseLadderEntry,
+  parseLadderSummary,
+} from '@nexago/ladders';
 
 export const MIN_GROUP_ATHLETES = 4;
 export const MAX_DIVISIONS = 4;
 export const MAX_CATEGORIES = 6;
 export const MAX_IMPORT_ROWS = 300;
-export const DEFAULT_ROUND_WEEKS = 3;
 export const ROUND_WEEK_OPTIONS: readonly number[] = [1, 2, 3, 4, 5, 6];
 
 const DAY_MS = 86_400_000;
-
-function str(raw: unknown): string {
-  return typeof raw === 'string' ? raw.trim() : '';
-}
-
-function int(raw: unknown): number | null {
-  return typeof raw === 'number' && Number.isInteger(raw) ? raw : null;
-}
-
-function parseStatus(raw: unknown): LadderStatus {
-  return raw === 'running' || raw === 'closed' || raw === 'cancelled' ? raw : 'draft';
-}
-
-function parseEntryStatus(raw: unknown): LadderEntryStatus {
-  return raw === 'invited' || raw === 'excluded' || raw === 'withdrawn' ? raw : 'active';
-}
-
-function parseDivisions(raw: unknown): LadderDivision[] {
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .map((d) => (d ?? {}) as Record<string, unknown>)
-    .map((d) => ({
-      id: str(d['id']),
-      label: str(d['label']),
-      categories: Array.isArray(d['categories']) ? d['categories'].map(str).filter(Boolean) : [],
-    }))
-    .filter((d) => d.id !== '');
-}
-
-export function parseLadderSummary(id: string, raw: Record<string, unknown> | undefined): LadderSummary {
-  const data = raw ?? {};
-  return {
-    id,
-    name: str(data['name']) || 'Ranking sem nome',
-    sport: str(data['sport']),
-    status: parseStatus(data['status']),
-    seasonYear: int(data['seasonYear']),
-    divisions: parseDivisions(data['divisions']),
-    roundDurationDays: int(data['roundDurationDays']) ?? DEFAULT_ROUND_WEEKS * 7,
-    firstRoundStartsOn: str(data['firstRoundStartsOn']),
-    currentRound: int(data['currentRound']) ?? 0,
-    finalRound: int(data['finalRound']),
-    acceptsNewcomers: data['acceptsNewcomers'] === true,
-    scoringProfile: scoringProfileFromRaw(data['scoringProfile']),
-  };
-}
-
-export function parseLadderEntry(id: string, raw: Record<string, unknown> | undefined): LadderEntry {
-  const data = raw ?? {};
-  return {
-    id,
-    uid: str(data['uid']) || null,
-    divisionId: str(data['divisionId']),
-    category: str(data['category']),
-    status: parseEntryStatus(data['status']),
-    name: str(data['name']) || 'Atleta',
-    photoUrl: str(data['photoUrl']) || null,
-    position: int(data['position']),
-    paidManually: data['paidManually'] === true,
-    history: parseHistory(data['history']),
-  };
-}
-
-function parseHistory(raw: unknown): LadderHistoryItem[] {
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .map((h) => (h ?? {}) as Record<string, unknown>)
-    .map((h) => {
-      const outcome = h['outcome'];
-      return {
-        round: int(h['round']) ?? 0,
-        group: int(h['group']),
-        place: int(h['place']),
-        delta: int(h['delta']),
-        position: int(h['position']),
-        walkover: h['walkover'] === true,
-        outcome: outcome === 'walkover' || outcome === 'not_played' || outcome === 'idle' ? outcome : 'played',
-      } as LadderHistoryItem;
-    })
-    .filter((h) => h.round > 0)
-    .sort((x, y) => x.round - y.round);
-}
-
-export function ladderSportLabel(code: string): string {
-  return LADDER_SPORTS.find((s) => s.code === code)?.label ?? code;
-}
 
 // ── Datas (dayKey `YYYY-MM-DD`, aritmética de calendário sem fuso) ─────────────
 

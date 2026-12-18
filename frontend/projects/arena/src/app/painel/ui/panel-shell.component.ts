@@ -13,7 +13,7 @@ import {
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
-import { RailTipComponent, RailTipDirective, SidebarRailService } from '@nexago/sidebar-rail';
+import { RailItemComponent, RailTipComponent, RailTipDirective, SidebarRailService } from '@nexago/sidebar-rail';
 import { AuthService } from '../../auth/auth.service';
 import { ArenaAccessService } from '../data/arena-access.service';
 import { ArenaContextService } from '../data/arena-context.service';
@@ -55,6 +55,7 @@ function pathOnly(url: string): string {
     PersonPhotoComponent,
     RailTipDirective,
     RailTipComponent,
+    RailItemComponent,
   ],
   providers: [provideArenaSidebarRail()],
   host: {
@@ -236,6 +237,7 @@ function pathOnly(url: string): string {
       <a
         class="nav-item"
         data-nav-id="ajuda"
+        nxRailItem
         [routerLink]="helpRoute"
         routerLinkActive="active"
         nxRailTip="Documentação"
@@ -295,6 +297,7 @@ function pathOnly(url: string): string {
       <a
         class="nav-item"
         [attr.data-nav-id]="item.id"
+        nxRailItem
         [nxRailTip]="item.label"
         [class.active]="activeId() === item.id"
         [attr.aria-current]="activeId() === item.id ? 'page' : null"

@@ -247,6 +247,29 @@ describe('PanelShellComponent — menu recolhido', () => {
     expect(labels).toContain('Configurações');
   });
 
+  it('recolhido, os itens de menu ganham a animação de hover da lib; aberto, não', async () => {
+    await mount();
+    expect(item('Meus eventos').classList).not.toContain('nx-rail-item');
+
+    toggle().click();
+    await fixture.whenStable();
+
+    expect(item('Meus eventos').classList).toContain('nx-rail-item');
+    expect(item('Configurações').classList).toContain('nx-rail-item');
+    // Só os itens de menu: o botão de recolher e a marca não saltam.
+    expect(toggle().classList).not.toContain('nx-rail-item');
+    expect(host().querySelector('.og-sidebar-brand')!.classList).not.toContain('nx-rail-item');
+  });
+
+  it('recolhido, o item anima a cor e o ícone dele (estilo da lib chega ao portal)', async () => {
+    localStorage.setItem(SIDEBAR_RAIL_STORAGE_KEY, '1');
+    await mount();
+    const link = item('Meus eventos');
+    // Karma roda sem "reduzir movimento": a regra dentro de prefers-reduced-motion vale aqui.
+    expect(getComputedStyle(link).transitionProperty).toContain('background-color');
+    expect(getComputedStyle(link.firstElementChild!).transitionProperty).toContain('transform');
+  });
+
   it('abaixo de 1024px a gaveta ignora o recolhido, e ele volta quando a janela alarga', async () => {
     localStorage.setItem(SIDEBAR_RAIL_STORAGE_KEY, '1');
     await mount(true);

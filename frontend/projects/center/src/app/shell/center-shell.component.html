@@ -129,6 +129,7 @@
                   class="nav-item"
                   [routerLink]="['/centro', centerId(), item.path]"
                   routerLinkActive="active"
+                  nxRailItem
                   [nxRailTip]="item.label"
                   (click)="closeAll()"
                 >
@@ -147,6 +148,7 @@
               class="nav-item"
               [routerLink]="['/centro', centerId(), 'ajuda']"
               routerLinkActive="active"
+              nxRailItem
               nxRailTip="Documentação"
               (click)="closeAll()"
             >

@@ -1,5 +1,20 @@
+import '../../../core/sports/sport_catalog.dart';
 import '../../tournaments/domain/tournament_discovery_helpers.dart';
 import '../../tournaments/domain/tournament_discovery_models.dart';
+import '../../tournaments/domain/tournament_listing_status.dart';
+
+/// Abaixo disso (e acima de zero), as vagas viram "Últimas N".
+const int kAthleteHomeLastSpotsThreshold = 2;
+
+/// Selo de vagas do card: "6 vagas" (folgado) ou "Últimas 2" (apertado).
+class AthleteHomeSpotsBadge {
+  const AthleteHomeSpotsBadge({required this.label, required this.scarce});
+
+  final String label;
+
+  /// `true` = poucas vagas (amarelo); `false` = folgado (verde).
+  final bool scarce;
+}
 
 sealed class AthleteHomeCompetitionItem {
   const AthleteHomeCompetitionItem();
@@ -12,6 +27,28 @@ sealed class AthleteHomeCompetitionItem {
   /// Esporte que escolhe a capa padrão quando `imageUrl` falta. Vazio = sem
   /// arte, cai no gradiente do tile.
   String get coverSport;
+
+  /// Menor inscrição ("R\$ 120"); `null` = sem linha de preço.
+  String? get priceLabel => null;
+
+  /// Por quem se paga: "/dupla" ou "/atleta".
+  String get priceUnit => '';
+
+  /// Selo de vagas; `null` = sem selo.
+  AthleteHomeSpotsBadge? get spotsBadge => null;
+}
+
+/// Selo das vagas que sobram: some sem contagem, lotado ou encerrado.
+AthleteHomeSpotsBadge? athleteHomeSpotsBadge({
+  required int spotsLeft,
+  required int spotsTotal,
+  required bool terminal,
+}) {
+  if (terminal || spotsTotal <= 0 || spotsLeft <= 0) return null;
+  if (spotsLeft <= kAthleteHomeLastSpotsThreshold) {
+    return AthleteHomeSpotsBadge(label: 'Últimas $spotsLeft', scarce: true);
+  }
+  return AthleteHomeSpotsBadge(label: '$spotsLeft vagas', scarce: false);
 }
 
 final class AthleteHomeTournamentItem extends AthleteHomeCompetitionItem {
@@ -25,8 +62,12 @@ final class AthleteHomeTournamentItem extends AthleteHomeCompetitionItem {
   @override
   String get title => tournament.name;
 
+  /// "Goiânia · Vôlei de praia": a cidade e o esporte, o que houver.
   @override
-  String get subtitle => tournament.city;
+  String get subtitle => [
+        tournament.city.trim(),
+        SportCatalog.labelOf(tournament.sport) ?? '',
+      ].where((part) => part.isNotEmpty).join(' · ');
 
   @override
   String? get imageUrl {
@@ -36,6 +77,26 @@ final class AthleteHomeTournamentItem extends AthleteHomeCompetitionItem {
 
   @override
   String get coverSport => tournament.sport;
+
+  bool get _terminal => isTournamentTerminal(tournament.status);
+
+  @override
+  String? get priceLabel {
+    if (_terminal || tournament.priceValue <= 0) return null;
+    final label = tournament.priceLabel.trim();
+    return label.isEmpty ? null : label;
+  }
+
+  @override
+  String get priceUnit =>
+      tournament.format == TournamentFormat.individual ? '/atleta' : '/dupla';
+
+  @override
+  AthleteHomeSpotsBadge? get spotsBadge => athleteHomeSpotsBadge(
+        spotsLeft: tournament.spotsLeft,
+        spotsTotal: tournament.spotsTotal,
+        terminal: _terminal,
+      );
 }
 
 final class AthleteHomeLeagueItem extends AthleteHomeCompetitionItem {

@@ -14,7 +14,10 @@ abstract final class AppColors {
   static const Color brandTextLight = Color(0xFFAE3A0A);
 
   // Surfaces — Dark (native)
-  static const Color canvas = Color(0xFF050505);
+  // Fundo das telas: quase preto, abaixo dos cards (`surfaceCard`,
+  // `surfaceRaised`), para eles se destacarem por cima. Muda aqui e vale
+  // para o tema escuro inteiro.
+  static const Color canvas = Color(0xFF020203);
   static const Color surfaceCard = Color(0xFF0B0B0C);
   static const Color surfaceRaised = Color(0xFF131316);
   static const Color surfaceSheet = Color(0xFF1B1B1F);
@@ -32,6 +35,14 @@ abstract final class AppColors {
   static const Color winLight = Color(0xFF187345);
   static const Color liveLight = Color(0xFFB3261E);
   static const Color pendingLight = Color(0xFF845C00);
+
+  // Tons por função da Início: azul para convite e social, roxo para
+  // NexaSquad e nexaGO+. Cru para o escuro e fundos translúcidos; o "Light"
+  // é o mesmo matiz escurecido para texto e ícone no tema claro.
+  static const Color invite = Color(0xFF6CB8FF);
+  static const Color squad = Color(0xFFB99CFF);
+  static const Color inviteLight = Color(0xFF1F5FA8);
+  static const Color squadLight = Color(0xFF5B3FA8);
 
   // Text
   static const Color onSurface = Color(0xFFF5F5F7);

@@ -1,110 +1,198 @@
 import 'package:flutter/material.dart';
 
+import '../../../../../core/formatting/app_currency_format.dart';
 import '../../../../../core/theme/app_colors.dart';
-import '../../../../../core/theme/app_spacing.dart';
+import '../../../../../core/theme/app_theme_colors.dart';
 import '../../../../../core/theme/app_typography.dart';
-import 'package:nexago_app/core/theme/app_theme_colors.dart';
-import '../../../../../core/ui/nexa_card.dart';
-import '../../../../../core/ui/nexa_segmented_control.dart';
 import '../../../domain/athlete_home_dashboard_logic.dart';
+import 'athlete_home_surface.dart';
 
-enum AthleteEvolutionTab { jogos, vitorias }
+/// Altura das barras do gráfico de jogos.
+const double _barsHeight = 80;
 
-/// Card "Sua evolução" (paridade com o painel web): linha dos últimos 12
-/// meses com abas Jogos/Vitórias, desenhada à mão (sem lib de gráfico) como
-/// o SVG do portal.
-class AthleteHomeEvolutionChart extends StatefulWidget {
-  const AthleteHomeEvolutionChart({super.key, required this.series});
+/// Barra de mês sem jogo: um risco, para o mês não sumir do eixo.
+const double _emptyBarHeight = 4;
 
-  final AthleteEvolutionSeries series;
+/// "Sua evolução" da Início: jogos e vitórias dos últimos 12 meses (números
+/// grandes e uma barra por mês, a parte laranja são as vitórias) e, embaixo,
+/// os Desafios e o cashback. Sem partidas no histórico, sobram os dois.
+class AthleteHomeEvolutionChart extends StatelessWidget {
+  const AthleteHomeEvolutionChart({
+    super.key,
+    required this.series,
+    required this.xpCurrent,
+    required this.xpGoal,
+    required this.onChallengesTap,
+    this.cashbackCents,
+    this.onCashbackTap,
+  });
 
-  @override
-  State<AthleteHomeEvolutionChart> createState() =>
-      _AthleteHomeEvolutionChartState();
-}
+  /// `null` quando o atleta ainda não tem partida: sem números nem barras.
+  final AthleteEvolutionSeries? series;
+  final int xpCurrent;
+  final int xpGoal;
+  final VoidCallback onChallengesTap;
 
-class _AthleteHomeEvolutionChartState extends State<AthleteHomeEvolutionChart> {
-  AthleteEvolutionTab _tab = AthleteEvolutionTab.jogos;
+  /// Saldo do cashback; `null` com o recurso desligado ou sem saldo.
+  final int? cashbackCents;
+  final VoidCallback? onCashbackTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
-    final data = _tab == AthleteEvolutionTab.jogos
-        ? widget.series.games
-        : widget.series.winRatePct;
+    final series = this.series;
+    final cashback = cashbackCents;
 
-    return NexaCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AthleteHomeSectionTitle(
+          title: 'Sua evolução',
+          note: series == null ? null : 'últimos 12 meses',
+        ),
+        const SizedBox(height: 12),
+        Container(
+          key: const Key('athlete-home-evolution'),
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: colors.surfaceRaised,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'ÚLTIMOS 12 MESES',
-                      style: AppTypography.eyebrow
-                          .copyWith(color: colors.onSurfaceMuted),
+              if (series != null) ...[
+                _Totals(series: series),
+                const SizedBox(height: 16),
+                _Bars(series: series),
+                const SizedBox(height: 18),
+              ],
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: _ChallengesTile(
+                      current: xpCurrent,
+                      goal: xpGoal,
+                      onTap: onChallengesTap,
                     ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      'Sua evolução',
-                      style: AppTypography.titleM
-                          .copyWith(color: colors.onSurface),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              SizedBox(
-                width: 164,
-                child: NexaSegmentedControl<AthleteEvolutionTab>(
-                  segments: const [
-                    NexaSegment(
-                      value: AthleteEvolutionTab.jogos,
-                      label: 'Jogos',
-                    ),
-                    NexaSegment(
-                      value: AthleteEvolutionTab.vitorias,
-                      label: 'Vitórias',
+                  ),
+                  if (cashback != null) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _CashbackTile(
+                        cents: cashback,
+                        onTap: onCashbackTap,
+                      ),
                     ),
                   ],
-                  selected: _tab,
-                  onChanged: (tab) => setState(() => _tab = tab),
-                ),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: AppSpacing.lg),
-          SizedBox(
-            height: 120,
-            child: RepaintBoundary(
-              child: CustomPaint(
-                size: Size.infinite,
-                painter: _EvolutionLinePainter(
-                  normalizedValues: chartNormalizedValues(data),
-                  gridColor: colors.outline.withValues(alpha: 0.25),
-                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Totals extends StatelessWidget {
+  const _Totals({required this.series});
+
+  final AthleteEvolutionSeries series;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    Widget stat(String value, String label, Color color) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              value,
+              style: AppTypography.soraRegular(
+                fontSize: 30,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.8,
+                height: 34 / 30,
+                color: color,
               ),
             ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: AppTypography.ui(
+                fontSize: 12,
+                color: colors.onSurfaceMuted,
+              ),
+            ),
+          ],
+        );
+    return Row(
+      children: [
+        stat('${evolutionTotalGames(series)}', 'jogos', colors.onSurface),
+        const SizedBox(width: 24),
+        stat('${evolutionTotalWins(series)}', 'vitórias', colors.brandText),
+      ],
+    );
+  }
+}
+
+/// Uma barra por mês: a altura é o número de jogos, a parte laranja de baixo
+/// são as vitórias.
+class _Bars extends StatelessWidget {
+  const _Bars({required this.series});
+
+  final AthleteEvolutionSeries series;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    final games = series.games;
+    final maxGames = games.fold<int>(0, (m, g) => g > m ? g : m);
+    final track = colors.onSurface.withValues(alpha: 0.12);
+
+    Widget columnFor(int i, Widget child) => Expanded(
+          child: Padding(
+            padding: EdgeInsets.only(left: i == 0 ? 0 : 3, right: 3),
+            child: child,
           ),
-          const SizedBox(height: AppSpacing.sm),
+        );
+
+    return ExcludeSemantics(
+      child: Column(
+        children: [
+          SizedBox(
+            height: _barsHeight,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (var i = 0; i < games.length; i++)
+                  columnFor(
+                    i,
+                    _Bar(
+                      height: maxGames == 0 || games[i] == 0
+                          ? _emptyBarHeight
+                          : _barsHeight * games[i] / maxGames,
+                      winFraction: series.winRatePct[i] / 100,
+                      track: track,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
           Row(
             children: [
-              for (final month in widget.series.monthLabels)
-                Expanded(
-                  child: Text(
-                    month,
+              for (var i = 0; i < series.monthLabels.length; i++)
+                columnFor(
+                  i,
+                  Text(
+                    series.monthLabels[i].characters.first.toUpperCase(),
                     textAlign: TextAlign.center,
                     maxLines: 1,
-                    style: AppTypography.mono(
+                    style: AppTypography.ui(
                       fontSize: 10,
-                      fontWeight: FontWeight.w600,
                       color: colors.onSurfaceMuted,
-                      letterSpacing: 0,
                     ),
                   ),
                 ),
@@ -116,80 +204,161 @@ class _AthleteHomeEvolutionChartState extends State<AthleteHomeEvolutionChart> {
   }
 }
 
-class _EvolutionLinePainter extends CustomPainter {
-  const _EvolutionLinePainter({
-    required this.normalizedValues,
-    required this.gridColor,
+class _Bar extends StatelessWidget {
+  const _Bar({
+    required this.height,
+    required this.winFraction,
+    required this.track,
   });
 
-  /// 0..1 por mês (0 = base, 1 = topo), já com folga de escala aplicada.
-  final List<double> normalizedValues;
-  final Color gridColor;
+  final double height;
+  final double winFraction;
+  final Color track;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final gridPaint = Paint()
-      ..color = gridColor
-      ..strokeWidth = 1;
-    for (final fraction in const [0.25, 0.5, 0.75]) {
-      final y = size.height * fraction;
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
-    }
-
-    if (normalizedValues.length < 2) return;
-
-    final points = <Offset>[
-      for (var i = 0; i < normalizedValues.length; i++)
-        Offset(
-          i / (normalizedValues.length - 1) * size.width,
-          size.height * (1 - normalizedValues[i]),
-        ),
-    ];
-
-    final linePath = Path()..moveTo(points.first.dx, points.first.dy);
-    for (final point in points.skip(1)) {
-      linePath.lineTo(point.dx, point.dy);
-    }
-
-    final areaPath = Path.from(linePath)
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawPath(
-      areaPath,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            AppColors.brand.withValues(alpha: 0.22),
-            AppColors.brand.withValues(alpha: 0),
+  Widget build(BuildContext context) {
+    final wins = height * winFraction.clamp(0, 1);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(4),
+      child: SizedBox(
+        height: height,
+        child: Column(
+          children: [
+            Expanded(child: ColoredBox(color: track)),
+            SizedBox(
+              height: wins,
+              child: const ColoredBox(
+                color: AppColors.brand,
+                child: SizedBox.expand(),
+              ),
+            ),
           ],
-        ).createShader(Offset.zero & size),
+        ),
+      ),
     );
-
-    canvas.drawPath(
-      linePath,
-      Paint()
-        ..color = AppColors.brand
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.4
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    );
-
-    canvas.drawCircle(points.last, 4.5, Paint()..color = AppColors.brand);
   }
+}
+
+class _Tile extends StatelessWidget {
+  const _Tile({required this.onTap, required this.children, super.key});
+
+  final VoidCallback? onTap;
+  final List<Widget> children;
 
   @override
-  bool shouldRepaint(_EvolutionLinePainter oldDelegate) {
-    if (oldDelegate.gridColor != gridColor) return true;
-    if (oldDelegate.normalizedValues.length != normalizedValues.length) {
-      return true;
-    }
-    for (var i = 0; i < normalizedValues.length; i++) {
-      if (oldDelegate.normalizedValues[i] != normalizedValues[i]) return true;
-    }
-    return false;
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    return Material(
+      color: Color.alphaBlend(
+        colors.onSurface.withValues(alpha: 0.04),
+        colors.surfaceRaised,
+      ),
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: children,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+TextStyle _tileLabel(BuildContext context) => AppTypography.ui(
+      fontSize: 12,
+      color: context.themeColors.onSurfaceMuted,
+    );
+
+TextStyle _tileValue(Color color) => AppTypography.soraRegular(
+      fontSize: 18,
+      fontWeight: FontWeight.w700,
+      height: 24 / 18,
+      color: color,
+    );
+
+class _ChallengesTile extends StatelessWidget {
+  const _ChallengesTile({
+    required this.current,
+    required this.goal,
+    required this.onTap,
+  });
+
+  final int current;
+  final int goal;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    final progress = goal <= 0 ? 0.0 : (current / goal).clamp(0.0, 1.0);
+    return Semantics(
+      button: true,
+      label: 'Desafios: $current de $goal XP. Ver seus Desafios',
+      excludeSemantics: true,
+      child: _Tile(
+        key: const Key('athlete-home-challenges'),
+        onTap: onTap,
+        children: [
+          Text('Desafios', style: _tileLabel(context)),
+          const SizedBox(height: 2),
+          Text.rich(
+            TextSpan(
+              text: '$current',
+              children: [
+                TextSpan(
+                  text: '/$goal XP',
+                  style: AppTypography.soraRegular(
+                    fontSize: 13,
+                    color: colors.onSurfaceMuted,
+                  ),
+                ),
+              ],
+            ),
+            style: _tileValue(colors.onSurface),
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 6,
+              color: AppColors.brand,
+              backgroundColor: colors.onSurface.withValues(alpha: 0.12),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CashbackTile extends StatelessWidget {
+  const _CashbackTile({required this.cents, required this.onTap});
+
+  final int cents;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    return _Tile(
+      key: const Key('athlete-home-cashback'),
+      onTap: onTap,
+      children: [
+        Text('Cashback', style: _tileLabel(context)),
+        const SizedBox(height: 2),
+        Text(
+          formatBRLFromCents(cents),
+          style: _tileValue(colors.readableTone(AppColors.win)),
+        ),
+        const SizedBox(height: 6),
+        Text('usar na próxima', style: _tileLabel(context)),
+      ],
+    );
   }
 }

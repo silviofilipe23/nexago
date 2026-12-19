@@ -154,6 +154,19 @@ String? inviteExpiryHomeLabel(DateTime expiresAt, DateTime now) {
   return 'VENCE EM $minutes MIN';
 }
 
+/// Título do convite recebido na Início: "Ana te chamou pra dupla" ou, em
+/// equipe, "Léo te chamou pra equipe Areia FC".
+String inviteeHomeCardTitle(TournamentPartnerInvite invite) {
+  final who = invite.inviterName.trim().isEmpty
+      ? 'Um atleta'
+      : invite.inviterName.trim();
+  final teamName = invite.teamName?.trim();
+  if (invite.isTeamInvite && teamName != null && teamName.isNotEmpty) {
+    return '$who te chamou pra equipe $teamName';
+  }
+  return '$who te chamou pra dupla';
+}
+
 /// Linha de apoio do card na home — espelha o protótipo do painel.
 String inviteHomeCardSubtitle(TournamentPartnerInvite invite) {
   final closes =

@@ -291,8 +291,7 @@ Future<GoRouter> _pump(
         unreadMessagesCountProvider.overrideWith((ref) => 0),
         classPresenceRepositoryProvider.overrideWithValue(repo),
         userLocationServiceProvider.overrideWithValue(gps ?? _FakeLocation()),
-        courtQrScanLauncherProvider
-            .overrideWithValue((_) async => scannedQr),
+        courtQrScanLauncherProvider.overrideWithValue((_) async => scannedQr),
       ],
       child: MaterialApp.router(theme: AppTheme.dark, routerConfig: router),
     ),
@@ -480,42 +479,42 @@ void main() {
   });
 
   group('T1/T2 · Confirmar presença no próximo treino', () {
-    testWidgets('Início: confirmar vira "Vou" e o servidor recebe',
+    testWidgets('Início: "Vou" confirma e o card passa a dizer "Você vai"',
         (tester) async {
       final repo = _FakeRepo(_Store([_class('s1', '2026-10-22')]));
       await _pump(tester, location: AppRoutes.home, repo: repo);
 
-      // Presença por confirmar: o cartão já abre expandido na Início.
-      expect(find.byKey(const Key('training-next-compact')), findsNothing);
-      expect(find.byKey(const Key('training-next-primary')), findsOneWidget);
+      // Presença por confirmar: "Vou" e "Não vou" no próprio card.
+      expect(find.text('Confirme sua presença'), findsOneWidget);
+      expect(
+          find.byKey(const Key('training-presence-not-going')), findsOneWidget);
       await _tap(tester, find.byKey(const Key('training-presence-confirm')));
       expect(repo.calls, ['respond s1 going - -']);
-      expect(find.byKey(const Key('training-presence-going')), findsOneWidget);
       expect(find.text('Presença confirmada.'), findsOneWidget);
+      expect(find.text('Você vai'), findsOneWidget);
+      expect(find.byKey(const Key('training-presence-confirm')), findsNothing);
+      expect(find.byKey(const Key('training-next-primary')), findsOneWidget);
     });
 
-    testWidgets('Início: já confirmado, o cartão fica compacto', (
+    testWidgets('Início: "Não vou" abre a folha do aviso', (tester) async {
+      final repo = _FakeRepo(_Store([_class('s1', '2026-10-22')]));
+      await _pump(tester, location: AppRoutes.home, repo: repo);
+
+      await _tap(tester, find.byKey(const Key('training-presence-not-going')));
+      expect(find.byKey(const Key('training-not-going-sheet')), findsOneWidget);
+    });
+
+    testWidgets('Início: já confirmado, só "Meus treinos", que abre o hub', (
       tester,
     ) async {
       final repo =
           _FakeRepo(_Store([_class('s1', '2026-10-22', rsvp: 'going')]));
-      await _pump(tester, location: AppRoutes.home, repo: repo);
+      final router = await _pump(tester, location: AppRoutes.home, repo: repo);
 
-      expect(find.byKey(const Key('training-next-compact')), findsOneWidget);
-      expect(find.byKey(const Key('training-presence-going')), findsNothing);
-
-      await _tap(tester, find.byKey(const Key('training-next-compact')));
-      expect(find.byKey(const Key('training-presence-going')), findsOneWidget);
-    });
-
-    testWidgets('Início: recolher pela seta vale mesmo com presença pendente',
-        (tester) async {
-      final repo = _FakeRepo(_Store([_class('s1', '2026-10-22')]));
-      await _pump(tester, location: AppRoutes.home, repo: repo);
-
-      await _tap(tester, find.byKey(const Key('training-next-collapse')));
-      expect(find.byKey(const Key('training-next-compact')), findsOneWidget);
+      expect(find.text('Você vai'), findsOneWidget);
       expect(find.byKey(const Key('training-presence-confirm')), findsNothing);
+      await _tap(tester, find.byKey(const Key('training-next-primary')));
+      expect(router.state.uri.path, AppRoutes.athleteTrainings);
     });
 
     testWidgets('"Vou" abre o "Não vou"; "Não vou" volta para "Vou"',
@@ -733,8 +732,8 @@ void main() {
           scannedQr: 'https://cardapio.example/mesa/4');
       await _tap(tester, find.byKey(const Key('training-checkin-qr')));
       expect(repo.calls, isEmpty);
-      expect(find.textContaining('não é de check-in do nexaGO'),
-          findsOneWidget);
+      expect(
+          find.textContaining('não é de check-in do nexaGO'), findsOneWidget);
     });
 
     testWidgets('QR trocado pela arena: mostra a mensagem do servidor',

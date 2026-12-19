@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
@@ -43,6 +44,28 @@ abstract final class AppTypography {
       fontWeight: fontWeight,
       color: color,
       letterSpacing: letterSpacing,
+      height: height,
+    );
+  }
+
+  /// Fonte do sistema (SF no iOS, Roboto no Android) para o texto corrido
+  /// da Início nova: Sora fica só em títulos e números.
+  static String get systemFontFamily => switch (defaultTargetPlatform) {
+        TargetPlatform.iOS || TargetPlatform.macOS => 'CupertinoSystemText',
+        _ => 'Roboto',
+      };
+
+  static TextStyle ui({
+    double fontSize = 15,
+    FontWeight fontWeight = FontWeight.w400,
+    Color? color,
+    double? height,
+  }) {
+    return TextStyle(
+      fontFamily: systemFontFamily,
+      fontSize: fontSize,
+      fontWeight: fontWeight,
+      color: color,
       height: height,
     );
   }

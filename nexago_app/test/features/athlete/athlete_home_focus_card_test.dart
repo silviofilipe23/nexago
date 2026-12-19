@@ -44,16 +44,6 @@ const _opponent = TournamentMatchCardTeamViewModel(
   ],
 );
 
-/// Arrasta o polegar até o fim do trilho e deixa a confirmação terminar.
-Future<void> slide(WidgetTester tester) async {
-  await tester.drag(
-    find.byKey(const Key('nexa-slide-thumb')),
-    const Offset(500, 0),
-  );
-  await tester.pump(const Duration(milliseconds: 300));
-  await tester.pump(const Duration(milliseconds: 500));
-}
-
 void main() {
   setUpAll(() => initializeDateFormatting('pt_BR'));
 
@@ -92,6 +82,19 @@ void main() {
         HomeFocusCardMode.unscheduled,
       );
     });
+  });
+
+  test('título e adversário do card', () {
+    expect(homeFocusHeroTitle(_match()), 'Jogo 14 · Quadra 3');
+    expect(homeFocusHeroTitle(_match(courtName: null)), 'Jogo 14');
+    expect(
+      homeFocusHeroTitle(_match(courtName: null, matchNumber: 0)),
+      'Sua partida',
+    );
+    expect(
+      homeFocusOpponentName('Marcelo 137 / Fernando 138'),
+      'Marcelo 137 e Fernando 138',
+    );
   });
 
   test('homeFocusMatchMeta junta só o que existe', () {
@@ -144,7 +147,21 @@ void main() {
       return () => taps;
     }
 
-    testWidgets('contagem: relógio, adversário, quadra e entrar', (
+    Future<void> enter(WidgetTester tester) async {
+      await tester.tap(find.byKey(const Key('home-focus-card-cta')));
+      await tester.pump();
+    }
+
+    String status(WidgetTester tester) => tester
+        .widget<Text>(
+          find.descendant(
+            of: find.byKey(const Key('home-focus-card-status')),
+            matching: find.byType(Text),
+          ),
+        )
+        .data!;
+
+    testWidgets('contagem: torneio, partida, adversário, relógio e entrar', (
       tester,
     ) async {
       final taps = await pump(
@@ -157,13 +174,21 @@ void main() {
       );
 
       expect(find.byKey(const ValueKey('home-focus-card-countdown')), findsOne);
-      expect(find.text('SUA PRÓXIMA PARTIDA EM'), findsOneWidget);
-      expect(find.textContaining(RegExp(r'^4[12]:\d\d$')), findsOneWidget);
-      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(find.text('Hoje · Open Goiânia Beach'), findsOneWidget);
+      expect(find.text('Sua próxima partida'), findsOneWidget);
+      expect(find.text('Jogo 14 · Quadra 3'), findsOneWidget);
       expect(find.text('vs Rafa & Leo'), findsOneWidget);
-      expect(find.textContaining('Jogo 14 · Quadra 3 · '), findsOneWidget);
+      expect(
+        status(tester),
+        matches(RegExp(r'^Começa em 4[12]:\d\d · previsto \d\d:\d\d$')),
+      );
+      expect(find.text('Entrar no Modo Focus'), findsOneWidget);
+      expect(
+        tester.getSize(find.byKey(const ValueKey('home-focus-card-countdown'))),
+        const Size(390, kAthleteHomeFocusCardHeight),
+      );
 
-      await slide(tester);
+      await enter(tester);
       expect(taps(), 1);
     });
 
@@ -172,59 +197,78 @@ void main() {
         tester,
         _match(scheduleTime: DateTime.now().add(const Duration(minutes: 30))),
       );
-      String clock() => tester
-          .widgetList<Text>(find.textContaining(RegExp(r'^\d\d:\d\d$')))
-          .single
-          .data!;
-      final before = clock();
+      final before = status(tester);
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 1100)),
       );
       await tester.pump(const Duration(seconds: 1));
-      expect(clock(), isNot(before));
+      expect(status(tester), isNot(before));
     });
 
-    testWidgets('passou do horário: atraso, sem barra', (tester) async {
+    testWidgets('passou do horário: atraso em palavras', (tester) async {
       await pump(
         tester,
         _match(
           scheduleTime: DateTime.now().subtract(const Duration(minutes: 20)),
         ),
       );
-      expect(find.text('SUA PARTIDA ESTÁ ATRASADA'), findsOneWidget);
-      expect(find.text('20 min'), findsOneWidget);
-      expect(find.byType(LinearProgressIndicator), findsNothing);
+      expect(
+        status(tester),
+        matches(RegExp(r'^Atrasada 20 min · previsto \d\d:\d\d$')),
+      );
     });
 
     testWidgets('chamado pela mesa: manda para a quadra', (tester) async {
       final taps = await pump(tester, _match(queueStatus: 'on_court'));
-      expect(find.text('CHAMADO PELA MESA'), findsOneWidget);
+      expect(find.text('Chamado pela mesa'), findsOneWidget);
+      expect(find.text('A mesa chamou sua dupla'), findsOneWidget);
       expect(find.text('Vá para a Quadra 3 agora'), findsOneWidget);
-      expect(find.textContaining('contra Rafa & Leo'), findsOneWidget);
-      // Urgência: toque só, sem trilho de deslizar.
-      expect(find.byKey(const Key('home-focus-card-slide')), findsNothing);
-      await tester.tap(find.text('ESTOU INDO'));
+      expect(find.text('vs Rafa & Leo'), findsOneWidget);
+      await tester.tap(find.text('Estou indo'));
       expect(taps(), 1);
     });
 
     testWidgets('ao vivo', (tester) async {
       await pump(tester, _match(status: TournamentMatchStatus.inProgress));
-      expect(find.text('AO VIVO'), findsOneWidget);
+      expect(find.text('Ao vivo · Open Goiânia Beach'), findsOneWidget);
       expect(find.text('Sua partida está rolando'), findsOneWidget);
-      expect(find.text('DESLIZE PARA O MODO FOCUS'), findsOneWidget);
+      expect(status(tester), 'Rolando agora');
+      expect(find.text('Entrar no Modo Focus'), findsOneWidget);
     });
 
     testWidgets('fila sem horário e sem adversário definido', (tester) async {
       await pump(tester, _match(queueStatus: 'waiting'), opponent: null);
-      expect(find.text('Aguardando horário da mesa'), findsOneWidget);
+      expect(find.text('Jogo 14 · Quadra 3'), findsOneWidget);
+      expect(status(tester), 'Aguardando a mesa');
       expect(find.text('Adversário a definir'), findsOneWidget);
     });
 
     testWidgets('intervalo: sem partida, ainda leva ao Focus', (tester) async {
       final taps = await pump(tester, null, opponent: null);
       expect(find.text('Sem partida marcada agora'), findsOneWidget);
-      await slide(tester);
+      expect(find.text('Adversário a definir'), findsNothing);
+      await enter(tester);
       expect(taps(), 1);
+    });
+
+    testWidgets('tocar em qualquer parte do card abre o Focus', (
+      tester,
+    ) async {
+      final taps = await pump(tester, _match(queueStatus: 'waiting'));
+      // Título, foto (topo) e chip do torneio: todos levam ao Focus.
+      await tester.tap(find.text('Jogo 14 · Quadra 3'));
+      await tester.pump();
+      expect(taps(), 1);
+      final card = find.byKey(const Key('home-focus-card-tap'));
+      await tester.tapAt(tester.getTopLeft(card) + const Offset(200, 140));
+      await tester.pump();
+      expect(taps(), 2);
+      await tester.tap(find.text('Hoje · Open Goiânia Beach'));
+      await tester.pump();
+      expect(taps(), 3);
+      // O botão continua abrindo uma vez só (não soma com o toque no card).
+      await enter(tester);
+      expect(taps(), 4);
     });
 
     testWidgets('não estoura em tela estreita', (tester) async {

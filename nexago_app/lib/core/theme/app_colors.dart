@@ -14,7 +14,10 @@ abstract final class AppColors {
   static const Color brandTextLight = Color(0xFFAE3A0A);
 
   // Surfaces — Dark (native)
-  static const Color canvas = Color(0xFF050505);
+  // Fundo das telas: quase preto, abaixo dos cards (`surfaceCard`,
+  // `surfaceRaised`), para eles se destacarem por cima. Muda aqui e vale
+  // para o tema escuro inteiro.
+  static const Color canvas = Color(0xFF020203);
   static const Color surfaceCard = Color(0xFF0B0B0C);
   static const Color surfaceRaised = Color(0xFF131316);
   static const Color surfaceSheet = Color(0xFF1B1B1F);

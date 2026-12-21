@@ -346,6 +346,30 @@ void main() {
       );
     });
 
+    testWidgets(
+        'voto trocado em outro aparelho chega depois: vale o do servidor', (
+      tester,
+    ) async {
+      final h = await _pump(
+        tester,
+        standings: _st(VotingPhase.open),
+        service: _FakeService([_counted3]),
+      );
+      h.repository.setBallot(const VotingBallot(candidateUid: 'c', weight: 3));
+
+      await _choose(tester, 'Rafael Moura');
+      await _tapButton(tester, 'Confirmar voto em Rafael Moura');
+
+      expect(
+        _rich('Você votou em Caio Brandão. Seu voto valeu 3.'),
+        findsOneWidget,
+      );
+      expect(
+        _rich('Você votou em Rafael Moura. Seu voto valeu 3.'),
+        findsNothing,
+      );
+    });
+
     testWidgets('o botão não dispara duas vezes com o voto em curso', (
       tester,
     ) async {
@@ -423,7 +447,7 @@ void main() {
       final h = await _pump(
         tester,
         standings: _st(VotingPhase.open),
-        service: _FakeService([_pending]),
+        service: _FakeService([_pending, _pending]),
       );
       await _choose(tester, 'Rafael Moura');
       await _tapButton(tester, 'Confirmar voto em Rafael Moura');
@@ -434,10 +458,11 @@ void main() {
       expect(find.text('Falta um passo para votar'), findsOneWidget);
       expect(_rich(_guardedRafael), findsOneWidget);
 
-      // Sem celular de novo: nada muda e o servidor não é chamado.
+      // Ainda pendente: tenta direto, abre o SMS e, sem celular, não chama de
+      // novo.
       await _tapButton(tester, 'Confirmar celular');
       expect(h.phoneSheets, 2);
-      expect(h.service.calls, ['r']);
+      expect(h.service.calls, ['r', 'r']);
       expect(_rich(_guardedRafael), findsOneWidget);
     });
 
@@ -452,14 +477,51 @@ void main() {
           weight: 1,
           pendingPhone: true,
         ),
-        service: _FakeService([_counted1]),
+        service: _FakeService([_pending, _counted1]),
         phoneAnswer: _phone,
       );
       expect(_rich(_guardedRafael), findsOneWidget);
 
       await _tapButton(tester, 'Confirmar celular');
       expect(h.phoneSheets, 1);
+      expect(h.service.calls, ['r', 'r']);
+      expect(find.text('Voto registrado'), findsOneWidget);
+    });
+
+    testWidgets('celular já confirmado em outro lugar: conta sem novo SMS', (
+      tester,
+    ) async {
+      final h = await _pump(
+        tester,
+        standings: _st(VotingPhase.open),
+        ballot: const VotingBallot(
+          candidateUid: 'r',
+          weight: 1,
+          pendingPhone: true,
+        ),
+        service: _FakeService([_counted1]),
+        phoneAnswer: _phone,
+      );
+      await _tapButton(tester, 'Confirmar celular');
+      expect(h.phoneSheets, 0);
       expect(h.service.calls, ['r']);
+      expect(find.text('Voto registrado'), findsOneWidget);
+    });
+
+    testWidgets('promovido em outro lugar: o A5 local cede ao voto contado', (
+      tester,
+    ) async {
+      final h = await _pump(
+        tester,
+        standings: _st(VotingPhase.open),
+        service: _FakeService([_pending]),
+      );
+      // O servidor já tem o voto contado (confirmado no portal, por exemplo).
+      h.repository.setBallot(const VotingBallot(candidateUid: 'r', weight: 1));
+      await _choose(tester, 'Rafael Moura');
+      await _tapButton(tester, 'Confirmar voto em Rafael Moura');
+
+      expect(find.text('Confirme seu celular'), findsNothing);
       expect(find.text('Voto registrado'), findsOneWidget);
     });
 

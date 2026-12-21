@@ -178,58 +178,62 @@ const _rules = [
   'O prêmio é entregue na premiação.',
 ];
 
-/// "Ver a regra": a regra da votação numa folha.
+/// "Ver a regra": a regra da votação numa folha. Rola quando não cabe (letra
+/// grande em celular pequeno).
 Future<void> showVotingRulesSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
+    isScrollControlled: true,
     builder: (context) {
       final colors = context.themeColors;
       return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.screenH,
-            0,
-            AppSpacing.screenH,
-            AppSpacing.xxl,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Como funciona a votação',
-                style: AppTypography.titleM.copyWith(color: colors.onSurface),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              for (final rule in _rules)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: 7),
-                        child: Icon(
-                          Icons.circle,
-                          size: 6,
-                          color: colors.brandText,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        child: Text(
-                          rule,
-                          style: AppTypography.bodyS.copyWith(
-                            color: colors.onSurfaceMuted,
-                            height: 1.45,
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screenH,
+              0,
+              AppSpacing.screenH,
+              AppSpacing.xxl,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Como funciona a votação',
+                  style: AppTypography.titleM.copyWith(color: colors.onSurface),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                for (final rule in _rules)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 7),
+                          child: Icon(
+                            Icons.circle,
+                            size: 6,
+                            color: colors.brandText,
                           ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            rule,
+                            style: AppTypography.bodyS.copyWith(
+                              color: colors.onSurfaceMuted,
+                              height: 1.45,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       );

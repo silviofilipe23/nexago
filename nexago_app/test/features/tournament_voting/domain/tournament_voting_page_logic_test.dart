@@ -283,4 +283,45 @@ void main() {
     expect(votingCandidateName(_st(), 'r'), 'Rafael Moura');
     expect(votingCandidateName(_st(), 'zz'), isNull);
   });
+
+  group('votingLocalBallotSettled', () {
+    const r = VotingBallot(candidateUid: 'r', weight: 3);
+    const rPending =
+        VotingBallot(candidateUid: 'r', weight: 1, pendingPhone: true);
+    const c = VotingBallot(candidateUid: 'c', weight: 3);
+
+    bool settled(
+            VotingBallot? remote, VotingBallot local, VotingBallot? before) =>
+        votingLocalBallotSettled(
+          local: local,
+          remote: remote,
+          remoteBeforeCast: before,
+        );
+
+    test('o servidor trouxe o mesmo voto: vale o servidor', () {
+      expect(settled(r, r, null), isTrue);
+    });
+
+    test('promovido em outro lugar (local pendente, servidor contado)', () {
+      expect(settled(r, rPending, null), isTrue);
+    });
+
+    test('servidor ainda pendente com o local contado: eco velho, fica o local',
+        () {
+      expect(settled(rPending, r, rPending), isFalse);
+    });
+
+    test('trocado em outro aparelho (diferente do que havia antes do voto)',
+        () {
+      expect(settled(c, r, null), isTrue);
+    });
+
+    test('o mesmo de antes do voto voltando: eco velho, fica o local', () {
+      expect(settled(c, r, c), isFalse);
+    });
+
+    test('sem voto no servidor: fica o local', () {
+      expect(settled(null, r, null), isFalse);
+    });
+  });
 }

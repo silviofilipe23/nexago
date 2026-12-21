@@ -12,6 +12,7 @@ import 'package:nexago_app/features/tournament_voting/domain/voting_share.dart';
 import 'package:nexago_app/features/tournament_voting/presentation/share/voting_share_card.dart';
 import 'package:nexago_app/features/tournament_voting/presentation/share/voting_share_card_page.dart';
 import 'package:nexago_app/features/tournament_voting/presentation/tournament_voting_page.dart';
+import 'package:nexago_app/features/tournament_voting/presentation/widgets/voting_page_parts.dart';
 import 'package:nexago_app/features/tournaments/presentation/team_profile/share/team_share_card_atoms.dart';
 
 const _tid = 't1';
@@ -103,7 +104,12 @@ Future<void> _pumpCard(
   await tester.pump();
 }
 
-List<Override> _overrides(VotingStandings? standings, String viewer) => [
+List<Override> _overrides(
+  VotingStandings? standings,
+  String viewer, {
+  bool namesReady = true,
+}) =>
+    [
       tournamentVotingRepositoryProvider
           .overrideWithValue(_FakeRepository(standings)),
       votingUidProvider.overrideWith((ref) => viewer),
@@ -111,6 +117,7 @@ List<Override> _overrides(VotingStandings? standings, String viewer) => [
           .overrideWith((ref, key) => 'Iniciante Masculino'),
       votingTournamentNameProvider
           .overrideWith((ref, id) => 'Copa Areia Dourada'),
+      votingNamesReadyProvider.overrideWith((ref, id) => namesReady),
     ];
 
 /// R1 (`/`) com a rota filha do card, como no app.
@@ -152,14 +159,15 @@ Future<void> _pumpResult(
 Future<void> _pumpPage(
   WidgetTester tester,
   VotingStandings? standings,
-  String viewer,
-) async {
+  String viewer, {
+  bool namesReady = true,
+}) async {
   tester.view.physicalSize = const Size(430, 932);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: _overrides(standings, viewer),
+      overrides: _overrides(standings, viewer, namesReady: namesReady),
       child: MaterialApp(
         theme: AppTheme.dark,
         home: const VotingShareCardPage(tournamentId: _tid, categoryId: _cat),
@@ -335,6 +343,49 @@ void main() {
       });
       expect(calls, isNotEmpty);
       expect(calls.single.method, 'shareFiles');
+    });
+
+    testWidgets('nomes do torneio ainda carregando: botões desligados', (
+      tester,
+    ) async {
+      await _pumpPage(tester, _announced(), 'r', namesReady: false);
+      final share = tester.widget<VotingPrimaryButton>(
+        find.widgetWithText(VotingPrimaryButton, 'Compartilhar'),
+      );
+      final save = tester.widget<VotingGhostButton>(
+        find.widgetWithText(VotingGhostButton, 'Salvar imagem'),
+      );
+      expect(share.onPressed, isNull);
+      expect(save.onPressed, isNull);
+    });
+
+    testWidgets('falha ao compartilhar: aviso amigável, nunca o erro cru', (
+      tester,
+    ) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        _shareChannel,
+        (call) async => throw PlatformException(code: 'boom', message: 'RAW'),
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger
+            .setMockMethodCallHandler(_shareChannel, null),
+      );
+      await _pumpPage(tester, _announced(), 'r');
+
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Compartilhar'));
+        for (var i = 0; i < 50; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          await tester.pump();
+          if (find.byType(SnackBar).evaluate().isNotEmpty) break;
+        }
+      });
+      expect(tester.takeException(), isNull);
+      expect(
+        find.textContaining('Não foi possível compartilhar a imagem'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('RAW'), findsNothing);
     });
 
     testWidgets('quem não venceu não tem card', (tester) async {

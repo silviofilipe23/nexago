@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../../core/errors/friendly_error_message.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme_colors.dart';
@@ -83,6 +84,17 @@ class _VotingShareCardPageState extends ConsumerState<VotingShareCardPage> {
             : null,
         sharePositionOrigin: nexaSharePositionOrigin(context),
       );
+    } catch (e) {
+      if (!mounted) return;
+      showAppSnackBar(
+        context,
+        friendlyErrorMessage(
+          e,
+          action: 'Não foi possível compartilhar a imagem',
+          logReason: 'tournament_voting_share_card',
+        ),
+        isError: true,
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -130,7 +142,10 @@ class _VotingShareCardPageState extends ConsumerState<VotingShareCardPage> {
         ),
       ),
       body: data != null
-          ? _editor(data)
+          ? _editor(
+              data,
+              ready: ref.watch(votingNamesReadyProvider(widget.tournamentId)),
+            )
           : standingsAsync.isLoading && standings == null
               ? const Center(child: CircularProgressIndicator())
               : const AppEmptyView(
@@ -142,7 +157,10 @@ class _VotingShareCardPageState extends ConsumerState<VotingShareCardPage> {
     );
   }
 
-  Widget _editor(VotingShareCardData data) {
+  /// [ready] = nomes do torneio carregados: antes disso o card sairia com o
+  /// nome em branco, então compartilhar e salvar ficam desligados.
+  Widget _editor(VotingShareCardData data, {required bool ready}) {
+    final canShare = ready && !_busy;
     return SafeArea(
       top: false,
       child: Padding(
@@ -185,12 +203,12 @@ class _VotingShareCardPageState extends ConsumerState<VotingShareCardPage> {
             VotingPrimaryButton(
               label: 'Compartilhar',
               icon: Icons.ios_share_rounded,
-              onPressed: _busy ? null : () => _share(data, withLink: true),
+              onPressed: canShare ? () => _share(data, withLink: true) : null,
             ),
             const SizedBox(height: AppSpacing.sm),
             VotingGhostButton(
               label: 'Salvar imagem',
-              onPressed: _busy ? null : () => _share(data, withLink: false),
+              onPressed: canShare ? () => _share(data, withLink: false) : null,
             ),
           ],
         ),

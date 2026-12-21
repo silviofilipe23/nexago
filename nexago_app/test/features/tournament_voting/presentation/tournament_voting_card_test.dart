@@ -10,6 +10,7 @@ import 'package:nexago_app/features/tournament_voting/application/tournament_vot
 import 'package:nexago_app/features/tournament_voting/domain/tournament_voting.dart';
 import 'package:nexago_app/features/tournament_voting/domain/tournament_voting_repository.dart';
 import 'package:nexago_app/features/tournament_voting/presentation/widgets/tournament_voting_card.dart';
+import 'package:nexago_app/features/tournament_voting/presentation/widgets/tournament_voting_card_parts.dart';
 
 const _tid = 't1';
 
@@ -187,6 +188,21 @@ void main() {
         _FakeRepository(
           config: const VotingConfig(enabled: false),
           standings: {'ini-m': _st('ini-m', VotingPhase.open)},
+        ),
+      );
+      _expectHidden(tester);
+    });
+
+    testWidgets('votação desligada depois: abertas e encerradas somem',
+        (tester) async {
+      await _pump(
+        tester,
+        _FakeRepository(
+          config: const VotingConfig(enabled: false),
+          standings: {
+            'ini-m': _st('ini-m', VotingPhase.finalStretch),
+            'int-m': _st('int-m', VotingPhase.closed),
+          },
         ),
       );
       _expectHidden(tester);
@@ -527,11 +543,44 @@ void main() {
           },
         ),
       );
-      expect(find.text('Destaque eleito'), findsOneWidget);
+      // Sem vencedor: a tag não promete um "Destaque eleito" que não existe.
+      expect(find.text('Destaque eleito'), findsNothing);
+      expect(find.text('Encerrada'), findsOneWidget);
       expect(find.text('Ninguém votou'), findsOneWidget);
       await tester.tap(find.text('Ninguém votou'));
       await tester.pumpAndSettle();
       expect(find.text('ROTA:votacao:t1:int-m'), findsOneWidget);
+    });
+
+    testWidgets(
+        'votação desligada depois do anúncio: o resultado anunciado continua',
+        (tester) async {
+      await _pump(
+        tester,
+        _FakeRepository(
+          config: const VotingConfig(
+            enabled: false,
+            awardName: 'Melhor jogador da competição',
+          ),
+          standings: {
+            'ini-m': _st(
+              'ini-m',
+              VotingPhase.announced,
+              winners: const [
+                VotingLeader(uid: 'w1', name: 'Rafael Moura', pct: 40),
+              ],
+            ),
+            'int-m':
+                _st('int-m', VotingPhase.open, candidates: _openCandidates),
+          },
+        ),
+      );
+      expect(find.byKey(const Key('tournament-voting-card')), findsOneWidget);
+      expect(find.text('Rafael Moura'), findsOneWidget);
+      expect(find.text('Destaque eleito'), findsOneWidget);
+      // A aberta exige a votação ligada.
+      expect(find.text('Intermediário Masculino'), findsNothing);
+      expect(find.text('Votar agora'), findsNothing);
     });
 
     testWidgets('só resultados: lista sem chamada para votar', (tester) async {
@@ -581,5 +630,36 @@ void main() {
     await tester.tap(find.text('Ver a regra'));
     await tester.pumpAndSettle();
     expect(find.text('Como funciona a votação'), findsOneWidget);
+  });
+
+  testWidgets('regra em letra grande num celular pequeno: rola, sem estourar',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 520);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(2)),
+          child: child!,
+        ),
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => showVotingRulesSheet(context),
+              child: const Text('abrir'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    const last = 'O prêmio é entregue na premiação.';
+    await tester.scrollUntilVisible(find.text(last), 200);
+    expect(find.text(last), findsOneWidget);
   });
 }

@@ -48,9 +48,13 @@ class _TournamentVotingPageState extends ConsumerState<TournamentVotingPage> {
   bool _busy = false;
   String? _error;
 
-  /// Voto que acabou de ser feito aqui, até o listener trazer o mesmo voto:
-  /// a tela não volta a "escolher" enquanto o stream reabre (RD5).
+  /// Voto que acabou de ser feito aqui, até o listener trazer o voto do
+  /// servidor: a tela não volta a "escolher" enquanto o stream reabre (RD5).
   VotingBallot? _localBallot;
+
+  /// Voto do servidor quando este voto começou: o mesmo voltando é eco velho;
+  /// um diferente é estado novo (trocado em outro aparelho) e vence o local.
+  VotingBallot? _remoteBeforeCast;
 
   VotingKey get _key =>
       (tournamentId: widget.tournamentId, categoryId: widget.categoryId);
@@ -58,11 +62,17 @@ class _TournamentVotingPageState extends ConsumerState<TournamentVotingPage> {
   @override
   Widget build(BuildContext context) {
     ref.listen(myVotingBallotProvider(_key), (_, next) {
-      final remote = next.valueOrNull;
+      // Recarregando guarda o valor de antes do voto: não decide nada.
+      if (next.isLoading) return;
       final local = _localBallot;
-      if (local == null || remote == null) return;
-      if (remote.candidateUid == local.candidateUid &&
-          remote.pendingPhone == local.pendingPhone) {
+      if (local == null) return;
+      // Vale o servidor quando ele traz o mesmo candidato (A5 não sobrevive a
+      // uma promoção feita em outro lugar) ou um voto novo de outro aparelho.
+      if (votingLocalBallotSettled(
+        local: local,
+        remote: next.valueOrNull,
+        remoteBeforeCast: _remoteBeforeCast,
+      )) {
         setState(() => _localBallot = null);
       }
     });
@@ -274,6 +284,7 @@ class _TournamentVotingPageState extends ConsumerState<TournamentVotingPage> {
     Future<VoteOutcome> Function(String uid) attempt,
   ) async {
     if (_busy || candidateUid == null) return;
+    _remoteBeforeCast = ref.read(myVotingBallotProvider(_key)).valueOrNull;
     setState(() {
       _busy = true;
       _error = null;

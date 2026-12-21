@@ -205,3 +205,26 @@ Uri votingShareUri(String tournamentId, String categoryId) => Uri.parse(
       '${Uri.encodeComponent(tournamentId)}/'
       '${Uri.encodeComponent(categoryId)}',
     );
+
+bool _sameBallot(VotingBallot? a, VotingBallot? b) =>
+    a?.candidateUid == b?.candidateUid &&
+    a?.pendingPhone == b?.pendingPhone &&
+    a?.weight == b?.weight;
+
+/// O voto feito aqui ([local]) pode ceder ao do servidor ([remote])? Sim
+/// quando o servidor traz o mesmo candidato (inclusive promovido de pendente a
+/// contado em outro lugar) ou um voto diferente do que havia antes do voto
+/// ([remoteBeforeCast]: trocado em outro aparelho). Não quando é só o eco do
+/// estado de antes, nem um "pendente" sobre o local contado (voto contado
+/// nunca volta a pendente no servidor).
+bool votingLocalBallotSettled({
+  required VotingBallot local,
+  required VotingBallot? remote,
+  required VotingBallot? remoteBeforeCast,
+}) {
+  if (remote == null) return false;
+  if (remote.candidateUid == local.candidateUid) {
+    return !(remote.pendingPhone && !local.pendingPhone);
+  }
+  return !_sameBallot(remote, remoteBeforeCast);
+}

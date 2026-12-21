@@ -83,6 +83,13 @@ final votingTournamentNameProvider =
       '',
 );
 
+/// O detalhe do torneio (nomes do card) já respondeu — com dado ou com erro:
+/// o card não sai com o nome em branco enquanto carrega.
+final votingNamesReadyProvider = Provider.autoDispose.family<bool, String>(
+  (ref, tournamentId) =>
+      !ref.watch(tournamentDetailProvider(tournamentId)).isLoading,
+);
+
 const _categoryFallback = 'Categoria';
 
 /// Nome da categoria no torneio (nunca o id cru): "Categoria" sem o nome.

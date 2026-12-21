@@ -139,21 +139,46 @@ void main() {
   });
 
   group('confirmPhoneAndRevote (A5)', () {
-    test('sem celular não chama o servidor', () async {
-      final service = _FakeService([]);
+    test('celular já confirmado em outro lugar: conta sem abrir o SMS',
+        () async {
+      final service = _FakeService([_counted1]);
+      var asked = 0;
       final outcome = await confirmPhoneAndRevote(
         service: service,
         key: _key,
         candidateUid: 'r',
-        confirmPhone: () async => null,
+        confirmPhone: () async {
+          asked++;
+          return '+5562981234567';
+        },
+      );
+      expect(outcome, isA<VoteCounted>());
+      expect(asked, 0);
+      expect(service.calls, ['t1/ini-m/r']);
+    });
+
+    test('ainda pendente: abre o SMS e, sem celular, não chama de novo',
+        () async {
+      final service = _FakeService([_pending]);
+      var asked = 0;
+      final outcome = await confirmPhoneAndRevote(
+        service: service,
+        key: _key,
+        candidateUid: 'r',
+        confirmPhone: () async {
+          asked++;
+          return null;
+        },
       );
       expect(outcome, isA<VotePendingPhone>());
       expect((outcome as VotePendingPhone).notice, isNull);
-      expect(service.calls, isEmpty);
+      expect(asked, 1);
+      expect(service.calls, ['t1/ini-m/r']);
     });
 
-    test('com celular vota de novo no mesmo candidato', () async {
-      final service = _FakeService([_counted1]);
+    test('ainda pendente: com celular vota de novo no mesmo candidato',
+        () async {
+      final service = _FakeService([_pending, _counted1]);
       final outcome = await confirmPhoneAndRevote(
         service: service,
         key: _key,
@@ -161,7 +186,34 @@ void main() {
         confirmPhone: () async => '+5562981234567',
       );
       expect(outcome, isA<VoteCounted>());
-      expect(service.calls, ['t1/ini-m/r']);
+      expect(service.calls, ['t1/ini-m/r', 't1/ini-m/r']);
+    });
+
+    test('erro na tentativa direta: voto segue guardado, com o aviso, sem SMS',
+        () async {
+      final service = _FakeService([
+        FirebaseFunctionsException(
+          code: 'failed-precondition',
+          message: 'x',
+          details: const {'reason': 'phone_taken'},
+        ),
+      ]);
+      var asked = 0;
+      final outcome = await confirmPhoneAndRevote(
+        service: service,
+        key: _key,
+        candidateUid: 'r',
+        confirmPhone: () async {
+          asked++;
+          return '+5562981234567';
+        },
+      );
+      expect(outcome, isA<VotePendingPhone>());
+      expect(
+        (outcome as VotePendingPhone).notice,
+        'Este celular já votou nesta categoria.',
+      );
+      expect(asked, 0);
     });
   });
 

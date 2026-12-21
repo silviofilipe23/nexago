@@ -26,7 +26,8 @@ void _openVoting(BuildContext context, String tournamentId, String categoryId) {
 /// A1: card da votação do destaque na página do torneio — a categoria em
 /// destaque, as outras categorias e a regra. Some por completo (sem altura)
 /// sem votação, carregando, com erro ou com todas as categorias em espera ou
-/// canceladas: a página fica igual à de um torneio sem votação.
+/// canceladas: a página fica igual à de um torneio sem votação. Com a votação
+/// desligada, só os resultados já anunciados continuam.
 class TournamentVotingCard extends ConsumerWidget {
   const TournamentVotingCard({
     super.key,
@@ -44,11 +45,19 @@ class TournamentVotingCard extends ConsumerWidget {
     final config = ref.watch(votingConfigProvider(tournamentId)).valueOrNull;
     final byCategory =
         ref.watch(votingStandingsByCategoryProvider(tournamentId)).valueOrNull;
-    if (config == null || !config.enabled || byCategory == null) {
+    if (config == null || byCategory == null) {
       return const SizedBox.shrink();
     }
+    // Votação desligada depois do anúncio: o resultado anunciado continua (como no
+    // portal); aberta, reta final e encerrada exigem a votação ligada.
+    final shown = config.enabled
+        ? byCategory
+        : {
+            for (final e in byCategory.entries)
+              if (e.value.phase == VotingPhase.announced) e.key: e.value,
+          };
     final categories = votingCardCategories(
-      byCategory: byCategory,
+      byCategory: shown,
       order: categoryNames.keys.toList(),
     );
     if (!votingCardVisible(categories)) return const SizedBox.shrink();
@@ -366,6 +375,9 @@ class _CategoryRow extends ConsumerWidget {
     final Widget trailing = switch (phase) {
       VotingPhase.waiting =>
         const VotingTag(label: 'Em breve', tone: VotingTagTone.waiting),
+      // Anunciada sem voto: sem vencedor, a tag não promete um destaque eleito.
+      VotingPhase.announced when standings.winners.isEmpty =>
+        const VotingTag(label: 'Encerrada', tone: VotingTagTone.waiting),
       VotingPhase.announced =>
         const VotingTag(label: 'Destaque eleito', tone: VotingTagTone.open),
       VotingPhase.closed =>

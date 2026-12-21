@@ -74,7 +74,7 @@ Future<VoteOutcome> castVoteWithPhone({
     return VoteFailed(votingErrorMessage(e));
   }
   if (first.status == CastVoteStatus.counted) return VoteCounted(first.weight);
-  return confirmPhoneAndRevote(
+  return _confirmThenRevote(
     service: service,
     key: key,
     candidateUid: candidateUid,
@@ -82,10 +82,35 @@ Future<VoteOutcome> castVoteWithPhone({
   );
 }
 
-/// Voto já guardado (A5): confirma o celular e vota de novo no mesmo
-/// candidato — o servidor só promove o voto pendente com um voto novo.
-/// Sem celular, não chama o servidor. Nunca repete sozinho.
+/// Voto já guardado (A5): vota de novo no mesmo candidato primeiro — o
+/// celular pode ter sido confirmado em outro lugar (portal, tentativa
+/// anterior) e aí conta sem outro SMS. Só se o servidor ainda pedir o celular
+/// abre a confirmação e vota de novo UMA vez. Nunca repete sozinho.
 Future<VoteOutcome> confirmPhoneAndRevote({
+  required TournamentVotingService service,
+  required VotingKey key,
+  required String candidateUid,
+  required Future<String?> Function() confirmPhone,
+}) async {
+  try {
+    final direct = await _cast(service, key, candidateUid);
+    if (direct.status == CastVoteStatus.counted) {
+      return VoteCounted(direct.weight);
+    }
+  } catch (e) {
+    return VotePendingPhone(notice: votingErrorMessage(e));
+  }
+  return _confirmThenRevote(
+    service: service,
+    key: key,
+    candidateUid: candidateUid,
+    confirmPhone: confirmPhone,
+  );
+}
+
+/// Confirma o celular e vota de novo no mesmo candidato — o servidor só
+/// promove o voto pendente com um voto novo. Sem celular, não chama o servidor.
+Future<VoteOutcome> _confirmThenRevote({
   required TournamentVotingService service,
   required VotingKey key,
   required String candidateUid,

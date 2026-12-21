@@ -121,3 +121,28 @@ describe('votingLink', () => {
     expect(votingLink('https://atleta.nexago.com.br', 't1', 'c1')).toBe('https://atleta.nexago.com.br/votacao/t1/c1');
   });
 });
+
+describe('voting timestamps (RB3)', () => {
+  it('reads Timestamp-like, {seconds,nanoseconds} and number; anything else is null', () => {
+    const s = votingStandingsFromRaw({
+      phase: 'announced',
+      openedAt: { toMillis: () => 1000 },
+      closedAt: { seconds: 2, nanoseconds: 500000000 },
+      announcedAt: 3000,
+    })!;
+    expect(s.openedAtMs).toBe(1000);
+    expect(s.closedAtMs).toBe(2500);
+    expect(s.announcedAtMs).toBe(3000);
+    const n = votingStandingsFromRaw({ phase: 'open', openedAt: 'x', closedAt: null })!;
+    expect(n.openedAtMs).toBeNull();
+    expect(n.closedAtMs).toBeNull();
+    expect(n.announcedAtMs).toBeNull();
+  });
+
+  it('tally exposes closedAtMs and updatedAtMs', () => {
+    const t = votingTallyFromRaw({ closedAt: { seconds: 1, nanoseconds: 0 }, updatedAt: 5 })!;
+    expect(t.closedAtMs).toBe(1000);
+    expect(t.updatedAtMs).toBe(5);
+    expect(votingTallyFromRaw({})!.closedAtMs).toBeNull();
+  });
+});

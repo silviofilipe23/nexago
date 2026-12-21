@@ -61,6 +61,9 @@ export interface VotingStandings {
   athleteVoters: number | null;
   athleteTotal: number | null;
   publicVoters: number | null;
+  openedAtMs: number | null;
+  closedAtMs: number | null;
+  announcedAtMs: number | null;
 }
 
 export interface VotingTallyRow {
@@ -84,6 +87,8 @@ export interface VotingTally {
   winnerUids: string[];
   sharedPrize: boolean;
   closedBy: 'final' | 'deadline' | null;
+  closedAtMs: number | null;
+  updatedAtMs: number | null;
 }
 
 function asRecord(raw: unknown): Record<string, unknown> | null {
@@ -96,6 +101,22 @@ function text(v: unknown): string {
 
 function numOrNull(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+/** Firestore Timestamp (`toMillis`), `{seconds, nanoseconds}` or a number → ms; else null. */
+function millis(v: unknown): number | null {
+  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  const r = asRecord(v);
+  if (r == null) return null;
+  if (typeof r['toMillis'] === 'function') {
+    const ms = (r['toMillis'] as () => unknown).call(r);
+    return typeof ms === 'number' && Number.isFinite(ms) ? ms : null;
+  }
+  if (typeof r['seconds'] === 'number') {
+    const nanos = typeof r['nanoseconds'] === 'number' ? r['nanoseconds'] : 0;
+    return r['seconds'] * 1000 + Math.floor(nanos / 1e6);
+  }
+  return null;
 }
 
 function num(v: unknown): number {
@@ -164,6 +185,9 @@ export function votingStandingsFromRaw(raw: unknown): VotingStandings | null {
     athleteVoters: numOrNull(d['athleteVoters']),
     athleteTotal: numOrNull(d['athleteTotal']),
     publicVoters: numOrNull(d['publicVoters']),
+    openedAtMs: millis(d['openedAt']),
+    closedAtMs: millis(d['closedAt']),
+    announcedAtMs: millis(d['announcedAt']),
   };
 }
 
@@ -190,6 +214,8 @@ export function votingTallyFromRaw(raw: unknown): VotingTally | null {
     winnerUids: Array.isArray(d['winnerUids']) ? d['winnerUids'].filter((u): u is string => typeof u === 'string') : [],
     sharedPrize: d['sharedPrize'] === true,
     closedBy: closedBy === 'final' || closedBy === 'deadline' ? closedBy : null,
+    closedAtMs: millis(d['closedAt']),
+    updatedAtMs: millis(d['updatedAt']),
   };
 }
 

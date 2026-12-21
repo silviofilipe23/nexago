@@ -22,7 +22,7 @@ const {
   closeCategoryVoting, recountCategoryVoting, runTournamentVotingRecount, writeActiveStandings,
 } = await import('../lib/tournament-voting-lifecycle.js');
 const {castTournamentVoteCore, defaultVotingDeps} = await import('../lib/tournament-voting-callables.js');
-const {votingPaths, computeTally} = await import('../lib/tournament-voting-data.js');
+const {votingPaths, computeTally, loadCategoryMatches} = await import('../lib/tournament-voting-data.js');
 const {runGenerateCategoryBracket} = await import('../lib/organizer-category-ops.js');
 const {onTournamentMatchCompletedAdvance} = await import('../lib/organizer-match-ops.js');
 
@@ -37,9 +37,22 @@ const HOUR = 60 * 60 * 1000;
 
 function fakeDeps(nowMs = NOW) {
   const sent = [];
-  return {sent, deps: {now: () => nowMs, deliver: async (input) => {
-    sent.push(input);
-  }}};
+  const calls = {loadMatches: 0, computeTally: 0, tallyWithMatches: 0};
+  return {sent, calls, deps: {
+    now: () => nowMs,
+    deliver: async (input) => {
+      sent.push(input);
+    },
+    loadMatches: async (...args) => {
+      calls.loadMatches += 1;
+      return loadCategoryMatches(...args);
+    },
+    computeTally: async (...args) => {
+      calls.computeTally += 1;
+      if (args[4]) calls.tallyWithMatches += 1;
+      return computeTally(...args);
+    },
+  }};
 }
 
 async function clearFirestore() {
@@ -99,7 +112,7 @@ async function seedStandings(cat, phase, extra = {}) {
 async function seedBallot(voterUid, candidateUid, weight, extra = {}) {
   await db.doc(P.ballot('c1', voterUid)).set({
     categoryId: 'c1', voterUid, candidateUid, weight, phoneKey: '', pendingPhone: false, newAccount: false,
-    createdAt: Timestamp.fromMillis(NOW - HOUR),
+    createdAt: Timestamp.fromMillis(NOW - HOUR), updatedAt: Timestamp.fromMillis(NOW - HOUR),
     ...extra,
   });
 }
@@ -255,6 +268,8 @@ describe('recontagem', () => {
     assert.equal(s.leaders, undefined);
     assert.equal(s.othersCount, undefined);
     assert.equal(s.othersPct, undefined);
+    assert.equal('voterCount' in s, false, 'T5-e: sem voterCount fora de open');
+    assert.equal(s.candidateCount, 8, 'candidateCount fica');
     assert.equal((await doc(P.tallies('c1'))).rows[0].uid, 'a1', 'gestão segue com a apuração');
   });
 
@@ -268,6 +283,7 @@ describe('recontagem', () => {
     assert.equal(s.phase, 'closed');
     assert.equal(s.closedAt.toMillis(), NOW);
     assert.equal(s.leaders, undefined);
+    assert.equal('voterCount' in s, false, 'T5-e: closed sem voterCount');
     const tally = await doc(P.tallies('c1'));
     assert.equal(tally.closedBy, 'deadline');
     assert.deepEqual(tally.winnerUids, ['a1']);
@@ -291,6 +307,8 @@ describe('recontagem', () => {
     const s = await doc(P.standings('c1'));
     assert.equal(s.phase, 'announced');
     assert.deepEqual(s.winners.map((w) => w.uid), ['a1']);
+    assert.equal('voterCount' in s, false, 'T5-e: announced sem voterCount');
+    assert.deepEqual([s.athleteVoters, s.athleteTotal, s.publicVoters], [1, 8, 1], 'campos do contrato ficam');
     const types = late.sent.map((n) => `${n.userId}:${n.type}`).sort();
     assert.deepEqual(types, ['a1:tournament_voting_winner', 'b1:tournament_voting_result', 'x1:tournament_voting_result']);
 
@@ -340,12 +358,78 @@ describe('recontagem', () => {
   test('a consulta acha só open/final_stretch/closed e segue mesmo sem torneio', async () => {
     await seedStandings('c1', 'open');
     await seedStandings('c2', 'waiting');
-    await db.doc('tournamentVoting/t2/votingStandings/cx').set({tournamentId: 't2', categoryId: 'cx', phase: 'open'});
+    await db.doc('tournamentVoting/t2/votingStandings/cx').set({
+      tournamentId: 't2', categoryId: 'cx', phase: 'open', awardLabel: 'Destaque', prizeText: 'Troféu',
+    });
     await db.doc('tournamentVoting/t3/votingStandings/cy').set({tournamentId: 't3', categoryId: 'cy', phase: 'cancelled'});
     const {deps} = fakeDeps();
     const stats = await runTournamentVotingRecount(db, PROJECT_ID, deps);
     assert.equal(stats.processed, 2);
     assert.equal(stats.failed, 0);
+    assert.equal(stats.cancelled, 1);
     assert.equal((await doc(P.standings('c2'))).phase, 'waiting');
+    const orphan = await doc('tournamentVoting/t2/votingStandings/cx');
+    assert.equal(orphan.phase, 'cancelled', 'torneio apagado: cancela e sai da consulta');
+    assert.equal(orphan.awardLabel, 'Destaque');
+    assert.equal((await runTournamentVotingRecount(db, PROJECT_ID, deps)).processed, 1);
+  });
+
+  test('lê as partidas uma vez por passo e passa à apuração', async () => {
+    await seedStandings('c1', 'open');
+    await seedBallot('b1', 'a1', 3);
+    const {deps, calls} = fakeDeps();
+    await recountCategoryVoting(db, PROJECT_ID, TID, 'c1', deps);
+    assert.equal(calls.loadMatches, 1);
+    assert.equal(calls.computeTally, 1);
+    assert.equal(calls.tallyWithMatches, 1, 'computeTally recebe as partidas já lidas');
+  });
+
+  test('sem voto novo e fase igual → não apura nem grava; voto novo ou refresh → apura', async () => {
+    await seedStandings('c1', 'open');
+    await seedBallot('b1', 'a1', 3);
+    const first = fakeDeps();
+    assert.equal(await recountCategoryVoting(db, PROJECT_ID, TID, 'c1', first.deps), 'updated');
+    const tally1 = await doc(P.tallies('c1'));
+    const standings1 = await doc(P.standings('c1'));
+    assert.ok(tally1.recountKey, 'marca gravada no tally');
+
+    const idle = fakeDeps(NOW + 60_000);
+    assert.equal(await recountCategoryVoting(db, PROJECT_ID, TID, 'c1', idle.deps), 'unchanged');
+    assert.equal(idle.calls.computeTally, 0, 'nada novo → sem computeTally');
+    assert.equal((await doc(P.tallies('c1'))).updatedAt.toMillis(), tally1.updatedAt.toMillis());
+    assert.equal((await doc(P.standings('c1'))).updatedAt.toMillis(), standings1.updatedAt.toMillis());
+
+    await seedBallot('x1', 'c1u', 1, {updatedAt: Timestamp.fromMillis(NOW)});
+    const fresh = fakeDeps(NOW + 120_000);
+    assert.equal(await recountCategoryVoting(db, PROJECT_ID, TID, 'c1', fresh.deps), 'updated');
+    assert.equal(fresh.calls.computeTally, 1);
+    assert.equal((await doc(P.standings('c1'))).voterCount, 2);
+
+    await db.doc(P.ballot('c1', 'x1')).update({candidateUid: 'a1', updatedAt: Timestamp.fromMillis(NOW + 1000)});
+    const changed = fakeDeps(NOW + 180_000);
+    await recountCategoryVoting(db, PROJECT_ID, TID, 'c1', changed.deps);
+    assert.equal(changed.calls.computeTally, 1, 'troca de candidato muda a marca');
+    assert.equal((await doc(P.standings('c1'))).leaders[0].pct, 100);
+
+    const standings2 = await doc(P.standings('c1'));
+    const refresh = fakeDeps(NOW + 180_000 + 16 * 60_000);
+    assert.equal(await recountCategoryVoting(db, PROJECT_ID, TID, 'c1', refresh.deps), 'unchanged');
+    assert.equal(refresh.calls.computeTally, 1, 'refresh de 15 min apura de novo');
+    assert.equal((await doc(P.standings('c1'))).updatedAt.toMillis(), standings2.updatedAt.toMillis(),
+      'mesmo conteúdo → standings não regravado');
+    const again = fakeDeps(NOW + 180_000 + 17 * 60_000);
+    await recountCategoryVoting(db, PROJECT_ID, TID, 'c1', again.deps);
+    assert.equal(again.calls.computeTally, 0, 'refresh grava a marca: o minuto seguinte pula');
+  });
+
+  test('final passa a ter as duas equipes sem voto novo → reta final mesmo assim', async () => {
+    await seedStandings('c1', 'open');
+    await seedBallot('b1', 'a1', 3);
+    await recountCategoryVoting(db, PROJECT_ID, TID, 'c1', fakeDeps().deps);
+    await db.doc(`${BASE}/matches/mFinal`).update({teamAId: 'tA', teamBId: 'tB'});
+    const {deps, calls} = fakeDeps(NOW + 60_000);
+    assert.equal(await recountCategoryVoting(db, PROJECT_ID, TID, 'c1', deps), 'updated');
+    assert.equal(calls.computeTally, 1);
+    assert.equal((await doc(P.standings('c1'))).phase, 'final_stretch');
   });
 });

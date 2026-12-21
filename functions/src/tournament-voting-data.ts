@@ -96,9 +96,10 @@ export async function loadCategoryCandidates(
   return out;
 }
 
-type MatchData = {matchType: string; status: unknown; teamAId: string; teamBId: string; winnerId: string};
+export type VotingMatchData = {matchType: string; status: unknown; teamAId: string; teamBId: string; winnerId: string};
+type MatchData = VotingMatchData;
 
-async function loadCategoryMatches(
+export async function loadCategoryMatches(
   db: Firestore,
   projectId: string,
   tournamentId: string,
@@ -145,13 +146,19 @@ function placementByCandidateUid(
   return result;
 }
 
+export type FinalState = {hasBothTeams: boolean; completed: boolean};
+
 export async function finalMatchState(
   db: Firestore,
   projectId: string,
   tournamentId: string,
   categoryId: string,
-): Promise<{hasBothTeams: boolean; completed: boolean}> {
-  const matches = await loadCategoryMatches(db, projectId, tournamentId, categoryId);
+): Promise<FinalState> {
+  return finalStateFromMatches(await loadCategoryMatches(db, projectId, tournamentId, categoryId));
+}
+
+/** Estado da final a partir das partidas já carregadas (a recontagem lê as partidas uma vez só). */
+export function finalStateFromMatches(matches: readonly MatchData[]): FinalState {
   const finals = matches.filter((m) => isFinalMatchType(m.matchType));
   return {
     hasBothTeams: finals.some((m) => m.teamAId !== "" && m.teamBId !== ""),
@@ -168,15 +175,17 @@ export type VotingTally = {
   newAccountVoters: number;
 };
 
+/** `preloadedMatches`: partidas já lidas pelo chamador, para não ler duas vezes. */
 export async function computeTally(
   db: Firestore,
   projectId: string,
   tournamentId: string,
   categoryId: string,
+  preloadedMatches?: readonly MatchData[],
 ): Promise<VotingTally> {
   const [candidates, matches, ballotSnap] = await Promise.all([
     loadCategoryCandidates(db, projectId, tournamentId, categoryId),
-    loadCategoryMatches(db, projectId, tournamentId, categoryId),
+    preloadedMatches ?? loadCategoryMatches(db, projectId, tournamentId, categoryId),
     db.collection(`${votingPaths(tournamentId).config}/votingBallots`)
       .where("categoryId", "==", categoryId).get(),
   ]);
@@ -207,6 +216,31 @@ export async function computeTally(
     athleteVoters,
     publicVoters,
     newAccountVoters,
+  };
+}
+
+export type BallotWatermark = {latestMs: number | null; count: number};
+
+/**
+ * Marca d'água dos votos: o `updatedAt` mais novo e quantos são. Todo voto grava
+ * `updatedAt`, então voto novo, troca de candidato e promoção do pendente mudam a marca.
+ * Índice composto `votingBallots (categoryId, updatedAt desc)`.
+ */
+export async function ballotWatermark(
+  db: Firestore,
+  tournamentId: string,
+  categoryId: string,
+): Promise<BallotWatermark> {
+  const ballots = db.collection(`${votingPaths(tournamentId).config}/votingBallots`)
+    .where("categoryId", "==", categoryId);
+  const [latest, count] = await Promise.all([
+    ballots.orderBy("updatedAt", "desc").limit(1).get(),
+    ballots.count().get(),
+  ]);
+  const updatedAt = latest.docs[0]?.get("updatedAt") as Timestamp | undefined;
+  return {
+    latestMs: updatedAt && typeof updatedAt.toMillis === "function" ? updatedAt.toMillis() : null,
+    count: count.data().count,
   };
 }
 
@@ -245,7 +279,6 @@ export function buildStandingsDoc(
     awardLabel: base.awardLabel,
     prizeText: base.prizeText,
     candidateCount: tally.candidates.length,
-    voterCount: tally.athleteVoters + tally.publicVoters,
     candidates: tally.candidates,
     openedAt: base.openedAt,
     closedAt: base.closedAt,
@@ -253,6 +286,8 @@ export function buildStandingsDoc(
     updatedAt: FieldValue.serverTimestamp(),
   };
   if (base.phase === "open") {
+    // Ruling T5-e: fora de `open` o público não leva número nenhum (nem `voterCount`).
+    doc.voterCount = tally.athleteVoters + tally.publicVoters;
     const {leaders, othersCount, othersPct} = publicLeaders(tally.rows);
     doc.leaders = leaders.map((r) => publicRow(r, byUid));
     doc.othersCount = othersCount;

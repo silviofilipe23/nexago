@@ -168,6 +168,7 @@ describe('saveTournamentVotingConfig', () => {
     assert.equal(c2.prizeText, 'Troféu');
     assert.deepEqual(c2.candidates.map((c) => c.uid).sort(), ['f1', 'f2']);
     assert.equal('leaders' in c2, false);
+    assert.equal('voterCount' in c2, false, 'ruling T5-e');
   });
 
   test('chave "completed" nunca abre; mista usa o nome do organizador', async () => {
@@ -546,7 +547,7 @@ describe('announceTournamentVoting', () => {
     assert.equal(s.athleteVoters, 2);
     assert.equal(s.athleteTotal, 4);
     assert.equal(s.publicVoters, 1);
-    assert.equal(s.voterCount, 3);
+    assert.equal('voterCount' in s, false, 'ruling T5-e: sem voterCount fora de open');
     assert.equal(s.candidates.length, 4);
     assert.equal(s.prizeText, 'R$ 200,00 + Medalha');
     assert.ok(s.announcedAt instanceof Timestamp);

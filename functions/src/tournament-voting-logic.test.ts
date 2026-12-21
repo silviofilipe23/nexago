@@ -14,6 +14,7 @@ import {
   voteWeight,
   voterGate,
   sameFields,
+  recountKey,
   votingClosedMessage,
   type BallotLike,
   type Candidate,
@@ -229,5 +230,19 @@ describe("votingClosedMessage", () => {
   it("says when nobody voted", () => {
     const m = votingClosedMessage({...base, winnerNames: [], sharedPrize: false});
     assert.match(m.body, /sem votos/);
+  });
+});
+
+describe("recountKey", () => {
+  const base = {phase: "open" as const, latestBallotMs: 1000, ballotCount: 3, placement: new Map([["tA", 1], ["tB", 2]])};
+  it("is stable regardless of placement insertion order", () => {
+    assert.equal(recountKey(base), recountKey({...base, placement: new Map([["tB", 2], ["tA", 1]])}));
+  });
+  it("changes with a newer ballot, a removed ballot, the phase or a new placement", () => {
+    const key = recountKey(base);
+    assert.notEqual(recountKey({...base, latestBallotMs: 1001}), key);
+    assert.notEqual(recountKey({...base, ballotCount: 2}), key);
+    assert.notEqual(recountKey({...base, phase: "final_stretch"}), key);
+    assert.notEqual(recountKey({...base, placement: new Map([["tA", 1], ["tB", 2], ["tC", 3]])}), key);
   });
 });

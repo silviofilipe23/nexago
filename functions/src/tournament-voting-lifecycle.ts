@@ -16,15 +16,26 @@ import {findCategory} from "./tournament-registration-guards";
 import {tournamentOverAtMs} from "./tournament-review-window";
 import {announceCategoryVoting} from "./tournament-voting-announce";
 import {
+  ballotWatermark,
   buildStandingsDoc,
   buildTallyDoc,
   computeTally,
-  finalMatchState,
+  finalStateFromMatches,
+  loadCategoryMatches,
+  type VotingMatchData,
   type VotingTally,
   votingPaths,
 } from "./tournament-voting-data";
-import {nextPhase, pickWinners, sameFields, votingClosedMessage, type VotingPhase} from "./tournament-voting-logic";
-import {isActivePhase} from "./tournament-voting-ops";
+import {
+  nextPhase,
+  pickWinners,
+  placementFromMatches,
+  recountKey,
+  sameFields,
+  votingClosedMessage,
+  type VotingPhase,
+} from "./tournament-voting-logic";
+import {cancelledStandings, isActivePhase, writeIfPhase} from "./tournament-voting-ops";
 
 /**
  * Ciclo de vida da votação do destaque: fechar (pela final ou pela rede de
@@ -37,9 +48,18 @@ import {isActivePhase} from "./tournament-voting-ops";
 export type LifecycleDeps = {
   deliver: (input: DeliverNotificationInput) => Promise<unknown>;
   now: () => number;
+  /** Injetáveis para os testes contarem leituras; ausentes = implementação real. */
+  loadMatches?: typeof loadCategoryMatches;
+  computeTally?: typeof computeTally;
 };
 
 const defaultLifecycleDeps: LifecycleDeps = {deliver: deliverNotificationToUser, now: () => Date.now()};
+
+/**
+ * Refaz a apuração completa ao menos a cada 15 min mesmo sem voto novo: pega
+ * mudança de elenco ou de nome/foto no perfil, que a marca d'água não enxerga.
+ */
+export const RECOUNT_REFRESH_MS = 15 * 60 * 1000;
 
 const RECOUNT_PHASES: readonly VotingPhase[] = ["open", "final_stretch", "closed"];
 const RECOUNT_CONCURRENCY = 5;
@@ -88,9 +108,12 @@ export async function closeCategoryVoting(
   const paths = votingPaths(tournamentId);
   const standingsRef = db.doc(paths.standings(categoryId));
   const tallyRef = db.doc(paths.tallies(categoryId));
+  // Final de torneio sem votação (o caso comum) não paga a apuração.
+  if (!isActivePhase((await standingsRef.get()).get("phase"))) return false;
+  const tallyOf = deps.computeTally ?? computeTally;
   const closedAt = Timestamp.fromMillis(deps.now());
   const extra = {closedBy: by, closedAt};
-  const preTally = await computeTally(db, projectId, tournamentId, categoryId);
+  const preTally = await tallyOf(db, projectId, tournamentId, categoryId);
 
   const awardLabel = await db.runTransaction(async (tx) => {
     const snap = await tx.get(standingsRef);
@@ -106,7 +129,7 @@ export async function closeCategoryVoting(
   // Um voto pode ter entrado entre a leitura e o fechamento; depois de `closed` nenhum entra.
   let finalTally = preTally;
   try {
-    finalTally = await computeTally(db, projectId, tournamentId, categoryId);
+    finalTally = await tallyOf(db, projectId, tournamentId, categoryId);
     await tallyRef.set(buildTallyDoc(finalTally, extra));
   } catch (err) {
     logger.error(`votação ${tournamentId}/${categoryId}: falha na apuração final`, err);
@@ -165,9 +188,13 @@ export async function writeActiveStandings(
   categoryId: string,
   tally: VotingTally,
   phase: "open" | "final_stretch",
+  stamp?: RecountStamp,
 ): Promise<boolean> {
-  return (await applyActiveRecount(db, tournamentId, categoryId, tally, phase)) !== "inactive";
+  return (await applyActiveRecount(db, tournamentId, categoryId, tally, phase, stamp)) !== "inactive";
 }
+
+/** Marca gravada no tally (só gestão lê): com ela a próxima recontagem sabe se há algo novo. */
+export type RecountStamp = {key: string; nowMs: number};
 
 async function applyActiveRecount(
   db: Firestore,
@@ -175,6 +202,7 @@ async function applyActiveRecount(
   categoryId: string,
   tally: VotingTally,
   phase: "open" | "final_stretch",
+  stamp?: RecountStamp,
 ): Promise<"inactive" | "same" | "written"> {
   const paths = votingPaths(tournamentId);
   const standingsRef = db.doc(paths.standings(categoryId));
@@ -189,16 +217,108 @@ async function applyActiveRecount(
     const standingsChanged = !sameFields(current, standings, STANDINGS_FIELDS);
     const tallyChanged = !sameFields(tallySnap.data(), tallyDoc, TALLY_FIELDS);
     if (standingsChanged) tx.set(standingsRef, standings);
-    if (tallyChanged) tx.set(tallyRef, tallyDoc);
+    // Com marca, o tally sempre grava: só se chega aqui com voto novo, fase nova ou refresh vencido.
+    if (tallyChanged || stamp) {
+      tx.set(tallyRef, stamp ?
+        {...tallyDoc, recountKey: stamp.key, recountedAt: Timestamp.fromMillis(stamp.nowMs)} :
+        tallyDoc);
+    }
     return standingsChanged || tallyChanged ? "written" : "same";
   });
 }
 
-export type RecountOutcome = "updated" | "unchanged" | "closed" | "announced" | "skipped";
+export type RecountOutcome = "updated" | "unchanged" | "closed" | "announced" | "cancelled" | "skipped";
 
-async function overAtMsOf(db: Firestore, tournamentId: string): Promise<number | null> {
-  const endAt = millis((await db.doc(`tournaments/${tournamentId}`).get()).get("endAt"));
-  return endAt === null ? null : tournamentOverAtMs(endAt);
+/**
+ * Torneio apagado com votação ativa nunca progrediria: vira `cancelled` (doc
+ * mínimo, ruling T4-b) e sai da consulta, em vez de custar leitura todo minuto.
+ */
+async function cancelOrphan(
+  db: Firestore,
+  tournamentId: string,
+  categoryId: string,
+  current: Record<string, unknown>,
+): Promise<RecountOutcome> {
+  const ref = db.doc(votingPaths(tournamentId).standings(categoryId));
+  const label = {awardLabel: str(current.awardLabel), prizeText: str(current.prizeText)};
+  const cancelled = await writeIfPhase(db, ref, ["open", "final_stretch"],
+    {mode: "set", data: cancelledStandings(tournamentId, categoryId, label)});
+  if (cancelled) logger.warn(`votação ${tournamentId}/${categoryId}: torneio não existe; votação cancelada`);
+  return cancelled ? "cancelled" : "unchanged";
+}
+
+/** Nada mudou desde a última apuração gravada (mesma marca, mesma fase, refresh em dia). */
+async function upToDate(
+  db: Firestore,
+  tournamentId: string,
+  categoryId: string,
+  storedPhase: VotingPhase,
+  next: VotingPhase,
+  key: string,
+  nowMs: number,
+): Promise<boolean> {
+  if (storedPhase !== next) return false;
+  const tally = await db.doc(votingPaths(tournamentId).tallies(categoryId)).get();
+  const recountedAtMs = millis(tally.get("recountedAt"));
+  return tally.get("recountKey") === key && recountedAtMs !== null && nowMs - recountedAtMs < RECOUNT_REFRESH_MS;
+}
+
+async function recountActive(
+  db: Firestore,
+  projectId: string,
+  tournamentId: string,
+  categoryId: string,
+  current: Record<string, unknown>,
+  deps: LifecycleDeps,
+): Promise<RecountOutcome> {
+  const phase = current.phase as VotingPhase;
+  const nowMs = deps.now();
+  // Partidas lidas uma vez: decidem a fase, entram na chave e na apuração.
+  const [tournamentSnap, matches] = await Promise.all([
+    db.doc(`tournaments/${tournamentId}`).get(),
+    (deps.loadMatches ?? loadCategoryMatches)(db, projectId, tournamentId, categoryId),
+  ]);
+  if (!tournamentSnap.exists) return cancelOrphan(db, tournamentId, categoryId, current);
+
+  const final = finalStateFromMatches(matches);
+  const endAt = millis(tournamentSnap.get("endAt"));
+  const next = nextPhase({
+    phase,
+    bracketPublished: true,
+    finalHasBothTeams: final.hasBothTeams,
+    finalCompleted: final.completed,
+    nowMs,
+    overAtMs: endAt === null ? null : tournamentOverAtMs(endAt),
+    closedAtMs: null,
+  });
+  if (next === "closed") {
+    const closed = await closeCategoryVoting(
+      db, projectId, tournamentId, categoryId, final.completed ? "final" : "deadline", deps);
+    return closed ? "closed" : "unchanged";
+  }
+  const active = next as "open" | "final_stretch";
+  const key = await keyFor(db, tournamentId, categoryId, active, matches);
+  if (await upToDate(db, tournamentId, categoryId, phase, active, key, nowMs)) return "unchanged";
+
+  const tally = await (deps.computeTally ?? computeTally)(db, projectId, tournamentId, categoryId, matches);
+  const written = await applyActiveRecount(db, tournamentId, categoryId, tally, active, {key, nowMs});
+  return written === "written" ? "updated" : "unchanged";
+}
+
+async function keyFor(
+  db: Firestore,
+  tournamentId: string,
+  categoryId: string,
+  phase: VotingPhase,
+  matches: readonly VotingMatchData[],
+): Promise<string> {
+  const watermark = await ballotWatermark(db, tournamentId, categoryId);
+  return recountKey({
+    phase,
+    latestBallotMs: watermark.latestMs,
+    ballotCount: watermark.count,
+    placement: placementFromMatches(matches),
+  });
 }
 
 /** Um passo do ciclo de vida para uma categoria, conforme `nextPhase`. */
@@ -208,44 +328,28 @@ export async function recountCategoryVoting(
   tournamentId: string,
   categoryId: string,
   deps: LifecycleDeps = defaultLifecycleDeps,
+  standings?: Record<string, unknown>,
 ): Promise<RecountOutcome> {
-  const snap = await db.doc(votingPaths(tournamentId).standings(categoryId)).get();
-  const phase = snap.get("phase") as VotingPhase | undefined;
+  // A consulta do agendador já traz o doc; sem ele (chamada avulsa), lê.
+  const current = standings ??
+    (await db.doc(votingPaths(tournamentId).standings(categoryId)).get()).data() ?? {};
+  const phase = current.phase as VotingPhase | undefined;
   const nowMs = deps.now();
   const idle = {bracketPublished: true, finalHasBothTeams: false, finalCompleted: false, overAtMs: null};
 
   if (phase === "closed") {
-    const next = nextPhase({...idle, phase, nowMs, closedAtMs: millis(snap.get("closedAt"))});
+    const next = nextPhase({...idle, phase, nowMs, closedAtMs: millis(current.closedAt)});
     if (next !== "announced") return "unchanged";
     await announceCategoryVoting(db, projectId, tournamentId, categoryId, "auto", {deliver: deps.deliver});
     return "announced";
   }
   if (!phase || !isActivePhase(phase)) return "skipped";
-
-  const [final, overAtMs] = await Promise.all([
-    finalMatchState(db, projectId, tournamentId, categoryId),
-    overAtMsOf(db, tournamentId),
-  ]);
-  const next = nextPhase({
-    phase,
-    bracketPublished: true,
-    finalHasBothTeams: final.hasBothTeams,
-    finalCompleted: final.completed,
-    nowMs,
-    overAtMs,
-    closedAtMs: null,
-  });
-  if (next === "closed") {
-    const closed = await closeCategoryVoting(
-      db, projectId, tournamentId, categoryId, final.completed ? "final" : "deadline", deps);
-    return closed ? "closed" : "unchanged";
-  }
-  const tally = await computeTally(db, projectId, tournamentId, categoryId);
-  const written = await applyActiveRecount(db, tournamentId, categoryId, tally, next as "open" | "final_stretch");
-  return written === "written" ? "updated" : "unchanged";
+  return recountActive(db, projectId, tournamentId, categoryId, current, deps);
 }
 
-export type RecountStats = {processed: number; updated: number; closed: number; announced: number; failed: number};
+export type RecountStats = {
+  processed: number; updated: number; closed: number; announced: number; cancelled: number; failed: number;
+};
 
 /** Todas as categorias em andamento; o erro de uma não para as outras. */
 export async function runTournamentVotingRecount(
@@ -254,14 +358,14 @@ export async function runTournamentVotingRecount(
   deps: LifecycleDeps = defaultLifecycleDeps,
 ): Promise<RecountStats> {
   const snap = await db.collectionGroup("votingStandings").where("phase", "in", RECOUNT_PHASES).get();
-  const stats: RecountStats = {processed: 0, updated: 0, closed: 0, announced: 0, failed: 0};
+  const stats: RecountStats = {processed: 0, updated: 0, closed: 0, announced: 0, cancelled: 0, failed: 0};
   const targets = snap.docs
-    .map((d) => ({tournamentId: d.ref.parent.parent?.id ?? "", categoryId: d.id}))
+    .map((d) => ({tournamentId: d.ref.parent.parent?.id ?? "", categoryId: d.id, data: d.data()}))
     .filter((t) => t.tournamentId !== "");
   for (let i = 0; i < targets.length; i += RECOUNT_CONCURRENCY) {
     const chunk = targets.slice(i, i + RECOUNT_CONCURRENCY);
     const results = await Promise.allSettled(chunk.map((t) =>
-      recountCategoryVoting(db, projectId, t.tournamentId, t.categoryId, deps)));
+      recountCategoryVoting(db, projectId, t.tournamentId, t.categoryId, deps, t.data)));
     results.forEach((r, j) => {
       stats.processed += 1;
       if (r.status === "rejected") {
@@ -272,6 +376,7 @@ export async function runTournamentVotingRecount(
       if (r.value === "updated") stats.updated += 1;
       if (r.value === "closed") stats.closed += 1;
       if (r.value === "announced") stats.announced += 1;
+      if (r.value === "cancelled") stats.cancelled += 1;
     });
   }
   return stats;

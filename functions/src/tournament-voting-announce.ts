@@ -151,7 +151,6 @@ export async function announceCategoryVoting(
       awardLabel,
       prizeText,
       candidateCount: candidates.length,
-      voterCount: tally.athleteVoters + tally.publicVoters,
       candidates,
       winners,
       sharedPrize: tally.sharedPrize,

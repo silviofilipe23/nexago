@@ -193,6 +193,20 @@ export function sameFields(
   return fields.every((f) => stableJson(current[f]) === stableJson(next[f]));
 }
 
+/**
+ * Tudo o que muda a apuração de uma categoria ativa, menos candidatos (elenco e
+ * perfis), que a recontagem relê pelo refresh periódico. Chave igual = nada a recontar.
+ */
+export function recountKey(input: {
+  phase: VotingPhase;
+  latestBallotMs: number | null;
+  ballotCount: number;
+  placement: ReadonlyMap<string, number>;
+}): string {
+  const placement = [...input.placement.entries()].sort(([a], [b]) => a.localeCompare(b));
+  return stableJson([input.phase, input.latestBallotMs, input.ballotCount, placement]);
+}
+
 function joinNames(names: readonly string[]): string {
   if (names.length <= 1) return names[0] ?? "";
   return `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;

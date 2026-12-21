@@ -154,7 +154,8 @@ describe('dados da votação', () => {
     await writeOpenStandings(db, TID, CAT, t, {...base, phase: 'final_stretch'});
     const fs = (await db.doc(votingPaths(TID).standings(CAT)).get()).data();
     assert.equal(fs.phase, 'final_stretch');
-    for (const f of ['leaders', 'othersCount', 'othersPct']) assert.equal(f in fs, false, f);
+    for (const f of ['leaders', 'othersCount', 'othersPct', 'voterCount']) assert.equal(f in fs, false, f);
+    assert.equal(fs.candidateCount, 4);
     assert.equal(fs.candidates.length, 4);
   });
 

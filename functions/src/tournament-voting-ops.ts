@@ -137,7 +137,6 @@ export async function writeWaitingStandings(
       awardLabel: label.awardLabel,
       prizeText: label.prizeText,
       candidateCount: candidates.length,
-      voterCount: 0,
       candidates,
       openedAt: null,
       closedAt: null,

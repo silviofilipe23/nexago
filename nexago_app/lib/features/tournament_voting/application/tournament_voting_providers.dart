@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/auth_providers.dart';
 import '../../../core/firebase/firebase_providers.dart';
+import '../../tournaments/domain/tournament_discovery_providers.dart';
 import '../domain/tournament_voting.dart';
 import '../domain/tournament_voting_repository.dart';
 import '../infrastructure/callable_tournament_voting_service.dart';
@@ -69,3 +70,21 @@ final athleteVotingAwardsProvider =
       ? Future.value(const <VotingAward>[])
       : ref.watch(tournamentVotingRepositoryProvider).fetchAwards(uid),
 );
+
+const _categoryFallback = 'Categoria';
+
+/// Nome da categoria no torneio (nunca o id cru): "Categoria" sem o nome.
+final votingCategoryNameProvider =
+    Provider.autoDispose.family<String, VotingKey>((ref, key) {
+  final offers = ref
+          .watch(tournamentDetailProvider(key.tournamentId))
+          .valueOrNull
+          ?.categoryOffers ??
+      const [];
+  final name = offers
+      .where((c) => c.id == key.categoryId)
+      .map((c) => c.name.trim())
+      .where((n) => n.isNotEmpty)
+      .firstOrNull;
+  return name ?? _categoryFallback;
+});

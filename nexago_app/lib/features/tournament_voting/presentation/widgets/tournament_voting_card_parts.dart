@@ -6,7 +6,7 @@ import '../../../../core/theme/app_theme_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 
 /// Tom das etiquetas da votação.
-enum VotingTagTone { open, weight, waiting, hidden }
+enum VotingTagTone { open, weight, waiting, hidden, done }
 
 /// Etiqueta em pílula ("Votação aberta", "Seu voto vale 3", "Em breve"…).
 class VotingTag extends StatelessWidget {
@@ -23,6 +23,7 @@ class VotingTag extends StatelessWidget {
       VotingTagTone.weight => colors.brandText,
       VotingTagTone.waiting => colors.onSurfaceMuted,
       VotingTagTone.hidden => colors.pending,
+      VotingTagTone.done => colors.pending,
     };
     return Container(
       padding: const EdgeInsets.symmetric(
@@ -51,9 +52,12 @@ class VotingTag extends StatelessWidget {
 
 /// Rótulo de seção em mono caixa alta (o `kick` do canvas).
 class VotingKicker extends StatelessWidget {
-  const VotingKicker(this.text, {super.key});
+  const VotingKicker(this.text, {super.key, this.color});
 
   final String text;
+
+  /// Padrão: texto apagado do tema.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -62,7 +66,7 @@ class VotingKicker extends StatelessWidget {
       style: AppTypography.mono(
         fontSize: 10,
         letterSpacing: 1.6,
-        color: context.themeColors.onSurfaceMuted,
+        color: color ?? context.themeColors.onSurfaceMuted,
       ),
     );
   }
@@ -70,10 +74,18 @@ class VotingKicker extends StatelessWidget {
 
 /// Linha da parcial: nome, barra e %.
 class VotingMiniBar extends StatelessWidget {
-  const VotingMiniBar({super.key, required this.name, required this.pct});
+  const VotingMiniBar({
+    super.key,
+    required this.name,
+    required this.pct,
+    this.barColor,
+  });
 
   final String name;
   final int pct;
+
+  /// Padrão: laranja da marca.
+  final Color? barColor;
 
   static const double _nameWidth = 116;
   static const double _pctWidth = 40;
@@ -102,7 +114,7 @@ class VotingMiniBar extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: fraction,
                 minHeight: 6,
-                color: AppColors.brand,
+                color: barColor ?? AppColors.brand,
                 backgroundColor: colors.onSurface.withValues(alpha: 0.08),
               ),
             ),
@@ -127,9 +139,12 @@ class VotingMiniBar extends StatelessWidget {
 
 /// Superfície das caixas secundárias do card (outras categorias, regra).
 class VotingSurface extends StatelessWidget {
-  const VotingSurface({super.key, required this.child});
+  const VotingSurface({super.key, required this.child, this.borderColor});
 
   final Widget child;
+
+  /// Padrão: contorno discreto do tema.
+  final Color? borderColor;
 
   @override
   Widget build(BuildContext context) {
@@ -140,7 +155,9 @@ class VotingSurface extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surfaceCard,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: colors.onSurface.withValues(alpha: 0.08)),
+        border: Border.all(
+          color: borderColor ?? colors.onSurface.withValues(alpha: 0.08),
+        ),
       ),
       child: child,
     );

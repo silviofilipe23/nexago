@@ -1,10 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-/// Votação do destaque de uma categoria (A2–A5 e o resultado R1).
-///
-/// Esqueleto da rota `destaque/:categoryId`: a Task 3 troca o corpo pelas
-/// telas por estado (`votingScreenState`).
-class TournamentVotingPage extends StatelessWidget {
+import '../../../core/errors/friendly_error_message.dart';
+import '../../../core/router/routes.dart';
+import '../../../core/theme/app_theme_colors.dart';
+import '../../../core/ui/nexa_share.dart';
+import '../application/tournament_voting_actions.dart';
+import '../application/tournament_voting_providers.dart';
+import '../domain/tournament_voting.dart';
+import '../domain/tournament_voting_card_logic.dart';
+import '../domain/tournament_voting_logic.dart';
+import '../domain/tournament_voting_page_logic.dart';
+import 'widgets/voting_choose_view.dart';
+import 'widgets/voting_final_stretch_view.dart';
+import 'widgets/voting_page_parts.dart';
+import 'widgets/voting_pending_phone_view.dart';
+import 'widgets/voting_registered_view.dart';
+import 'widgets/voting_result_view.dart';
+import 'widgets/voting_status_views.dart';
+
+const _pageTitle = 'Votação do destaque';
+
+/// Votação do destaque de uma categoria (`/torneios/:tid/destaque/:cat`):
+/// escolher (A2), voto registrado (A3), reta final (A4), celular (A5) e o
+/// resultado (R1), escolhidos por `votingScreenState`. Tudo ao vivo: a fase
+/// muda sem recarregar.
+class TournamentVotingPage extends ConsumerStatefulWidget {
   const TournamentVotingPage({
     super.key,
     required this.tournamentId,
@@ -15,10 +37,283 @@ class TournamentVotingPage extends StatelessWidget {
   final String categoryId;
 
   @override
+  ConsumerState<TournamentVotingPage> createState() =>
+      _TournamentVotingPageState();
+}
+
+class _TournamentVotingPageState extends ConsumerState<TournamentVotingPage> {
+  String? _selectedUid;
+  bool _changing = false;
+  bool _busy = false;
+  String? _error;
+
+  /// Voto que acabou de ser feito aqui, até o listener trazer o mesmo voto:
+  /// a tela não volta a "escolher" enquanto o stream reabre (RD5).
+  VotingBallot? _localBallot;
+
+  VotingKey get _key =>
+      (tournamentId: widget.tournamentId, categoryId: widget.categoryId);
+
+  @override
   Widget build(BuildContext context) {
+    ref.listen(myVotingBallotProvider(_key), (_, next) {
+      final remote = next.valueOrNull;
+      final local = _localBallot;
+      if (local == null || remote == null) return;
+      if (remote.candidateUid == local.candidateUid &&
+          remote.pendingPhone == local.pendingPhone) {
+        setState(() => _localBallot = null);
+      }
+    });
+
+    final standingsAsync = ref.watch(votingStandingProvider(_key));
+    final ballotAsync = ref.watch(myVotingBallotProvider(_key));
+    final standings = standingsAsync.valueOrNull;
+    if (standingsAsync.hasError && standings == null) {
+      return _scaffold(
+        title: const Text(_pageTitle),
+        body: VotingMessageView(
+          title: _pageTitle,
+          body: friendlyErrorMessage(
+            standingsAsync.error!,
+            action: 'Não foi possível carregar a votação',
+          ),
+          actionLabel: 'Tentar de novo',
+          onAction: () => ref.invalidate(
+            votingStandingsByCategoryProvider(widget.tournamentId),
+          ),
+        ),
+      );
+    }
+    if (!standingsAsync.hasValue || !ballotAsync.hasValue) {
+      return _scaffold(
+        title: const Text(_pageTitle),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+    final ballot = _localBallot ?? ballotAsync.valueOrNull;
+    final state = votingScreenState(standings: standings, myBallot: ballot);
+    if (standings == null || state == VotingScreenState.unavailable) {
+      return _scaffold(
+        title: const Text(_pageTitle),
+        body: const VotingMessageView(
+          title: 'Esta votação não está disponível',
+          body: 'O link pode estar incompleto, ou a votação desta categoria '
+              'foi desligada.',
+        ),
+      );
+    }
+    return _stateScaffold(state, standings, ballot);
+  }
+
+  /// Tela de cada estado (A2–A5, encerrada, R1).
+  Widget _stateScaffold(
+    VotingScreenState state,
+    VotingStandings standings,
+    VotingBallot? ballot,
+  ) {
+    final categoryName = ref.watch(votingCategoryNameProvider(_key));
+    final viewerUid = ref.watch(votingUidProvider);
+    final counted = hasCountedBallot(standings, ballot) ? ballot : null;
+    final currentVoteUid = votingPreselectedUid(
+      standings: standings,
+      viewerUid: viewerUid,
+      ballot: counted,
+    );
+    final chosenUid = _selectedUid ?? currentVoteUid;
+    final title = VotingAppBarTitle(
+      kicker: categoryName,
+      title: _awardLabel(standings),
+    );
+
+    switch (state) {
+      case VotingScreenState.unavailable:
+      case VotingScreenState.choose:
+        return _scaffold(
+          title: title,
+          body: _chooseView(standings, viewerUid, chosenUid, null),
+        );
+      case VotingScreenState.voted:
+        return _scaffold(
+          title: title,
+          body: _changing
+              ? _chooseView(standings, viewerUid, chosenUid, currentVoteUid)
+              : VotingRegisteredView(
+                  standings: standings,
+                  ballot: ballot!,
+                  onShare: _share,
+                  onChange: _startChange,
+                ),
+        );
+      case VotingScreenState.finalStretch:
+        return _scaffold(
+          title: title,
+          body: VotingFinalStretchView(
+            standings: standings,
+            viewerUid: viewerUid,
+            chosenUid: chosenUid,
+            currentVoteUid: currentVoteUid,
+            busy: _busy,
+            error: _error,
+            onChoose: _choose,
+            onConfirm: () => _vote(chosenUid),
+          ),
+        );
+      case VotingScreenState.pendingPhone:
+        return _scaffold(
+          title: const VotingAppBarTitle(
+            kicker: 'Antes de votar',
+            title: 'Confirme seu celular',
+          ),
+          body: VotingPendingPhoneView(
+            candidateName:
+                votingCandidateName(standings, ballot!.candidateUid) ?? '',
+            busy: _busy,
+            notice: _error,
+            onConfirmPhone: () => _confirmPhone(ballot.candidateUid),
+          ),
+        );
+      case VotingScreenState.closedWaiting:
+        return _scaffold(
+          title: title,
+          body: VotingClosedView(standings: standings, countedBallot: counted),
+        );
+      case VotingScreenState.result:
+        return _scaffold(
+          title: VotingAppBarTitle(
+            kicker: categoryName,
+            title: 'Resultado da votação',
+          ),
+          body: VotingResultView(
+            standings: standings,
+            categoryName: categoryName,
+            countedBallot: counted,
+            onOpenProfile: _openProfile,
+          ),
+        );
+    }
+  }
+
+  String _awardLabel(VotingStandings standings) {
+    if (standings.awardLabel.isNotEmpty) return standings.awardLabel;
+    return ref
+            .watch(votingConfigProvider(widget.tournamentId))
+            .valueOrNull
+            ?.awardName ??
+        '';
+  }
+
+  Widget _scaffold({required Widget title, required Widget body}) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Votação do destaque')),
-      body: const SizedBox.shrink(),
+      backgroundColor: context.themeColors.canvas,
+      appBar: AppBar(title: title),
+      body: body,
+    );
+  }
+
+  Widget _chooseView(
+    VotingStandings standings,
+    String viewerUid,
+    String? chosenUid,
+    String? currentVoteUid,
+  ) {
+    return VotingChooseView(
+      standings: standings,
+      viewerUid: viewerUid,
+      chosenUid: chosenUid,
+      currentVoteUid: currentVoteUid,
+      busy: _busy,
+      error: _error,
+      onChoose: _choose,
+      onConfirm: () => _vote(chosenUid),
+    );
+  }
+
+  void _choose(String uid) => setState(() {
+        _selectedUid = uid;
+        _error = null;
+      });
+
+  void _startChange() => setState(() {
+        _changing = true;
+        _selectedUid = null;
+        _error = null;
+      });
+
+  Future<String?> _askPhone() async {
+    if (!mounted) return null;
+    return ref.read(votingPhoneVerifierProvider)(context);
+  }
+
+  Future<void> _vote(String? candidateUid) => _run(
+        candidateUid,
+        (uid) => castVoteWithPhone(
+          service: ref.read(tournamentVotingServiceProvider),
+          key: _key,
+          candidateUid: uid,
+          confirmPhone: _askPhone,
+        ),
+      );
+
+  Future<void> _confirmPhone(String candidateUid) => _run(
+        candidateUid,
+        (uid) => confirmPhoneAndRevote(
+          service: ref.read(tournamentVotingServiceProvider),
+          key: _key,
+          candidateUid: uid,
+          confirmPhone: _askPhone,
+        ),
+      );
+
+  /// Uma tentativa por vez: o botão não dispara de novo com o voto em curso.
+  Future<void> _run(
+    String? candidateUid,
+    Future<VoteOutcome> Function(String uid) attempt,
+  ) async {
+    if (_busy || candidateUid == null) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final outcome = await attempt(candidateUid);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      switch (outcome) {
+        case VoteCounted(:final weight):
+          _localBallot = VotingBallot(
+            candidateUid: candidateUid,
+            weight: weight,
+          );
+          _changing = false;
+          _selectedUid = null;
+        case VotePendingPhone(:final notice):
+          _localBallot = VotingBallot(
+            candidateUid: candidateUid,
+            weight: _localBallot?.weight ?? 1,
+            pendingPhone: true,
+          );
+          _changing = false;
+          _selectedUid = null;
+          _error = notice;
+        case VoteFailed(:final message):
+          _error = message;
+      }
+    });
+    if (outcome is! VoteFailed) ref.invalidate(myVotingBallotProvider(_key));
+  }
+
+  Future<void> _share() async {
+    await nexaShareUri(
+      context,
+      votingShareUri(widget.tournamentId, widget.categoryId),
+    );
+  }
+
+  void _openProfile(String uid) {
+    context.pushNamed(
+      AppRouteNames.athleteProfile,
+      queryParameters: {'userId': uid},
     );
   }
 }

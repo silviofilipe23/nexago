@@ -105,7 +105,11 @@ export async function castVote(
   const ballotRef = db.doc(paths.ballot(categoryId, voterUid));
   await db.runTransaction(async (tx) => {
     assertVotingOpen(await tx.get(standingsRef));
-    const plan = await planPhoneLock(tx, db, input, fingerprint, verified);
+    // Ruling T4-e: voto pendente de SMS não pega nem confere a trava; ela só
+    // entra quando o voto conta (inclusive no re-voto depois de confirmar).
+    const plan: LockPlan = pendingPhone ?
+      {kind: "none"} :
+      await planPhoneLock(tx, db, input, fingerprint, verified);
     const existing = await tx.get(ballotRef);
 
     if (plan.kind === "takeover") tx.delete(plan.previousBallotRef);

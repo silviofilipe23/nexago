@@ -29,9 +29,10 @@ import { FinanceiroReachService } from './financeiro-reach.service';
 import { OgBellComponent } from './og-bell.component';
 import { PanelContextService } from './panel-context.service';
 import { PlansMenuService } from './plans-menu.service';
+import { VotingMenuService } from './voting-menu.service';
 import { RailItemComponent, RailTipComponent, RailTipDirective, SidebarRailService, provideSidebarRail } from '@nexago/sidebar-rail';
 import { SIDEBAR_RAIL_STORAGE_KEY } from './sidebar-rail';
-import { tournamentMenuFor } from '../data/media-access';
+import { canUseVotingArea, tournamentMenuFor } from '../data/media-access';
 import { HELP_ROUTE, categoryNav, globalNav, leagueNav, tournamentNav, type OgNavEntry } from './panel-nav.model';
 
 /** Só pergunta uma vez por navegador — negou ou aceitou, não insiste de novo a cada login. */
@@ -311,6 +312,7 @@ export class PanelShellComponent {
   private readonly financeiroReach = inject(FinanceiroReachService);
   /** "Planos & Sponsors" só com a flag `appConfig/tournamentPlans` acesa. */
   private readonly plansMenu = inject(PlansMenuService);
+  private readonly votingMenu = inject(VotingMenuService);
 
   protected readonly url = toSignal(
     this.router.events.pipe(
@@ -447,6 +449,7 @@ export class PanelShellComponent {
         onlyBroadcast: tournamentMenuFor(this.ctx.myRole()) === 'transmissao',
         // O doc chega assíncrono (contexto busca o torneio), então o item aparece junto com ele.
         uniform: tournamentUsesUniform(this.ctx.tournament()),
+        voting: this.votingMenu.enabled() && canUseVotingArea(this.ctx.myRole()),
       });
     }
     if (level === 'liga') return leagueNav(this.ctx.leagueBase()!);

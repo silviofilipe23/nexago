@@ -57,7 +57,7 @@ export function leagueNav(base: string): OgNavEntry[] {
 }
 
 /** Menu do nível Torneio. Mídia só opera a transmissão: o guard já desvia as outras rotas. */
-export function tournamentNav(base: string, opts: { onlyBroadcast: boolean; uniform: boolean }): OgNavEntry[] {
+export function tournamentNav(base: string, opts: { onlyBroadcast: boolean; uniform: boolean; voting?: boolean }): OgNavEntry[] {
   const transmissao: OgNavEntry = { label: 'Transmissão', icon: 'broadcast', link: `${base}/transmissao`, area: 'transmissao' };
   if (opts.onlyBroadcast) return [transmissao];
   return [
@@ -67,6 +67,8 @@ export function tournamentNav(base: string, opts: { onlyBroadcast: boolean; unif
     ...(opts.uniform ? [{ label: 'Uniformes', icon: 'shirt' as OgIconName, link: `${base}/uniformes`, area: 'evento' as const }] : []),
     { label: 'Agendamento', icon: 'calendar', link: `${base}/agendamento`, area: 'evento' },
     { label: 'Telão', icon: 'tv', link: `${base}/telao`, area: 'evento' },
+    // Só com a flag da votação ligada e papel de dono/gestor (o chamador decide as duas coisas).
+    ...(opts.voting ? [{ label: 'Destaque', icon: 'star' as OgIconName, link: `${base}/destaque`, area: 'evento' as const }] : []),
     transmissao,
     { label: 'Sorteio de brindes', icon: 'trophy', link: `${base}/brindes`, matchPrefixes: [`${base}/brindes`], area: 'evento' },
     { label: 'Comunicação', icon: 'mail', link: `${base}/comunicacao`, area: 'evento' },

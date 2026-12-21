@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { authGuard } from './auth/auth.guard';
 import { guestGuard } from './auth/guest.guard';
 import { organizerGuard } from './auth/organizer.guard';
+import { votingAreaGuard } from './painel/destaque/voting-area.guard';
 import { mediaTournamentGuard } from './painel/shell/media-tournament.guard';
 
 export const routes: Routes = [
@@ -309,6 +310,24 @@ export const routes: Routes = [
             path: 'telao',
             title: 'Telão ao vivo — NexaGO Organizador',
             loadComponent: () => import('./painel/telao/telao-config.component').then((m) => m.TelaoConfigComponent),
+          },
+          {
+            path: 'destaque',
+            title: 'Destaque — NexaGO Organizador',
+            canActivate: [votingAreaGuard],
+            loadComponent: () => import('./painel/destaque/destaque-overview.component').then((m) => m.DestaqueOverviewComponent),
+          },
+          {
+            path: 'destaque/configurar',
+            title: 'Configurar votação — NexaGO Organizador',
+            canActivate: [votingAreaGuard],
+            loadComponent: () => import('./painel/destaque/destaque-config.component').then((m) => m.DestaqueConfigComponent),
+          },
+          {
+            path: 'destaque/:categoryId',
+            title: 'Destaque da categoria — NexaGO Organizador',
+            canActivate: [votingAreaGuard],
+            loadComponent: () => import('./painel/destaque/destaque-category.component').then((m) => m.DestaqueCategoryComponent),
           },
           {
             path: 'transmissao',

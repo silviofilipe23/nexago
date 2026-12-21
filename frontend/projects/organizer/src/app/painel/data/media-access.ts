@@ -15,3 +15,9 @@ export function mediaRedirectFor(role: TournamentRole | null, url: string, tourn
 export function tournamentMenuFor(role: TournamentRole | null): 'completo' | 'transmissao' {
   return role === 'media' ? 'transmissao' : 'completo';
 }
+
+/** Área "Destaque" (votação do melhor jogador): só dono e gestor. Administrador do evento e
+ *  mídia não — nem no menu, nem pela rota digitada à mão. */
+export function canUseVotingArea(role: TournamentRole | null): boolean {
+  return role === 'owner' || role === 'manager';
+}

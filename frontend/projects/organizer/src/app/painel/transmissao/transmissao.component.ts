@@ -1,4 +1,5 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, signal, viewChild } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { interviewOnAirAt, type BroadcastFinalMode, type KocRoundEndScreen } from '../data/broadcast-control';
 import { resolveCourtNames } from '../data/matches-repository';
@@ -32,6 +33,15 @@ import { TransmissaoMultiComponent } from './transmissao-multi.component';
 import { TransmissaoPrejogoComponent } from './transmissao-prejogo.component';
 import { TransmissaoRankingComponent } from './transmissao-ranking.component';
 import { courtChipsOf } from './transmissao-selectors';
+import { destaqueRowsOf, votingOnFor } from './transmissao-votacao';
+
+/** "Como funciona no ar" da votação do destaque (canvas C1). */
+const VOTACAO_REGRAS: readonly string[] = [
+  'A chamada mostra a categoria da partida que está no ar. Trocou a partida, troca a categoria.',
+  'Vale a mesma regra do app: parcial em %, escondida na reta final.',
+  'O nome do destaque só vai ao ar depois de "Marcar como anunciado" na tela Destaque.',
+  'Chamada da votação e Doação PIX usam o mesmo canto. O ciclo alterna as duas, nunca juntas.',
+];
 
 const ROUND_END_OPTIONS: readonly { value: KocRoundEndScreen; label: string }[] = [
   { value: 'rodizio', label: 'Rodízio' },
@@ -51,6 +61,8 @@ const PREVIEW_SPOT: Record<TxItemKey, { label: string; spot: string }> = {
   decisivo: { label: 'MOMENTO DECISIVO', spot: 'bc' },
   sponsors: { label: 'Oferecimento', spot: 'tr' },
   donation: { label: 'Doação PIX', spot: 'r' },
+  votingCall: { label: 'Chamada da votação', spot: 'r' },
+  votingWinner: { label: 'Destaque eleito', spot: 'bc' },
   champions: { label: 'Campeões', spot: 'tc' },
   interview: { label: 'Entrevista', spot: 'bc' },
   prejogo: { label: 'Pré-jogo', spot: 'c' },
@@ -97,6 +109,9 @@ const SOBRE: Record<TxItemKey, string> = {
   summary: 'Estatísticas e fluxo do jogo. Ao fim da partida entra sozinho; ligado no meio do jogo vira "Resumo parcial".',
   sponsors: 'Card "Oferecimento" em ciclo no topo da tela. "Mostrar agora" põe na hora, sem esperar o ciclo.',
   donation: 'QR de doação no canto da tela, em ciclo. "Mostrar agora" põe na hora, sem esperar o ciclo.',
+  votingCall:
+    'QR code, prêmio e parcial da categoria do jogo no ar. Entra sozinha em ciclo: 20 s a cada 5 min. A parcial some sozinha quando os finalistas estão definidos. A chamada sai do ar quando a votação da categoria fecha.',
+  votingWinner: 'Só entra depois que você marca o destaque como anunciado. Nunca antes.',
 };
 
 /** Janela do "Desfazer" depois de tirar tudo do ar — o Esc é uma tecla fácil de apertar sem querer. */
@@ -118,7 +133,7 @@ function typingTarget(t: EventTarget | null): boolean {
   changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [TransmissaoDataService],
   host: { '(document:keydown)': 'onKey($event)' },
-  imports: [TransmissaoEntrevistaComponent, TransmissaoPrejogoComponent, TransmissaoRankingComponent, TransmissaoMultiComponent, TransmissaoBolaoComponent, TransmissaoGradeComponent, TransmissaoIntervaloComponent, TransmissaoTelasComponent, TransmissaoLancesComponent, TransmissaoAtletaComponent, TransmissaoComentaristasComponent, TransmissaoGrupoComponent, TransmissaoChaveComponent, TransmissaoEventosComponent, TransmissaoMonitorComponent, RouterLink],
+  imports: [TransmissaoEntrevistaComponent, TransmissaoPrejogoComponent, TransmissaoRankingComponent, TransmissaoMultiComponent, TransmissaoBolaoComponent, TransmissaoGradeComponent, TransmissaoIntervaloComponent, TransmissaoTelasComponent, TransmissaoLancesComponent, TransmissaoAtletaComponent, TransmissaoComentaristasComponent, TransmissaoGrupoComponent, TransmissaoChaveComponent, TransmissaoEventosComponent, TransmissaoMonitorComponent, RouterLink, NgTemplateOutlet],
   template: `
     <div class="og-tx-page">
       <header class="og-tx-bar">
@@ -321,6 +336,44 @@ function typingTarget(t: EventTarget | null): boolean {
                   Mostrar agora
                 </button>
               }
+              @case ('votingCall') {
+                <button
+                  type="button"
+                  class="og-mini-btn og-tx-agora-cfg"
+                  [disabled]="!svc.control().graphics.votingCall || onAir() != null"
+                  [attr.title]="agoraTitle('votingCall')"
+                  (click)="showNow('votingCall')"
+                >
+                  Mostrar agora
+                </button>
+                <ng-container [ngTemplateOutlet]="votacaoRegras" />
+              }
+              @case ('votingWinner') {
+                <div class="og-tx-destaques" role="list" aria-label="Destaque eleito por categoria">
+                  @for (r of destaqueRows(); track r.categoryId) {
+                    <div class="og-tx-destaque" role="listitem">
+                      <div class="og-tx-destaque-info">
+                        <span class="og-tx-destaque-nome">{{ r.name }}</span>
+                        <span class="og-tx-dica">· {{ r.detail }}</span>
+                      </div>
+                      @if (r.canShow) {
+                        <button
+                          type="button"
+                          class="og-mini-btn"
+                          [disabled]="!svc.control().graphics.votingWinner || onAir() != null"
+                          [attr.title]="agoraTitle('votingWinner')"
+                          (click)="showDestaque(r.categoryId)"
+                        >
+                          Mostrar agora
+                        </button>
+                      } @else {
+                        <span class="og-tx-tag">{{ r.reason }}</span>
+                      }
+                    </div>
+                  }
+                </div>
+                <ng-container [ngTemplateOutlet]="votacaoRegras" />
+              }
               @case ('donation') {
                 <button
                   type="button"
@@ -346,6 +399,16 @@ function typingTarget(t: EventTarget | null): boolean {
             }
           </div>
         </section>
+
+        <ng-template #votacaoRegras>
+          <div class="og-tx-label">Como funciona no ar</div>
+          <ul class="og-tx-regras">
+            @for (regra of regrasVotacao; track $index) {
+              <li>{{ regra }}</li>
+            }
+          </ul>
+          <p class="og-tx-dica">Quem opera: gestão e o papel Mídia, como nos outros gráficos. Nada é controlado na tela do overlay.</p>
+        </ng-template>
 
         <og-tx-monitor
           [tournamentId]="id()"
@@ -405,6 +468,7 @@ export class TransmissaoComponent {
       matches: this.svc.matches(),
       queue: this.svc.queue(),
       interview: this.onAir(),
+      votingOn: votingOnFor(this.svc.votingConfig()),
     }).map((g) => ({ ...g, itens: g.itens.map((i) => (i.key === 'lances' ? { ...i, on: this.lanceNoAr() !== null } : i)) })),
   );
   private readonly items = computed(() => txItemsOf(this.groups()));
@@ -476,6 +540,12 @@ export class TransmissaoComponent {
 
   /** O card "Oferecimento" só tem o que mostrar com patrocinador cadastrado no torneio — sem
    *  isso o "Mostrar agora" gravava o comando e o ar não mudava, sem explicar por quê. */
+  /** "Destaque eleito" por categoria: o botão só existe depois do anúncio, com vencedor. */
+  protected readonly destaqueRows = computed(() =>
+    destaqueRowsOf(this.svc.tournament()?.categories ?? [], this.svc.votingConfig(), this.svc.votingStandings()),
+  );
+  protected readonly regrasVotacao = VOTACAO_REGRAS;
+
   protected readonly semPatrocinador = computed(() => (this.svc.tournament()?.sponsors ?? []).length === 0);
 
   constructor() {
@@ -597,7 +667,17 @@ export class TransmissaoComponent {
 
   protected showNow(id: TxItemKey): void {
     const at = Date.now();
+    if (id === 'votingCall') {
+      void this.svc.save({ commands: { votingCallNowAt: at } });
+      return;
+    }
     void this.svc.save({ commands: id === 'donation' ? { donationNowAt: at } : { sponsorsNowAt: at } });
+  }
+
+  /** V3 de uma categoria. Trava aqui também: antes do anúncio o nome nunca vai pro controle. */
+  protected showDestaque(categoryId: string): void {
+    if (!this.destaqueRows().some((r) => r.categoryId === categoryId && r.canShow)) return;
+    void this.svc.save({ commands: { votingWinnerNow: { categoryId, at: Date.now() } } });
   }
 
   protected setRoundEndScreen(kocRoundEndScreen: KocRoundEndScreen): void {

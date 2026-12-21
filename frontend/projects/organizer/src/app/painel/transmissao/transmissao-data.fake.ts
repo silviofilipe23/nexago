@@ -6,6 +6,7 @@ import type { LiveStreamState, LiveStreamWrite } from '../data/live-stream-repos
 import type { TournamentMatch } from '../data/matches-repository';
 import type { RankingParticipant } from '../data/ranking-positions';
 import type { OrganizerTournament } from '../data/tournament.model';
+import type { VotingConfig, VotingStandings } from '../data/tournament-voting';
 import type { AthleteDetails } from './interview-card';
 import type { TransmissaoDataService } from './transmissao-data.service';
 import type { TeamRoster } from './transmissao-selectors';
@@ -66,7 +67,9 @@ type FakedMembers =
   | 'saveAir'
   | 'ensureRanking'
   | 'liveStream'
-  | 'saveLiveStream';
+  | 'saveLiveStream'
+  | 'votingConfig'
+  | 'votingStandings';
 
 export class FakeTransmissaoData implements Pick<TransmissaoDataService, FakedMembers> {
   readonly tournamentId = signal<string | null>(null);
@@ -82,6 +85,8 @@ export class FakeTransmissaoData implements Pick<TransmissaoDataService, FakedMe
   readonly teamRanking = signal<readonly RankingParticipant[]>([]);
   readonly saveError = signal(false);
   readonly liveStream = signal<LiveStreamState | null>(null);
+  readonly votingConfig = signal<VotingConfig | null>(null);
+  readonly votingStandings = signal<Readonly<Record<string, VotingStandings>>>({});
 
   readonly saved: BroadcastControlPatch[] = [];
   readonly savedLiveStreams: LiveStreamWrite[] = [];

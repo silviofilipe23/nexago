@@ -26,7 +26,9 @@ export type BroadcastGraphicId =
   | 'kocRoundEnd'
   | 'champions'
   | 'donation'
-  | 'sponsors';
+  | 'sponsors'
+  | 'votingCall'
+  | 'votingWinner';
 
 export const BROADCAST_GRAPHIC_IDS: readonly BroadcastGraphicId[] = [
   'scoreboard',
@@ -37,6 +39,8 @@ export const BROADCAST_GRAPHIC_IDS: readonly BroadcastGraphicId[] = [
   'champions',
   'donation',
   'sponsors',
+  'votingCall',
+  'votingWinner',
 ];
 
 export type BroadcastGraphics = Record<BroadcastGraphicId, boolean>;
@@ -163,6 +167,15 @@ export function interviewWithDefaults(v1: InterviewV1 & Partial<BroadcastIntervi
 export interface BroadcastCommands {
   donationNowAt: number;
   sponsorsNowAt: number;
+  /** Chamada da votação do destaque (V1/V2) na hora. */
+  votingCallNowAt: number;
+  /** "Destaque eleito" (V3) de UMA categoria — o overlay só exibe se ela já foi anunciada. */
+  votingWinnerNow: VotingWinnerCommand | null;
+}
+
+export interface VotingWinnerCommand {
+  categoryId: string;
+  at: number;
 }
 
 export interface BroadcastControl {
@@ -218,6 +231,8 @@ export const DEFAULT_BROADCAST_CONTROL: BroadcastControl = {
     champions: true,
     donation: true,
     sponsors: true,
+    votingCall: true,
+    votingWinner: true,
   },
   kocRoundEndScreen: 'rodizio',
   finalMode: 'auto',
@@ -237,7 +252,7 @@ export const DEFAULT_BROADCAST_CONTROL: BroadcastControl = {
   atleta: DEFAULT_BROADCAST_ATLETA,
   comentaristas: DEFAULT_BROADCAST_CABINE,
   interview: null,
-  commands: { donationNowAt: 0, sponsorsNowAt: 0 },
+  commands: { donationNowAt: 0, sponsorsNowAt: 0, votingCallNowAt: 0, votingWinnerNow: null },
 };
 
 const SCREENS: readonly KocRoundEndScreen[] = ['rodizio', 'resultado', 'classificadas'];
@@ -341,6 +356,13 @@ function interviewFromRaw(raw: unknown): BroadcastInterview | null {
   };
 }
 
+function votingWinnerFromRaw(raw: unknown): VotingWinnerCommand | null {
+  const d = record(raw);
+  const categoryId = text(d['categoryId']);
+  const at = stamp(d['at']);
+  return categoryId && at > 0 ? { categoryId, at } : null;
+}
+
 /** Valor desconhecido cai no default DO CAMPO — um campo ruim não derruba o doc inteiro. */
 export function broadcastControlFromRaw(raw: unknown): BroadcastControl {
   const d = record(raw);
@@ -371,7 +393,12 @@ export function broadcastControlFromRaw(raw: unknown): BroadcastControl {
     atleta: atletaFromRaw(d['atleta']),
     comentaristas: cabineFromRaw(d['comentaristas']),
     interview: interviewFromRaw(d['interview']),
-    commands: { donationNowAt: stamp(c['donationNowAt']), sponsorsNowAt: stamp(c['sponsorsNowAt']) },
+    commands: {
+      donationNowAt: stamp(c['donationNowAt']),
+      sponsorsNowAt: stamp(c['sponsorsNowAt']),
+      votingCallNowAt: stamp(c['votingCallNowAt']),
+      votingWinnerNow: votingWinnerFromRaw(c['votingWinnerNow']),
+    },
   };
 }
 

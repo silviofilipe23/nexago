@@ -18,6 +18,8 @@ import { OVERLAY_COURT_FOLLOW, overlayCourtContextOf } from './overlay-court';
 import { fetchProfileDisplays, fetchTeamsByIds } from '../../painel/data/teams-repository';
 import type { OrganizerTournament } from '../../painel/data/tournament.model';
 import { watchTournament } from '../../painel/data/tournaments-repository';
+import type { VotingConfig, VotingStandings } from '../../painel/data/tournament-voting';
+import { watchVotingConfig, watchVotingStanding } from '../../painel/data/tournament-voting-repository';
 import { overlayTeamIdsOf } from './overlay-selectors';
 import type { BolaoContagem } from './overlay-bolao';
 
@@ -64,6 +66,32 @@ export class OverlayLiveGateway {
   readonly pointEvents = signal<readonly LivePointEvent[]>([]);
   /** Palpites da partida da tela por dupla (`null` até a 1ª contagem) — alimenta o Bolão ao vivo. */
   readonly palpites = signal<BolaoContagem | null>(null);
+  /** `tournamentVoting/{tid}` (leitura pública). `null` = sem doc = votação desligada. */
+  readonly votingConfig = signal<VotingConfig | null>(null);
+  /** `votingStandings/{cat}` da categoria da partida no ar (chamada V1/V2). */
+  readonly votingStanding = signal<VotingStandings | null>(null);
+  /** `votingStandings/{cat}` da categoria pedida no "Destaque eleito" (V3), só enquanto pedida. */
+  readonly winnerStanding = signal<VotingStandings | null>(null);
+
+  /** Config da votação. Erro (rules antigas, sem rede) vira votação desligada, sem barulho no
+   *  console: o overlay fica horas no ar e a votação é opcional. */
+  watchVotingConfig(tournamentId: string): () => void {
+    this.votingConfig.set(null);
+    return watchVotingConfig(tournamentId, (c) => this.votingConfig.set(c), () => this.votingConfig.set(null));
+  }
+
+  /** Standings da categoria da partida no ar; trocar de categoria = nova assinatura. */
+  watchVotingStanding(tournamentId: string, categoryId: string): () => void {
+    this.votingStanding.set(null);
+    return watchVotingStanding(tournamentId, categoryId, (s) => this.votingStanding.set(s), () => this.votingStanding.set(null));
+  }
+
+  /** Standings da categoria do "Destaque eleito" — o SDK reaproveita o listener se for a mesma
+   *  categoria da partida no ar. */
+  watchWinnerStanding(tournamentId: string, categoryId: string): () => void {
+    this.winnerStanding.set(null);
+    return watchVotingStanding(tournamentId, categoryId, (s) => this.winnerStanding.set(s), () => this.winnerStanding.set(null));
+  }
 
   /** Conta, a cada `PALPITES_POLL_MS`, quantos palpites apontaram cada dupla da partida.
    *

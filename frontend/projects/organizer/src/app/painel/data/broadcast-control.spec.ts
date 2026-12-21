@@ -190,7 +190,37 @@ describe('broadcastControlFromRaw', () => {
 
   it('carimbo inválido de comando vira 0', () => {
     const c = broadcastControlFromRaw({ commands: { donationNowAt: -5, sponsorsNowAt: Number.NaN } });
-    expect(c.commands).toEqual({ donationNowAt: 0, sponsorsNowAt: 0 });
+    expect(c.commands).toEqual({ donationNowAt: 0, sponsorsNowAt: 0, votingCallNowAt: 0, votingWinnerNow: null });
+  });
+
+  describe('votação do destaque', () => {
+    it('doc antigo, sem os campos novos: chamada e destaque ligados, comandos zerados', () => {
+      const c = broadcastControlFromRaw({ graphics: { scoreboard: false }, commands: { donationNowAt: 5 } });
+      expect(c.graphics.votingCall).toBeTrue();
+      expect(c.graphics.votingWinner).toBeTrue();
+      expect(c.commands.votingCallNowAt).toBe(0);
+      expect(c.commands.votingWinnerNow).toBeNull();
+    });
+
+    it('só false explícito desliga as chaves da votação', () => {
+      const c = broadcastControlFromRaw({ graphics: { votingCall: false, votingWinner: 0 } });
+      expect(c.graphics.votingCall).toBeFalse();
+      expect(c.graphics.votingWinner).toBeTrue();
+    });
+
+    it('lê os carimbos da chamada e do destaque eleito', () => {
+      const c = broadcastControlFromRaw({
+        commands: { votingCallNowAt: 1_700, votingWinnerNow: { categoryId: ' cat1 ', at: 1_800 } },
+      });
+      expect(c.commands.votingCallNowAt).toBe(1_700);
+      expect(c.commands.votingWinnerNow).toEqual({ categoryId: 'cat1', at: 1_800 });
+    });
+
+    it('destaque eleito sem categoria ou sem carimbo válido vira null', () => {
+      for (const raw of [{ categoryId: '', at: 10 }, { categoryId: 'cat1', at: 0 }, { at: 10 }, 'cat1', 42]) {
+        expect(broadcastControlFromRaw({ commands: { votingWinnerNow: raw } }).commands.votingWinnerNow).toBeNull();
+      }
+    });
   });
 });
 

@@ -42,24 +42,60 @@ export function overlayLayersOf(
 export interface CommandMemory {
   donationNowAt: number;
   sponsorsNowAt: number;
+  votingCallNowAt: number;
+  /** Carimbo do último "Destaque eleito" (a categoria vem junto no comando). */
+  votingWinnerAt: number;
 }
 
 export interface CommandStep {
   memory: CommandMemory;
   donationNow: boolean;
   sponsorsNow: boolean;
+  votingCallNow: boolean;
+  /** Categoria do "Destaque eleito" que acabou de chegar; `null` = nenhum comando novo. */
+  votingWinnerCategoryId: string | null;
+}
+
+function memoryOf(control: BroadcastControl): CommandMemory {
+  const c = control.commands;
+  return {
+    donationNowAt: c.donationNowAt,
+    sponsorsNowAt: c.sponsorsNowAt,
+    votingCallNowAt: c.votingCallNowAt,
+    votingWinnerAt: c.votingWinnerNow?.at ?? 0,
+  };
+}
+
+function changed(now: number, before: number): boolean {
+  return now > 0 && now !== before;
 }
 
 /** "Mostrar agora" é carimbo: dispara quando o valor MUDA em relação ao snapshot anterior. O 1º
  *  snapshot (`prev === null`) é só linha de base — recarregar o OBS não repete um comando velho. */
 export function nextCommandStep(prev: CommandMemory | null, control: BroadcastControl): CommandStep {
-  const memory = { ...control.commands };
-  if (!prev) return { memory, donationNow: false, sponsorsNow: false };
+  const memory = memoryOf(control);
+  if (!prev) return { memory, donationNow: false, sponsorsNow: false, votingCallNow: false, votingWinnerCategoryId: null };
   return {
     memory,
-    donationNow: memory.donationNowAt > 0 && memory.donationNowAt !== prev.donationNowAt,
-    sponsorsNow: memory.sponsorsNowAt > 0 && memory.sponsorsNowAt !== prev.sponsorsNowAt,
+    donationNow: changed(memory.donationNowAt, prev.donationNowAt),
+    sponsorsNow: changed(memory.sponsorsNowAt, prev.sponsorsNowAt),
+    votingCallNow: changed(memory.votingCallNowAt, prev.votingCallNowAt),
+    votingWinnerCategoryId: changed(memory.votingWinnerAt, prev.votingWinnerAt)
+      ? (control.commands.votingWinnerNow?.categoryId ?? null)
+      : null,
   };
+}
+
+export interface VotingLayers {
+  call: boolean;
+  winner: boolean;
+}
+
+/** Votação do destaque no ar: o que a votação pede (chamada no ciclo com conteúdo; destaque
+ *  anunciado pedido) E a chave do painel. Tarja no ar toma a tela, como nos outros gráficos. */
+export function votingLayersOf(control: BroadcastControl, wants: VotingLayers, interviewOnAir: boolean): VotingLayers {
+  if (interviewOnAir) return { call: false, winner: false };
+  return { call: wants.call && control.graphics.votingCall, winner: wants.winner && control.graphics.votingWinner };
 }
 
 /** Tarja que o overlay recebeu e quando. A duração conta do RECEBIMENTO, nunca do `shownAt`:

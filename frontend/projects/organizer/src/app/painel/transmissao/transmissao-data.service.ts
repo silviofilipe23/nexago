@@ -24,6 +24,8 @@ import { fetchRankingParticipants, rankingSportOf } from '../data/rankings-repos
 import { fetchInterviewProfiles, fetchTeamsByIds } from '../data/teams-repository';
 import type { OrganizerTournament } from '../data/tournament.model';
 import { watchTournament } from '../data/tournaments-repository';
+import type { VotingConfig, VotingStandings } from '../data/tournament-voting';
+import { watchVotingConfig, watchVotingStandings } from '../data/tournament-voting-repository';
 import type { AthleteDetails } from './interview-card';
 import { rosterOf, rosterUidsOf, teamIdsOfMatch, type TeamRoster } from './transmissao-selectors';
 
@@ -51,6 +53,10 @@ export class TransmissaoDataService {
   readonly teamRanking = signal<readonly RankingParticipant[]>([]);
   /** Última escrita recusada/sem rede. A chave volta sozinha (o listener devolve o valor real). */
   readonly saveError = signal(false);
+  /** Votação do destaque (`tournamentVoting/{id}`, pública). `null` = sem doc = desligada. */
+  readonly votingConfig = signal<VotingConfig | null>(null);
+  /** Standings públicos por categoria: o "Destaque eleito" só libera depois de `announced`. */
+  readonly votingStandings = signal<Readonly<Record<string, VotingStandings>>>({});
 
   private generation = 0;
   private readonly hydrated = new Set<string>();
@@ -72,6 +78,8 @@ export class TransmissaoDataService {
       this.control.set(DEFAULT_BROADCAST_CONTROL);
       this.queue.set(EMPTY_INTERVIEW_QUEUE);
       this.liveStream.set(null);
+      this.votingConfig.set(null);
+      this.votingStandings.set({});
       this.rosters.set(new Map());
       this.details.set(new Map());
       this.hydrated.clear();
@@ -95,7 +103,11 @@ export class TransmissaoDataService {
       const unsubControl = watchBroadcastControl(id, (c) => this.control.set(c), () => {});
       const unsubQueue = watchInterviewQueue(id, (q) => this.queue.set(q), () => {});
       const unsubLive = watchLiveStream(id, (s) => this.liveStream.set(s), () => {});
+      const unsubVotingConfig = watchVotingConfig(id, (c) => this.votingConfig.set(c), () => this.votingConfig.set(null));
+      const unsubVotingStandings = watchVotingStandings(id, (s) => this.votingStandings.set(s), () => this.votingStandings.set({}));
       onCleanup(() => {
+        unsubVotingConfig();
+        unsubVotingStandings();
         unsubTournament();
         unsubMatches();
         unsubControl();

@@ -46,6 +46,8 @@ export interface TxInput {
   queue: InterviewQueue;
   /** Tarja no ar agora (a tela decide pelo relógio). */
   interview: BroadcastInterview | null;
+  /** Votação do destaque ligada no torneio (`votingOnFor`). Ausente = desligada. */
+  votingOn?: boolean;
 }
 
 const KOC_ITEMS = BROADCAST_GRAPHICS.filter((g) => g.grupo === 'koc');
@@ -154,6 +156,16 @@ export function txGroupsOf(x: TxInput): TxGroup[] {
       ],
     },
   ];
+  if (x.votingOn) {
+    groups.push({
+      label: 'Votação do destaque',
+      itens: [
+        graphic('votingCall', GRAPHIC('votingCall').descricao),
+        // O "Mostrar agora" do destaque é por categoria, no painel de configurações.
+        graphic('votingWinner', GRAPHIC('votingWinner').descricao, { agora: false }),
+      ],
+    });
+  }
   if (t && tournamentHasKoc(t, x.matches)) {
     groups.push({ label: 'King of the Court', itens: KOC_ITEMS.map((g) => graphic(g.id, g.descricao)) });
   }

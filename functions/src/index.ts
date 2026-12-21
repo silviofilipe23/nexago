@@ -1022,6 +1022,7 @@ export {
   castTournamentVote,
   announceTournamentVoting,
 } from "./tournament-voting-callables";
+export {tournamentVotingRecount} from "./tournament-voting-lifecycle";
 // Reverter W.O. lançado por engano (desfaz chave, final, liga, XP e palpites).
 export {revertMatchWalkover} from "./match-walkover-revert";
 export {publishArenaSite, unpublishArenaSite} from "./arena-sites";

@@ -228,16 +228,15 @@ const publicRow = (r: TallyRow, byUid: ReadonlyMap<string, Candidate>) => ({
 });
 
 /**
- * Full `set` (no merge): numeric fields exist only in `open`, so numbers from a
- * previous `open` write never survive into other phases.
+ * Public standings doc for a full `set` (no merge): numeric fields exist only in
+ * `open`, so numbers from a previous `open` write never survive into other phases.
  */
-export async function writeOpenStandings(
-  db: Firestore,
+export function buildStandingsDoc(
   tournamentId: string,
   categoryId: string,
   tally: VotingTally,
   base: StandingsBase,
-): Promise<void> {
+): Record<string, unknown> {
   const byUid = new Map(tally.candidates.map((c) => [c.uid, c]));
   const doc: Record<string, unknown> = {
     tournamentId,
@@ -259,7 +258,18 @@ export async function writeOpenStandings(
     doc.othersCount = othersCount;
     doc.othersPct = othersPct;
   }
-  await db.doc(votingPaths(tournamentId).standings(categoryId)).set(doc);
+  return doc;
+}
+
+export async function writeOpenStandings(
+  db: Firestore,
+  tournamentId: string,
+  categoryId: string,
+  tally: VotingTally,
+  base: StandingsBase,
+): Promise<void> {
+  await db.doc(votingPaths(tournamentId).standings(categoryId))
+    .set(buildStandingsDoc(tournamentId, categoryId, tally, base));
 }
 
 export type TallyExtra = {
@@ -267,15 +277,9 @@ export type TallyExtra = {
   closedAt: Timestamp | null;
 };
 
-export async function writeTally(
-  db: Firestore,
-  tournamentId: string,
-  categoryId: string,
-  tally: VotingTally,
-  extra: TallyExtra,
-): Promise<void> {
+export function buildTallyDoc(tally: VotingTally, extra: TallyExtra): Record<string, unknown> {
   const {winnerUids, sharedPrize} = pickWinners(tally.rows);
-  await db.doc(votingPaths(tournamentId).tallies(categoryId)).set({
+  return {
     rows: tally.rows,
     totalPoints: tally.rows.reduce((s, r) => s + r.points, 0),
     athleteVoters: tally.athleteVoters,
@@ -287,5 +291,15 @@ export async function writeTally(
     closedBy: extra.closedBy,
     closedAt: extra.closedAt,
     updatedAt: FieldValue.serverTimestamp(),
-  });
+  };
+}
+
+export async function writeTally(
+  db: Firestore,
+  tournamentId: string,
+  categoryId: string,
+  tally: VotingTally,
+  extra: TallyExtra,
+): Promise<void> {
+  await db.doc(votingPaths(tournamentId).tallies(categoryId)).set(buildTallyDoc(tally, extra));
 }

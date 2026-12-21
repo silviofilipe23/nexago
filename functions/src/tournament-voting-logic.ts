@@ -175,6 +175,54 @@ export function nextPhase(input: {
   }
 }
 
+function stableJson(value: unknown): string {
+  if (value === undefined) return "undefined";
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+  const obj = value as Record<string, unknown>;
+  return `{${Object.keys(obj).sort().map((k) => `${JSON.stringify(k)}:${stableJson(obj[k])}`).join(",")}}`;
+}
+
+/** Same content in `fields` (key order ignored): lets the recount skip writes that change nothing. */
+export function sameFields(
+  current: Record<string, unknown> | undefined,
+  next: Record<string, unknown>,
+  fields: readonly string[],
+): boolean {
+  if (!current) return false;
+  return fields.every((f) => stableJson(current[f]) === stableJson(next[f]));
+}
+
+function joinNames(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
+}
+
+/** Push `tournament_voting_closed` para a gestão. */
+export function votingClosedMessage(input: {
+  awardLabel: string;
+  categoryName: string;
+  winnerNames: readonly string[];
+  sharedPrize: boolean;
+}): {title: string; body: string} {
+  const title = `Votação encerrada: ${input.awardLabel}`;
+  const auto = "Anuncie o resultado quando quiser: ele sai sozinho em 2 horas.";
+  if (input.winnerNames.length === 0) {
+    return {title, body: `A votação da categoria ${input.categoryName} fechou sem votos.`};
+  }
+  if (input.sharedPrize) {
+    return {
+      title,
+      body: `Na categoria ${input.categoryName} deu empate entre ${joinNames(input.winnerNames)}: ` +
+        `o prêmio será dividido. ${auto}`,
+    };
+  }
+  return {
+    title,
+    body: `Na categoria ${input.categoryName}, quem levou mais votos foi ${input.winnerNames[0]}. ${auto}`,
+  };
+}
+
 export function awardLabel(
   awardName: string,
   genderBucket: "M" | "F" | null,

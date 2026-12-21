@@ -13,6 +13,8 @@ import {
   tallyBallots,
   voteWeight,
   voterGate,
+  sameFields,
+  votingClosedMessage,
   type BallotLike,
   type Candidate,
   type TallyRow,
@@ -190,5 +192,42 @@ describe("placementFromMatches", () => {
   });
   it("ignores unfinished matches", () => {
     assert.equal(placementFromMatches([m("Final", "A", "B", "", "Scheduled")]).size, 0);
+  });
+});
+
+describe("sameFields", () => {
+  it("ignores key order inside nested objects and fields outside the list", () => {
+    const a = {phase: "open", leaders: [{uid: "a", pct: 60}], updatedAt: 1};
+    const b = {leaders: [{pct: 60, uid: "a"}], phase: "open", updatedAt: 2};
+    assert.equal(sameFields(a, b, ["phase", "leaders"]), true);
+  });
+  it("detects a changed value, a reordered array and a missing doc", () => {
+    const a = {leaders: [{uid: "a"}, {uid: "b"}]};
+    assert.equal(sameFields(a, {leaders: [{uid: "b"}, {uid: "a"}]}, ["leaders"]), false);
+    assert.equal(sameFields({voterCount: 1}, {voterCount: 2}, ["voterCount"]), false);
+    assert.equal(sameFields(undefined, {voterCount: 0}, ["voterCount"]), false);
+  });
+  it("treats a missing field as different from null", () => {
+    assert.equal(sameFields({}, {closedBy: null}, ["closedBy"]), false);
+  });
+});
+
+describe("votingClosedMessage", () => {
+  const base = {awardLabel: "Melhor jogador da competição", categoryName: "Masculino Open"};
+  it("names the single winner and the 2-hour auto announce", () => {
+    const m = votingClosedMessage({...base, winnerNames: ["Ana"], sharedPrize: false});
+    assert.equal(m.title, "Votação encerrada: Melhor jogador da competição");
+    assert.match(m.body, /Masculino Open/);
+    assert.match(m.body, /Ana/);
+    assert.match(m.body, /2 horas/);
+  });
+  it("announces a tie with a shared prize", () => {
+    const m = votingClosedMessage({...base, winnerNames: ["Ana", "Bia", "Caio"], sharedPrize: true});
+    assert.match(m.body, /empate entre Ana, Bia e Caio/);
+    assert.match(m.body, /prêmio será dividido/);
+  });
+  it("says when nobody voted", () => {
+    const m = votingClosedMessage({...base, winnerNames: [], sharedPrize: false});
+    assert.match(m.body, /sem votos/);
   });
 });

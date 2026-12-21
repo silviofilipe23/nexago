@@ -1,6 +1,7 @@
 import {getAuth} from "firebase-admin/auth";
 import {FieldValue, getFirestore, type Firestore} from "firebase-admin/firestore";
 import {HttpsError, onCall} from "firebase-functions/v2/https";
+import * as logger from "firebase-functions/logger";
 import {getFirebaseProjectId} from "./firebase-paths";
 import {CLIENT_FACING_REGIONS} from "./function-regions";
 import {
@@ -46,20 +47,30 @@ export type VotingDeps = {
   deliver: (input: DeliverNotificationInput) => Promise<unknown>;
 };
 
-/** Criação da conta no Auth (`metadata.creationTime`); desconhecida = `null`. */
-async function authAccountCreatedMs(uid: string): Promise<number | null> {
+/**
+ * Criação da conta no Auth (`metadata.creationTime`). Só conta inexistente vira
+ * `null` (tratada como conta nova); qualquer outra falha do Auth recusa o voto
+ * com `unavailable`, para um soluço do Auth não rebaixar ninguém a pendente.
+ */
+export async function authAccountCreatedMs(
+  uid: string,
+  getUser: (uid: string) => Promise<{metadata: {creationTime: string}}> = (u) => getAuth().getUser(u),
+): Promise<number | null> {
+  let creationTime: string;
   try {
-    const user = await getAuth().getUser(uid);
-    const ms = Date.parse(user.metadata.creationTime);
-    return Number.isFinite(ms) ? ms : null;
-  } catch {
-    return null;
+    creationTime = (await getUser(uid)).metadata.creationTime;
+  } catch (err: unknown) {
+    if ((err as {code?: string})?.code === "auth/user-not-found") return null;
+    logger.error(`votação: falha ao ler a criação da conta ${uid}`, err);
+    throw new HttpsError("unavailable", "Não foi possível registrar seu voto agora. Tente de novo.");
   }
+  const ms = Date.parse(creationTime);
+  return Number.isFinite(ms) ? ms : null;
 }
 
 export const defaultVotingDeps: VotingDeps = {
   assertCanManage: assertCanManageTournament,
-  accountCreatedMs: authAccountCreatedMs,
+  accountCreatedMs: (uid) => authAccountCreatedMs(uid),
   deliver: deliverNotificationToUser,
 };
 

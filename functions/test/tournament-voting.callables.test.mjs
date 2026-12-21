@@ -19,7 +19,7 @@ const db = getFirestore();
 
 const {
   saveTournamentVotingConfigCore, castTournamentVoteCore, announceTournamentVotingCore,
-  openCategoryVoting, defaultVotingDeps,
+  openCategoryVoting, defaultVotingDeps, authAccountCreatedMs,
 } = await import('../lib/tournament-voting-callables.js');
 const {votingPaths, computeTally, writeTally} = await import('../lib/tournament-voting-data.js');
 const {sportProfileCode} = await import('../lib/sports/catalog.js');
@@ -270,6 +270,16 @@ describe('openCategoryVoting', () => {
   });
 });
 
+describe('authAccountCreatedMs', () => {
+  test('conta inexistente → null; outra falha do Auth → unavailable; ok → ms', async () => {
+    const fail = (code) => async () => { throw Object.assign(new Error(code), {code}); };
+    assert.equal(await authAccountCreatedMs('u', fail('auth/user-not-found')), null);
+    await rejectsWith(authAccountCreatedMs('u', fail('auth/internal-error')), 'unavailable');
+    const ok = async () => ({metadata: {creationTime: 'Wed, 01 Jan 2025 00:00:00 GMT'}});
+    assert.equal(await authAccountCreatedMs('u', ok), OLD_ACCOUNT);
+  });
+});
+
 describe('castTournamentVote', () => {
   beforeEach(clearFirestore);
 
@@ -417,6 +427,59 @@ describe('castTournamentVote', () => {
     assert.equal((await db.doc(P.ballot('c1', 'n1')).get()).data().pendingPhone, true);
     const lock = (await db.doc(P.phoneLock('c1', '62999990001')).get()).data();
     assert.equal(lock.voterUid, 'p1');
+  });
+
+  test('falha do Auth (não "user-not-found") no re-voto: erro e voto contado intacto', async () => {
+    await seedOpenVoting();
+    await seedUser('p1', {phoneNumber: '62999990001'});
+    await vote('p1', 'a1');
+    const authDown = {...deps, accountCreatedMs: async () => { throw new HttpsError('unavailable', 'Auth fora'); }};
+    await rejectsWith(
+      castTournamentVoteCore(db, PROJECT_ID, 'p1', {tournamentId: TID, categoryId: 'c1', candidateUid: 'b1'}, authDown),
+      'unavailable');
+    const ballot = (await db.doc(P.ballot('c1', 'p1')).get()).data();
+    assert.equal(ballot.pendingPhone, false);
+    assert.equal(ballot.candidateUid, 'a1');
+  });
+
+  test('voto contado nunca volta a pendente: re-voto que daria pendente não grava', async () => {
+    await seedOpenVoting();
+    await seedUser('p1', {phoneNumber: '62999990001'});
+    await vote('p1', 'a1');
+    const unknownAccount = {...deps, accountCreatedMs: async () => null};
+    const res = await castTournamentVoteCore(db, PROJECT_ID, 'p1', {tournamentId: TID, categoryId: 'c1', candidateUid: 'b1'}, unknownAccount);
+    assert.deepEqual(res, {status: 'counted', weight: 1});
+    const ballot = (await db.doc(P.ballot('c1', 'p1')).get()).data();
+    assert.equal(ballot.pendingPhone, false);
+    assert.equal(ballot.newAccount, false);
+    assert.equal(ballot.candidateUid, 'a1');
+  });
+
+  test('dono trocou de celular e votou de novo: takeover no número antigo não apaga o voto dele', async () => {
+    await seedOpenVoting();
+    await seedUser('p1', {phoneNumber: '62999990001'});
+    await seedUser('n1', {phoneNumber: '62999990001', phoneVerified: true});
+    await vote('p1', 'a1');
+    await db.doc('users/p1').update({phoneNumber: '62999990002'});
+    await vote('p1', 'a1');
+    assert.equal((await db.doc(P.phoneLock('c1', '62999990001')).get()).exists, false, 'trava antiga liberada');
+    assert.equal((await db.doc(P.phoneLock('c1', '62999990002')).get()).data().voterUid, 'p1');
+    assert.deepEqual(await vote('n1', 'b1'), {status: 'counted', weight: 1});
+    const p1 = (await db.doc(P.ballot('c1', 'p1')).get()).data();
+    assert.equal(p1.phoneKey, '62999990002');
+    assert.equal(p1.candidateUid, 'a1');
+    assert.equal((await db.doc(P.phoneLock('c1', '62999990001')).get()).data().voterUid, 'n1');
+  });
+
+  test('takeover com trava velha (ballot do dono já é de outro número): só a trava muda', async () => {
+    await seedOpenVoting();
+    await seedUser('p1', {phoneNumber: '62999990002'});
+    await seedUser('n1', {phoneNumber: '62999990001', phoneVerified: true});
+    await vote('p1', 'a1');
+    await db.doc(P.phoneLock('c1', '62999990001')).set({voterUid: 'p1', verified: false});
+    assert.deepEqual(await vote('n1', 'b1'), {status: 'counted', weight: 1});
+    assert.equal((await db.doc(P.ballot('c1', 'p1')).get()).data().phoneKey, '62999990002');
+    assert.deepEqual((await db.doc(P.phoneLock('c1', '62999990001')).get()).data(), {voterUid: 'n1', verified: true});
   });
 
   test('sem telefone no cadastro vota pela conta, sem trava', async () => {

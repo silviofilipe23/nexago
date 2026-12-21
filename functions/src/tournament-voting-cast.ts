@@ -35,12 +35,14 @@ function assertVotingOpen(snap: DocumentSnapshot): void {
 type LockPlan =
   | {kind: "none"}
   | {kind: "claim"; lockRef: DocumentReference}
-  | {kind: "takeover"; lockRef: DocumentReference; previousBallotRef: DocumentReference};
+  | {kind: "takeover"; lockRef: DocumentReference; previousBallotRef: DocumentReference | null};
 
 /**
  * Sem telefone: vota pela conta, sem trava. Trava de outra conta com nascimento
  * diferente (pai e filho no mesmo número): vota sem tocar na trava (ruling T4-c).
  * O "confirmado" de quem segura a trava considera o SMS confirmado depois do voto.
+ * No takeover, o ballot do antigo dono só é apagado se ainda for deste celular:
+ * se ele votou de novo por outro número, só a trava muda de dono.
  */
 async function planPhoneLock(
   tx: Transaction,
@@ -67,9 +69,26 @@ async function planPhoneLock(
   );
   if (decision === "reject") throw votingError("phone_taken", "Este celular já votou nesta categoria.");
   if (decision === "takeover") {
-    return {kind: "takeover", lockRef, previousBallotRef: db.doc(paths.ballot(input.categoryId, holderUid))};
+    const previousBallotRef = db.doc(paths.ballot(input.categoryId, holderUid));
+    const previous = await tx.get(previousBallotRef);
+    const samePhone = previous.exists && previous.get("phoneKey") === phoneKey;
+    return {kind: "takeover", lockRef, previousBallotRef: samePhone ? previousBallotRef : null};
   }
   return {kind: "claim", lockRef};
+}
+
+/** Trava do número antigo, se o voto contado do eleitor mudou de celular e ela ainda é dele. */
+async function ownStaleLock(
+  tx: Transaction,
+  db: Firestore,
+  input: CastVoteInput,
+  previousKey: string,
+  currentKey: string,
+): Promise<DocumentReference | null> {
+  if (!previousKey || previousKey === currentKey) return null;
+  const ref = db.doc(votingPaths(input.tournamentId).phoneLock(input.categoryId, previousKey));
+  const snap = await tx.get(ref);
+  return snap.exists && snap.get("voterUid") === input.voterUid ? ref : null;
 }
 
 export async function castVote(
@@ -103,16 +122,25 @@ export async function castVote(
   const fingerprint = athleteFingerprint(user);
 
   const ballotRef = db.doc(paths.ballot(categoryId, voterUid));
-  await db.runTransaction(async (tx) => {
+  return db.runTransaction(async (tx) => {
     assertVotingOpen(await tx.get(standingsRef));
+    const existing = await tx.get(ballotRef);
+    const existingCounted = existing.exists && existing.get("pendingPhone") !== true;
+    // Voto que já conta nunca volta a pendente: o re-voto que daria pendente
+    // não grava nada (nem a troca de candidato) e devolve o voto atual.
+    if (pendingPhone && existingCounted) {
+      return {status: "counted" as const, weight: existing.get("weight") === 3 ? 3 as const : 1 as const};
+    }
     // Ruling T4-e: voto pendente de SMS não pega nem confere a trava; ela só
     // entra quando o voto conta (inclusive no re-voto depois de confirmar).
     const plan: LockPlan = pendingPhone ?
       {kind: "none"} :
       await planPhoneLock(tx, db, input, fingerprint, verified);
-    const existing = await tx.get(ballotRef);
+    const staleLockRef = existingCounted ?
+      await ownStaleLock(tx, db, input, String(existing.get("phoneKey") ?? ""), fingerprint.phoneKey) : null;
 
-    if (plan.kind === "takeover") tx.delete(plan.previousBallotRef);
+    if (staleLockRef) tx.delete(staleLockRef);
+    if (plan.kind === "takeover" && plan.previousBallotRef) tx.delete(plan.previousBallotRef);
     if (plan.kind !== "none") tx.set(plan.lockRef, {voterUid, verified});
     tx.set(ballotRef, {
       categoryId,
@@ -125,6 +153,6 @@ export async function castVote(
       createdAt: existing.exists ? existing.get("createdAt") : FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     });
+    return {status: pendingPhone ? "pending_phone" as const : "counted" as const, weight};
   });
-  return {status: pendingPhone ? "pending_phone" : "counted", weight};
 }

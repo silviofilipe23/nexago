@@ -359,6 +359,7 @@ import '../../features/tournaments/presentation/tournament_enrolled_athletes_pag
 import '../../features/tournaments/presentation/tournament_prizes_page.dart';
 import '../../features/tournaments/presentation/tournament_predictions_page.dart';
 import '../../features/prize_draw/presentation/prize_draw_page.dart';
+import '../../features/tournament_voting/presentation/tournament_voting_page.dart';
 import '../../features/prize_draw/presentation/prize_requirements_page.dart';
 import '../../features/prize_draw/presentation/prize_story_page.dart';
 import '../../features/tournaments/presentation/tournament_external_invite_page.dart';
@@ -2620,6 +2621,14 @@ final goRouterProvider = Provider<GoRouter>((ref) {
                 ),
               ),
             ],
+          ),
+          GoRoute(
+            path: 'destaque/:categoryId',
+            name: AppRouteNames.tournamentVoting,
+            builder: (context, state) => TournamentVotingPage(
+              tournamentId: state.pathParameters['tournamentId']?.trim() ?? '',
+              categoryId: state.pathParameters['categoryId']?.trim() ?? '',
+            ),
           ),
         ],
       ),

@@ -1057,6 +1057,12 @@ abstract final class AppRoutes {
   static const String tournamentPrizeDrawStory =
       '/torneios/:tournamentId/brindes/story/:prizeId';
 
+  /// Votação do destaque de uma categoria (A2–A5 e o resultado R1):
+  /// `/torneios/:tournamentId/destaque/:categoryId` (destino dos pushes
+  /// `tournament_voting_result` e `tournament_voting_winner`).
+  static const String tournamentVoting =
+      '/torneios/:tournamentId/destaque/:categoryId';
+
   /// Chave interativa (dupla eliminatória): `/torneios/:tournamentId/chave/:categoryId`
   static const String tournamentDoubleEliminationBracket =
       '/torneios/:tournamentId/chave/:categoryId';
@@ -1582,6 +1588,7 @@ abstract final class AppRouteNames {
   static const String tournamentPrizeDrawRequirements =
       'tournamentPrizeDrawRequirements';
   static const String tournamentPrizeDrawStory = 'tournamentPrizeDrawStory';
+  static const String tournamentVoting = 'tournamentVoting';
   static const String tournamentDoubleEliminationBracket =
       'tournamentDoubleEliminationBracket';
   static const String tournamentRegistration = 'tournamentRegistration';

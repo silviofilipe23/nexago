@@ -735,3 +735,30 @@ export function resolvePrizeAward(params: {
 export function closePrizeDraw(tournamentId: string): Promise<unknown> {
   return call('closePrizeDraw', { tournamentId: tournamentId.trim() });
 }
+
+// ── Votação do destaque (tournament-voting-callables.ts) ──────────────────────
+
+export interface SaveTournamentVotingConfigInput {
+  tournamentId: string;
+  enabled: boolean;
+  awardName: string;
+  categories: Record<string, { enabled: boolean; prizeText: string; customAwardName: string | null }>;
+}
+
+/** Grava a configuração; categorias omitidas mantêm a config guardada (merge no servidor). */
+export function saveTournamentVotingConfig(
+  input: SaveTournamentVotingConfigInput,
+): Promise<{ opened: string[]; cancelled: string[] }> {
+  return call<{ opened?: string[]; cancelled?: string[] }>('saveTournamentVotingConfig', {
+    ...input,
+    tournamentId: input.tournamentId.trim(),
+  }).then((r) => ({ opened: r.opened ?? [], cancelled: r.cancelled ?? [] }));
+}
+
+/** Anuncia o resultado de uma categoria já encerrada (`failed-precondition`/`not_closed` se não). */
+export function announceTournamentVoting(tournamentId: string, categoryId: string): Promise<void> {
+  return call('announceTournamentVoting', {
+    tournamentId: tournamentId.trim(),
+    categoryId: categoryId.trim(),
+  }).then(() => undefined);
+}

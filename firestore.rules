@@ -4252,6 +4252,14 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    match /tournamentVoting/{t} {
+      allow read: if true;
+      match /votingStandings/{c} { allow read: if true; }
+      match /votingTallies/{c} { allow read: if isTournamentOwner(t) || isTournamentStaff(t, ['manager']); }
+      match /votingBallots/{b} { allow read: if request.auth != null && resource.data.voterUid == request.auth.uid; }
+    }
+    match /votingAwards/{a} { allow read: if true; }
+
     // Página pública de links (link-in-bio) de arena/organizador.
     // Leitura pública: o site renderiza `/a/{slug}` e `/o/{slug}` sem login.
     // Escrita do PERFIL só via Cloud Function (`saveLinkPageProfile`): trocar o

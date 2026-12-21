@@ -216,8 +216,8 @@ export function votingBallotView(myBallot: VotingMyBallot | null, candidateUids:
 }
 
 /**
- * Qual tela mostrar. Em `final_stretch` quem já votou vê `voted`; quem ainda não (ou tem voto pendente)
- * vê `final_stretch` (a escolha com o aviso de reta final).
+ * Qual tela mostrar. Em `final_stretch` (RC5) quem está logado sempre vê `final_stretch` (placar
+ * escondido; o voto atual vem de `votingBallotView` e ainda pode ser trocado).
  */
 export function votingScreenState(input: VotingScreenInput): VotingScreenState {
   const { standings } = input;
@@ -226,8 +226,9 @@ export function votingScreenState(input: VotingScreenInput): VotingScreenState {
   if (standings.phase === 'announced') return 'result';
   if (standings.phase === 'closed') return 'closed_waiting';
   if (!input.signedIn) return 'login';
+  if (standings.phase === 'final_stretch') return 'final_stretch';
   if (votingBallotView(input.myBallot, input.candidateUids).voted) return 'voted';
-  return standings.phase === 'final_stretch' ? 'final_stretch' : 'choose';
+  return 'choose';
 }
 
 /** Colegas de equipe do visitante: candidatos com o mesmo `teamId` do candidato dele (RC2). */

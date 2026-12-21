@@ -100,12 +100,12 @@ describe('votingScreenState', () => {
     ).toBe('choose');
   });
 
-  it('final stretch: login, voted, else final_stretch', () => {
+  it('final stretch (RC5): login when signed out, always final_stretch when signed in', () => {
     expect(votingScreenState({ ...base, signedIn: false, standings: standings('final_stretch') })).toBe('login');
     expect(votingScreenState({ ...base, standings: standings('final_stretch') })).toBe('final_stretch');
     expect(
       votingScreenState({ ...base, standings: standings('final_stretch'), myBallot: { candidateUid: 'a', weight: 1 } }),
-    ).toBe('voted');
+    ).toBe('final_stretch');
   });
 
   it('closed → closed_waiting and announced → result, even signed out', () => {

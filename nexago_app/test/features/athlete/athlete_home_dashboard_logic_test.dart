@@ -1,4 +1,4 @@
-// Testes dos KPIs e da série de evolução da Home do atleta.
+// Testes dos KPIs da Home do atleta e da escala de gráfico.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nexago_app/features/athlete/domain/athlete_home_dashboard_logic.dart';
@@ -225,67 +225,6 @@ void main() {
     });
   });
 
-  group('buildAthleteEvolutionSeries', () {
-    final now = DateTime(2026, 8, 15);
-
-    test('12 buckets com labels pt-BR capitalizados', () {
-      final series = buildAthleteEvolutionSeries(matches: const [], now: now);
-
-      expect(series.monthLabels, hasLength(12));
-      expect(series.games, hasLength(12));
-      expect(series.winRatePct, hasLength(12));
-      expect(series.monthLabels, [
-        'Set',
-        'Out',
-        'Nov',
-        'Dez',
-        'Jan',
-        'Fev',
-        'Mar',
-        'Abr',
-        'Mai',
-        'Jun',
-        'Jul',
-        'Ago',
-      ]);
-    });
-
-    test('partidas fora da janela de 12 meses são ignoradas', () {
-      final series = buildAthleteEvolutionSeries(
-        matches: [
-          // Fora: 13 meses atrás e mês futuro.
-          makeMatch(id: 'velha', playedAt: DateTime(2025, 8, 20)),
-          makeMatch(id: 'futura', playedAt: DateTime(2026, 9, 1)),
-          // Dentro: primeiro e último bucket.
-          makeMatch(id: 'set25', playedAt: DateTime(2025, 9, 10)),
-          makeMatch(id: 'ago26a', playedAt: DateTime(2026, 8, 1)),
-          makeMatch(id: 'ago26b', playedAt: DateTime(2026, 8, 9)),
-        ],
-        now: now,
-      );
-
-      expect(series.games.first, 1);
-      expect(series.games.last, 2);
-      expect(series.games.reduce((a, b) => a + b), 3);
-    });
-
-    test('winRatePct 0 em mês sem jogos e arredondado quando há', () {
-      final series = buildAthleteEvolutionSeries(
-        matches: [
-          makeMatch(id: 'a', playedAt: DateTime(2026, 8, 1)),
-          makeMatch(id: 'b', playedAt: DateTime(2026, 8, 2)),
-          makeMatch(id: 'c', playedAt: DateTime(2026, 8, 3), win: false),
-        ],
-        now: now,
-      );
-
-      expect(series.winRatePct.last, 67);
-      // Julho não teve jogos: 0, sem divisão por zero.
-      expect(series.winRatePct[10], 0);
-      expect(series.winRatePct.take(11).every((pct) => pct == 0), isTrue);
-    });
-  });
-
   group('chartScale', () {
     test('folga de 15% no topo e 25% na base', () {
       final scale = chartScale([10, 20]);
@@ -324,28 +263,6 @@ void main() {
 
       expect(values, [0.0, 0.0]);
       expect(values.every((v) => !v.isNaN), isTrue);
-    });
-  });
-
-  group('totais da evolução', () {
-    test('soma jogos e vitórias da série', () {
-      const series = AthleteEvolutionSeries(
-        monthLabels: ['jan', 'fev', 'mar'],
-        games: [4, 0, 6],
-        wins: [3, 0, 2],
-        winRatePct: [75, 0, 33],
-      );
-      expect(evolutionTotalGames(series), 10);
-      expect(evolutionTotalWins(series), 5);
-    });
-
-    test('série sem vitórias por mês tira as vitórias da porcentagem', () {
-      const series = AthleteEvolutionSeries(
-        monthLabels: ['jan', 'fev'],
-        games: [4, 10],
-        winRatePct: [50, 30],
-      );
-      expect(evolutionTotalWins(series), 5);
     });
   });
 }

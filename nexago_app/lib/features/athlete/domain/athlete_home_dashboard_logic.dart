@@ -4,8 +4,8 @@ import '../../tournaments/domain/compete_hub_models.dart';
 import 'gamification_models.dart';
 import 'match_history/athlete_match_history_models.dart';
 
-/// KPIs e série de evolução da Home do atleta (paridade com o painel web:
-/// Jogos no mês · Vitórias · Sequência · Ranking + gráfico de 12 meses).
+/// KPIs da Home do atleta (paridade com o painel web: Jogos no mês ·
+/// Vitórias · Sequência · Ranking) e a escala de gráfico.
 /// Módulo puro — sem Flutter, sem Firestore.
 
 enum AthleteHomeKpiTone { green, orange }
@@ -98,82 +98,6 @@ List<AthleteHomeKpi> buildAthleteHomeKpis({
       tone: AthleteHomeKpiTone.green,
     ),
   ];
-}
-
-/// Série mensal real (últimos [monthLabels.length] meses) a partir das
-/// partidas concluídas do histórico.
-class AthleteEvolutionSeries {
-  const AthleteEvolutionSeries({
-    required this.monthLabels,
-    required this.games,
-    required this.winRatePct,
-    this.wins = const [],
-  });
-
-  final List<String> monthLabels;
-  final List<int> games;
-
-  /// Vitórias no mês. Vazio em séries montadas à mão (testes antigos): aí os
-  /// totais saem da porcentagem.
-  final List<int> wins;
-
-  /// % de vitórias no mês; 0 quando não houve jogos.
-  final List<int> winRatePct;
-}
-
-AthleteEvolutionSeries buildAthleteEvolutionSeries({
-  required List<AthleteMatchHistoryItem> matches,
-  required DateTime now,
-  int monthCount = 12,
-}) {
-  final currentKey = monthKeyOf(now);
-  final keys = [
-    for (var i = 0; i < monthCount; i++) currentKey - (monthCount - 1) + i,
-  ];
-
-  final games = <int, int>{for (final key in keys) key: 0};
-  final wins = <int, int>{for (final key in keys) key: 0};
-  for (final match in matches) {
-    final key = monthKeyOf(match.playedAt);
-    if (!games.containsKey(key)) continue;
-    games[key] = games[key]! + 1;
-    if (match.isWin) wins[key] = wins[key]! + 1;
-  }
-
-  final monthFormat = DateFormat('MMM', 'pt_BR');
-  String labelOf(int key) {
-    final label = monthFormat
-        .format(DateTime(key ~/ 12, key % 12 + 1))
-        .replaceAll('.', '');
-    if (label.isEmpty) return label;
-    return label[0].toUpperCase() + label.substring(1);
-  }
-
-  return AthleteEvolutionSeries(
-    monthLabels: [for (final key in keys) labelOf(key)],
-    games: [for (final key in keys) games[key]!],
-    wins: [for (final key in keys) wins[key]!],
-    winRatePct: [
-      for (final key in keys)
-        games[key]! > 0 ? (wins[key]! / games[key]! * 100).round() : 0,
-    ],
-  );
-}
-
-/// Jogos somados nos meses da série.
-int evolutionTotalGames(AthleteEvolutionSeries series) =>
-    series.games.fold(0, (sum, g) => sum + g);
-
-/// Vitórias somadas nos meses da série.
-int evolutionTotalWins(AthleteEvolutionSeries series) {
-  if (series.wins.length == series.games.length) {
-    return series.wins.fold(0, (sum, w) => sum + w);
-  }
-  var total = 0;
-  for (var i = 0; i < series.games.length; i++) {
-    total += (series.games[i] * series.winRatePct[i] / 100).round();
-  }
-  return total;
 }
 
 /// Escala do gráfico com folga no topo (15%) e na base (25%). Série constante

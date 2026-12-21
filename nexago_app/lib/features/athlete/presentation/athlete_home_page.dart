@@ -12,7 +12,6 @@ import '../../../core/ui/app_snackbar.dart';
 import '../../../core/ui/nexa_async_view.dart';
 import '../../../core/ui/nexa_skeleton.dart';
 import '../../arenas/domain/my_booking_item.dart';
-import '../../cashback/application/cashback_providers.dart';
 import '../../tournaments/data/my_tournament_registrations_repository.dart';
 import '../../tournaments/data/tournament_partner_invite_service.dart';
 import '../../tournaments/domain/registration_progress_logic.dart';
@@ -22,7 +21,6 @@ import '../../home_banners/presentation/widgets/home_news_section.dart';
 import '../../athlete_plus/presentation/widgets/athlete_plus_waitlist_card.dart';
 import '../../messages/application/messages_providers.dart';
 import '../domain/athlete_display_name.dart';
-import '../domain/athlete_home_dashboard_logic.dart';
 import '../domain/athlete_home_registration_progress_providers.dart';
 import '../domain/athlete_notifications_providers.dart';
 import '../domain/athlete_profile_providers.dart';
@@ -30,12 +28,10 @@ import '../domain/athlete_shell_providers.dart';
 import '../domain/booking_played_today.dart';
 import '../domain/gamification_providers.dart';
 import '../domain/sand_rank/sand_rank_providers.dart';
-import '../domain/match_history/athlete_match_history_providers.dart';
 import 'booking_details_page.dart';
 import 'widgets/athlete_home/athlete_account_sheet.dart';
 import 'widgets/athlete_home/athlete_home_tour.dart';
 import 'widgets/athlete_home/athlete_home_competitions_section.dart';
-import 'widgets/athlete_home/athlete_home_evolution_chart.dart';
 import 'widgets/athlete_home/athlete_home_now_carousel.dart';
 import 'widgets/athlete_home/athlete_home_following_matches_section.dart';
 import 'widgets/athlete_profile_avatar.dart';
@@ -53,7 +49,7 @@ import '../../birthday_gift/presentation/widgets/birthday_gift_home_card.dart';
 /// "Agora" (Modo Focus no dia do evento, próximo treino, próxima reserva) →
 /// "Pra resolver" (cobranças, convites, avaliações, pagamentos, feedback, numa
 /// faixa que desliza) → inscrição em andamento → atalhos → cards do momento e
-/// novidades → acompanhando → torneios e ligas → evolução → blog. Cards sem
+/// novidades → acompanhando → torneios e ligas → blog. Cards sem
 /// moldura, cor por função, Sora só em títulos e números.
 class AthleteHomePage extends ConsumerWidget {
   const AthleteHomePage({super.key});
@@ -193,45 +189,6 @@ class AthleteHomePage extends ConsumerWidget {
                       // Loja: sem card na Home — fica na aba da barra.
                       // NexaSquad: na Home, só o atalho da linha de atalhos
                       // (o card segue no perfil).
-                      // Evolução: jogos e vitórias só com histórico de
-                      // partidas; Desafios e cashback sempre.
-                      Consumer(
-                        builder: (context, ref, _) {
-                          final matches = ref
-                                  .watch(
-                                    currentAthleteMatchHistoryBundleProvider,
-                                  )
-                                  .valueOrNull
-                                  ?.matches ??
-                              const [];
-                          return Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                              AppSpacing.screenH,
-                              0,
-                              AppSpacing.screenH,
-                              AppSpacing.sectionGap,
-                            ),
-                            child: AthleteHomeEvolutionChart(
-                              series: matches.isEmpty
-                                  ? null
-                                  : buildAthleteEvolutionSeries(
-                                      matches: matches,
-                                      now: DateTime.now(),
-                                    ),
-                              xpCurrent: summary.xpInCurrentLevel,
-                              xpGoal: _xpPerLevel,
-                              onChallengesTap: () => context.pushNamed(
-                                AppRouteNames.athleteQuest,
-                              ),
-                              cashbackCents:
-                                  ref.watch(cashbackPillCentsProvider),
-                              onCashbackTap: () => context.pushNamed(
-                                AppRouteNames.athleteCashback,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
                       // Blog: os posts mais recentes; sem post, some.
                       const HomeBlogSection(),
                       // Mesmo racional dos convites: comunidade vazia não
@@ -469,7 +426,7 @@ class _AthleteHomeSkeleton extends StatelessWidget {
   }
 }
 
-/// XP de cada nível: enche o anel do avatar e a pílula dos Desafios.
+/// XP de cada nível: enche o anel do avatar.
 const int _xpPerLevel = 100;
 
 /// Primeiro nome do atleta, mesma regra que o header antigo usava.

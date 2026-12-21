@@ -15,6 +15,7 @@ import { AtPanelShellComponent } from '../painel/at-panel-shell.component';
 import { NxPageLoadingComponent } from '../shared/loading/nx-page-loading.component';
 import { NxSkeletonComponent } from '../shared/loading/nx-skeleton.component';
 import { ACHIEVEMENT_CATALOG, buildAchievementViewModels } from './achievement-catalog';
+import { VotingAwardsSectionComponent } from './voting-awards-section.component';
 import { AthleteGamificationService } from './athlete-gamification.service';
 import { sportLabelForCode } from '../data/sport-catalog';
 import { athleteLevelLabel } from './profile-format';
@@ -392,6 +393,7 @@ export interface ProfileStatRow {
     AuthShellComponent,
     AthleteHighlightsGalleryComponent,
     NxPhotoLightboxComponent,
+    VotingAwardsSectionComponent,
   ],
   templateUrl: './athlete-public-profile.component.html',
   styleUrl: './athlete-public-profile.component.scss',

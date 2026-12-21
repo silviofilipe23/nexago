@@ -27,6 +27,8 @@ const PUBLIC_PATHS = new Set([
   'sorteios',
   // Página pública do Ranking Escada; o convite tem guard na filha.
   'ranking-escada',
+  // Votação do destaque: o link do QR do telão abre sem login (votar pede conta).
+  'votacao',
   '**',
 ]);
 
@@ -80,6 +82,16 @@ describe('app.routes', () => {
   });
 
   // As três abas leem UM store (a rota vazia componentless provê): trocar de aba não relê a callable.
+  it('Votação do destaque: escolher a categoria e votar abrem sem login', async () => {
+    const route = routes.find((r) => r.path === 'votacao');
+    expect(route?.canActivate).toBeUndefined();
+    expect(route?.loadChildren).toBeDefined();
+    expect(routes.indexOf(route!)).toBeLessThan(routes.findIndex((r) => r.path === '**'));
+    const { VOTACAO_ROUTES } = await import('./votacao/votacao.routes');
+    expect(VOTACAO_ROUTES.map((r) => r.path)).toEqual([':tournamentId', ':tournamentId/:categoryId']);
+    expect(VOTACAO_ROUTES.every((r) => (r.canActivate ?? []).length === 0)).toBeTrue();
+  });
+
   it('Squad exige login e onboarding, e as abas dividem o store', async () => {
     const route = routes.find((r) => r.path === 'squad');
     expect(route?.canActivate).toEqual([authGuard, onboardingGuard]);

@@ -373,6 +373,13 @@ export const routes: Routes = [
     loadChildren: () => import('./escada/escada.routes').then((m) => m.ESCADA_ROUTES),
   },
   {
+    // Votação do destaque: o link do QR do telão (`/votacao/:tid` e `/votacao/:tid/:cat`), aberto a
+    // visitante (votar pede conta). Fora dos prefixos que o app reivindica como App Link, então abre
+    // sempre no navegador. Telas e SDK em `votacao/votacao.routes.ts`, carregados sob demanda.
+    path: 'votacao',
+    loadChildren: () => import('./votacao/votacao.routes').then((m) => m.VOTACAO_ROUTES),
+  },
+  {
     // Área do professor: vínculos com arenas (Minhas arenas e o detalhe de cada vínculo). Mora no
     // portal do atleta porque é a mesma conta global — não existe portal do professor.
     path: 'professor',

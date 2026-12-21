@@ -1,0 +1,360 @@
+<app-at-panel-shell [userName]="accountLabel()" [guest]="guest()">
+  <div class="vt-page">
+    <a class="vt-back" [routerLink]="tournamentPath">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
+      Categorias da votação
+    </a>
+
+    @if (screen() === 'loading') {
+      <div class="rf-state" role="status" aria-live="polite">
+        <span class="rf-spinner" aria-hidden="true"></span>
+        <span>Carregando a votação…</span>
+      </div>
+    } @else if (screen() === 'error') {
+      <div class="rf-state rf-state--error" role="alert">
+        <p>{{ loadError() }}</p>
+        <button type="button" class="rf-btn" (click)="reload()">Tentar de novo</button>
+      </div>
+    } @else if (screen() === 'unavailable') {
+      <div class="rf-state">
+        <p class="rf-state-title">Esta votação não está disponível</p>
+        <p>O link pode estar incompleto, ou a votação desta categoria foi desligada.</p>
+      </div>
+    } @else if (standing(); as s) {
+      @if (screen() === 'login') {
+        <!-- W1 · link aberto: sem login -->
+        <section class="vt-hero">
+          <div class="vt-row">
+            @if (s.phase === 'final_stretch') {
+              <span class="vt-tag vt-tag--hid">Reta final</span>
+            } @else {
+              <span class="vt-tag vt-tag--open">Votação aberta</span>
+            }
+            <span class="vt-sp"></span>
+            <span class="vt-kick">{{ tournamentName() }}</span>
+          </div>
+          <h1 class="vt-title">{{ s.awardLabel }}</h1>
+          <p class="vt-mut">
+            {{ categoryName() }}@if (s.prizeText) { · vale <b>{{ s.prizeText }}</b>}
+          </p>
+        </section>
+
+        @if (s.phase === 'final_stretch') {
+          <div class="rf-card vt-lock-card">
+            <div class="vt-row">
+              <span class="vt-ico vt-ico--lock" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>
+              </span>
+              <div>
+                <h2 class="vt-h2">Placar escondido</h2>
+                <p class="vt-mut">A final já tem os dois finalistas. O resultado sai na premiação.</p>
+              </div>
+            </div>
+          </div>
+          <p class="vt-kick">{{ s.candidateCount }} atletas</p>
+        } @else {
+          <p class="vt-kick">Parcial agora · {{ s.candidateCount }} atletas</p>
+        }
+
+        <div class="vt-list">
+          @for (row of guestRows(); track row.uid) {
+            <div class="vt-cand vt-cand--static">
+              <span class="rf-avatar">
+                @if (row.photoUrl) { <img [src]="row.photoUrl" alt="" /> } @else { {{ row.initials }} }
+              </span>
+              <span class="vt-cand-info">
+                <span class="vt-cand-name">{{ row.name }}</span>
+                @if (row.pct !== null) {
+                  <span class="vt-track"><i [style.width.%]="row.pct"></i></span>
+                }
+              </span>
+              @if (row.pct !== null) {
+                <span class="vt-pct">{{ row.pct }}%</span>
+              }
+            </div>
+          }
+        </div>
+        @if (!showAll() && guestRows().length < s.candidates.length) {
+          <button type="button" class="vt-link" (click)="showAll.set(true)">Ver os {{ s.candidateCount }} atletas</button>
+        }
+
+        <div class="vt-actions">
+          <button type="button" class="rf-btn rf-btn--primary rf-btn--block" (click)="goToLogin()">Entrar para votar</button>
+          <button type="button" class="rf-btn rf-btn--block" (click)="goToSignup()">Criar conta</button>
+          <p class="rf-fine vt-center">Conta nova confirma o celular por SMS antes de votar. Um voto por celular.</p>
+        </div>
+      } @else if (screen() === 'choose' || screen() === 'final_stretch') {
+        <!-- A2 · escolher / A4 · reta final -->
+        <header class="vt-head">
+          <span class="vt-kick">{{ categoryName() }}</span>
+          <h1 class="vt-title">{{ s.awardLabel }}</h1>
+        </header>
+
+        @if (screen() === 'final_stretch') {
+          <div class="rf-card vt-lock-card">
+            <div class="vt-row">
+              <span class="vt-ico vt-ico--lock" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>
+              </span>
+              <div>
+                <h2 class="vt-h2">Placar escondido</h2>
+                <p class="vt-mut">A final já tem os dois finalistas. O resultado sai na premiação.</p>
+              </div>
+            </div>
+          </div>
+          <div class="vt-row">
+            <span class="vt-kick">Ainda dá para votar</span>
+            <span class="vt-sp"></span>
+            <span class="vt-tag vt-tag--hid">Reta final</span>
+          </div>
+        } @else if (weighsThree()) {
+          <div class="rf-card vt-row vt-weight">
+            <span class="vt-tag vt-tag--w3">Vale 3</span>
+            <p class="vt-mut">Você joga nesta categoria, então seu voto vale 3 aqui. Nas outras, vale 1.</p>
+          </div>
+        }
+
+        @if (ballotView().pending) {
+          <p class="vt-notice" role="status">Confirme seu celular para o voto contar</p>
+        }
+
+        <label class="vt-sr-only" for="vt-search">Buscar atleta</label>
+        <input
+          id="vt-search"
+          class="vt-input"
+          type="search"
+          autocomplete="off"
+          [placeholder]="'Buscar entre os ' + s.candidateCount + ' atletas'"
+          [value]="query()"
+          (input)="setQuery($any($event.target).value)"
+        />
+
+        <div class="vt-list">
+          @for (row of rows(); track row.uid) {
+            @if (row.state === 'enabled') {
+              <button
+                type="button"
+                class="vt-cand"
+                [class.vt-cand--on]="row.uid === chosenUid()"
+                [attr.aria-pressed]="row.uid === chosenUid()"
+                (click)="choose(row.uid)"
+              >
+                <span class="vt-radio" aria-hidden="true"></span>
+                <span class="rf-avatar">
+                  @if (row.photoUrl) { <img [src]="row.photoUrl" alt="" /> } @else { {{ row.initials }} }
+                </span>
+                <span class="vt-cand-info">
+                  <span class="vt-cand-name">{{ row.name }}</span>
+                  @if (row.teamLabel) {
+                    <span class="vt-cand-sub">{{ row.teamLabel }}</span>
+                  }
+                  @if (row.pct !== null) {
+                    <span class="vt-track"><i [style.width.%]="row.pct"></i></span>
+                  }
+                </span>
+                @if (row.pct !== null) {
+                  <span class="vt-pct">{{ row.pct }}%</span>
+                }
+                @if (screen() === 'final_stretch' && ballotView().voted && row.uid === ballotView().preselectedUid) {
+                  <span class="vt-tag vt-tag--open">Seu voto</span>
+                }
+              </button>
+            } @else {
+              <div class="vt-cand vt-cand--off">
+                <span class="rf-avatar">{{ row.initials }}</span>
+                <span class="vt-cand-info">
+                  <span class="vt-cand-name">{{ row.name }} · {{ row.state === 'self' ? 'você' : 'seu parceiro' }}</span>
+                  <span class="vt-cand-sub">
+                    {{ row.state === 'self' ? 'Não dá para votar em si mesmo' : 'Não dá para votar no parceiro' }}
+                  </span>
+                </span>
+              </div>
+            }
+          } @empty {
+            <p class="rf-fine">Nenhum atleta com esse nome.</p>
+          }
+        </div>
+
+        <div class="vt-actions">
+          @if (voteError(); as error) {
+            <p class="vt-error" role="alert">{{ error }}</p>
+          }
+          @if (screen() === 'final_stretch' && keepsCurrentVote()) {
+            <button type="button" class="rf-btn rf-btn--block" disabled>Trocar meu voto</button>
+          } @else {
+            <button
+              type="button"
+              class="rf-btn rf-btn--primary rf-btn--block"
+              [disabled]="!chosenName() || voting()"
+              (click)="confirm()"
+            >
+              {{ chosenName() ? 'Confirmar voto em ' + chosenName() : 'Confirmar voto' }}
+            </button>
+          }
+          <p class="rf-fine vt-center">
+            {{ screen() === 'final_stretch' ? 'A votação fecha no fim da final.' : 'Voto secreto. Dá para trocar até a votação fechar.' }}
+          </p>
+        </div>
+      } @else if (screen() === 'voted') {
+        <!-- A3 · voto registrado -->
+        <header class="vt-head">
+          <span class="vt-kick">{{ categoryName() }}</span>
+          <h1 class="vt-title">{{ s.awardLabel }}</h1>
+        </header>
+
+        <div class="rf-card vt-row">
+          <span class="vt-ico vt-ico--ok" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+          </span>
+          <div>
+            <h2 class="vt-h2">Voto registrado</h2>
+            @if (countedVote(); as v) {
+              <p class="vt-mut">Você votou em <b>{{ v.name }}</b>. Seu voto valeu {{ v.weight }}.</p>
+            }
+          </div>
+        </div>
+
+        <div class="rf-card">
+          <div class="vt-row">
+            <span class="vt-kick">Parcial agora</span>
+            <span class="vt-sp"></span>
+            <span class="vt-tag vt-tag--open">Aberta</span>
+          </div>
+          @for (bar of partialRows(); track bar.key) {
+            <div class="vt-bar" [class.vt-bar--others]="bar.aggregate">
+              <span class="vt-bar-name">{{ bar.name }}</span>
+              <span class="vt-track"><i [style.width.%]="bar.pct"></i></span>
+              <span class="vt-pct">{{ bar.pct }}%</span>
+            </div>
+          }
+          <p class="rf-fine">Em % dos pontos. O placar some quando os dois finalistas estiverem definidos.</p>
+        </div>
+
+        <div class="rf-card">
+          <h2 class="vt-h3">Chame a torcida</h2>
+          <p class="vt-mut">Mande o link da votação. Quem não tem conta cria uma e confirma o celular para votar.</p>
+          <button type="button" class="rf-btn rf-btn--primary rf-btn--small" (click)="share()">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 14v5h14v-5"></path></svg>
+            Compartilhar link
+          </button>
+          @if (shareNotice(); as notice) {
+            <p class="rf-fine" role="status">{{ notice }}</p>
+          }
+        </div>
+
+        <div class="vt-actions">
+          <button type="button" class="rf-btn rf-btn--block" (click)="startChange()">Trocar meu voto</button>
+          <p class="rf-fine vt-center">Fecha quando a final da categoria terminar.</p>
+        </div>
+      } @else if (screen() === 'sms') {
+        <!-- A5 · conta nova confirma o celular -->
+        <header class="vt-head">
+          <span class="vt-kick">Antes de votar</span>
+          <h1 class="vt-title">Confirme seu celular</h1>
+        </header>
+
+        <section class="vt-hero">
+          <h2 class="vt-h2">Falta um passo para votar</h2>
+          <p class="vt-mut">
+            Contas criadas depois que a votação abriu confirmam o celular por SMS. É o que mantém a votação justa:
+            <b>um voto por celular</b>.
+          </p>
+        </section>
+
+        <app-phone-verification (verified)="onPhoneVerified()" />
+
+        @if (voting()) {
+          <div class="rf-state" role="status" aria-live="polite">
+            <span class="rf-spinner" aria-hidden="true"></span>
+            <span>Registrando seu voto…</span>
+          </div>
+        }
+        @if (voteError(); as error) {
+          <p class="vt-error" role="alert">{{ error }}</p>
+        }
+
+        <div class="rf-card vt-mut">
+          <p>Seu voto em <b>{{ smsCandidateName() }}</b> está guardado e entra assim que o celular for confirmado.</p>
+        </div>
+        <button type="button" class="rf-btn rf-btn--block" (click)="cancelSms()">Voltar</button>
+      } @else if (screen() === 'closed_waiting') {
+        <section class="vt-hero">
+          <span class="vt-tag vt-tag--hid">Votação encerrada</span>
+          <span class="vt-kick">{{ categoryName() }}</span>
+          <h1 class="vt-title">{{ s.awardLabel }}</h1>
+          <p class="vt-mut">A votação fechou. O resultado sai na premiação.</p>
+        </section>
+        @if (countedVote(); as v) {
+          <div class="rf-card vt-mut">
+            <p>Seu voto foi em <b>{{ v.name }}</b> e valeu {{ v.weight }}.</p>
+          </div>
+        }
+      } @else if (screen() === 'result') {
+        <!-- R1 · resultado -->
+        <header class="vt-head">
+          <span class="vt-kick">{{ categoryName() }}</span>
+          <h1 class="vt-title">Resultado da votação</h1>
+        </header>
+
+        @if (s.winners.length === 0) {
+          <div class="rf-state">
+            <p class="rf-state-title">Ninguém votou nesta categoria</p>
+            <p>{{ s.awardLabel }}</p>
+          </div>
+        } @else {
+          <section class="vt-winner">
+            <span class="vt-ico vt-ico--star" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z"></path></svg>
+            </span>
+            <span class="vt-kick vt-kick--gold">{{ s.awardLabel }}</span>
+            <h2 class="vt-winner-name">{{ winnerNames() }}</h2>
+            <p class="vt-mut">{{ winnerSubtitle() }}</p>
+            <div class="vt-row vt-row--center">
+              @if (s.prizeText) {
+                <span class="vt-tag vt-tag--w3">{{ s.prizeText }}</span>
+              }
+              @if (s.sharedPrize) {
+                <span class="vt-tag vt-tag--done">Prêmio dividido</span>
+              } @else {
+                <span class="vt-tag vt-tag--done">{{ s.winners[0].pct }}% dos pontos</span>
+              }
+            </div>
+          </section>
+        }
+
+        @if (finalRows().length > 0) {
+          <div class="rf-card">
+            <span class="vt-kick">Como ficou</span>
+            @for (bar of finalRows(); track bar.key) {
+              <div class="vt-bar" [class.vt-bar--others]="bar.aggregate" [class.vt-bar--gold]="bar.highlight">
+                <span class="vt-bar-name">{{ bar.name }}</span>
+                <span class="vt-track"><i [style.width.%]="bar.pct"></i></span>
+                <span class="vt-pct">{{ bar.pct }}%</span>
+              </div>
+            }
+          </div>
+        }
+
+        @if (countedVote(); as v) {
+          <div class="rf-card vt-row">
+            <span class="vt-ico vt-ico--ok vt-ico--small" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+            </span>
+            <p class="vt-mut">Seu voto foi em <b>{{ v.name }}</b> e valeu {{ v.weight }}.</p>
+          </div>
+        }
+
+        @if (decidedText(); as decided) {
+          <div class="rf-card">
+            <h2 class="vt-h3">Como foi decidido</h2>
+            <p class="vt-mut">{{ decided }}</p>
+          </div>
+        }
+
+        @if (profileLink(); as link) {
+          <a class="rf-btn rf-btn--block" [routerLink]="link.path">Ver o perfil de {{ link.firstName }}</a>
+        }
+      }
+    }
+  </div>
+</app-at-panel-shell>

@@ -1,0 +1,56 @@
+<app-at-panel-shell [userName]="accountLabel()" [guest]="guest()">
+  <div class="vt-page">
+    @if (loadError(); as error) {
+      <div class="rf-state rf-state--error" role="alert">
+        <p>{{ error }}</p>
+        <button type="button" class="rf-btn" (click)="reload()">Tentar de novo</button>
+      </div>
+    } @else if (loading()) {
+      <div class="rf-state" role="status" aria-live="polite">
+        <span class="rf-spinner" aria-hidden="true"></span>
+        <span>Carregando a votação…</span>
+      </div>
+    } @else if (entries().length === 0) {
+      <div class="rf-state">
+        <p class="rf-state-title">Esta votação não está disponível</p>
+        <p>O link pode estar incompleto, ou o torneio não tem votação do destaque.</p>
+      </div>
+    } @else {
+      <header class="vt-head">
+        <span class="vt-kick">Torneio</span>
+        <h1 class="vt-title">{{ tournamentName() }}</h1>
+      </header>
+
+      <div class="rf-card">
+        <span class="vt-kick">Vote no destaque de cada categoria</span>
+        @for (entry of entries(); track entry.categoryId) {
+          @if (entry.linked) {
+            <a class="vt-cat" [routerLink]="categoryPath(entry.categoryId)">
+              <span class="vt-cat-info">
+                <span class="vt-cat-name">{{ entry.name }}</span>
+                <span class="vt-mut">{{ entry.subtitle }}</span>
+              </span>
+              @if (entry.phase === 'open' || entry.phase === 'final_stretch') {
+                <span class="vt-cat-action">Votar</span>
+              } @else {
+                <span class="vt-tag" [class.vt-tag--done]="entry.phase === 'announced'">{{ phaseTag[entry.phase] }}</span>
+              }
+            </a>
+          } @else {
+            <div class="vt-cat vt-cat--waiting">
+              <span class="vt-cat-info">
+                <span class="vt-cat-name">{{ entry.name }}</span>
+                <span class="vt-mut">{{ entry.subtitle }}</span>
+              </span>
+              <span class="vt-tag">{{ phaseTag[entry.phase] }}</span>
+            </div>
+          }
+        }
+      </div>
+
+      <div class="rf-card">
+        <p class="vt-mut">Quem joga na categoria vale 3 votos nela. O público vale 1. O voto é secreto.</p>
+      </div>
+    }
+  </div>
+</app-at-panel-shell>

@@ -155,7 +155,7 @@ export function votingDecidedText(standings: VotingStandings): string {
   const people = publicVoters === 1 ? 'pessoa' : 'pessoas';
   return (
     `${verb} ${athleteVoters} dos ${athleteTotal} atletas da categoria (cada voto vale 3) e ` +
-    `${publicVoters} ${people} do público (cada voto vale 1). A votação fechou quando a final terminou.`
+    `${publicVoters} ${people} do público (cada voto vale 1). A votação fechou.`
   );
 }
 

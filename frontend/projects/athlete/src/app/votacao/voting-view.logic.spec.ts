@@ -183,14 +183,14 @@ describe('votingDecidedText', () => {
   it('texto do "Como foi decidido"', () => {
     const s = standings({ phase: 'announced', athleteVoters: 27, athleteTotal: 32, publicVoters: 86 });
     expect(votingDecidedText(s)).toBe(
-      'Votaram 27 dos 32 atletas da categoria (cada voto vale 3) e 86 pessoas do público (cada voto vale 1). A votação fechou quando a final terminou.',
+      'Votaram 27 dos 32 atletas da categoria (cada voto vale 3) e 86 pessoas do público (cada voto vale 1). A votação fechou.',
     );
   });
 
   it('singular quando é um só', () => {
     const s = standings({ phase: 'announced', athleteVoters: 1, athleteTotal: 32, publicVoters: 1 });
     expect(votingDecidedText(s)).toBe(
-      'Votou 1 dos 32 atletas da categoria (cada voto vale 3) e 1 pessoa do público (cada voto vale 1). A votação fechou quando a final terminou.',
+      'Votou 1 dos 32 atletas da categoria (cada voto vale 3) e 1 pessoa do público (cada voto vale 1). A votação fechou.',
     );
   });
 

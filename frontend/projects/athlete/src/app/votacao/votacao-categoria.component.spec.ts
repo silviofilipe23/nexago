@@ -378,7 +378,10 @@ describe('VotacaoCategoriaComponent', () => {
       expect(text(host)).toContain('Outros 2');
       expect(text(host)).toContain('Seu voto foi em Rafael Moura e valeu 3.');
       expect(text(host)).toContain('Como foi decidido');
-      expect(text(host)).toContain('Votaram 27 dos 32 atletas da categoria (cada voto vale 3) e 86 pessoas do público');
+      expect(text(host)).toContain(
+        'Votaram 27 dos 32 atletas da categoria (cada voto vale 3) e 86 pessoas do público (cada voto vale 1). A votação fechou.',
+      );
+      expect(text(host)).not.toContain('quando a final terminou');
       expect(text(host)).toContain('Ver o perfil de Rafael');
       expect(text(host)).not.toContain('Prêmio dividido');
     });

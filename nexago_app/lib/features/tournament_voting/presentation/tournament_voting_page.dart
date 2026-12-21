@@ -12,6 +12,7 @@ import '../domain/tournament_voting.dart';
 import '../domain/tournament_voting_card_logic.dart';
 import '../domain/tournament_voting_logic.dart';
 import '../domain/tournament_voting_page_logic.dart';
+import '../domain/voting_share.dart';
 import 'widgets/voting_choose_view.dart';
 import 'widgets/voting_final_stretch_view.dart';
 import 'widgets/voting_page_parts.dart';
@@ -189,6 +190,8 @@ class _TournamentVotingPageState extends ConsumerState<TournamentVotingPage> {
             categoryName: categoryName,
             countedBallot: counted,
             onOpenProfile: _openProfile,
+            onShareCard:
+                isVotingWinner(standings, viewerUid) ? _openShareCard : null,
           ),
         );
     }
@@ -307,6 +310,16 @@ class _TournamentVotingPageState extends ConsumerState<TournamentVotingPage> {
     await nexaShareUri(
       context,
       votingShareUri(widget.tournamentId, widget.categoryId),
+    );
+  }
+
+  void _openShareCard() {
+    context.pushNamed(
+      AppRouteNames.tournamentVotingCard,
+      pathParameters: {
+        'tournamentId': widget.tournamentId,
+        'categoryId': widget.categoryId,
+      },
     );
   }
 

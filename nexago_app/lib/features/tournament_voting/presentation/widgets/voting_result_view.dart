@@ -18,6 +18,7 @@ class VotingResultView extends StatelessWidget {
     required this.categoryName,
     required this.countedBallot,
     required this.onOpenProfile,
+    this.onShareCard,
   });
 
   final VotingStandings standings;
@@ -26,6 +27,9 @@ class VotingResultView extends StatelessWidget {
   /// Meu voto que contou; `null` sem voto (ou pendente).
   final VotingBallot? countedBallot;
   final ValueChanged<String> onOpenProfile;
+
+  /// Abre o card do destaque (R3); só vem para quem está em `winners`.
+  final VoidCallback? onShareCard;
 
   @override
   Widget build(BuildContext context) {
@@ -40,12 +44,32 @@ class VotingResultView extends StatelessWidget {
         ? winners.first
         : null;
 
+    final onShareCard = winners.isEmpty ? null : this.onShareCard;
+    final footer = [
+      if (onShareCard != null)
+        VotingPrimaryButton(
+          label: 'Compartilhar seu destaque',
+          icon: Icons.ios_share_rounded,
+          onPressed: onShareCard,
+        ),
+      if (soleWinner != null)
+        VotingGhostButton(
+          label: 'Ver o perfil de ${votingFirstName(soleWinner.name)}',
+          onPressed: () => onOpenProfile(soleWinner.uid),
+        ),
+    ];
+
     return VotingScrollWithFooter(
-      footer: soleWinner == null
+      footer: footer.isEmpty
           ? null
-          : VotingGhostButton(
-              label: 'Ver o perfil de ${votingFirstName(soleWinner.name)}',
-              onPressed: () => onOpenProfile(soleWinner.uid),
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < footer.length; i++) ...[
+                  if (i > 0) const SizedBox(height: AppSpacing.sm),
+                  footer[i],
+                ],
+              ],
             ),
       children: [
         if (winners.isEmpty)

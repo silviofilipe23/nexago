@@ -478,8 +478,7 @@ abstract final class AppRoutes {
   /// `ladder_*`, que vêm sem `url` (resolvidos pelo tipo).
   static const String ladders = '/ranking-escada';
   static const String ladderDetail = '/ranking-escada/:ladderId';
-  static const String ladderGroup =
-      '/ranking-escada/:ladderId/grupos/:groupId';
+  static const String ladderGroup = '/ranking-escada/:ladderId/grupos/:groupId';
 
   /// Meu cashback (saldo, regras e extrato). Mesmo caminho do portal e do
   /// `url` dos pushes `cashback_released` / `cashback_expiring`.
@@ -1063,6 +1062,11 @@ abstract final class AppRoutes {
   static const String tournamentVoting =
       '/torneios/:tournamentId/destaque/:categoryId';
 
+  /// Card do destaque para compartilhar (R3), só para o vencedor:
+  /// `/torneios/:tournamentId/destaque/:categoryId/card`.
+  static const String tournamentVotingCard =
+      '/torneios/:tournamentId/destaque/:categoryId/card';
+
   /// Chave interativa (dupla eliminatória): `/torneios/:tournamentId/chave/:categoryId`
   static const String tournamentDoubleEliminationBracket =
       '/torneios/:tournamentId/chave/:categoryId';
@@ -1589,6 +1593,7 @@ abstract final class AppRouteNames {
       'tournamentPrizeDrawRequirements';
   static const String tournamentPrizeDrawStory = 'tournamentPrizeDrawStory';
   static const String tournamentVoting = 'tournamentVoting';
+  static const String tournamentVotingCard = 'tournamentVotingCard';
   static const String tournamentDoubleEliminationBracket =
       'tournamentDoubleEliminationBracket';
   static const String tournamentRegistration = 'tournamentRegistration';

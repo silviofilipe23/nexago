@@ -71,6 +71,18 @@ final athleteVotingAwardsProvider =
       : ref.watch(tournamentVotingRepositoryProvider).fetchAwards(uid),
 );
 
+/// Nome do torneio (card para compartilhar); vazio enquanto carrega.
+final votingTournamentNameProvider =
+    Provider.autoDispose.family<String, String>(
+  (ref, tournamentId) =>
+      ref
+          .watch(tournamentDetailProvider(tournamentId))
+          .valueOrNull
+          ?.name
+          .trim() ??
+      '',
+);
+
 const _categoryFallback = 'Categoria';
 
 /// Nome da categoria no torneio (nunca o id cru): "Categoria" sem o nome.

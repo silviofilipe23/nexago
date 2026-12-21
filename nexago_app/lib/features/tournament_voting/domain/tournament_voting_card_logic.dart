@@ -55,8 +55,11 @@ bool hasCountedBallot(VotingStandings standings, VotingBallot? ballot) =>
     standings.candidates.any((c) => c.uid == ballot.candidateUid);
 
 /// "Ana", "Ana e Bia", "Ana, Bia e Cris"; vazio sem vencedor.
-String votingWinnerNames(List<VotingLeader> winners) {
-  final names = winners.map((w) => w.name).toList();
+String votingWinnerNames(List<VotingLeader> winners) =>
+    votingJoinNames(winners.map((w) => w.name).toList());
+
+/// "Ana", "Ana e Bia", "Ana, Bia e Cris"; vazio sem nomes.
+String votingJoinNames(List<String> names) {
   if (names.length <= 1) return names.firstOrNull ?? '';
   return '${names.sublist(0, names.length - 1).join(', ')} e ${names.last}';
 }

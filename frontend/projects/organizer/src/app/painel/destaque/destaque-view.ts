@@ -89,6 +89,8 @@ function linkLabelOf(phase: VotingPhase): OverviewRow['linkLabel'] {
 function overviewRow(c: OverviewCategory, phase: VotingPhase, tally: VotingTally | undefined): OverviewRow {
   const counted = phase !== 'waiting' && phase !== 'cancelled' && tally != null;
   const top = counted ? tally.rows[0] : undefined;
+  const leader = top && top.points > 0 ? { name: top.name, pct: pctLabel(top.pct) } : null;
+  const finished = phase === 'closed' || phase === 'announced';
   return {
     categoryId: c.id,
     name: c.name,
@@ -96,8 +98,8 @@ function overviewRow(c: OverviewCategory, phase: VotingPhase, tally: VotingTally
     situation: situationLabel(phase),
     athletes: counted ? `${tally.athleteVoters} de ${tally.athleteTotal}` : DASH,
     public: counted ? String(tally.publicVoters) : DASH,
-    leader: top && top.points > 0 ? { name: top.name, pct: pctLabel(top.pct) } : null,
-    note: phase === 'waiting' ? 'Abre quando a chave for publicada' : null,
+    leader,
+    note: phase === 'waiting' ? 'Abre quando a chave for publicada' : finished && !leader ? 'Ninguém votou' : null,
     linkLabel: linkLabelOf(phase),
   };
 }

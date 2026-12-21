@@ -121,6 +121,20 @@ describe('DestaqueCategoryComponent (O3)', () => {
     expect(hero.textContent).toContain('Prêmio dividido');
   });
 
+  it('encerrada sem votos: avisa no destaque, esconde o card e mantém "Marcar como anunciado"', async () => {
+    await mount(standingFixture('c3', 'closed'), closedTally({ rows: [tallyRow('h', 'Helena Prates', 0, 0)], winnerUids: [], totalPoints: 0 }));
+    expect(el.querySelector('.ct-hero')!.textContent).toContain('Ninguém votou nesta categoria');
+    expect(buttonByText('Baixar card do destaque')).toBeUndefined();
+    expect(el.querySelector('.ct-formats')).toBeNull();
+    expect(buttonByText('Marcar como anunciado')).toBeDefined();
+  });
+
+  it('anunciada sem votos: avisa e não oferece o card', async () => {
+    await mount(standingFixture('c3', 'announced', { announcedAtMs: ANNOUNCED_MS }), null);
+    expect(el.querySelector('.ct-hero')!.textContent).toContain('Ninguém votou nesta categoria');
+    expect(buttonByText('Baixar card do destaque')).toBeUndefined();
+  });
+
   it('ainda aberta: parcial ao vivo, sem anunciar', async () => {
     await mount(standingFixture('c3', 'final_stretch'), closedTally({ winnerUids: [], closedBy: null, closedAtMs: null }));
     expect(el.textContent).toContain('PLACAR ESCONDIDO');

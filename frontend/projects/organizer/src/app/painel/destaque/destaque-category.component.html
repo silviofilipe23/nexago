@@ -26,6 +26,8 @@
           <div class="ct-kick ct-gold">{{ standing()!.awardLabel }}</div>
           @for (w of winners(); track w.uid) {
             <div class="ct-winner">{{ w.name }}</div>
+          } @empty {
+            <div class="ct-winner ct-winner-none">Ninguém votou nesta categoria</div>
           }
           <div class="ct-mute">{{ winnerLine() }}</div>
           @if (winners().length > 1) {
@@ -39,18 +41,20 @@
         @if (phase() === 'closed') {
           <button type="button" class="og-mini-btn og-mini-btn-primary ct-btn" (click)="openConfirm()">Marcar como anunciado</button>
         }
-        <div class="ct-formats" role="group" aria-label="Formato do card">
-          @for (f of formats; track f.id) {
-            <button type="button" class="ct-chip" [class.on]="cardFormat() === f.id" [attr.aria-pressed]="cardFormat() === f.id" (click)="cardFormat.set(f.id)">
-              {{ f.label }}
-            </button>
+        @if (winners().length > 0) {
+          <div class="ct-formats" role="group" aria-label="Formato do card">
+            @for (f of formats; track f.id) {
+              <button type="button" class="ct-chip" [class.on]="cardFormat() === f.id" [attr.aria-pressed]="cardFormat() === f.id" (click)="cardFormat.set(f.id)">
+                {{ f.label }}
+              </button>
+            }
+          </div>
+          <button type="button" class="og-mini-btn ct-btn" [disabled]="cardBusy()" (click)="downloadCard()">
+            {{ cardBusy() ? 'Gerando…' : 'Baixar card do destaque' }}
+          </button>
+          @if (cardError(); as msg) {
+            <p class="ct-error" role="status">{{ msg }}</p>
           }
-        </div>
-        <button type="button" class="og-mini-btn ct-btn" [disabled]="cardBusy()" (click)="downloadCard()">
-          {{ cardBusy() ? 'Gerando…' : 'Baixar card do destaque' }}
-        </button>
-        @if (cardError(); as msg) {
-          <p class="ct-error" role="status">{{ msg }}</p>
         }
         @if (phase() === 'closed') {
           <p class="ct-mute">

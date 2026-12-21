@@ -49,6 +49,11 @@
   color: var(--nx-text);
 }
 
+.ct-winner-none {
+  font-size: 20px;
+  color: var(--nx-text-mute);
+}
+
 .ct-kick {
   @include ds.kick;
 }

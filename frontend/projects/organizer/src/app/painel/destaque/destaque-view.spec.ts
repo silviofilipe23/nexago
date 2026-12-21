@@ -119,6 +119,21 @@ describe('overviewRows', () => {
   });
 });
 
+describe('overviewRows sem votos', () => {
+  it('encerrada sem vencedor mostra "Ninguém votou" no lugar do líder', () => {
+    const rows = overviewRows(
+      [{ id: 'c1', name: 'Iniciante Masculino' }, { id: 'c2', name: 'Open' }],
+      { c1: standingFixture('c1', 'closed'), c2: standingFixture('c2', 'announced') },
+      { c1: tallyFixture({ rows: [tallyRow('u1', 'A', 0, 0)] }) },
+      ON,
+    );
+    for (const r of rows) {
+      expect(r.leader).toBeNull();
+      expect(r.note).toBe('Ninguém votou');
+    }
+  });
+});
+
 describe('placementLabel', () => {
   it('fala no feminino em categoria feminina', () => {
     expect(placementLabel(1, true)).toBe('Campeã');

@@ -61,6 +61,10 @@ describe('card do destaque (canvas)', () => {
     expect(pixel(ctx, 540, 10)).toEqual([255, 106, 26, 255]);
   });
 
+  it('sem vencedor não gera card (null)', async () => {
+    expect(await renderDestaqueCardPng(input({ winners: [] }), 'stories', { assets: NO_ASSETS })).toBeNull();
+  });
+
   it('nunca lança: devolve null quando o canvas falha', async () => {
     spyOn(HTMLCanvasElement.prototype, 'getContext').and.returnValue(null);
     expect(await renderDestaqueCardPng(input(), 'stories', { assets: NO_ASSETS })).toBeNull();

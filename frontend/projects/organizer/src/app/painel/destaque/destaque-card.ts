@@ -279,12 +279,14 @@ export function drawDestaqueCard(
   ctx.restore();
 }
 
-/** O card em PNG, num canvas descartável. Nunca lança: qualquer falha vira `null`. */
+/** O card em PNG, num canvas descartável. Nunca lança: qualquer falha (ou nenhum vencedor)
+ *  vira `null`. */
 export async function renderDestaqueCardPng(
   input: DestaqueCardInput,
   fmt: DestaqueCardFormat,
   deps: { assets?: StoryArtAssets; photos?: LoadedPhotos } = {},
 ): Promise<Blob | null> {
+  if (input.winners.length === 0) return null;
   try {
     const [assets, photos] = await Promise.all([
       deps.assets ?? loadStoryAssets(),

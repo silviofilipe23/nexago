@@ -121,7 +121,7 @@ export class DestaqueCategoryComponent {
   protected async downloadCard(): Promise<void> {
     const t = this.tournament();
     const s = this.standing();
-    if (!t || !s || this.cardBusy()) return;
+    if (!t || !s || this.cardBusy() || this.winners().length === 0) return;
     this.cardBusy.set(true);
     this.cardError.set(null);
     const fmt = this.cardFormat();

@@ -1,6 +1,7 @@
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, inject, Injector, input, signal, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { DESTAQUE_VISIVEL_MS } from '../../publico/overlay/overlay-voto';
 import { interviewOnAirAt, type BroadcastFinalMode, type KocRoundEndScreen } from '../data/broadcast-control';
 import { resolveCourtNames } from '../data/matches-repository';
 import { categoryFinalOf } from '../../publico/overlay/overlay-final';
@@ -461,6 +462,13 @@ export class TransmissaoComponent {
   private readonly lancesCard = viewChild(TransmissaoLancesComponent);
   private readonly lanceNoAr = computed(() => this.lancesCard()?.noAr() ?? null);
 
+  /** Faixa do "Destaque eleito" passando: carimbo do comando há menos de `DESTAQUE_VISIVEL_MS`. */
+  private readonly destaqueNoAr = computed(() => {
+    const c = this.svc.control();
+    const cmd = c.commands.votingWinnerNow;
+    return c.graphics.votingWinner && cmd != null && cmd.at > 0 && this.now() - cmd.at < DESTAQUE_VISIVEL_MS;
+  });
+
   protected readonly groups = computed(() =>
     txGroupsOf({
       control: this.svc.control(),
@@ -469,6 +477,7 @@ export class TransmissaoComponent {
       queue: this.svc.queue(),
       interview: this.onAir(),
       votingOn: votingOnFor(this.svc.votingConfig()),
+      votingWinnerOnAir: this.destaqueNoAr(),
     }).map((g) => ({ ...g, itens: g.itens.map((i) => (i.key === 'lances' ? { ...i, on: this.lanceNoAr() !== null } : i)) })),
   );
   private readonly items = computed(() => txItemsOf(this.groups()));
@@ -538,14 +547,14 @@ export class TransmissaoComponent {
       : `A final de ${nome} ainda não terminou — o pódio entra quando ela acabar.`;
   });
 
-  /** O card "Oferecimento" só tem o que mostrar com patrocinador cadastrado no torneio — sem
-   *  isso o "Mostrar agora" gravava o comando e o ar não mudava, sem explicar por quê. */
   /** "Destaque eleito" por categoria: o botão só existe depois do anúncio, com vencedor. */
   protected readonly destaqueRows = computed(() =>
     destaqueRowsOf(this.svc.tournament()?.categories ?? [], this.svc.votingConfig(), this.svc.votingStandings()),
   );
   protected readonly regrasVotacao = VOTACAO_REGRAS;
 
+  /** O card "Oferecimento" só tem o que mostrar com patrocinador cadastrado no torneio — sem
+   *  isso o "Mostrar agora" gravava o comando e o ar não mudava, sem explicar por quê. */
   protected readonly semPatrocinador = computed(() => (this.svc.tournament()?.sponsors ?? []).length === 0);
 
   constructor() {

@@ -1408,6 +1408,38 @@ describe('OverlayPageComponent — votação do destaque (V1–V3)', () => {
       expect(m.host.querySelector('og-overlay-voto .card')).toBeNull();
     });
 
+    it('voto → doação: a chamada sai na hora (sem animar por cima da doação que entra)', async () => {
+      const m = await noAr(CONFIG, standing('open'));
+      await comando(m, { votingCallNowAt: 900 });
+      expect(m.host.querySelector('og-overlay-voto .card')).not.toBeNull();
+      await comando(m, { votingCallNowAt: 900, donationNowAt: 901 });
+      expect(m.host.querySelector('og-overlay-doacao .card')).not.toBeNull();
+      expect(m.host.querySelector('og-overlay-voto .card')).toBeNull();
+    });
+
+    it('doação → voto: a chamada espera a saída da doação (~500 ms) antes de entrar', async () => {
+      jasmine.clock().install();
+      try {
+        const m = await noAr(CONFIG, standing('open'));
+        await comando(m, { donationNowAt: 900 });
+        jasmine.clock().tick(5_000);
+        await comando(m, { donationNowAt: 900, votingCallNowAt: 901 });
+        expect(m.host.querySelector('og-overlay-voto .card')).toBeNull();
+        jasmine.clock().tick(15_100);
+        await m.fixture.whenStable();
+        expect(m.host.querySelector('og-overlay-doacao .card--out')).not.toBeNull();
+        expect(m.host.querySelector('og-overlay-voto .card')).toBeNull();
+        jasmine.clock().tick(600);
+        await m.fixture.whenStable();
+        expect(m.host.querySelector('og-overlay-doacao .card')).toBeNull();
+        const voto = m.host.querySelector('og-overlay-voto .card');
+        expect(voto).not.toBeNull();
+        expect(voto?.classList.contains('card--out')).toBeFalse();
+      } finally {
+        jasmine.clock().uninstall();
+      }
+    });
+
     it('entra sozinha no ciclo: 150 s depois de abrir, 20 s no ar', async () => {
       jasmine.clock().install();
       try {

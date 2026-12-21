@@ -252,6 +252,8 @@ export class OverlayVotoComponent {
   readonly view = input<OverlayVotoView | null>(null);
   /** Controlado pelo ciclo do overlay-page. */
   readonly show = input(false);
+  /** Cedendo o canto para a doação que entra: sai na hora, sem a animação de saída por cima dela. */
+  readonly instantOut = input(false);
 
   /** Última chamada com conteúdo: a saída anima com ela mesmo que a votação tenha fechado. */
   protected readonly shown = signal<OverlayVotoView | null>(null);
@@ -291,6 +293,11 @@ export class OverlayVotoComponent {
         return;
       }
       if (!this.visible()) return;
+      if (this.instantOut()) {
+        this.visible.set(false);
+        this.leaving.set(false);
+        return;
+      }
       this.leaving.set(true);
       const t = setTimeout(() => {
         this.visible.set(false);

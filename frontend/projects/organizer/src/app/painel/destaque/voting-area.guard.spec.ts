@@ -12,7 +12,7 @@ import { votingAreaGuard } from './voting-area.guard';
 class VazioComponent {}
 
 /** Espelha o contrato REAL: `roleIn` só devolve papel de equipe (nunca 'owner'); o dono vem de
- *  `effectiveRoleIn`, que cai no `managerId` do torneio quando não há doc de equipe. */
+ *  `effectiveRoleIn`, que olha o `managerId` do torneio PRIMEIRO (dono com doc de equipe segue dono). */
 class FakeLookup {
   constructor(
     private readonly staffRole: TournamentRole | null,
@@ -22,7 +22,7 @@ class FakeLookup {
     return Promise.resolve(this.staffRole);
   }
   effectiveRoleIn(): Promise<TournamentRole | null> {
-    return Promise.resolve(this.staffRole ?? (this.managerId === 'u1' ? 'owner' : null));
+    return Promise.resolve(this.managerId === 'u1' ? 'owner' : this.staffRole);
   }
 }
 
@@ -51,6 +51,9 @@ async function navegar(staffRole: TournamentRole | null, flag: boolean, managerI
 describe('votingAreaGuard', () => {
   it('dono SEM doc de equipe (managerId == uid) entra', async () => {
     expect(await navegar(null, true, 'u1')).toBe('/painel/eventos/t1/destaque');
+  });
+  it('dono que também tem doc de equipe como mídia entra (dono vence o papel de equipe)', async () => {
+    expect(await navegar('media', true, 'u1')).toBe('/painel/eventos/t1/destaque');
   });
   it('sem doc de equipe e managerId de outro: volta pra visão geral', async () => {
     expect(await navegar(null, true, 'outro')).toBe('/painel/eventos/t1');

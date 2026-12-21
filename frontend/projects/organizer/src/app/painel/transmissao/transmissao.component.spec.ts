@@ -1607,6 +1607,47 @@ describe('TransmissaoComponent', () => {
       expect(row.querySelector('button')).toBeNull();
     });
 
+    function ativosTexto(el: HTMLElement): string {
+      return el.querySelector('.og-tx-ativos')?.textContent ?? '';
+    }
+
+    function boxesTexto(el: HTMLElement): string[] {
+      return [...el.querySelectorAll('.og-tx-pv')].map((b) => b.textContent?.trim() ?? '');
+    }
+
+    it('"Destaque eleito" ligado sem faixa no ar: não conta como no ar nem desenha caixa na prévia', async () => {
+      const fake = new FakeData();
+      fake.votingConfig.set(CONFIG);
+      const { el } = await mount(fake);
+      expect(fake.control().graphics.votingWinner).toBeTrue();
+      expect(linha(el, 'Destaque eleito').querySelector('.og-tx-dot')?.classList.contains('on')).toBeFalse();
+      expect(ativosTexto(el)).not.toContain('Destaque eleito');
+      expect(boxesTexto(el)).not.toContain('Destaque eleito');
+    });
+
+    it('"Destaque eleito" com a faixa no ar (12 s do comando): conta como no ar', async () => {
+      const fake = new FakeData();
+      fake.votingConfig.set(CONFIG);
+      fake.control.set({
+        ...fake.control(),
+        commands: { ...fake.control().commands, votingWinnerNow: { categoryId: 'cat1', at: Date.now() - 2_000 } },
+      });
+      const { el } = await mount(fake);
+      expect(linha(el, 'Destaque eleito').querySelector('.og-tx-dot')?.classList.contains('on')).toBeTrue();
+      expect(ativosTexto(el)).toContain('Destaque eleito');
+    });
+
+    it('"Destaque eleito" com comando vencido (mais de 12 s): fora do ar de novo', async () => {
+      const fake = new FakeData();
+      fake.votingConfig.set(CONFIG);
+      fake.control.set({
+        ...fake.control(),
+        commands: { ...fake.control().commands, votingWinnerNow: { categoryId: 'cat1', at: Date.now() - 13_000 } },
+      });
+      const { el } = await mount(fake);
+      expect(ativosTexto(el)).not.toContain('Destaque eleito');
+    });
+
     it('categoria anunciada: "Mostrar agora" grava categoria e carimbo', async () => {
       const fake = new FakeData();
       fake.votingConfig.set(CONFIG);

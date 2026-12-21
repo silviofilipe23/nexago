@@ -71,6 +71,23 @@ describe('TelaoVotacaoViewComponent', () => {
     expect(el.textContent).not.toContain('Rafael Moura');
   });
 
+  it('categoria feminina: título com "jogadora" (do awardLabel)', async () => {
+    const el = await mount({ ...base, standing: standing({ awardLabel: 'Melhor jogadora da competição' }) });
+    expect(el.textContent).toContain('Vote na melhor jogadora da competição');
+    expect(el.textContent).not.toContain('melhor jogador ');
+  });
+
+  it('open sem ninguém na frente ainda: "Seja o primeiro a votar"', async () => {
+    const el = await mount({ ...base, standing: standing({ leaders: [] }) });
+    expect(el.textContent).toContain('Seja o primeiro a votar');
+    expect(el.textContent).not.toContain('%');
+  });
+
+  it('open com líderes não mostra o vazio', async () => {
+    const el = await mount({ ...base, standing: standing({}) });
+    expect(el.textContent).not.toContain('Seja o primeiro a votar');
+  });
+
   it('sem votação aberta: estado vazio', async () => {
     const el = await mount({ ...base, standing: null });
     expect(el.textContent).toContain('Nenhuma votação aberta agora');

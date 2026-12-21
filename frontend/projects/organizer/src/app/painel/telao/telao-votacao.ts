@@ -19,3 +19,16 @@ export function telaoVotingOpenIds(
     return phase === 'open' || phase === 'final_stretch';
   });
 }
+
+const DEFAULT_TELAO_TITLE = 'Vote no melhor jogador da competição';
+
+/** Título do telão a partir do `awardLabel` do standings: "jogadora" nas femininas; nome próprio
+ *  do organizador (gênero desconhecido) fica neutro; sem rótulo, o texto padrão. */
+export function telaoVotingTitle(awardLabel: string): string {
+  const label = awardLabel.trim();
+  if (!label) return DEFAULT_TELAO_TITLE;
+  const lower = label.charAt(0).toLowerCase() + label.slice(1);
+  if (/\bjogadora\b/i.test(label)) return `Vote na ${lower}`;
+  if (/\bjogador\b/i.test(label)) return `Vote no ${lower}`;
+  return `Vote: ${label}`;
+}

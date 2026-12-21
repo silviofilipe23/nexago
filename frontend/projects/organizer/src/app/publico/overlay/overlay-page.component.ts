@@ -58,7 +58,7 @@ import {
 import { environment } from '../../../environments/environment';
 import { OverlayVotoComponent } from './overlay-voto.component';
 import { OverlayDestaqueComponent } from './overlay-destaque.component';
-import { DESTAQUE_VISIVEL_MS, VOTO_CYCLE, overlayDestaqueView, overlayVotoView, voteCornerShow } from './overlay-voto';
+import { DESTAQUE_VISIVEL_MS, DOACAO_SAIDA_MS, VOTO_CYCLE, overlayDestaqueView, overlayVotoView, voteCornerShow } from './overlay-voto';
 import { OverlayInterviewComponent } from './overlay-interview.component';
 import { kocRoundTitleOf } from './overlay-koc-bar';
 import { overlayViewOf } from './overlay-selectors';
@@ -277,7 +277,7 @@ function telaFixadaEm(raw: string | null): TelaKoc | null {
 
         <og-overlay-doacao [config]="doacaoConfig" [show]="cardsNoAr() && doacaoShow()" />
         <og-overlay-patro [itens]="patroItens()" [show]="cardsNoAr() && patroShow()" [visivelSeg]="patroConfig.card.visivelSeg" />
-        <og-overlay-voto [view]="votoView()" [show]="votoNoAr()" />
+        <og-overlay-voto [view]="votoView()" [show]="votoNoAr()" [instantOut]="doacaoShow()" />
         <og-overlay-destaque [view]="destaqueNoAr()" />
         <!-- Sempre montada: o animate.leave da tarja precisa do host vivo. -->
         <og-overlay-interview [data]="interviewNoAr()" [eventName]="gateway.tournament()?.name ?? ''" [sponsors]="patroItens()" />
@@ -700,8 +700,15 @@ export class OverlayPageComponent {
       this.interviewOnAir(),
     ),
   );
-  /** A chamada divide o canto com a doação e cede: as duas nunca no ar juntas. */
-  protected readonly votoNoAr = computed(() => this.cardsNoAr() && voteCornerShow(this.votingLayers().call, this.doacaoShow()));
+  /** Doação acabou de sair e ainda anima a saída (`DOACAO_SAIDA_MS`): a chamada espera. */
+  private readonly doacaoSaindo = signal(false);
+  private doacaoSaidaTimer: ReturnType<typeof setTimeout> | null = null;
+  private doacaoEstavaNoAr = false;
+  /** A chamada divide o canto com a doação e cede: as duas nunca no ar juntas — nem na troca
+   *  (entra a doação: a chamada sai na hora; sai a doação: a chamada espera a animação). */
+  protected readonly votoNoAr = computed(
+    () => this.cardsNoAr() && voteCornerShow(this.votingLayers().call, this.doacaoShow() || this.doacaoSaindo()),
+  );
   protected readonly destaqueNoAr = computed(() => (this.cardsNoAr() && this.votingLayers().winner ? this.destaqueView() : null));
 
   private votoInput() {
@@ -1186,6 +1193,22 @@ export class OverlayPageComponent {
       });
     });
 
+    // Saída da doação: segura a chamada pelo tempo da animação de saída.
+    effect(() => {
+      const noAr = this.doacaoShow();
+      untracked(() => {
+        if (this.doacaoSaidaTimer != null) clearTimeout(this.doacaoSaidaTimer);
+        this.doacaoSaidaTimer = null;
+        if (!noAr && this.doacaoEstavaNoAr) {
+          this.doacaoSaindo.set(true);
+          this.doacaoSaidaTimer = setTimeout(() => this.doacaoSaindo.set(false), DOACAO_SAIDA_MS);
+        } else {
+          this.doacaoSaindo.set(false);
+        }
+        this.doacaoEstavaNoAr = noAr;
+      });
+    });
+
     // Chaves de doação/patrocínio: desligar para o ciclo; religar recomeça do início.
     effect(() => {
       const ligada = this.doacaoNoPainel();
@@ -1202,6 +1225,7 @@ export class OverlayPageComponent {
       this.clearDoacaoTimer();
       if (this.patroTimer != null) clearTimeout(this.patroTimer);
       if (this.votoTimer != null) clearTimeout(this.votoTimer);
+      if (this.doacaoSaidaTimer != null) clearTimeout(this.doacaoSaidaTimer);
       if (this.destaqueTimer != null) clearTimeout(this.destaqueTimer);
     });
     // A lista chega depois do overlay abrir (snapshot do torneio): quando passa a ter (ou deixa

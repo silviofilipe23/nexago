@@ -99,7 +99,11 @@ export function overlayDestaqueView(s: VotingStandings | null, categoryName: str
   };
 }
 
-/** A chamada e a doação dividem o canto superior direito: a chamada cede. */
+/** Duração da saída animada da doação (`doacao-out` 0.5 s): a chamada só entra depois dela. */
+export const DOACAO_SAIDA_MS = 500;
+
+/** A chamada e a doação dividem o canto superior direito: a chamada cede (inclusive enquanto
+ *  a doação ainda anima a saída — passe `doacaoShow || doacaoSaindo`). */
 export function voteCornerShow(votoWants: boolean, doacaoShow: boolean): boolean {
   return votoWants && !doacaoShow;
 }

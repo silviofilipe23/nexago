@@ -1,4 +1,4 @@
-import { telaoVotingCategory, telaoVotingOpenIds } from './telao-votacao';
+import { telaoVotingCategory, telaoVotingOpenIds, telaoVotingTitle } from './telao-votacao';
 
 describe('telaoVotingCategory', () => {
   it('sem categorias abertas devolve null', () => {
@@ -32,5 +32,24 @@ describe('telaoVotingOpenIds', () => {
       d: { phase: 'announced' },
     };
     expect(telaoVotingOpenIds(['a', 'b', 'c', 'd', 'e'], standings)).toEqual(['a', 'c']);
+  });
+});
+
+describe('telaoVotingTitle', () => {
+  it('masculino: "Vote no melhor jogador…"', () => {
+    expect(telaoVotingTitle('Melhor jogador da competição')).toBe('Vote no melhor jogador da competição');
+  });
+
+  it('feminino: "Vote na melhor jogadora…"', () => {
+    expect(telaoVotingTitle('Melhor jogadora da competição')).toBe('Vote na melhor jogadora da competição');
+  });
+
+  it('nome próprio do organizador (gênero desconhecido): neutro', () => {
+    expect(telaoVotingTitle('Destaque do misto')).toBe('Vote: Destaque do misto');
+  });
+
+  it('sem rótulo: o texto padrão', () => {
+    expect(telaoVotingTitle('')).toBe('Vote no melhor jogador da competição');
+    expect(telaoVotingTitle('   ')).toBe('Vote no melhor jogador da competição');
   });
 });

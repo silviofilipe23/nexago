@@ -4,7 +4,7 @@ import { shareQrSvgDataUrl } from '../data/share-qr';
 import { votingLink, type VotingStandings } from '../data/tournament-voting';
 import { watchVotingStandings } from '../data/tournament-voting-repository';
 import { TelaoDataService } from './telao-data.service';
-import { telaoVotingCategory, telaoVotingOpenIds } from './telao-votacao';
+import { telaoVotingCategory, telaoVotingOpenIds, telaoVotingTitle } from './telao-votacao';
 
 /** Parte visual do telão da votação (T1): título, prêmio, top 3 e QR. Só apresenta. */
 @Component({
@@ -15,7 +15,7 @@ import { telaoVotingCategory, telaoVotingOpenIds } from './telao-votacao';
     @if (standing(); as s) {
       <div class="og-tv-main">
         <div class="og-tv-kick">{{ eventName() }} · {{ categoryName() }}</div>
-        <h1 class="og-tv-title">Vote no melhor jogador da competição</h1>
+        <h1 class="og-tv-title">{{ title(s) }}</h1>
         <div class="og-tv-tags">
           @if (s.prizeText) {
             <span class="og-tv-tag prize">Vale {{ s.prizeText }}</span>
@@ -32,6 +32,8 @@ import { telaoVotingCategory, telaoVotingOpenIds } from './telao-votacao';
                 <span class="og-tv-trk"><i [style.width.%]="l.pct"></i></span>
                 <span class="og-tv-pct">{{ l.pct }}%</span>
               </div>
+            } @empty {
+              <div class="og-tv-first">Seja o primeiro a votar</div>
             }
           </div>
         }
@@ -139,6 +141,12 @@ import { telaoVotingCategory, telaoVotingOpenIds } from './telao-votacao';
       font-weight: 700;
       color: rgba(244, 244, 245, 0.85);
     }
+    .og-tv-first {
+      font-family: var(--nx-font-display);
+      font-size: 48px;
+      font-weight: 700;
+      color: rgba(244, 244, 245, 0.85);
+    }
     .og-tv-rule {
       font-size: 32px;
       line-height: 1.4;
@@ -188,6 +196,10 @@ export class TelaoVotacaoViewComponent {
 
   protected top3(s: VotingStandings) {
     return s.leaders.slice(0, 3);
+  }
+
+  protected title(s: VotingStandings): string {
+    return telaoVotingTitle(s.awardLabel);
   }
 }
 

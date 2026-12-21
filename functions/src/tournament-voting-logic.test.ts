@@ -136,6 +136,32 @@ describe("publicLeaders", () => {
   it("has no others when 3 or fewer", () => {
     assert.deepEqual(publicLeaders([row("a", 1, 0, 1)]).othersCount, 0);
   });
+  it("leaves 0-point candidates out of leaders and others", () => {
+    const rows = [
+      {...row("a", 3, 1, 1), pct: 75},
+      {...row("b", 1, 0, 2), pct: 25},
+      row("c", 0, 0, 3),
+      row("d", 0, 0, 4),
+      row("e", 0, 0, 5),
+    ];
+    const result = publicLeaders(rows);
+    assert.deepEqual(result.leaders.map((r) => r.uid), ["a", "b"]);
+    assert.equal(result.othersCount, 0);
+    assert.equal(result.othersPct, 0);
+  });
+  it("counts only voted candidates in others", () => {
+    const pcts = [40, 30, 20, 10, 0, 0];
+    const rows = ["a", "b", "c", "d", "e", "f"].map((u, i) =>
+      ({...row(u, [4, 3, 2, 1, 0, 0][i], 0, 5), pct: pcts[i]}));
+    const result = publicLeaders(rows);
+    assert.deepEqual(result.leaders.map((r) => r.uid), ["a", "b", "c"]);
+    assert.equal(result.othersCount, 1);
+    assert.equal(result.othersPct, 10);
+  });
+  it("is empty when nobody voted", () => {
+    const result = publicLeaders([row("a", 0, 0, 1), row("b", 0, 0, 2)]);
+    assert.deepEqual(result, {leaders: [], othersCount: 0, othersPct: 0});
+  });
 });
 
 describe("nextPhase", () => {

@@ -144,9 +144,9 @@ describe('dados da votação', () => {
     await writeOpenStandings(db, TID, CAT, t, base);
     const open = (await db.doc(votingPaths(TID).standings(CAT)).get()).data();
     assert.equal(open.phase, 'open');
-    assert.equal(open.leaders.length, 3);
+    assert.equal(open.leaders.length, 1, 'só quem tem voto');
     assert.equal(open.leaders[0].pct, 100);
-    assert.equal(open.othersCount, 1);
+    assert.equal(open.othersCount, 0);
     assert.equal(open.candidates.length, 4);
     assert.equal(open.candidateCount, 4);
     assert.equal(open.voterCount, 1);

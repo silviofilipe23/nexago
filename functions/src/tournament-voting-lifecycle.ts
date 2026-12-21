@@ -35,14 +35,22 @@ import {
   votingClosedMessage,
   type VotingPhase,
 } from "./tournament-voting-logic";
-import {cancelledStandings, isActivePhase, writeIfPhase} from "./tournament-voting-ops";
+import {
+  cancelledStandings,
+  isActivePhase,
+  isBracketCompleted,
+  isBracketPublished,
+  openCategoryVoting,
+  writeIfPhase,
+} from "./tournament-voting-ops";
 
 /**
  * Ciclo de vida da votação do destaque: fechar (pela final ou pela rede de
  * segurança da meia-noite) e a recontagem de cada minuto, que atualiza a
  * parcial, entra na reta final e anuncia sozinha 2 h depois do fechamento.
  * Toda transição relê a fase numa transação: trigger e agendador correndo
- * juntos nunca fecham duas vezes nem reabrem. A abertura é `openCategoryVoting`.
+ * juntos nunca fecham duas vezes nem reabrem. A abertura é `openCategoryVoting`
+ * (na publicação da chave; a recontagem cura quem ficou em `waiting`).
  */
 
 export type LifecycleDeps = {
@@ -61,7 +69,7 @@ const defaultLifecycleDeps: LifecycleDeps = {deliver: deliverNotificationToUser,
  */
 export const RECOUNT_REFRESH_MS = 15 * 60 * 1000;
 
-const RECOUNT_PHASES: readonly VotingPhase[] = ["open", "final_stretch", "closed"];
+const RECOUNT_PHASES: readonly VotingPhase[] = ["waiting", "open", "final_stretch", "closed"];
 const RECOUNT_CONCURRENCY = 5;
 const STANDINGS_FIELDS = [
   "phase", "awardLabel", "prizeText", "candidateCount", "voterCount", "candidates",
@@ -349,7 +357,49 @@ export async function recountCategoryVoting(
 
 export type RecountStats = {
   processed: number; updated: number; closed: number; announced: number; cancelled: number; failed: number;
+  /** `waiting` curadas: abertas (chave publicada) ou removidas (chave concluída, nunca abre). */
+  opened: number; dropped: number;
 };
+
+type RecountTarget = {tournamentId: string; categoryId: string; data: Record<string, unknown>};
+
+/**
+ * Rede de segurança da abertura: `waiting` com a chave já publicada abre aqui
+ * (a abertura inline na publicação da chave pode ter falhado). Com a chave já
+ * concluída, nunca abre (ruling T4-a): o doc sai, em vez de mostrar "Aguardando
+ * a chave" para sempre. Barato: um doc de torneio por torneio, e
+ * `openCategoryVoting` só roda para quem já está publicada.
+ */
+async function healWaiting(
+  db: Firestore,
+  projectId: string,
+  targets: readonly RecountTarget[],
+  stats: RecountStats,
+): Promise<void> {
+  const byTournament = new Map<string, RecountTarget[]>();
+  for (const t of targets) byTournament.set(t.tournamentId, [...(byTournament.get(t.tournamentId) ?? []), t]);
+  for (const [tournamentId, list] of byTournament) {
+    try {
+      const snap = await db.doc(`tournaments/${tournamentId}`).get();
+      if (!snap.exists) continue;
+      const tournament = snap.data() as Record<string, unknown>;
+      for (const {categoryId} of list) {
+        if (isBracketPublished(tournament, categoryId)) {
+          if (await openCategoryVoting(db, projectId, tournamentId, categoryId)) {
+            stats.opened += 1;
+            logger.info(`votação ${tournamentId}/${categoryId}: aberta pela recontagem (estava em waiting)`);
+          }
+        } else if (isBracketCompleted(tournament, categoryId)) {
+          const ref = db.doc(votingPaths(tournamentId).standings(categoryId));
+          if (await writeIfPhase(db, ref, ["waiting"], {mode: "delete"})) stats.dropped += 1;
+        }
+      }
+    } catch (err) {
+      stats.failed += 1;
+      logger.error(`votação ${tournamentId}: cura das categorias em waiting falhou`, err);
+    }
+  }
+}
 
 /** Todas as categorias em andamento; o erro de uma não para as outras. */
 export async function runTournamentVotingRecount(
@@ -358,10 +408,14 @@ export async function runTournamentVotingRecount(
   deps: LifecycleDeps = defaultLifecycleDeps,
 ): Promise<RecountStats> {
   const snap = await db.collectionGroup("votingStandings").where("phase", "in", RECOUNT_PHASES).get();
-  const stats: RecountStats = {processed: 0, updated: 0, closed: 0, announced: 0, cancelled: 0, failed: 0};
-  const targets = snap.docs
+  const stats: RecountStats = {
+    processed: 0, updated: 0, closed: 0, announced: 0, cancelled: 0, failed: 0, opened: 0, dropped: 0,
+  };
+  const all: RecountTarget[] = snap.docs
     .map((d) => ({tournamentId: d.ref.parent.parent?.id ?? "", categoryId: d.id, data: d.data()}))
     .filter((t) => t.tournamentId !== "");
+  await healWaiting(db, projectId, all.filter((t) => t.data.phase === "waiting"), stats);
+  const targets = all.filter((t) => t.data.phase !== "waiting");
   for (let i = 0; i < targets.length; i += RECOUNT_CONCURRENCY) {
     const chunk = targets.slice(i, i + RECOUNT_CONCURRENCY);
     const results = await Promise.allSettled(chunk.map((t) =>
@@ -396,6 +450,8 @@ export const tournamentVotingRecount = onSchedule(
   },
   async () => {
     const stats = await runTournamentVotingRecount(getFirestore(), getFirebaseProjectId());
-    if (stats.processed > 0) logger.info("tournamentVotingRecount", stats);
+    if (stats.processed > 0 || stats.opened > 0 || stats.dropped > 0 || stats.failed > 0) {
+      logger.info("tournamentVotingRecount", stats);
+    }
   },
 );

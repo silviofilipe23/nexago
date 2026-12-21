@@ -20,6 +20,7 @@ import {
   DEFAULT_AWARD_NAME,
   cancelledStandings,
   categoryAwardLabel,
+  isBracketCompleted,
   isBracketPublished,
   isVotableCategory,
   openCategoryVoting,
@@ -169,6 +170,12 @@ async function applyCategoryConfig(
   if (phase === null || phase === "waiting") {
     if (isBracketPublished(tournament, categoryId)) {
       return (await openCategoryVoting(db, projectId, tournamentId, categoryId)) ? "opened" : null;
+    }
+    // Chave já concluída: a final passou e a votação nunca abre (ruling T4-a).
+    // Sem doc `waiting`, a categoria não fica "Aguardando a chave" para sempre.
+    if (isBracketCompleted(tournament, categoryId)) {
+      if (phase === "waiting") await writeIfPhase(db, ref, ["waiting"], {mode: "delete"});
+      return null;
     }
     await writeWaitingStandings(db, projectId, tournamentId, categoryId, label);
     return null;

@@ -187,7 +187,12 @@ export async function announceCategoryVoting(
 
   if (!announcement) return;
   logger.info(`votação ${tournamentId}/${categoryId} anunciada (${by}): ${announcement.winners.length} vencedor(es)`);
-  await notifyAnnouncement(db, tournamentId, categoryId, announcement, deps);
+  // O anúncio já está salvo: falha nos avisos (consulta dos votantes, entrega) só vai para o log.
+  try {
+    await notifyAnnouncement(db, tournamentId, categoryId, announcement, deps);
+  } catch (err) {
+    logger.warn(`votação ${tournamentId}/${categoryId}: avisos do anúncio falharam`, err);
+  }
 }
 
 function joinNames(names: string[]): string {

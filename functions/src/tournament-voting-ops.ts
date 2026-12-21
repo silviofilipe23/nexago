@@ -82,6 +82,11 @@ export function isBracketPublished(tournament: Record<string, unknown>, category
   return ops?.[categoryId]?.bracketStatus === "published";
 }
 
+export function isBracketCompleted(tournament: Record<string, unknown>, categoryId: string): boolean {
+  const ops = tournament.categoryOps as Record<string, Record<string, unknown> | undefined> | undefined;
+  return ops?.[categoryId]?.bracketStatus === "completed";
+}
+
 export function categoryAwardLabel(
   tournament: Record<string, unknown>,
   config: VotingConfig,

@@ -7,7 +7,7 @@ import {
   assertSucceeds,
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, query, setDoc, deleteDoc, where } from 'firebase/firestore';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rules = fs.readFileSync(path.join(__dirname, '../../firestore.rules'), 'utf8');
@@ -76,6 +76,25 @@ test('voto: só o próprio votante lê', async () => {
   await assertSucceeds(getDoc(ref(as(U1))));
   await assertFails(getDoc(ref(as(U2))));
   await assertFails(getDoc(ref(anon())));
+});
+
+test('voto: o votante lê o próprio doc ainda inexistente; o de outro, nunca', async () => {
+  const ballot = (db, id) => doc(db, 'tournamentVoting', 't1', 'votingBallots', id);
+  // Próprio, ainda não existe: o listener não pode morrer com permission-denied.
+  await assertSucceeds(getDoc(ballot(as(U2), 'c1_u2')));
+  // De outra pessoa, inexistente: não revela se ela votou.
+  await assertFails(getDoc(ballot(as(U1), 'c1_u2')));
+  await assertFails(getDoc(ballot(anon(), 'c1_u2')));
+  // De outra pessoa, existente.
+  await assertFails(getDoc(ballot(as(U2), 'c1_u1')));
+  // Sufixo parecido não basta (`c1_xu1` não é de `u1`).
+  await assertFails(getDoc(ballot(as(U1), 'c1_xu1')));
+});
+
+test('voto: listagem negada, mesmo filtrando pelo próprio uid', async () => {
+  const col = (db) => collection(db, 'tournamentVoting', 't1', 'votingBallots');
+  await assertFails(getDocs(query(col(as(U1)), where('voterUid', '==', U1))));
+  await assertFails(getDocs(col(as(OWNER))));
 });
 
 test('votingPhoneLocks: negado para todos', async () => {

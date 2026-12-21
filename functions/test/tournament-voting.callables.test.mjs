@@ -171,10 +171,23 @@ describe('saveTournamentVotingConfig', () => {
     assert.equal('voterCount' in c2, false, 'ruling T5-e');
   });
 
-  test('chave "completed" nunca abre; mista usa o nome do organizador', async () => {
+  test('chave "completed" nunca abre e não deixa "Aguardando a chave" para sempre', async () => {
     const res = await saveTournamentVotingConfigCore(db, PROJECT_ID, 'mgr',
       cfg({c3: {enabled: true, prizeText: 'Medalha', customAwardName: 'Destaque do misto'}}), deps);
     assert.deepEqual(res, {opened: [], cancelled: []});
+    assert.equal(await standings('c3'), null, 'sem doc waiting: a final já passou');
+  });
+
+  test('waiting que sobrou de antes da chave concluir some ao salvar de novo', async () => {
+    await db.doc(P.standings('c3')).set({tournamentId: TID, categoryId: 'c3', phase: 'waiting', awardLabel: 'x', prizeText: ''});
+    await saveTournamentVotingConfigCore(db, PROJECT_ID, 'mgr', cfg({c3: on()}), deps);
+    assert.equal(await standings('c3'), null);
+  });
+
+  test('mista sem chave fica waiting com o nome do organizador', async () => {
+    await seedTournament({categoryOps: {c1: {bracketStatus: 'published'}}});
+    await saveTournamentVotingConfigCore(db, PROJECT_ID, 'mgr',
+      cfg({c3: {enabled: true, prizeText: 'Medalha', customAwardName: 'Destaque do misto'}}), deps);
     const c3 = await standings('c3');
     assert.equal(c3.phase, 'waiting');
     assert.equal(c3.awardLabel, 'Destaque do misto');
@@ -542,8 +555,9 @@ describe('announceTournamentVoting', () => {
     assert.deepEqual(s.winners.map((w) => w.uid).sort(), ['a1', 'a2']);
     const ana = s.winners.find((w) => w.uid === 'a1');
     assert.deepEqual(ana, {uid: 'a1', name: 'Ana', photoUrl: 'http://x/a1.jpg', teamLabel: 'dupla com Bia', pct: 43});
-    assert.equal(s.finalRows.length, 4);
-    assert.deepEqual(s.finalRows[3], {uid: '', name: 'Outros 1', pct: 0});
+    // b2 não levou voto: fica fora do "Como ficou" (e de "Outros").
+    assert.deepEqual(s.finalRows.map((r) => r.uid).sort(), ['a1', 'a2', 'b1']);
+    assert.equal(s.finalRows.some((r) => r.uid === ''), false);
     assert.equal(s.athleteVoters, 2);
     assert.equal(s.athleteTotal, 4);
     assert.equal(s.publicVoters, 1);
@@ -584,6 +598,17 @@ describe('announceTournamentVoting', () => {
       assert.equal(list[0].type, 'tournament_voting_winner');
       assert.equal(list[0].data.url, `/torneios/${TID}/destaque/c1`);
     }
+  });
+
+  test('falha nos avisos depois de gravar não vira erro: o anúncio já está salvo', async () => {
+    await seedClosedWithTie();
+    const failing = {...deps, deliver: () => {
+      throw new Error('push fora do ar');
+    }};
+    assert.deepEqual(
+      await announceTournamentVotingCore(db, PROJECT_ID, 'mgr', {tournamentId: TID, categoryId: 'c1'}, failing),
+      {announced: true});
+    assert.equal((await standings('c1')).phase, 'announced');
   });
 
   test('anunciar de novo não duplica avisos', async () => {

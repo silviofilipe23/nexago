@@ -134,12 +134,17 @@ export function pickWinners(rows: readonly TallyRow[]): {winnerUids: string[]; s
   return {winnerUids: winners.map((r) => r.uid), sharedPrize: winners.length > 1};
 }
 
+/**
+ * Parcial pública e "Como ficou": top 3 + "Outros N". Só entra quem tem voto:
+ * candidato com 0 ponto não aparece como "na frente" nem conta em "Outros".
+ */
 export function publicLeaders(
   rows: readonly TallyRow[],
   top = PUBLIC_LEADERS_TOP,
 ): {leaders: TallyRow[]; othersCount: number; othersPct: number} {
-  const leaders = rows.slice(0, top);
-  const others = rows.slice(top);
+  const voted = rows.filter((r) => r.points > 0);
+  const leaders = voted.slice(0, top);
+  const others = voted.slice(top);
   return {
     leaders,
     othersCount: others.length,

@@ -15,26 +15,6 @@
  *   node scripts/set-tournament-voting-flag.js --project <projectId> --enable --yes
  *   node scripts/set-tournament-voting-flag.js --project <projectId> --disable --yes
  */
-/**
- * Liga/desliga a avaliação de torneio pelos atletas — `appConfig/tournamentVoting.enabled`,
- * lido pelo job `tournamentReviewDailySweep` (functions/src/tournament-review-config.ts).
- * Doc ausente = desligado.
- *
- * LIGUE SÓ quando o build do app com o formulário de avaliação estiver live na loja (de
- * preferência junto com subir o minBuildNumber — scripts/set-min-app-version.js). Senão o
- * atleta recebe "avalie o torneio" num app sem botão de avaliar.
- *
- * Ao ligar, o job do dia seguinte abre janela só para torneios encerrados nos últimos 3 dias.
- *
- * Pré-requisitos (credenciais admin):
- *   gcloud auth application-default login
- *
- * Uso (na pasta functions/):
- *   node scripts/set-tournament-voting-flag.js --project <projectId> --show
- *   node scripts/set-tournament-voting-flag.js --project <projectId> --enable          # dry-run
- *   node scripts/set-tournament-voting-flag.js --project <projectId> --enable --yes
- *   node scripts/set-tournament-voting-flag.js --project <projectId> --disable --yes
- */
 
 const admin = require("firebase-admin");
 

@@ -244,7 +244,10 @@ describe('recontagem', () => {
     assert.equal(await recountCategoryVoting(db, PROJECT_ID, TID, 'c1', deps), 'updated');
     const s = await doc(P.standings('c1'));
     assert.equal(s.phase, 'open');
-    assert.deepEqual(s.leaders.slice(0, 2).map((l) => [l.uid, l.pct]), [['a1', 75], ['c1u', 25]]);
+    // Só quem tem voto aparece: candidato com 0 ponto não vira "na frente".
+    assert.deepEqual(s.leaders.map((l) => [l.uid, l.pct]), [['a1', 75], ['c1u', 25]]);
+    assert.equal(s.othersCount, 0);
+    assert.equal(s.othersPct, 0);
     assert.equal(s.voterCount, 2);
     assert.equal(s.awardLabel, 'Melhor jogador da competição', 'rótulo preservado');
     assert.equal(s.openedAt.toMillis(), OPENED_AT.toMillis(), 'openedAt preservado');
@@ -431,5 +434,48 @@ describe('recontagem', () => {
     assert.equal(await recountCategoryVoting(db, PROJECT_ID, TID, 'c1', deps), 'updated');
     assert.equal(calls.computeTally, 1);
     assert.equal((await doc(P.standings('c1'))).phase, 'final_stretch');
+  });
+});
+
+describe('recontagem cura categoria presa em waiting', () => {
+  beforeEach(async () => {
+    await clearFirestore();
+    await seedPeople();
+    await seedConfig({
+      c1: {enabled: true, prizeText: 'R$ 200', customAwardName: null},
+      c2: {enabled: true, prizeText: 'Troféu', customAwardName: null},
+    });
+  });
+
+  test('waiting com a chave já publicada → a recontagem abre', async () => {
+    await seedTournament();
+    await seedStandings('c1', 'waiting', {openedAt: null});
+    const stats = await runTournamentVotingRecount(db, PROJECT_ID, fakeDeps().deps);
+    assert.equal(stats.opened, 1);
+    assert.equal(stats.failed, 0);
+    const s = await doc(P.standings('c1'));
+    assert.equal(s.phase, 'open');
+    assert.equal(s.candidateCount, 8);
+    assert.deepEqual(s.leaders, []);
+  });
+
+  test('waiting sem chave publicada → continua waiting', async () => {
+    await seedTournament({categoryOps: {}});
+    await seedStandings('c1', 'waiting', {openedAt: null});
+    await seedStandings('c2', 'waiting', {openedAt: null});
+    const stats = await runTournamentVotingRecount(db, PROJECT_ID, fakeDeps().deps);
+    assert.equal(stats.opened, 0);
+    assert.equal(stats.failed, 0);
+    assert.equal((await doc(P.standings('c1'))).phase, 'waiting');
+    assert.equal((await doc(P.standings('c2'))).phase, 'waiting');
+  });
+
+  test('waiting com a chave já concluída → sai (nunca abre, ruling T4-a)', async () => {
+    await seedTournament({categoryOps: {c1: {bracketStatus: 'completed'}}});
+    await seedStandings('c1', 'waiting', {openedAt: null});
+    const stats = await runTournamentVotingRecount(db, PROJECT_ID, fakeDeps().deps);
+    assert.equal(stats.opened, 0);
+    assert.equal(stats.dropped, 1);
+    assert.equal(await doc(P.standings('c1')), null);
   });
 });

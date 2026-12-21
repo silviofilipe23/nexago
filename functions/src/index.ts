@@ -1016,6 +1016,12 @@ export {
   submitBracketPrediction,
   onTournamentMatchCompletedScoreBracketPredictions,
 } from "./tournament-predictions";
+// Votação do destaque da categoria ("Melhor jogador da competição").
+export {
+  saveTournamentVotingConfig,
+  castTournamentVote,
+  announceTournamentVoting,
+} from "./tournament-voting-callables";
 // Reverter W.O. lançado por engano (desfaz chave, final, liga, XP e palpites).
 export {revertMatchWalkover} from "./match-walkover-revert";
 export {publishArenaSite, unpublishArenaSite} from "./arena-sites";

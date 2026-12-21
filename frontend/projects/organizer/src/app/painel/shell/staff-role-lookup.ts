@@ -11,6 +11,7 @@ import type { TournamentRole } from '../data/tournament.model';
 @Injectable({ providedIn: 'root' })
 export class StaffRoleLookup {
   private readonly auth = inject(AuthService);
+  private readonly ownerCache = new Map<string, boolean>();
   private readonly cache = new Map<string, TournamentRole | null>();
 
   async roleIn(tournamentId: string): Promise<TournamentRole | null> {
@@ -22,5 +23,21 @@ export class StaffRoleLookup {
     const role = await readMyStaffRole(uid, tournamentId);
     this.cache.set(key, role);
     return role;
+  }
+
+  /** Papel efetivo: o de equipe e, sem doc de espelho, 'owner' quando `managerId == uid` — o mesmo
+   *  que o contexto do painel (`myRole`) mostra no menu. Erro de leitura = `null` (não cacheia). */
+  async effectiveRoleIn(tournamentId: string): Promise<TournamentRole | null> {
+    const staff = await this.roleIn(tournamentId);
+    if (staff) return staff;
+    const uid = this.auth.user()?.uid;
+    if (!uid || !tournamentId) return null;
+    const key = `${uid}/${tournamentId}`;
+    if (this.ownerCache.has(key)) return this.ownerCache.get(key)! ? 'owner' : null;
+    const { readIsTournamentOwner } = await import('../data/staff-role-repository');
+    const isOwner = await readIsTournamentOwner(uid, tournamentId);
+    if (isOwner === null) return null;
+    this.ownerCache.set(key, isOwner);
+    return isOwner ? 'owner' : null;
   }
 }

@@ -5,19 +5,28 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import type { TournamentRole } from '../data/tournament.model';
 import { StaffRoleLookup } from '../shell/staff-role-lookup';
 import { VotingMenuService } from '../shell/voting-menu.service';
+import { canUseVotingArea } from '../data/media-access';
 import { votingAreaGuard } from './voting-area.guard';
 
 @Component({ template: '' })
 class VazioComponent {}
 
+/** Espelha o contrato REAL: `roleIn` só devolve papel de equipe (nunca 'owner'); o dono vem de
+ *  `effectiveRoleIn`, que cai no `managerId` do torneio quando não há doc de equipe. */
 class FakeLookup {
-  constructor(private readonly role: TournamentRole | null) {}
+  constructor(
+    private readonly staffRole: TournamentRole | null,
+    private readonly managerId: string,
+  ) {}
   roleIn(): Promise<TournamentRole | null> {
-    return Promise.resolve(this.role);
+    return Promise.resolve(this.staffRole);
+  }
+  effectiveRoleIn(): Promise<TournamentRole | null> {
+    return Promise.resolve(this.staffRole ?? (this.managerId === 'u1' ? 'owner' : null));
   }
 }
 
-async function navegar(role: TournamentRole | null, flag: boolean) {
+async function navegar(staffRole: TournamentRole | null, flag: boolean, managerId = 'outro') {
   TestBed.configureTestingModule({
     providers: [
       provideZonelessChangeDetection(),
@@ -30,7 +39,7 @@ async function navegar(role: TournamentRole | null, flag: boolean) {
           ],
         },
       ]),
-      { provide: StaffRoleLookup, useValue: new FakeLookup(role) },
+      { provide: StaffRoleLookup, useValue: new FakeLookup(staffRole, managerId) },
       { provide: VotingMenuService, useValue: { isEnabled: () => Promise.resolve(flag) } },
     ],
   });
@@ -40,8 +49,15 @@ async function navegar(role: TournamentRole | null, flag: boolean) {
 }
 
 describe('votingAreaGuard', () => {
-  it('dono com a flag ligada entra', async () => {
-    expect(await navegar('owner', true)).toBe('/painel/eventos/t1/destaque');
+  it('dono SEM doc de equipe (managerId == uid) entra', async () => {
+    expect(await navegar(null, true, 'u1')).toBe('/painel/eventos/t1/destaque');
+  });
+  it('sem doc de equipe e managerId de outro: volta pra visão geral', async () => {
+    expect(await navegar(null, true, 'outro')).toBe('/painel/eventos/t1');
+  });
+  it('menu e guarda concordam no caso do dono (papel efetivo = o que o contexto resolve)', async () => {
+    const lookup = new FakeLookup(null, 'u1');
+    expect(canUseVotingArea(await lookup.effectiveRoleIn())).toBeTrue();
   });
   it('gestor com a flag ligada entra', async () => {
     expect(await navegar('manager', true)).toBe('/painel/eventos/t1/destaque');
@@ -53,6 +69,6 @@ describe('votingAreaGuard', () => {
     expect(await navegar('media', true)).toBe('/painel/eventos/t1');
   });
   it('flag desligada: nem o dono entra', async () => {
-    expect(await navegar('owner', false)).toBe('/painel/eventos/t1');
+    expect(await navegar(null, false, 'u1')).toBe('/painel/eventos/t1');
   });
 });

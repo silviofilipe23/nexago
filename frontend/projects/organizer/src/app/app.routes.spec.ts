@@ -42,6 +42,12 @@ describe('app.routes', () => {
     }
   });
 
+  it('declara destaque/configurar antes de destaque/:categoryId', () => {
+    const filhos = findRoute(routes, ['painel', 'eventos/:id'])?.children?.map((r) => r.path) ?? [];
+    expect(filhos.indexOf('destaque/configurar')).toBeGreaterThan(-1);
+    expect(filhos.indexOf('destaque/configurar')).toBeLessThan(filhos.indexOf('destaque/:categoryId'));
+  });
+
   it('serve as avaliações como aba do torneio', () => {
     expect(findRoute(routes, ['painel', 'eventos/:id', 'avaliacoes'])).not.toBeNull();
   });

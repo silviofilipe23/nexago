@@ -9,6 +9,6 @@ import { VotingMenuService } from '../shell/voting-menu.service';
 export const votingAreaGuard: CanActivateFn = async (route) => {
   const router = inject(Router);
   const tournamentId = route.pathFromRoot.map((r) => r.paramMap.get('id')).find((id) => !!id) ?? '';
-  const [enabled, role] = await Promise.all([inject(VotingMenuService).isEnabled(), inject(StaffRoleLookup).roleIn(tournamentId)]);
+  const [enabled, role] = await Promise.all([inject(VotingMenuService).isEnabled(), inject(StaffRoleLookup).effectiveRoleIn(tournamentId)]);
   return enabled && canUseVotingArea(role) ? true : router.parseUrl(`/painel/eventos/${tournamentId}`);
 };

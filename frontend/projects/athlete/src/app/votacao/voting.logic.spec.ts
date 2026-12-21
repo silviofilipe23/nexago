@@ -152,7 +152,7 @@ describe('votingErrorMessage', () => {
     expect(votingErrorMessage(err('teammate_vote'), 'f')).toBe('Não dá para votar no parceiro.');
     expect(votingErrorMessage(err('phone_taken'), 'f')).toBe('Este celular já votou nesta categoria.');
     expect(votingErrorMessage(err('not_candidate'), 'f')).toBe('Esse atleta não está mais na categoria.');
-    expect(votingErrorMessage(err('voting_disabled'), 'f')).toBe('Esta votação não está disponível');
+    expect(votingErrorMessage(err('voting_disabled'), 'f')).toBe('Esta votação não está disponível.');
   });
 
   it('reads reason from customData and nested details shapes', () => {

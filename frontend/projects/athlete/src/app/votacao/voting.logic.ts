@@ -254,7 +254,7 @@ const REASON_MESSAGES: Record<string, string> = {
   teammate_vote: 'Não dá para votar no parceiro.',
   phone_taken: 'Este celular já votou nesta categoria.',
   not_candidate: 'Esse atleta não está mais na categoria.',
-  voting_disabled: 'Esta votação não está disponível',
+  voting_disabled: 'Esta votação não está disponível.',
 };
 
 const RETRY_MESSAGE = 'Sem conexão com o servidor. Confira sua internet e tente de novo.';

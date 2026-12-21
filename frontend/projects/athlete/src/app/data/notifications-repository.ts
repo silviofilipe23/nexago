@@ -37,6 +37,8 @@ export interface AthleteNotification {
   /** `data.centerId` / `data.invoiceId` das cobranças do centro de treinamento. */
   centerId?: string | null;
   invoiceId?: string | null;
+  /** `data.categoryId` dos avisos da votação do destaque (`tournament_voting_*`). */
+  categoryId?: string | null;
 }
 
 function str(value: unknown): string | null {
@@ -74,6 +76,7 @@ function fromDoc(snap: QueryDocumentSnapshot<DocumentData>): AthleteNotification
     linkId: str(notifData?.['linkId']),
     centerId: str(notifData?.['centerId']),
     invoiceId: str(notifData?.['invoiceId']),
+    categoryId: str(notifData?.['categoryId']),
   };
 }
 

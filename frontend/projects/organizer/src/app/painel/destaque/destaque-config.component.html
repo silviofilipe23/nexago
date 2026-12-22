@@ -1,15 +1,12 @@
-<og-page-header title="Destaque da categoria">
+<og-page-header title="Destaque da categoria" subtitle="Premiação individual · votação por categoria">
   <a class="og-mini-btn" [routerLink]="['/painel/eventos', id(), 'destaque']">Cancelar</a>
-  <button type="button" class="og-mini-btn og-mini-btn-primary og-save" [disabled]="saving() || loading()" (click)="save()">
+  <button type="button" class="og-mini-btn og-mini-btn-primary og-save dc-save" [disabled]="saving() || loading()" (click)="save()">
+    <og-icon name="check" [size]="15" [strokeWidth]="2.2" />
     {{ saving() ? 'Salvando…' : 'Salvar' }}
   </button>
 </og-page-header>
 
 <div class="og-content">
-  @if (feedback(); as msg) {
-    <p class="dc-feedback" [class.error]="feedbackIsError()" role="status">{{ msg }}</p>
-  }
-
   @if (loadFailed()) {
     <og-card><p class="dc-mute">Não foi possível carregar a configuração. Verifique a conexão: a tela volta sozinha.</p></og-card>
   } @else if (loading()) {
@@ -17,8 +14,16 @@
   } @else {
     <div class="dc-grid">
       <div class="dc-col">
-        <og-card class="dc-switch-card">
+        <og-card class="dc-switch-card" [class.on]="enabled()">
           <div class="dc-switch-row">
+            <div class="dc-tile" aria-hidden="true"><og-icon name="trophy" [size]="20" /></div>
+            <div class="dc-switch-text">
+              <div class="dc-switch-head">
+                <h2 class="dc-h2">{{ enabled() ? 'Votação do destaque ligada' : 'Votação do destaque desligada' }}</h2>
+                <span class="dc-tag" [class.open]="enabled()">{{ enabled() ? 'Ligada' : 'Desligada' }}</span>
+              </div>
+              <div class="dc-mute">Atletas e público elegem um atleta por categoria. Você entrega o prêmio na premiação.</div>
+            </div>
             <button
               type="button"
               class="og-toggle"
@@ -28,10 +33,6 @@
               [attr.aria-checked]="enabled()"
               (click)="setEnabled(!enabled())"
             ></button>
-            <div>
-              <div class="dc-title">{{ enabled() ? 'Votação do destaque ligada' : 'Votação do destaque desligada' }}</div>
-              <div class="dc-mute">Atletas e público elegem um atleta por categoria. Você entrega o prêmio na premiação.</div>
-            </div>
           </div>
         </og-card>
 
@@ -44,89 +45,107 @@
           </div>
         </og-card>
 
-        <og-card pad="0">
-          <table class="dc-table">
-            <thead>
-              <tr>
-                <th>Categoria</th>
-                <th>Votação</th>
-                <th>Prêmio que aparece para quem vota</th>
-                <th>Atletas</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (c of categories(); track c.id) {
-                <tr [class.locked]="locked(c.id)">
-                  <td>
-                    <div class="dc-title">{{ c.name }}</div>
-                    @if (locked(c.id)) {
-                      <div class="dc-badge">{{ lockedLabel(c.id) }}</div>
-                    }
-                    @if (isFemale(c)) {
-                      <div class="dc-hint">Aparece como {{ femaleAwardName }}</div>
-                    }
-                    @if (isMixed(c)) {
+        <og-card pad="0" class="dc-cats">
+          <div class="dc-cats-head">
+            <div>
+              <div class="dc-kick">Configuração por categoria</div>
+              <h2 class="dc-h2">Categorias participantes</h2>
+            </div>
+            <span class="dc-count">{{ activeCount() }} de {{ categories().length }} {{ categories().length === 1 ? 'ativa' : 'ativas' }}</span>
+          </div>
+          <div class="dc-table-wrap">
+            <table class="dc-table">
+              <thead>
+                <tr>
+                  <th>Categoria</th>
+                  <th>Votação</th>
+                  <th>Prêmio que aparece para quem vota</th>
+                  <th>Atletas</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (c of categories(); track c.id) {
+                  <tr [class.locked]="locked(c.id)">
+                    <td>
+                      <div class="dc-title">{{ c.name }}</div>
+                      @if (locked(c.id)) {
+                        <div class="dc-badge">{{ lockedLabel(c.id) }}</div>
+                      }
+                      @if (isFemale(c)) {
+                        <div class="dc-hint">Aparece como {{ femaleAwardName }}</div>
+                      }
+                      @if (isMixed(c)) {
+                        <input
+                          class="og-input-el dc-small"
+                          type="text"
+                          maxlength="80"
+                          placeholder="Nome do prêmio nesta categoria"
+                          [attr.aria-label]="'Nome do prêmio em ' + c.name"
+                          [disabled]="locked(c.id)"
+                          [value]="row(c.id).customAwardName ?? ''"
+                          (input)="onText($event, setCustomName.bind(this, c.id))"
+                        />
+                      }
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        class="og-toggle"
+                        role="switch"
+                        [class.on]="row(c.id).enabled"
+                        [attr.aria-checked]="row(c.id).enabled"
+                        [attr.aria-label]="'Votação no ' + c.name"
+                        [disabled]="locked(c.id)"
+                        (click)="toggleRow(c.id)"
+                      ></button>
+                    </td>
+                    <td>
                       <input
                         class="og-input-el dc-small"
                         type="text"
-                        maxlength="80"
-                        placeholder="Nome do prêmio nesta categoria"
-                        [attr.aria-label]="'Nome do prêmio em ' + c.name"
+                        maxlength="120"
+                        placeholder="Ex.: R$ 200,00 + Medalha"
+                        [attr.aria-label]="'Prêmio do ' + c.name"
                         [disabled]="locked(c.id)"
-                        [value]="row(c.id).customAwardName ?? ''"
-                        (input)="onText($event, setCustomName.bind(this, c.id))"
+                        [value]="row(c.id).prizeText"
+                        (input)="onText($event, setPrize.bind(this, c.id))"
                       />
-                    }
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      class="og-toggle"
-                      role="switch"
-                      [class.on]="row(c.id).enabled"
-                      [attr.aria-checked]="row(c.id).enabled"
-                      [attr.aria-label]="'Votação no ' + c.name"
-                      [disabled]="locked(c.id)"
-                      (click)="toggleRow(c.id)"
-                    ></button>
-                  </td>
-                  <td>
-                    <input
-                      class="og-input-el dc-small"
-                      type="text"
-                      maxlength="120"
-                      placeholder="Ex.: R$ 200,00 + Medalha"
-                      [attr.aria-label]="'Prêmio do ' + c.name"
-                      [disabled]="locked(c.id)"
-                      [value]="row(c.id).prizeText"
-                      (input)="onText($event, setPrize.bind(this, c.id))"
-                    />
-                  </td>
-                  <td class="dc-mono">{{ athletes(c.id) }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
+                    </td>
+                    <td class="dc-mono">{{ athletes(c.id) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="dc-cats-foot">
+            <og-icon name="info" [size]="16" />
+            <span>O pagamento do prêmio é seu, como nos outros prêmios do torneio. A nexaGO só mostra o texto.</span>
+          </div>
         </og-card>
-        <p class="dc-mute">O pagamento do prêmio é seu, como nos outros prêmios do torneio. A nexaGO só mostra o texto.</p>
       </div>
 
       <og-card class="dc-rules">
-        <div class="dc-kick">A regra, igual em todo torneio</div>
+        <div class="dc-kick accent">A regra, igual em todo torneio</div>
+        <h2 class="dc-h2">Como funciona a votação</h2>
         <ul>
-          <li>Cada categoria elege <b>um atleta</b>, não a dupla.</li>
-          <li>Vota qualquer conta nexaGO, uma vez por categoria. O voto é secreto.</li>
-          <li>Atleta da chave da categoria vale <b>3</b> nela. O público vale <b>1</b>.</li>
-          <li>Ninguém vota em si mesmo nem no parceiro.</li>
-          <li>Abre quando a chave é publicada. Fecha quando o placar da final é lançado.</li>
-          <li>Um voto por celular. Conta criada depois da abertura confirma o celular por SMS.</li>
-          <li>Empate: mais votos de atleta. Depois, a melhor colocação na categoria.</li>
+          <li><og-icon name="check" [size]="15" [strokeWidth]="2.2" /><span>Cada categoria elege <b>um atleta</b>, não a dupla.</span></li>
+          <li><og-icon name="check" [size]="15" [strokeWidth]="2.2" /><span>Vota qualquer conta nexaGO, uma vez por categoria. O voto é secreto.</span></li>
+          <li><og-icon name="check" [size]="15" [strokeWidth]="2.2" /><span>Atleta da chave da categoria vale <b>3</b> nela. O público vale <b>1</b>.</span></li>
+          <li><og-icon name="check" [size]="15" [strokeWidth]="2.2" /><span>Ninguém vota em si mesmo nem no parceiro.</span></li>
+          <li><og-icon name="check" [size]="15" [strokeWidth]="2.2" /><span>Abre quando a chave é publicada. Fecha quando o placar da final é lançado.</span></li>
+          <li><og-icon name="check" [size]="15" [strokeWidth]="2.2" /><span>Um voto por celular. Conta criada depois da abertura confirma o celular por SMS.</span></li>
+          <li><og-icon name="check" [size]="15" [strokeWidth]="2.2" /><span>Empate: mais votos de atleta. Depois, a melhor colocação na categoria.</span></li>
         </ul>
-        <button type="button" class="og-mini-btn og-copy-rules" (click)="copyRules()">Copiar texto para o regulamento</button>
-        <p class="dc-mute">Essa regra aparece na tela de votação. Como o prêmio é em dinheiro, coloque o mesmo texto no regulamento.</p>
-        @if (manualCopy()) {
-          <textarea class="og-textarea-el og-rules-manual" readonly rows="8" aria-label="Texto do regulamento" [value]="rulesText()"></textarea>
-        }
+        <div class="dc-rules-foot">
+          <button type="button" class="og-mini-btn og-copy-rules" (click)="copyRules()">
+            <og-icon name="copy" [size]="15" />
+            Copiar texto para o regulamento
+          </button>
+          <p class="dc-mute">Essa regra aparece na tela de votação. Como o prêmio é em dinheiro, coloque o mesmo texto no regulamento.</p>
+          @if (manualCopy()) {
+            <textarea class="og-textarea-el og-rules-manual" readonly rows="8" aria-label="Texto do regulamento" [value]="rulesText()"></textarea>
+          }
+        </div>
       </og-card>
     </div>
   }
@@ -142,4 +161,12 @@
     (confirmed)="confirmSave()"
     (cancelled)="confirmNames.set(null)"
   />
+}
+
+@if (feedback(); as msg) {
+  <div class="dc-toast" [class.error]="feedbackIsError()" role="status">
+    <og-icon [name]="feedbackIsError() ? 'info' : 'check'" [size]="16" />
+    <span>{{ msg }}</span>
+    <button type="button" class="dc-toast-close" aria-label="Fechar aviso" (click)="dismissFeedback()">×</button>
+  </div>
 }

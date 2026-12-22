@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import type { VotingCategoryConfig, VotingConfig, VotingStandings } from '../data/tournament-voting';
 import type { OrganizerTournament, OrganizerTournamentCategory } from '../data/tournament.model';
 import { OgCardComponent } from '../ui/card.component';
 import { OgConfirmDialogComponent } from '../ui/confirm-dialog.component';
+import { OgIconComponent } from '../ui/icon.component';
 import { OgPageHeaderComponent } from '../ui/page-header.component';
 import { DestaqueConfigApi } from './destaque-config.api';
 import {
@@ -18,11 +19,14 @@ import { votingRulesText } from './voting-rules-text';
 
 type RowDraft = VotingCategoryConfig;
 
+/** Quanto o aviso de sucesso fica na tela; erro fica até o organizador fechar ou agir de novo. */
+const SUCCESS_TOAST_MS = 3000;
+
 /** O1 · Ligar e configurar a votação do destaque: liga/desliga, nome do prêmio e prêmio por categoria. */
 @Component({
   selector: 'og-destaque-config',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, OgPageHeaderComponent, OgCardComponent, OgConfirmDialogComponent],
+  imports: [RouterLink, OgPageHeaderComponent, OgCardComponent, OgConfirmDialogComponent, OgIconComponent],
   templateUrl: './destaque-config.component.html',
   styleUrl: './destaque-config.component.scss',
 })
@@ -31,6 +35,7 @@ export class DestaqueConfigComponent {
   readonly id = input.required<string>();
 
   private readonly api = inject(DestaqueConfigApi);
+  private toastTimer: ReturnType<typeof setTimeout> | null = null;
 
   protected readonly femaleAwardName = FEMALE_AWARD_NAME;
   protected readonly tournament = signal<Pick<OrganizerTournament, 'categories' | 'qualifyLinks'> | null>(null);
@@ -54,6 +59,8 @@ export class DestaqueConfigComponent {
     const t = this.tournament();
     return t ? votableCategories(t) : [];
   });
+  /** Categorias com a votação ligada no rascunho (contador do cabeçalho da tabela). */
+  protected readonly activeCount = computed(() => this.categories().filter((c) => this.row(c.id).enabled).length);
   protected readonly loading = computed(() => this.tournament() === null || this.config() === undefined);
   protected readonly effectiveAwardName = computed(() => this.awardName().trim() || DEFAULT_AWARD_NAME);
   protected readonly rulesText = computed(() => votingRulesText(this.effectiveAwardName()));
@@ -64,6 +71,7 @@ export class DestaqueConfigComponent {
   });
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.clearToastTimer());
     effect((onCleanup) => {
       const id = this.id();
       this.hydrated.set(false);
@@ -204,9 +212,21 @@ export class DestaqueConfigComponent {
     }
   }
 
+  protected dismissFeedback(): void {
+    this.clearToastTimer();
+    this.feedback.set(null);
+  }
+
   private showFeedback(message: string, isError: boolean): void {
+    this.clearToastTimer();
     this.feedback.set(message);
     this.feedbackIsError.set(isError);
+    if (!isError) this.toastTimer = setTimeout(() => this.feedback.set(null), SUCCESS_TOAST_MS);
+  }
+
+  private clearToastTimer(): void {
+    if (this.toastTimer !== null) clearTimeout(this.toastTimer);
+    this.toastTimer = null;
   }
 }
 

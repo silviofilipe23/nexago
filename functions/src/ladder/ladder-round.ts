@@ -7,7 +7,7 @@
  */
 import {HttpsError} from "firebase-functions/v2/https";
 import {Timestamp, type Firestore} from "firebase-admin/firestore";
-import {roundStartDate, roundWindow, type RoundWindow} from "./ladder-calendar";
+import {localDateKey, roundStartDate, roundWindow, shortDayLabel, type RoundWindow} from "./ladder-calendar";
 import {closeDivision, type ClosingEntry, type ClosingGroup} from "./ladder-close";
 import {cutIntoGroups, rotationFor} from "./ladder-groups";
 import {responsibleOf} from "./ladder-schedule";
@@ -93,6 +93,8 @@ export function roundPublication(params: {
 }): {writes: Write[]; notifications: LadderNotification[]} {
   const {ladderId, ladder, round, lineups, athletes, nowMs} = params;
   const window = windowOf(ladder, round);
+  // O prazo é a virada do dia 5 para o 6; o último dia para propor é o anterior.
+  const proposalDay = shortDayLabel(localDateKey(window.proposalDeadlineMs - 1, ladder.timezone));
   const writes: Write[] = [];
   const notifications: LadderNotification[] = [];
   const orderSnapshot: Record<string, string[]> = {};
@@ -131,7 +133,7 @@ export function roundPublication(params: {
           type: "ladder_round_published",
           title: `${ladder.name}: rodada ${round}`,
           body: uid === responsible ?
-            `Você está no Grupo ${index} e é quem marca o jogo. Proponha a data até sexta.` :
+            `Você está no Grupo ${index} e é quem marca o jogo. Proponha a data até ${proposalDay}.` :
             `Você está no Grupo ${index}. ${athletes.get(responsible)?.name ?? "O último do grupo"} vai propor a data.`,
           data: {ladderId, groupId: id, round: String(round)},
         });

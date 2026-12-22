@@ -159,6 +159,22 @@ describe("ladder · fluxo de ponta a ponta (fake)", () => {
     await assert.rejects(organizer(fake, "closeRound", {ladderId}, W1.closesAtMs + 2 * HOUR), /sendo fechada/);
   });
 
+  it("aviso de quem marca o jogo traz a data do prazo, em cada rodada", async () => {
+    const {fake, ladderId} = await setup();
+    const bodyFor = (notifications: readonly {userId: string; type: string; body: string}[], uid: string) =>
+      notifications.find((n) => n.userId === uid && n.type === "ladder_round_published")?.body;
+
+    // Publicada 12 dias antes de começar: "sexta" sozinho seria lido como a desta semana.
+    const published = await organizer(fake, "publishFirstRound", {ladderId}, BEFORE_START);
+    assert.equal(bodyFor(published.notifications, "a4"),
+      "Você está no Grupo 1 e é quem marca o jogo. Proponha a data até sex, 05/02.");
+    assert.equal(bodyFor(published.notifications, "a1"), "Você está no Grupo 1. Atleta a4 vai propor a data.");
+
+    const closed = await sweepLadder(db(fake), ladderId, W1.closesAtMs + 60_000);
+    const responsible = String(doc(fake, `ladders/${ladderId}/ladderGroups/2_masculino_1`).responsibleId);
+    assert.match(bodyFor(closed, responsible) ?? "", /Proponha a data até sex, 26\/02\.$/);
+  });
+
   it("contatos do grupo só para quem é do grupo e para o organizador", async () => {
     const {fake, ladderId} = await setup();
     await organizer(fake, "publishFirstRound", {ladderId}, W1.startsAtMs - HOUR);

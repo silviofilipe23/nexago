@@ -56,6 +56,7 @@ MyTournamentRegistration makeRegistration({
   bool categoryResolved = true,
   TournamentPaymentMode paymentMode = TournamentPaymentMode.appPixCard,
   bool tournamentIsCancelled = false,
+  String? listingStatusRaw,
   DateTime? startDate,
 }) {
   return MyTournamentRegistration(
@@ -81,6 +82,7 @@ MyTournamentRegistration makeRegistration({
     category: categoryResolved ? (category ?? makeCategory()) : null,
     paymentMode: paymentMode,
     tournamentIsCancelled: tournamentIsCancelled,
+    listingStatusRaw: listingStatusRaw,
   );
 }
 
@@ -582,6 +584,34 @@ void main() {
       );
 
       expect(result.map((r) => r.registrationId).toList(), ['r-ativa']);
+    });
+
+    test('descarta torneio encerrado, mesmo pago e sem uniforme', () {
+      MyTournamentRegistration paidWithoutUniform(String id, String status) =>
+          makeRegistration(
+            registrationId: id,
+            isPaid: true,
+            partnerPending: false,
+            participantUids: const [kMe, kPartner],
+            category: uniformCategory,
+            listingStatusRaw: status,
+          );
+
+      final result = buildInProgressRegistrations(
+        [
+          paidWithoutUniform('r-concluido', 'completed'),
+          paidWithoutUniform('r-finalizado', 'ended'),
+          paidWithoutUniform('r-inscricoes-encerradas', 'closed'),
+          paidWithoutUniform('r-ao-vivo', 'live'),
+        ],
+        myUid: kMe,
+        myName: 'Marcelo Souza',
+      );
+
+      expect(
+        result.map((r) => r.registrationId).toSet(),
+        {'r-inscricoes-encerradas', 'r-ao-vivo'},
+      );
     });
 
     test('ordena pelo início mais próximo; sem data vai pro fim', () {

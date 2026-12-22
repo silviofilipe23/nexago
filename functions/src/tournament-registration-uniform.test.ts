@@ -65,11 +65,24 @@ describe("resolveUniformSlot", () => {
       assert.equal(resolveUniformSlot(registration, team, "bruno"), "player2");
     });
 
-    it("a equipe vence a inscrição na hora de escolher o slot", () => {
-      // Inscrição diz que "ana" é player1, mas na equipe ela é player2.
-      const registration = {teamId: "team1", player1Id: "ana", participantUids: ["ana", "bruno"]};
+    it("a ordem da inscrição vence a da equipe reaproveitada", () => {
+      // A dupla já existia com "bruno" de player1; nesta inscrição quem convidou
+      // foi "ana". Os clientes leem pela inscrição, com ou sem `player1Id`.
       const team = duoTeam(["bruno", "ana"]);
-      assert.equal(resolveUniformSlot(registration, team, "ana"), "player2");
+      const participantUids = ["ana", "bruno"];
+      for (const registration of [
+        {teamId: "team1", participantUids},
+        {teamId: "team1", player1Id: "ana", participantUids},
+      ]) {
+        assert.equal(resolveUniformSlot(registration, team, "ana"), "player1");
+        assert.equal(resolveUniformSlot(registration, team, "bruno"), "player2");
+      }
+    });
+
+    it("inscrição antiga sem elenco cai na ordem da equipe", () => {
+      const team = duoTeam(["ana", "bruno"]);
+      assert.equal(resolveUniformSlot({teamId: "team1"}, team, "ana"), "player1");
+      assert.equal(resolveUniformSlot({teamId: "team1"}, team, "bruno"), "player2");
     });
 
     it("nega quem não está na equipe", () => {

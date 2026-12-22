@@ -312,6 +312,27 @@ describe('buildInProgressRegistrations', () => {
     expect(result.map((r) => r.registrationId)).toEqual(['r-ativa']);
   });
 
+  it('descarta torneio encerrado, mesmo pago e sem uniforme', () => {
+    const cat = makeCategory({ uniformType: 'top_only', uniformSizeOptionsTop: ['P', 'M', 'G'] });
+    const statuses = ['completed', 'ended', 'bracketsReady', 'live'] as const;
+    const tournaments = new Map<string, TournamentSummary>(
+      statuses.map((rawStatus) => [rawStatus, makeTournament({ id: rawStatus, rawStatus, categories: [cat] })]),
+    );
+    const registrations = statuses.map((status) =>
+      makeRegistration({
+        id: `r-${status}`,
+        tournamentId: status,
+        isPaid: true,
+        partnerPending: false,
+        participantUids: [ME, PARTNER],
+      }),
+    );
+
+    const result = buildInProgressRegistrations(registrations, tournaments, ME, 'Marcelo', new Map());
+
+    expect(result.map((r) => r.registrationId).sort()).toEqual(['r-bracketsReady', 'r-live']);
+  });
+
   it('torneio sem data de início vai pro fim da lista', () => {
     const cat = makeCategory();
     const tournaments = new Map<string, TournamentSummary>([

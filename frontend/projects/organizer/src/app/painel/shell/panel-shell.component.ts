@@ -33,6 +33,7 @@ import { VotingMenuService } from './voting-menu.service';
 import { RailItemComponent, RailTipComponent, RailTipDirective, SidebarRailService, provideSidebarRail } from '@nexago/sidebar-rail';
 import { SIDEBAR_RAIL_STORAGE_KEY } from './sidebar-rail';
 import { canUseVotingArea, tournamentMenuFor } from '../data/media-access';
+import { isKingOfBeachCategory } from '../data/kob-category';
 import { HELP_ROUTE, categoryNav, globalNav, leagueNav, tournamentNav, type OgNavEntry } from './panel-nav.model';
 
 /** Só pergunta uma vez por navegador — negou ou aceitou, não insiste de novo a cada login. */
@@ -442,7 +443,11 @@ export class PanelShellComponent {
       const system = bracketSystemFromRaw(this.ctx.category()?.bracketFormat ?? '');
       const formatHasGroups = system === 'groupsThenKnockout' || system === 'groupsWithRepechage';
       const hasGroups = matches.length > 0 ? matches.some((m) => (m.round ?? '').startsWith('Grupo ')) : formatHasGroups;
-      return categoryNav(this.ctx.categoryBase()!, { preBracket: matches.length === 0, hasGroups });
+      return categoryNav(this.ctx.categoryBase()!, {
+        preBracket: matches.length === 0,
+        hasGroups,
+        kingOfBeach: isKingOfBeachCategory(this.ctx.category()),
+      });
     }
     if (level === 'torneio') {
       return tournamentNav(this.ctx.tournamentBase()!, {

@@ -1068,7 +1068,7 @@ describe('SeedsComponent — classificar todos do qualify', () => {
       providers: [
         provideZonelessChangeDetection(),
         provideRouter([]),
-        { provide: ChaveamentoContextService, useValue: { reloadTournaments } },
+        { provide: ChaveamentoContextService, useValue: { reloadTournaments, categories: () => [] } },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(SeedsComponent);
@@ -1138,5 +1138,47 @@ describe('SeedsComponent — classificar todos do qualify', () => {
     expect(overlay?.textContent).toContain('Classificando…');
     expect(overlay?.textContent).toContain('Levando as duplas para a chave principal.');
     expect(overlay?.textContent).not.toContain('Sorteando a chave…');
+  });
+});
+
+describe('SeedsComponent · Rei/Rainha da Praia', () => {
+  async function render(over: { bracketFormat: string | null; loadFailed?: boolean }): Promise<HTMLElement> {
+    TestBed.configureTestingModule({
+      providers: [
+        provideZonelessChangeDetection(),
+        provideRouter([]),
+        { provide: PersonPhotoService, useValue: { open: () => undefined } },
+      ],
+    });
+    const fixture = TestBed.createComponent(SeedsComponent);
+    fixture.componentRef.setInput('catId', 'femB');
+    const base = tournament();
+    const internals = fixture.componentInstance as unknown as Internals & { loadFailed: WritableSignal<boolean> };
+    internals.tournament.set({ ...base, categories: base.categories.map((c) => ({ ...c, bracketFormat: over.bracketFormat })) });
+    internals.eligible.set([1, 2, 3, 4].map((n) => inscription({ id: `i${n}`, teamId: `t${n}`, participants: [participant({ name: `Atleta ${n}` })] })));
+    internals.loadFailed.set(over.loadFailed ?? false);
+    internals.loading.set(false);
+    await fixture.whenStable();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('abre a tela de gerar grupos no lugar das cabeças de chave', async () => {
+    const host = await render({ bracketFormat: 'king_of_beach' });
+    expect(host.querySelector('og-kob-grupos-editor')).not.toBeNull();
+    expect(host.textContent).toContain('Gerar grupos e jogos');
+    expect(host.textContent).not.toContain('Gerar chave');
+  });
+
+  it('os outros formatos seguem na tela de sempre', async () => {
+    const host = await render({ bracketFormat: 'groups_knockout' });
+    expect(host.querySelector('og-kob-grupos-editor')).toBeNull();
+    expect(host.textContent).toContain('Gerar chave');
+  });
+
+  it('falha ao carregar mostra o erro com nova tentativa, nunca "faltam atletas"', async () => {
+    const host = await render({ bracketFormat: 'king_of_beach', loadFailed: true });
+    expect(host.querySelector('[role="alert"]')!.textContent).toContain('Não foi possível carregar as inscrições');
+    expect(host.textContent).toContain('Tentar de novo');
+    expect(host.querySelector('og-kob-grupos-editor')).toBeNull();
   });
 });

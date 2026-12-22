@@ -7,6 +7,7 @@ import { KOC_LEGACY_MAX_TEAMS_PER_ROUND, parseKocPhases } from './koc-phase-plan
 import { QUALIFY_BRACKET_FORMAT, qualifyLinksFromRaw, type QualifyLink } from './qualify-link';
 import {
   BRACKET_FORMAT_FIRESTORE,
+  DEFAULT_KOB_CONFIG,
   DISPUTE_TEAM_SIZE,
   KOC_DEFAULT_QUALIFIERS_PER_ROUND,
   KOC_DEFAULT_ROUND_DURATION_SEC,
@@ -18,6 +19,7 @@ import {
   type CategoryGender,
   type CategoryDispute,
   type CategoryPrizeDraft,
+  type KobDraftConfig,
   type SkillLevel,
   type TournamentBestOf,
   type TournamentBracketSystem,
@@ -118,6 +120,7 @@ export function categoryToMap(category: TournamentCategoryDraft, draft: Tourname
     // inteiro, então não gravar é apagar. O plano é do Sorteio ao Vivo, que o
     // lê antes de a chave existir.
     kocPhases: category.kocPhases,
+    ...(category.bracketSystem === 'kingOfBeach' ? { kobConfig: { ...category.kob } } : {}),
     bestOf: category.bestOf,
     finalBestOf5: category.finalBestOf5,
     knockoutBestOf3: category.knockoutBestOf3,
@@ -395,6 +398,17 @@ function parseAgeReference(raw: unknown): AgeReference {
   return ref === 'yearEnd' || ref === 'registration' ? ref : 'tournamentStart';
 }
 
+/** Campo ausente ou inválido cai no padrão; `qualifiers: 0` é escolha válida (sem segunda fase). */
+function parseKobConfig(raw: unknown): KobDraftConfig {
+  const map = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  return {
+    groupCount: num(map['groupCount']) ?? DEFAULT_KOB_CONFIG.groupCount,
+    groupSize: num(map['groupSize']) ?? DEFAULT_KOB_CONFIG.groupSize,
+    qualifiers: num(map['qualifiers']) ?? DEFAULT_KOB_CONFIG.qualifiers,
+    pointsPerWin: num(map['pointsPerWin']) ?? DEFAULT_KOB_CONFIG.pointsPerWin,
+  };
+}
+
 export function categoryFromMap(map: Record<string, unknown>): TournamentCategoryDraft | null {
   const id = str(map['id']);
   if (!id) return null;
@@ -446,6 +460,7 @@ export function categoryFromMap(map: Record<string, unknown>): TournamentCategor
     kocMaxTeamsPerRound:
       num(map['kocMaxTeamsPerRound']) ?? num(map['maxTeamsPerRound']) ?? KOC_LEGACY_MAX_TEAMS_PER_ROUND,
     kocPhases: parseKocPhases(map['kocPhases']),
+    kob: parseKobConfig(map['kobConfig']),
     bestOf: parseBestOf(map['bestOf']),
     finalBestOf5: map['finalBestOf5'] === true,
     knockoutBestOf3: map['knockoutBestOf3'] === true,
@@ -457,7 +472,8 @@ export function categoryFromMap(map: Record<string, unknown>): TournamentCategor
   };
 }
 
-/** Chave do qualify publicada (ou encerrada): vagas e limite ficam travados no wizard. */
+/** Chave publicada (ou encerrada): no qualify trava vagas e limite; em qualquer categoria, a
+ *  remoção pelo wizard (os jogos e as inscrições ficariam sem categoria). */
 function bracketPublished(categoryOps: unknown, categoryId: string): boolean {
   if (!categoryOps || typeof categoryOps !== 'object') return false;
   const entry = (categoryOps as Record<string, unknown>)[categoryId];
@@ -520,6 +536,8 @@ function scoringProfileRawOf(raw: unknown): Record<string, unknown> | null {
 export interface TournamentDraftLoad {
   draft: TournamentCreateDraft;
   existingListingStatus: string | null;
+  /** Categorias com chave publicada ou encerrada: não saem do torneio pelo wizard. */
+  bracketCategoryIds: string[];
 }
 
 export function tournamentDraftFromFirestore(data: Record<string, unknown>, id: string): TournamentDraftLoad {
@@ -576,7 +594,8 @@ export function tournamentDraftFromFirestore(data: Record<string, unknown>, id: 
   };
 
   const listingStatus = str(data['listingStatus']) || str(data['status']) || null;
-  return { draft, existingListingStatus: listingStatus };
+  const bracketCategoryIds = categories.filter((c) => bracketPublished(data['categoryOps'], c.id)).map((c) => c.id);
+  return { draft, existingListingStatus: listingStatus, bracketCategoryIds };
 }
 
 // ── Persistência ──────────────────────────────────────────────────────────────

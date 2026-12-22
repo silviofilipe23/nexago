@@ -48,6 +48,12 @@ describe('categoryStructureSummary', () => {
   it('devolve null no King of the Court, que depende do plano de baterias', () => {
     expect(categoryStructureSummary(category({ bracketSystem: 'kingOfCourt' }))).toBeNull();
   });
+
+  it('Rei/Rainha da Praia mostra o título e o plano em uma linha', () => {
+    const summary = categoryStructureSummary(category({ bracketSystem: 'kingOfBeach', dispute: 'individual', gender: 'female' }))!;
+    expect(summary.title).toBe('Rainha da Praia');
+    expect(summary.detail).toContain('passam a 1ª e a 2ª de cada grupo');
+  });
 });
 
 describe('categorySetRulesLabel', () => {

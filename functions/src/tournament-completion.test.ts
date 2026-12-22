@@ -110,3 +110,10 @@ test("torneio fecha com a final da principal e o qualify sem Final", () => {
     true,
   );
 });
+
+test("final de Rei/Rainha sem elenco não conta como decidida, mesmo encerrada", () => {
+  const final = {categoryId: "rei", matchType: "kob_final", status: "Completed"};
+  assert.equal(allCategoryFinalsComplete(["rei"], [{...final, kobTeamIds: []}]), false);
+  assert.equal(allCategoryFinalsComplete(["rei"], [final]), false);
+  assert.equal(allCategoryFinalsComplete(["rei"], [{...final, kobTeamIds: ["a", "c", "b", "d"]}]), true);
+});

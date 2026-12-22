@@ -33,6 +33,9 @@ import {
   buildKnockoutTreeLayout,
   isDoubleElimination,
 } from './bracket-tree';
+import { isKingOfBeachCategory } from '../data/kob-category';
+import { kobMatchStarted } from './kob-fases';
+import { KobFasesComponent } from './kob-fases.component';
 import { ChaveamentoContextService } from './chaveamento-context.service';
 import { OgCompartilharPodioDialogComponent } from '../podio/compartilhar-podio-dialog.component';
 import { matchLabelsByTeam, podiumOf } from '../podio/podio';
@@ -120,16 +123,20 @@ export function bracketSetsWonOf(m: TournamentMatch): [number, number] | null {
     OgPillComponent,
     OgCompartilharPodioDialogComponent,
     QualifyClassificadosComponent,
+    KobFasesComponent,
   ],
   template: `
     <og-page-header [title]="headerTitle()" [subtitle]="headerSubtitle()">
+      @if (kobLiveCount(); as live) {
+        <og-pill title-badge tone="red"><span class="og-dot og-dot-red og-dot-pulse"></span>{{ live }} {{ live === 1 ? 'jogo' : 'jogos' }} ao vivo</og-pill>
+      }
       @if (hasPodium()) {
         <button type="button" class="og-mini-btn og-mini-btn-primary" (click)="podiumOpen.set(true)">
           <og-icon name="trophy" [size]="14" />Compartilhar pódio
         </button>
       }
       @if (seedsLink(); as link) {
-        <a class="og-mini-btn" [routerLink]="link"><og-icon name="whistle" [size]="14" />Sortear chave</a>
+        <a class="og-mini-btn" [routerLink]="link"><og-icon name="whistle" [size]="14" />{{ seedsLabel() }}</a>
       }
       @if (treeLayout()) {
         <div class="og-bracket-zoom" role="group" aria-label="Zoom da chave">
@@ -316,7 +323,11 @@ export function bracketSetsWonOf(m: TournamentMatch): [number, number] | null {
           }
         </div>
       }
-      @if (ctx.loadingTournaments() || ctx.loadingMatches()) {
+      @if (kobCategory(); as category) {
+        <!-- Antes do "Carregando": reler o torneio depois de gerar uma fase não pode desmontar
+             a tela (nem o diálogo aberto) do Rei/Rainha da Praia. -->
+        <og-kob-fases [tournamentId]="ctx.selectedTournamentId()!" [category]="category" [matches]="ctx.matchesFiltered()" />
+      } @else if (ctx.loadingTournaments() || ctx.loadingMatches()) {
         <div class="og-card" style="color:var(--nx-text-dim);font-family:var(--nx-font-ui);font-size:13px">Carregando chave…</div>
       } @else if (knockoutMatches().length === 0) {
         <div class="og-card" style="color:var(--nx-text-dim);font-family:var(--nx-font-ui);font-size:13px">Chave ainda não gerada pra esta categoria.</div>
@@ -767,7 +778,22 @@ export class ChaveamentoComponent {
   });
 
   /** Partidas de mata-mata da categoria selecionada — exclui fase de grupos (ver GruposComponent, que usa o mesmo rótulo "Grupo "). */
-  protected readonly knockoutMatches = computed<TournamentMatch[]>(() => this.ctx.matchesFiltered().filter((m) => !m.round?.startsWith('Grupo ')));
+  protected readonly knockoutMatches = computed<TournamentMatch[]>(() => this.ctx.matchesFiltered().filter((m) => !m.kob && !m.round?.startsWith('Grupo ')));
+
+  private readonly selectedCategory = computed(() => {
+    const catId = this.ctx.selectedCategoryId();
+    return this.ctx.tournament()?.categories.find((c) => c.id === catId) ?? null;
+  });
+  /** O Rei/Rainha da Praia não sorteia chave: gera grupos. */
+  protected readonly seedsLabel = computed(() => (isKingOfBeachCategory(this.selectedCategory()) ? 'Gerar grupos' : 'Sortear chave'));
+
+  /** Categoria do Rei/Rainha da Praia já gerada: a chave dela são as fases, não uma árvore. */
+  protected readonly kobCategory = computed(() => {
+    const category = this.selectedCategory();
+    if (!isKingOfBeachCategory(category)) return null;
+    return this.ctx.matchesFiltered().some((m) => m.kob) ? category : null;
+  });
+  protected readonly kobLiveCount = computed(() => (this.kobCategory() ? this.ctx.matchesFiltered().filter((m) => m.status === 'in_progress' && kobMatchStarted(m)).length : 0));
 
   /** Árvore da chave — DE quando há partidas WB/LB; senão a árvore do mata-mata simples
    *  (mesmo visual, ligações posicionais/ponteiros — ver `buildKnockoutTreeLayout`). */

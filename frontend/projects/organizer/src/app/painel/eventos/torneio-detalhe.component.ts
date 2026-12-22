@@ -319,10 +319,10 @@ interface QualifyNested {
             <h2 id="og-torneio-cats-title" class="og-torneio-section-title">Categorias — selecione para gerenciar</h2>
           </div>
           <div class="og-page-header-spacer"></div>
-          <!-- mock (fase 2): adicionar categoria depois do torneio criado ainda não existe no app -->
-          <button type="button" class="og-mini-btn og-torneio-add-btn og-torneio-cats-add">
+          <!-- Categoria nova entra pelo wizard de edição, direto no passo Categorias. -->
+          <a class="og-mini-btn og-torneio-add-btn og-torneio-cats-add" routerLink="/painel/novo-torneio" [queryParams]="{ editar: id(), passo: 'categories' }">
             <og-icon name="plus" [size]="14" />Adicionar categoria
-          </button>
+          </a>
         </div>
 
         <div class="og-torneio-cats-grid">

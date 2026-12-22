@@ -1,7 +1,7 @@
 import {FieldValue, type Firestore} from "firebase-admin/firestore";
 import {isQualifyCategory} from "./qualify-link";
 import * as logger from "firebase-functions/logger";
-import {isMatchCompleted, isWinnerInMatch, normalizeMatchType} from "./match-status";
+import {isKingOfBeachMatch, isMatchCompleted, isWinnerInMatch, normalizeMatchType} from "./match-status";
 import {artifactsInscriptionsPath, artifactsMatchesPath, artifactsTeamsPath} from "./firebase-paths";
 import {extractTeamMemberUids} from "./tournament-team-category";
 import {categoryPreset} from "./category-presets";
@@ -630,6 +630,9 @@ export async function tryAwardLeagueStagePointsForMatch(
   projectId: string,
   match: Record<string, unknown>,
 ): Promise<{awarded: boolean; teamsUpdated: number}> {
+  // Rei/Rainha da Praia não pontua. A guarda mora aqui porque o W.O. chama esta
+  // função direto, sem passar pelo predicado do gatilho.
+  if (isKingOfBeachMatch(match.matchType)) return {awarded: false, teamsUpdated: 0};
   if (!isMatchCompleted(match.status)) {
     return {awarded: false, teamsUpdated: 0};
   }

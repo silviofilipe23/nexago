@@ -19,6 +19,7 @@ import {
   emptyStageDraft,
   isCustomRankingTable,
   isValidLeagueForPublish,
+  leagueBracketError,
   publishLeague,
   reviewRankingSummary,
   withRankingPoint,
@@ -905,6 +906,7 @@ export class CriarLigaComponent {
     if (s === 1 && (!d.name.trim() || !d.city.trim())) return 'Preencha nome e cidade-sede da liga.';
     if (s === 2 && (!d.seasonStartAt || !d.seasonEndAt || d.seasonEndAt < d.seasonStartAt)) return 'Preencha o intervalo da temporada (fim depois do início).';
     if (s === 3 && d.categories.length === 0) return 'Adicione ao menos uma categoria.';
+    if (s === 3) return leagueBracketError(d);
     return null;
   }
 
@@ -913,7 +915,7 @@ export class CriarLigaComponent {
     if (!uid || this.saving()) return;
     const draft = this.draft();
     if (!isValidLeagueForPublish(draft)) {
-      this.feedback.set({ ok: false, message: 'Revise os passos anteriores — há campos obrigatórios faltando.' });
+      this.feedback.set({ ok: false, message: leagueBracketError(draft) ?? 'Revise os passos anteriores — há campos obrigatórios faltando.' });
       return;
     }
     if (grandFinalStagesCount(draft.stages) > 1) {

@@ -9,17 +9,20 @@ import { OgIconComponent } from '../ui/icon.component';
 import { OgPageHeaderComponent } from '../ui/page-header.component';
 import { OgPillComponent } from '../ui/pill.component';
 import { ChaveamentoContextService } from './chaveamento-context.service';
+import { isKobSlot, kobCanScore, kobListOrder, kobScoreText, kobShortAthleteNames, kobShortSideLabel, kobSideLabel, kobSitsOutText } from './kob-match-view';
 import { OgReverterWoDialogComponent } from './reverter-wo-dialog.component';
 
 const JOGO_TONE: Record<MatchDisplayStatus, PillTone> = { scheduled: 'orange', in_progress: 'red', completed: 'dim', canceled: 'dim' };
 const JOGO_LABEL: Record<MatchDisplayStatus, string> = { scheduled: 'Agendado', in_progress: 'Ao vivo', completed: 'Encerrado', canceled: 'Cancelado' };
 
 /** Filtro por situação. Cancelado não tem aba própria: raro, e aparece em "Todos". */
-type JogoFilter = 'all' | 'in_progress' | 'scheduled' | 'completed';
+type JogoFilter = 'all' | 'in_progress' | 'scheduled' | 'slot' | 'completed';
 const FILTERS: { id: JogoFilter; label: string; empty: string }[] = [
   { id: 'all', label: 'Todos', empty: 'Nenhum jogo nesta categoria' },
   { id: 'in_progress', label: 'Ao vivo', empty: 'Nenhum jogo ao vivo agora' },
   { id: 'scheduled', label: 'Agendados', empty: 'Nenhum jogo agendado' },
+  // Só existe no Rei/Rainha da Praia: fase seguinte já na agenda, ainda sem atletas.
+  { id: 'slot', label: 'Vagas', empty: 'Nenhuma vaga aguardando atletas' },
   { id: 'completed', label: 'Encerrados', empty: 'Nenhum jogo encerrado ainda' },
 ];
 
@@ -58,8 +61,8 @@ const FILTERS: { id: JogoFilter; label: string; empty: string }[] = [
         <div class="og-card" style="color:var(--nx-text-dim);font-family:var(--nx-font-ui);font-size:13px">Chaves ainda não geradas</div>
       } @else {
         <div class="og-filter-bar og-jogos-filter" role="group" aria-label="Filtrar por situação">
-          @for (f of filters; track f.id) {
-            <button type="button" class="og-chip" [class.active]="filter() === f.id" [attr.aria-pressed]="filter() === f.id" (click)="filter.set(f.id)">
+          @for (f of filters(); track f.id) {
+            <button type="button" class="og-chip" [class.active]="activeFilter() === f.id" [attr.aria-pressed]="activeFilter() === f.id" (click)="filter.set(f.id)">
               {{ f.label }}<span class="og-jogos-filter-count">{{ filterCounts()[f.id] }}</span>
             </button>
           }
@@ -85,12 +88,17 @@ const FILTERS: { id: JogoFilter; label: string; empty: string }[] = [
                   }
                 </span>
                 <span class="og-jogos-match" [title]="j.info">
-                  <span class="og-jogos-teams">
+                  <span class="og-jogos-teams" [class.solo]="j.match.kob">
                     @if (j.match.koc; as round) {
                       <!-- Rodada King of the Court: não há confronto. Mostrar
                            "A definir vs A definir" seria mentira — a rodada tem
                            ELENCO, e o que identifica a linha é o tamanho dele. -->
                       <span class="og-jogos-team">{{ kocRosterLabel(round) }}</span>
+                    } @else if (j.match.kob) {
+                      <!-- Lados montados só para este jogo: os dois nomes, ou de onde vêm. -->
+                      <span class="og-jogos-team" [class.slot]="j.slot" [title]="j.sideA">{{ j.shortA }}</span>
+                      <span class="og-jogos-vs">×</span>
+                      <span class="og-jogos-team" [class.slot]="j.slot" [title]="j.sideB">{{ j.shortB }}</span>
                     } @else {
                       <span class="og-jogos-team" [title]="j.match.team1Label">{{ compact(j.match.team1Label) }}</span>
                       <span class="og-jogos-vs">vs</span>
@@ -102,7 +110,7 @@ const FILTERS: { id: JogoFilter; label: string; empty: string }[] = [
                        APAGA na faixa do tablet, onde a partida tem de caber em uma linha. -->
                   <span class="og-jogos-meta">
                     <span class="m-num">#{{ j.match.matchNumber }} · </span>{{ j.meta }}<span class="m-court"> · {{ j.court }}</span
-                    ><span class="m-score"> · {{ j.score }}</span><span class="m-status"> · {{ jogoLabel[j.status] }}</span>
+                    ><span class="m-score"> · {{ j.score }}</span><span class="m-status"> · {{ j.statusLabel }}</span>
                   </span>
                 </span>
                 <span class="og-jogos-score col-score">
@@ -110,12 +118,12 @@ const FILTERS: { id: JogoFilter; label: string; empty: string }[] = [
                     <span class="og-dot og-dot-red og-dot-pulse only-tight score-dot"></span>
                   }
                   <span class="only-wide">{{ j.score }}</span>
-                  @if (j.match.score) {
+                  @if (j.hasScore) {
                     <span class="only-tight">{{ j.scoreTight }}</span>
                   } @else {
                     <!-- Sem placar, a coluna diz POR QUE não tem: é o selo de status, que na
                          faixa do tablet não cabe em coluna própria. -->
-                    <span class="only-tight score-pill"><og-pill [tone]="jogoTone[j.status]">{{ jogoLabel[j.status] }}</og-pill></span>
+                    <span class="only-tight score-pill"><og-pill [tone]="j.tone">{{ j.statusLabel }}</og-pill></span>
                   }
                 </span>
                 <span class="og-jogos-quadra col-court" [title]="j.court"
@@ -126,7 +134,7 @@ const FILTERS: { id: JogoFilter; label: string; empty: string }[] = [
                   @if (j.status === 'in_progress') {
                     <span class="og-dot og-dot-red og-dot-pulse"></span>
                   }
-                  <og-pill [tone]="jogoTone[j.status]">{{ jogoLabel[j.status] }}</og-pill>
+                  <og-pill [tone]="j.tone">{{ j.statusLabel }}</og-pill>
                 </span>
                 @if (j.match.koc; as round) {
                   <!-- Rodada KOTC: a mesa é a de elenco/fila/tabela (a rota ao-vivo
@@ -147,6 +155,17 @@ const FILTERS: { id: JogoFilter; label: string; empty: string }[] = [
                         ><og-icon name="tv" [size]="18" /><span class="ov-label">Overlay</span></a
                       >
                     }
+                  </span>
+                } @else if (j.slot) {
+                  <!-- Vaga: sem atletas não há placar, mesa nem W.O.; só o horário muda. -->
+                  <span class="og-jogos-actions">
+                    <a
+                      class="og-ghost-btn og-jogos-mover"
+                      [routerLink]="['/painel/eventos', id(), 'categorias', catId(), 'agendamento']"
+                      [queryParams]="{ partida: j.match.id }"
+                      [attr.aria-label]="'Mudar horário do jogo ' + j.match.matchNumber"
+                      ><og-icon name="calendar" [size]="16" />Mudar horário</a
+                    >
                   </span>
                 } @else if (canOpenScore(j.match)) {
                   <span class="og-jogos-actions">
@@ -245,6 +264,13 @@ const FILTERS: { id: JogoFilter; label: string; empty: string }[] = [
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    /* Rei/Rainha da Praia: quem joga muda a cada rodada, então os dois lados têm de ser lidos
+       inteiros. Se não couberem na linha, o segundo desce em vez de virar reticências. */
+    .og-jogos-teams.solo {
+      flex-wrap: wrap;
+      row-gap: 0;
     }
 
     .og-jogos-status {
@@ -419,6 +445,13 @@ const FILTERS: { id: JogoFilter; label: string; empty: string }[] = [
       font-weight: 600;
       font-size: 13.5px;
       color: var(--nx-text);
+    }
+    .og-jogos-team.slot {
+      color: var(--nx-text-mute);
+    }
+    .og-jogos-mover {
+      gap: 8px;
+      min-height: 40px;
     }
     .og-jogos-vs {
       font-family: var(--nx-font-mono);
@@ -648,10 +681,7 @@ export class JogosComponent {
   readonly catId = input<string>('');
 
   protected readonly ctx = inject(ChaveamentoContextService);
-  protected readonly jogoTone = JOGO_TONE;
-  protected readonly jogoLabel = JOGO_LABEL;
   protected readonly compact = compactTeamLabel;
-  protected readonly filters = FILTERS;
   protected readonly filter = signal<JogoFilter>('all');
   /** Partida cujo W.O. o organizador está revertendo (diálogo aberto). */
   protected readonly revertWo = signal<TournamentMatch | null>(null);
@@ -680,7 +710,7 @@ export class JogosComponent {
    *  Ela nunca teria os dois lados preenchidos, e por isso o botão da mesa
    *  sumia: a linha caía direto no "Aguardando". */
   protected canOpenScore(m: TournamentMatch): boolean {
-    return m.teamAId.length > 0 && m.teamBId.length > 0;
+    return kobCanScore(m) && m.teamAId.length > 0 && m.teamBId.length > 0;
   }
 
   protected canRevertWalkover(m: TournamentMatch): boolean {
@@ -708,52 +738,78 @@ export class JogosComponent {
     return cat ? `${t.name} · categoria ${cat}` : `${t.name} · todas as categorias`;
   });
 
+  /** "Vagas" só entra na barra quando a lista tem jogo do formato que as usa. */
+  protected readonly filters = computed(() => {
+    const hasKob = this.ctx.matchesFiltered().some((m) => m.kob);
+    return hasKob ? FILTERS : FILTERS.filter((f) => f.id !== 'slot');
+  });
+
+  /** Trocar de categoria com "Vagas" ligado não pode deixar a lista vazia sem chip aceso. */
+  protected readonly activeFilter = computed<JogoFilter>(() => (this.filters().some((f) => f.id === this.filter()) ? this.filter() : 'all'));
+
   protected readonly filterCounts = computed<Record<JogoFilter, number>>(() => {
-    const counts: Record<JogoFilter, number> = { all: 0, in_progress: 0, scheduled: 0, completed: 0 };
+    const counts: Record<JogoFilter, number> = { all: 0, in_progress: 0, scheduled: 0, slot: 0, completed: 0 };
     for (const j of this.jogos()) {
       counts.all++;
-      if (j.status !== 'canceled') counts[j.status]++;
+      if (j.situation !== 'canceled') counts[j.situation]++;
     }
     return counts;
   });
 
   protected readonly visibleJogos = computed(() => {
-    const f = this.filter();
-    return f === 'all' ? this.jogos() : this.jogos().filter((j) => j.status === f);
+    const f = this.activeFilter();
+    return f === 'all' ? this.jogos() : this.jogos().filter((j) => j.situation === f);
   });
 
-  protected readonly emptyLabel = computed(() => FILTERS.find((f) => f.id === this.filter())!.empty);
+  protected readonly emptyLabel = computed(() => FILTERS.find((f) => f.id === this.activeFilter())!.empty);
 
   protected readonly jogos = computed(() => {
     const t = this.ctx.tournament();
     const categoryNameOf = new Map((t?.categories ?? []).map((c) => [c.id, c.name]));
+    const genderOf = new Map((t?.categories ?? []).map((c) => [c.id, c.gender]));
     const showCategory = this.ctx.selectedCategoryId() === null;
 
-    return [...this.ctx.matchesFiltered()]
-      .sort((a, b) => a.matchNumber - b.matchNumber)
-      .map((match) => {
-        const status = match.status;
-        const roundLabel = match.round ?? '—';
-        const catLabel = showCategory ? (categoryNameOf.get(match.categoryId ?? '') ?? 'Sem categoria') : null;
-        const meta = catLabel ? `${roundLabel} · ${catLabel}` : roundLabel;
-        const score = match.score ?? 'Não jogado';
-        const court = formatCourtLabel(match.court) || 'Sem quadra';
-        return {
-          match,
-          time: match.scheduledAt ? spTimeLabel(match.scheduledAt) : '—',
-          day: match.scheduledAt ? spDayLabel(match.scheduledAt) : '',
-          status,
-          meta,
-          score,
-          // Placar do tablet sem a vírgula entre sets: são ~15px por set que voltam pro
-          // confronto, e o hífen já separa os games.
-          scoreTight: score.replace(/,\s*/g, ' '),
-          court,
-          // Coluna estreita do tablet: o cabeçalho já diz "Quadra", então a célula fica só com
-          // o que distingue uma da outra ("Quadra 1" → "1"; "Central" segue "Central").
-          courtShort: (match.court ?? '—').replace(/^quadra\s+/i, ''),
-          info: `#${match.matchNumber} · ${meta} · ${court}`,
-        };
-      });
+    const rows = this.ctx.matchesFiltered();
+    const shortNames = kobShortAthleteNames(rows);
+    // Categoria do Rei/Rainha: a lista é a ordem do dia. As demais seguem pela numeração.
+    const allKob = rows.length > 0 && rows.every((m) => m.kob);
+    const ordered = allKob ? kobListOrder(rows) : [...rows].sort((a, b) => a.matchNumber - b.matchNumber);
+
+    return ordered.map((match) => {
+      const status = match.status;
+      const roundLabel = match.round ?? '—';
+      const catLabel = showCategory ? (categoryNameOf.get(match.categoryId ?? '') ?? 'Sem categoria') : null;
+      const slot = isKobSlot(match) && status === 'scheduled';
+      const gender = genderOf.get(match.categoryId ?? '');
+      const meta = [roundLabel, kobSitsOutText(match, shortNames), catLabel].filter(Boolean).join(' · ');
+      const played = kobScoreText(match);
+      const score = played ?? (slot ? '' : 'Não jogado');
+      const court = formatCourtLabel(match.court) || 'Sem quadra';
+      return {
+        match,
+        time: match.scheduledAt ? spTimeLabel(match.scheduledAt) : '—',
+        day: match.scheduledAt ? spDayLabel(match.scheduledAt) : '',
+        status,
+        slot,
+        situation: slot ? ('slot' as const) : status,
+        tone: slot ? ('yellow' as const) : JOGO_TONE[status],
+        statusLabel: slot ? 'Vaga' : JOGO_LABEL[status],
+        sideA: kobSideLabel(match, 'A', gender),
+        sideB: kobSideLabel(match, 'B', gender),
+        shortA: kobShortSideLabel(match, 'A', gender, shortNames),
+        shortB: kobShortSideLabel(match, 'B', gender, shortNames),
+        meta,
+        score,
+        hasScore: Boolean(played),
+        // Placar do tablet sem a vírgula entre sets: são ~15px por set que voltam pro
+        // confronto, e o hífen já separa os games.
+        scoreTight: score.replace(/,\s*/g, ' '),
+        court,
+        // Coluna estreita do tablet: o cabeçalho já diz "Quadra", então a célula fica só com
+        // o que distingue uma da outra ("Quadra 1" → "1"; "Central" segue "Central").
+        courtShort: (match.court ?? '—').replace(/^quadra\s+/i, ''),
+        info: `#${match.matchNumber} · ${meta} · ${court}`,
+      };
+    });
   });
 }

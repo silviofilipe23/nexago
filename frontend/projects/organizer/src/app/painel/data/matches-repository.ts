@@ -5,6 +5,15 @@ import {
   kocRoundStateFrom,
   type KocRoundState,
 } from './koc';
+import {
+  isKingOfBeachMatchType,
+  kobPhaseLabel,
+  kobPhaseOrder,
+  kobRoundLabel,
+  kobSlotLabel,
+  kobStateFrom,
+  type KobMatchState,
+} from './kob';
 import { collection, doc, getDocs, onSnapshot, query, where, type Unsubscribe } from 'firebase/firestore';
 import { courtSidesFromRaw, medicalTimeoutFromRaw, statusOf, technicalTimeoutFromRaw, type CourtSides, type TechnicalTimeout, type MatchDisplayStatus, type MedicalTimeout, servingPlayerSlotFromRaw } from '@nexago/live-scoring';
 import { effectiveScoringProfile, scoringProfileFromRaw, setScoreText, type ScoringProfile } from '@nexago/sports';
@@ -117,6 +126,10 @@ export interface TournamentMatch {
    *  Ausente em toda partida de duelo — opcional de propósito, para que nenhuma
    *  fixture de duelo precise conhecer o formato. Ver `koc.ts`. */
   koc?: KocRoundState | null;
+  /** Elenco da partida do Rei/Rainha da Praia (`kob_*`). A partida TEM dois lados, mas
+   *  `teamAId`/`teamBId` são chaves sintéticas sem doc em `teams`: quem joga está aqui.
+   *  Ausente/`null` em toda outra partida. Ver `kob.ts`. */
+  kob?: KobMatchState | null;
   /** Vaga desatualizada: quem a classificação ATUAL dos grupos poria em cada
    *  lado, quando não é quem está lá. O servidor grava (`qualifierDrift`) quando
    *  um placar de grupo é corrigido depois que o mata-mata começou — ver
@@ -225,6 +238,7 @@ function roundLabelOf(
   round: number,
   poolId: string,
   koc: KocRoundState | null,
+  kob: KobMatchState | null,
   matchNumber: number,
   qualify: boolean,
 ): string | null {
@@ -237,6 +251,7 @@ function roundLabelOf(
       bracketsInPhase: koc.bracketsInPhase,
     });
   }
+  if (kob) return kobRoundLabel(kob, round);
   if (poolId) return `Grupo ${poolId}`;
   const t = matchType.trim().toLowerCase();
   if (t === 'wb') return `WB · Rodada ${round}`;
@@ -304,6 +319,7 @@ export interface RawMatch {
    *  telão de LED espelha a troca de lado do árbitro. Ausente quando nenhuma mesa publicou. */
   courtSides?: CourtSides | null;
   koc?: KocRoundState | null;
+  kob?: KobMatchState | null;
   seedingDrift?: SeedingDrift | null;
   matchStartedAt: Date | null;
   matchEndedAt: Date | null;
@@ -326,6 +342,7 @@ export function rawMatchFromDoc(id: string, data: Record<string, unknown>): RawM
   const resultA = optionalStr(data['resultA']);
   const resultB = optionalStr(data['resultB']);
   const koc = isKingOfCourtMatchType(matchType) ? kocRoundStateFrom(data) : null;
+  const kob = kobStateFrom(matchType, data);
   const teamAId = optionalStr(data['teamAId']);
   const teamBId = optionalStr(data['teamBId']);
   const winnerId = optionalStr(data['winnerId']);
@@ -336,11 +353,11 @@ export function rawMatchFromDoc(id: string, data: Record<string, unknown>): RawM
     id,
     tournamentId: optionalStr(data['tournamentId']) ?? '',
     categoryId: optionalStr(data['categoryId']),
-    round: roundLabelOf(matchType, round, poolId, koc, matchNumberOf(data), qualify),
+    round: roundLabelOf(matchType, round, poolId, koc, kob, matchNumberOf(data), qualify),
     teamAId,
     teamBId,
-    teamADescription: optionalStr(data['teamADescription']),
-    teamBDescription: optionalStr(data['teamBDescription']),
+    teamADescription: optionalStr(data['teamADescription']) ?? kobSlotLabel(kob, 'A'),
+    teamBDescription: optionalStr(data['teamBDescription']) ?? kobSlotLabel(kob, 'B'),
     score: scoreOf(sets, resultA, resultB, effectiveScoringProfile(data['scoringProfile'], data['bestOf'] === 1 ? 1 : 3)),
     winnerSide,
     scheduledAt: toDate(data['scheduleTime']),
@@ -366,6 +383,7 @@ export function rawMatchFromDoc(id: string, data: Record<string, unknown>): RawM
     technicalTimeout: technicalTimeoutFromRaw(data['technicalTimeout']),
     courtSides: courtSidesFromRaw(data['courtSides']),
     koc,
+    kob,
     seedingDrift: seedingDriftFrom(data['qualifierDrift']),
     matchStartedAt: toDate(data['matchStartedAt']),
     matchEndedAt: toDate(data['matchEndedAt']),
@@ -414,6 +432,8 @@ export function bracketGroupKey(m: TournamentMatch): string {
   // KOTC: a fase mora no `round`. Sem ele na chave, um campo com DUAS fases de
   // classificatória colapsaria as duas numa coluna só.
   if (isKingOfCourtMatchType(t)) return `${tLower}:${m.roundNumber}`;
+  // Rei/Rainha: a fase mora em `kob.stage`; `round` é a rodada DENTRO do grupo.
+  if (isKingOfBeachMatchType(t)) return `${tLower}:${m.kob?.stage ?? 0}`;
   if (tLower === 'wb' || tLower === 'lb') return `${t.toUpperCase()}:${m.roundNumber}`;
   if (tLower === 'knockout') return `knockout:${m.roundNumber}`;
   if (t) return t;
@@ -422,6 +442,7 @@ export function bracketGroupKey(m: TournamentMatch): string {
 
 /** Exportada pelo mesmo motivo de `bracketGroupKey` — ver comentário acima. */
 export function bracketGroupSortOrder(m: TournamentMatch): number {
+  if (m.kob) return kobPhaseOrder(m.kob);
   const tLower = m.matchType.trim().toLowerCase();
   if (tLower === 'wb') return m.roundNumber * 10;
   if (tLower === 'lb') return m.roundNumber * 10 + 5;
@@ -457,6 +478,7 @@ function bracketColumnHeaderLabel(matches: readonly TournamentMatch[]): string {
   if (tLower === 'knockout') return knockoutPhaseLabel(matches.length);
   // Sem isto a coluna KOTC vira o identificador cru ("koc_round") no cabeçalho.
   if (isKingOfCourtMatchType(first.matchType)) return kocColumnLabel(first.matchType);
+  if (first.kob) return kobPhaseLabel(first.kob);
   return first.matchType.trim() || `Rodada ${first.roundNumber}`;
 }
 
@@ -668,6 +690,7 @@ function rawToMatch(r: RawMatch, labelOf: (description: string | null, teamId: s
     technicalTimeout: r.technicalTimeout ?? null,
     courtSides: r.courtSides ?? null,
     koc: r.koc,
+    kob: r.kob ?? null,
     seedingDrift: r.seedingDrift ?? null,
     matchStartedAt: r.matchStartedAt,
     matchEndedAt: r.matchEndedAt,
@@ -678,6 +701,23 @@ function rawToMatch(r: RawMatch, labelOf: (description: string | null, teamId: s
   };
 }
 
+/** Equipes cujo nome vem de `teams`. As chaves de lado do Rei/Rainha da Praia ficam de fora:
+ *  não têm doc lá, e cada uma custaria uma leitura à toa. */
+export function teamIdsForNameJoin(rows: readonly RawMatch[]): string[] {
+  return rows
+    .filter((r) => !r.kob)
+    .flatMap((r) => [r.teamAId, r.teamBId])
+    .filter((id): id is string => id != null);
+}
+
+/** Prioridade igual à do app (`_teamViewModel`): equipe resolvida PRIMEIRO; a descrição
+ *  placeholder ("Vencedor Jogo #1", "1º Grupo A") só aparece enquanto o slot não tem equipe
+ *  definida — senão a partida seguiria rotulada de placeholder mesmo depois do avanço. */
+export function matchesWithTeamNames(rows: readonly RawMatch[], teamNames: ReadonlyMap<string, string>): TournamentMatch[] {
+  const labelOf = (description: string | null, teamId: string | null): string => (teamId ? teamNames.get(teamId) : null) ?? description ?? 'A definir';
+  return rows.map((r) => rawToMatch(r, labelOf));
+}
+
 export async function listMatches(tournamentId: string): Promise<TournamentMatch[]> {
   const db = organizerFirestore();
   const projectId = environment.firebase.projectId;
@@ -685,14 +725,8 @@ export async function listMatches(tournamentId: string): Promise<TournamentMatch
   const snap = await getDocs(query(collection(db, 'artifacts', projectId, 'public', 'data', 'matches'), where('tournamentId', '==', tournamentId)));
   const rows = snap.docs.map((d) => rawMatchFromDoc(d.id, d.data() as Record<string, unknown>));
 
-  const teamIds = rows.flatMap((r) => [r.teamAId, r.teamBId]).filter((id): id is string => id != null);
-  const teamNames = await fetchTeamNames(db, projectId, teamIds);
-  // Prioridade igual à do app (`_teamViewModel`): equipe resolvida PRIMEIRO; a descrição
-  // placeholder ("Vencedor Jogo #1", "1º Grupo A") só aparece enquanto o slot não tem equipe
-  // definida — senão a partida seguiria rotulada de placeholder mesmo depois do avanço.
-  const labelOf = (description: string | null, teamId: string | null): string => (teamId ? teamNames.get(teamId) : null) ?? description ?? 'A definir';
-
-  return rows.map((r) => rawToMatch(r, labelOf));
+  const teamNames = await fetchTeamNames(db, projectId, teamIdsForNameJoin(rows));
+  return matchesWithTeamNames(rows, teamNames);
 }
 
 /** Histórico de UMA dupla em todos os torneios — duas queries de igualdade (`teamAId`/`teamBId`,

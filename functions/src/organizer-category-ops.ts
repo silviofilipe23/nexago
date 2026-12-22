@@ -35,6 +35,15 @@ import {
   type KocRoundDraft,
 } from "./koc-bracket-builders";
 import {
+  KOB_BRACKET_FORMAT,
+  KOB_MIN_GROUP,
+  KobBracketError,
+  buildKobCategoryDocs,
+  type KobCategoryDocs,
+} from "./king-of-beach-builder";
+import {isValidKobConfig} from "./king-of-beach-category-guard";
+import {loadKobAthleteNames} from "./king-of-beach-names";
+import {
   BRACKET_DEFINITIONS,
   SUPPORTED_DE_TEAM_COUNTS,
   describeTeamCounts,
@@ -482,12 +491,46 @@ export const SUPPORTED_BRACKET_FORMATS: ReadonlySet<string> = new Set([
   "double_elimination",
   "king_of_court",
   "round_robin",
+  KOB_BRACKET_FORMAT,
   QUALIFY_BRACKET_FORMAT,
 ]);
+
+const DEFAULT_BRACKET_FORMAT = "groups_knockout";
+
+/**
+ * Formato da geração, conferido contra a categoria. Rei/Rainha da Praia só se
+ * gera em categoria criada como tal, e ela só aceita esse formato: o app antigo
+ * não o conhece e manda o padrão, o que montaria uma chave de duplas com
+ * inscrições individuais. Entre os outros formatos, o pedido manda.
+ *
+ * O mesmo app pode ter acabado de trocar o `bracketFormat` da categoria, antes
+ * de o gatilho de reparo rodar: a chave publicada (`categoryOps`) e um
+ * `kobConfig` válido também dizem que ela é de Rei.
+ */
+export function resolveGenerationFormat(
+  requestFormat: string,
+  categoryMeta: Record<string, unknown> | undefined,
+  categoryOps?: Record<string, unknown>,
+): string {
+  const isKobCategory =
+    categoryMeta?.bracketFormat === KOB_BRACKET_FORMAT ||
+    categoryOps?.bracketFormatOverride === KOB_BRACKET_FORMAT ||
+    isValidKobConfig(categoryMeta?.kobConfig);
+  if (isKobCategory === (requestFormat === KOB_BRACKET_FORMAT)) return requestFormat;
+  throw new HttpsError(
+    "failed-precondition",
+    isKobCategory ?
+      "Esta categoria é Rei/Rainha da Praia e só aceita as partidas desse formato. " +
+        "Gere pelo portal do organizador." :
+      "Rei/Rainha da Praia só pode ser gerado em uma categoria criada nesse formato.",
+    {reason: "kob_format_mismatch"},
+  );
+}
 
 /** Piso de duplas por formato. KOTC tem um piso MAIOR, checado logo depois com
  *  mensagem própria; aqui ele fica no piso geral pra não duplicar o texto. */
 export function minimumTeamsForFormat(format: string): number {
+  if (format === KOB_BRACKET_FORMAT) return KOB_MIN_GROUP;
   // Com 2 duplas "todos contra todos" é um jogo só, e a final repetiria o mesmo
   // confronto — não é tabela, é uma final disfarçada.
   return format === "round_robin" ? 3 : 2;
@@ -647,6 +690,59 @@ export function assertOverallQualifiers(overallQualifiers: number, teamCount: nu
   });
 }
 
+/** Partidas do Rei/Rainha da Praia, com o erro do construtor já traduzido para a tela. */
+async function generateKobCategory(
+  db: Firestore,
+  projectId: string,
+  input: Omit<Parameters<typeof buildKobCategoryDocs>[0], "names">,
+): Promise<KobCategoryDocs> {
+  const names = await loadKobAthleteNames(db, projectId, input.teamIds);
+  try {
+    return buildKobCategoryDocs({...input, names});
+  } catch (e) {
+    if (e instanceof KobBracketError) {
+      throw new HttpsError("failed-precondition", e.message, {reason: e.reason, ...e.details});
+    }
+    throw e;
+  }
+}
+
+/**
+ * O que o Rei/Rainha da Praia grava em `categoryOps[cat]` no lugar dos campos
+ * dos outros formatos. `bracketConfig` é só o plano EFETIVO, nunca o pedido. Os
+ * apagados existem porque a gravação é com `merge`: sem eles, regerar herdaria a
+ * segunda fase, a final e o campeão da chave anterior.
+ */
+function kobCategoryOpsFields(kob: KobCategoryDocs): Record<string, unknown> {
+  return {
+    bracketConfig: {
+      ...kob.config,
+      qualifiersPerGroup: FieldValue.delete(),
+      overallQualifiers: FieldValue.delete(),
+      extraQualifiers: FieldValue.delete(),
+    },
+    groupsPreview: kob.groups,
+    kobStage2: FieldValue.delete(),
+    kobFinal: FieldValue.delete(),
+    championTeamId: FieldValue.delete(),
+    completedAt: FieldValue.delete(),
+  };
+}
+
+/**
+ * Equipes confirmadas da categoria. "Confirmado" no NexaGO = pago, fora da fila
+ * e com dupla completa: a reserva sem parceiro (`partnerPending`) não entra.
+ */
+export function confirmedTeamIds(
+  inscriptions: ReadonlyArray<{data: () => Record<string, unknown>}>,
+): Set<string> {
+  const ids = inscriptions
+    .map((doc) => doc.data())
+    .filter((data) => data.isPaid === true && data.waitlist !== true && data.partnerPending !== true)
+    .map((data) => (data.teamId as string | undefined)?.trim() ?? "");
+  return new Set(ids.filter(Boolean));
+}
+
 /** Payload da geração de chave, igual ao que a callable recebe. */
 export interface GenerateBracketInput {
   tournamentId?: string;
@@ -673,17 +769,15 @@ export async function runGenerateCategoryBracket(
 
   const tournamentId = (request.data?.tournamentId as string)?.trim();
   const categoryId = (request.data?.categoryId as string)?.trim();
-  const format = (request.data?.format as string)?.trim() || "groups_knockout";
+  const requestedFormat = (request.data?.format as string)?.trim() || DEFAULT_BRACKET_FORMAT;
   if (!tournamentId || !categoryId) {
     throw new HttpsError("invalid-argument", "tournamentId e categoryId obrigatórios");
   }
 
-  const isKingOfCourt = format === "king_of_court";
-
-  if (!SUPPORTED_BRACKET_FORMATS.has(format)) {
+  if (!SUPPORTED_BRACKET_FORMATS.has(requestedFormat)) {
     throw new HttpsError(
       "failed-precondition",
-      `Formato "${format}" ainda não é suportado para geração de chave.`,
+      `Formato "${requestedFormat}" ainda não é suportado para geração de chave.`,
     );
   }
 
@@ -703,6 +797,13 @@ export async function runGenerateCategoryBracket(
   // busca tem de ser a regra única do projeto — casar só por `categoryName`
   // devolvia sempre `undefined`.
   const categoryMeta = findCategory(tournamentData, categoryId);
+  const format = resolveGenerationFormat(
+    requestedFormat,
+    categoryMeta as Record<string, unknown> | undefined,
+    (tournamentData.categoryOps as Record<string, Record<string, unknown>> | undefined)?.[categoryId],
+  );
+  const isKingOfCourt = format === "king_of_court";
+  const isKingOfBeach = format === KOB_BRACKET_FORMAT;
   const qualifiersPerGroup =
     (bracketConfig?.qualifiersPerGroup as number | undefined) ??
     (categoryMeta?.qualifiersPerGroup as number | undefined) ??
@@ -723,21 +824,7 @@ export async function runGenerateCategoryBracket(
     .where("categoryId", "==", categoryId)
     .get();
 
-  const paidTeamIds = new Set<string>();
-  for (const doc of inscriptionsSnap.docs) {
-    const data = doc.data();
-    const teamId = (data.teamId as string)?.trim();
-    // "Confirmado" no NexaGO = pago, fora da fila e com dupla completa.
-    // Inscrições solo (partnerPending) não entram na chave.
-    if (
-      teamId &&
-      data.isPaid === true &&
-      data.waitlist !== true &&
-      data.partnerPending !== true
-    ) {
-      paidTeamIds.add(teamId);
-    }
-  }
+  const paidTeamIds = confirmedTeamIds(inscriptionsSnap.docs);
 
   const teamIds: string[] = [];
   if (seeds.length > 0) {
@@ -770,6 +857,15 @@ export async function runGenerateCategoryBracket(
   const qualifyLink = isQualify ? qualifyLinkOfQualifier(tournamentData, categoryId) : null;
 
   const minTeams = minimumTeamsForFormat(format);
+  // Mensagem própria: aqui quem se inscreve é o atleta, não a equipe.
+  if (isKingOfBeach && teamIds.length < minTeams) {
+    throw new HttpsError(
+      "failed-precondition",
+      `Rei/Rainha da Praia precisa de ao menos ${minTeams} atletas com inscrição ` +
+        `paga (há ${teamIds.length}).`,
+      {reason: "kob_field_too_small", teamCount: teamIds.length},
+    );
+  }
   if (teamIds.length < minTeams) {
     throw new HttpsError(
       "failed-precondition",
@@ -836,7 +932,8 @@ export async function runGenerateCategoryBracket(
   }
 
   // O qualify não tem grupos: não passa por `resolveBracketGroups` nem pela validação de grupos.
-  const resolvedGroups = isQualify ? [] : resolveBracketGroups(format, teamIds, groupsPreview);
+  // No Rei/Rainha da Praia quem monta e valida os grupos é o construtor próprio.
+  const resolvedGroups = isQualify || isKingOfBeach ? [] : resolveBracketGroups(format, teamIds, groupsPreview);
 
   // Grupos + mata-mata: qualquer total de classificados a partir de 2 forma
   // chave. Potência de 2 (2, 4, 8, 16) cruza os grupos em vagas fixas; os demais
@@ -945,12 +1042,25 @@ export async function runGenerateCategoryBracket(
     }
   }
 
+  const kob = isKingOfBeach ?
+    await generateKobCategory(db, projectId, {
+      teamIds,
+      groupsPreview,
+      bracketConfig,
+      categoryMeta: categoryMeta as Record<string, unknown> | undefined,
+      tournamentId,
+      categoryId,
+      bestOf,
+      scoringProfile,
+    }) :
+    null;
+
   const qualifyBracket = qualifyLink ?
     buildQualifyKnockoutMatches(teamIds, qualifyLink.spots) :
     null;
   const matchDrafts = qualifyBracket ?
     qualifyBracket.matches :
-    isKingOfCourt ?
+    isKingOfCourt || isKingOfBeach ?
       [] :
       buildBracketMatchDrafts({
         format,
@@ -968,9 +1078,9 @@ export async function runGenerateCategoryBracket(
     batch.delete(doc.ref);
   }
 
+  const ownFormatDocs = koc?.docs ?? kob?.docs;
   const newMatchDocs: Array<Record<string, unknown>> =
-    koc ?
-      koc.docs :
+    ownFormatDocs ??
       matchDrafts.map((draft) =>
         bracketMatchDoc(draft, {
           tournamentId,
@@ -1030,6 +1140,7 @@ export async function runGenerateCategoryBracket(
             },
           // Rodada KOTC não tem grupo: o elenco vive em `kocTeamIds`, na rodada.
           groupsPreview: isKingOfCourt ? [] : resolvedGroups,
+          ...(kob ? kobCategoryOpsFields(kob) : {}),
           updatedAt: FieldValue.serverTimestamp(),
         },
       },

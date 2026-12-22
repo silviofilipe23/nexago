@@ -1,4 +1,5 @@
 import { isNamedTeamSize } from '../data/team-size';
+import { isKingOfBeachCategory } from '../data/kob-category';
 import type { OrganizerTournament } from '../data/tournament.model';
 import { normalizeSearch, type InscricaoRow } from './inscricoes.model';
 
@@ -216,7 +217,7 @@ export function buildInscricoesStory(
     dateLabel: storyDateLabel(tournament.startAt, tournament.endAt),
     place: tournament.location ?? tournament.city,
     unitTitle: `${unit.toUpperCase()}S`,
-    unitVerb: unit === 'atleta' ? 'INSCRITOS' : 'INSCRITAS',
+    unitVerb: unit === 'atleta' && !(isKingOfBeachCategory(category) && category?.gender === 'female') ? 'INSCRITOS' : 'INSCRITAS',
     unit,
     count: entries.length,
     spotsAvailable,

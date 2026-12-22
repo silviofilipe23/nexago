@@ -3,13 +3,40 @@ import {
   effectiveRankingPoints,
   emptyLeagueDraft,
   isCustomRankingTable,
+  isValidLeagueForPublish,
   LEAGUE_RANKING_POINT_KEYS,
   LEAGUE_RANKING_POINT_LABEL,
+  leagueBracketError,
   publishedLeagueSport,
   reviewRankingSummary,
   sanitizeRankingPointsValue,
   withRankingPoint,
 } from './league-create.model';
+import { emptyCategoryDraft } from './tournament-create.model';
+
+describe('league-create · Rei/Rainha da Praia', () => {
+  const league = (bracketSystem: 'kingOfBeach' | 'groupsThenKnockout') => ({
+    ...emptyLeagueDraft(),
+    sport: 'beachVolleyball' as const,
+    name: 'Liga',
+    city: 'Goiânia',
+    seasonStartAt: new Date(2027, 0, 1),
+    seasonEndAt: new Date(2027, 5, 1),
+    categories: [{ ...emptyCategoryDraft('c1'), name: 'Rainha Open', bracketSystem }],
+  });
+
+  it('recusa a categoria com mensagem para o organizador', () => {
+    expect(isValidLeagueForPublish(league('kingOfBeach'))).toBeFalse();
+    expect(leagueBracketError(league('kingOfBeach'))).toBe(
+      'A categoria "Rainha Open" usa Rei/Rainha da Praia, que não está disponível em ligas. Remova essa categoria para continuar.',
+    );
+  });
+
+  it('os outros formatos seguem valendo', () => {
+    expect(isValidLeagueForPublish(league('groupsThenKnockout'))).toBeTrue();
+    expect(leagueBracketError(league('groupsThenKnockout'))).toBeNull();
+  });
+});
 
 /** Espelha o contrato lido pela CF `league-ranking.ts` (`rankingPointsByPlace`) e o clamp
  *  do app (`getPointsForPlaceFromLeagueConfig`): chaves 1–4/quarters/groups, 0..999999. */

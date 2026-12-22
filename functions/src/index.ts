@@ -1270,3 +1270,7 @@ export {
 } from "./ladder/ladder-callables";
 // Liga em escada: cada ranking aparece em `leagues/{ladderId}`, com uma etapa por rodada.
 export {onLadderLeagueSync} from "./ladder/ladder-league";
+// Rei/Rainha da Praia: repara a categoria quando um cliente antigo a regrava.
+export {onTournamentUpdatedProtectKobCategory} from "./king-of-beach-category-guard";
+// Rei/Rainha da Praia: segunda fase e final sobre as vagas da chave publicada.
+export {kobBuildFinal, kobBuildSecondStage} from "./king-of-beach-ops";

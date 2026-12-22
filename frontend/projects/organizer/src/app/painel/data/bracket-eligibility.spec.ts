@@ -1,4 +1,4 @@
-import { MIN_TEAMS_FOR_BRACKET, countBracketEligible, isBracketEligible } from './bracket-eligibility';
+import { MIN_TEAMS_FOR_BRACKET, countBracketEligible, isBracketEligible, minEligibleForCategory } from './bracket-eligibility';
 import { EMPTY_INSCRIPTION_UNIFORM, type TournamentInscription } from './inscriptions-repository';
 
 /** A regra tem de bater com `paidTeamIds` em `functions/src/organizer-category-ops.ts`: se a tela
@@ -56,6 +56,14 @@ describe('isBracketEligible', () => {
 
   it('recusa inscrição sem teamId — não há seed pra mandar ao servidor', () => {
     expect(isBracketEligible(inscription({ teamId: null }))).toBe(false);
+  });
+});
+
+describe('minEligibleForCategory', () => {
+  it('Rei/Rainha da Praia precisa de 4 atletas; os outros formatos, do mínimo de sempre', () => {
+    expect(minEligibleForCategory({ bracketFormat: 'king_of_beach' })).toBe(4);
+    expect(minEligibleForCategory({ bracketFormat: 'groups_knockout' })).toBe(MIN_TEAMS_FOR_BRACKET);
+    expect(minEligibleForCategory(null)).toBe(MIN_TEAMS_FOR_BRACKET);
   });
 });
 

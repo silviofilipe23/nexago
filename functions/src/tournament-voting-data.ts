@@ -3,7 +3,8 @@ import {FieldValue} from "firebase-admin/firestore";
 import {artifactsMatchesPath, artifactsTeamsPath} from "./firebase-paths";
 import {extractTeamMemberUids} from "./tournament-team-category";
 import {isFinalMatchType} from "./tournament-completion";
-import {isMatchCompleted} from "./match-status";
+import {kobChampionTeamId} from "./king-of-beach-builder";
+import {isKingOfBeachMatch, isMatchCompleted} from "./match-status";
 import {
   ATHLETE_VOTE_WEIGHT,
   type BallotLike,
@@ -96,8 +97,32 @@ export async function loadCategoryCandidates(
   return out;
 }
 
-export type VotingMatchData = {matchType: string; status: unknown; teamAId: string; teamBId: string; winnerId: string};
+export type VotingMatchData = {matchType: string; status: unknown; teamAId: string; teamBId: string; winnerId: string; thirdTeamId?: string};
 type MatchData = VotingMatchData;
+
+/**
+ * Final do Rei/Rainha da Praia: os lados são duplas de um jogo só, e o pódio é
+ * por atleta. Troca as chaves de lado pelos ids solo dos finalistas.
+ */
+async function kobFinalMatchData(
+  db: Firestore,
+  tournamentId: string,
+  categoryId: string,
+  m: Record<string, unknown>,
+): Promise<MatchData> {
+  const finalists = (m.kobFinalists ?? {}) as Record<string, unknown>;
+  const tournament = await db.doc(`tournaments/${tournamentId}`).get();
+  const ops = tournament.data()?.categoryOps as
+    Record<string, {kobFinal?: {third?: unknown}} | undefined> | undefined;
+  return {
+    matchType: str(m.matchType),
+    status: m.status,
+    teamAId: str(finalists.A),
+    teamBId: str(finalists.B),
+    winnerId: kobChampionTeamId(m),
+    thirdTeamId: str(ops?.[categoryId]?.kobFinal?.third),
+  };
+}
 
 export async function loadCategoryMatches(
   db: Firestore,
@@ -108,8 +133,11 @@ export async function loadCategoryMatches(
   const snap = await db.collection(artifactsMatchesPath(projectId))
     .where("tournamentId", "==", tournamentId)
     .where("categoryId", "==", categoryId).get();
-  return snap.docs.map((d) => {
+  return Promise.all(snap.docs.map(async (d) => {
     const m = d.data();
+    if (isKingOfBeachMatch(m.matchType) && isFinalMatchType(str(m.matchType))) {
+      return kobFinalMatchData(db, tournamentId, categoryId, m);
+    }
     return {
       matchType: str(m.matchType),
       status: m.status,
@@ -117,7 +145,7 @@ export async function loadCategoryMatches(
       teamBId: str(m.teamBId),
       winnerId: str(m.winnerId),
     };
-  });
+  }));
 }
 
 /** Candidate uid → placement (1–4). `placementFromMatches` keys by teamId; translated here. */

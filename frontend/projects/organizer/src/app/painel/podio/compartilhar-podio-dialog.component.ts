@@ -10,11 +10,10 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { environment } from '../../../environments/environment';
-import { organizerFirestore } from '../data/firestore';
+import { isKingOfBeachCategory } from '../data/kob-category';
+import { kobWords } from '../data/kob-words';
 import type { TournamentMatch } from '../data/matches-repository';
-import { fetchProfileDisplays, fetchTeamsByIds, teamMemberIds } from '../data/teams-repository';
-import type { OrganizerTournament } from '../data/tournament.model';
+import type { OrganizerTournament, OrganizerTournamentCategory } from '../data/tournament.model';
 import { OgIconComponent } from '../ui/icon.component';
 import {
   PODIO_FORMATS,
@@ -32,6 +31,8 @@ import {
   type PodioCard,
   type PodioTeamSource,
 } from './podio';
+import { kobGenderOf } from './kob-podio-view';
+import { fetchCategory, fetchPodioSources, needsFreshKobCategory } from './podio-sources';
 
 interface RenderedCard {
   /** Categoria da arte: trocar de categoria não pode mostrar a arte da anterior na prévia. */
@@ -54,26 +55,6 @@ function supportsFileShare(): boolean {
   } catch {
     return false;
   }
-}
-
-/** Elenco (nome + foto) das equipes do pódio — `teams` e `public_profiles`, como no telão. */
-async function fetchPodioSources(teamIds: readonly string[]): Promise<Map<string, PodioTeamSource>> {
-  const projectId = environment.firebase.projectId;
-  if (!projectId || teamIds.length === 0) return new Map();
-  const db = organizerFirestore();
-  const teams = await fetchTeamsByIds(db, projectId, teamIds);
-  const profiles = await fetchProfileDisplays(db, [...teams.values()].flatMap((t) => teamMemberIds(t)));
-  const out = new Map<string, PodioTeamSource>();
-  for (const [id, team] of teams) {
-    out.set(id, {
-      teamName: team.teamName,
-      members: teamMemberIds(team).map((uid) => ({
-        name: profiles.get(uid)?.name ?? '',
-        photoUrl: profiles.get(uid)?.photoUrl ?? null,
-      })),
-    });
-  }
-  return out;
 }
 
 /** Categoria que o diálogo oferece. */
@@ -199,7 +180,7 @@ const FORMATS: readonly PodioFormat[] = ['stories', 'feed'];
                       <img [src]="url" alt="" />
                     }
                   </span>
-                  <span class="og-podio-layout-name">{{ option.label }}</span>
+                  <span class="og-podio-layout-name">{{ option.id === 'campeoes' && athleteTitle() ? athleteTitle() : option.label }}</span>
                   <span class="og-podio-layout-hint">{{ option.hint }}</span>
                 </button>
               }
@@ -568,12 +549,29 @@ export class OgCompartilharPodioDialogComponent implements OnDestroy {
   protected readonly categoryName = computed(() => this.categories().find((c) => c.id === this.categoryId())?.name ?? '');
   protected readonly formatCaption = computed(() => PODIO_FORMATS[this.format()].caption);
 
-  protected readonly podium = computed(() => podiumOf(this.matches(), this.categoryId()));
+  /** Categorias relidas: o torneio recebido pode ser de antes da final do Rei/Rainha. */
+  private readonly freshCategories = signal<ReadonlyMap<string, OrganizerTournamentCategory>>(new Map());
+  private readonly category = computed(
+    () =>
+      this.freshCategories().get(this.categoryId()) ??
+      this.tournament().categories.find((c) => c.id === this.categoryId()) ??
+      null,
+  );
+  /** "Rainha da Praia" quando o pódio é de atletas; `null` nas outras modalidades. */
+  protected readonly athleteTitle = computed(() => {
+    const category = this.category();
+    return category && isKingOfBeachCategory(category) ? kobWords(kobGenderOf(category.gender)).fullTitle : null;
+  });
+  protected readonly podium = computed(() =>
+    podiumOf(this.matches(), this.categoryId(), this.category()?.kobOps?.final ?? null),
+  );
   private readonly sources = signal<ReadonlyMap<string, PodioTeamSource>>(new Map());
   protected readonly card = computed<PodioCard | null>(() => {
     const podium = this.podium();
     if (!podium) return null;
-    return buildPodioCard(this.tournament(), this.categoryName(), podium, this.sources(), matchLabelsByTeam(this.matches()));
+    return buildPodioCard(this.tournament(), this.categoryName(), podium, this.sources(), matchLabelsByTeam(this.matches()), {
+      ...(this.athleteTitle() ? { championTitle: this.athleteTitle()!, emptyLabel: 'Atleta' } : {}),
+    });
   });
 
   protected readonly renders = signal<readonly RenderedCard[]>([]);
@@ -597,6 +595,12 @@ export class OgCompartilharPodioDialogComponent implements OnDestroy {
   private generation = 0;
 
   constructor() {
+    effect(() => {
+      const category = this.category();
+      if (category && !untracked(this.freshCategories).has(category.id) && needsFreshKobCategory(this.matches(), category)) {
+        void this.reloadCategory(category);
+      }
+    });
     effect(() => {
       const ids = this.podium()?.places.flatMap((p) => p.teamIds) ?? [];
       void this.loadSources(ids);
@@ -627,6 +631,17 @@ export class OgCompartilharPodioDialogComponent implements OnDestroy {
     if (id === this.categoryId()) return;
     this.error.set(null);
     this.categoryId.set(id);
+  }
+
+  /** Uma releitura por categoria: marca antes de buscar, para o efeito não repetir a leitura. */
+  private async reloadCategory(category: OrganizerTournamentCategory): Promise<void> {
+    this.freshCategories.update((current) => new Map([...current, [category.id, category]]));
+    try {
+      const fresh = await fetchCategory(this.tournament().id, category.id);
+      if (fresh) this.freshCategories.update((current) => new Map([...current, [category.id, fresh]]));
+    } catch {
+      this.error.set('Não foi possível carregar o 3º lugar. Feche e abra de novo para tentar outra vez.');
+    }
   }
 
   /** Soma ao mapa em vez de trocar: trocar de categoria e voltar não busca de novo, e uma

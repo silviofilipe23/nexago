@@ -620,6 +620,11 @@ function drawPanelRow(
   ctx.fillText(name.text, nameX, soraBaseline(cy, name.size));
 }
 
+/** "CAMPEÕES", ou o título do formato em que o campeão é um atleta ("RAINHA DA PRAIA"). */
+function championHeading(card: PodioCard): string {
+  return card.championTitle?.toLocaleUpperCase('pt-BR') ?? 'CAMPEÕES';
+}
+
 function drawCampeoesLayout(ctx: CanvasRenderingContext2D, card: PodioCard, fmt: PodioFormat, assets: StoryArtAssets, photos: LoadedPhotos): void {
   const g = CAMPEOES_GEO[fmt];
   const head = HEADER_GEO[fmt];
@@ -633,11 +638,11 @@ function drawCampeoesLayout(ctx: CanvasRenderingContext2D, card: PodioCard, fmt:
     width: CONTENT_W,
     align: 'center',
   });
-  const title = fit(ctx, 'CAMPEÕES', (s) => sora(800, s), g.titleMax, 100, CONTENT_W + 20);
+  const title = fit(ctx, championHeading(card), (s) => sora(800, s), g.titleMax, 64, CONTENT_W + 20);
   ctx.font = sora(800, title.size);
   setLetterSpacing(ctx, -title.size * 0.035);
   ctx.fillStyle = INK;
-  centeredText(ctx, 'CAMPEÕES', W / 2, g.titleTop + 0.8 * title.size);
+  centeredText(ctx, title.text, W / 2, g.titleTop + 0.8 * title.size);
   setLetterSpacing(ctx, 0);
   const cat = fit(ctx, card.categoryName, (s) => sora(700, s), g.catMax, 30, CONTENT_W);
   ctx.fillStyle = 'rgba(10, 10, 10, 0.72)';
@@ -778,7 +783,7 @@ function listTextX(rows: readonly ListRow[], scale: number): number {
   return LIST_FACES_X + widest + 30;
 }
 
-function drawListRow(ctx: CanvasRenderingContext2D, row: ListRow, top: number, textX: number, scale: number, photos: LoadedPhotos): void {
+function drawListRow(ctx: CanvasRenderingContext2D, row: ListRow, championTitle: string, top: number, textX: number, scale: number, photos: LoadedPhotos): void {
   const medal = MEDALS_LIGHT[row.place];
   const big = row.place === 1;
   const cy = top + row.height / 2;
@@ -800,7 +805,7 @@ function drawListRow(ctx: CanvasRenderingContext2D, row: ListRow, top: number, t
   let size = max;
   for (const line of lines) size = Math.min(size, fit(ctx, line, (s) => sora(800, s), max, big ? 28 : 22, width).size);
   const lineH = size * 1.14;
-  const kicker = big ? 'CAMPEÕES' : row.place === 2 ? 'VICE' : '3º LUGAR';
+  const kicker = big ? championTitle : row.place === 2 ? 'VICE' : '3º LUGAR';
   const kickerH = 26 * 1.32 + 10;
   const blockH = kickerH + lines.length * lineH;
   const blockTop = cy - blockH / 2;
@@ -868,7 +873,7 @@ function drawClassificacaoLayout(ctx: CanvasRenderingContext2D, card: PodioCard,
       ctx.fillStyle = 'rgba(10, 10, 10, 0.12)';
       ctx.fillRect(LEFT, top, CONTENT_W, 2);
     }
-    drawListRow(ctx, { ...row, height }, top, textX, scale, photos);
+    drawListRow(ctx, { ...row, height }, championHeading(card), top, textX, scale, photos);
     top += height;
   });
 

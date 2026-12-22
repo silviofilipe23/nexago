@@ -31,7 +31,7 @@ export function parseTournamentSport(raw: unknown): ParsedTournamentSport {
 export function sportFirestoreValue(d: { sport: TournamentSport; sportRaw: string | null }): string {
   return d.sportRaw ?? d.sport;
 }
-export type TournamentBracketSystem = 'groupsThenKnockout' | 'singleElimination' | 'roundRobin' | 'groupsWithRepechage' | 'doubleElimination' | 'kingOfCourt';
+export type TournamentBracketSystem = 'groupsThenKnockout' | 'singleElimination' | 'roundRobin' | 'groupsWithRepechage' | 'doubleElimination' | 'kingOfCourt' | 'kingOfBeach';
 export type TournamentBestOf = 'singleSet' | 'bestOf3' | 'bestOf5';
 export type TournamentPaymentMode = 'appPixCard' | 'directWithOrganizer';
 
@@ -114,6 +114,17 @@ export interface CategoryPrizeDraft {
   label?: string;
 }
 
+/** Config do Rei/Rainha da Praia (`kobConfig` no doc). Os nomes são o contrato com o servidor. */
+export interface KobDraftConfig {
+  groupCount: number;
+  groupSize: number;
+  /** Quantos avançam para a segunda fase; 0 = sem segunda fase (só com um grupo). */
+  qualifiers: number;
+  pointsPerWin: number;
+}
+
+export const DEFAULT_KOB_CONFIG: Readonly<KobDraftConfig> = { groupCount: 2, groupSize: 4, qualifiers: 4, pointsPerWin: 3 };
+
 export interface TournamentCategoryDraft {
   id: string;
   name: string;
@@ -174,6 +185,9 @@ export interface TournamentCategoryDraft {
    *  vive no doc justamente porque o Sorteio ao Vivo o lê antes de a chave
    *  existir; perdê-lo faz o sorteio seguinte cair nas regras antigas. */
   kocPhases: KocPhaseSpec[] | null;
+  /** Config do Rei/Rainha da Praia. Sempre presente no rascunho, mas só vai para o doc quando o
+   *  formato é `kingOfBeach`. */
+  kob: KobDraftConfig;
   bestOf: TournamentBestOf;
   finalBestOf5: boolean;
   /** Mata-mata (quartas, semis, final…) em MD3 mesmo com a categoria em set único: a chave já nasce assim. */
@@ -302,6 +316,7 @@ export function emptyCategoryDraft(id: string): TournamentCategoryDraft {
     kocRoundDurationSec: KOC_DEFAULT_ROUND_DURATION_SEC,
     kocMaxTeamsPerRound: KOC_LEGACY_MAX_TEAMS_PER_ROUND,
     kocPhases: null,
+    kob: { ...DEFAULT_KOB_CONFIG },
     // Padrão do NexaGO: partida de set único (MD3/MD5 são escolha explícita).
     bestOf: 'singleSet',
     finalBestOf5: false,
@@ -374,6 +389,7 @@ export const BRACKET_SYSTEM_LABEL: Record<TournamentBracketSystem, string> = {
   groupsWithRepechage: 'Grupos + repescagem',
   doubleElimination: 'Dupla eliminatória',
   kingOfCourt: 'King of the Court',
+  kingOfBeach: 'Rei/Rainha da Praia',
 };
 
 export const BRACKET_SYSTEM_SHORT_LABEL: Record<TournamentBracketSystem, string> = {
@@ -383,26 +399,31 @@ export const BRACKET_SYSTEM_SHORT_LABEL: Record<TournamentBracketSystem, string>
   groupsWithRepechage: 'Grupos + repescagem',
   doubleElimination: 'Dupla eliminatória',
   kingOfCourt: 'King of the Court',
+  kingOfBeach: 'Rei/Rainha da Praia',
 };
 
 export const BRACKET_SYSTEM_DESCRIPTION: Record<TournamentBracketSystem, string> = {
   groupsThenKnockout: 'Grupos classificatórios e depois eliminatória. O mais comum em torneios de praia.',
   singleElimination: 'Eliminação direta do início ao fim.',
-  roundRobin: 'Pontos corridos — todos se enfrentam.',
+  roundRobin: 'Pontos corridos: todos se enfrentam.',
   groupsWithRepechage: 'Quem perde cedo ganha uma segunda chance.',
-  doubleElimination: 'Dupla eliminatória — sem fase de grupos.',
+  doubleElimination: 'Dupla eliminatória, sem fase de grupos.',
   kingOfCourt: 'Rodadas de 3 a 5 duplas na mesma quadra. Só quem está no trono pontua.',
+  kingOfBeach: 'Inscrição individual. As duplas mudam a cada rodada e a classificação é por atleta.',
 };
 
-/** Formatos que o wizard oferece, na ordem da tela. O KOTC é só de vôlei de praia por enquanto
- *  (o spec multiesporte deixa KOTC de outros esportes fora de escopo). */
+/** Formatos que só existem no vôlei de praia por enquanto (o spec multiesporte deixa os de outros
+ *  esportes fora de escopo). */
+const BEACH_VOLLEYBALL_ONLY_SYSTEMS: readonly TournamentBracketSystem[] = ['kingOfCourt', 'kingOfBeach'];
+
+/** Formatos que o wizard oferece, na ordem da tela. */
 export function bracketSystemsForSport(sport: TournamentSport): TournamentBracketSystem[] {
-  const all: TournamentBracketSystem[] = ['groupsThenKnockout', 'singleElimination', 'doubleElimination', 'kingOfCourt', 'roundRobin', 'groupsWithRepechage'];
-  return sport === 'beachVolleyball' ? all : all.filter((s) => s !== 'kingOfCourt');
+  const all: TournamentBracketSystem[] = ['groupsThenKnockout', 'singleElimination', 'doubleElimination', 'kingOfBeach', 'kingOfCourt', 'roundRobin', 'groupsWithRepechage'];
+  return sport === 'beachVolleyball' ? all : all.filter((s) => !BEACH_VOLLEYBALL_ONLY_SYSTEMS.includes(s));
 }
 
 /** Formatos com geração de chave implementada (mesma lista do app). */
-export const SUPPORTED_BRACKET_SYSTEMS: readonly TournamentBracketSystem[] = ['groupsThenKnockout', 'singleElimination', 'doubleElimination', 'kingOfCourt'];
+export const SUPPORTED_BRACKET_SYSTEMS: readonly TournamentBracketSystem[] = ['groupsThenKnockout', 'singleElimination', 'doubleElimination', 'kingOfCourt', 'kingOfBeach'];
 
 /** Formatos da chave principal que aceitam qualify. */
 export const QUALIFY_ELIGIBLE_SYSTEMS: readonly TournamentBracketSystem[] = ['groupsThenKnockout', 'singleElimination', 'doubleElimination'];
@@ -506,7 +527,8 @@ export function disputeOptionsForSport(sport: TournamentSport): CategoryDispute[
 
 /** Troca de esporte: categoria com tipo que o novo esporte não aceita vira dupla (ou o 1º
  *  tipo aceito); "Livre" só existe em equipe. Tipo aceito fica como está, e categoria travada
- *  (`lockedIds` — já publicada, com inscrições no tipo dela) nunca muda. */
+ *  (`lockedIds` — já publicada, com inscrições no tipo dela) nunca muda. Rei/Rainha da Praia é
+ *  sempre individual, mesmo no vôlei de praia, que não oferece individual nos outros formatos. */
 export function withSportDisputes(
   categories: readonly TournamentCategoryDraft[],
   sport: TournamentSport,
@@ -514,7 +536,7 @@ export function withSportDisputes(
 ): TournamentCategoryDraft[] {
   const allowed = disputeOptionsForSport(sport);
   return categories.map((c) => {
-    if (lockedIds.has(c.id) || allowed.includes(c.dispute)) return c;
+    if (lockedIds.has(c.id) || c.bracketSystem === 'kingOfBeach' || allowed.includes(c.dispute)) return c;
     const dispute = allowed.includes('dupla') ? 'dupla' : allowed[0]!;
     return normalizeCategoryComposition({ ...c, dispute, genderFree: isTeamDispute(dispute) ? c.genderFree : false });
   });
@@ -688,6 +710,49 @@ export const KOC_MAX_ROUND_DURATION_SEC = 2400;
 /** Abaixo disso a rodada fica rasa para uma classificatória (~12 rallies por dupla). */
 export const KOC_SHALLOW_ROUND_DURATION_SEC = 600;
 
+// ── Rei/Rainha da Praia ───────────────────────────────────────────────────────
+
+/** Limites do servidor, tanto para o tamanho do grupo quanto para os classificados. */
+export const KOB_MIN_GROUP_SIZE = 4;
+export const KOB_MAX_GROUP_SIZE = 8;
+
+/** Título da categoria. O formato não existe em categoria mista (ver `kobCategoryError`). */
+export function kobTitle(gender: CategoryGender): string {
+  return gender === 'female' ? 'Rainha da Praia' : 'Rei da Praia';
+}
+
+function isKobGroupSize(value: number): boolean {
+  return Number.isInteger(value) && value >= KOB_MIN_GROUP_SIZE && value <= KOB_MAX_GROUP_SIZE;
+}
+
+/** Primeiro problema da config, ou `null`. */
+export function kobConfigError(config: KobDraftConfig): string | null {
+  const { groupCount, groupSize, qualifiers, pointsPerWin } = config;
+  if (!Number.isInteger(groupCount) || groupCount < 1) return 'Informe ao menos 1 grupo.';
+  if (!isKobGroupSize(groupSize)) return `Cada grupo precisa ter de ${KOB_MIN_GROUP_SIZE} a ${KOB_MAX_GROUP_SIZE} atletas.`;
+  if (!Number.isInteger(pointsPerWin) || pointsPerWin < 1) return 'A vitória precisa valer ao menos 1 ponto.';
+  if (qualifiers === 0) {
+    return groupCount === 1 ? null : 'Só dá para ficar sem segunda fase com um grupo.';
+  }
+  if (!isKobGroupSize(qualifiers)) return `A segunda fase precisa ter de ${KOB_MIN_GROUP_SIZE} a ${KOB_MAX_GROUP_SIZE} classificados.`;
+  if (qualifiers >= groupCount * groupSize) return 'O número de classificados precisa ser menor que o total de vagas.';
+  return null;
+}
+
+/** Primeiro problema de uma categoria de Rei/Rainha da Praia, ou `null` (outro formato também). */
+function kobCategoryError(category: TournamentCategoryDraft): string | null {
+  if (category.bracketSystem !== 'kingOfBeach') return null;
+  if (category.gender === 'mixed') return 'Rei/Rainha da Praia precisa ser uma categoria masculina ou feminina.';
+  if (category.dispute !== 'individual') return 'Rei/Rainha da Praia precisa ter inscrição individual.';
+  return kobConfigError(category.kob);
+}
+
+/** Troca o formato da categoria. Rei/Rainha da Praia só existe com inscrição individual. */
+export function withBracketSystem(category: TournamentCategoryDraft, system: TournamentBracketSystem): TournamentCategoryDraft {
+  if (system !== 'kingOfBeach') return { ...category, bracketSystem: system };
+  return { ...category, bracketSystem: system, dispute: 'individual', genderFree: false };
+}
+
 export const BRACKET_FORMAT_FIRESTORE: Record<TournamentBracketSystem, string> = {
   groupsThenKnockout: 'groups_knockout',
   singleElimination: 'single_elimination',
@@ -695,6 +760,7 @@ export const BRACKET_FORMAT_FIRESTORE: Record<TournamentBracketSystem, string> =
   groupsWithRepechage: 'groups_repechage',
   doubleElimination: 'double_elimination',
   kingOfCourt: 'king_of_court',
+  kingOfBeach: 'king_of_beach',
 };
 
 export function bracketSystemFromRaw(raw: string): TournamentBracketSystem | null {
@@ -707,6 +773,7 @@ export function bracketSystemFromRaw(raw: string): TournamentBracketSystem | nul
     groupsWithRepechage: 'groupsWithRepechage',
     doubleElimination: 'doubleElimination',
     kingOfCourt: 'kingOfCourt',
+    kingOfBeach: 'kingOfBeach',
     groups_knockout: 'groupsThenKnockout',
     groups_then_knockout: 'groupsThenKnockout',
     single_elimination: 'singleElimination',
@@ -716,6 +783,7 @@ export function bracketSystemFromRaw(raw: string): TournamentBracketSystem | nul
     double_elimination: 'doubleElimination',
     king_of_court: 'kingOfCourt',
     kotc: 'kingOfCourt',
+    king_of_beach: 'kingOfBeach',
   };
   const exact = byName[trimmed] ?? byName[trimmed.toLowerCase()];
   if (exact) return exact;
@@ -727,6 +795,7 @@ export function bracketSystemFromRaw(raw: string): TournamentBracketSystem | nul
 }
 
 export function suggestCategoryName(category: TournamentCategoryDraft): string {
+  if (category.bracketSystem === 'kingOfBeach') return kobTitle(category.gender);
   const parts: string[] = [];
   if (isTeamDispute(category.dispute)) {
     parts.push(DISPUTE_LABEL[category.dispute]);
@@ -915,6 +984,11 @@ export function publishBlockReasonForUnsupportedBrackets(draft: TournamentCreate
     if (category.bracketSystem === 'kingOfCourt' && draft.sport !== 'beachVolleyball') {
       return `A categoria "${label}" usa King of the Court, que por enquanto é só para vôlei de praia.`;
     }
+    if (category.bracketSystem === 'kingOfBeach' && draft.sport !== 'beachVolleyball') {
+      return `A categoria "${label}" usa Rei/Rainha da Praia, que por enquanto é só para vôlei de praia.`;
+    }
+    const kobError = kobCategoryError(category);
+    if (kobError) return `Categoria "${label}": ${kobError}`;
     const qualifyError = qualifyDraftError(category);
     if (qualifyError) return `Categoria "${label}": ${qualifyError}`;
   }

@@ -1,6 +1,14 @@
 import type {Firestore, Timestamp} from "firebase-admin/firestore";
 import {artifactsMatchesPath} from "./firebase-paths";
-import {isMatchCanceled, isMatchCompleted} from "./match-status";
+import {
+  kobFreeAt,
+  kobPhaseFloor,
+  kobVacancyIds,
+  newKobScheduleState,
+  recordKobGame,
+  type KobScheduleState,
+} from "./king-of-beach-schedule";
+import {isKingOfBeachMatch, isMatchCanceled, isMatchCompleted} from "./match-status";
 
 /**
  * Compara duas partidas pela numeração GLOBAL cronológica (`matchNumber`).
@@ -27,24 +35,42 @@ export function compareByMatchNumber(
 export const KOC_CHANGEOVER_MIN = 5;
 
 /**
- * Duplas que a partida ocupa naquele horário.
+ * Equipes cujos atletas jogam a partida, para quem vai avisar PESSOAS: todo id
+ * devolvido é de equipe inscrita.
  *
  * A rodada KOTC grava `teamAId`/`teamBId` VAZIOS e põe o elenco em
  * `kocTeamIds`: colher só os dois lados deixaria a rodada sem marcar ninguém
  * ocupado, e a mesma dupla poderia ser agendada para um duelo no mesmo horário
  * em que está na rodada.
+ *
+ * No Rei/Rainha da Praia os lados são chaves de um jogo só (`kobside_…`):
+ * o elenco é só `kobTeamIds`, vazio enquanto a partida é vaga.
  */
-export function matchTeamIds(data: FirebaseFirestore.DocumentData): string[] {
+export function matchRosterTeamIds(data: FirebaseFirestore.DocumentData): string[] {
   const out: string[] = [];
   const push = (value: unknown): void => {
     if (typeof value !== "string") return;
     const id = value.trim();
     if (id && !out.includes(id)) out.push(id);
   };
+  if (isKingOfBeachMatch(data.matchType)) {
+    if (Array.isArray(data.kobTeamIds)) data.kobTeamIds.forEach(push);
+    return out;
+  }
   push(data.teamAId);
   push(data.teamBId);
   if (Array.isArray(data.kocTeamIds)) for (const id of data.kocTeamIds) push(id);
   return out;
+}
+
+/**
+ * Quem a partida ocupa naquele horário, para calcular conflito de AGENDA. É o
+ * elenco; na vaga do Rei/Rainha da Praia, os rótulos viram ids virtuais. Para
+ * avisar pessoas, use `matchRosterTeamIds`.
+ */
+export function matchTeamIds(data: FirebaseFirestore.DocumentData): string[] {
+  const roster = matchRosterTeamIds(data);
+  return roster.length === 0 && isKingOfBeachMatch(data.matchType) ? kobVacancyIds(data) : roster;
 }
 
 /**
@@ -89,6 +115,20 @@ export function courtOccupancyWindow(
   if (!isMatchCompleted(data.status)) return {start, end: planned};
   const ended = (data.matchEndedAt as Timestamp | undefined)?.toDate?.();
   return {start, end: ended && ended < planned ? ended : planned};
+}
+
+/** Jogos de Rei/Rainha da Praia que já têm horário, para a alocação partir deles. */
+export function seedKobSchedule(
+  matches: readonly FirebaseFirestore.DocumentData[],
+  fallbackMin: number,
+): KobScheduleState {
+  const state = newKobScheduleState();
+  for (const data of matches) {
+    if (!isKingOfBeachMatch(data.matchType)) continue;
+    const window = courtOccupancyWindow(data, fallbackMin);
+    if (window) recordKobGame(state, data, matchTeamIds(data), window);
+  }
+  return state;
 }
 
 /**
@@ -146,6 +186,8 @@ export function allocateCourtSlots(params: {
    * existisse.
    */
   endByMatchNumber?: Record<number, Date>;
+  /** Jogos de Rei/Rainha da Praia já agendados (`seedKobSchedule`). Também é mutado. */
+  kobSchedule?: KobScheduleState;
 }): CourtAllocationSlot[] {
   const {
     courts,
@@ -157,6 +199,7 @@ export function allocateCourtSlots(params: {
     avoidAthleteConflict,
     dayStart,
     minStartById,
+    kobSchedule = newKobScheduleState(),
   } = params;
 
   /**
@@ -182,7 +225,7 @@ export function allocateCourtSlots(params: {
     // A rodada só pode começar depois que TODAS as suas fontes terminarem. A
     // duração já inclui o changeover (`matchDurationMin`), então o fim da
     // origem é o piso.
-    let dependencyFloor: Date | null = null;
+    let dependencyFloor: Date | null = kobPhaseFloor(kobSchedule, data);
     for (const from of kocSourceMatchNumbers(data)) {
       const end = endByMatchNumber[from];
       if (end && (!dependencyFloor || end > dependencyFloor)) dependencyFloor = end;
@@ -195,6 +238,7 @@ export function allocateCourtSlots(params: {
     const pinned = courts.filter((court) => court.id === pinnedCourtId);
     const pool = pinned.length > 0 ? pinned : courts;
 
+    const gameMin = matchDurationMin(data, durationMin);
     const candidates = pool.map((court) => {
       let start = courtBusyUntil[court.id] ?? dayStart;
       if (start < dayStart) start = new Date(dayStart);
@@ -214,6 +258,15 @@ export function allocateCourtSlots(params: {
       const floor = minStartById?.[doc.id];
       if (floor && floor > start) start = new Date(floor);
 
+      // Por último: os pisos acima podem cair dentro de um jogo do atleta, e o
+      // horário que se compara com os intervalos é o definitivo.
+      if (avoidAthleteConflict) {
+        start = kobFreeAt(kobSchedule, matchTeamIds(data), data, start, {
+          durationMin: gameMin,
+          minRestMin,
+        });
+      }
+
       return {courtId: court.id, start};
     });
     // `courts` nunca é vazio (ambos os chamadores garantem isso), então
@@ -223,14 +276,16 @@ export function allocateCourtSlots(params: {
     const chosenStart = chosen.start;
 
     const end = new Date(
-      chosenStart.getTime() + matchDurationMin(data, durationMin) * 60 * 1000,
+      chosenStart.getTime() + gameMin * 60 * 1000,
     );
     slots.push({matchId: doc.id, courtId: chosenCourt, start: chosenStart, end});
     courtBusyUntil[chosenCourt] = end;
     const number = Number(data.matchNumber);
     if (Number.isFinite(number)) endByMatchNumber[number] = end;
 
-    if (avoidAthleteConflict) {
+    if (isKingOfBeachMatch(data.matchType)) {
+      recordKobGame(kobSchedule, data, matchTeamIds(data), {start: chosenStart, end});
+    } else if (avoidAthleteConflict) {
       const teamRestUntil = new Date(end.getTime() + minRestMin * 60 * 1000);
       for (const tid of matchTeamIds(data)) {
         teamBusyUntil[tid] = teamRestUntil;

@@ -50,6 +50,7 @@ import {
   qualifyDraftError,
   qualifyStartError,
   type TournamentBracketSystem,
+  type KobDraftConfig,
   type TournamentCategoryDraft,
   type TournamentCreateDraft,
   type TournamentCreateStep,
@@ -68,6 +69,7 @@ import {
   emptyTournamentDraft,
   isTeamDispute,
   isValidForPublish,
+  kobConfigError,
   normalizeCategoryComposition,
   publishBlockReasonForUnsupportedBrackets,
   registrationWindowError,
@@ -95,6 +97,8 @@ import {
   type ExtraQualifiersChoice,
 } from '../../data/groups-knockout-plan';
 import { dateToInput, datetimeToInput, inputToDate, inputToDatetime } from './datetime-input';
+import { OgKobConfigCardComponent } from './kob-config-card.component';
+import { isBracketSwitchLocked, kobSpotsLabel, selectBracketSystem, withCategoryGender, withKobConfig } from './kob-categoria';
 import { OgQualifyCardComponent } from './qualify-card.component';
 import { OgCategoriaResumoComponent, type CategorySummarySpec } from './categoria-resumo.component';
 import { OgCategoriasPanoramaComponent } from './categorias-panorama.component';
@@ -166,6 +170,9 @@ const STEP_SUBTITLE: Record<TournamentCreateStep, string> = {
   review: 'Revise antes de publicar. Dá pra editar qualquer parte depois.',
 };
 
+/** Rei/Rainha da Praia não troca de formato depois de gravado: o servidor desfaz a mudança. */
+const KOB_FORMAT_NOTE = 'Depois de salvar, o formato não muda. Para mudar o formato, exclua a categoria e crie outra.';
+
 const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
 /** Opções de visibilidade do passo "Revisão" (cards lado a lado). */
@@ -196,6 +203,7 @@ function sameDay(a: Date, b: Date): boolean {
     NxPageLoadingComponent,
     OgCardComponent,
     OgQualifyCardComponent,
+    OgKobConfigCardComponent,
     OgCategoriaResumoComponent,
     OgCategoriasPanoramaComponent,
     OgIdentidadePreviaComponent,
@@ -239,7 +247,7 @@ function sameDay(a: Date, b: Date): boolean {
         [title]="title()"
         [subtitle]="subtitle()"
         [ctaLabel]="ctaLabel()"
-        [ctaDisabled]="saving() || catQualifyBlocked()"
+        [ctaDisabled]="saving() || catQualifyBlocked() || catKobBlocked()"
         [ctaBusy]="saving()"
         busyTitle="Salvando torneio…"
         busyDescription="Enviando os dados do torneio e a arte de capa."
@@ -269,16 +277,32 @@ function sameDay(a: Date, b: Date): boolean {
                   <div class="og-cat-stack">
                     <og-form-field label="Nome da categoria (vazio = sugere pelo gênero/faixa/nível)">
                       <input class="og-input-el" [value]="cat().name" (input)="patchCat({ name: $any($event.target).value })" [placeholder]="suggestCategoryName(cat())" />
+                      @if (catIsKob() && !cat().name.trim()) {
+                        <p class="og-wizard-hint og-cat-field-note">Sugerido pelo formato e pelo gênero.</p>
+                      }
                     </og-form-field>
                     <div class="og-field-grid">
                       <og-form-field label="Disputa">
-                        <og-select-chips [options]="disputeOptions()" [active]="disputeLabel[cat().dispute]" (changed)="setCatDispute($event)" />
-                        @if (catDisputeLocked()) {
-                          <p class="og-wizard-hint og-cat-field-note">Categoria já publicada: o tipo de disputa não muda (as inscrições foram feitas nele).</p>
+                        @if (catIsKob()) {
+                          <div class="og-kob-dispute">
+                            <span class="og-kob-dispute-icon"><og-icon name="users" [size]="18" /></span>
+                            <div>
+                              <div class="og-kob-dispute-title">Individual</div>
+                              <p>Definida pelo formato. A inscrição é de uma pessoa só.</p>
+                            </div>
+                          </div>
+                        } @else {
+                          <og-select-chips [options]="disputeOptions()" [active]="disputeLabel[cat().dispute]" (changed)="setCatDispute($event)" />
+                          @if (catDisputeLocked()) {
+                            <p class="og-wizard-hint og-cat-field-note">Categoria já publicada: o tipo de disputa não muda (as inscrições foram feitas nele).</p>
+                          }
                         }
                       </og-form-field>
                       <og-form-field label="Gênero">
-                        <og-select-chips [options]="catGenderOptions()" [active]="catGenderActive()" (changed)="setCatGender($event)" />
+                        <og-select-chips [options]="catGenderOptions()" [active]="catGenderActive()" [disabledOptions]="catGenderDisabled()" (changed)="setCatGender($event)" />
+                        @if (catIsKob()) {
+                          <p class="og-wizard-hint og-cat-field-note">Rei/Rainha da Praia não tem categoria mista.</p>
+                        }
                       </og-form-field>
                     </div>
                     @if (catIsTeam() && cat().gender === 'mixed' && !cat().genderFree) {
@@ -354,7 +378,14 @@ function sameDay(a: Date, b: Date): boolean {
                   <og-card kicker="Vagas & preço" title="Configuração">
                     <div class="og-cat-card-body">
                       <div class="og-field-grid">
-                        <og-stepper-static [label]="cat().qualify ? 'Vagas diretas' : 'Vagas'" [value]="'' + cat().spots" [suffix]="catUnit()" (bump)="bumpCatSpots($event)" />
+                        @if (catIsKob()) {
+                          <og-form-field label="Vagas">
+                            <div class="og-input og-kob-spots"><span>{{ catKobSpots() }}</span></div>
+                            <p class="og-wizard-hint og-cat-field-note">Grupos × atletas por grupo. Ajuste em "Sistema de disputa".</p>
+                          </og-form-field>
+                        } @else {
+                          <og-stepper-static [label]="cat().qualify ? 'Vagas diretas' : 'Vagas'" [value]="'' + cat().spots" [suffix]="catUnit()" (bump)="bumpCatSpots($event)" />
+                        }
                         <og-form-field label="Preço desta categoria">
                           <div class="og-input og-brl-input">
                             <span class="og-brl-prefix">R$</span>
@@ -392,16 +423,22 @@ function sameDay(a: Date, b: Date): boolean {
                         [class.og-cat-format-off]="!bracketSelectable(bs)"
                         [attr.aria-checked]="cat().bracketSystem === bs"
                         [attr.aria-disabled]="!bracketSelectable(bs) || null"
+                        [attr.tabindex]="bracketSelectable(bs) ? 0 : -1"
                         [selected]="cat().bracketSystem === bs"
                         [title]="bracketLabel[bs]"
                         [desc]="bracketDesc[bs]"
-                        [right]="supported.includes(bs) ? '' : 'em breve'"
+                        [right]="bracketHint(bs)"
                         (click)="selectBracket(bs)"
+                        (keydown.enter)="selectBracket(bs)"
+                        (keydown.space)="selectBracket(bs); $event.preventDefault()"
                       />
                     }
                   </div>
                   @if (catQualifyProtected()) {
                     <p class="og-wizard-hint">O qualify já tem inscritos.</p>
+                  }
+                  @if (catSavedBracketIsKob()) {
+                    <p class="og-wizard-hint" role="note">{{ kobFormatNote }}</p>
                   }
 
                   <div class="og-cat-rules">
@@ -438,6 +475,10 @@ function sameDay(a: Date, b: Date): boolean {
                       </div>
                       <hr class="og-cat-rules-sep" />
                     }
+                    @if (catIsKob()) {
+                      <og-kob-config-card [config]="cat().kob" [gender]="cat().gender" (configChange)="setCatKob($event)" />
+                      <hr class="og-cat-rules-sep" />
+                    }
                     @if (cat().bracketSystem === 'kingOfCourt') {
                       <!-- Baterias e classificadas não moram aqui: quem decide é a tela de
                            gerar chave, que conhece as inscritas de verdade. O wizard só
@@ -469,15 +510,18 @@ function sameDay(a: Date, b: Date): boolean {
                     <og-form-field label="Melhor de">
                       <og-select-chips [options]="['Set único', 'MD3', 'MD5']" [active]="bestOfLabel[cat().bestOf]" (changed)="setCatBestOf($event)" />
                     </og-form-field>
-                    <div class="og-field-grid og-cat-toggle-grid">
-                      @if (cat().bestOf === 'singleSet') {
-                        <og-toggle-row title="Mata-mata em MD3" desc="Quartas, semifinais e final já nascem em melhor de 3 sets; a fase de grupos segue em set único." [on]="cat().knockoutBestOf3" (toggled)="patchCat({ knockoutBestOf3: $event })" />
-                      }
-                      <og-toggle-row title="Final em MD5" desc="A decisão do título usa melhor de 5 sets." [on]="cat().finalBestOf5" (toggled)="patchCat({ finalBestOf5: $event })" />
-                      @if (catScoring()?.kind === 'sets_games') {
-                        <og-toggle-row title="Sem vantagem" desc="No 40-40, o próximo ponto fecha o game." [on]="catNoAd()" (toggled)="patchCatScoring({ noAd: $event })" />
-                      }
-                    </div>
+                    <!-- Rei/Rainha da Praia joga tudo no mesmo placar, inclusive a final. -->
+                    @if (!catIsKob()) {
+                      <div class="og-field-grid og-cat-toggle-grid">
+                        @if (cat().bestOf === 'singleSet') {
+                          <og-toggle-row title="Mata-mata em MD3" desc="Quartas, semifinais e final já nascem em melhor de 3 sets; a fase de grupos segue em set único." [on]="cat().knockoutBestOf3" (toggled)="patchCat({ knockoutBestOf3: $event })" />
+                        }
+                        <og-toggle-row title="Final em MD5" desc="A decisão do título usa melhor de 5 sets." [on]="cat().finalBestOf5" (toggled)="patchCat({ finalBestOf5: $event })" />
+                        @if (catScoring()?.kind === 'sets_games') {
+                          <og-toggle-row title="Sem vantagem" desc="No 40-40, o próximo ponto fecha o game." [on]="catNoAd()" (toggled)="patchCatScoring({ noAd: $event })" />
+                        }
+                      </div>
+                    }
                     <!-- Placar da categoria (spec multiesporte 2d2a): os campos do tipo do esporte. -->
                     <div class="og-field-grid">
                       @if (catScoring(); as sc) {
@@ -516,7 +560,9 @@ function sameDay(a: Date, b: Date): boolean {
                   [formatLabel]="bracketShortLabel[cat().bracketSystem]"
                   [structure]="catStructure()"
                   [specs]="catSummarySpecs()"
-                  [saveDisabled]="saving() || catQualifyBlocked()"
+                  [saveDisabled]="saving() || catQualifyBlocked() || catKobBlocked()"
+                  [icon]="catIsKob() ? 'crown' : null"
+                  [note]="catIsKob() ? kobFormatNote : ''"
                   (save)="onCta()"
                   (saveAndNew)="saveCategoryAndNew()"
                 />
@@ -686,10 +732,13 @@ function sameDay(a: Date, b: Date): boolean {
                           [format]="bracketShortLabel[c.bracketSystem]"
                           [start]="startLabelOf(c)"
                           [startError]="categoryStartError(c, draft())"
-                          [removable]="true"
+                          [removable]="!bracketCategoryIds().has(c.id)"
                           (edit)="openCategoriaBuilder(c.id)"
                           (remove)="removeCategory(c.id)"
                         />
+                      }
+                      @if (hasBracketCategory()) {
+                        <p class="og-wizard-hint">Categoria com chave publicada não pode ser removida: os jogos e as inscrições dela ficariam sem categoria.</p>
                       }
                       <og-add-tile label="Adicionar categoria" sub="Gênero, idade, nível, vagas e preço" (click)="openCategoriaBuilder(null)" />
                     </div>
@@ -764,11 +813,13 @@ function sameDay(a: Date, b: Date): boolean {
                     </og-card>
                     <og-card kicker="Vagas" title="Regras de vagas" icon="users">
                       <div class="og-step-toggles">
-                        <og-toggle-row title="Lista de espera" desc="Quando lotar, novas duplas entram na fila automaticamente." [on]="draft().waitlistEnabled" (toggled)="patch({ waitlistEnabled: $event })" />
-                        <og-toggle-row title="Exigir dupla já formada" desc="Sem inscrição individual: a vaga só é criada quando o parceiro aceita o convite." [on]="draft().requireFormedPair" (toggled)="patch({ requireFormedPair: $event })" />
+                        <og-toggle-row title="Lista de espera" desc="Quando lotar, as novas inscrições entram na fila automaticamente." [on]="draft().waitlistEnabled" (toggled)="patch({ waitlistEnabled: $event })" />
+                        @if (!isAllKob()) {
+                          <og-toggle-row title="Exigir dupla já formada" desc="Sem inscrição individual: a vaga só é criada quando o parceiro aceita o convite." [on]="draft().requireFormedPair" (toggled)="patch({ requireFormedPair: $event })" />
+                        }
                         <og-toggle-row
                           title="Prazo para pagar"
-                          desc="Sem pagamento no prazo, a vaga volta pro público. O relógio começa quando a dupla fecha — convite pendente não conta."
+                          [desc]="holdDesc()"
                           [on]="draft().registrationHoldEnabled"
                           (toggled)="patch({ registrationHoldEnabled: $event })"
                         />
@@ -838,7 +889,7 @@ function sameDay(a: Date, b: Date): boolean {
                     <div class="og-rules-pair">
                       <og-card kicker="Uniforme" title="Regras de uniforme" icon="shirt">
                         <div class="og-step-toggles">
-                          <og-toggle-row title="Uniforme obrigatório" desc="Camisa padronizada para as duplas." [on]="draft().uniformRequired" (toggled)="patch({ uniformRequired: $event })" />
+                          <og-toggle-row title="Uniforme obrigatório" desc="Camisa padronizada para todos os atletas." [on]="draft().uniformRequired" (toggled)="patch({ uniformRequired: $event })" />
                           <og-toggle-row title="Número na camisa" desc="Identificação numérica por atleta." [on]="draft().uniformRequired && draft().uniformNumberOnShirt" [disabled]="!draft().uniformRequired" (toggled)="patch({ uniformNumberOnShirt: $event })" />
                           <og-toggle-row title="Nome do atleta" desc="Sobrenome impresso na camisa." [on]="draft().uniformRequired && draft().uniformNameOnShirt" [disabled]="!draft().uniformRequired" (toggled)="patch({ uniformNameOnShirt: $event })" />
                         </div>
@@ -944,7 +995,7 @@ function sameDay(a: Date, b: Date): boolean {
                       <div class="og-step-toggles">
                         <og-toggle-row
                           title="Mostrar equipes inscritas"
-                          desc="O atleta vê quem já confirmou vaga, dupla por dupla. Desligado, a lista some do app e do portal — a contagem de inscritos continua aparecendo."
+                          [desc]="enrolledDesc()"
                           [on]="draft().enrolledTeamsVisible"
                           (toggled)="patch({ enrolledTeamsVisible: $event })"
                         />
@@ -979,6 +1030,45 @@ function sameDay(a: Date, b: Date): boolean {
     }
   `,
   styles: `
+    .og-cat-format-grid .og-radio-row:focus-visible {
+      outline: 2px solid var(--nx-orange-500);
+      outline-offset: 2px;
+    }
+    .og-kob-dispute {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .og-kob-dispute-icon {
+      flex: none;
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      border-radius: var(--nx-r-2);
+      background: var(--nx-surface-2);
+      color: var(--nx-text);
+    }
+    .og-kob-dispute-title {
+      font-family: var(--nx-font-display);
+      font-weight: 600;
+      font-size: 14px;
+      color: var(--nx-text);
+    }
+    .og-kob-dispute p {
+      margin: 0;
+      font-family: var(--nx-font-ui);
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: var(--nx-text-mute);
+    }
+    .og-kob-spots {
+      background: var(--nx-bg);
+      font-family: var(--nx-font-mono);
+      font-weight: 600;
+      font-size: 15px;
+      font-variant-numeric: tabular-nums;
+    }
     .og-premio-place-row {
       display: flex;
       align-items: center;
@@ -1180,11 +1270,14 @@ export class CriarTorneioComponent {
   protected readonly bracketLabel = BRACKET_SYSTEM_LABEL;
   protected readonly bracketShortLabel = BRACKET_SYSTEM_SHORT_LABEL;
   protected readonly bracketDesc = BRACKET_SYSTEM_DESCRIPTION;
-  protected readonly supported = SUPPORTED_BRACKET_SYSTEMS;
   /** Tempo técnico automático no 21º ponto: só vôlei de praia. */
   protected readonly autoTechnicalTimeoutOffered = computed(() => autoTechnicalTimeoutAvailable(this.draft()));
   /** KOTC só aparece em vôlei de praia (`bracketSystemsForSport`). */
-  protected readonly bracketOptions = computed<TournamentBracketSystem[]>(() => bracketSystemsForSport(this.draft().sport));
+  protected readonly bracketOptions = computed<TournamentBracketSystem[]>(() => {
+    const options = bracketSystemsForSport(this.draft().sport);
+    // Esporte que esta versão não conhece cai em vôlei de praia só na tela: lá o formato não existe.
+    return scoringSportOf(this.draft()) ? options : options.filter((bs) => bs !== 'kingOfBeach');
+  });
   protected readonly sportOptions = Object.values(SPORT_LABEL);
   protected readonly genderOptions = Object.values(GENDER_LABEL);
   protected readonly ageBandOptions = Object.values(AGE_BAND_LABEL);
@@ -1193,6 +1286,33 @@ export class CriarTorneioComponent {
    *  o tamanho da equipe com inscrições prenderia reservas ou anexaria parceiro a individual). */
   private readonly publishedCategoryIds = signal<ReadonlySet<string>>(new Set());
   protected readonly catDisputeLocked = computed(() => this.publishedCategoryIds().has(this.cat().id));
+  /** Formato gravado no banco de cada categoria do torneio, rascunho ou publicado. É o que o
+   *  servidor compara para desfazer a troca de formato do Rei/Rainha da Praia; por isso não serve
+   *  `publishedCategoryIds`, que só enxerga torneio publicado. */
+  private readonly savedBracketSystems = signal<ReadonlyMap<string, TournamentBracketSystem>>(new Map());
+  protected readonly catIsKob = computed(() => this.cat().bracketSystem === 'kingOfBeach');
+  /** Torneio só de Rei/Rainha da Praia: a inscrição é de uma pessoa, e os textos de dupla saem. */
+  protected readonly isAllKob = computed(() => {
+    const categories = this.draft().categories;
+    return categories.length > 0 && categories.every((c) => c.bracketSystem === 'kingOfBeach');
+  });
+  protected readonly holdDesc = computed(
+    () => `Sem pagamento no prazo, a vaga volta pro público. ${this.isAllKob() ? 'O relógio começa na inscrição.' : 'O relógio começa quando a dupla fecha — convite pendente não conta.'}`,
+  );
+  protected readonly enrolledDesc = computed(
+    () =>
+      `O atleta vê quem já confirmou vaga, ${this.isAllKob() ? 'atleta por atleta' : 'dupla por dupla'}. Desligado, a lista some do app e do portal — a contagem de inscritos continua aparecendo.`,
+  );
+  /** Categorias com chave publicada no torneio em edição: remover deixaria jogos e inscrições órfãos. */
+  protected readonly bracketCategoryIds = signal<ReadonlySet<string>>(new Set());
+  protected readonly hasBracketCategory = computed(() => this.draft().categories.some((c) => this.bracketCategoryIds().has(c.id)));
+  protected readonly catKobBlocked = computed(
+    () => this.subView() === 'categoria' && this.catIsKob() && kobConfigError(this.cat().kob) !== null,
+  );
+  protected readonly catKobSpots = computed(() => kobSpotsLabel(this.cat()));
+  protected readonly catSavedBracketIsKob = computed(() => this.catSavedBracket() === 'kingOfBeach');
+  protected readonly kobFormatNote = KOB_FORMAT_NOTE;
+  private readonly catSavedBracket = computed(() => this.savedBracketSystems().get(this.cat().id));
   /** Tipos de disputa do esporte (`allowedTeamSizes` do catálogo) — individual só onde existe. */
   protected readonly disputeOptions = computed(() =>
     this.catDisputeLocked()
@@ -1237,6 +1357,7 @@ export class CriarTorneioComponent {
   protected readonly catGenderActive = computed(() =>
     this.catIsTeam() && this.cat().genderFree ? 'Livre' : GENDER_LABEL[this.cat().gender],
   );
+  protected readonly catGenderDisabled = computed(() => (this.catIsKob() ? [GENDER_LABEL.mixed] : []));
   protected readonly qualifyEligible = computed(() => QUALIFY_ELIGIBLE_SYSTEMS.includes(this.cat().bracketSystem));
   protected readonly catEffectivePriceCents = computed(() =>
     this.cat().useDefaultPrice ? this.draft().defaultPriceCents : this.cat().priceCents,
@@ -1259,11 +1380,25 @@ export class CriarTorneioComponent {
   /** Formato "em breve" aparece, mas só fica marcado se a categoria já vinha nele (legado). */
   protected bracketSelectable(bs: TournamentBracketSystem): boolean {
     if (this.cat().bracketSystem === bs) return true;
+    if (isBracketSwitchLocked(this.catSavedBracket(), bs)) return false;
     return SUPPORTED_BRACKET_SYSTEMS.includes(bs) && !this.bracketBlocked(bs);
+  }
+  /** Motivo curto ao lado do formato que não dá para escolher. */
+  protected bracketHint(bs: TournamentBracketSystem): string {
+    if (!SUPPORTED_BRACKET_SYSTEMS.includes(bs)) return 'em breve';
+    return bs === 'kingOfBeach' && isBracketSwitchLocked(this.catSavedBracket(), bs) ? 'só em categoria nova' : '';
   }
   protected selectBracket(bs: TournamentBracketSystem): void {
     if (!this.bracketSelectable(bs)) return;
-    this.patchCat(QUALIFY_ELIGIBLE_SYSTEMS.includes(bs) ? { bracketSystem: bs } : { bracketSystem: bs, qualify: null });
+    this.cat.update((c) => selectBracketSystem(c, bs));
+  }
+
+  protected setCatKob(patch: Partial<KobDraftConfig>): void {
+    this.cat.update((c) => withKobConfig(c, patch));
+  }
+
+  private rememberSavedBrackets(categories: readonly TournamentCategoryDraft[]): void {
+    this.savedBracketSystems.set(new Map(categories.map((c) => [c.id, c.bracketSystem])));
   }
 
   protected readonly catPricePerAthlete = computed(() => {
@@ -1431,7 +1566,9 @@ export class CriarTorneioComponent {
         return;
       }
       this.draft.set(loaded.draft);
+      this.rememberSavedBrackets(loaded.draft.categories);
       this.existingListingStatus = loaded.existingListingStatus;
+      this.bracketCategoryIds.set(new Set(loaded.bracketCategoryIds));
       const published = !!loaded.existingListingStatus && !['draft', 'rascunho'].includes(loaded.existingListingStatus.toLowerCase());
       this.publishedCategoryIds.set(published ? new Set(loaded.draft.categories.map((c) => c.id)) : new Set());
       this.editEntry.set(true);
@@ -1548,11 +1685,12 @@ export class CriarTorneioComponent {
         value: start || 'Agenda geral do torneio',
         tone: this.catStartError() ? 'error' : start ? 'mono' : 'dim',
       },
-      { label: 'Vagas', value: `${c.spots} ${unit}${c.qualify ? ` + ${c.qualify.spots} via qualify` : ''}` },
-      { label: 'Inscrição', value: this.brl(price), tone: 'mono' },
+      { label: 'Vagas', value: this.catIsKob() ? kobSpotsLabel(c) : `${c.spots} ${unit}${c.qualify ? ` + ${c.qualify.spots} via qualify` : ''}` },
+      { label: this.catIsKob() ? 'Preço por atleta' : 'Inscrição', value: this.brl(price), tone: 'mono' },
       { label: 'Receita máx. estimada', value: this.brl(categoryMaxRevenueCents(c, price)), tone: 'win' },
       { label: 'Regras de set', value: categorySetRulesLabel(c, this.catScoring()) },
     ];
+    if (this.catIsKob()) specs.push({ label: 'Ranking', value: 'Não pontua' });
     if (this.qualifyEligible()) {
       specs.push(
         c.qualify
@@ -1587,7 +1725,7 @@ export class CriarTorneioComponent {
       return;
     }
     const gender = (Object.keys(GENDER_LABEL) as CategoryGender[]).find((g) => GENDER_LABEL[g] === label);
-    if (gender) this.cat.update((c) => normalizeCategoryComposition({ ...c, gender, genderFree: false }));
+    if (gender) this.cat.update((c) => withCategoryGender(c, gender));
   }
 
   protected setCatDispute(label: string): void {
@@ -1827,6 +1965,7 @@ export class CriarTorneioComponent {
   protected readonly removeCatPending = signal<string | null>(null);
 
   protected removeCategory(id: string): void {
+    if (this.bracketCategoryIds().has(id)) return;
     this.removeCatPending.set(id);
   }
 
@@ -1841,7 +1980,7 @@ export class CriarTorneioComponent {
 
   /** Valida e grava a categoria do construtor no rascunho; `false` = ficou na tela (erro no banner). */
   private commitCategory(): boolean {
-    if (this.catQualifyBlocked()) return false;
+    if (this.catQualifyBlocked() || this.catKobBlocked()) return false;
     const startError = this.catStartError();
     if (startError) {
       this.feedback.set({ ok: false, message: startError });
@@ -2017,14 +2156,16 @@ export class CriarTorneioComponent {
     }
     this.saving.set(true);
     try {
+      const draft = this.draft();
       const id = await publishTournamentDraft({
-        draft: this.draft(),
+        draft,
         managerId: uid,
         publish: false,
         existingListingStatus: this.existingListingStatus,
         coverFile: this.coverFile(),
       });
       this.patch({ tournamentId: id });
+      this.rememberSavedBrackets(draft.categories);
       this.afterCoverUploaded();
       this.feedback.set({ ok: true, message: 'Rascunho salvo — você pode continuar depois.' });
     } catch (e) {
@@ -2063,6 +2204,7 @@ export class CriarTorneioComponent {
         existingListingStatus: this.existingListingStatus,
         coverFile: this.coverFile(),
       });
+      this.rememberSavedBrackets(draft.categories);
       this.afterCoverUploaded();
       if (isPublishedEdit) {
         this.feedback.set({ ok: true, message: 'Alterações salvas.' });

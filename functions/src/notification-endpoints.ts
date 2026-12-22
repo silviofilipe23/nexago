@@ -1,7 +1,7 @@
 import {getAuth} from "firebase-admin/auth";
 import {onCall, onRequest, HttpsError} from "firebase-functions/v2/https";
 import * as logger from "firebase-functions/logger";
-import {getFirestore} from "firebase-admin/firestore";
+import {getFirestore, type Firestore} from "firebase-admin/firestore";
 
 import {hasRoleInClaims, callerIsOrganizer} from "./auth-roles";
 import {getFirebaseProjectId} from "./firebase-paths";
@@ -11,6 +11,9 @@ import {
   WEB_PUSH_PRIVATE_KEY,
   WEB_PUSH_SUBJECT,
 } from "./notification-delivery";
+import {matchRosterTeamIds} from "./match-schedule-allocation";
+import {isKingOfBeachMatch} from "./match-status";
+import {loadTeamMemberUids} from "./tournament-team-roster";
 import {CLIENT_FACING_REGIONS} from "./function-regions";
 import {sportLabel} from "./sports/catalog";
 
@@ -300,6 +303,55 @@ export const sendBulkNotification = onCall({
   }
 });
 
+interface ReminderAudience {
+  userIds: Set<string>;
+  teamAName: string;
+  teamBName: string;
+}
+
+/**
+ * Rei/Rainha da Praia: os lados não têm doc em `teams`. Os atletas saem do
+ * elenco da partida e os nomes, das descrições dos lados. Vaga = ninguém.
+ */
+async function loadKobReminderAudience(
+  db: Firestore,
+  projectId: string,
+  match: FirebaseFirestore.DocumentData,
+): Promise<ReminderAudience> {
+  const members = await Promise.all(
+    matchRosterTeamIds(match).map((teamId) => loadTeamMemberUids(db, projectId, teamId)),
+  );
+  return {
+    userIds: new Set(members.flat()),
+    teamAName: match.teamADescription || 'Time A',
+    teamBName: match.teamBDescription || 'Time B',
+  };
+}
+
+/** Quem recebe o lembrete do duelo entre equipes; `null` se faltar doc de equipe. */
+async function loadTeamsReminderAudience(
+  db: Firestore,
+  projectId: string,
+  match: FirebaseFirestore.DocumentData,
+): Promise<ReminderAudience | null> {
+  const [teamA, teamB] = await Promise.all([
+    db.doc(`artifacts/${projectId}/public/data/teams/${match.teamAId}`).get(),
+    db.doc(`artifacts/${projectId}/public/data/teams/${match.teamBId}`).get(),
+  ]);
+  const teamAData = teamA.data();
+  const teamBData = teamB.data();
+  if (!teamAData || !teamBData) return null;
+
+  const playerIds = [
+    teamAData.player1Id, teamAData.player2Id, teamBData.player1Id, teamBData.player2Id,
+  ].filter(Boolean) as string[];
+  return {
+    userIds: new Set(playerIds),
+    teamAName: teamAData.teamName || 'Time A',
+    teamBName: teamBData.teamName || 'Time B',
+  };
+}
+
 /**
  * Cloud Function agendada para enviar lembretes de partidas
  * Executa a cada hora e verifica partidas que começam em 1 hora
@@ -350,29 +402,13 @@ export const sendMatchReminders = onRequest({
       }
 
       try {
-        // Busca times
-        const [teamA, teamB] = await Promise.all([
-          db.doc(`artifacts/${projectId}/public/data/teams/${match.teamAId}`).get(),
-          db.doc(`artifacts/${projectId}/public/data/teams/${match.teamBId}`).get()
-        ]);
-
-        const teamAData = teamA.data();
-        const teamBData = teamB.data();
-
-        if (!teamAData || !teamBData) {
+        const audience = isKingOfBeachMatch(match.matchType) ?
+          await loadKobReminderAudience(db, projectId, match) :
+          await loadTeamsReminderAudience(db, projectId, match);
+        if (!audience || audience.userIds.size === 0) {
           continue;
         }
-
-        // Coleta userIds
-        const userIds = new Set<string>();
-        if (teamAData.player1Id) userIds.add(teamAData.player1Id);
-        if (teamAData.player2Id) userIds.add(teamAData.player2Id);
-        if (teamBData.player1Id) userIds.add(teamBData.player1Id);
-        if (teamBData.player2Id) userIds.add(teamBData.player2Id);
-
-        if (userIds.size === 0) {
-          continue;
-        }
+        const {userIds, teamAName, teamBName} = audience;
 
         // Formata horário
         const scheduleTime = match.scheduleTime?.toDate() || new Date();
@@ -383,8 +419,6 @@ export const sendMatchReminders = onRequest({
           minute: '2-digit'
         });
 
-        const teamAName = teamAData.teamName || 'Time A';
-        const teamBName = teamBData.teamName || 'Time B';
         const courtName = match.courtName || 'Quadra';
 
         // Busca nome do torneio

@@ -1,0 +1,866 @@
+{
+  "rotation": [
+    {
+      "size": 4,
+      "gamesPerAthlete": 3,
+      "games": [
+        {"round": 1, "sideA": [0, 3], "sideB": [1, 2], "sitsOut": []},
+        {"round": 2, "sideA": [0, 1], "sideB": [2, 3], "sitsOut": []},
+        {"round": 3, "sideA": [0, 2], "sideB": [1, 3], "sitsOut": []}
+      ]
+    },
+    {
+      "size": 5,
+      "gamesPerAthlete": 4,
+      "games": [
+        {"round": 1, "sideA": [1, 4], "sideB": [2, 3], "sitsOut": [0]},
+        {"round": 2, "sideA": [2, 0], "sideB": [3, 4], "sitsOut": [1]},
+        {"round": 3, "sideA": [3, 1], "sideB": [4, 0], "sitsOut": [2]},
+        {"round": 4, "sideA": [4, 2], "sideB": [0, 1], "sitsOut": [3]},
+        {"round": 5, "sideA": [0, 3], "sideB": [1, 2], "sitsOut": [4]}
+      ]
+    },
+    {
+      "size": 6,
+      "gamesPerAthlete": 4,
+      "games": [
+        {"round": 1, "sideA": [0, 1], "sideB": [2, 3], "sitsOut": [4, 5]},
+        {"round": 2, "sideA": [1, 3], "sideB": [4, 5], "sitsOut": [0, 2]},
+        {"round": 3, "sideA": [0, 2], "sideB": [1, 4], "sitsOut": [3, 5]},
+        {"round": 4, "sideA": [2, 4], "sideB": [3, 5], "sitsOut": [0, 1]},
+        {"round": 5, "sideA": [0, 3], "sideB": [1, 5], "sitsOut": [2, 4]},
+        {"round": 6, "sideA": [0, 4], "sideB": [2, 5], "sitsOut": [1, 3]}
+      ]
+    },
+    {
+      "size": 7,
+      "gamesPerAthlete": 4,
+      "games": [
+        {"round": 1, "sideA": [1, 2], "sideB": [4, 6], "sitsOut": [0, 3, 5]},
+        {"round": 2, "sideA": [2, 3], "sideB": [5, 0], "sitsOut": [1, 4, 6]},
+        {"round": 3, "sideA": [3, 4], "sideB": [6, 1], "sitsOut": [0, 2, 5]},
+        {"round": 4, "sideA": [4, 5], "sideB": [0, 2], "sitsOut": [1, 3, 6]},
+        {"round": 5, "sideA": [5, 6], "sideB": [1, 3], "sitsOut": [0, 2, 4]},
+        {"round": 6, "sideA": [6, 0], "sideB": [2, 4], "sitsOut": [1, 3, 5]},
+        {"round": 7, "sideA": [0, 1], "sideB": [3, 5], "sitsOut": [2, 4, 6]}
+      ]
+    },
+    {
+      "size": 8,
+      "gamesPerAthlete": 7,
+      "games": [
+        {"round": 1, "sideA": [7, 0], "sideB": [1, 3], "sitsOut": []},
+        {"round": 1, "sideA": [2, 6], "sideB": [5, 4], "sitsOut": []},
+        {"round": 2, "sideA": [7, 1], "sideB": [2, 4], "sitsOut": []},
+        {"round": 2, "sideA": [3, 0], "sideB": [6, 5], "sitsOut": []},
+        {"round": 3, "sideA": [7, 2], "sideB": [3, 5], "sitsOut": []},
+        {"round": 3, "sideA": [4, 1], "sideB": [0, 6], "sitsOut": []},
+        {"round": 4, "sideA": [7, 3], "sideB": [4, 6], "sitsOut": []},
+        {"round": 4, "sideA": [5, 2], "sideB": [1, 0], "sitsOut": []},
+        {"round": 5, "sideA": [7, 4], "sideB": [5, 0], "sitsOut": []},
+        {"round": 5, "sideA": [6, 3], "sideB": [2, 1], "sitsOut": []},
+        {"round": 6, "sideA": [7, 5], "sideB": [6, 1], "sitsOut": []},
+        {"round": 6, "sideA": [0, 4], "sideB": [3, 2], "sitsOut": []},
+        {"round": 7, "sideA": [7, 6], "sideB": [0, 2], "sitsOut": []},
+        {"round": 7, "sideA": [1, 5], "sideB": [4, 3], "sitsOut": []}
+      ]
+    }
+  ],
+  "invalidRotationSizes": [0, 3, 9, 4.5],
+  "standings": [
+    {
+      "name": "grupo de 4 completo",
+      "athleteIds": ["a", "b", "c", "d"],
+      "games": [
+        {"sideA": ["a", "d"], "sideB": ["b", "c"], "winner": "A", "pointsA": 21, "pointsB": 10},
+        {"sideA": ["a", "b"], "sideB": ["c", "d"], "winner": "A", "pointsA": 21, "pointsB": 15},
+        {"sideA": ["a", "c"], "sideB": ["b", "d"], "winner": "A", "pointsA": 21, "pointsB": 18}
+      ],
+      "pointsPerWin": 3,
+      "seedOrder": ["a", "b", "c", "d"],
+      "expectedOrder": ["a", "d", "b", "c"],
+      "expectedRows": [
+        {"teamId": "a", "played": 3, "wins": 3, "losses": 0, "points": 9, "scored": 63, "conceded": 43, "balance": 20},
+        {"teamId": "b", "played": 3, "wins": 1, "losses": 2, "points": 3, "scored": 49, "conceded": 57, "balance": -8},
+        {"teamId": "c", "played": 3, "wins": 1, "losses": 2, "points": 3, "scored": 46, "conceded": 60, "balance": -14},
+        {"teamId": "d", "played": 3, "wins": 1, "losses": 2, "points": 3, "scored": 54, "conceded": 52, "balance": 2}
+      ],
+      "expectedTies": []
+    },
+    {
+      "name": "grupo de 5 com folgas",
+      "athleteIds": ["a", "b", "c", "d", "e"],
+      "games": [
+        {"sideA": ["b", "e"], "sideB": ["c", "d"], "winner": "A", "pointsA": 21, "pointsB": 18},
+        {"sideA": ["c", "a"], "sideB": ["d", "e"], "winner": "A", "pointsA": 21, "pointsB": 16},
+        {"sideA": ["d", "b"], "sideB": ["e", "a"], "winner": "B", "pointsA": 15, "pointsB": 21},
+        {"sideA": ["e", "c"], "sideB": ["a", "b"], "winner": "B", "pointsA": 12, "pointsB": 21},
+        {"sideA": ["a", "d"], "sideB": ["b", "c"], "winner": "A", "pointsA": 21, "pointsB": 17}
+      ],
+      "pointsPerWin": 3,
+      "seedOrder": ["a", "b", "c", "d", "e"],
+      "expectedOrder": ["a", "b", "e", "d", "c"],
+      "expectedRows": [
+        {"teamId": "a", "played": 4, "wins": 4, "losses": 0, "points": 12, "scored": 84, "conceded": 60, "balance": 24},
+        {"teamId": "b", "played": 4, "wins": 2, "losses": 2, "points": 6, "scored": 74, "conceded": 72, "balance": 2},
+        {"teamId": "c", "played": 4, "wins": 1, "losses": 3, "points": 3, "scored": 68, "conceded": 79, "balance": -11},
+        {"teamId": "d", "played": 4, "wins": 1, "losses": 3, "points": 3, "scored": 70, "conceded": 80, "balance": -10},
+        {"teamId": "e", "played": 4, "wins": 2, "losses": 2, "points": 6, "scored": 70, "conceded": 75, "balance": -5}
+      ],
+      "expectedTies": []
+    },
+    {
+      "name": "grupo de 5 pela metade: quem folgou tem menos jogos",
+      "athleteIds": ["a", "b", "c", "d", "e"],
+      "games": [
+        {"sideA": ["b", "e"], "sideB": ["c", "d"], "winner": "A", "pointsA": 21, "pointsB": 18},
+        {"sideA": ["c", "a"], "sideB": ["d", "e"], "winner": "B", "pointsA": 19, "pointsB": 21}
+      ],
+      "pointsPerWin": 3,
+      "seedOrder": ["a", "b", "c", "d", "e"],
+      "expectedOrder": ["e", "b", "d", "a", "c"],
+      "expectedRows": [
+        {"teamId": "a", "played": 1, "wins": 0, "losses": 1, "points": 0, "scored": 19, "conceded": 21, "balance": -2},
+        {"teamId": "b", "played": 1, "wins": 1, "losses": 0, "points": 3, "scored": 21, "conceded": 18, "balance": 3},
+        {"teamId": "c", "played": 2, "wins": 0, "losses": 2, "points": 0, "scored": 37, "conceded": 42, "balance": -5},
+        {"teamId": "d", "played": 2, "wins": 1, "losses": 1, "points": 3, "scored": 39, "conceded": 40, "balance": -1},
+        {"teamId": "e", "played": 2, "wins": 2, "losses": 0, "points": 6, "scored": 42, "conceded": 37, "balance": 5}
+      ],
+      "expectedTies": []
+    },
+    {
+      "name": "grupo de 8, dois jogos por rodada",
+      "athleteIds": ["a", "b", "c", "d", "e", "f", "g", "h"],
+      "games": [
+        {"sideA": ["h", "a"], "sideB": ["b", "d"], "winner": "A", "pointsA": 21, "pointsB": 15},
+        {"sideA": ["c", "g"], "sideB": ["f", "e"], "winner": "A", "pointsA": 21, "pointsB": 12},
+        {"sideA": ["h", "b"], "sideB": ["c", "e"], "winner": "B", "pointsA": 18, "pointsB": 21},
+        {"sideA": ["d", "a"], "sideB": ["g", "f"], "winner": "A", "pointsA": 21, "pointsB": 19},
+        {"sideA": ["h", "c"], "sideB": ["d", "f"], "winner": "A", "pointsA": 21, "pointsB": 10},
+        {"sideA": ["e", "b"], "sideB": ["a", "g"], "winner": "B", "pointsA": 17, "pointsB": 21},
+        {"sideA": ["h", "d"], "sideB": ["e", "g"], "winner": "A", "pointsA": 21, "pointsB": 16},
+        {"sideA": ["f", "c"], "sideB": ["b", "a"], "winner": "B", "pointsA": 14, "pointsB": 21},
+        {"sideA": ["h", "e"], "sideB": ["f", "a"], "winner": "A", "pointsA": 21, "pointsB": 18},
+        {"sideA": ["g", "d"], "sideB": ["c", "b"], "winner": "A", "pointsA": 21, "pointsB": 13},
+        {"sideA": ["h", "f"], "sideB": ["g", "b"], "winner": "B", "pointsA": 19, "pointsB": 21},
+        {"sideA": ["a", "e"], "sideB": ["d", "c"], "winner": "A", "pointsA": 21, "pointsB": 11},
+        {"sideA": ["h", "g"], "sideB": ["a", "c"], "winner": "A", "pointsA": 21, "pointsB": 9},
+        {"sideA": ["b", "f"], "sideB": ["e", "d"], "winner": "B", "pointsA": 12, "pointsB": 21}
+      ],
+      "pointsPerWin": 3,
+      "seedOrder": ["a", "b", "c", "d", "e", "f", "g", "h"],
+      "expectedOrder": ["h", "g", "a", "e", "d", "c", "b", "f"],
+      "expectedRows": [
+        {"teamId": "a", "played": 7, "wins": 5, "losses": 2, "points": 15, "scored": 132, "conceded": 118, "balance": 14},
+        {"teamId": "b", "played": 7, "wins": 2, "losses": 5, "points": 6, "scored": 117, "conceded": 138, "balance": -21},
+        {"teamId": "c", "played": 7, "wins": 3, "losses": 4, "points": 9, "scored": 110, "conceded": 124, "balance": -14},
+        {"teamId": "d", "played": 7, "wins": 4, "losses": 3, "points": 12, "scored": 120, "conceded": 123, "balance": -3},
+        {"teamId": "e", "played": 7, "wins": 4, "losses": 3, "points": 12, "scored": 129, "conceded": 122, "balance": 7},
+        {"teamId": "f", "played": 7, "wins": 0, "losses": 7, "points": 0, "scored": 104, "conceded": 147, "balance": -43},
+        {"teamId": "g", "played": 7, "wins": 5, "losses": 2, "points": 15, "scored": 140, "conceded": 112, "balance": 28},
+        {"teamId": "h", "played": 7, "wins": 5, "losses": 2, "points": 15, "scored": 142, "conceded": 110, "balance": 32}
+      ],
+      "expectedTies": []
+    },
+    {
+      "name": "desistência: três W.O. sem sets deixam os outros três iguais",
+      "athleteIds": ["a", "b", "c", "d"],
+      "games": [
+        {"sideA": ["c", "d"], "sideB": ["a", "b"], "winner": "B", "pointsA": 0, "pointsB": 0},
+        {"sideA": ["b", "d"], "sideB": ["a", "c"], "winner": "B", "pointsA": 0, "pointsB": 0},
+        {"sideA": ["a", "d"], "sideB": ["b", "c"], "winner": "B", "pointsA": 0, "pointsB": 0}
+      ],
+      "pointsPerWin": 3,
+      "seedOrder": ["a", "b", "c", "d"],
+      "expectedOrder": ["a", "b", "c", "d"],
+      "expectedRows": [
+        {"teamId": "a", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 0, "conceded": 0, "balance": 0},
+        {"teamId": "b", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 0, "conceded": 0, "balance": 0},
+        {"teamId": "c", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 0, "conceded": 0, "balance": 0},
+        {"teamId": "d", "played": 3, "wins": 0, "losses": 3, "points": 0, "scored": 0, "conceded": 0, "balance": 0}
+      ],
+      "expectedTies": [["a", "b", "c"]]
+    },
+    {
+      "name": "W.O. sem sets no meio de jogos disputados",
+      "athleteIds": ["a", "b", "c", "d"],
+      "games": [
+        {"sideA": ["a", "d"], "sideB": ["b", "c"], "winner": "A", "pointsA": 21, "pointsB": 10},
+        {"sideA": ["a", "b"], "sideB": ["c", "d"], "winner": "A", "pointsA": 0, "pointsB": 0},
+        {"sideA": ["a", "c"], "sideB": ["b", "d"], "winner": "B", "pointsA": 18, "pointsB": 21}
+      ],
+      "pointsPerWin": 3,
+      "seedOrder": ["a", "b", "c", "d"],
+      "expectedOrder": ["d", "a", "b", "c"],
+      "expectedRows": [
+        {"teamId": "a", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 39, "conceded": 31, "balance": 8},
+        {"teamId": "b", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 31, "conceded": 39, "balance": -8},
+        {"teamId": "c", "played": 3, "wins": 0, "losses": 3, "points": 0, "scored": 28, "conceded": 42, "balance": -14},
+        {"teamId": "d", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 42, "conceded": 28, "balance": 14}
+      ],
+      "expectedTies": []
+    },
+    {
+      "name": "empate total decidido pela semeadura, não pela ordem do grupo",
+      "athleteIds": ["a", "b", "c", "d"],
+      "games": [
+        {"sideA": ["c", "d"], "sideB": ["a", "b"], "winner": "B", "pointsA": 0, "pointsB": 0},
+        {"sideA": ["b", "d"], "sideB": ["a", "c"], "winner": "B", "pointsA": 0, "pointsB": 0},
+        {"sideA": ["a", "d"], "sideB": ["b", "c"], "winner": "B", "pointsA": 0, "pointsB": 0}
+      ],
+      "pointsPerWin": 3,
+      "seedOrder": ["c", "a", "b", "d"],
+      "expectedOrder": ["c", "a", "b", "d"],
+      "expectedRows": [
+        {"teamId": "a", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 0, "conceded": 0, "balance": 0},
+        {"teamId": "b", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 0, "conceded": 0, "balance": 0},
+        {"teamId": "c", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 0, "conceded": 0, "balance": 0},
+        {"teamId": "d", "played": 3, "wins": 0, "losses": 3, "points": 0, "scored": 0, "conceded": 0, "balance": 0}
+      ],
+      "expectedTies": [["a", "b", "c"]]
+    },
+    {
+      "name": "fora da semeadura vai para o fim do empate",
+      "athleteIds": ["a", "b", "c", "d"],
+      "games": [
+        {"sideA": ["c", "d"], "sideB": ["a", "b"], "winner": "B", "pointsA": 0, "pointsB": 0},
+        {"sideA": ["b", "d"], "sideB": ["a", "c"], "winner": "B", "pointsA": 0, "pointsB": 0},
+        {"sideA": ["a", "d"], "sideB": ["b", "c"], "winner": "B", "pointsA": 0, "pointsB": 0}
+      ],
+      "pointsPerWin": 3,
+      "seedOrder": ["c", "b"],
+      "expectedOrder": ["c", "b", "a", "d"],
+      "expectedRows": [
+        {"teamId": "a", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 0, "conceded": 0, "balance": 0},
+        {"teamId": "b", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 0, "conceded": 0, "balance": 0},
+        {"teamId": "c", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 0, "conceded": 0, "balance": 0},
+        {"teamId": "d", "played": 3, "wins": 0, "losses": 3, "points": 0, "scored": 0, "conceded": 0, "balance": 0}
+      ],
+      "expectedTies": [["a", "b", "c"]]
+    },
+    {
+      "name": "jogo sem vencedor conta como disputado, sem vitória nem derrota",
+      "athleteIds": ["a", "b", "c", "d"],
+      "games": [{"sideA": ["a", "d"], "sideB": ["b", "c"], "winner": null, "pointsA": 20, "pointsB": 20}],
+      "pointsPerWin": 3,
+      "seedOrder": ["a", "b", "c", "d"],
+      "expectedOrder": ["a", "b", "c", "d"],
+      "expectedRows": [
+        {"teamId": "a", "played": 1, "wins": 0, "losses": 0, "points": 0, "scored": 20, "conceded": 20, "balance": 0},
+        {"teamId": "b", "played": 1, "wins": 0, "losses": 0, "points": 0, "scored": 20, "conceded": 20, "balance": 0},
+        {"teamId": "c", "played": 1, "wins": 0, "losses": 0, "points": 0, "scored": 20, "conceded": 20, "balance": 0},
+        {"teamId": "d", "played": 1, "wins": 0, "losses": 0, "points": 0, "scored": 20, "conceded": 20, "balance": 0}
+      ],
+      "expectedTies": [["a", "b", "c", "d"]]
+    },
+    {
+      "name": "vitória valendo 2 pontos",
+      "athleteIds": ["a", "b", "c", "d"],
+      "games": [
+        {"sideA": ["a", "d"], "sideB": ["b", "c"], "winner": "A", "pointsA": 21, "pointsB": 10},
+        {"sideA": ["a", "b"], "sideB": ["c", "d"], "winner": "A", "pointsA": 21, "pointsB": 15},
+        {"sideA": ["a", "c"], "sideB": ["b", "d"], "winner": "A", "pointsA": 21, "pointsB": 18}
+      ],
+      "pointsPerWin": 2,
+      "seedOrder": ["a", "b", "c", "d"],
+      "expectedOrder": ["a", "d", "b", "c"],
+      "expectedRows": [
+        {"teamId": "a", "played": 3, "wins": 3, "losses": 0, "points": 6, "scored": 63, "conceded": 43, "balance": 20},
+        {"teamId": "b", "played": 3, "wins": 1, "losses": 2, "points": 2, "scored": 49, "conceded": 57, "balance": -8},
+        {"teamId": "c", "played": 3, "wins": 1, "losses": 2, "points": 2, "scored": 46, "conceded": 60, "balance": -14},
+        {"teamId": "d", "played": 3, "wins": 1, "losses": 2, "points": 2, "scored": 54, "conceded": 52, "balance": 2}
+      ],
+      "expectedTies": []
+    },
+    {
+      "name": "ninguém jogou",
+      "athleteIds": ["a", "b", "c", "d"],
+      "games": [],
+      "pointsPerWin": 3,
+      "seedOrder": ["a", "b", "c", "d"],
+      "expectedOrder": ["a", "b", "c", "d"],
+      "expectedRows": [
+        {"teamId": "a", "played": 0, "wins": 0, "losses": 0, "points": 0, "scored": 0, "conceded": 0, "balance": 0},
+        {"teamId": "b", "played": 0, "wins": 0, "losses": 0, "points": 0, "scored": 0, "conceded": 0, "balance": 0},
+        {"teamId": "c", "played": 0, "wins": 0, "losses": 0, "points": 0, "scored": 0, "conceded": 0, "balance": 0},
+        {"teamId": "d", "played": 0, "wins": 0, "losses": 0, "points": 0, "scored": 0, "conceded": 0, "balance": 0}
+      ],
+      "expectedTies": [["a", "b", "c", "d"]]
+    }
+  ],
+  "ranking": [
+    {
+      "name": "pontos vêm antes de saldo",
+      "rows": [
+        {"teamId": "a", "played": 3, "wins": 1, "losses": 2, "points": 3, "scored": 60, "conceded": 30, "balance": 30},
+        {"teamId": "b", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 40, "conceded": 45, "balance": -5}
+      ],
+      "seedOrder": ["a", "b"],
+      "expectedOrder": ["b", "a"],
+      "expectedTies": []
+    },
+    {
+      "name": "mesmos pontos: decide o número de vitórias",
+      "rows": [
+        {"teamId": "a", "played": 3, "wins": 1, "losses": 2, "points": 6, "scored": 60, "conceded": 30, "balance": 30},
+        {"teamId": "b", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 40, "conceded": 45, "balance": -5}
+      ],
+      "seedOrder": ["a", "b"],
+      "expectedOrder": ["b", "a"],
+      "expectedTies": []
+    },
+    {
+      "name": "mesmos pontos e vitórias: decide o saldo",
+      "rows": [
+        {"teamId": "a", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 60, "conceded": 55, "balance": 5},
+        {"teamId": "b", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 50, "conceded": 40, "balance": 10}
+      ],
+      "seedOrder": ["a", "b"],
+      "expectedOrder": ["b", "a"],
+      "expectedTies": []
+    },
+    {
+      "name": "mesmo saldo: decide quem marcou mais",
+      "rows": [
+        {"teamId": "a", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 50, "conceded": 45, "balance": 5},
+        {"teamId": "b", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 60, "conceded": 55, "balance": 5}
+      ],
+      "seedOrder": ["a", "b"],
+      "expectedOrder": ["b", "a"],
+      "expectedTies": []
+    },
+    {
+      "name": "mesmos marcados: decide quem sofreu menos",
+      "rows": [
+        {"teamId": "a", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 60, "conceded": 55, "balance": 5},
+        {"teamId": "b", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 60, "conceded": 50, "balance": 5}
+      ],
+      "seedOrder": ["a", "b"],
+      "expectedOrder": ["b", "a"],
+      "expectedTies": []
+    }
+  ],
+  "qualifiers": [
+    {
+      "name": "1 grupo, X=4: os quatro primeiros",
+      "groups": [
+        {
+          "groupId": "A",
+          "order": ["A1", "A2", "A3", "A4", "A5", "A6"],
+          "rows": [
+            {"teamId": "A1", "played": 5, "wins": 5, "losses": 0, "points": 15, "scored": 0, "conceded": 0, "balance": 0},
+            {"teamId": "A2", "played": 5, "wins": 4, "losses": 1, "points": 12, "scored": 0, "conceded": 0, "balance": 0},
+            {"teamId": "A3", "played": 5, "wins": 3, "losses": 2, "points": 9, "scored": 0, "conceded": 0, "balance": 0},
+            {"teamId": "A4", "played": 5, "wins": 2, "losses": 3, "points": 6, "scored": 0, "conceded": 0, "balance": 0},
+            {"teamId": "A5", "played": 5, "wins": 1, "losses": 4, "points": 3, "scored": 0, "conceded": 0, "balance": 0},
+            {"teamId": "A6", "played": 5, "wins": 0, "losses": 5, "points": 0, "scored": 0, "conceded": 0, "balance": 0}
+          ]
+        }
+      ],
+      "count": 4,
+      "expectedQualified": ["A1", "A2", "A3", "A4"],
+      "expectedCutTies": []
+    },
+    {
+      "name": "2 grupos, X=4: 1ºs e depois 2ºs",
+      "groups": [
+        {
+          "groupId": "A",
+          "order": ["A1", "A2", "A3", "A4"],
+          "rows": [
+            {"teamId": "A1", "played": 3, "wins": 3, "losses": 0, "points": 9, "scored": 60, "conceded": 30, "balance": 30},
+            {"teamId": "A2", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 50, "conceded": 40, "balance": 10},
+            {"teamId": "A3", "played": 3, "wins": 1, "losses": 2, "points": 3, "scored": 40, "conceded": 50, "balance": -10},
+            {"teamId": "A4", "played": 3, "wins": 0, "losses": 3, "points": 0, "scored": 30, "conceded": 60, "balance": -30}
+          ]
+        },
+        {
+          "groupId": "B",
+          "order": ["B1", "B2", "B3", "B4"],
+          "rows": [
+            {"teamId": "B1", "played": 3, "wins": 3, "losses": 0, "points": 9, "scored": 65, "conceded": 30, "balance": 35},
+            {"teamId": "B2", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 55, "conceded": 40, "balance": 15},
+            {"teamId": "B3", "played": 3, "wins": 1, "losses": 2, "points": 3, "scored": 45, "conceded": 50, "balance": -5},
+            {"teamId": "B4", "played": 3, "wins": 0, "losses": 3, "points": 0, "scored": 35, "conceded": 60, "balance": -25}
+          ]
+        }
+      ],
+      "count": 4,
+      "expectedQualified": ["B1", "A1", "B2", "A2"],
+      "expectedCutTies": []
+    },
+    {
+      "name": "3 grupos, X=4: três 1ºs e o melhor 2º",
+      "groups": [
+        {
+          "groupId": "A",
+          "order": ["A1", "A2", "A3", "A4"],
+          "rows": [
+            {"teamId": "A1", "played": 3, "wins": 3, "losses": 0, "points": 9, "scored": 60, "conceded": 30, "balance": 30},
+            {"teamId": "A2", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 50, "conceded": 40, "balance": 10},
+            {"teamId": "A3", "played": 3, "wins": 1, "losses": 2, "points": 3, "scored": 40, "conceded": 50, "balance": -10},
+            {"teamId": "A4", "played": 3, "wins": 0, "losses": 3, "points": 0, "scored": 30, "conceded": 60, "balance": -30}
+          ]
+        },
+        {
+          "groupId": "B",
+          "order": ["B1", "B2", "B3", "B4"],
+          "rows": [
+            {"teamId": "B1", "played": 3, "wins": 3, "losses": 0, "points": 9, "scored": 69, "conceded": 30, "balance": 39},
+            {"teamId": "B2", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 59, "conceded": 40, "balance": 19},
+            {"teamId": "B3", "played": 3, "wins": 1, "losses": 2, "points": 3, "scored": 49, "conceded": 50, "balance": -1},
+            {"teamId": "B4", "played": 3, "wins": 0, "losses": 3, "points": 0, "scored": 39, "conceded": 60, "balance": -21}
+          ]
+        },
+        {
+          "groupId": "C",
+          "order": ["C1", "C2", "C3", "C4"],
+          "rows": [
+            {"teamId": "C1", "played": 3, "wins": 3, "losses": 0, "points": 9, "scored": 65, "conceded": 30, "balance": 35},
+            {"teamId": "C2", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 55, "conceded": 40, "balance": 15},
+            {"teamId": "C3", "played": 3, "wins": 1, "losses": 2, "points": 3, "scored": 45, "conceded": 50, "balance": -5},
+            {"teamId": "C4", "played": 3, "wins": 0, "losses": 3, "points": 0, "scored": 35, "conceded": 60, "balance": -25}
+          ]
+        }
+      ],
+      "count": 4,
+      "expectedQualified": ["B1", "C1", "A1", "B2"],
+      "expectedCutTies": []
+    },
+    {
+      "name": "4 grupos, X=6: quatro 1ºs e os dois melhores 2ºs",
+      "groups": [
+        {
+          "groupId": "A",
+          "order": ["A1", "A2", "A3", "A4"],
+          "rows": [
+            {"teamId": "A1", "played": 3, "wins": 3, "losses": 0, "points": 9, "scored": 61, "conceded": 30, "balance": 31},
+            {"teamId": "A2", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 51, "conceded": 40, "balance": 11},
+            {"teamId": "A3", "played": 3, "wins": 1, "losses": 2, "points": 3, "scored": 41, "conceded": 50, "balance": -9},
+            {"teamId": "A4", "played": 3, "wins": 0, "losses": 3, "points": 0, "scored": 31, "conceded": 60, "balance": -29}
+          ]
+        },
+        {
+          "groupId": "B",
+          "order": ["B1", "B2", "B3", "B4"],
+          "rows": [
+            {"teamId": "B1", "played": 3, "wins": 3, "losses": 0, "points": 9, "scored": 64, "conceded": 30, "balance": 34},
+            {"teamId": "B2", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 54, "conceded": 40, "balance": 14},
+            {"teamId": "B3", "played": 3, "wins": 1, "losses": 2, "points": 3, "scored": 44, "conceded": 50, "balance": -6},
+            {"teamId": "B4", "played": 3, "wins": 0, "losses": 3, "points": 0, "scored": 34, "conceded": 60, "balance": -26}
+          ]
+        },
+        {
+          "groupId": "C",
+          "order": ["C1", "C2", "C3", "C4"],
+          "rows": [
+            {"teamId": "C1", "played": 3, "wins": 3, "losses": 0, "points": 9, "scored": 62, "conceded": 30, "balance": 32},
+            {"teamId": "C2", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 52, "conceded": 40, "balance": 12},
+            {"teamId": "C3", "played": 3, "wins": 1, "losses": 2, "points": 3, "scored": 42, "conceded": 50, "balance": -8},
+            {"teamId": "C4", "played": 3, "wins": 0, "losses": 3, "points": 0, "scored": 32, "conceded": 60, "balance": -28}
+          ]
+        },
+        {
+          "groupId": "D",
+          "order": ["D1", "D2", "D3", "D4"],
+          "rows": [
+            {"teamId": "D1", "played": 3, "wins": 3, "losses": 0, "points": 9, "scored": 63, "conceded": 30, "balance": 33},
+            {"teamId": "D2", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 53, "conceded": 40, "balance": 13},
+            {"teamId": "D3", "played": 3, "wins": 1, "losses": 2, "points": 3, "scored": 43, "conceded": 50, "balance": -7},
+            {"teamId": "D4", "played": 3, "wins": 0, "losses": 3, "points": 0, "scored": 33, "conceded": 60, "balance": -27}
+          ]
+        }
+      ],
+      "count": 6,
+      "expectedQualified": ["B1", "D1", "C1", "A1", "B2", "D2"],
+      "expectedCutTies": []
+    },
+    {
+      "name": "colocação vence campanha",
+      "groups": [
+        {
+          "groupId": "A",
+          "order": ["A1", "A2"],
+          "rows": [
+            {"teamId": "A1", "played": 3, "wins": 3, "losses": 0, "points": 9, "scored": 60, "conceded": 20, "balance": 40},
+            {"teamId": "A2", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 60, "conceded": 20, "balance": 40}
+          ]
+        },
+        {
+          "groupId": "B",
+          "order": ["B1", "B2"],
+          "rows": [
+            {"teamId": "B1", "played": 3, "wins": 1, "losses": 2, "points": 3, "scored": 30, "conceded": 40, "balance": -10},
+            {"teamId": "B2", "played": 3, "wins": 1, "losses": 2, "points": 3, "scored": 20, "conceded": 40, "balance": -20}
+          ]
+        }
+      ],
+      "count": 2,
+      "expectedQualified": ["A1", "B1"],
+      "expectedCutTies": []
+    },
+    {
+      "name": "5·4·4, X=4: por jogo o 2º do grupo de 5 fica atrás, e os outros dois 2ºs empatam na linha",
+      "groups": [
+        {
+          "groupId": "A",
+          "order": ["a1", "a5", "a2", "a3", "a4"],
+          "rows": [
+            {"teamId": "a1", "played": 4, "wins": 4, "losses": 0, "points": 12, "scored": 84, "conceded": 75, "balance": 9},
+            {"teamId": "a2", "played": 4, "wins": 2, "losses": 2, "points": 6, "scored": 79, "conceded": 66, "balance": 13},
+            {"teamId": "a3", "played": 4, "wins": 1, "losses": 3, "points": 3, "scored": 64, "conceded": 82, "balance": -18},
+            {"teamId": "a4", "played": 4, "wins": 1, "losses": 3, "points": 3, "scored": 63, "conceded": 82, "balance": -19},
+            {"teamId": "a5", "played": 4, "wins": 2, "losses": 2, "points": 6, "scored": 80, "conceded": 65, "balance": 15}
+          ]
+        },
+        {
+          "groupId": "B",
+          "order": ["b2", "b3", "b1", "b4"],
+          "rows": [
+            {"teamId": "b1", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 60, "conceded": 60, "balance": 0},
+            {"teamId": "b2", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 62, "conceded": 58, "balance": 4},
+            {"teamId": "b3", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 61, "conceded": 59, "balance": 2},
+            {"teamId": "b4", "played": 3, "wins": 0, "losses": 3, "points": 0, "scored": 57, "conceded": 63, "balance": -6}
+          ]
+        },
+        {
+          "groupId": "C",
+          "order": ["c2", "c3", "c1", "c4"],
+          "rows": [
+            {"teamId": "c1", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 60, "conceded": 60, "balance": 0},
+            {"teamId": "c2", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 62, "conceded": 58, "balance": 4},
+            {"teamId": "c3", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 61, "conceded": 59, "balance": 2},
+            {"teamId": "c4", "played": 3, "wins": 0, "losses": 3, "points": 0, "scored": 57, "conceded": 63, "balance": -6}
+          ]
+        }
+      ],
+      "count": 4,
+      "expectedQualified": ["a1", "b2", "c2", "b3"],
+      "expectedCutTies": [["b3", "c3"]]
+    },
+    {
+      "name": "grupos de 5 e 4: 2 vitórias em 3 passam na frente de 2 em 4",
+      "groups": [
+        {
+          "groupId": "A",
+          "order": ["A1", "A2"],
+          "rows": [
+            {"teamId": "A1", "played": 4, "wins": 4, "losses": 0, "points": 12, "scored": 80, "conceded": 40, "balance": 40},
+            {"teamId": "A2", "played": 4, "wins": 2, "losses": 2, "points": 6, "scored": 90, "conceded": 50, "balance": 40}
+          ]
+        },
+        {
+          "groupId": "B",
+          "order": ["B1", "B2"],
+          "rows": [
+            {"teamId": "B1", "played": 3, "wins": 3, "losses": 0, "points": 9, "scored": 60, "conceded": 30, "balance": 30},
+            {"teamId": "B2", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 45, "conceded": 45, "balance": 0}
+          ]
+        }
+      ],
+      "count": 3,
+      "expectedQualified": ["A1", "B1", "B2"],
+      "expectedCutTies": []
+    },
+    {
+      "name": "empate por jogo entre grupos de tamanhos diferentes cruza o corte",
+      "groups": [
+        {"groupId": "B", "order": ["B1"], "rows": [{"teamId": "B1", "played": 3, "wins": 3, "losses": 0, "points": 9, "scored": 60, "conceded": 30, "balance": 30}]},
+        {"groupId": "A", "order": ["A1"], "rows": [{"teamId": "A1", "played": 4, "wins": 4, "losses": 0, "points": 12, "scored": 80, "conceded": 40, "balance": 40}]}
+      ],
+      "count": 1,
+      "expectedQualified": ["A1"],
+      "expectedCutTies": [["A1", "B1"]]
+    },
+    {
+      "name": "saldo por jogo: no total o do grupo maior seria o melhor",
+      "groups": [
+        {
+          "groupId": "A",
+          "order": ["A1", "A2"],
+          "rows": [
+            {"teamId": "A1", "played": 6, "wins": 6, "losses": 0, "points": 18, "scored": 1, "conceded": 0, "balance": 1},
+            {"teamId": "A2", "played": 6, "wins": 3, "losses": 3, "points": 9, "scored": 66, "conceded": 60, "balance": 6}
+          ]
+        },
+        {
+          "groupId": "B",
+          "order": ["B1", "B2"],
+          "rows": [
+            {"teamId": "B1", "played": 4, "wins": 4, "losses": 0, "points": 12, "scored": 1, "conceded": 0, "balance": 1},
+            {"teamId": "B2", "played": 4, "wins": 2, "losses": 2, "points": 6, "scored": 45, "conceded": 40, "balance": 5}
+          ]
+        }
+      ],
+      "count": 3,
+      "expectedQualified": ["B1", "A1", "B2"],
+      "expectedCutTies": []
+    },
+    {
+      "name": "marcados por jogo decidem com o mesmo saldo por jogo",
+      "groups": [
+        {
+          "groupId": "A",
+          "order": ["A1", "A2"],
+          "rows": [
+            {"teamId": "A1", "played": 8, "wins": 8, "losses": 0, "points": 24, "scored": 8, "conceded": 0, "balance": 8},
+            {"teamId": "A2", "played": 8, "wins": 4, "losses": 4, "points": 12, "scored": 80, "conceded": 80, "balance": 0}
+          ]
+        },
+        {
+          "groupId": "B",
+          "order": ["B1", "B2"],
+          "rows": [
+            {"teamId": "B1", "played": 4, "wins": 4, "losses": 0, "points": 12, "scored": 8, "conceded": 0, "balance": 8},
+            {"teamId": "B2", "played": 4, "wins": 2, "losses": 2, "points": 6, "scored": 60, "conceded": 60, "balance": 0}
+          ]
+        }
+      ],
+      "count": 3,
+      "expectedQualified": ["B1", "A1", "B2"],
+      "expectedCutTies": []
+    },
+    {
+      "name": "sofridos por jogo decidem por último",
+      "groups": [
+        {
+          "groupId": "A",
+          "order": ["A1", "A2"],
+          "rows": [
+            {"teamId": "A1", "played": 8, "wins": 8, "losses": 0, "points": 24, "scored": 8, "conceded": 0, "balance": 8},
+            {"teamId": "A2", "played": 8, "wins": 4, "losses": 4, "points": 12, "scored": 80, "conceded": 72, "balance": 0}
+          ]
+        },
+        {
+          "groupId": "B",
+          "order": ["B1", "B2"],
+          "rows": [
+            {"teamId": "B1", "played": 4, "wins": 4, "losses": 0, "points": 12, "scored": 8, "conceded": 0, "balance": 8},
+            {"teamId": "B2", "played": 4, "wins": 2, "losses": 2, "points": 6, "scored": 40, "conceded": 40, "balance": 0}
+          ]
+        }
+      ],
+      "count": 3,
+      "expectedQualified": ["B1", "A1", "A2"],
+      "expectedCutTies": []
+    },
+    {
+      "name": "dois 2ºs idênticos na última vaga: groupId decide a proposta",
+      "groups": [
+        {
+          "groupId": "B",
+          "order": ["B1", "y"],
+          "rows": [
+            {"teamId": "B1", "played": 3, "wins": 3, "losses": 0, "points": 9, "scored": 60, "conceded": 30, "balance": 30},
+            {"teamId": "y", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 50, "conceded": 40, "balance": 10}
+          ]
+        },
+        {
+          "groupId": "A",
+          "order": ["A1", "x"],
+          "rows": [
+            {"teamId": "A1", "played": 3, "wins": 3, "losses": 0, "points": 9, "scored": 63, "conceded": 30, "balance": 33},
+            {"teamId": "x", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 50, "conceded": 40, "balance": 10}
+          ]
+        }
+      ],
+      "count": 3,
+      "expectedQualified": ["A1", "B1", "x"],
+      "expectedCutTies": [["x", "y"]]
+    },
+    {
+      "name": "empate inteiro fora do corte não é sinalizado",
+      "groups": [
+        {
+          "groupId": "A",
+          "order": ["A1", "A2"],
+          "rows": [
+            {"teamId": "A1", "played": 3, "wins": 3, "losses": 0, "points": 9, "scored": 60, "conceded": 30, "balance": 30},
+            {"teamId": "A2", "played": 3, "wins": 1, "losses": 2, "points": 3, "scored": 40, "conceded": 45, "balance": -5}
+          ]
+        },
+        {
+          "groupId": "B",
+          "order": ["B1", "B2"],
+          "rows": [
+            {"teamId": "B1", "played": 3, "wins": 3, "losses": 0, "points": 9, "scored": 60, "conceded": 30, "balance": 30},
+            {"teamId": "B2", "played": 3, "wins": 1, "losses": 2, "points": 3, "scored": 40, "conceded": 45, "balance": -5}
+          ]
+        }
+      ],
+      "count": 2,
+      "expectedQualified": ["A1", "B1"],
+      "expectedCutTies": []
+    },
+    {
+      "name": "empate inteiro dentro do corte não é sinalizado",
+      "groups": [
+        {
+          "groupId": "A",
+          "order": ["A1", "A2"],
+          "rows": [
+            {"teamId": "A1", "played": 3, "wins": 3, "losses": 0, "points": 9, "scored": 60, "conceded": 30, "balance": 30},
+            {"teamId": "A2", "played": 3, "wins": 1, "losses": 2, "points": 3, "scored": 40, "conceded": 45, "balance": -5}
+          ]
+        },
+        {
+          "groupId": "B",
+          "order": ["B1", "B2"],
+          "rows": [
+            {"teamId": "B1", "played": 3, "wins": 3, "losses": 0, "points": 9, "scored": 60, "conceded": 30, "balance": 30},
+            {"teamId": "B2", "played": 3, "wins": 1, "losses": 2, "points": 3, "scored": 40, "conceded": 45, "balance": -5}
+          ]
+        }
+      ],
+      "count": 4,
+      "expectedQualified": ["A1", "B1", "A2", "B2"],
+      "expectedCutTies": []
+    },
+    {
+      "name": "empate de semeadura dentro do grupo cruza o corte",
+      "groups": [
+        {
+          "groupId": "A",
+          "order": ["p1", "p2", "p3", "p4", "p5", "p6"],
+          "rows": [
+            {"teamId": "p1", "played": 4, "wins": 4, "losses": 0, "points": 12, "scored": 80, "conceded": 40, "balance": 40},
+            {"teamId": "p2", "played": 4, "wins": 3, "losses": 1, "points": 9, "scored": 70, "conceded": 50, "balance": 20},
+            {"teamId": "p3", "played": 4, "wins": 2, "losses": 2, "points": 6, "scored": 65, "conceded": 55, "balance": 10},
+            {"teamId": "p4", "played": 4, "wins": 1, "losses": 3, "points": 3, "scored": 50, "conceded": 60, "balance": -10},
+            {"teamId": "p5", "played": 4, "wins": 1, "losses": 3, "points": 3, "scored": 50, "conceded": 60, "balance": -10},
+            {"teamId": "p6", "played": 4, "wins": 0, "losses": 4, "points": 0, "scored": 40, "conceded": 80, "balance": -40}
+          ]
+        }
+      ],
+      "count": 4,
+      "expectedQualified": ["p1", "p2", "p3", "p4"],
+      "expectedCutTies": [["p4", "p5"]]
+    },
+    {
+      "name": "empate no grupo encadeado com empate entre grupos vira um só",
+      "groups": [
+        {
+          "groupId": "A",
+          "order": ["A1", "A2"],
+          "rows": [
+            {"teamId": "A1", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 50, "conceded": 40, "balance": 10},
+            {"teamId": "A2", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 50, "conceded": 40, "balance": 10}
+          ]
+        },
+        {
+          "groupId": "B",
+          "order": ["B1", "B2"],
+          "rows": [
+            {"teamId": "B1", "played": 3, "wins": 3, "losses": 0, "points": 9, "scored": 60, "conceded": 30, "balance": 30},
+            {"teamId": "B2", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 50, "conceded": 40, "balance": 10}
+          ]
+        }
+      ],
+      "count": 3,
+      "expectedQualified": ["B1", "A1", "A2"],
+      "expectedCutTies": [["A1", "A2", "B2"]]
+    },
+    {
+      "name": "X=0 não classifica ninguém",
+      "groups": [
+        {
+          "groupId": "A",
+          "order": ["A1", "A2", "A3", "A4"],
+          "rows": [
+            {"teamId": "A1", "played": 3, "wins": 3, "losses": 0, "points": 9, "scored": 60, "conceded": 30, "balance": 30},
+            {"teamId": "A2", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 50, "conceded": 40, "balance": 10},
+            {"teamId": "A3", "played": 3, "wins": 1, "losses": 2, "points": 3, "scored": 40, "conceded": 50, "balance": -10},
+            {"teamId": "A4", "played": 3, "wins": 0, "losses": 3, "points": 0, "scored": 30, "conceded": 60, "balance": -30}
+          ]
+        }
+      ],
+      "count": 0,
+      "expectedQualified": [],
+      "expectedCutTies": []
+    },
+    {
+      "name": "campanhas iguais em colocações diferentes não empatam: a colocação já separou",
+      "groups": [
+        {
+          "groupId": "A",
+          "order": ["A1", "A2"],
+          "rows": [
+            {"teamId": "A1", "played": 3, "wins": 3, "losses": 0, "points": 9, "scored": 60, "conceded": 30, "balance": 30},
+            {"teamId": "A2", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 50, "conceded": 40, "balance": 10}
+          ]
+        },
+        {
+          "groupId": "B",
+          "order": ["B1", "B2", "B3"],
+          "rows": [
+            {"teamId": "B1", "played": 3, "wins": 3, "losses": 0, "points": 9, "scored": 63, "conceded": 30, "balance": 33},
+            {"teamId": "B2", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 55, "conceded": 40, "balance": 15},
+            {"teamId": "B3", "played": 3, "wins": 2, "losses": 1, "points": 6, "scored": 50, "conceded": 40, "balance": 10}
+          ]
+        }
+      ],
+      "count": 4,
+      "expectedQualified": ["B1", "A1", "B2", "A2"],
+      "expectedCutTies": []
+    },
+    {
+      "name": "grupo que ainda não jogou fica atrás de quem já venceu",
+      "groups": [
+        {"groupId": "A", "order": ["A1"], "rows": [{"teamId": "A1", "played": 0, "wins": 0, "losses": 0, "points": 0, "scored": 0, "conceded": 0, "balance": 0}]},
+        {"groupId": "B", "order": ["B1"], "rows": [{"teamId": "B1", "played": 3, "wins": 3, "losses": 0, "points": 9, "scored": 60, "conceded": 30, "balance": 30}]}
+      ],
+      "count": 1,
+      "expectedQualified": ["B1"],
+      "expectedCutTies": []
+    },
+    {
+      "name": "sem jogos a média é zero",
+      "groups": [
+        {
+          "groupId": "A",
+          "order": ["a", "b"],
+          "rows": [
+            {"teamId": "a", "played": 0, "wins": 0, "losses": 0, "points": 0, "scored": 0, "conceded": 0, "balance": 0},
+            {"teamId": "b", "played": 0, "wins": 0, "losses": 0, "points": 0, "scored": 0, "conceded": 0, "balance": 0}
+          ]
+        }
+      ],
+      "count": 1,
+      "expectedQualified": ["a"],
+      "expectedCutTies": [["a", "b"]]
+    }
+  ],
+  "divergence": [
+    {"name": "igual", "snapshot": ["a", "b"], "current": ["a", "b"], "expected": null},
+    {"name": "mesma lista em outra ordem", "snapshot": ["a", "b"], "current": ["b", "a"], "expected": {"added": [], "removed": [], "reordered": true}},
+    {
+      "name": "troca de atleta sem mexer na ordem de quem ficou",
+      "snapshot": ["a", "b", "c"],
+      "current": ["a", "x", "c"],
+      "expected": {"added": ["x"], "removed": ["b"], "reordered": false}
+    }
+  ],
+  "groupSizes": [
+    {"athleteCount": 13, "groupCount": 3, "expected": [5, 4, 4]},
+    {"athleteCount": 12, "groupCount": 3, "expected": [4, 4, 4]},
+    {"athleteCount": 17, "groupCount": 2, "expected": null},
+    {"athleteCount": 15, "groupCount": 2, "expected": [8, 7]},
+    {"athleteCount": 8, "groupCount": 1, "expected": [8]},
+    {"athleteCount": 9, "groupCount": 3, "expected": null},
+    {"athleteCount": 9, "groupCount": 1, "expected": null},
+    {"athleteCount": 8, "groupCount": 0, "expected": null},
+    {"athleteCount": 8, "groupCount": 1.5, "expected": null}
+  ],
+  "serpentine": [
+    {
+      "teamIds": ["1", "2", "3", "4", "5", "6", "7", "8", "9"],
+      "sizes": [5, 4],
+      "expected": [{"id": "A", "teamIds": ["1", "4", "5", "8", "9"]}, {"id": "B", "teamIds": ["2", "3", "6", "7"]}]
+    },
+    {
+      "teamIds": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"],
+      "sizes": [5, 4, 4],
+      "expected": [{"id": "A", "teamIds": ["1", "6", "7", "12", "13"]}, {"id": "B", "teamIds": ["2", "5", "8", "11"]}, {"id": "C", "teamIds": ["3", "4", "9", "10"]}]
+    }
+  ]
+}

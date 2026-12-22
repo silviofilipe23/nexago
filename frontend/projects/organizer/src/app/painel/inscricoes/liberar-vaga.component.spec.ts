@@ -196,6 +196,12 @@ describe('OgLiberarVagaComponent', () => {
     expect(el.textContent).toContain('equipes inscritas');
   });
 
+  it('categoria individual conta atletas, não duplas', async () => {
+    const el = await render([category({ maxTeams: 8, teamSize: 1 })], { occupancy: { c1: 8 } });
+    expect(el.textContent).toContain('atletas inscritas');
+    expect(el.textContent).not.toContain('duplas');
+  });
+
   it('sem teto declarado, não há lotação a liberar', async () => {
     const el = await render([category({ maxTeams: null })]);
     expect(el.textContent).toContain('não declara teto');

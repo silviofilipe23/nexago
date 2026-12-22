@@ -5,6 +5,12 @@ import { organizerGuard } from './auth/organizer.guard';
 import { votingAreaGuard } from './painel/destaque/voting-area.guard';
 import { mediaTournamentGuard } from './painel/shell/media-tournament.guard';
 
+/** Telas que não existem na categoria Rei/Rainha da Praia: o componente mostra um aviso com o
+ *  caminho do Chaveamento nesse formato e, nos outros, a tela da rota filha. Envolve cada rota
+ *  folha (e não o pai) para o filho de path vazio continuar herdando `id` e `catId`. */
+const kobHiddenScreen = () =>
+  import('./painel/eventos/kob-tela-oculta.component').then((m) => m.KobTelaOcultaComponent);
+
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'entrar' },
   {
@@ -394,25 +400,43 @@ export const routes: Routes = [
                     path: '',
                     pathMatch: 'full',
                     title: 'Sorteio ao vivo — NexaGO Organizador',
-                    loadComponent: () =>
-                      import('./painel/sorteio/sorteio-config.component').then(
-                        (m) => m.SorteioConfigComponent,
-                      ),
+                    data: { hiddenScreen: 'draw' },
+                    loadComponent: kobHiddenScreen,
+                    children: [
+                      {
+                        path: '',
+                        loadComponent: () =>
+                          import('./painel/sorteio/sorteio-config.component').then(
+                            (m) => m.SorteioConfigComponent,
+                          ),
+                      },
+                    ],
                   },
                   {
                     path: 'console',
                     title: 'Console do sorteio — NexaGO Organizador',
-                    loadComponent: () =>
-                      import('./painel/sorteio/sorteio-console.component').then(
-                        (m) => m.SorteioConsoleComponent,
-                      ),
+                    data: { hiddenScreen: 'draw' },
+                    loadComponent: kobHiddenScreen,
+                    children: [
+                      {
+                        path: '',
+                        loadComponent: () =>
+                          import('./painel/sorteio/sorteio-console.component').then(
+                            (m) => m.SorteioConsoleComponent,
+                          ),
+                      },
+                    ],
                   },
                 ],
               },
               {
                 path: 'grupos',
                 title: 'Fase de grupos — NexaGO Organizador',
-                loadComponent: () => import('./painel/chaveamento/grupos.component').then((m) => m.GruposComponent),
+                data: { hiddenScreen: 'groups' },
+                loadComponent: kobHiddenScreen,
+                children: [
+                  { path: '', loadComponent: () => import('./painel/chaveamento/grupos.component').then((m) => m.GruposComponent) },
+                ],
               },
               {
                 path: 'chave',

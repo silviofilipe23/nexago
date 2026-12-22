@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterEveryRender, afterRenderEffect, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, afterEveryRender, afterRenderEffect, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { KOC_CHANGEOVER_MIN } from '../data/koc';
 import type { TournamentMatch } from '../data/matches-repository';
@@ -56,6 +56,7 @@ import { OgAgendaMatchDetailComponent, type AgendaRelatedView, type AgendaSide }
 import { OgAgendaTeamComponent } from './agenda-team.component';
 import { facesForTeam } from './bracket-faces';
 import { ChaveamentoContextService } from './chaveamento-context.service';
+import { isKobSlot, kobScheduleGroups, kobScoreText, kobShortAthleteNames, kobShortSideLabel, kobSideFaces, kobSideLabel, kobSitsOutText } from './kob-match-view';
 import { TeamFacesService } from './team-faces.service';
 
 const SLOT_MIN = AGENDA_SLOT_MIN;
@@ -202,6 +203,7 @@ const PLANNED_DRIFT_MIN = 5;
           [rounds]="rounds()"
           [round]="roundFilter()"
           [query]="query()"
+          [searchTargets]="onlyKobInScope() ? 'atleta' : 'equipe, atleta'"
           [teamLabel]="focusTeamLabel()"
           [active]="hasExtraFilters()"
           [summary]="progressSummary()"
@@ -321,7 +323,13 @@ const PLANNED_DRIFT_MIN = 5;
                             @if (b.match.round; as round) {
                               <span>· {{ round }}</span>
                             }
-                            @if (b.match.score; as score) {
+                            @if (sitsOutText(b.match); as rest) {
+                              <span>· {{ rest }}</span>
+                            }
+                            @if (isSlot(b.match)) {
+                              <strong class="vaga">· Vaga</strong>
+                            }
+                            @if (scoreText(b.match); as score) {
                               <span>· {{ score }}</span>
                             }
                             @if (b.plannedStartMin !== null) {
@@ -549,39 +557,50 @@ const PLANNED_DRIFT_MIN = 5;
           }
           <label class="og-auto-check og-agenda-ready">
             <input type="checkbox" [checked]="onlyReady()" (change)="onlyReady.set(!onlyReady())" />
-            <span>Só com as equipes definidas</span>
+            <span>{{ onlyKobInScope() ? 'Só com atletas definidos' : 'Só com as equipes definidas' }}</span>
           </label>
           <div class="og-agenda-fila">
-            @for (m of fila(); track m.id) {
-              <button type="button" class="og-agenda-fila-item" [class.selected]="selectedMatchId() === m.id" (click)="toggleSelectQueue(m.id)">
-                <div class="meta">
-                  @if (categoryInfo(m); as cat) {
-                    <span class="cat"><i class="dot" [style.background]="cat.tone"></i>{{ cat.name }} ·</span>
-                  }
-                  #{{ m.matchNumber || '—' }}
-                  @if (m.round) {
-                    · {{ m.round }}
-                  }
-                  @if (kocSlotsLabel(m); as slots) {
-                    · {{ slots }}
-                  }
-                  @if (isLive(m)) {
-                    · <strong class="vivo">ao vivo, sem quadra</strong>
-                  }
-                  @if (m.scheduledAt) {
-                    · agendada {{ matchDayLabel(m) }} às {{ timeLabel(m.scheduledAt) }}
-                  } @else if (m.court) {
-                    · <strong class="quadra">{{ m.court }}</strong>
-                  }
-                </div>
-                <div class="partida" [title]="matchTitle(m)">
-                  @for (side of sides(m); track $index) {
-                    <og-agenda-team class="equipe" [faces]="side.faces" [label]="side.label" [pending]="side.pending" [size]="22" />
-                  } @empty {
-                    {{ matchLabel(m) }}
-                  }
-                </div>
-              </button>
+            @for (g of filaGroups(); track g.key) {
+              @if (g.label) {
+                <h3 class="og-agenda-fila-grupo">{{ g.label }}</h3>
+              }
+              @for (m of g.matches; track m.id) {
+                <button type="button" class="og-agenda-fila-item" [class.selected]="selectedMatchId() === m.id" (click)="toggleSelectQueue(m.id)">
+                  <div class="meta">
+                    @if (categoryInfo(m); as cat) {
+                      <span class="cat"><i class="dot" [style.background]="cat.tone"></i>{{ cat.name }} ·</span>
+                    }
+                    #{{ m.matchNumber || '—' }}
+                    @if (m.round) {
+                      · {{ m.round }}
+                    }
+                    @if (sitsOutText(m); as rest) {
+                      · {{ rest }}
+                    }
+                    @if (isSlot(m)) {
+                      · <strong class="vaga">Vaga</strong>
+                    }
+                    @if (kocSlotsLabel(m); as slots) {
+                      · {{ slots }}
+                    }
+                    @if (isLive(m)) {
+                      · <strong class="vivo">ao vivo, sem quadra</strong>
+                    }
+                    @if (m.scheduledAt) {
+                      · agendada {{ matchDayLabel(m) }} às {{ timeLabel(m.scheduledAt) }}
+                    } @else if (m.court) {
+                      · <strong class="quadra">{{ m.court }}</strong>
+                    }
+                  </div>
+                  <div class="partida" [title]="matchTitle(m)">
+                    @for (side of sides(m); track $index) {
+                      <og-agenda-team class="equipe" [faces]="side.faces" [label]="side.label" [pending]="side.pending" [size]="22" />
+                    } @empty {
+                      {{ matchLabel(m) }}
+                    }
+                  </div>
+                </button>
+              }
             } @empty {
               <p class="og-empty">{{ filaEmptyLabel() }}</p>
             }
@@ -1202,6 +1221,24 @@ const PLANNED_DRIFT_MIN = 5;
       color: var(--nx-live);
       font-weight: 700;
     }
+    .og-agenda-block .meta .vaga,
+    .og-agenda-fila-item .meta .vaga {
+      color: var(--nx-pending);
+      font-weight: 700;
+    }
+    /* Rei/Rainha da Praia: a fila separa os jogos por fase e rodada. */
+    .og-agenda-fila-grupo {
+      flex: none;
+      margin: 6px 0 0;
+      font-family: var(--nx-font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      line-height: 1.4;
+      color: var(--nx-text-mute);
+    }
+    .og-agenda-fila-grupo:first-child {
+      margin-top: 0;
+    }
     .og-agenda-fila-item .meta .quadra {
       color: var(--nx-text);
       font-weight: 700;
@@ -1428,6 +1465,9 @@ export class AgendamentoComponent {
   private readonly agendaScroll = viewChild<ElementRef<HTMLElement>>('agendaScroll');
   private readonly teamFaces = inject(TeamFacesService);
 
+  /** `?partida=`: a lista de jogos manda pra cá com a partida já escolhida ("Mudar horário"). */
+  readonly partida = input<string>();
+
   protected readonly slotMin = SLOT_MIN;
   protected readonly busy = signal(false);
   /** Gravação do auto-agendamento em andamento — liga o overlay. */
@@ -1593,6 +1633,45 @@ export class AgendamentoComponent {
     this.query.set('');
   }
 
+  // ── Rei/Rainha da Praia ─────────────────────────────────────────────────────
+  private readonly genderByCategory = computed(() => new Map((this.ctx.tournament()?.categories ?? []).map((c) => [c.id, c.gender])));
+
+  private readonly kobNames = computed(() => kobShortAthleteNames(this.ctx.matches()));
+
+  protected readonly scoreText = kobScoreText;
+
+  /** Só jogos do formato à vista: as palavras da tela falam de atleta, não de equipe. */
+  protected readonly onlyKobInScope = computed(() => {
+    const categoryId = this.activeCategoryId();
+    const rows = this.ctx.matches().filter((m) => !categoryId || m.categoryId === categoryId);
+    return rows.length > 0 && rows.every((m) => m.kob);
+  });
+
+  protected isSlot(match: TournamentMatch): boolean {
+    return isKobSlot(match);
+  }
+
+  /** "folga: Bia"; vazio quando ninguém folga (e nos outros formatos). */
+  protected sitsOutText(match: TournamentMatch): string {
+    return kobSitsOutText(match, this.kobNames());
+  }
+
+  private sideLabel(match: TournamentMatch, side: 'A' | 'B'): string {
+    if (match.kob) return kobSideLabel(match, side, this.genderByCategory().get(match.categoryId ?? ''));
+    return (side === 'A' ? match.team1Label : match.team2Label).trim();
+  }
+
+  /** Lados do Rei/Rainha da Praia: sem `teamId`, porque a dupla não é uma equipe inscrita. */
+  private kobSides(match: TournamentMatch): readonly AgendaSide[] {
+    const faces = this.teamFaces.facesByTeam();
+    return (['A', 'B'] as const).map((side) => ({
+      teamId: '',
+      label: kobShortSideLabel(match, side, this.genderByCategory().get(match.categoryId ?? ''), this.kobNames()),
+      faces: kobSideFaces(match, side, faces),
+      pending: isKobSlot(match),
+    }));
+  }
+
   /** Os dois lados de cada duelo, com os rostos. Rodada King of the Court não tem
    *  lados — fica fora do mapa e a tela cai no rótulo único. */
   private readonly sidesByMatch = computed(() => {
@@ -1600,6 +1679,10 @@ export class AgendamentoComponent {
     const map = new Map<string, readonly AgendaSide[]>();
     for (const m of this.ctx.matches()) {
       if (m.koc) continue;
+      if (m.kob) {
+        map.set(m.id, this.kobSides(m));
+        continue;
+      }
       map.set(
         m.id,
         [
@@ -1750,6 +1833,20 @@ export class AgendamentoComponent {
       this.autoDynamicReschedule.set(t.matchOps.dynamicRescheduleEnabled);
       this.closeAuto();
       this.exitBulkMode();
+    });
+
+    // Vem DEPOIS do efeito de troca de torneio, que limpa a seleção. Uma vez por partida:
+    // depois disso a seleção é do organizador.
+    let openedMatchId: string | null = null;
+    effect(() => {
+      const id = this.partida();
+      if (!id || id === openedMatchId || !this.ctx.tournament()) return;
+      const match = this.ctx.matches().find((m) => m.id === id);
+      if (!match) return;
+      openedMatchId = id;
+      const dayKey = this.dayKeys().find((d) => match.scheduledAt != null && matchBelongsToDay(match, d));
+      if (dayKey) this.selectedDayKey.set(dayKey);
+      this.selectedMatchId.set(id);
     });
     destroyRef.onDestroy(() => this.cancelAutoDebounce());
   }
@@ -2030,7 +2127,7 @@ export class AgendamentoComponent {
     }
     // Nome inteiro: o organizador precisa ler a equipe pra agendar, e "Fulan… vs
     // Beltr…" não diz quem é. O card da grade quebra a linha e cresce no hover.
-    return `${m.team1Label.trim()} vs ${m.team2Label.trim()}`;
+    return `${this.sideLabel(m, 'A')} vs ${this.sideLabel(m, 'B')}`;
   }
 
   protected matchTitle(m: TournamentMatch): string {
@@ -2041,7 +2138,7 @@ export class AgendamentoComponent {
         round.qualifierSlots.join(' · ') || 'elenco a definir';
       return `${m.round ?? 'Rodada'} · ${detail}`;
     }
-    return `${m.team1Label} vs ${m.team2Label}`;
+    return `${this.sideLabel(m, 'A')} vs ${this.sideLabel(m, 'B')}`;
   }
 
   /** Minutos que a partida ocupa na grade. A rodada KOTC tem a sua no snapshot
@@ -2066,6 +2163,8 @@ export class AgendamentoComponent {
     if (!match) return '#—';
     const parts = [`#${match.matchNumber || '—'}`];
     if (match.round) parts.push(match.round);
+    const rest = this.sitsOutText(match);
+    if (rest) parts.push(rest);
     return parts.join(' · ');
   }
 
@@ -2263,6 +2362,9 @@ export class AgendamentoComponent {
       .filter((m) => !onGrid.has(m.id) && !this.isFinished(m) && m.status !== 'canceled' && (!onlyReady || isReadyToSchedule(m)))
       .sort((a, b) => a.matchNumber - b.matchNumber);
   });
+
+  /** A fila como a tela a desenha: jogos do Rei/Rainha da Praia por fase e rodada. */
+  protected readonly filaGroups = computed(() => kobScheduleGroups(this.fila(), (m) => this.categoryInfo(m)?.name ?? null));
 
   /** Partidas do recorte com quadra definida e ainda sem horário, por quadra. */
   protected readonly courtOnly = computed(() => {

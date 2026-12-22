@@ -5,6 +5,8 @@
 import type { TournamentLiveStream } from '@nexago/live-stream';
 import type { TournamentPaymentMode, TournamentVisibility } from './tournament-create.model';
 import type { TournamentCollected } from './tournament-collected';
+import type { KobBracketConfig } from './kob';
+import type { KobCategoryOps } from './kob-category';
 import type { KocPhaseSpec } from './koc-phase-plan';
 import type { QualifyLink } from './qualify-link';
 
@@ -73,7 +75,13 @@ export interface OrganizerTournamentCategory {
   /** Duração padrão da bateria. A tela de gerar chave semeia a proposta com
    *  ela; hoje o campo existe no Firestore e ninguém o lia de volta. */
   kocRoundDurationSec: number;
+  /** Rei/Rainha da Praia: plano do cadastro. Ausente nas outras modalidades. */
+  kobConfig?: KobBracketConfig | null;
+  /** Rei/Rainha da Praia: o que o servidor gravou ao gerar cada fase (`categoryOps[cat]`). */
+  kobOps?: KobCategoryOps | null;
   bestOf: string | null; // singleSet | bestOf3 | bestOf5
+  /** Pontos do set no placar próprio da categoria (`scoringProfile`); ausente = padrão do esporte. */
+  setTarget?: number | null;
   /** Uniforme CRU da categoria (`none`/`top_only`/`top`/`full`). A herança das flags da raiz
    *  (categoria sem exigência própria em torneio com `uniformRequired`) fica em `uniforms.ts`,
    *  igual ao portal do atleta — aqui só o que está gravado no doc. */

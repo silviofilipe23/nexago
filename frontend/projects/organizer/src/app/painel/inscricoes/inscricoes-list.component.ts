@@ -41,7 +41,7 @@ interface PhoneLinks {
   template: `
     <div class="og-insc-head" role="presentation">
       <span></span>
-      <span>Atleta / equipe</span>
+      <span>{{ personHead() }}</span>
       <span class="col-cat">Categoria</span>
       <span class="col-date">Inscrita em</span>
       <span>Pagamento</span>
@@ -988,6 +988,8 @@ export class OgInscricoesListComponent {
   readonly openId = input<string | null>(null);
   readonly emptyTitle = input('Nenhuma inscrição ainda');
   readonly emptyHint = input('');
+  /** Cabeçalho da primeira coluna: só "Atleta" quando a inscrição é individual. */
+  readonly personHead = input('Atleta / equipe');
   readonly canClear = input(false);
 
   readonly toggled = output<string>();

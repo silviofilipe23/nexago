@@ -8,7 +8,7 @@ import {
 import * as logger from "firebase-functions/logger";
 
 import {artifactsMatchesPath, getFirebaseProjectId} from "./firebase-paths";
-import {isMatchScheduled} from "./match-status";
+import {isKingOfBeachMatch, isMatchScheduled} from "./match-status";
 import {isFinalMatchType} from "./tournament-completion";
 import {
   parseGamificationSummary,
@@ -52,6 +52,7 @@ export function bracketPredictionEventId(matchId: string, userId: string): strin
 // ─────────────────────────── validação de picks ───────────────────────────
 
 export interface PredictableMatchLookup {
+  matchType?: unknown;
   tournamentId?: unknown;
   status?: unknown;
   teamAId?: unknown;
@@ -80,6 +81,13 @@ export function assertPickIsAllowed(
       "Partida não pertence a este torneio",
     );
   }
+  if (isKingOfBeachMatch(match.matchType)) {
+    throw new HttpsError(
+      "failed-precondition",
+      "Partidas de Rei e Rainha da Praia não recebem palpites",
+      {reason: "kob_no_predictions"},
+    );
+  }
   if (!isMatchScheduled(match.status)) {
     throw new HttpsError(
       "failed-precondition",
@@ -95,6 +103,31 @@ export function assertPickIsAllowed(
       "O palpite deve ser um dos dois competidores da partida",
     );
   }
+}
+
+/**
+ * Os palpites do lote que serão gravados. Partida de Rei/Rainha da Praia não
+ * recebe palpite, mas o app da loja a oferece e manda o rascunho inteiro: o dela
+ * é descartado, e o lote só é recusado quando não sobra nada. Qualquer outro
+ * problema continua recusando o lote.
+ */
+export function selectAllowedPicks(
+  picks: ReadonlyArray<{
+    matchId: string;
+    match: PredictableMatchLookup | undefined;
+    predictedWinnerId: string;
+  }>,
+  tournamentId: string,
+  hasChampionPick: boolean,
+): Record<string, string> {
+  const isDiscarded = ({match}: {match: PredictableMatchLookup | undefined}): boolean =>
+    isKingOfBeachMatch(match?.matchType) && stringField(match?.tournamentId) === tournamentId.trim();
+  const kept = picks.filter((pick) => !isDiscarded(pick));
+  const isNothingLeft = kept.length === 0 && !hasChampionPick;
+  for (const {match, predictedWinnerId} of isNothingLeft ? picks : kept) {
+    assertPickIsAllowed(match, tournamentId, predictedWinnerId);
+  }
+  return Object.fromEntries(kept.map(({matchId, predictedWinnerId}) => [matchId, predictedWinnerId]));
 }
 
 /**
@@ -172,23 +205,19 @@ export const submitBracketPrediction = onCall({
   const db = getFirestore();
   const projectId = getFirebaseProjectId();
 
-  const sanitizedPicks: Record<string, string> = {};
+  let sanitizedPicks: Record<string, string> = {};
   if (matchIds.length > 0) {
     const matchRefs = matchIds.map((id) =>
       db.doc(`${artifactsMatchesPath(projectId)}/${id}`),
     );
     const matchSnaps = await db.getAll(...matchRefs);
 
-    matchSnaps.forEach((snap, index) => {
-      const matchId = matchIds[index];
-      const predictedWinnerId = stringField(picks[matchId]);
-      assertPickIsAllowed(
-        snap.exists ? (snap.data() as PredictableMatchLookup) : undefined,
-        tournamentId,
-        predictedWinnerId,
-      );
-      sanitizedPicks[matchId] = predictedWinnerId;
-    });
+    const submitted = matchSnaps.map((snap, index) => ({
+      matchId: matchIds[index],
+      match: snap.exists ? (snap.data() as PredictableMatchLookup) : undefined,
+      predictedWinnerId: stringField(picks[matchIds[index]]),
+    }));
+    sanitizedPicks = selectAllowedPicks(submitted, tournamentId, Boolean(championPick));
   }
 
   const entryRef = db.doc(bracketPredictionEntryPath(tournamentId, uid));

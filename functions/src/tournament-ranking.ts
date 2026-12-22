@@ -6,7 +6,7 @@ import {
 } from "firebase-admin/firestore";
 import {onDocumentUpdated} from "firebase-functions/v2/firestore";
 import * as logger from "firebase-functions/logger";
-import {isMatchCompleted} from "./match-status";
+import {isKingOfBeachMatch, isMatchCompleted} from "./match-status";
 import {
   loadCategoryBracketContext,
   loadKnockoutTeamIds,
@@ -594,6 +594,8 @@ export async function tryAwardGlobalRankingForMatch(
   projectId: string,
   match: Record<string, unknown>,
 ): Promise<{awarded: boolean; teamsUpdated: number}> {
+  // Rei/Rainha da Praia não pontua, nem chamado direto (sem o predicado do gatilho).
+  if (isKingOfBeachMatch(match.matchType)) return {awarded: false, teamsUpdated: 0};
   if (!isMatchCompleted(match.status)) {
     return {awarded: false, teamsUpdated: 0};
   }

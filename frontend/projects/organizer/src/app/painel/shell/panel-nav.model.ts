@@ -79,20 +79,26 @@ export function tournamentNav(base: string, opts: { onlyBroadcast: boolean; unif
 
 /**
  * Menu do nível Categoria. `preBracket`: a chave ainda não existe (cabeças e sorteio);
- * `hasGroups`: a categoria tem fase de grupos.
+ * `hasGroups`: a categoria tem fase de grupos. `kingOfBeach`: inscrição individual, sem sorteio
+ * ao vivo, e as três fases (grupos inclusive) moram no Chaveamento.
  */
-export function categoryNav(base: string, opts: { preBracket: boolean; hasGroups: boolean }): OgNavEntry[] {
+export function categoryNav(base: string, opts: { preBracket: boolean; hasGroups: boolean; kingOfBeach?: boolean }): OgNavEntry[] {
+  const kingOfBeach = opts.kingOfBeach === true;
   return [
-    { label: 'Equipes', icon: 'users', link: `${base}/duplas`, area: 'evento' },
+    { label: kingOfBeach ? 'Atletas' : 'Equipes', icon: 'users', link: `${base}/duplas`, area: 'evento' },
     ...(opts.preBracket
       ? [
-          { label: 'Cabeças de chave', icon: 'flag' as OgIconName, link: `${base}/seeds`, area: 'evento' as const },
+          { label: kingOfBeach ? 'Gerar grupos' : 'Cabeças de chave', icon: 'flag' as OgIconName, link: `${base}/seeds`, area: 'evento' as const },
+        ]
+      : []),
+    ...(opts.preBracket && !kingOfBeach
+      ? [
           // Entre as cabeças e os grupos: é onde o sorteio cai na cronologia real
           // do organizador — depois de definir a força das duplas, antes de a chave existir.
           { label: 'Sorteio ao vivo', icon: 'tv' as OgIconName, link: `${base}/sorteio`, matchPrefixes: [`${base}/sorteio`], area: 'evento' as const },
         ]
       : []),
-    ...(opts.hasGroups ? [{ label: 'Grupos', icon: 'grid' as OgIconName, link: `${base}/grupos`, area: 'evento' as const }] : []),
+    ...(opts.hasGroups && !kingOfBeach ? [{ label: 'Grupos', icon: 'grid' as OgIconName, link: `${base}/grupos`, area: 'evento' as const }] : []),
     { label: 'Chaveamento', icon: 'bracket', link: `${base}/chave`, area: 'evento' },
     { label: 'Jogos & placares', icon: 'whistle', link: `${base}/jogos`, matchPrefixes: [`${base}/jogos`, `${base}/placar`, `${base}/ao-vivo`], area: 'evento' },
     { label: 'Agendamento', icon: 'calendar', link: `${base}/agendamento`, area: 'evento' },

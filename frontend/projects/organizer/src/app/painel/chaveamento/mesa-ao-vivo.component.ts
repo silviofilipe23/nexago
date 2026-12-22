@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { RouterLink } from '@angular/router';
 import { deleteField, serverTimestamp } from 'firebase/firestore';
 import type { PillTone } from '../data/mock-data';
-import { initialsOf, truncateName } from '../data/mock-data';
+import { compactTeamLabel, initialsOf, truncateName } from '../data/mock-data';
 import {
   applyBestOfChange,
   buildMedicalTimeoutEndWrite,
@@ -63,6 +63,7 @@ import {
   setTargetLabel,
 } from '@nexago/sports';
 import { isKingOfCourtMatchType, kocIsExpired, kocMatchPhaseLabel, kocRemainingLabel, normalizeMatchType } from '../data/koc';
+import { isKingOfBeachMatchType } from '../data/kob';
 import { organizerFirestore } from '../data/firestore';
 import { organizerLiveScoringContext } from '../data/live-scoring-context';
 import { liveCourtChangePayload } from '../data/match-court-change';
@@ -80,7 +81,21 @@ import { OgPillComponent } from '../ui/pill.component';
 import { NxPageLoadingComponent } from '../../shared/loading/nx-page-loading.component';
 import { NxSpinnerComponent } from '../../shared/loading/nx-spinner.component';
 import { ChaveamentoContextService } from './chaveamento-context.service';
+import {
+  kobAriaNames,
+  kobBusyTeamIds,
+  kobPointsPerWin,
+  kobProfilesFromFaces,
+  kobShortAthleteNames,
+  kobShortSideLabel,
+  kobSideLabel,
+  kobSidePlayers,
+  kobWinText,
+  type KobSidePlayer,
+} from './kob-match-view';
+import { OgKobSidePlayersComponent } from './kob-side-players.component';
 import { MesaKocComponent } from './mesa-koc.component';
+import { TeamFacesService } from './team-faces.service';
 
 const STATUS_TONE: Record<MatchDisplayStatus, PillTone> = { scheduled: 'orange', in_progress: 'red', completed: 'green', canceled: 'dim' };
 const STATUS_LABEL: Record<MatchDisplayStatus, string> = { scheduled: 'Agendada', in_progress: 'Ao vivo', completed: 'Encerrada', canceled: 'Cancelada' };
@@ -160,7 +175,8 @@ export function mesaGamesView(m: LiveMatch): MesaGamesView | null {
 @Component({
   selector: 'og-mesa-ao-vivo',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, OgPageHeaderComponent, OgCardComponent, OgAvatarComponent, OgPillComponent, OgConfirmDialogComponent, NxPageLoadingComponent, NxSpinnerComponent, MesaKocComponent],
+  imports: [RouterLink, OgPageHeaderComponent, OgCardComponent, OgAvatarComponent, OgPillComponent, OgConfirmDialogComponent, NxPageLoadingComponent, NxSpinnerComponent, MesaKocComponent, OgKobSidePlayersComponent],
+  providers: [TeamFacesService],
   template: `
     <og-page-header title="Mesa ao vivo" [subtitle]="headerSubtitle()">
       @if (isKingOfCourt()) {
@@ -195,7 +211,9 @@ export function mesaGamesView(m: LiveMatch): MesaGamesView | null {
         @if (overlayHref(); as href) {
           <a class="og-ghost-btn og-mesa-hdr-act" [href]="href" target="_blank" rel="noopener" title="Browser Source do OBS">Abrir overlay</a>
         }
-        <a class="og-ghost-btn og-mesa-hdr-act" [routerLink]="['/painel/eventos', id(), 'categorias', catId(), 'placar', matchId()]">Placar completo</a>
+        @if (!isKobSlot()) {
+          <a class="og-ghost-btn og-mesa-hdr-act" [routerLink]="['/painel/eventos', id(), 'categorias', catId(), 'placar', matchId()]">Placar completo</a>
+        }
       }
     </og-page-header>
 
@@ -210,6 +228,10 @@ export function mesaGamesView(m: LiveMatch): MesaGamesView | null {
                que exige os dois lados definidos — a rodada não tem lados, então
                cairia no aviso de "aguardando as duas equipes" para sempre. -->
           <og-mesa-koc [id]="id()" [matchId]="matchId()" [catId]="catId()" />
+        } @else if (isKobSlot()) {
+          <og-card kicker="Vaga" [title]="slotTitle()">
+            <p class="og-mesa-empty">A mesa abre quando a fase anterior terminar e a próxima for gerada: só então este jogo tem atletas. Até lá, só o horário e a quadra podem mudar.</p>
+          </og-card>
         } @else if (!teamsReady()) {
           <og-card kicker="Mesa ao vivo" title="Aguardando as duas equipes">
             <p class="og-mesa-empty">A mesa só abre quando os dois lados da partida estiverem definidos na chave.</p>
@@ -247,7 +269,7 @@ export function mesaGamesView(m: LiveMatch): MesaGamesView | null {
                     [attr.aria-label]="'Saque inicial para ' + sideLabel(side)"
                     (click)="chooseServe(side)"
                   >
-                    {{ truncate(sideLabel(side), 22) }}
+                    {{ short(side, 22) }}
                   </button>
                 }
               </div>
@@ -257,7 +279,7 @@ export function mesaGamesView(m: LiveMatch): MesaGamesView | null {
                  ponto — o placar é o que não pode esperar. -->
             @if (askingServingPlayer(); as asking) {
               <div class="og-mesa-ask">
-                <span class="og-mesa-ask-lbl">Quem saca por {{ truncate(asking.teamLabel, 20) }}?</span>
+                <span class="og-mesa-ask-lbl">Quem saca por {{ short(asking.side, 20) }}?</span>
                 @for (option of asking.players; track option.slot) {
                   <button
                     type="button"
@@ -274,7 +296,7 @@ export function mesaGamesView(m: LiveMatch): MesaGamesView | null {
 
             <!-- As duplas aparecem do lado em que estão na areia: o lado que o árbitro escolheu
                  ("Trocar lado") com as trocas da regra contando dali — a mesma conta do telão. -->
-            <div class="og-mesa-board">
+            <div class="og-mesa-board" [class.pairs]="isKob()">
               @for (side of boardSides(); track side; let first = $first) {
                 @if (!first) {
                   <div class="og-mesa-center">
@@ -283,17 +305,22 @@ export function mesaGamesView(m: LiveMatch): MesaGamesView | null {
                   </div>
                 }
                 <div class="og-mesa-side">
-                  <button type="button" class="og-mesa-point" [disabled]="!canScore()" [attr.aria-label]="'Ponto para ' + sideLabel(side)" (click)="point(side)">
-                    <span class="og-mesa-team">
-                      <og-avatar [initials]="initialsOf(sideLabel(side))" [size]="34" />
-                      <span class="og-mesa-name" [title]="sideLabel(side)">{{ truncate(sideLabel(side), 22) }}</span>
-                      <!-- Telefone: o botão tem ~150px e o nome cortado em 22 letras virava "Ana S…"
-                           justo onde o mesário confirma o lado. Lá vai o nome inteiro, em até 2 linhas. -->
-                      <span class="og-mesa-name-full">{{ sideLabel(side) }}</span>
-                      @if (servingSide() === side) {
-                        <span class="og-mesa-serve" title="No saque">{{ serveBadge() }}</span>
-                      }
-                    </span>
+                  @if (isKob()) {
+                    <og-kob-side-players [players]="kobPlayers()[side]" [servingSlot]="servingSide() === side ? servingPlayerSlot() : 0" />
+                  }
+                  <button type="button" class="og-mesa-point" [disabled]="!canScore()" [attr.aria-label]="'Ponto para ' + sideAria(side)" (click)="point(side)">
+                    @if (!isKob()) {
+                      <span class="og-mesa-team">
+                        <og-avatar [initials]="initialsOf(sideLabel(side))" [size]="34" />
+                        <span class="og-mesa-name" [title]="sideLabel(side)">{{ truncate(sideLabel(side), 22) }}</span>
+                        <!-- Telefone: o botão tem ~150px e o nome cortado em 22 letras virava "Ana S…"
+                             justo onde o mesário confirma o lado. Lá vai o nome inteiro, em até 2 linhas. -->
+                        <span class="og-mesa-name-full">{{ sideLabel(side) }}</span>
+                        @if (servingSide() === side) {
+                          <span class="og-mesa-serve" title="No saque">{{ serveBadge() }}</span>
+                        }
+                      </span>
+                    }
                     <span class="og-mesa-score">{{ mainScoreOf(side) }}</span>
                     @if (gamesView(); as g) {
                       <span class="og-mesa-sets-lbl">{{ side === 'A' ? g.gamesA : g.gamesB }} games</span>
@@ -305,7 +332,7 @@ export function mesaGamesView(m: LiveMatch): MesaGamesView | null {
                   <button
                     type="button"
                     class="og-ghost-btn og-mesa-minus"
-                    [attr.aria-label]="'Tirar ponto de ' + sideLabel(side)"
+                    [attr.aria-label]="'Tirar ponto de ' + sideAria(side)"
                     [disabled]="!canUndoSide(side)"
                     (click)="undoSide(side)"
                   >
@@ -332,7 +359,9 @@ export function mesaGamesView(m: LiveMatch): MesaGamesView | null {
             @if (courtSwitch(); as sw) {
               <p class="og-mesa-switch" role="status" [class.due]="sw.due">
                 @if (sw.due) {
-                  <strong>⇄ Troca de quadra!</strong> {{ sw.total }} pontos no set — as duplas trocam de lado.
+                  <strong>⇄ Troca de quadra!</strong> {{ sw.total }} pontos no set{{ isKob() ? '. Os dois lados trocam de quadra.' : ' — as duplas trocam de lado.' }}
+                } @else if (isKob()) {
+                  {{ kobCourtNote(sw.interval, sw.total) }}
                 } @else {
                   Troca de quadra a cada {{ sw.interval }} pontos
                 }
@@ -379,7 +408,7 @@ export function mesaGamesView(m: LiveMatch): MesaGamesView | null {
 
           @if (status() === 'completed') {
             <og-card kicker="Fim de jogo" title="Partida encerrada">
-              <div class="og-banner win">Vitória de {{ winnerLabel() }} — a chave avança automaticamente.</div>
+              <div class="og-banner win">{{ kobResultText() || 'Vitória de ' + winnerLabel() + ' — a chave avança automaticamente.' }}</div>
               <button type="button" class="og-ghost-btn" style="margin-top:12px" [disabled]="saving()" (click)="validate()">
                 @if (busyKey() === 'validate') {
                   <app-nx-spinner [size]="12" />
@@ -395,7 +424,7 @@ export function mesaGamesView(m: LiveMatch): MesaGamesView | null {
                 <!-- "Voltar ponto" mora na faixa sticky do placar — aqui só as
                      ações secundárias, pra não competir com o alvo do toque. -->
                 <button type="button" class="og-mini-btn" [disabled]="saving()" (click)="swapSides()">⇄ Trocar lado</button>
-                <button type="button" class="og-mini-btn" [disabled]="saving()" (click)="swapServe()">Saque dupla</button>
+                <button type="button" class="og-mini-btn" [disabled]="saving()" (click)="swapServe()">{{ isKob() ? 'Trocar saque' : 'Saque dupla' }}</button>
                 <button type="button" class="og-mini-btn" [disabled]="saving() || servingPlayerSlot() === 0 || servingRosterIsIndividual()" (click)="swapServingPlayer()">Saque atleta</button>
                 <button type="button" class="og-mini-btn" [disabled]="saving() || !canOpenTechnical()" (click)="openTechnicalPicker()">Tempo técnico</button>
                 <button type="button" class="og-mini-btn og-mesa-medical" [disabled]="saving() || !canOpenMedical()" (click)="openMedicalPicker()">Tempo médico</button>
@@ -495,7 +524,7 @@ export function mesaGamesView(m: LiveMatch): MesaGamesView | null {
                 <span class="badge">{{ option.side }}</span>
                 <span class="who">
                   <b>{{ option.playerName }}</b>
-                  <i>{{ truncate(option.teamLabel, 24) }}</i>
+                  <i>{{ short(option.side, 24) }}</i>
                 </span>
                 <span class="state">{{ option.used ? 'já usou' : 'disponível' }}</span>
               </button>
@@ -522,13 +551,13 @@ export function mesaGamesView(m: LiveMatch): MesaGamesView | null {
       <div class="og-mesa-medical-overlay" role="dialog" (click)="cancelTechnicalPicker()">
         <div class="og-mesa-medical-box" (click)="$event.stopPropagation()">
           <span class="og-mesa-medical-kicker">QUEM PEDIU TEMPO TÉCNICO?</span>
-          <span class="og-mesa-medical-team">1 minuto — {{ technicalPerSet }} por equipe em cada set.</span>
+          <span class="og-mesa-medical-team">1 minuto — {{ technicalPerSet }} por {{ isKob() ? 'lado' : 'equipe' }} em cada set.</span>
           <div class="og-mesa-medical-list">
             @for (side of technicalSides; track side) {
               <button type="button" class="og-mesa-medical-opt" [disabled]="!canCallTechnical(side)" (click)="startTechnical(side)">
                 <span class="badge">{{ side }}</span>
                 <span class="who">
-                  <b>{{ truncate(sideLabel(side), 24) }}</b>
+                  <b>{{ short(side, 24) }}</b>
                   <i>{{ technicalCounts()[side] }} de {{ technicalPerSet }} usados</i>
                 </span>
                 <span class="state">{{ canCallTechnical(side) ? 'disponível' : 'esgotado' }}</span>
@@ -815,6 +844,16 @@ export function mesaGamesView(m: LiveMatch): MesaGamesView | null {
       align-items: stretch;
       gap: 14px;
       margin-top: 16px;
+    }
+    /* Rei/Rainha da Praia: os atletas ficam em cima, o botão é só o placar. */
+    .og-mesa-board.pairs .og-mesa-point {
+      min-height: 168px;
+      justify-content: center;
+    }
+    @media (max-width: 640px) {
+      .og-mesa-board.pairs {
+        flex-direction: column;
+      }
     }
     .og-mesa-sides-pick {
       display: flex;
@@ -1209,6 +1248,9 @@ export function mesaGamesView(m: LiveMatch): MesaGamesView | null {
         min-width: 40px;
         padding-bottom: 52px;
       }
+      .og-mesa-board.pairs .og-mesa-center {
+        padding-bottom: 0;
+      }
       .og-mesa-sets {
         font-size: 20px;
       }
@@ -1401,6 +1443,78 @@ export class MesaAoVivoComponent {
     void saveBroadcastControl(tid, { finalMode: 'on' }, uid);
   }
 
+  // ── Rei/Rainha da Praia: cada lado é uma dupla montada só para este jogo ─────────────────
+  private readonly teamFaces = inject(TeamFacesService);
+  protected readonly isKob = computed(() => isKingOfBeachMatchType(this.match()?.matchType ?? ''));
+  /** Fase ainda não gerada: a partida existe na agenda, mas não tem quem jogue. */
+  protected readonly isKobSlot = computed(() => this.isKob() && !this.teamsReady());
+  /** Chave de lado já pedida de novo ao contexto, pra não recarregar em laço. */
+  private rosterReloadKey = '';
+
+  private readonly kobCategory = computed(() => {
+    const row = this.cachedRow();
+    return row?.kob ? (this.ctx.tournament()?.categories.find((c) => c.id === row.categoryId) ?? null) : null;
+  });
+
+  /** Os dois atletas de cada lado, com nome e foto, na posição que o saque usa (1 e 2). */
+  protected readonly kobPlayers = computed<Record<MatchSide, KobSidePlayer[]>>(() => {
+    const row = this.cachedRow();
+    if (!row?.kob) return { A: [], B: [] };
+    const profiles = kobProfilesFromFaces(this.teamFaces.facesByTeam());
+    return { A: kobSidePlayers(row, 'A', profiles), B: kobSidePlayers(row, 'B', profiles) };
+  });
+
+  protected readonly slotTitle = computed(() => `${this.teamALabel()} × ${this.teamBLabel()}`);
+
+  /** Resultado no lugar do "a chave avança": quanto cada atleta soma. Vazio nos outros formatos. */
+  private kobWinTextFor(winnerId: string | null | undefined): string {
+    const m = this.match();
+    const row = this.cachedRow();
+    if (!this.isKob() || !m || !winnerId) return '';
+    const side: MatchSide = winnerId === m.teamAId ? 'A' : 'B';
+    if (!row) return `Vitória de ${this.sideLabel(side)}.`;
+    const category = this.kobCategory();
+    return kobWinText(row, side, category?.gender, kobPointsPerWin(category));
+  }
+
+  protected readonly kobResultText = computed(() => this.kobWinTextFor(this.match()?.winnerId));
+
+  /** "Saque de Letícia. Troca de quadra em 3 pontos." */
+  protected kobCourtNote(interval: number, total: number): string {
+    const left = interval - (total % interval);
+    const change = `Troca de quadra em ${left} ${left === 1 ? 'ponto' : 'pontos'}.`;
+    const side = this.servingSide();
+    const slot = this.servingPlayerSlot();
+    if (side == null || slot < 1) return change;
+    return `Saque de ${this.playerName(side, slot).split(/\s+/)[0]}. ${change}`;
+  }
+
+  private readonly kobNames = computed(() => kobShortAthleteNames(this.ctx.matches()));
+
+  /** Nome curto do lado: no Rei/Rainha encurta cada atleta, sem cortar o segundo fora. */
+  protected short(side: MatchSide, max: number): string {
+    const row = this.cachedRow();
+    if (row?.kob) return kobShortSideLabel(row, side, this.kobCategory()?.gender, this.kobNames());
+    const label = this.sideLabel(side);
+    return this.isKob() ? compactTeamLabel(label) : truncateName(label, max);
+  }
+
+  protected sideAria(side: MatchSide): string {
+    return this.isKob() ? kobAriaNames(this.sideLabel(side)) : this.sideLabel(side);
+  }
+
+  /** O elenco vem da linha do contexto. Se a fase foi gerada com a mesa aberta, a linha ainda é a
+   *  da vaga (ou a do elenco anterior): recarrega uma vez, pra nunca mostrar o nome errado. */
+  private syncKobRoster(m: LiveMatch): void {
+    const row = this.cachedRow();
+    if (!row) return;
+    this.teamFaces.ensure(kobBusyTeamIds(row));
+    const key = `${m.id}:${m.teamAId}:${m.teamBId}`;
+    if ((row.teamAId === m.teamAId && row.teamBId === m.teamBId) || this.rosterReloadKey === key) return;
+    this.rosterReloadKey = key;
+    void this.ctx.reloadMatches();
+  }
+
   private readonly live = signal<LiveMatch | null>(null);
   protected readonly liveLoaded = signal(false);
   private readonly events = signal<LivePointEvent[]>([]);
@@ -1484,6 +1598,10 @@ export class MesaAoVivoComponent {
     effect(() => {
       const m = this.live();
       if (!m) return;
+      if (isKingOfBeachMatchType(m.matchType)) {
+        this.syncKobRoster(m);
+        return;
+      }
       void this.hydratePlayers([m.teamAId, m.teamBId]);
     });
 
@@ -1504,8 +1622,13 @@ export class MesaAoVivoComponent {
 
   /** Nome resolvido da dupla: cache do contexto (join com `teams`) → descrição do slot → id. */
   private readonly cachedRow = computed(() => this.ctx.matches().find((m) => m.id === this.matchId()) ?? null);
-  protected readonly teamALabel = computed(() => this.cachedRow()?.team1Label ?? this.match()?.teamADescription ?? 'Dupla A');
-  protected readonly teamBLabel = computed(() => this.cachedRow()?.team2Label ?? this.match()?.teamBDescription ?? 'Dupla B');
+  protected readonly teamALabel = computed(() => this.kobLabel('A') ?? this.cachedRow()?.team1Label ?? this.match()?.teamADescription ?? 'Dupla A');
+  protected readonly teamBLabel = computed(() => this.kobLabel('B') ?? this.cachedRow()?.team2Label ?? this.match()?.teamBDescription ?? 'Dupla B');
+
+  private kobLabel(side: MatchSide): string | null {
+    const row = this.cachedRow();
+    return row?.kob ? kobSideLabel(row, side, this.kobCategory()?.gender) : null;
+  }
 
   protected readonly winnerLabel = computed(() => {
     const m = this.match();
@@ -1664,6 +1787,7 @@ export class MesaAoVivoComponent {
    *  chegou ou o perfil não tem nome — o que importa na mesa é a posição, que é o que o doc
    *  guarda. */
   protected playerName(side: MatchSide, slot: number): string {
+    if (this.isKob()) return this.kobPlayers()[side][slot - 1]?.name ?? `Atleta ${slot}`;
     const m = this.match();
     const teamId = side === 'A' ? m?.teamAId : m?.teamBId;
     const pair = teamId ? this.playersByTeam().get(teamId) : undefined;
@@ -1688,14 +1812,14 @@ export class MesaAoVivoComponent {
   });
 
   /** A faixa "Quem saca por…?" — mesma regra (`needsServingPlayer`) das outras duas mesas. */
-  protected readonly askingServingPlayer = computed<{ teamLabel: string; players: { slot: MedicalTimeoutSlot; playerName: string }[] } | null>(() => {
+  protected readonly askingServingPlayer = computed<{ side: MatchSide; players: { slot: MedicalTimeoutSlot; playerName: string }[] } | null>(() => {
     const m = this.match();
     const side = this.servingSide();
     if (!m || side == null) return null;
     const roster = this.rosterSizes()[side];
     if (!needsServingPlayer({ servingTeamId: m.servingTeamId, servingPlayerSlot: m.servingPlayerSlot, status: m.status, teamAId: m.teamAId, teamBId: m.teamBId, servingRosterSize: roster })) return null;
     return {
-      teamLabel: this.sideLabel(side),
+      side,
       players: rosterSlots(roster).map((slot) => ({ slot, playerName: this.playerName(side, slot) })),
     };
   });
@@ -1776,14 +1900,14 @@ export class MesaAoVivoComponent {
   });
 
   protected readonly feed = computed<FeedRowView[]>(() => {
-    const nameOf = (side: 'A' | 'B' | null): string => (side === 'A' ? this.teamALabel() : side === 'B' ? this.teamBLabel() : '—');
+    const nameOf = (side: 'A' | 'B' | null): string => (side ? this.short(side, 20) : '—');
     return [...this.events()]
       .reverse()
       .slice(0, 12)
       .map((e) => ({
         key: e.id,
         time: e.ts ? TIME.format(e.ts) : '—',
-        label: e.type === 'undo-point' ? `Ponto desfeito (${truncateName(nameOf(e.side), 20)})` : `Ponto ${truncateName(nameOf(e.side), 20)}`,
+        label: e.type === 'undo-point' ? `Ponto desfeito (${nameOf(e.side)})` : `Ponto ${nameOf(e.side)}`,
         score: `${e.scoreA}-${e.scoreB}`,
         undo: e.type === 'undo-point',
       }));
@@ -1945,7 +2069,12 @@ export class MesaAoVivoComponent {
       this.maybeStartAutoTechnical(m, written);
       const winnerId = written?.result.winnerId ?? null;
       if (winnerId != null) {
-        this.feedback.set({ ok: true, message: `Partida encerrada — vitória de ${winnerId === m.teamAId ? this.teamALabel() : this.teamBLabel()}. A chave avança automaticamente.` });
+        this.feedback.set({
+          ok: true,
+          message: this.isKob()
+            ? `Partida encerrada. ${this.kobWinTextFor(winnerId)}`
+            : `Partida encerrada — vitória de ${winnerId === m.teamAId ? this.teamALabel() : this.teamBLabel()}. A chave avança automaticamente.`,
+        });
         await this.ctx.reloadMatches();
       }
     } catch (e) {
@@ -1959,7 +2088,7 @@ export class MesaAoVivoComponent {
     const last = this.lastPoint();
     if (!last) return;
     if (last.side !== side) {
-      this.feedback.set({ ok: false, message: 'O último ponto não foi desta dupla.' });
+      this.feedback.set({ ok: false, message: this.isKob() ? 'O último ponto não foi deste lado.' : 'O último ponto não foi desta dupla.' });
       return;
     }
     void this.undoLast();

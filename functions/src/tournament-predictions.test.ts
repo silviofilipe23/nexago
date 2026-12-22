@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
+import * as adminFirestore from "firebase-admin/firestore";
 import {HttpsError} from "firebase-functions/v2/https";
 
+import {FakeFirestore} from "./fake-firestore.test-helper";
+import {artifactsMatchesPath, getFirebaseProjectId} from "./firebase-paths";
 import {
   assertPickIsAllowed,
   bracketPredictionEntryPath,
@@ -12,6 +15,7 @@ import {
   computeMatchPickPoints,
   rankPredictionEntries,
   snapshotPredictionRanks,
+  submitBracketPrediction,
   CHAMPION_PICK_POINTS,
   MATCH_PICK_POINTS,
   RANK_SNAPSHOT_BATCH_SIZE,
@@ -48,6 +52,21 @@ test("assertPickIsAllowed aceita escolha do time B", () => {
       "t1",
       "team-b",
     ),
+  );
+});
+
+test("assertPickIsAllowed recusa partida do Rei/Rainha da Praia, que não vale palpite", () => {
+  assertThrowsHttpsError(
+    () =>
+      assertPickIsAllowed(
+        {
+          tournamentId: "t1", status: "Scheduled", matchType: "kob_round",
+          teamAId: "kobside_a_c", teamBId: "kobside_b_d",
+        },
+        "t1",
+        "kobside_a_c",
+      ),
+    "failed-precondition",
   );
 });
 
@@ -348,4 +367,64 @@ test("snapshotPredictionRanks ignora torneio ou lista vazios", async () => {
   await snapshotPredictionRanks(fake.db as never, {tournamentId: "t1", entries: []});
   assert.equal(fake.writes.length, 0);
   assert.equal(fake.commits, 0);
+});
+
+// ─────────────── submitBracketPrediction com partidas de Rei/Rainha ───────────────
+
+const PREDICTION_MATCHES = artifactsMatchesPath(getFirebaseProjectId());
+
+async function submitPicks(picks: Record<string, string>, championPick?: string) {
+  const fake = new FakeFirestore();
+  const match = {tournamentId: "t1", status: "Scheduled", teamAId: "dupla1", teamBId: "dupla2"};
+  fake.seedDoc(`${PREDICTION_MATCHES}/comum`, {...match, matchType: "Final"});
+  fake.seedDoc(`${PREDICTION_MATCHES}/iniciada`, {...match, matchType: "Final", status: "In Progress"});
+  for (const id of ["rei1", "rei2"]) {
+    fake.seedDoc(`${PREDICTION_MATCHES}/${id}`, {
+      ...match, matchType: "kob_round", teamAId: "kobside_a_c", teamBId: "kobside_b_d",
+    });
+  }
+  const mutable = adminFirestore as unknown as {getFirestore: unknown};
+  const original = mutable.getFirestore;
+  mutable.getFirestore = () => fake;
+  try {
+    const result = await submitBracketPrediction.run({
+      auth: {uid: "u1", token: {}}, data: {tournamentId: "t1", picks, championPick},
+    } as unknown as Parameters<typeof submitBracketPrediction.run>[0]);
+    return {result, entry: fake.store.get("tournamentPredictions/t1/entries/u1")};
+  } catch (error) {
+    assert.equal(fake.store.has("tournamentPredictions/t1/entries/u1"), false, "recusa não grava");
+    throw error;
+  } finally {
+    mutable.getFirestore = original;
+  }
+}
+
+test("palpite em partida de Rei é descartado e os demais do lote são gravados", async () => {
+  const {result, entry: saved} = await submitPicks({rei1: "kobside_a_c", comum: "dupla2"});
+  assert.deepEqual(result, {ok: true, picks: {comum: "dupla2"}, championPick: null});
+  assert.deepEqual(saved?.picks, {comum: "dupla2"});
+});
+
+test("lote só de partidas de Rei é recusado; com palpite de campeão, o campeão é gravado", async () => {
+  const onlyKob = {rei1: "kobside_a_c", rei2: "kobside_b_d"};
+  await assert.rejects(submitPicks(onlyKob), (error: {code?: string; details?: {reason?: string}}) => {
+    assert.equal(error.code, "failed-precondition");
+    assert.equal(error.details?.reason, "kob_no_predictions");
+    return true;
+  });
+  const {result, entry: saved} = await submitPicks(onlyKob, "dupla1");
+  assert.deepEqual(result, {ok: true, picks: {}, championPick: "dupla1"});
+  assert.equal(saved?.championPick, "dupla1");
+  assert.ok(!("picks" in (saved ?? {})));
+});
+
+test("os outros motivos de recusa continuam derrubando o lote", async () => {
+  await assert.rejects(
+    submitPicks({comum: "dupla1", iniciada: "dupla1", rei1: "kobside_a_c"}),
+    (error: {code?: string}) => error.code === "failed-precondition",
+  );
+  await assert.rejects(
+    submitPicks({comum: "dupla1", inexistente: "dupla1"}),
+    (error: {code?: string}) => error.code === "not-found",
+  );
 });

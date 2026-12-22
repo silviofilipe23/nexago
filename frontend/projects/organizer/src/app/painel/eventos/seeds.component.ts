@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { tournamentSportToLevelSportCode } from '@nexago/levels';
 import { initialsOf, truncateName } from '../data/mock-data';
@@ -38,7 +39,9 @@ import { generateCategoryBracket, promoteQualifiers } from '../data/organizer-op
 import { QUALIFY_BRACKET_FORMAT, qualifyLinkOfMain, qualifyLinkOfQualifier } from '../data/qualify-link';
 import { QUALIFY_ALL_CLASSIFIED_MESSAGE, QUALIFY_ALL_FIT_MESSAGE, planQualify, qualifyPlanLabel } from '../data/qualify-plan';
 import { QUALIFY_PENDING_MESSAGE, mainDrawGate } from './qualify-category-view';
+import { KobGruposEditorComponent } from './kob-grupos-editor.component';
 import { QualifySeedsCardComponent } from './qualify-seeds-card.component';
+import { isKingOfBeachCategory } from '../data/kob-category';
 import type { OrganizerTournament, OrganizerTournamentCategory } from '../data/tournament.model';
 import { effectiveExtraQualifiers, effectiveQualifiersPerGroup, getTournament, saveKocPhasePlan } from '../data/tournaments-repository';
 import { ChaveamentoContextService } from '../chaveamento/chaveamento-context.service';
@@ -160,10 +163,14 @@ function sameOrder<T>(a: readonly T[], b: readonly T[]): boolean {
 @Component({
   selector: 'og-seeds',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [OgPageHeaderComponent, OgCardComponent, OgIconComponent, OgAvatarComponent, OgToggleRowComponent, NxProcessingOverlayComponent, NxSpinnerComponent, OgConfirmDialogComponent, GroupsKnockoutSummaryComponent, QualifySeedsCardComponent],
+  imports: [OgPageHeaderComponent, OgCardComponent, OgIconComponent, OgAvatarComponent, OgToggleRowComponent, NxProcessingOverlayComponent, NxSpinnerComponent, OgConfirmDialogComponent, GroupsKnockoutSummaryComponent, QualifySeedsCardComponent, KobGruposEditorComponent],
   template: `
-    <og-page-header title="Gerar chave" [subtitle]="headerSubtitle()">
+    @if (kobReady(); as ready) {
+      <og-kob-grupos-editor [tournament]="ready.tournament" [category]="ready.category" [inscriptions]="eligible()" />
+    } @else {
+    <og-page-header [title]="isKob() ? 'Gerar grupos e jogos' : 'Gerar chave'" [subtitle]="headerSubtitle()">
       <button type="button" class="og-ghost-btn og-seeds-hdr-act" (click)="cancel()">Cancelar</button>
+      @if (!isKob()) {
       <button type="button" class="og-mini-btn og-mini-btn-primary og-seeds-hdr-act" [disabled]="publishing() || !canPublish()" (click)="primaryAction()">
         @if (publishing()) {
           <app-nx-spinner [size]="14" tone="dark" />
@@ -172,12 +179,18 @@ function sameOrder<T>(a: readonly T[], b: readonly T[]): boolean {
         }
         {{ primaryLabel() }}
       </button>
+      }
     </og-page-header>
 
     <div class="og-wizard-body">
       <div class="og-wizard-col">
         @if (loading()) {
           <og-card><p class="og-seeds-empty">Carregando inscrições…</p></og-card>
+        } @else if (loadFailed()) {
+          <og-card>
+            <p class="og-seeds-empty" role="alert">Não foi possível carregar as inscrições. Confira a internet e tente de novo.</p>
+            <div style="margin-top:14px"><button type="button" class="og-mini-btn" (click)="retryLoad()">Tentar de novo</button></div>
+          </og-card>
         } @else if (!category()) {
           <og-card><p class="og-seeds-empty">Categoria não encontrada.</p></og-card>
         } @else {
@@ -615,6 +628,7 @@ function sameOrder<T>(a: readonly T[], b: readonly T[]): boolean {
         (confirmed)="confirmRegen()"
         (cancelled)="regenPending.set(false)"
       />
+    }
     }
   `,
   styles: `
@@ -1136,6 +1150,7 @@ export class SeedsComponent {
   protected readonly rrMinTeams = RR_MIN_TEAMS;
 
   protected readonly loading = signal(true);
+  protected readonly loadFailed = signal(false);
   protected readonly publishing = signal(false);
   /** Confirmação extra de regerar chave por cima de resultados já lançados. */
   protected readonly regenPending = signal(false);
@@ -1220,10 +1235,24 @@ export class SeedsComponent {
     () => this.tournament()?.categories.find((c) => c.id === this.catId()) ?? null,
   );
 
+  /** Rei/Rainha da Praia tem tela própria. Enquanto o torneio daqui carrega, vale o que o
+   *  contexto do painel já sabe, para o cabeçalho não nascer como "Gerar chave". */
+  protected readonly isKob = computed(() =>
+    isKingOfBeachCategory(this.category() ?? this.ctx.categories().find((c) => c.id === this.catId())),
+  );
+
+  /** Tudo o que o editor de grupos precisa; `null` enquanto carrega ou em outro formato. */
+  protected readonly kobReady = computed(() => {
+    const tournament = this.tournament();
+    const category = this.category();
+    if (this.loading() || this.loadFailed() || !tournament || !category || !this.isKob()) return null;
+    return { tournament, category };
+  });
+
   protected readonly headerSubtitle = computed(() => {
     const t = this.tournament();
     const cat = this.category();
-    if (!t || !cat) return '';
+    if (!t || !cat || this.isKob()) return '';
     return `${t.name} · ${cat.name} · ${this.eligible().length} duplas confirmadas`;
   });
 
@@ -1397,7 +1426,15 @@ export class SeedsComponent {
     return `${n} duplas · ${FORMAT_LABEL[format]}`;
   });
 
+  private readonly pageTitle = inject(Title);
+
   constructor() {
+    // O título da rota diz "Gerar chave"; no Rei/Rainha da Praia a tela gera grupos e jogos.
+    // Lê a categoria para refazer a troca quando o roteador repõe o título ao mudar de categoria.
+    effect(() => {
+      this.catId();
+      if (this.isKob()) this.pageTitle.setTitle('Gerar grupos — NexaGO Organizador');
+    });
     effect(() => {
       const tid = this.id();
       const cid = this.catId();
@@ -1427,7 +1464,13 @@ export class SeedsComponent {
     });
   }
 
+  protected retryLoad(): void {
+    this.loading.set(true);
+    void this.load(this.id(), this.catId());
+  }
+
   private async load(tid: string, cid: string): Promise<void> {
+    this.loadFailed.set(false);
     try {
       const [tournament, allInscriptions] = await Promise.all([getTournament(tid), listInscriptions(tid)]);
       this.tournament.set(tournament);
@@ -1468,6 +1511,9 @@ export class SeedsComponent {
         this.reproposeKocPlan();
       }
       this.redraw();
+    } catch (error) {
+      console.warn('Gerar chave: falha ao carregar as inscrições', error);
+      this.loadFailed.set(true);
     } finally {
       this.loading.set(false);
     }

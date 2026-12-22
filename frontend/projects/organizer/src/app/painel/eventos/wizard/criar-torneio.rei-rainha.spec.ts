@@ -73,6 +73,35 @@ describe('CriarTorneioComponent · Rei/Rainha da Praia', () => {
     expect(text()).not.toMatch(/\bkob\b/i);
   });
 
+  it('categoria com chave publicada não oferece remover, e a tela diz por quê', async () => {
+    const component = fixture.componentInstance;
+    component['draft'].set({ ...emptyTournamentDraft(), categories: [kobCategory(), { ...newCategory(), id: 'c2' }] });
+    component['bracketCategoryIds'].set(new Set(['c1']));
+    component['step'].set('categories');
+    await render();
+
+    const cards = [...root().querySelectorAll('og-category-card')];
+    expect(cards.length).toBe(2);
+    expect(cards[0]!.querySelector('.og-category-card-remove')).toBeNull();
+    expect(cards[1]!.querySelector('.og-category-card-remove')).not.toBeNull();
+    expect(text()).toContain('Categoria com chave publicada não pode ser removida');
+  });
+
+  it('torneio só de Rei/Rainha não fala de dupla nas regras de vagas; com outra categoria, fala', async () => {
+    const component = fixture.componentInstance;
+    component['draft'].set({ ...emptyTournamentDraft(), registrationHoldEnabled: true, categories: [kobCategory()] });
+    component['step'].set('registration');
+    await render();
+    expect(text()).not.toContain('Exigir dupla já formada');
+    expect(text()).not.toContain('duplas');
+    expect(text()).toContain('O relógio começa na inscrição.');
+
+    component['draft'].update((d) => ({ ...d, categories: [...d.categories, { ...newCategory(), id: 'c2' }] }));
+    await render();
+    expect(text()).toContain('Exigir dupla já formada');
+    expect(text()).toContain('O relógio começa quando a dupla fecha');
+  });
+
   it('os seletores mudam as vagas e avisam do rodízio parcial', async () => {
     await open(kobCategory());
     await tap(button('Mais grupos'));

@@ -201,6 +201,15 @@ function groupTable(group: KobGroupRoster, matches: readonly TournamentMatch[], 
   };
 }
 
+/** Retrato que a tabela não dá mais: onde o empate do corte continua, vale a ordem que o
+ *  organizador já confirmou. Sem isto, mudar um grupo acusava troca também no grupo que não mudou.
+ *  `null` quando essa ordem não é possível com as tabelas de agora. */
+function keepConfirmedTies(snapshot: readonly string[], tables: readonly KobGroupTable[], cut: ReturnType<typeof kobQualifiers>): string[] | null {
+  if (cut.cutTies.length === 0) return null;
+  const order = applyKobTieOrder(cut.qualified, kobTieOrders(snapshot, cut.cutTies));
+  return kobIsAllowedOrder(order, tables, cut) ? order : null;
+}
+
 function resolveStage({ matches, groups, count, pointsPerWin, names, snapshot }: StageInput): StageResult {
   const results = groups.map((group) => {
     const { table, decided } = groupTable(group, matches, pointsPerWin);
@@ -212,8 +221,10 @@ function resolveStage({ matches, groups, count, pointsPerWin, names, snapshot }:
   const cut = kobQualifiers(groupTables, count);
   const ties = complete ? cut.cutTies : [];
   const isConfirmed = complete && snapshot !== null && kobIsAllowedOrder(snapshot, groupTables, cut);
-  const qualified = isConfirmed ? [...snapshot] : cut.qualified;
-  const tieOrders = isConfirmed ? kobTieOrders(snapshot, ties) : [];
+  const kept = complete && snapshot !== null && !isConfirmed ? keepConfirmedTies(snapshot, groupTables, cut) : null;
+  const current = kept ?? cut.qualified;
+  const qualified = isConfirmed ? [...snapshot] : current;
+  const tieOrders = isConfirmed ? kobTieOrders(snapshot, ties) : kept ? kobTieOrders(kept, ties) : [];
   const openTies = isConfirmed ? [] : ties;
   const directPerGroup = groups.length > 0 ? Math.floor(count / groups.length) : 0;
 
@@ -235,7 +246,7 @@ function resolveStage({ matches, groups, count, pointsPerWin, names, snapshot }:
     qualified,
     cut: { tables: groupTables, proposed: cut.qualified, ties },
     openTies,
-    drift: complete && snapshot && !isConfirmed ? kobDivergence(snapshot, cut.qualified) : null,
+    drift: complete && snapshot && !isConfirmed ? kobDivergence(snapshot, current) : null,
   };
 }
 

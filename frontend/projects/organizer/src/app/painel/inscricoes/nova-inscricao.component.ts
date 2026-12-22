@@ -87,7 +87,7 @@ export function rosterSizeOf(category: Pick<OrganizerTournamentCategory, 'teamSi
     NxSpinnerComponent,
   ],
   template: `
-    <og-card kicker="Nova inscrição" [title]="'Inscrever uma ' + unitLabel().toLowerCase()" pad="lg">
+    <og-card kicker="Nova inscrição" [title]="cardTitle()" pad="lg">
       <p class="og-ni-hint">
         Para quando os atletas não conseguiram se inscrever.
         {{ rosterSize() === 1 ? 'O atleta precisa' : rosterSize() === 2 ? 'Os dois precisam' : 'Todos os ' + rosterSize() + ' precisam' }} ter conta no nexaGO.
@@ -155,7 +155,7 @@ export function rosterSizeOf(category: Pick<OrganizerTournamentCategory, 'teamSi
                   type="button"
                   class="og-ghost-btn"
                   [disabled]="busy()"
-                  [attr.aria-label]="'Remover ' + nameOf(athlete) + ' da ' + unitLabel().toLowerCase()"
+                  [attr.aria-label]="rosterSize() === 1 ? 'Remover ' + nameOf(athlete) : 'Remover ' + nameOf(athlete) + ' da ' + unitLabel().toLowerCase()"
                   (click)="remove(athlete.uid)"
                 >
                   Trocar
@@ -507,6 +507,8 @@ export class OgNovaInscricaoComponent {
 
   protected readonly isNamedTeam = computed(() => this.rosterSize() >= 3);
 
+  /** Inscrição individual não tem artigo: "atleta" vale para os dois gêneros. */
+  protected readonly cardTitle = computed(() => (this.rosterSize() === 1 ? 'Inscrever atleta' : `Inscrever uma ${this.unitLabel().toLowerCase()}`));
   protected readonly unitLabel = computed(() => participantUnit(this.rosterSize() === 2 ? null : this.rosterSize(), { capitalized: true }));
 
   /** Erro só depois que o organizador começou a digitar — campo vazio trava o botão sem gritar. */

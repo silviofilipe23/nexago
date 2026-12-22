@@ -176,6 +176,22 @@ describe('buildKobCategoryView · retrato da segunda fase', () => {
     expect(v.stage1.tables[1]!.rows.map((r) => r.qualifying)).toEqual([true, true, false, false]);
   });
 
+  it('placar corrigido num grupo não desfaz o desempate confirmado no outro', () => {
+    const groupA = kobStageMatches(1, A, DEAD_GROUP);
+    const tiedA = [...groupA, ...kobStageMatches(1, B, FIRST_WINS, 10)];
+    const proposed = view({ matches: [...tiedA, ...kobSlotMatches(4)] }).qualified;
+    const confirmed = applyKobTieOrder(proposed, [['a3', 'a1', 'a2']]);
+    expect(withSnapshot(tiedA, confirmed).stage2Drift).toBeNull();
+
+    // O 1º jogo do Grupo B vira: b2 e b3 passam b1 e b4. O Grupo A segue empatado.
+    const flippedB = kobStageMatches(1, B, [[10, 21], [21, 12], [21, 14]], 10);
+    const v = withSnapshot([...groupA, ...flippedB], confirmed);
+    expect([...(v.stage2Drift?.added ?? [])].sort()).toEqual(['b2', 'b3']);
+    expect([...(v.stage2Drift?.removed ?? [])].sort()).toEqual(['b1', 'b4']);
+    expect(v.stage1.tables[0]!.rows.map((r) => r.teamId)).toEqual(['a3', 'a1', 'a2', 'a4']);
+    expect(v.stage1.tables[0]!.rows.map((r) => r.qualifying)).toEqual([true, true, false, false]);
+  });
+
   it('classificatória reaberta não acusa divergência', () => {
     const reopened = stage1Done.map((m, i) => (i === 0 ? { ...m, status: 'scheduled' as const, winnerSide: null, sets: [] } : m));
     expect(withSnapshot(reopened, ['a2', 'a3', 'b2', 'b3']).stage2Drift).toBeNull();

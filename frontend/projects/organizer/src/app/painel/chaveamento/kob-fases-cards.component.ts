@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { initialsOf } from '../data/mock-data';
 import { OgAvatarComponent } from '../ui/avatar.component';
 import { OgIconComponent } from '../ui/icon.component';
@@ -173,7 +174,7 @@ export interface KobFinalSide {
 @Component({
   selector: 'og-kob-final-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [OgAvatarComponent],
+  imports: [OgAvatarComponent, RouterLink],
   template: `
     <section class="card" aria-label="Final">
       <div class="top">
@@ -181,6 +182,9 @@ export interface KobFinalSide {
         <span class="meta">{{ meta() }}</span>
         @if (isLive()) {
           <span class="pill live"><span class="dot" aria-hidden="true"></span>Ao vivo</span>
+        }
+        @if (scoreLink(); as link) {
+          <a class="btn score-link" [routerLink]="link">{{ isDone() ? 'Placar' : 'Lançar placar' }}</a>
         }
       </div>
       <div class="match">
@@ -208,9 +212,11 @@ export interface KobFinalSide {
   `,
   styles: [
     KOB_CARD_STYLES,
+    KOB_BUTTON_STYLES,
     `
       .card { container-type: inline-size; padding: 24px 28px; border-radius: var(--nx-r-5); }
       .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+      .score-link { margin-left: auto; align-self: center; }
       .match { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; margin-top: 18px; }
       .side { flex: 1 1 300px; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-width: 0; }
       .players { display: grid; gap: 10px; min-width: 0; }
@@ -234,5 +240,7 @@ export class KobFinalCardComponent {
   readonly isDone = input(false);
   readonly isWalkover = input(false);
   readonly photos = input.required<KobPhotos>();
+  /** Rota do placar da final; `null` = sem atalho. */
+  readonly scoreLink = input<readonly string[] | null>(null);
   protected readonly initialsOf = initialsOf;
 }

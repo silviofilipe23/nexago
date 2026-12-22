@@ -5,6 +5,8 @@
  * Funções puras. Índices são 0-based (p1 = 0).
  */
 
+import {doublesRotation} from "../doubles-rotation";
+
 export const BASE_GROUP_SIZE = 4;
 export const LARGE_GROUP_SIZE = 5;
 
@@ -52,26 +54,17 @@ export function cutIntoGroups<T>(ordered: readonly T[]): {groups: T[][]; idle: T
   return {groups, idle: idle > 0 ? ordered.slice(ordered.length - idle) : []};
 }
 
-const ROTATION_4: readonly RotationGame[] = [
-  {sideA: [0, 3], sideB: [1, 2], sitsOut: null},
-  {sideA: [0, 1], sideB: [2, 3], sitsOut: null},
-  {sideA: [0, 2], sideB: [1, 3], sitsOut: null},
-];
-
-/**
- * Grupo de 5: o jogo k deixa p(k) de fora; os outros quatro, em ordem cíclica
- * a partir de p(k+1), jogam (1º + 4º) × (2º + 3º). Cada par faz dupla uma vez.
- */
-function rotation5(): RotationGame[] {
-  const games: RotationGame[] = [];
-  for (let k = 0; k < LARGE_GROUP_SIZE; k++) {
-    const q = [1, 2, 3, 4].map((step) => (k + step) % LARGE_GROUP_SIZE);
-    games.push({sideA: [q[0]!, q[3]!], sideB: [q[1]!, q[2]!], sitsOut: k});
-  }
-  return games;
+/** O rodízio em si mora em `doubles-rotation.ts`; aqui há no máximo uma folga por jogo. */
+function ladderRotation(groupSize: number): readonly RotationGame[] {
+  return doublesRotation(groupSize).map(({sideA, sideB, sitsOut}) => ({
+    sideA,
+    sideB,
+    sitsOut: sitsOut[0] ?? null,
+  }));
 }
 
-const ROTATION_5: readonly RotationGame[] = rotation5();
+const ROTATION_4: readonly RotationGame[] = ladderRotation(BASE_GROUP_SIZE);
+const ROTATION_5: readonly RotationGame[] = ladderRotation(LARGE_GROUP_SIZE);
 
 export function rotationFor(groupSize: number): readonly RotationGame[] {
   if (groupSize === BASE_GROUP_SIZE) return ROTATION_4;

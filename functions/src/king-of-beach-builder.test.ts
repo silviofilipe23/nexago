@@ -131,10 +131,10 @@ describe("assertKobLayout", () => {
     {id: "B", teamIds: ids.slice(4)},
   ];
   const badLayout = (groups: Group[], teamIds: string[]) =>
-    assert.throws(() => assertKobLayout(groups, teamIds, 4), failsWith("kob_invalid_layout"));
+    assert.throws(() => assertKobLayout(groups, teamIds, {qualifiers: 4}), failsWith("kob_invalid_layout"));
 
   it("aceita grupos que fecham com os pagos", () => {
-    assert.doesNotThrow(() => assertKobLayout(good, ids, 4));
+    assert.doesNotThrow(() => assertKobLayout(good, ids, {qualifiers: 4}));
   });
 
   it("recusa atleta repetido, pago de fora e não pago dentro", () => {
@@ -157,9 +157,9 @@ describe("assertKobLayout", () => {
 
   it("recusa classificados fora de 4 a 8, sem sobrar ninguém, ou zero com vários grupos", () => {
     for (const qualifiers of [3, 9, 8, 0, 4.5, NaN]) {
-      assert.throws(() => assertKobLayout(good, ids, qualifiers), failsWith("kob_invalid_qualifiers"));
+      assert.throws(() => assertKobLayout(good, ids, {qualifiers}), failsWith("kob_invalid_qualifiers"));
     }
-    assert.doesNotThrow(() => assertKobLayout([{id: "A", teamIds: ids}], ids, 0));
+    assert.doesNotThrow(() => assertKobLayout([{id: "A", teamIds: ids}], ids, {qualifiers: 0}));
   });
 });
 
@@ -286,7 +286,7 @@ describe("buildKobCategoryDocs", () => {
     for (const group of malformed) {
       const groups = [group, preview[1]] as Group[];
       assert.throws(() => build(8, {groupCount: 2, qualifiers: 4}, groups), failsWith("kob_invalid_layout"));
-      assert.throws(() => assertKobLayout(groups, athletes(8), 4), failsWith("kob_invalid_layout"));
+      assert.throws(() => assertKobLayout(groups, athletes(8), {qualifiers: 4}), failsWith("kob_invalid_layout"));
     }
     const notAList = {A: preview[0]} as unknown as Group[];
     assert.throws(() => build(8, {groupCount: 2, qualifiers: 4}, notAList), failsWith("kob_invalid_layout"));

@@ -172,7 +172,8 @@ test('segunda fase: preenche as vagas, mantém agenda e quadra e grava o retrato
     assert.equal(m.status, 'Scheduled');
   }
   const ops = await kobOps();
-  assert.deepEqual(Object.keys(ops.kobStage2).sort(), ['builtAt', 'qualified']);
+  assert.deepEqual(Object.keys(ops.kobStage2).sort(), ['builtAt', 'groups', 'qualified']);
+  assert.deepEqual(ops.kobStage2.groups, [{id: '2', teamIds: qualified}]);
   assert.deepEqual(ops.kobStage2.qualified, qualified);
   assert.ok(ops.kobStage2.builtAt instanceof Timestamp);
   assert.deepEqual(ops.bracketConfig, KOB_CONFIG, 'o resto de categoryOps fica como estava');
@@ -365,6 +366,76 @@ test('grupo único sem segunda fase: vai direto à final', async () => {
   await finishStage1();
   assert.equal((await rejection(buildStage2()))?.reason, 'kob_no_second_stage');
   assert.deepEqual(await buildFinal({partners: [soloId(3), soloId(4)]}), {finalists: [soloId(1), soloId(2)]});
+});
+
+/** 4 grupos de 4, 8 em 2 grupos de 4, 4 num grupo só e a final em melhor de 3. */
+const VARIABLE_CONFIG = {
+  groupCount: 4, groupSize: 4, qualifiers: 8, pointsPerWin: 1,
+  firstScoring: {bestOf: 1, setTarget: 15, decidingSetTarget: 15},
+  stages: [{groupCount: 2, qualifiers: 4}, {groupCount: 1, qualifiers: 2}],
+  finalScoring: {bestOf: 3, setTarget: 21, decidingSetTarget: 15},
+};
+const rostersOf = (groups) => Object.fromEntries(groups.map((g) => [g.id, g.teamIds]));
+
+test('fases variáveis: da classificatória à final, com regeração em cascata', async () => {
+  await seedAndGenerate({athletes: 16, config: VARIABLE_CONFIG});
+  assert.deepEqual((await kobOps()).bracketConfig, VARIABLE_CONFIG);
+  assert.deepEqual((await finalMatch()).scoringProfile.bestOf, 3);
+  assert.equal((await stage(1))[0].scoringProfile.setTarget, 15);
+  await finishStage1();
+
+  await buildStage2();
+  const second = (await kobOps()).kobStage2;
+  assert.deepEqual(second.groups.map((g) => [g.id, g.teamIds.length]), [['A', 4], ['B', 4]]);
+  assert.equal((await rejection(buildStage2({stage: 3})))?.reason, 'kob_stage_incomplete');
+  await finishStage(2, rostersOf(second.groups));
+
+  const {qualified} = await buildStage2({stage: 3});
+  const third = (await kobOps()).kobStage3;
+  assert.deepEqual(third.groups, [{id: '3', teamIds: qualified}]);
+  await finishStage(3, {3: qualified});
+  const {finalists} = await buildFinal({partners: qualified.slice(2)});
+  assert.deepEqual(finalists, qualified.slice(0, 2));
+
+  // A terceira fase já foi jogada: a segunda não volta atrás.
+  assert.equal((await rejection(buildStage2()))?.reason, 'kob_next_stage_started');
+
+  // Sem jogo iniciado nela, refazer a segunda desfaz a terceira e a final.
+  for (const m of await stage(3)) {
+    await m.ref.update({status: 'Scheduled', winnerId: '', sets: []});
+  }
+  for (const m of await stage(2)) {
+    await m.ref.update({status: 'Scheduled', winnerId: '', sets: []});
+  }
+  await buildStage2();
+  const ops = await kobOps();
+  assert.ok(!('kobStage3' in ops) && !('kobFinal' in ops));
+  for (const m of [...await stage(3), await finalMatch()]) {
+    assert.deepEqual(m.kobTeamIds, []);
+    assert.ok(m.kobSlots);
+  }
+
+  // Voltar ao plano simples não herda fases nem placares do anterior.
+  await db.doc(`tournaments/${TID}`).update({
+    categories: [{
+      id: KOB, name: 'Rei da Praia', bracketFormat: 'king_of_beach', teamSize: 1,
+      disputeType: 'individual', genderType: 'male', maxTeams: 16,
+      kobConfig: {...KOB_CONFIG, groupCount: 4},
+    }],
+  });
+  await call(generateCategoryBracket, {
+    format: 'king_of_beach', force: true, seeds: Array.from({length: 16}, (_, i) => soloId(i + 1)),
+  });
+  const plain = await kobOps();
+  assert.deepEqual(plain.bracketConfig, {...KOB_CONFIG, groupCount: 4});
+  assert.ok(!('kobStage2' in plain));
+});
+
+test('fase que não existe: entrada inválida ou kob_no_second_stage', async () => {
+  for (const wrong of [1, 6, 2.5, 'x']) {
+    assert.equal((await rejection(buildStage2({stage: wrong})))?.code, 'invalid-argument');
+  }
+  assert.equal((await rejection(buildStage2({stage: 3})))?.reason, 'kob_no_second_stage');
 });
 
 test('sem login, sem gestão, entrada inválida e categoria de outro formato são recusados', async () => {

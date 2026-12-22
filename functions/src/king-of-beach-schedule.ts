@@ -17,7 +17,8 @@ import {
 
 type MatchData = Record<string, unknown>;
 
-const FINAL_PHASE = 3;
+/** Depois de qualquer fase de grupos, seja qual for a quantidade delas. */
+const FINAL_PHASE = Number.MAX_SAFE_INTEGER;
 const MINUTE_MS = 60 * 1000;
 
 export interface KobInterval {
@@ -39,10 +40,11 @@ export function newKobScheduleState(): KobScheduleState {
 
 const categoryOf = (data: MatchData): string => String(data.categoryId ?? "").trim();
 
-/** 1 = classificatória, 2 = segunda fase, 3 = final. */
+/** 1 = classificatória, 2 em diante = fases seguintes; a final é sempre a última. */
 function kobPhase(data: MatchData): number {
   if (normalizeMatchType(data.matchType) === normalizeMatchType(KobMatchType.final)) return FINAL_PHASE;
-  return data.kobStage === 2 ? 2 : 1;
+  const stage = Number(data.kobStage);
+  return Number.isInteger(stage) && stage > 1 ? stage : 1;
 }
 
 export function isSameKobCategory(a: MatchData, b: MatchData): boolean {

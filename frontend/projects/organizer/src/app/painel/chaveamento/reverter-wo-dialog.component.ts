@@ -9,8 +9,16 @@ function isFinalMatch(matchType: string): boolean {
   return t === 'final' || t === 'grand final' || t === 'grand_final';
 }
 
+/** Rei/Rainha da Praia: a vitória vale pontos na tabela, não vaga na partida seguinte. */
+function revertKobWalkoverMessage(match: Pick<TournamentMatch, 'team1Label' | 'team2Label' | 'winnerSide' | 'matchType' | 'kob'>): string {
+  const winner = match.winnerSide === 1 ? match.team1Label : match.winnerSide === 2 ? match.team2Label : 'quem venceu';
+  const consequence = match.kob?.isFinal ? 'O título da categoria é desfeito.' : `Os pontos de ${winner} saem da classificação.`;
+  return `A partida volta para "agendada", sem resultado, para ser jogada ou lançada de novo. ${consequence}`;
+}
+
 /** Texto de consequência do "Reverter W.O.". Exportada para teste. */
-export function revertWalkoverMessage(match: Pick<TournamentMatch, 'team1Label' | 'team2Label' | 'winnerSide' | 'matchType'>): string {
+export function revertWalkoverMessage(match: Pick<TournamentMatch, 'team1Label' | 'team2Label' | 'winnerSide' | 'matchType' | 'kob'>): string {
+  if (match.kob) return revertKobWalkoverMessage(match);
   const winner = match.winnerSide === 1 ? match.team1Label : match.winnerSide === 2 ? match.team2Label : 'a dupla vencedora';
   const final = isFinalMatch(match.matchType) ? ' O campeão da categoria é desfeito.' : ` ${winner} sai da próxima fase da chave.`;
   return `A partida volta para "agendada", sem resultado, para ser jogada ou lançada de novo.${final} Se a próxima partida já começou, a reversão é recusada.`;

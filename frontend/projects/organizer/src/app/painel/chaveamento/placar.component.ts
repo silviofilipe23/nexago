@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { truncateName } from '../data/mock-data';
+import { compactTeamLabel, truncateName } from '../data/mock-data';
 import { courtChangeBlockReason, courtChangePayload } from '../data/match-court-change';
 import { type ScoreSet } from '@nexago/live-scoring';
 import {
@@ -30,6 +30,7 @@ import {
   type BracketFace,
 } from './bracket-faces';
 import { ChaveamentoContextService } from './chaveamento-context.service';
+import { isKobSlot, kobBusyTeamIds, kobCanScore, kobPointsPerWin, kobSideFaces, kobSideLabel, kobWinText } from './kob-match-view';
 import { OgReverterWoDialogComponent } from './reverter-wo-dialog.component';
 
 const DATE_TIME = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -78,22 +79,27 @@ export function placarPayload(profile: ScoringProfile, sets: readonly ScoreSet[]
     </og-page-header>
 
     <div class="og-wizard-body">
-      <div class="og-wizard-col">
+      <div class="og-wizard-col" [class.og-placar-pair]="isKob()">
         @if (!match() && (ctx.loadingMatches() || ctx.loadingTournaments())) {
           <og-card><app-nx-page-loading title="Carregando partida…" subtitle="Buscando a súmula" /></og-card>
         } @else if (!match()) {
           <og-card><p class="og-empty">Partida não encontrada — abra pela lista de jogos.</p></og-card>
+        } @else if (isSlot()) {
+          <og-card kicker="Vaga" [title]="slotTitle()">
+            <p class="og-empty">Este jogo ainda não tem atletas: eles entram quando a fase anterior terminar e a próxima for gerada. Até lá, só o horário e a quadra podem mudar.</p>
+            <button type="button" class="og-mini-btn" style="margin-top:12px" (click)="cancel()">Voltar</button>
+          </og-card>
         } @else if (!teamsReady()) {
           <og-card kicker="Partida" [title]="truncate(match()!.team1Label, 20) + ' vs ' + truncate(match()!.team2Label, 20)">
             <p class="og-empty">Aguardando as duas equipes nesta partida. O placar só pode ser lançado quando os dois lados estiverem definidos.</p>
             <button type="button" class="og-mini-btn" style="margin-top:12px" (click)="cancel()">Voltar</button>
           </og-card>
         } @else {
-          <og-card kicker="Partida" [title]="truncate(match()!.team1Label, 20) + ' vs ' + truncate(match()!.team2Label, 20)">
+          <og-card kicker="Partida" [title]="short(match()!.team1Label, 20) + ' vs ' + short(match()!.team2Label, 20)">
             <div class="og-placar-header">
               <div class="og-placar-side">
                 <span class="og-placar-avatar-stack">
-                  @for (face of facesFor(match()!.teamAId, match()!.team1Label); track $index; let i = $index; let n = $count) {
+                  @for (face of facesFor('A'); track $index; let i = $index; let n = $count) {
                     <og-avatar
                       zoomable
                       [initials]="face.initials"
@@ -106,7 +112,7 @@ export function placarPayload(profile: ScoringProfile, sets: readonly ScoreSet[]
                     />
                   }
                 </span>
-                <span class="og-placar-name" [title]="match()!.team1Label">{{ truncate(match()!.team1Label) }}</span>
+                <span class="og-placar-name" [title]="match()!.team1Label">{{ short(match()!.team1Label) }}</span>
               </div>
               <div class="og-placar-score">
                 <span class="a">{{ wins().a }}</span>
@@ -114,9 +120,9 @@ export function placarPayload(profile: ScoringProfile, sets: readonly ScoreSet[]
                 <span class="b">{{ wins().b }}</span>
               </div>
               <div class="og-placar-side reverse">
-                <span class="og-placar-name" [title]="match()!.team2Label">{{ truncate(match()!.team2Label) }}</span>
+                <span class="og-placar-name" [title]="match()!.team2Label">{{ short(match()!.team2Label) }}</span>
                 <span class="og-placar-avatar-stack">
-                  @for (face of facesFor(match()!.teamBId, match()!.team2Label); track $index; let i = $index; let n = $count) {
+                  @for (face of facesFor('B'); track $index; let i = $index; let n = $count) {
                     <og-avatar
                       zoomable
                       [initials]="face.initials"
@@ -227,19 +233,19 @@ export function placarPayload(profile: ScoringProfile, sets: readonly ScoreSet[]
 
           @if (canWalkover()) {
             <og-card kicker="Ocorrência" title="W.O. (walkover)">
-              <p class="og-placar-hint">Declara vitória sem jogo — a dupla ausente é eliminada e a chave avança.</p>
+              <p class="og-placar-hint">{{ walkoverHint() }}</p>
               <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
                 <button type="button" class="og-mini-btn" [disabled]="saving()" [title]="match()!.team1Label" (click)="askWalkover(match()!.teamAId, match()!.team1Label)">
                   @if (busyKey() === 'wo:' + match()!.teamAId) {
                     <app-nx-spinner [size]="12" />
                   }
-                  Vitória de {{ truncate(match()!.team1Label, 20) }}
+                  Vitória de {{ short(match()!.team1Label, 20) }}
                 </button>
                 <button type="button" class="og-mini-btn" [disabled]="saving()" [title]="match()!.team2Label" (click)="askWalkover(match()!.teamBId, match()!.team2Label)">
                   @if (busyKey() === 'wo:' + match()!.teamBId) {
                     <app-nx-spinner [size]="12" />
                   }
-                  Vitória de {{ truncate(match()!.team2Label, 20) }}
+                  Vitória de {{ short(match()!.team2Label, 20) }}
                 </button>
               </div>
             </og-card>
@@ -247,7 +253,7 @@ export function placarPayload(profile: ScoringProfile, sets: readonly ScoreSet[]
 
           @if (match()!.status === 'completed' && match()!.walkover) {
             <og-card kicker="Ocorrência" title="W.O. lançado por engano?">
-              <p class="og-placar-hint">Reverter devolve a partida para "agendada", sem resultado, e tira da chave a dupla que avançou.</p>
+              <p class="og-placar-hint">{{ revertHint() }}</p>
               <button type="button" class="og-mini-btn" style="margin-top:10px" [disabled]="saving()" (click)="revertWoOpen.set(true)">Reverter W.O.</button>
             </og-card>
           }
@@ -314,11 +320,7 @@ export function placarPayload(profile: ScoringProfile, sets: readonly ScoreSet[]
     @if (woPending(); as wo) {
       <og-confirm-dialog
         title="Declarar W.O.?"
-        [message]="
-          'A partida encerra sem jogo: ' +
-          wo.label +
-          ' vence, a outra dupla é eliminada e a chave avança na hora.'
-        "
+        [message]="walkoverMessage(wo.teamId, wo.label)"
         confirmLabel="Declarar W.O."
         [destructive]="true"
         [busy]="saving()"
@@ -427,6 +429,12 @@ export function placarPayload(profile: ScoringProfile, sets: readonly ScoreSet[]
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    /* Lado montado só para o jogo: os dois nomes precisam caber, então o rótulo quebra. */
+    .og-placar-pair .og-placar-set-box-wrap .lbl {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      text-align: center;
+    }
     .og-placar-set-input {
       width: 64px;
       height: 64px;
@@ -513,8 +521,55 @@ export class PlacarComponent {
     return this.ctx.matches().find((m) => m.id === id) ?? null;
   });
 
-  protected facesFor(teamId: string, fallbackLabel: string): BracketFace[] {
-    return facesForTeam(this.facesByTeam(), teamId, fallbackLabel);
+  protected facesFor(side: 'A' | 'B'): BracketFace[] {
+    const m = this.match();
+    if (!m) return [];
+    if (m.kob) return kobSideFaces(m, side, this.facesByTeam());
+    return side === 'A' ? facesForTeam(this.facesByTeam(), m.teamAId, m.team1Label) : facesForTeam(this.facesByTeam(), m.teamBId, m.team2Label);
+  }
+
+  // ── Rei/Rainha da Praia: lados montados só para o jogo, e vitória que vale pontos ──────────
+  private readonly category = computed(() => this.ctx.tournament()?.categories.find((c) => c.id === this.match()?.categoryId) ?? null);
+  protected readonly isKob = computed(() => this.match()?.kob != null);
+  protected readonly isSlot = computed(() => {
+    const m = this.match();
+    return m != null && isKobSlot(m);
+  });
+
+  protected readonly slotTitle = computed(() => {
+    const m = this.match();
+    if (!m) return '';
+    const gender = this.category()?.gender;
+    return `${kobSideLabel(m, 'A', gender)} × ${kobSideLabel(m, 'B', gender)}`;
+  });
+
+  /** Nome curto do lado. No Rei/Rainha encurta cada atleta, nunca corta o segundo nome fora. */
+  protected short(label: string, max?: number): string {
+    return this.isKob() ? compactTeamLabel(label) : truncateName(label, max);
+  }
+
+  /** O que a vitória deste lado vale na classificação do formato. */
+  private kobWin(side: 'A' | 'B'): string {
+    const m = this.match();
+    if (!m) return '';
+    return kobWinText(m, side, this.category()?.gender, kobPointsPerWin(this.category()));
+  }
+
+  protected readonly walkoverHint = computed(() =>
+    this.isKob()
+      ? 'Declara vitória sem jogo. Os pontos da vitória vão para os atletas do lado vencedor.'
+      : 'Declara vitória sem jogo — a dupla ausente é eliminada e a chave avança.',
+  );
+
+  protected readonly revertHint = computed(() =>
+    this.isKob()
+      ? 'Reverter devolve a partida para "agendada", sem resultado, e desfaz o que a vitória valeu.'
+      : 'Reverter devolve a partida para "agendada", sem resultado, e tira da chave a dupla que avançou.',
+  );
+
+  protected walkoverMessage(winnerTeamId: string, label: string): string {
+    if (this.isKob()) return `A partida encerra sem jogo. ${this.kobWin(winnerTeamId === this.match()?.teamAId ? 'A' : 'B')}`;
+    return `A partida encerra sem jogo: ${label} vence, a outra dupla é eliminada e a chave avança na hora.`;
   }
 
   protected readonly sets = signal<ScoreSet[]>([]);
@@ -550,7 +605,7 @@ export class PlacarComponent {
     effect(() => {
       const m = this.match();
       if (!m) return;
-      void this.hydrateFaces([m.teamAId, m.teamBId]);
+      void this.hydrateFaces(m.kob ? kobBusyTeamIds(m) : [m.teamAId, m.teamBId]);
     });
   }
 
@@ -598,7 +653,7 @@ export class PlacarComponent {
 
   protected readonly teamsReady = computed(() => {
     const m = this.match();
-    return m != null && m.teamAId.length > 0 && m.teamBId.length > 0;
+    return m != null && kobCanScore(m) && m.teamAId.length > 0 && m.teamBId.length > 0;
   });
 
   protected readonly canWalkover = computed(() => {
@@ -669,7 +724,11 @@ export class PlacarComponent {
       const winnerLabel = winner === 'A' ? m.team1Label : m.team2Label;
       this.feedback.set({
         ok: true,
-        message: result.completed ? `Placar salvo — vitória de ${winnerLabel}. A chave avança automaticamente.` : 'Placar parcial salvo.',
+        message: !result.completed
+          ? 'Placar parcial salvo.'
+          : m.kob && winner
+            ? `Placar salvo. ${this.kobWin(winner)}`
+            : `Placar salvo — vitória de ${winnerLabel}. A chave avança automaticamente.`,
       });
       this.hydratedMatchId = null; // re-hidrata com o doc novo
       await this.ctx.reloadMatches();
@@ -733,7 +792,7 @@ export class PlacarComponent {
     try {
       await declareMatchWalkover({ matchId: m.id, winnerTeamId });
       this.woPending.set(null);
-      this.feedback.set({ ok: true, message: 'W.O. registrado — a chave avança automaticamente.' });
+      this.feedback.set({ ok: true, message: m.kob ? `W.O. registrado. ${this.kobWin(winnerTeamId === m.teamAId ? 'A' : 'B')}` : 'W.O. registrado — a chave avança automaticamente.' });
       this.hydratedMatchId = null;
       await this.ctx.reloadMatches();
     } catch (e) {

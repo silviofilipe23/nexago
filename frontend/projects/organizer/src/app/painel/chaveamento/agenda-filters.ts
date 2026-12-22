@@ -1,5 +1,6 @@
 import type { TournamentMatch } from '../data/matches-repository';
 import type { BracketFace } from './bracket-faces';
+import { kobBusyTeamIds, kobSidePlayers } from './kob-match-view';
 
 /** Elenco hidratado por `teamId` — o mesmo mapa que desenha os avatares. */
 export type FacesByTeam = ReadonlyMap<string, readonly BracketFace[]>;
@@ -38,8 +39,11 @@ export function normalizeSearch(text: string): string {
     .trim();
 }
 
-/** Equipes da partida — os dois lados do duelo ou o elenco da rodada KOTC. */
+/** Equipes da partida — os dois lados do duelo ou o elenco da rodada KOTC. No Rei/Rainha da
+ *  Praia são os quatro atletas: a chave do lado é sintética e muda a cada rodada, então por
+ *  ela ninguém pareceria jogar duas vezes. */
 export function matchTeamIds(match: TournamentMatch): string[] {
+  if (match.kob) return kobBusyTeamIds(match);
   const ids = [match.teamAId, match.teamBId, ...(match.koc?.teamIds ?? [])];
   return [...new Set(ids.map((id) => id.trim()).filter((id) => id.length > 0))];
 }
@@ -52,6 +56,10 @@ export function isReadyToSchedule(match: TournamentMatch): boolean {
 }
 
 function teamLabelIn(match: TournamentMatch, teamId: string): string {
+  if (match.kob) {
+    const players = (['A', 'B'] as const).flatMap((side) => kobSidePlayers(match, side, new Map()));
+    return players.find((player) => player.teamId === teamId)?.name ?? 'Atleta';
+  }
   if (match.teamAId === teamId) return match.team1Label.trim();
   if (match.teamBId === teamId) return match.team2Label.trim();
   return 'Equipe';

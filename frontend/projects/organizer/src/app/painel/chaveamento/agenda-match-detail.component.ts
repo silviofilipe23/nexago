@@ -5,6 +5,7 @@ import type { BracketFace } from './bracket-faces';
 
 /** Um lado da partida como a tela de agendamento o desenha. */
 export interface AgendaSide {
+  /** Vazio quando o lado não é uma equipe inscrita (dupla montada só para o jogo): sem "Ver jogos". */
   teamId: string;
   label: string;
   faces: readonly BracketFace[];
@@ -57,10 +58,12 @@ export interface AgendaRelatedView {
                 @if (rosterLine(side); as roster) {
                   <span class="elenco">{{ roster }}</span>
                 }
-                <button type="button" class="foco" [attr.aria-label]="'Ver os jogos de ' + side.label" (click)="focusTeam.emit(side.teamId)">
-                  <og-icon name="search" [size]="11" />
-                  Ver jogos
-                </button>
+                @if (side.teamId) {
+                  <button type="button" class="foco" [attr.aria-label]="'Ver os jogos de ' + side.label" (click)="focusTeam.emit(side.teamId)">
+                    <og-icon name="search" [size]="11" />
+                    Ver jogos
+                  </button>
+                }
               </div>
             }
           </div>

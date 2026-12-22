@@ -36,8 +36,8 @@ export interface AgendaCategoryOption {
         <og-icon name="search" [size]="14" />
         <input
           type="search"
-          placeholder="Buscar equipe, atleta ou nº do jogo"
-          aria-label="Buscar equipe, atleta ou número do jogo"
+          [placeholder]="'Buscar ' + searchTargets() + ' ou nº do jogo'"
+          [attr.aria-label]="'Buscar ' + searchTargets() + ' ou número do jogo'"
           [value]="query()"
           (input)="queryChange.emit($any($event.target).value)"
         />
@@ -202,6 +202,8 @@ export class OgAgendaFilterBarComponent {
   readonly rounds = input<readonly string[]>([]);
   readonly round = input<string | null>(null);
   readonly query = input('');
+  /** Quem dá pra buscar: categoria sem equipe inscrita (Rei/Rainha da Praia) só tem atleta. */
+  readonly searchTargets = input('equipe, atleta');
   /** Nome da equipe em foco; nulo sem foco. */
   readonly teamLabel = input<string | null>(null);
   /** Há filtro além da categoria — mostra o "Limpar filtros". */

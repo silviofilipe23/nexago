@@ -44,6 +44,26 @@ class VotingAppBarTitle extends StatelessWidget {
   }
 }
 
+/// Título simples da barra, do mesmo tamanho do [VotingAppBarTitle].
+class VotingAppBarText extends StatelessWidget {
+  const VotingAppBarText(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: AppTypography.titleS.copyWith(
+        color: context.themeColors.onSurface,
+        fontWeight: FontWeight.w700,
+      ),
+    );
+  }
+}
+
 /// Botão laranja de largura total (ou compacto com [small]).
 class VotingPrimaryButton extends StatelessWidget {
   const VotingPrimaryButton({
@@ -272,55 +292,191 @@ class VotingIconCard extends StatelessWidget {
   }
 }
 
-/// Foto do candidato ou as iniciais.
+/// Foto do atleta ou as iniciais.
 class VotingAvatar extends StatelessWidget {
-  const VotingAvatar({super.key, required this.candidate, this.muted = false});
+  const VotingAvatar({
+    super.key,
+    required this.name,
+    this.photoUrl,
+    this.muted = false,
+    this.size = 40,
+    this.ringColor,
+  });
 
-  final VotingCandidate candidate;
+  /// Avatar de um candidato da lista.
+  VotingAvatar.candidate(VotingCandidate candidate,
+      {Key? key, bool muted = false})
+      : this(
+          key: key,
+          name: candidate.name,
+          photoUrl: candidate.photoUrl,
+          muted: muted,
+        );
+
+  final String name;
+  final String? photoUrl;
   final bool muted;
+  final double size;
 
-  static const double _size = 40;
+  /// Contorno; padrão: laranja (ou apagado com [muted]).
+  final Color? ringColor;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
-    final photo = candidate.photoUrl;
+    final photo = photoUrl;
     final accent = muted ? colors.onSurfaceMuted : colors.brandText;
+    final initials = _Initials(name, accent, size * 0.33);
     return Container(
-      width: _size,
-      height: _size,
+      width: size,
+      height: size,
       alignment: Alignment.center,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: colors.surfaceRaised,
-        border: Border.all(color: accent.withValues(alpha: 0.5)),
+        border: Border.all(
+          color: ringColor ?? accent.withValues(alpha: 0.5),
+          width: ringColor == null ? 1 : 2,
+        ),
       ),
       child: photo != null && photo.isNotEmpty
           ? Image.network(
               photo,
-              width: _size,
-              height: _size,
+              width: size,
+              height: size,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => _Initials(candidate.name, accent),
+              errorBuilder: (_, _, _) => initials,
             )
-          : _Initials(candidate.name, accent),
+          : initials,
+    );
+  }
+}
+
+/// Avatar com um selo redondo no canto (voto ok, voto guardado, estrela).
+class VotingBadgedAvatar extends StatelessWidget {
+  const VotingBadgedAvatar({
+    super.key,
+    required this.name,
+    required this.icon,
+    required this.color,
+    this.photoUrl,
+    this.size = 48,
+  });
+
+  final String name;
+  final String? photoUrl;
+  final IconData icon;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final badge = size * 0.4;
+    return SizedBox(
+      width: size + 4,
+      height: size + 4,
+      child: Stack(
+        children: [
+          VotingAvatar(
+            name: name,
+            photoUrl: photoUrl,
+            size: size,
+            ringColor: color.withValues(alpha: 0.7),
+          ),
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: Container(
+              width: badge,
+              height: badge,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: color,
+                border: Border.all(
+                  color: context.themeColors.surfaceCard,
+                  width: 2,
+                ),
+              ),
+              child: Icon(icon, size: badge * 0.62, color: _onBrand),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Caixa do meu voto: avatar do escolhido com selo, título e a frase.
+class VotingVoteCard extends StatelessWidget {
+  const VotingVoteCard({
+    super.key,
+    required this.name,
+    required this.icon,
+    required this.color,
+    required this.body,
+    this.photoUrl,
+    this.title,
+  });
+
+  final String name;
+  final String? photoUrl;
+  final IconData icon;
+  final Color color;
+  final String? title;
+  final Widget body;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = this.title;
+    return VotingSurface(
+      borderColor: color.withValues(alpha: 0.35),
+      child: Row(
+        children: [
+          VotingBadgedAvatar(
+            name: name,
+            photoUrl: photoUrl,
+            icon: icon,
+            color: color,
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (title != null) ...[
+                  Text(
+                    title,
+                    style: AppTypography.titleS.copyWith(
+                      color: context.themeColors.onSurface,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                ],
+                body,
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
 class _Initials extends StatelessWidget {
-  const _Initials(this.name, this.color);
+  const _Initials(this.name, this.color, this.fontSize);
 
   final String name;
   final Color color;
+  final double fontSize;
 
   @override
   Widget build(BuildContext context) {
     return Text(
       votingInitials(name),
       style: AppTypography.mono(
-        fontSize: 13,
+        fontSize: fontSize,
         fontWeight: FontWeight.w700,
         color: color,
       ),

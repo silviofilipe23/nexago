@@ -324,4 +324,20 @@ void main() {
       expect(settled(null, r, null), isFalse);
     });
   });
+
+  test('votingCandidate acha o candidato pelo uid e ignora uid fora da lista',
+      () {
+    const standings = VotingStandings(
+      tournamentId: 't',
+      categoryId: 'c',
+      phase: VotingPhase.open,
+      candidates: [
+        VotingCandidate(uid: 'r', name: 'Rafael Moura', photoUrl: 'https://f'),
+      ],
+    );
+
+    expect(votingCandidate(standings, 'r')?.photoUrl, 'https://f');
+    expect(votingCandidate(standings, 'x'), isNull);
+    expect(votingCandidate(standings, null), isNull);
+  });
 }

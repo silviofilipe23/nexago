@@ -14,7 +14,9 @@ import '../domain/tournament_voting_logic.dart';
 import '../domain/tournament_voting_page_logic.dart';
 import '../domain/voting_share.dart';
 import 'widgets/voting_choose_view.dart';
+import 'widgets/tournament_voting_card_parts.dart';
 import 'widgets/voting_final_stretch_view.dart';
+import 'widgets/voting_header.dart';
 import 'widgets/voting_page_parts.dart';
 import 'widgets/voting_pending_phone_view.dart';
 import 'widgets/voting_registered_view.dart';
@@ -132,24 +134,43 @@ class _TournamentVotingPageState extends ConsumerState<TournamentVotingPage> {
       ballot: counted,
     );
     final chosenUid = _selectedUid ?? currentVoteUid;
-    final title = VotingAppBarTitle(
-      kicker: categoryName,
-      title: _awardLabel(standings),
-    );
+    const title = VotingAppBarText(_pageTitle);
+    final isCandidate = viewerIsCandidate(standings, viewerUid);
+    VotingHeader header(List<VotingTag> tags) => VotingHeader(
+          standings: standings,
+          categoryName: categoryName,
+          awardLabel: _awardLabel(standings),
+          tags: tags,
+        );
+    final weightTag = [
+      if (isCandidate)
+        const VotingTag(label: 'Seu voto vale 3', tone: VotingTagTone.weight),
+    ];
+    final openHeader = header([
+      const VotingTag(label: 'Votação aberta', tone: VotingTagTone.open),
+      ...weightTag,
+    ]);
 
     switch (state) {
       case VotingScreenState.unavailable:
       case VotingScreenState.choose:
         return _scaffold(
           title: title,
-          body: _chooseView(standings, viewerUid, chosenUid, null),
+          body: _chooseView(standings, viewerUid, chosenUid, null, openHeader),
         );
       case VotingScreenState.voted:
         return _scaffold(
           title: title,
           body: _changing
-              ? _chooseView(standings, viewerUid, chosenUid, currentVoteUid)
+              ? _chooseView(
+                  standings,
+                  viewerUid,
+                  chosenUid,
+                  currentVoteUid,
+                  openHeader,
+                )
               : VotingRegisteredView(
+                  header: openHeader,
                   standings: standings,
                   ballot: ballot!,
                   onShare: _share,
@@ -160,6 +181,10 @@ class _TournamentVotingPageState extends ConsumerState<TournamentVotingPage> {
         return _scaffold(
           title: title,
           body: VotingFinalStretchView(
+            header: header([
+              const VotingTag(label: 'Reta final', tone: VotingTagTone.hidden),
+              ...weightTag,
+            ]),
             standings: standings,
             viewerUid: viewerUid,
             chosenUid: chosenUid,
@@ -179,6 +204,8 @@ class _TournamentVotingPageState extends ConsumerState<TournamentVotingPage> {
           body: VotingPendingPhoneView(
             candidateName:
                 votingCandidateName(standings, ballot!.candidateUid) ?? '',
+            candidatePhotoUrl:
+                votingCandidate(standings, ballot.candidateUid)?.photoUrl,
             busy: _busy,
             notice: _error,
             onConfirmPhone: () => _confirmPhone(ballot.candidateUid),
@@ -187,7 +214,13 @@ class _TournamentVotingPageState extends ConsumerState<TournamentVotingPage> {
       case VotingScreenState.closedWaiting:
         return _scaffold(
           title: title,
-          body: VotingClosedView(standings: standings, countedBallot: counted),
+          body: VotingClosedView(
+            header: header(const [
+              VotingTag(label: 'Votação encerrada', tone: VotingTagTone.hidden),
+            ]),
+            standings: standings,
+            countedBallot: counted,
+          ),
         );
       case VotingScreenState.result:
         return _scaffold(
@@ -229,8 +262,10 @@ class _TournamentVotingPageState extends ConsumerState<TournamentVotingPage> {
     String viewerUid,
     String? chosenUid,
     String? currentVoteUid,
+    Widget header,
   ) {
     return VotingChooseView(
+      header: header,
       standings: standings,
       viewerUid: viewerUid,
       chosenUid: chosenUid,

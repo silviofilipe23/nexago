@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_theme_colors.dart';
 import '../../domain/tournament_voting.dart';
 import '../../domain/tournament_voting_card_logic.dart';
 import '../../domain/tournament_voting_page_logic.dart';
-import 'tournament_voting_card_parts.dart';
 import 'voting_candidate_list.dart';
 import 'voting_page_parts.dart';
 
@@ -21,6 +21,7 @@ class VotingChooseView extends StatelessWidget {
     required this.error,
     required this.onChoose,
     required this.onConfirm,
+    this.header,
   });
 
   final VotingStandings standings;
@@ -31,6 +32,9 @@ class VotingChooseView extends StatelessWidget {
   final String? error;
   final ValueChanged<String> onChoose;
   final VoidCallback onConfirm;
+
+  /// Cabeçalho da tela (categoria, prêmio e etiquetas).
+  final Widget? header;
 
   @override
   Widget build(BuildContext context) {
@@ -48,9 +52,10 @@ class VotingChooseView extends StatelessWidget {
         onConfirm: onConfirm,
       ),
       children: [
+        ?header,
         if (viewerIsCandidate(standings, viewerUid)) ...[
-          const _WeightBanner(),
-          const SizedBox(height: AppSpacing.md),
+          const _WeightNote(),
+          const SizedBox(height: AppSpacing.lg),
         ],
         VotingCandidateList(
           standings: standings,
@@ -64,17 +69,25 @@ class VotingChooseView extends StatelessWidget {
   }
 }
 
-/// "Vale 3": quem joga na categoria.
-class _WeightBanner extends StatelessWidget {
-  const _WeightBanner();
+/// Por que vale 3: quem joga na categoria (a etiqueta fica no cabeçalho).
+class _WeightNote extends StatelessWidget {
+  const _WeightNote();
 
   @override
   Widget build(BuildContext context) {
-    return VotingSurface(
+    final colors = context.themeColors;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: colors.brandText.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: colors.brandText.withValues(alpha: 0.25)),
+      ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const VotingTag(label: 'Vale 3', tone: VotingTagTone.weight),
-          const SizedBox(width: AppSpacing.md),
+          Icon(Icons.bolt_rounded, size: 18, color: colors.brandText),
+          const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               'Você joga nesta categoria, então seu voto vale 3 aqui. '

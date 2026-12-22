@@ -16,6 +16,7 @@ class VotingRegisteredView extends StatelessWidget {
     required this.ballot,
     required this.onShare,
     required this.onChange,
+    this.header,
   });
 
   final VotingStandings standings;
@@ -25,10 +26,14 @@ class VotingRegisteredView extends StatelessWidget {
   final VoidCallback onShare;
   final VoidCallback onChange;
 
+  /// Cabeçalho da tela (categoria, prêmio e etiquetas).
+  final Widget? header;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
-    final name = votingCandidateName(standings, ballot.candidateUid) ?? '';
+    final candidate = votingCandidate(standings, ballot.candidateUid);
+    final name = candidate?.name ?? '';
     return VotingScrollWithFooter(
       footer: Column(
         mainAxisSize: MainAxisSize.min,
@@ -40,8 +45,12 @@ class VotingRegisteredView extends StatelessWidget {
         ],
       ),
       children: [
-        VotingIconCard(
-          badge: VotingIconBadge(icon: Icons.check_rounded, color: colors.win),
+        ?header,
+        VotingVoteCard(
+          name: name,
+          photoUrl: candidate?.photoUrl,
+          icon: Icons.check_rounded,
+          color: colors.win,
           title: 'Voto registrado',
           body: VotingBoldSentence(
             before: 'Você votou em ',
@@ -54,12 +63,7 @@ class VotingRegisteredView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
-                children: [
-                  Expanded(child: VotingKicker('Parcial agora')),
-                  VotingTag(label: 'Aberta', tone: VotingTagTone.open),
-                ],
-              ),
+              const VotingKicker('Parcial agora'),
               const SizedBox(height: AppSpacing.sm),
               VotingBars(rows: votingPartialRows(standings)),
               const SizedBox(height: AppSpacing.sm),
@@ -76,6 +80,12 @@ class VotingRegisteredView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              VotingIconBadge(
+                icon: Icons.campaign_rounded,
+                color: colors.brandText,
+                size: 36,
+              ),
+              const SizedBox(height: AppSpacing.md),
               Text(
                 'Chame a torcida',
                 style: AppTypography.labelL.copyWith(

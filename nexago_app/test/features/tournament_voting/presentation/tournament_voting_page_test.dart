@@ -245,7 +245,7 @@ void main() {
 
       expect(find.text('INICIANTE MASCULINO'), findsOneWidget);
       expect(find.text('Melhor jogador da competição'), findsOneWidget);
-      expect(find.text('Vale 3'), findsOneWidget);
+      expect(find.text('Seu voto vale 3'), findsOneWidget);
       expect(
         find.text(
           'Você joga nesta categoria, então seu voto vale 3 aqui. '
@@ -286,6 +286,16 @@ void main() {
       expect(h.service.calls, isEmpty);
     });
 
+    testWidgets(
+        'cabeçalho mostra o estado, a categoria, o prêmio e quantos concorrem',
+        (tester) async {
+      await _pump(tester, standings: _st(VotingPhase.open));
+
+      expect(find.text('Votação do destaque'), findsOneWidget);
+      expect(find.text('Votação aberta'), findsOneWidget);
+      expect(_rich('R\$ 200,00 + Medalha · 32 atletas'), findsOneWidget);
+    });
+
     testWidgets('quem não joga na categoria não vê o "Vale 3"', (
       tester,
     ) async {
@@ -297,7 +307,7 @@ void main() {
         candidates: _candidates.where((c) => c.uid != _viewer).toList(),
       );
       await _pump(tester, standings: standings);
-      expect(find.text('Vale 3'), findsNothing);
+      expect(find.text('Seu voto vale 3'), findsNothing);
     });
 
     testWidgets(
@@ -574,7 +584,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('PARCIAL AGORA'), findsOneWidget);
-      expect(find.text('Aberta'), findsOneWidget);
+      expect(find.text('Votação aberta'), findsOneWidget);
       expect(find.text('Outros 26'), findsOneWidget);
       expect(find.text('21%'), findsOneWidget);
       expect(
@@ -652,7 +662,7 @@ void main() {
       expect(find.text('AINDA DÁ PARA VOTAR'), findsOneWidget);
       expect(find.text('Reta final'), findsOneWidget);
       expect(find.text('Seu voto'), findsOneWidget);
-      expect(find.text('Vale 3'), findsNothing);
+      expect(find.textContaining('Você joga nesta categoria'), findsNothing);
       expect(_enabled(tester, 'Trocar meu voto'), isFalse);
       expect(find.text('A votação fecha no fim da final.'), findsOneWidget);
 

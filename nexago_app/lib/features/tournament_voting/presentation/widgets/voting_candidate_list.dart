@@ -137,7 +137,7 @@ class _CandidateTile extends StatelessWidget {
                   color: selected ? AppColors.brand : colors.onSurfaceMuted,
                 ),
                 const SizedBox(width: AppSpacing.sm),
-                VotingAvatar(candidate: c),
+                VotingAvatar.candidate(c),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(child: _CandidateInfo(candidate: c, pct: pct)),
                 if (pct != null) ...[
@@ -230,7 +230,7 @@ class _BlockedCandidateTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            VotingAvatar(candidate: row.candidate, muted: true),
+            VotingAvatar.candidate(row.candidate, muted: true),
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Column(

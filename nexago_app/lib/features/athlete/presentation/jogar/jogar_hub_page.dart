@@ -13,7 +13,6 @@ import '../../domain/athlete_shell_providers.dart';
 import '../../domain/jogar/jogar_hub_badges_provider.dart';
 import '../../domain/jogar/jogar_hub_logic.dart';
 import '../../domain/sport_art_catalog.dart';
-import '../widgets/athlete_home/athlete_account_sheet.dart';
 import 'jogar_destinations.dart';
 import 'widgets/jogar_compact_card.dart';
 import 'widgets/jogar_favorites_strip.dart';
@@ -272,8 +271,6 @@ class _JogarHeader extends ConsumerWidget {
 
         return Row(
           children: [
-            const AthleteAccountButton(origin: 'jogar'),
-            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

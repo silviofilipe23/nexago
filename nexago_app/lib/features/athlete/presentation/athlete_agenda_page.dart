@@ -34,7 +34,6 @@ import 'widgets/agenda/agenda_pendencies_section.dart';
 import 'widgets/agenda/agenda_review_prompt_card.dart';
 import 'widgets/agenda/agenda_tabs.dart';
 import 'widgets/agenda/agenda_timeline_widgets.dart';
-import 'widgets/athlete_home/athlete_account_sheet.dart';
 import '../../arenas/domain/waitlist_providers.dart';
 import '../../../core/layout/nexa_content_width.dart';
 
@@ -258,7 +257,6 @@ class _AthleteAgendaPageState extends ConsumerState<AthleteAgendaPage> {
           data: (_) => NexaPageHeader(
             topGap: 8,
             header: AgendaHeader(
-              leading: const AthleteAccountButton(origin: 'agenda'),
               eyebrow: formatAgendaHeaderEyebrow(DateTime.now()),
               title: 'Agenda',
               unreadNotificationCount: unreadNotifications,

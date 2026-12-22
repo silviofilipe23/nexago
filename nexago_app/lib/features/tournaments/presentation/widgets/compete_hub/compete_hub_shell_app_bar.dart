@@ -8,12 +8,8 @@ import 'compete_hub_search_sheet.dart';
 class CompeteHubHeader extends StatelessWidget {
   const CompeteHubHeader({
     super.key,
-    this.leading,
     this.trailingActions = const [],
   });
-
-  /// À esquerda do título. Ex.: o botão da conta do atleta.
-  final Widget? leading;
 
   final List<Widget> trailingActions;
 
@@ -22,14 +18,7 @@ class CompeteHubHeader extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Row(
-      crossAxisAlignment: leading == null
-          ? CrossAxisAlignment.start
-          : CrossAxisAlignment.center,
       children: [
-        if (leading case final leading?) ...[
-          leading,
-          const SizedBox(width: 10),
-        ],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

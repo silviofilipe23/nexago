@@ -84,4 +84,10 @@ describe('DestaqueOverviewComponent (O2)', () => {
     expect(row.textContent).toContain('Marina Couto');
     expect(row.textContent).toContain('38%');
   });
+
+  it('cabeçalho conta as categorias e o card da tabela mostra quantas ainda recebem voto', async () => {
+    await mount(ON);
+    expect(el.querySelector('og-page-header')!.textContent).toContain('Premiação individual · 2 categorias');
+    expect(el.querySelector('.ov-count')!.textContent!.trim()).toBe('2 abertas');
+  });
 });

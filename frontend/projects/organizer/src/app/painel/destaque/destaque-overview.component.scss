@@ -5,25 +5,45 @@
 }
 
 .og-content > * + * {
-  margin-top: 14px;
+  margin-top: 16px;
 }
 
-.ov-kpis {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+.ov-head-btn og-icon {
+  margin-left: -2px;
+}
+
+.ov-h2,
+.ov-h3 {
+  margin: 0;
+  font-family: var(--nx-font-display);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--nx-text);
+}
+
+.ov-h2 {
+  font-size: 16px;
+}
+
+.ov-h3 {
+  font-size: 14px;
+  line-height: 1.3;
 }
 
 .ov-kick {
   @include ds.kick;
 }
 
-.ov-sv {
-  @include ds.stat;
+.ov-accent {
+  color: var(--nx-orange-400);
 }
 
-.ov-table {
-  @include ds.table;
+.ov-dim {
+  color: var(--nx-text-dim);
+}
+
+.ov-green {
+  color: var(--nx-win);
 }
 
 .ov-tag {
@@ -36,20 +56,154 @@
 
 .ov-mute {
   @include ds.mute;
-  margin-top: 4px;
+
+  margin: 4px 0 0;
+  line-height: 1.45;
 }
 
 .ov-mute-inline {
   @include ds.mute;
+
   font-weight: 400;
 }
 
 .ov-mono {
   font-family: var(--nx-font-mono);
   color: var(--nx-text-mute);
+  font-variant-numeric: tabular-nums;
+}
+
+// ── Desligada ───────────────────────────────────────────────────────────────
+
+.ov-off {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.ov-tile {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--nx-r-2);
+  background: var(--nx-surface-2);
+  border: 1px solid var(--nx-line);
+  color: var(--nx-orange-500);
+}
+
+.ov-off-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.ov-configure {
+  flex: none;
+}
+
+// ── Totais ──────────────────────────────────────────────────────────────────
+
+.ov-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+
+  og-card {
+    justify-content: space-between;
+    padding: 16px;
+  }
+}
+
+.ov-kpi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  og-icon {
+    flex: none;
+  }
+}
+
+.ov-sv {
+  @include ds.stat;
+
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+}
+
+// ── Categorias ──────────────────────────────────────────────────────────────
+
+og-card.ov-cats {
+  overflow: hidden;
+}
+
+.ov-cats-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--nx-line);
+
+  .ov-kick {
+    margin-bottom: 4px;
+  }
+}
+
+.ov-count {
+  @include ds.tag;
+
+  background: rgb(43 209 126 / 14%);
+  color: var(--nx-win);
+  font-variant-numeric: tabular-nums;
+}
+
+.ov-table-wrap {
+  overflow-x: auto;
+}
+
+.ov-table {
+  @include ds.table;
+
+  min-width: 760px;
+
+  th {
+    background: var(--nx-surface-1);
+  }
+
+  th:first-child,
+  td:first-child {
+    padding-left: 20px;
+  }
+
+  th:last-child,
+  td:last-child {
+    padding-right: 20px;
+  }
+
+  .ov-num {
+    text-align: right;
+  }
+}
+
+.ov-leader {
+  font-weight: 600;
+}
+
+.ov-pct {
+  margin-left: 8px;
+}
+
+.ov-link-cell {
+  text-align: right;
 }
 
 .ov-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: var(--nx-orange-400);
   font-size: 13px;
   text-decoration: none;
@@ -60,26 +214,53 @@
   }
 }
 
-.ov-off,
-.ov-info {
+td.ov-empty {
+  padding: 32px 20px;
+  text-align: center;
+
+  og-icon {
+    display: inline-block;
+    margin-bottom: 6px;
+    color: var(--nx-text-dim);
+  }
+
+  .ov-link {
+    margin-top: 8px;
+  }
+}
+
+.ov-empty-title {
+  font-size: 14px;
+  color: var(--nx-text);
+}
+
+// ── Notas ───────────────────────────────────────────────────────────────────
+
+.ov-notes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+og-card.ov-warn {
+  border-color: var(--nx-orange-500);
+}
+
+.ov-note-head {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 8px;
+
+  og-icon {
+    flex: none;
+  }
 }
 
-.ov-off {
-  justify-content: space-between;
-  flex-wrap: wrap;
+.ov-note-head + .ov-mute {
+  margin-top: 8px;
 }
 
-.ov-warn {
-  border-color: rgb(244 197 67 / 40%);
-}
-
-.ov-info-ico {
-  flex: none;
-  color: var(--nx-pending);
-}
+// ── QR code ─────────────────────────────────────────────────────────────────
 
 .ov-qr {
   position: relative;
@@ -117,9 +298,9 @@
 }
 
 .ov-feedback {
-  margin: 0 0 14px;
+  margin: 0 0 16px;
   padding: 10px 14px;
-  border-radius: 10px;
+  border-radius: var(--nx-r-2);
   background: rgb(255 59 48 / 12%);
   color: var(--nx-live);
   font-size: 13px;
@@ -129,8 +310,31 @@
   .ov-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
 
-  og-card[pad='0'] {
-    overflow-x: auto;
+@media (max-width: 640px) {
+  .ov-kpis {
+    gap: 12px;
+
+    og-card {
+      padding: 14px;
+    }
+  }
+
+  .ov-sv {
+    font-size: 26px;
+  }
+
+  .ov-off {
+    flex-wrap: wrap;
+  }
+
+  .ov-tile {
+    display: none;
+  }
+
+  .ov-configure {
+    width: 100%;
+    justify-content: center;
   }
 }

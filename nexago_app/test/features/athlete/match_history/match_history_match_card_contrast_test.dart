@@ -234,4 +234,30 @@ void main() {
       );
     }
   });
+
+  testWidgets('texto longo com reticências para a 12 do placar e da data', (
+    tester,
+  ) async {
+    final match = AthleteMatchHistoryItem(
+      id: 'longo',
+      playedAt: DateTime(2026, 3, 10),
+      result: AthleteMatchResult.win,
+      opponentLabel: 'com Ana Beatriz Figueiredo de Rocha Montenegro' * 2,
+      competitionLabel: 'Open de Verão · quartas · Dupla Feminina' * 3,
+      scoreDisplay: '2-0',
+    );
+    await _pumpCard(tester, AppTheme.dark, match, compact: true);
+
+    final date = tester.getRect(
+      find.text(
+        DateFormat('d MMM', 'pt_BR').format(toNexagoEventLocal(match.playedAt)),
+      ),
+    );
+    for (final text in [match.opponentLabel, match.competitionLabel]) {
+      expect(
+        date.left - tester.getRect(find.text(text)).right,
+        greaterThanOrEqualTo(12),
+      );
+    }
+  });
 }

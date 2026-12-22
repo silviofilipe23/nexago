@@ -24,12 +24,23 @@ class AthleteProfileHistorySection extends ConsumerWidget {
   const AthleteProfileHistorySection({
     super.key,
     required this.onViewAll,
+    this.padding = EdgeInsets.zero,
   });
 
   final VoidCallback onViewAll;
 
+  /// Respiro em volta, que some junto com a seção quando não há histórico.
+  final EdgeInsetsGeometry padding;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final content = _content(context, ref);
+    if (content == null) return const SizedBox.shrink();
+    return Padding(padding: padding, child: content);
+  }
+
+  /// Nulo sem partida nem pelada para mostrar.
+  Widget? _content(BuildContext context, WidgetRef ref) {
     final bundleAsync = ref.watch(currentAthleteMatchHistoryBundleProvider);
     final peladasAsync = ref.watch(myBookingResultsProvider);
     final uid = ref.watch(bookingResultUidProvider);
@@ -60,18 +71,16 @@ class AthleteProfileHistorySection extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           header,
-          const SizedBox(height: 10),
           const AthleteProfileHistorySkeleton(),
         ],
       );
     }
-    if (items.isEmpty && peladas.isEmpty) return const SizedBox.shrink();
+    if (items.isEmpty && peladas.isEmpty) return null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         header,
-        const SizedBox(height: 10),
         ...items.map(
           (m) => MatchHistoryMatchCard(
             match: m,

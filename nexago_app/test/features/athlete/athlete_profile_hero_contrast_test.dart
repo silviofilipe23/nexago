@@ -12,6 +12,8 @@ import 'package:nexago_app/features/athlete/domain/match_history/athlete_match_h
 import 'package:nexago_app/features/athlete/domain/match_history/athlete_match_history_providers.dart';
 import 'package:nexago_app/features/athlete/domain/sand_rank/sand_rank_providers.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/athlete_profile_main_view.dart';
+import 'package:nexago_app/features/athlete/presentation/widgets/private_profile/athlete_profile_hero.dart';
+import 'package:nexago_app/features/athlete/presentation/widgets/private_profile/athlete_profile_hero_cover.dart';
 import 'package:nexago_app/features/ranking/domain/ranking_providers.dart';
 import 'package:nexago_app/features/squad/application/squad_providers.dart';
 import 'package:nexago_app/features/squad/domain/squad_models.dart';
@@ -36,7 +38,7 @@ const _profile = AthleteProfile(
   onboardingCompleted: true,
 );
 
-// xp 340 com o elo desligado → "SEU XP" e "340 XP" (XP não vira nível).
+// xp 340 com o elo desligado → só "340 XP" (XP não vira nível).
 const _gamification = GamificationSummary(
   xp: 340,
   level: 3,
@@ -96,6 +98,8 @@ Future<void> _pumpProfile(WidgetTester tester, ThemeData theme) async {
             onOpenAchievements: () {},
             onOpenMatchHistory: () {},
             onOpenPartner: (_) {},
+            onOpenLevels: () {},
+            onInvite: () {},
           ),
         ),
       ),
@@ -107,25 +111,23 @@ Future<void> _pumpProfile(WidgetTester tester, ThemeData theme) async {
 AppThemeColors _colors(WidgetTester tester) =>
     AppThemeColors(Theme.of(tester.element(find.byType(Scaffold))).colorScheme);
 
-/// A capa: o primeiro degradê da página, atrás do topo.
-final _coverBox = find
-    .byWidgetPredicate(
-      (w) =>
-          w is DecoratedBox &&
-          w.decoration is BoxDecoration &&
-          (w.decoration as BoxDecoration).gradient is LinearGradient,
-    )
-    .first;
+final _coverBox = find.byType(AthleteProfileHeroCover);
 
-LinearGradient _cover(WidgetTester tester) =>
-    (tester.widget<DecoratedBox>(_coverBox).decoration as BoxDecoration)
-        .gradient! as LinearGradient;
+/// Degradês da capa: o do fundo pintado (sem foto nem arte) e o véu por cima.
+List<LinearGradient> _coverGradients(WidgetTester tester) => [
+      for (final box in tester.widgetList<DecoratedBox>(
+        find.descendant(of: _coverBox, matching: find.byType(DecoratedBox)),
+      ))
+        if (box.decoration case BoxDecoration(
+          gradient: final LinearGradient gradient
+        ))
+          gradient,
+    ];
 
-/// Cada fundo possível atrás de [element], que está no topo: o que os
-/// ancestrais pintam (chip, botão), composto sobre cada cor da capa sobre o
-/// canvas. A capa é irmã do conteúdo no Stack, então o texto pode cair em
-/// qualquer altura dela: com safe area, apelido ou nome em duas linhas, tudo
-/// desce.
+/// Cada fundo possível atrás de [element], que está sobre a capa: o que os
+/// ancestrais pintam (botão de vidro), composto sobre cada cor do véu sobre
+/// cada cor da capa. A capa é irmã do conteúdo no Stack, e com a safe area o
+/// botão pode cair em qualquer altura dela.
 List<Color> _backdropsOf(WidgetTester tester, Element element) {
   final fills = <Color>[];
   element.visitAncestorElements((e) {
@@ -145,48 +147,80 @@ List<Color> _backdropsOf(WidgetTester tester, Element element) {
     if (fill != null) fills.add(fill);
     return true;
   });
-  final canvas = _colors(tester).canvas;
+  final [cover, veil] = _coverGradients(tester);
   return [
-    for (final stop in _cover(tester).colors)
-      fills.reversed.fold(
-        Color.alphaBlend(stop, canvas),
-        (bg, fill) => Color.alphaBlend(fill, bg),
-      ),
+    for (final art in cover.colors)
+      for (final stop in veil.colors)
+        fills.reversed.fold(
+          Color.alphaBlend(stop, Color.alphaBlend(art, AppColors.canvas)),
+          (bg, fill) => Color.alphaBlend(fill, bg),
+        ),
   ];
 }
 
-void _expectContrast(
+/// Cor de [element] a 3:1 sobre todo fundo possível na capa (WCAG 1.4.11).
+void _expectOnCover(
   WidgetTester tester,
   Color fg,
   Element element,
-  double min,
   String what,
 ) {
   for (final bg in _backdropsOf(tester, element)) {
     expect(
       contrastRatio(fg, bg),
-      greaterThanOrEqualTo(min),
+      greaterThanOrEqualTo(3.0),
       reason: '$what ($fg) sobre $bg',
     );
   }
 }
 
-/// Texto [text] da página: 4,5:1 sobre todo fundo possível.
-void _expectText(WidgetTester tester, String text) {
-  final rich = find
-      .descendant(of: find.text(text), matching: find.byType(RichText))
-      .evaluate()
-      .first;
-  final color = (rich.widget as RichText).text.style!.color!;
-  _expectContrast(tester, color, rich, 4.5, '"$text"');
+Finder _rich(String text) => find.byWidgetPredicate(
+      (w) => w is RichText && w.text.toPlainText() == text,
+    );
+
+/// Cor do primeiro trecho de [text].
+Color _textColor(WidgetTester tester, String text) {
+  Color? color;
+  tester.widget<RichText>(_rich(text)).text.visitChildren((span) {
+    if (span is! TextSpan || span.text == null) return true;
+    color = span.style?.color;
+    return false;
+  });
+  return color ?? tester.widget<RichText>(_rich(text)).text.style!.color!;
 }
 
-/// Ícone [icon] da página: 3:1 sobre todo fundo possível (WCAG 1.4.11).
-void _expectIcon(WidgetTester tester, IconData icon) {
-  final element = find.byIcon(icon).evaluate().first;
-  final color = (element.widget as Icon).color!;
-  _expectContrast(tester, color, element, 3.0, 'Ícone $icon');
+/// Texto [text] abaixo da capa, direto no canvas, a 4,5:1.
+void _expectTextOnCanvas(WidgetTester tester, String text) {
+  final canvas = _colors(tester).canvas;
+  expect(
+    tester.getRect(_rich(text)).top,
+    greaterThanOrEqualTo(tester.getRect(_coverBox).bottom),
+    reason: '"$text" tem de ficar fora da capa',
+  );
+  final color = _textColor(tester, text);
+  expect(
+    contrastRatio(color, canvas),
+    greaterThanOrEqualTo(4.5),
+    reason: '"$text" ($color) sobre $canvas',
+  );
 }
+
+/// Ícone [icon] de uma ação, a 3:1 sobre o círculo dela.
+void _expectActionIcon(WidgetTester tester, IconData icon) {
+  final finder = find.byIcon(icon);
+  final circle = tester.widget<Ink>(
+    find.ancestor(of: finder, matching: find.byType(Ink)).first,
+  );
+  final color = tester.widget<Icon>(finder).color!;
+  final fill = (circle.decoration! as BoxDecoration).color!;
+  expect(
+    contrastRatio(color, fill),
+    greaterThanOrEqualTo(3.0),
+    reason: 'Ícone $icon ($color) sobre $fill',
+  );
+}
+
+final _contextLine = '${_profile.locationLabel} · Vôlei de praia';
 
 void main() {
   for (final (name, theme) in [
@@ -194,119 +228,105 @@ void main() {
     ('escuro', AppTheme.dark),
   ]) {
     group('tema $name', () {
-      testWidgets('nome, nome completo e cidade legíveis sobre a capa', (
+      testWidgets('nome, nome completo, cidade e esporte legíveis', (
         tester,
       ) async {
         await _pumpProfile(tester, theme);
 
-        _expectText(tester, 'Mari');
-        _expectText(tester, 'Maria Alves');
-        _expectText(tester, _profile.locationLabel);
-        _expectIcon(tester, Icons.location_on_outlined);
+        _expectTextOnCanvas(tester, 'Mari');
+        _expectTextOnCanvas(tester, 'Maria Alves');
+        _expectTextOnCanvas(tester, _contextLine);
       });
 
-      testWidgets('chips de esporte e nível legíveis', (tester) async {
+      testWidgets('ações do topo legíveis', (tester) async {
         await _pumpProfile(tester, theme);
 
-        _expectText(tester, 'Vôlei de praia');
-        _expectIcon(tester, Icons.hexagon);
-        _expectText(tester, 'INTERMEDIÁRIO');
+        for (final (label, icon) in [
+          ('Editar', Icons.edit_outlined),
+          ('Níveis', Icons.layers_outlined),
+          ('Convidar', Icons.card_giftcard_rounded),
+        ]) {
+          _expectTextOnCanvas(tester, label);
+          _expectActionIcon(tester, icon);
+        }
       });
 
-      testWidgets('botão de ajustes visível sobre a capa', (tester) async {
-        await _pumpProfile(tester, theme);
-
-        _expectIcon(tester, Icons.settings_outlined);
-      });
-
-      // O CustomScrollView pinta o 1º sliver (o topo) por cima dos seguintes:
-      // se a capa passasse do topo, o fim do degradê desbotaria a faixa de
-      // XP. Ela acaba com o topo, e o rótulo e o XP ficam direto no canvas.
-      testWidgets('capa acaba no topo e o rótulo/XP ficam legíveis', (
+      testWidgets('botões e ponto de aviso visíveis sobre a capa', (
         tester,
       ) async {
         await _pumpProfile(tester, theme);
-        final canvas = _colors(tester).canvas;
-        final coverBottom = tester.getRect(_coverBox).bottom;
 
-        for (final text in ['SEU XP', '340 XP']) {
-          final rich = find
-              .descendant(of: find.text(text), matching: find.byType(RichText))
-              .first;
-          expect(tester.getRect(rich).top, greaterThanOrEqualTo(coverBottom));
-          final color = tester.widget<RichText>(rich).text.style!.color!;
-          expect(
-            contrastRatio(color, canvas),
-            greaterThanOrEqualTo(4.5),
-            reason: '"$text" ($color) sobre $canvas',
-          );
+        final hero = find.byType(AthleteProfileHero);
+        for (final icon in [Icons.settings_outlined, Icons.ios_share_rounded]) {
+          final element = find
+              .descendant(of: hero, matching: find.byIcon(icon))
+              .evaluate()
+              .single;
+          final color = (element.widget as Icon).color!;
+          _expectOnCover(tester, color, element, 'Ícone $icon');
         }
 
-        final bolt = find.byIcon(Icons.bolt_rounded);
-        expect(tester.getRect(bolt).top, greaterThanOrEqualTo(coverBottom));
-        final boltColor = tester.widget<Icon>(bolt).color!;
-        expect(
-          contrastRatio(boltColor, canvas),
-          greaterThanOrEqualTo(3.0),
-          reason: 'Raio ($boltColor) sobre $canvas',
+        final dot = find.descendant(
+          of: find.byTooltip('Ajustes'),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is DecoratedBox &&
+                w.decoration ==
+                    const BoxDecoration(
+                      color: AppColors.brand,
+                      shape: BoxShape.circle,
+                    ),
+          ),
         );
+        expect(dot, findsOneWidget);
+        final button = tester.element(
+          find.descendant(
+            of: find.byTooltip('Ajustes'),
+            matching: find.byIcon(Icons.settings_outlined),
+          ),
+        );
+        // O fundo do ponto é o do botão, não o próprio ponto.
+        _expectOnCover(tester, AppColors.brand, button, 'Ponto de aviso');
+      });
+
+      // O fim do véu não pode desbotar o XP: a capa acaba antes dele.
+      testWidgets('capa acaba antes do XP, que fica legível', (tester) async {
+        await _pumpProfile(tester, theme);
+
+        _expectTextOnCanvas(tester, '340 XP');
       });
     });
   }
 
-  // O tema escuro é o visual de referência: o conserto do claro não pode
-  // mexer em nenhuma cor dele. Só a capa mudou: tinha 300 px e cobria a faixa
-  // de XP; agora tem a altura do topo, com o marrom indo até 70% dela.
-  testWidgets('tema escuro: capa e cores idênticas às de antes', (
-    tester,
-  ) async {
+  // O tema escuro é o visual de referência: mexer no claro não pode mudar
+  // nenhuma cor dele.
+  testWidgets('tema escuro: véu e cores de referência', (tester) async {
     await _pumpProfile(tester, AppTheme.dark);
     final colors = _colors(tester);
+    final veil = _coverGradients(tester).last;
 
-    expect(_cover(tester).colors, [
-      const Color(0xFF4A2410),
-      const Color(0xFF2A1408),
+    expect(veil.colors, [
+      AppColors.canvas.withValues(alpha: 0.50),
+      AppColors.canvas.withValues(alpha: 0),
       colors.canvas.withValues(alpha: 0),
+      colors.canvas.withValues(alpha: 0.86),
+      colors.canvas,
     ]);
-    expect(_cover(tester).stops, [0.0, 0.7, 1.0]);
-    final top = find.ancestor(of: _coverBox, matching: find.byType(Stack));
-    expect(tester.getRect(_coverBox), tester.getRect(top.first));
+    expect(veil.stops, [0, 0.30, 0.46, 0.86, 1]);
+    expect(tester.getRect(_coverBox).topLeft, Offset.zero);
 
-    Color textColor(String text) => tester
-        .widget<RichText>(
-          find
-              .descendant(of: find.text(text), matching: find.byType(RichText))
-              .first,
-        )
-        .text
-        .style!
-        .color!;
-
-    expect(textColor('Mari'), colors.onSurface);
-    expect(textColor('Maria Alves'), colors.onSurfaceMuted);
-    expect(textColor(_profile.locationLabel), colors.onSurfaceMuted);
-    expect(textColor('Vôlei de praia'), AppColors.brand);
-    final sportChip = tester.widget<Container>(
+    expect(_textColor(tester, 'Mari'), colors.onSurface);
+    expect(_textColor(tester, 'Maria Alves'), colors.onSurfaceMuted);
+    expect(_textColor(tester, _contextLine), colors.onSurfaceMuted);
+    expect(_textColor(tester, '340 XP'), colors.onSurface);
+    final edit = tester.widget<Ink>(
       find
           .ancestor(
-            of: find.text('Vôlei de praia'),
-            matching: find.byType(Container),
+            of: find.byIcon(Icons.edit_outlined),
+            matching: find.byType(Ink),
           )
           .first,
     );
-    expect(
-      sportChip.decoration,
-      BoxDecoration(
-        color: const Color(0xFF2E1A0C),
-        borderRadius: BorderRadius.circular(20),
-      ),
-    );
-    expect(textColor('INTERMEDIÁRIO'), colors.onSurfaceMuted);
-    expect(textColor('SEU XP'), AppColors.brand);
-    expect(textColor('340 XP'), colors.onSurfaceMuted);
-    expect(
-      tester.widget<Icon>(find.byIcon(Icons.bolt_rounded)).color,
-      AppColors.brand,
-    );
+    expect((edit.decoration! as BoxDecoration).color, AppColors.brand);
   });
 }

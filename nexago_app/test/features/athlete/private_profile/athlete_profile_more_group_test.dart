@@ -17,25 +17,22 @@ import '../../squad/squad_test_support.dart';
 const _squadRow = Key('profile-squad-row');
 const _settingsRow = Key('profile-settings-row');
 
-MySquad _member({String cycleId = '2026-2', String tier = 'amb'}) =>
-    MySquad.fromMap({
-      'member': {
-        'tier': tier,
-        'code': 'MARI10',
-        'cycleId': cycleId,
-        'earnings': {'totalCents': 18000},
-      },
-    });
+MySquad _member({
+  String cycleId = '2026-2',
+  String tier = 'amb',
+  String code = 'MARI10',
+}) => MySquad.fromMap({
+  'member': {
+    'tier': tier,
+    'code': code,
+    'cycleId': cycleId,
+    'earnings': {'totalCents': 18000},
+  },
+});
 
 const _invite = MySquad(
   member: null,
   invite: SquadInviteSummary(id: 'inv-1', tier: SquadTier.amb, expiresAt: null),
-);
-
-// O nome de nível mais longo do Squad.
-const _proInvite = MySquad(
-  member: null,
-  invite: SquadInviteSummary(id: 'inv-2', tier: SquadTier.pro, expiresAt: null),
 );
 
 Future<void> _pump(
@@ -72,12 +69,6 @@ Future<void> _pump(
         path: '/squad',
         name: AppRouteNames.squad,
         builder: (_, __) => const Text('tela squad'),
-      ),
-      GoRoute(
-        path: '/squad/convite/:inviteId',
-        name: AppRouteNames.squadInvite,
-        builder: (_, state) =>
-            Text('convite ${state.pathParameters['inviteId']}'),
       ),
     ],
   );
@@ -135,31 +126,26 @@ void main() {
     expect(find.text('tela squad'), findsOneWidget);
   });
 
-  testWidgets('selo do nível: só para embaixador, ao lado do título', (
-    tester,
-  ) async {
+  testWidgets('selo do nível ao lado do título', (tester) async {
     await _pump(tester, squad: _member());
     final badge = find.byType(SquadTierBadge);
     expect(tester.widget<SquadTierBadge>(badge).tier, SquadTier.amb);
     final title = tester.getRect(find.text('NexaGO Squad'));
     expect(tester.getRect(badge).left, title.right + 8);
     expect(tester.getRect(badge).center.dy, closeTo(title.center.dy, 1));
-
-    await tester.pumpWidget(const SizedBox());
-    await _pump(tester, squad: _invite);
-    expect(badge, findsNothing);
   });
 
-  for (final (name, squad, subtitle) in [
-    ('convite', _invite, 'Veja o convite de'),
-    ('convite Pro', _proInvite, 'convite de Pro Ambassador'),
-    ('embaixador', _member(), 'código MARI10'),
-  ]) {
-    testWidgets('$name: subtítulo inteiro em 320 pt', (tester) async {
-      await _pump(tester, squad: squad, width: 280, appTextScale: true);
+  for (final cycleId in ['2026-2', 'piloto']) {
+    testWidgets('ciclo $cycleId: subtítulo inteiro em 320 pt', (tester) async {
+      await _pump(
+        tester,
+        squad: _member(cycleId: cycleId, code: 'MARIDUARTE10'),
+        width: 280,
+        appTextScale: true,
+      );
 
       final paragraph = tester.renderObject<RenderParagraph>(
-        find.textContaining(subtitle),
+        find.textContaining('código MARIDUARTE10'),
       );
       expect(paragraph.didExceedMaxLines, isFalse);
     });
@@ -171,17 +157,16 @@ void main() {
     expect(find.textContaining('no piloto · código MARI10'), findsOneWidget);
   });
 
-  testWidgets('convite em aberto: texto e destino do convite', (tester) async {
-    await _pump(tester, squad: _invite);
+  testWidgets('convidado sem ser membro não vê a linha do Squad', (
+    tester,
+  ) async {
+    await _pump(tester, squad: _invite, onOpenSettings: () {});
 
-    expect(find.text('Você foi convidado pro NexaGO Squad'), findsOneWidget);
-    expect(
-      find.text('Veja o convite de Ambassador e escolha seu código'),
-      findsOneWidget,
-    );
-    await tester.tap(find.byKey(_squadRow));
-    await tester.pumpAndSettle();
-    expect(find.text('convite inv-1'), findsOneWidget);
+    expect(find.byKey(_squadRow), findsNothing);
+    expect(find.textContaining('convidado'), findsNothing);
+    expect(find.textContaining('convite'), findsNothing);
+    expect(find.byType(Divider), findsNothing);
+    expect(find.text('Ajustes'), findsOneWidget);
   });
 
   testWidgets('sem Squad: só Ajustes, sem divisória', (tester) async {
@@ -210,26 +195,21 @@ void main() {
   });
 
   testWidgets('320 pt com texto a 1,3x não estoura', (tester) async {
-    for (final squad in [
-      for (final tier in SquadTier.values) _member(tier: tier.name),
-      _invite,
-    ]) {
+    for (final tier in SquadTier.values) {
       await tester.pumpWidget(const SizedBox());
       await _pump(
         tester,
-        squad: squad,
+        squad: _member(tier: tier.name),
         onOpenSettings: () {},
         // 320 menos as margens laterais da tela.
         width: 280,
         textScale: 1.3,
       );
       expect(tester.takeException(), isNull);
-      if (squad.member != null) {
-        final title = tester.renderObject<RenderParagraph>(
-          find.text('NexaGO Squad'),
-        );
-        expect(title.didExceedMaxLines, isFalse);
-      }
+      final title = tester.renderObject<RenderParagraph>(
+        find.text('NexaGO Squad'),
+      );
+      expect(title.didExceedMaxLines, isFalse);
     }
   });
 }

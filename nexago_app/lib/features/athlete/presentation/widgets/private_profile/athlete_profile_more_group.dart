@@ -19,8 +19,8 @@ const double _iconBoxSize = 32;
 
 /// Lista agrupada: linha do NexaGO Squad (se houver) + linha "Ajustes".
 ///
-/// A linha do Squad segue a regra do `SquadEntryCard`: só para embaixador ou
-/// convite em aberto. Carregando ou com erro, não existe.
+/// A linha do Squad é só para quem já é do Squad. Convidado, carregando ou com
+/// erro, não existe: o convite chega pela Início e pela notificação.
 class AthleteProfileMoreGroup extends ConsumerWidget {
   const AthleteProfileMoreGroup({super.key, this.onOpenSettings});
 
@@ -67,52 +67,21 @@ class AthleteProfileMoreGroup extends ConsumerWidget {
 
   Widget? _squadRow(BuildContext context, MySquad squad) {
     final member = squad.member;
-    if (member != null) {
-      return _buildSquadRow(
-        context,
-        icon: Icons.bolt_rounded,
-        title: 'NexaGO Squad',
-        subtitle:
-            '${formatBRLFromCents(member.earnings.totalCents)} '
-            '${member.isPilot ? 'no piloto' : 'no ciclo'} · '
-            'código ${member.code}',
-        badge: SquadTierBadge(member.tier, small: true),
-        onTap: () => context.pushNamed(AppRouteNames.squad),
-      );
-    }
-    final invite = squad.invite;
-    if (invite == null) return null;
-    return _buildSquadRow(
-      context,
-      icon: Icons.mail_outline_rounded,
-      title: 'Você foi convidado pro NexaGO Squad',
-      subtitle: 'Veja o convite de ${invite.tier.label} e escolha seu código',
-      onTap: () => context.pushNamed(
-        AppRouteNames.squadInvite,
-        pathParameters: {'inviteId': invite.id},
-      ),
-    );
-  }
-
-  Widget _buildSquadRow(
-    BuildContext context, {
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-    Widget? badge,
-  }) {
+    if (member == null) return null;
     final squadColor = context.themeColors.squad;
     return _MoreRow(
       key: const Key('profile-squad-row'),
-      icon: icon,
+      icon: Icons.bolt_rounded,
       iconColor: squadColor,
       iconBackground: squadColor.withValues(alpha: 0.14),
-      title: title,
-      subtitle: subtitle,
-      subtitleMaxLines: 3,
-      badge: badge,
-      onTap: onTap,
+      title: 'NexaGO Squad',
+      subtitle:
+          '${formatBRLFromCents(member.earnings.totalCents)} '
+          '${member.isPilot ? 'no piloto' : 'no ciclo'} · '
+          'código ${member.code}',
+      subtitleMaxLines: 2,
+      badge: SquadTierBadge(member.tier, small: true),
+      onTap: () => context.pushNamed(AppRouteNames.squad),
     );
   }
 }

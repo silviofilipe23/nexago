@@ -1,22 +1,49 @@
 import 'package:intl/intl.dart';
 
+import '../../../tournaments/domain/kob/kob_athlete_history.dart';
+import '../../../tournaments/domain/kob/kob_words.dart';
 import '../../../tournaments/domain/tournament_detail_logic.dart';
 import '../../../tournaments/domain/tournament_detail_model.dart';
 import '../../../tournaments/domain/tournament_discovery_models.dart';
 import '../../../tournaments/domain/tournament_match.dart';
 import '../../../tournaments/domain/tournament_match_display.dart';
+import '../../../tournaments/domain/tournament_matches_logic.dart';
 import 'athlete_match_history_models.dart';
 import 'athlete_tournament_detail_models.dart';
 
+/// XP de uma vitória em torneio, como a tela sempre mostrou.
+const _xpPerWin = 40;
+
+/// Palavras do Rei/Rainha da Praia quando TODA a campanha foi neste formato;
+/// `null` em qualquer outro caso.
+KobWords? _kobCampaignWords(
+  List<TournamentMatch> matches,
+  TournamentDetail? tournamentDoc,
+) {
+  if (matches.isEmpty || !matches.every((m) => m.isKingOfBeach)) return null;
+  final offer = findTournamentCategoryOffer(
+    tournamentDoc: tournamentDoc,
+    categoryId: matches.first.categoryId,
+  );
+  return offer == null ? KobWords.male : kobWordsForCategory(offer);
+}
+
+/// [athleteTeamIds] são todas as equipes do atleta: cada partida resolve o lado
+/// dele sozinha. [kobNames] traz adversários e parceiro dos jogos do Rei/Rainha
+/// da Praia, por id da partida.
 AthleteTournamentDetail buildAthleteTournamentDetail({
   required String tournamentId,
   required AthleteTournamentHistoryItem summary,
   required TournamentDetail? tournamentDoc,
   required List<TournamentMatch> tournamentMatches,
-  required String athleteTeamId,
+  required Set<String> athleteTeamIds,
   required Map<String, String> opponentNames,
+  Map<String, KobMatchNames> kobNames = const {},
 }) {
+  final kobWords = _kobCampaignWords(tournamentMatches, tournamentDoc);
   final placementLabel = switch (summary.placement) {
+    1 when kobWords != null =>
+      '${kobWords.fullTitle.toUpperCase()} • 1º LUGAR',
     1 => 'CAMPEÃO • 1º LUGAR',
     2 => '2º LUGAR',
     3 => '3º LUGAR',
@@ -52,7 +79,15 @@ AthleteTournamentDetail buildAthleteTournamentDetail({
       tournamentDoc?.city.trim().isNotEmpty == true ? tournamentDoc!.city : '—';
 
   final games = summary.wins + summary.losses;
-  final tag = summary.losses == 0 && summary.wins > 0 ? 'INVICTO' : 'CAMPANHA';
+  final undefeated = kobWords?.isFemale ?? false ? 'INVICTA' : 'INVICTO';
+  final tag = summary.losses == 0 && summary.wins > 0 ? undefeated : 'CAMPANHA';
+  // O Rei/Rainha da Praia não dá XP: as vitórias dele ficam fora da conta.
+  final winsWithXp = summary.wins -
+      tournamentMatches
+          .where(
+            (m) => m.isKingOfBeach && matchWonByAnyTeam(m, athleteTeamIds),
+          )
+          .length;
 
   return AthleteTournamentDetail(
     tournamentId: tournamentId,
@@ -62,7 +97,7 @@ AthleteTournamentDetail buildAthleteTournamentDetail({
     gamesCount: games,
     wins: summary.wins,
     losses: summary.losses,
-    xpEarned: summary.wins * 40,
+    xpEarned: kobWords == null ? winsWithXp * _xpPerWin : null,
     venueName: venueName,
     venueCity: venueCity,
     partner: const AthleteTournamentPartner(
@@ -71,19 +106,29 @@ AthleteTournamentDetail buildAthleteTournamentDetail({
       name: 'Sua dupla',
       monthsTogetherLabel: '',
     ),
+    formatInfo: kobWords == null
+        ? null
+        : AthleteTournamentFormatInfo(
+            name: kobWords.fullTitle,
+            note: kobWords.isFemale
+                ? 'Parceira diferente a cada rodada'
+                : 'Parceiro diferente a cada rodada',
+          ),
     campaignTag: tag,
     matches: _campaignMatches(
       tournamentMatches: tournamentMatches,
-      athleteTeamId: athleteTeamId,
+      athleteTeamIds: athleteTeamIds,
       opponentNames: opponentNames,
+      kobNames: kobNames,
     ),
   );
 }
 
 List<AthleteTournamentCampaignMatch> _campaignMatches({
   required List<TournamentMatch> tournamentMatches,
-  required String athleteTeamId,
+  required Set<String> athleteTeamIds,
   required Map<String, String> opponentNames,
+  required Map<String, KobMatchNames> kobNames,
 }) {
   // A campanha do atleta é uma sequência de DUELOS: rótulo de fase, adversário
   // e placar saem dos dois lados. Uma rodada KOTC sairia daqui como "vs
@@ -102,10 +147,11 @@ List<AthleteTournamentCampaignMatch> _campaignMatches({
   });
 
   return sorted.map((match) {
-    final opponentId = match.opponentTeamIdFor(athleteTeamId);
-    final opponent = opponentId != null
-        ? opponentNames[opponentId] ?? 'Adversário'
-        : 'Adversário';
+    final athleteTeamId = athleteTeamIdInMatch(match, athleteTeamIds) ?? '';
+    final names = kobNames[match.id];
+    final opponent = names?.opponents ??
+        opponentNames[match.opponentTeamIdFor(athleteTeamId)] ??
+        'Adversário';
     final stageLabel = match.poolId.trim().isNotEmpty
         ? 'Grupo ${match.poolId.trim()}'
         : matchRoundLabel(match);
@@ -121,6 +167,7 @@ List<AthleteTournamentCampaignMatch> _campaignMatches({
       stageLabel: stageLabel.toUpperCase(),
       playedAt: playedAt,
       opponentLabel: 'vs $opponent',
+      partnerLabel: names?.partnerLabel,
       scoreDisplay: score,
       result: match.athleteTeamWon(athleteTeamId)
           ? AthleteMatchResult.win

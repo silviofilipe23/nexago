@@ -16,6 +16,8 @@ class AthleteMatchHistoryItem {
     required this.competitionLabel,
     required this.scoreDisplay,
     this.setsDisplay,
+    this.partnerLabel,
+    this.stageLabel,
     this.isMvp = false,
   });
 
@@ -26,9 +28,25 @@ class AthleteMatchHistoryItem {
   final String competitionLabel;
   final String scoreDisplay;
   final String? setsDisplay;
+
+  /// Rei/Rainha da Praia: quem jogou ao lado NESTE jogo ("com Ana"). `null` na
+  /// dupla fixa, em que o parceiro não muda.
+  final String? partnerLabel;
+
+  /// Rei/Rainha da Praia: a fase pelo nome do formato ("Segunda fase").
+  final String? stageLabel;
   final bool isMvp;
 
   bool get isWin => result == AthleteMatchResult.win;
+
+  /// "com Ana · Segunda fase"; `null` quando não há nada a dizer.
+  String? get lineupLine {
+    final parts = [
+      if (partnerLabel case final partner?) partner,
+      if (stageLabel case final stage?) stage,
+    ];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
 }
 
 class MonthlyWinLossBar {

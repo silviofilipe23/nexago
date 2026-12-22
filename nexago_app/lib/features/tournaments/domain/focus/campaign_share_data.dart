@@ -1,3 +1,4 @@
+import '../kob/kob_athlete_history.dart';
 import '../tournament_match.dart';
 import '../tournament_match_display.dart';
 import '../tournament_match_status.dart';
@@ -31,6 +32,20 @@ CampaignPlacement campaignPlacementOf(
     final winner = m.winnerId?.trim() ?? '';
     if (winner.isEmpty) return null;
     return matchWonByAnyTeam(m, myTeamIds) ? 'win' : 'loss';
+  }
+
+  // Rei/Rainha da Praia: a final não é de duas duplas, é de dois finalistas. O
+  // parceiro escolhido vence o jogo, mas não leva o título.
+  if (mine.any((m) => m.isKingOfBeach)) {
+    return switch (kobPlacementOf(
+      myCategoryMatches: mine,
+      state: null,
+      myTeamIds: myTeamIds,
+    )) {
+      1 => CampaignPlacement.champion,
+      2 => CampaignPlacement.runnerUp,
+      _ => CampaignPlacement.none,
+    };
   }
 
   final finals = mine.where(isFinalMatchTypeOf).toList();

@@ -3,6 +3,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../organizer/data/match_point_write.dart';
 import '../domain/tournament_match.dart';
 import '../domain/tournament_match_point_event.dart';
+import '../domain/tournament_matches_logic.dart';
+import '../domain/tournament_team.dart';
 import 'nexago_artifacts_paths.dart';
 import 'tournament_match_mapper.dart';
 import 'tournament_match_point_event_mapper.dart';
@@ -220,6 +222,47 @@ class TournamentMatchesRepository {
     }
     return _sortMatches(byId.values.toList());
   }
+
+  /// Todas as partidas do atleta, em qualquer formato. No Rei/Rainha da Praia
+  /// `teamAId`/`teamBId` são chaves de lado, então o jogo só é achado pelo
+  /// elenco, e o elenco é feito das equipes solo.
+  Future<List<TournamentMatch>> getByAthleteTeams(
+    Iterable<TournamentTeam> teams,
+  ) async {
+    final lists = await Future.wait([
+      getByTeamIds([for (final team in teams) team.id]),
+      getKobBySoloTeamIds([
+        for (final team in teams)
+          if (team.isSolo) team.id,
+      ]),
+    ]);
+    return _sortMatches(dedupeMatchesById(lists));
+  }
+
+  /// Partidas do Rei/Rainha da Praia com alguma dessas equipes solo no elenco.
+  Future<List<TournamentMatch>> getKobBySoloTeamIds(
+    Iterable<String> soloTeamIds,
+  ) async {
+    final ids = {
+      for (final id in soloTeamIds)
+        if (id.trim().isNotEmpty) id.trim(),
+    }.toList();
+    if (ids.isEmpty) return const [];
+
+    final snaps = await Future.wait([
+      for (var i = 0; i < ids.length; i += _maxArrayContainsAny)
+        _matches
+            .where(
+              'kobTeamIds',
+              arrayContainsAny: ids.skip(i).take(_maxArrayContainsAny).toList(),
+            )
+            .get(),
+    ]);
+    return _sortMatches(dedupeMatchesById(snaps.map(_mapAndSort)));
+  }
+
+  /// Teto de valores do Firestore num `array-contains-any`.
+  static const _maxArrayContainsAny = 30;
 
   List<TournamentMatch> _mapAndSort(
     QuerySnapshot<Map<String, dynamic>> snap,

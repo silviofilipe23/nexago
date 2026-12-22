@@ -6,6 +6,7 @@ import 'package:nexago_app/core/theme/app_typography.dart';
 import 'package:nexago_app/core/ui/nexa_card.dart';
 
 import '../../../domain/kob/kob_athletes.dart';
+import '../../../domain/kob/kob_focus_texts.dart';
 import '../../../domain/kob/kob_phases_view.dart';
 import '../../../domain/kob/kob_words.dart';
 import '../../../domain/tournament_match.dart';
@@ -36,12 +37,8 @@ class KobRoundCard extends StatelessWidget {
     for (final match in round.matches) {
       final info = match.kob;
       if (info == null) continue;
-      for (final id in myTeamIds) {
-        final partner = info.partnerOf(id);
-        if (partner == null) continue;
-        final rivals = athletes.namesOf(info.opponentsOf(id), separator: ' e ');
-        return 'Você joga com ${athletes.nameOf(partner)} contra $rivals.';
-      }
+      final line = kobLineupSentence(info, myTeamIds, athletes);
+      if (line != null) return line;
     }
     return null;
   }

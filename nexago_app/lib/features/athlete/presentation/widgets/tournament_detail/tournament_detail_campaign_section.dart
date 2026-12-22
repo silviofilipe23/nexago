@@ -161,6 +161,15 @@ class _CampaignRow extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
+                              if (match.partnerLabel case final partner?)
+                                Text(
+                                  partner,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: context.themeColors.onSurfaceMuted,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                             ],
                           ),
                         ),

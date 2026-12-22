@@ -1,9 +1,12 @@
 import 'package:intl/intl.dart';
 
+import '../../../tournaments/domain/kob/kob_athlete_history.dart';
+import '../../../tournaments/domain/kob/kob_labels.dart';
 import '../../../tournaments/domain/tournament_detail_model.dart';
 import '../../../tournaments/domain/tournament_match.dart';
 import '../../../tournaments/domain/tournament_match_display.dart';
 import '../../../tournaments/domain/tournament_match_status.dart';
+import '../../../tournaments/domain/tournament_matches_logic.dart';
 import 'athlete_match_history_models.dart';
 import 'athlete_tournament_detail_mapper.dart';
 
@@ -23,12 +26,17 @@ class AthleteMatchHistoryMapperContext {
     required this.tournamentNames,
     required this.teamDisplayNames,
     this.tournamentDetails = const {},
+    this.kobNames = const {},
   });
 
   final Set<String> athleteTeamIds;
   final Map<String, String> tournamentNames;
   final Map<String, String> teamDisplayNames;
   final Map<String, TournamentDetail> tournamentDetails;
+
+  /// Rei/Rainha da Praia: adversários e parceiro de cada jogo, por id da
+  /// partida. As duplas mudam a cada rodada, então não há nome por equipe.
+  final Map<String, KobMatchNames> kobNames;
 }
 
 AthleteMatchHistoryItem? mapMatchToHistoryItem({
@@ -37,16 +45,20 @@ AthleteMatchHistoryItem? mapMatchToHistoryItem({
 }) {
   if (!TournamentMatchStatus.isCompleted(match.status)) return null;
 
-  final athleteTeamId = _athleteTeamIdForMatch(match, context.athleteTeamIds);
+  final athleteTeamId = athleteTeamIdInMatch(match, context.athleteTeamIds);
   if (athleteTeamId == null) return null;
 
   final playedAt = playedAtForMatch(match);
   if (playedAt == null) return null;
 
-  final opponentTeamId = match.opponentTeamIdFor(athleteTeamId);
-  final opponentLabel = opponentTeamId != null
-      ? context.teamDisplayNames[opponentTeamId] ?? opponentTeamId
-      : 'Adversário';
+  final kob = match.kob;
+  final kobNames = context.kobNames[match.id];
+  final opponentTeamId =
+      kob == null ? match.opponentTeamIdFor(athleteTeamId) : null;
+  final opponentLabel = kobNames?.opponents ??
+      (opponentTeamId != null
+          ? context.teamDisplayNames[opponentTeamId] ?? opponentTeamId
+          : 'Adversário');
 
   final tournamentName =
       context.tournamentNames[match.tournamentId] ?? 'Torneio';
@@ -76,16 +88,30 @@ AthleteMatchHistoryItem? mapMatchToHistoryItem({
     competitionLabel: competitionLabel,
     scoreDisplay: scoreDisplay,
     setsDisplay: setsDisplay.isEmpty ? null : setsDisplay,
+    partnerLabel: kobNames?.partnerLabel,
+    stageLabel: kob == null ? null : kobPhaseLabel(kob),
   );
 }
 
-String? _athleteTeamIdForMatch(
-  TournamentMatch match,
-  Set<String> athleteTeamIds,
-) {
-  if (athleteTeamIds.contains(match.teamAId)) return match.teamAId;
-  if (athleteTeamIds.contains(match.teamBId)) return match.teamBId;
-  return null;
+/// Colocação no Rei/Rainha da Praia, só quando o torneio foi disputado em uma
+/// categoria: com mais de uma, o selo não diria de qual delas é.
+int _kobPlacementInTournament({
+  required List<TournamentMatch> matches,
+  required TournamentDetail? tournamentDoc,
+  required Set<String> athleteTeamIds,
+}) {
+  final categoryIds = {for (final match in matches) match.categoryId};
+  if (categoryIds.length != 1 || !matches.first.isKingOfBeach) return 0;
+  final offer = findTournamentCategoryOffer(
+    tournamentDoc: tournamentDoc,
+    categoryId: categoryIds.first,
+  );
+  return kobPlacementOf(
+        myCategoryMatches: matches,
+        state: offer?.kob,
+        myTeamIds: athleteTeamIds,
+      ) ??
+      0;
 }
 
 List<AthleteTournamentHistoryItem> buildTournamentHistoryItems({
@@ -112,7 +138,7 @@ List<AthleteTournamentHistoryItem> buildTournamentHistoryItems({
     DateTime? latestPlayedAt;
 
     for (final match in tournamentMatches) {
-      final teamId = _athleteTeamIdForMatch(match, athleteTeamIds);
+      final teamId = athleteTeamIdInMatch(match, athleteTeamIds);
       if (teamId == null || !TournamentMatchStatus.isCompleted(match.status)) {
         continue;
       }
@@ -141,6 +167,12 @@ List<AthleteTournamentHistoryItem> buildTournamentHistoryItems({
             ? formatTournamentPeriodFromDate(latestPlayedAt)
             : '');
 
+    final placement = _kobPlacementInTournament(
+      matches: tournamentMatches,
+      tournamentDoc: tournamentDetails[tournamentId],
+      athleteTeamIds: athleteTeamIds,
+    );
+
     items.add(
       AthleteTournamentHistoryItem(
         id: tournamentId,
@@ -150,8 +182,8 @@ List<AthleteTournamentHistoryItem> buildTournamentHistoryItems({
         periodLabel: periodLabel,
         categoryLabel: categoryLabel ?? '',
         genderLabel: inferGenderLabel(categoryLabel ?? ''),
-        placement: 0,
-        medal: TournamentPlacement.other,
+        placement: placement,
+        medal: AthleteTournamentHistoryItem.medalForPlacement(placement),
         wins: wins,
         losses: losses,
       ),

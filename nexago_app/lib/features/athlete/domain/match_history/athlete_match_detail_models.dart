@@ -248,6 +248,7 @@ class AthleteMatchDetail {
     this.isParticipantView = true,
     this.winnerTeamId,
     this.isMatchLive = false,
+    this.isKingOfBeach = false,
   });
 
   final String id;
@@ -290,6 +291,10 @@ class AthleteMatchDetail {
   final bool isParticipantView;
   final String? winnerTeamId;
   final bool isMatchLive;
+
+  /// Rei/Rainha da Praia: as duplas são só deste jogo. Nada que compare equipes
+  /// fixas faz sentido aqui (confronto direto, probabilidade, XP).
+  final bool isKingOfBeach;
 
   bool get isWin => result == AthleteMatchResult.win;
   bool get hasMvp => mvpSummary != null && mvpSummary!.isNotEmpty;
@@ -334,6 +339,7 @@ class AthleteMatchDetail {
     bool? isParticipantView,
     String? winnerTeamId,
     bool? isMatchLive,
+    bool? isKingOfBeach,
   }) {
     return AthleteMatchDetail(
       id: id ?? this.id,
@@ -372,6 +378,7 @@ class AthleteMatchDetail {
       isParticipantView: isParticipantView ?? this.isParticipantView,
       winnerTeamId: winnerTeamId ?? this.winnerTeamId,
       isMatchLive: isMatchLive ?? this.isMatchLive,
+      isKingOfBeach: isKingOfBeach ?? this.isKingOfBeach,
     );
   }
 }

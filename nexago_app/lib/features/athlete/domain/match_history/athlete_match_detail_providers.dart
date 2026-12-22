@@ -6,9 +6,13 @@ import '../../../../core/auth/auth_providers.dart';
 import '../../../ranking/domain/ranking_providers.dart';
 import 'package:nexago_app/core/profiles/app_user_profile.dart';
 import '../../../tournaments/domain/compete_hub_models.dart';
+import '../../../tournaments/domain/kob/kob_words.dart';
+import '../../../tournaments/domain/tournament_detail_logic.dart';
+import '../../../tournaments/domain/tournament_discovery_models.dart';
 import '../../../tournaments/domain/tournament_match.dart';
 import '../../../tournaments/domain/tournament_match_point_event.dart';
 import '../../../tournaments/domain/tournament_match_display.dart';
+import '../../../tournaments/domain/tournament_matches_logic.dart';
 import '../../../tournaments/domain/tournament_team.dart';
 import '../../../tournaments/data/tournament_matches_repository.dart';
 import '../../../tournaments/data/tournament_teams_repository.dart';
@@ -222,30 +226,14 @@ Future<AthleteMatchDetail?> _resolveAthleteMatchDetail({
 }) async {
   final teamIds = await teamsRepo.teamIdsForAthlete(uid);
 
-  final teamA = match.teamAId.trim();
-  final teamB = match.teamBId.trim();
-  final String? perspectiveTeamId;
-  if (teamA.isNotEmpty && teamIds.contains(teamA)) {
-    perspectiveTeamId = teamA;
-  } else if (teamB.isNotEmpty && teamIds.contains(teamB)) {
-    perspectiveTeamId = teamB;
-  } else {
-    perspectiveTeamId = null;
-  }
+  final perspectiveTeamId = athleteSideKey(match, teamIds);
 
-  final idsToLoad = <String>{};
-  if (perspectiveTeamId != null) {
-    final opponent = match.opponentTeamIdFor(perspectiveTeamId);
-    if (opponent != null && opponent.isNotEmpty) {
-      idsToLoad.add(perspectiveTeamId);
-      idsToLoad.add(opponent);
-    } else if (perspectiveTeamId.isNotEmpty) {
-      idsToLoad.add(perspectiveTeamId);
-    }
-  } else {
-    if (teamA.isNotEmpty) idsToLoad.add(teamA);
-    if (teamB.isNotEmpty) idsToLoad.add(teamB);
-  }
+  // No Rei/Rainha da Praia a chave de lado não tem doc: quem existe são as
+  // equipes solo dos quatro atletas.
+  final idsToLoad = {
+    for (final id in match.kob?.teamIds ?? [match.teamAId, match.teamBId])
+      if (id.trim().isNotEmpty) id.trim(),
+  };
 
   final teams = idsToLoad.isEmpty
       ? <String, TournamentTeam>{}
@@ -268,12 +256,17 @@ Future<AthleteMatchDetail?> _resolveAthleteMatchDetail({
     {match.tournamentId},
   );
 
-  final categoryLabel = await _categoryLabelForMatch(
+  final category = await _categoryOfferForMatch(
     tournamentsRepo: tournamentsRepo,
     tournamentId: match.tournamentId,
     categoryId: match.categoryId,
+  );
+  final categoryLabel = _categoryLabelForMatch(
+    category: category,
     stageLabel: matchRoundLabel(match),
   );
+  final kobWords =
+      category == null ? KobWords.male : kobWordsForCategory(category);
 
   final displayNameOverrides = <String, String>{};
   if (athleteProfile != null && athleteProfile.id == uid) {
@@ -296,6 +289,7 @@ Future<AthleteMatchDetail?> _resolveAthleteMatchDetail({
       displayNameOverrides: displayNameOverrides,
       categoryLabelOverride: categoryLabel,
       pointEvents: pointEvents,
+      kobWords: kobWords,
     ),
   );
 
@@ -353,6 +347,24 @@ Future<AthleteMatchDetail?> _resolveAthleteMatchDetail({
     }
   }
 
+  final myTeamId = athleteTeamIdInMatch(match, teamIds);
+  if (match.isKingOfBeach &&
+      myTeamId != null &&
+      mapped.phase == MatchDetailPhase.scheduled) {
+    detail = mapped.copyWith(
+      formRows: buildKobFormRows(
+        match: match,
+        myTeamId: myTeamId,
+        athletesMatches: await matchRepo.getKobBySoloTeamIds(idsToLoad),
+        names: {
+          for (final team in teams.values)
+            if (profiles[team.memberIds.firstOrNull] case final profile?)
+              team.id: appUserDisplayName(profile),
+        },
+      ),
+    );
+  }
+
   // O selo do pôster nomeia o grupo pela posição dele entre os grupos do
   // torneio ("Grupo A · rodada 2"), como o portal — daí a lista completa.
   final tournamentMatches = match.poolId.trim().isEmpty
@@ -367,6 +379,7 @@ Future<AthleteMatchDetail?> _resolveAthleteMatchDetail({
       categoryName: categoryLabel,
       teams: teams,
       profiles: profiles,
+      kobWords: kobWords,
     ),
   );
 }
@@ -377,36 +390,37 @@ String? _participantRoleLabel(CompeteHubUserRanking? ranking) {
   return 'VOCÊ • $label';
 }
 
-Future<String?> _categoryLabelForMatch({
+Future<TournamentCategoryOffer?> _categoryOfferForMatch({
   required TournamentsRepository tournamentsRepo,
   required String tournamentId,
   required String categoryId,
-  required String stageLabel,
 }) async {
   final catId = categoryId.trim();
   if (catId.isEmpty) return null;
 
   try {
     final details = await tournamentsRepo.getTournamentDetails({tournamentId});
-    final tournament = details[tournamentId];
-    if (tournament == null) return null;
-
-    for (final offer in tournament.categoryOffers) {
-      if (offer.id.trim() == catId) {
-        final name = offer.name.trim();
-        if (name.isEmpty) return null;
-        final stage = stageLabel.trim();
-        if (stage.isNotEmpty &&
-            !name.toLowerCase().contains(stage.toLowerCase())) {
-          return '$name · $stage';
-        }
-        return name;
-      }
-    }
+    return details[tournamentId]
+        ?.categoryOffers
+        .where((offer) => offer.id.trim() == catId)
+        .firstOrNull;
   } catch (_) {
+    // Sem a categoria a tela segue de pé, só com menos rótulo.
     return null;
   }
-  return null;
+}
+
+String? _categoryLabelForMatch({
+  required TournamentCategoryOffer? category,
+  required String stageLabel,
+}) {
+  final name = category?.name.trim() ?? '';
+  if (name.isEmpty) return null;
+  final stage = stageLabel.trim();
+  if (stage.isNotEmpty && !name.toLowerCase().contains(stage.toLowerCase())) {
+    return '$name · $stage';
+  }
+  return name;
 }
 
 Stream<R> _combineLatest2<A, B, R>(

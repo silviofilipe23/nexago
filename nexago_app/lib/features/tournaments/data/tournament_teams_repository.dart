@@ -11,22 +11,28 @@ class TournamentTeamsRepository {
   CollectionReference<Map<String, dynamic>> get _teams =>
       _firestore.collection(NexagoArtifactsPaths.teamsCollection());
 
-  Future<Set<String>> teamIdsForAthlete(String uid) async {
+  Future<Set<String>> teamIdsForAthlete(String uid) async => {
+        for (final team in await teamsForAthlete(uid)) team.id,
+      };
+
+  /// As equipes do atleta com o elenco, para quem precisa saber quais são solo
+  /// (`TournamentTeam.isSolo`) além dos ids.
+  Future<List<TournamentTeam>> teamsForAthlete(String uid) async {
     final id = uid.trim();
-    if (id.isEmpty) return {};
+    if (id.isEmpty) return const [];
 
     final results = await Future.wait([
       _teams.where('player1Id', isEqualTo: id).get(),
       _teams.where('player2Id', isEqualTo: id).get(),
     ]);
 
-    final ids = <String>{};
+    final teams = <String, TournamentTeam>{};
     for (final snap in results) {
       for (final doc in snap.docs) {
-        ids.add(doc.id);
+        teams[doc.id] = TournamentTeam.fromFirestore(doc);
       }
     }
-    return ids;
+    return teams.values.toList();
   }
 
   Future<Map<String, TournamentTeam>> getTeamsByIds(Set<String> teamIds) async {

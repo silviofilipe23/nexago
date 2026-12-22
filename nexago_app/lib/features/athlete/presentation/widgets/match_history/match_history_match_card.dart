@@ -106,6 +106,18 @@ class MatchHistoryMatchCard extends StatelessWidget {
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
+                                    if (match.lineupLine case final lineup?)
+                                      Text(
+                                        lineup,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: context
+                                                  .themeColors
+                                                  .onSurface,
+                                            ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                     Text(
                                       match.competitionLabel,
                                       style: theme.textTheme.bodySmall

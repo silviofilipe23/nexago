@@ -2,6 +2,8 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/profiles/app_user_profile.dart';
 import '../../../tournaments/domain/kob/kob_labels.dart';
+import '../../../tournaments/domain/kob/kob_side_teams.dart';
+import '../../../tournaments/domain/kob/kob_words.dart';
 import '../../../tournaments/domain/tournament_match.dart';
 import '../../../tournaments/domain/tournament_match_display.dart';
 import '../../../tournaments/domain/tournament_match_set.dart';
@@ -19,6 +21,10 @@ import 'match_share_poster_data.dart';
 /// [tournamentMatches] são as partidas do torneio, usadas só para nomear o
 /// grupo e numerar a rodada. Lista vazia degrada para o rótulo isolado da
 /// partida.
+///
+/// No Rei/Rainha da Praia [teams] traz as equipes solo dos atletas: as duplas
+/// deste jogo são montadas pelo elenco, e [kobWords] concorda as vagas com o
+/// gênero da categoria.
 MatchSharePosterData buildMatchSharePosterData({
   required TournamentMatch match,
   required List<TournamentMatch> tournamentMatches,
@@ -26,7 +32,12 @@ MatchSharePosterData buildMatchSharePosterData({
   String? categoryName,
   Map<String, TournamentTeam> teams = const {},
   Map<String, AppUserProfile> profiles = const {},
+  KobWords kobWords = KobWords.male,
 }) {
+  final pairs = match.isKingOfBeach ? kobSideTeams(match, teams) : teams;
+  String? descriptionOf(String? raw) => raw != null && match.isVacantKingOfBeach
+      ? kobWords.sideText(raw)
+      : raw;
   final (setWinsA, setWinsB) = matchSharePosterSetWins(match);
   final live = TournamentMatchStatus.isInProgress(match.status);
   final finished = TournamentMatchStatus.isCompleted(match.status);
@@ -42,14 +53,14 @@ MatchSharePosterData buildMatchSharePosterData({
     finished: finished,
     teamA: _team(
       teamId: match.teamAId,
-      description: match.teamADescription,
-      teams: teams,
+      description: descriptionOf(match.teamADescription),
+      teams: pairs,
       profiles: profiles,
     ),
     teamB: _team(
       teamId: match.teamBId,
-      description: match.teamBDescription,
-      teams: teams,
+      description: descriptionOf(match.teamBDescription),
+      teams: pairs,
       profiles: profiles,
     ),
     winner: finished && winnerId.isNotEmpty

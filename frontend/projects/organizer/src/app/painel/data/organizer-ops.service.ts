@@ -1,6 +1,7 @@
 import { httpsCallable } from 'firebase/functions';
 import { spDayKey } from './auto-schedule-preview';
 import { organizerFunctions } from './functions';
+import type { KobBracketConfig } from './kob';
 import type { DrawFormat, DrawSessionConfig } from './draw-session.model';
 import type { PrizeAward, PrizeDrawRules } from './prize-draw.model';
 import type { PrizeUpsertPayload } from './prize-requirements';
@@ -69,10 +70,11 @@ export function revokeSpotPassLink(linkId: string): Promise<void> {
 export interface GenerateBracketParams {
   tournamentId: string;
   categoryId: string;
-  format: 'groups_knockout' | 'single_elimination' | 'double_elimination' | 'king_of_court' | 'round_robin' | 'qualify_knockout';
+  format: 'groups_knockout' | 'single_elimination' | 'double_elimination' | 'king_of_court' | 'round_robin' | 'qualify_knockout' | 'king_of_beach';
   seeds?: string[];
   groupsPreview?: Array<{ id: string; teamIds: string[] }>;
-  bracketConfig?: Record<string, unknown>;
+  /** Cada formato manda os seus campos; os do Rei/Rainha da Praia são tipados. */
+  bracketConfig?: Record<string, unknown> & Partial<KobBracketConfig>;
   force?: boolean;
 }
 
@@ -674,6 +676,51 @@ export function removeKocTeam(params: { matchId: string; teamId: string; descrip
     teamId: params.teamId.trim(),
     description: params.description.trim(),
   });
+}
+
+// ── Rei/Rainha da Praia (fases) ───────────────────────────────────────────────
+// Recusas do servidor vêm em `error.details` — leia com `kobErrorDetails` (`kob.ts`).
+
+export interface KobBuildSecondStageParams {
+  tournamentId: string;
+  categoryId: string;
+  /** Ordem confirmada pelo organizador quando o empate cruza a linha de corte (`kob_cut_tie`). */
+  confirmedOrder?: string[];
+}
+
+export function kobBuildSecondStagePayload(params: KobBuildSecondStageParams): Record<string, unknown> {
+  return {
+    tournamentId: params.tournamentId.trim(),
+    categoryId: params.categoryId.trim(),
+    ...(params.confirmedOrder ? { confirmedOrder: [...params.confirmedOrder] } : {}),
+  };
+}
+
+/** Preenche as vagas da segunda fase com os classificados da classificatória. */
+export function kobBuildSecondStage(params: KobBuildSecondStageParams): Promise<{ qualified: string[] }> {
+  return call('kobBuildSecondStage', kobBuildSecondStagePayload(params));
+}
+
+export interface KobBuildFinalParams {
+  tournamentId: string;
+  categoryId: string;
+  /** Parceiro do 1º finalista, depois o do 2º. */
+  partners: [string, string];
+  confirmedOrder?: [string, string];
+}
+
+export function kobBuildFinalPayload(params: KobBuildFinalParams): Record<string, unknown> {
+  return {
+    tournamentId: params.tournamentId.trim(),
+    categoryId: params.categoryId.trim(),
+    partners: [...params.partners],
+    ...(params.confirmedOrder ? { confirmedOrder: [...params.confirmedOrder] } : {}),
+  };
+}
+
+/** Monta a final: os dois finalistas, cada um com o parceiro escolhido. */
+export function kobBuildFinal(params: KobBuildFinalParams): Promise<{ finalists: [string, string] }> {
+  return call('kobBuildFinal', kobBuildFinalPayload(params));
 }
 
 // ── Sorteio de brindes (prize-draws) ─────────────────────────────────────────

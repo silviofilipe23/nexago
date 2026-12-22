@@ -6,6 +6,7 @@ import 'package:nexago_app/core/theme/app_theme.dart';
 import 'package:nexago_app/features/arenas/domain/my_booking_item.dart';
 import 'package:nexago_app/features/arenas/domain/my_booking_payment.dart';
 import 'package:nexago_app/features/arenas/domain/my_bookings_providers.dart';
+import 'package:nexago_app/features/athlete/domain/athlete_home_taglines.dart';
 import 'package:nexago_app/features/athlete/domain/gamification_models.dart';
 import 'package:nexago_app/features/athlete/domain/gamification_providers.dart';
 import 'package:nexago_app/features/athlete/presentation/athlete_home_page.dart';
@@ -18,6 +19,10 @@ Future<void> _pump(
   List<MyBookingItem> bookings, {
   AthleteFocusHomeTarget? focus,
 }) async {
+  // Tela alta: o hero do Focus tem 440 de altura e os atalhos vêm embaixo.
+  tester.view.physicalSize = const Size(390, 2000);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -51,19 +56,34 @@ Future<void> _pump(
 void main() {
   setUpAll(() => initializeDateFormatting('pt_BR'));
 
+  testWidgets('topo sem frase do dia embaixo do nome', (tester) async {
+    await _pump(tester, const []);
+    expect(find.textContaining('Oi, '), findsOneWidget);
+    for (final phrase in athleteHomeTaglines.values.expand((p) => p)) {
+      expect(find.text(phrase), findsNothing, reason: phrase);
+    }
+  });
+
   testWidgets('sem reserva: o card não aparece', (tester) async {
     await _pump(tester, const []);
     expect(find.byKey(const Key('home-next-booking')), findsNothing);
     expect(find.text('Sem próxima reserva agendada.'), findsNothing);
   });
 
-  testWidgets('com reserva futura: o card compacto aparece', (tester) async {
+  testWidgets('com reserva futura: o card grande aparece, sem "1 de N"', (
+    tester,
+  ) async {
     await _pump(tester, [_futureBooking()]);
     expect(find.byKey(const Key('home-next-booking')), findsOneWidget);
-    expect(find.text('Arena Sol · Quadra 2'), findsOneWidget);
+    expect(find.text('Arena Sol'), findsOneWidget);
+    expect(find.textContaining('Quadra 2'), findsOneWidget);
+    expect(find.byKey(const Key('home-booking-maps')), findsOneWidget);
+    // Um card só: sem contador nem pontinhos.
+    expect(find.byKey(const Key('home-now-counter')), findsNothing);
+    expect(find.byKey(const Key('home-now-pager')), findsNothing);
   });
 
-  testWidgets('dia do evento: card do Modo Focus no topo, acima da reserva',
+  testWidgets('dia do evento: o Focus é o 1º card e a reserva vem depois',
       (tester) async {
     await _pump(
       tester,
@@ -74,20 +94,28 @@ void main() {
       ),
     );
 
-    final focusTop = tester.getTopLeft(find.text('MODO FOCUS')).dy;
+    expect(find.byKey(const Key('home-focus-card-cta')), findsOneWidget);
+    expect(find.text('1 de 2'), findsOneWidget);
+    expect(find.textContaining('Depois: reserva'), findsOneWidget);
     expect(
-      focusTop,
-      lessThan(tester.getTopLeft(find.byKey(const Key('home-next-booking'))).dy),
-    );
-    expect(
-      focusTop,
+      tester.getTopLeft(find.byKey(const Key('home-focus-card-cta'))).dy,
       lessThan(tester.getTopLeft(find.byType(AthleteHomeShortcutsGrid)).dy),
     );
+
+    // Desliza: a reserva é o 2º card, e no último não há "Depois".
+    await tester.drag(
+      find.byKey(const Key('home-now-carousel')),
+      const Offset(-400, 0),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('home-next-booking')), findsOneWidget);
+    expect(find.text('2 de 2'), findsOneWidget);
+    expect(find.byKey(const Key('home-now-later')), findsNothing);
   });
 
   testWidgets('fora do dia do evento: sem card do Focus', (tester) async {
     await _pump(tester, [_futureBooking()]);
-    expect(find.text('MODO FOCUS'), findsNothing);
+    expect(find.byKey(const Key('home-focus-card-cta')), findsNothing);
   });
 }
 

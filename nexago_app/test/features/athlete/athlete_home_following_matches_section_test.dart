@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:nexago_app/core/router/routes.dart';
+import 'package:nexago_app/features/organizer/domain/match_ops/match_ops_providers.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/athlete_home/athlete_home_following_matches_section.dart';
 import 'package:nexago_app/features/tournaments/domain/followed_match.dart';
 import 'package:nexago_app/features/tournaments/domain/followed_matches_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_match.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_match_card_view_model.dart';
+import 'package:nexago_app/features/tournaments/domain/tournament_match_set.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_match_status.dart';
 
 FollowedMatch followOf({
@@ -24,6 +29,8 @@ FollowedMatch followOf({
 TournamentMatch _match({
   required String id,
   String status = TournamentMatchStatus.scheduled,
+  List<TournamentMatchSet> sets = const [],
+  int? currentSetIndex,
 }) {
   return TournamentMatch(
     id: id,
@@ -39,6 +46,8 @@ TournamentMatch _match({
     resultB: '',
     isGroupMatch: false,
     matchNumber: 1,
+    sets: sets,
+    currentSetIndex: currentSetIndex,
   );
 }
 
@@ -177,6 +186,100 @@ void main() {
       await pump(tester, [followOf(matchId: 'm1', tournamentId: '')]);
 
       expect(find.text('Acompanhando'), findsNothing);
+    });
+  });
+
+  group('faixa de Acompanhando', () {
+    setUpAll(() => initializeDateFormatting('pt_BR'));
+
+    final live = _match(
+      id: 'live',
+      status: TournamentMatchStatus.inProgress,
+      sets: const [TournamentMatchSet(a: 18, b: 15)],
+      currentSetIndex: 0,
+    );
+    final soon = _match(id: 'soon');
+
+    Future<void> pumpRail(WidgetTester tester) async {
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, __) => const Scaffold(
+              body: AthleteHomeFollowingMatchesSection(),
+            ),
+          ),
+          GoRoute(
+            path: AppRoutes.athleteMatchDetail,
+            name: AppRouteNames.athleteMatchDetail,
+            builder: (_, state) => Scaffold(
+              body: Text('partida ${state.pathParameters['matchId']}'),
+            ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            followedMatchesProvider.overrideWith(
+              (ref) => Stream.value([
+                followOf(matchId: 'live'),
+                followOf(matchId: 'soon'),
+              ]),
+            ),
+            organizerMatchCardsByIdProvider('t1').overrideWith(
+              (ref) => Stream.value({'live': _card(live), 'soon': _card(soon)}),
+            ),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+    }
+
+    testWidgets('um card compacto por partida, lado a lado', (tester) async {
+      await pumpRail(tester);
+
+      final liveCard = find.byKey(const Key('athlete-home-followed-live'));
+      final soonCard = find.byKey(const Key('athlete-home-followed-soon'));
+      expect(liveCard, findsOneWidget);
+      expect(soonCard, findsOneWidget);
+      expect(tester.getTopLeft(liveCard).dy, tester.getTopLeft(soonCard).dy);
+      expect(
+        tester.getTopLeft(soonCard).dx,
+        greaterThan(tester.getTopRight(liveCard).dx),
+      );
+      expect(tester.getSize(liveCard), const Size(270, 120));
+    });
+
+    testWidgets('ao vivo: linha vermelha, pontos do set e ponto no título',
+        (tester) async {
+      await pumpRail(tester);
+
+      expect(find.text('AO VIVO · 1º set'), findsOneWidget);
+      expect(find.text('18'), findsOneWidget);
+      expect(find.text('15'), findsOneWidget);
+      expect(
+        find.byKey(const Key('athlete-home-section-live')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('cada card tem o "Deixar de seguir"', (tester) async {
+      await pumpRail(tester);
+
+      expect(find.byTooltip('Deixar de seguir'), findsNWidgets(2));
+    });
+
+    testWidgets('tocar no card abre a partida', (tester) async {
+      await pumpRail(tester);
+
+      await tester.tap(find.text('Time A').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('partida live'), findsOneWidget);
     });
   });
 }

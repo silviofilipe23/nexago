@@ -10,9 +10,12 @@ import '../../../../tournaments/domain/followed_matches_providers.dart';
 import '../../../../tournaments/domain/tournament_match.dart';
 import '../../../../tournaments/domain/tournament_match_card_view_model.dart';
 import '../../../../tournaments/domain/tournament_match_status.dart';
-import '../../../../tournaments/presentation/focus/widgets/focus_match_card.dart';
 import '../../../../tournaments/presentation/widgets/follow_match_button.dart';
-import 'athlete_home_section_header.dart';
+import '../../../domain/athlete_profile_providers.dart';
+import 'athlete_home_followed_match_card.dart';
+import 'athlete_home_moment_card.dart' show athleteHomeMomentArt;
+import 'athlete_home_rail.dart';
+import 'athlete_home_surface.dart';
 
 /// Agrupa os follows por torneio, preservando a ordem em que chegaram (mais
 /// recentes primeiro, como `watch` devolve).
@@ -54,10 +57,9 @@ List<FollowedMatch> activeFollowedMatches({
   ];
 }
 
-/// "Acompanhando": as partidas que o atleta escolheu seguir.
-///
-/// Reusa o `FocusMatchCard` em vez de desenhar outro card — é o mesmo objeto
-/// (placar por sets, badge ao vivo, fotos) e qualquer ajuste lá reflete aqui.
+/// "Acompanhando": as partidas que o atleta escolheu seguir, numa faixa de
+/// cards compactos que desliza para o lado (ao vivo ou o horário, as duplas e
+/// os pontos do set). Tocar abre a partida; o sino cortado deixa de seguir.
 ///
 /// Some inteira quando não há nada seguido **ou** quando todos os jogos já
 /// terminaram/cancelaram: seção vazia com header só empurraria o resto da
@@ -80,6 +82,7 @@ class AthleteHomeFollowingMatchesSection extends ConsumerWidget {
     // Resolve cards por torneio antes de desenhar o header: senão a seção
     // ficaria "Acompanhando" vazia (ou com jogos já encerrados).
     final activeByTournament = <String, List<FollowedMatch>>{};
+    var anyLive = false;
     for (final entry in byTournament.entries) {
       final cards =
           ref.watch(organizerMatchCardsByIdProvider(entry.key)).valueOrNull;
@@ -90,6 +93,12 @@ class AthleteHomeFollowingMatchesSection extends ConsumerWidget {
       );
       if (active.isNotEmpty) {
         activeByTournament[entry.key] = active;
+        anyLive = anyLive ||
+            active.any(
+              (m) => TournamentMatchStatus.isInProgress(
+                cards[m.matchId]!.match.status,
+              ),
+            );
       }
     }
     if (activeByTournament.isEmpty) return const SizedBox.shrink();
@@ -97,18 +106,34 @@ class AthleteHomeFollowingMatchesSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
-          child: AthleteHomeSectionHeader(title: 'Acompanhando'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
+          child: AthleteHomeSectionTitle(title: 'Acompanhando', live: anyLive),
         ),
         const SizedBox(height: AppSpacing.md),
-        for (final entry in activeByTournament.entries)
-          _FollowedMatchesOfTournament(
-            tournamentId: entry.key,
-            followed: entry.value,
+        // Uma faixa só para todos os torneios: o primeiro card começa na
+        // margem, e cada card leva o próprio vão à direita.
+        SizedBox(
+          height: kAthleteHomeFollowedCardHeight,
+          child: SingleChildScrollView(
+            key: const Key('athlete-home-following-rail'),
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(
+              left: AppSpacing.screenH,
+              right: AppSpacing.screenH - kAthleteHomeRailGap,
+            ),
+            child: Row(
+              children: [
+                for (final entry in activeByTournament.entries)
+                  _FollowedMatchesOfTournament(
+                    tournamentId: entry.key,
+                    followed: entry.value,
+                  ),
+              ],
+            ),
           ),
-        // O último card já deixa 16; completa o respiro de seção.
-        const SizedBox(height: AppSpacing.sectionGap - AppSpacing.lg),
+        ),
+        const SizedBox(height: AppSpacing.sectionGap),
       ],
     );
   }
@@ -149,21 +174,29 @@ class _FollowedMatchesOfTournament extends ConsumerWidget {
     );
     if (visible.isEmpty) return const SizedBox.shrink();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    // A foto de fundo é a da dupla do esporte do atleta, como nos cards de
+    // momento: o card da partida não traz o esporte do torneio.
+    final profile = ref.watch(athleteProfileProvider).valueOrNull;
+    final background = athleteHomeMomentArt(
+      profile?.primarySportFirestoreId ?? profile?.sport,
+    );
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         for (final match in visible)
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.screenH,
-              0,
-              AppSpacing.screenH,
-              AppSpacing.lg,
-            ),
-            child: FocusMatchCard(
+            padding: const EdgeInsets.only(right: kAthleteHomeRailGap),
+            child: AthleteHomeFollowedMatchCard(
+              key: Key('athlete-home-followed-${match.matchId}'),
               viewModel: cards[match.matchId]!,
               onTap: () => _openMatch(context, match.matchId),
-              followAction: UnfollowMatchButton(followed: match),
+              backgroundAsset: background,
+              trailing: UnfollowMatchButton(
+                followed: match,
+                compact: true,
+                color: kAthleteHomeFollowedInkSoft,
+              ),
             ),
           ),
       ],

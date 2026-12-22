@@ -239,50 +239,31 @@ void main() {
           find.byKey(const Key('athlete-training-home-entry')), findsNothing);
     });
 
-    testWidgets('próximo treino com foco e feedback novo', (tester) async {
+    testWidgets('próximo treino no card grande; o toque abre o hub', (
+      tester,
+    ) async {
       final router = await _pump(
         tester,
         location: AppRoutes.home,
         data: _Data(
           classes: [_class('s1', '2026-10-22')],
-          views: [
-            _view('s1', focus: 'Flexionar o joelho no saque'),
-            _view('s0',
-                feedback: 'Joelho bem melhor!',
-                sentAt: _now.subtract(const Duration(hours: 2))),
-          ],
+          views: [_view('s1', focus: 'Flexionar o joelho no saque')],
         ),
       );
-      // Presença por confirmar: já abre expandido, sem precisar da seta.
-      expect(find.byKey(const Key('training-next-compact')), findsNothing);
-      expect(find.byKey(const Key('training-next-card')), findsOneWidget);
+      expect(
+          find.byKey(const Key('athlete-training-home-entry')), findsOneWidget);
       expect(find.text('Amanhã · 19:00'), findsOneWidget);
-      expect(find.text('Flexionar o joelho no saque'), findsOneWidget);
-      expect(find.text('Feedback novo do Thiago'), findsOneWidget);
-      // Badge do feedback novo (com plano + presença, no cabeçalho do cartão).
-      expect(find.text('1'), findsOneWidget);
-      expect(find.byKey(const Key('training-presence-confirm')), findsOneWidget);
+      expect(find.text('Próximo treino · turma'), findsOneWidget);
+      expect(find.text('Confirme sua presença'), findsOneWidget);
+      expect(
+          find.byKey(const Key('training-presence-confirm')), findsOneWidget);
 
-      // Plano e presença ocupam os botões: o cartão leva ao hub.
       await tester.tap(find.text('Amanhã · 19:00'));
       await _settle(tester);
       expect(router.state.uri.path, AppRoutes.athleteTrainings);
     });
 
-    testWidgets('sem aula marcada nem feedback novo: não aparece', (
-      tester,
-    ) async {
-      await _pump(
-        tester,
-        location: AppRoutes.home,
-        data: _Data(views: [_view('v1')]),
-      );
-      expect(
-          find.byKey(const Key('athlete-training-home-entry')), findsNothing);
-      expect(find.byKey(const Key('training-next-compact')), findsNothing);
-    });
-
-    testWidgets('sem aula marcada mas com feedback novo: só o feedback', (
+    testWidgets('sem aula marcada: não aparece, nem com feedback novo', (
       tester,
     ) async {
       await _pump(
@@ -294,10 +275,9 @@ void main() {
               sentAt: _now.subtract(const Duration(hours: 2))),
         ]),
       );
-      expect(find.byKey(const Key('athlete-training-home-feedback')),
-          findsOneWidget);
-      expect(find.byKey(const Key('training-next-compact')), findsNothing);
-      expect(find.byKey(const Key('training-next-card')), findsNothing);
+      // O feedback novo mora na faixa "Pra resolver".
+      expect(
+          find.byKey(const Key('athlete-training-home-entry')), findsNothing);
     });
   });
 
@@ -696,11 +676,11 @@ void main() {
       expect(find.byKey(const Key('training-plan-arena-e1')), findsOneWidget);
       expect(find.text('COBRADO PELA ARENA CFC'), findsOneWidget);
       expect(find.text('Turma Intermediário B'), findsOneWidget);
-      expect(find.text('Ter e Qui · 19:00 · Prof. Thiago Mendes'),
-          findsOneWidget);
+      expect(
+          find.text('Ter e Qui · 19:00 · Prof. Thiago Mendes'), findsOneWidget);
       expect(find.text('1 disponível'), findsOneWidget);
-      expect(find.byKey(const Key('training-plan-professor-tm')),
-          findsOneWidget);
+      expect(
+          find.byKey(const Key('training-plan-professor-tm')), findsOneWidget);
       expect(find.text('COBRADO PELO PROF. THIAGO MENDES'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('training-payment-pc1')));

@@ -56,9 +56,8 @@ class _HomeNewsCompactState extends State<HomeNewsCompact> {
       label: 'Novidade no app',
       child: Material(
         color: colors.surfaceRaised,
-        shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.all(Radius.circular(22)),
-          side: BorderSide(color: AppColors.brand.withValues(alpha: 0.22)),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(22)),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

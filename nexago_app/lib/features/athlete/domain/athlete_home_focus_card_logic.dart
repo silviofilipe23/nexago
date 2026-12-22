@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import '../../../core/time/nexago_event_timezone.dart';
+import '../../tournaments/domain/focus/focus_views_logic.dart';
 import '../../tournaments/domain/tournament_match.dart';
 import '../../tournaments/domain/tournament_match_display.dart';
 import '../../tournaments/domain/tournament_match_status.dart';
@@ -62,4 +63,50 @@ double? homeFocusFinalHourProgress(DateTime? scheduleTime, DateTime now) {
   if (remaining.isNegative) return 1;
   if (remaining > const Duration(hours: 1)) return null;
   return 1 - remaining.inSeconds / const Duration(hours: 1).inSeconds;
+}
+
+/// Título do card do Focus na Início: "Jogo 4 · Quadra 2". Sem número nem
+/// quadra, "Sua partida".
+String homeFocusHeroTitle(TournamentMatch match) {
+  final parts = [
+    if (match.matchNumber > 0) 'Jogo ${match.matchNumber}',
+    matchCourtLabelForCard(match),
+  ].where((part) => part.isNotEmpty);
+  return parts.isEmpty ? 'Sua partida' : parts.join(' · ');
+}
+
+/// "Marcelo / Fernando" vira "Marcelo e Fernando": o card fala, não lista.
+String homeFocusOpponentName(String displayName) =>
+    displayName.trim().replaceAll(' / ', ' e ');
+
+/// Linha de estado abaixo do adversário, com o ponto colorido na frente.
+/// [now] entra para a contagem andar.
+String homeFocusStatusLine(
+  HomeFocusCardMode mode,
+  TournamentMatch? match,
+  DateTime now,
+) {
+  final time = match?.scheduleTime;
+  final hhmm = time == null
+      ? ''
+      : DateFormat('HH:mm', 'pt_BR').format(toNexagoEventLocal(time));
+  switch (mode) {
+    case HomeFocusCardMode.called:
+      return 'A mesa chamou · confirme que está a caminho';
+    case HomeFocusCardMode.live:
+      return 'Rolando agora';
+    case HomeFocusCardMode.unscheduled:
+      return 'Aguardando a mesa';
+    case HomeFocusCardMode.waiting:
+      return 'O Focus avisa quando a mesa chamar';
+    case HomeFocusCardMode.countdown:
+      final diff = time!.difference(now);
+      if (diff.isNegative) {
+        final late = countdownLabelOf(time, now) ?? '';
+        final words = late.replaceFirst('atrasada ', '');
+        return 'Atrasada $words · previsto $hhmm';
+      }
+      final clock = countdownClockOf(time, now) ?? '';
+      return 'Começa em $clock · previsto $hhmm';
+  }
 }

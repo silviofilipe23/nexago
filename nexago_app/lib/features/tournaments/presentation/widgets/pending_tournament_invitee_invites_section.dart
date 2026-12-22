@@ -127,7 +127,7 @@ class _InviteeInviteCardState extends ConsumerState<_InviteeInviteCard> {
     final theme = Theme.of(context);
     final colors = context.themeColors;
     final now = DateTime.now();
-    final title = _inviteeHomeCardTitle(invite);
+    final title = inviteeHomeCardTitle(invite);
     final ageLabel = inviteAgeLabel(
       invite.createdAt,
       now,
@@ -602,17 +602,6 @@ class _MetaChip extends StatelessWidget {
       ],
     );
   }
-}
-
-String _inviteeHomeCardTitle(TournamentPartnerInvite invite) {
-  final who = invite.inviterName.trim().isEmpty
-      ? 'Um atleta'
-      : invite.inviterName.trim();
-  final teamName = invite.teamName?.trim();
-  if (invite.isTeamInvite && teamName != null && teamName.isNotEmpty) {
-    return '$who te chamou pra equipe $teamName';
-  }
-  return '$who te chamou pra dupla';
 }
 
 String _compactInitials(String value) {

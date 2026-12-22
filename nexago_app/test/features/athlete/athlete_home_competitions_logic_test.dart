@@ -8,6 +8,11 @@ DiscoveryTournament _tournament({
   required DateTime startDate,
   String city = 'Goiânia',
   String sport = '',
+  int spotsLeft = 10,
+  int spotsTotal = 20,
+  double priceValue = 100,
+  TournamentFormat format = TournamentFormat.dupla,
+  TournamentListingStatus status = TournamentListingStatus.open,
 }) {
   return DiscoveryTournament(
     id: id,
@@ -17,12 +22,12 @@ DiscoveryTournament _tournament({
     dateLabel: '28 mai',
     startDate: startDate,
     categories: const [TournamentGenderCat.m],
-    format: TournamentFormat.dupla,
+    format: format,
     priceLabel: r'R$ 100',
-    priceValue: 100,
-    spotsLeft: 10,
-    spotsTotal: 20,
-    status: TournamentListingStatus.open,
+    priceValue: priceValue,
+    spotsLeft: spotsLeft,
+    spotsTotal: spotsTotal,
+    status: status,
     featured: false,
     enrolledCount: 0,
     liveMatchesNow: 0,
@@ -223,5 +228,72 @@ void main() {
 
       expect(item.coverSport, '');
     });
+  });
+
+  group('card do torneio: cidade, esporte, preço e vagas', () {
+    AthleteHomeTournamentItem item({
+      String sport = 'VOLEI_PRAIA',
+      int spotsLeft = 6,
+      int spotsTotal = 20,
+      double priceValue = 100,
+      TournamentFormat format = TournamentFormat.dupla,
+      TournamentListingStatus status = TournamentListingStatus.open,
+    }) =>
+        AthleteHomeTournamentItem(
+          _tournament(
+            id: 't',
+            name: 'Open',
+            startDate: DateTime(2026, 12, 20),
+            sport: sport,
+            spotsLeft: spotsLeft,
+            spotsTotal: spotsTotal,
+            priceValue: priceValue,
+            format: format,
+            status: status,
+          ),
+        );
+
+    test('subtítulo junta a cidade e o esporte', () {
+      expect(item().subtitle, 'Goiânia · Vôlei de praia');
+      expect(item(sport: '').subtitle, 'Goiânia');
+    });
+
+    test('preço por dupla, ou por atleta no torneio individual', () {
+      expect(item().priceLabel, r'R$ 100');
+      expect(item().priceUnit, '/dupla');
+      expect(item(format: TournamentFormat.individual).priceUnit, '/atleta');
+    });
+
+    test('sem preço (gratuito ou encerrado), sem a linha', () {
+      expect(item(priceValue: 0).priceLabel, isNull);
+      expect(
+          item(status: TournamentListingStatus.completed).priceLabel, isNull);
+    });
+
+    test('vagas folgadas em verde, as últimas em amarelo', () {
+      final open = item().spotsBadge!;
+      expect(open.label, '6 vagas');
+      expect(open.scarce, isFalse);
+
+      final last = item(spotsLeft: 2).spotsBadge!;
+      expect(last.label, 'Últimas 2');
+      expect(last.scarce, isTrue);
+    });
+
+    test('sem selo: lotado, sem contagem ou encerrado', () {
+      expect(item(spotsLeft: 0).spotsBadge, isNull);
+      expect(item(spotsTotal: 0).spotsBadge, isNull);
+      expect(
+          item(status: TournamentListingStatus.completed).spotsBadge, isNull);
+    });
+  });
+
+  test('liga não tem preço nem selo de vagas', () {
+    final league = AthleteHomeLeagueItem(
+      league: _league(id: 'l', name: 'Liga'),
+      sortDate: DateTime(2026, 12, 20),
+    );
+    expect(league.priceLabel, isNull);
+    expect(league.spotsBadge, isNull);
   });
 }

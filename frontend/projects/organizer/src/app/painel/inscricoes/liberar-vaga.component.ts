@@ -97,7 +97,7 @@ const STATUS_LABEL: Record<TournamentSpotPass['status'], string> = {
         @if (occupancyLabel(); as occupancy) {
           <p class="og-lv-gauge" [class.free]="!isCategoryFull()">
             <strong>{{ occupancy }}</strong>
-            <span class="og-lv-gauge-unit">{{ unitLabelPlural() }} inscritas</span>
+            <span class="og-lv-gauge-unit">{{ unitLabelPlural() }}</span>
             <span class="og-lv-gauge-next">{{ nextSpotLabel() }}</span>
           </p>
         } @else if (categoryId() !== '') {
@@ -620,10 +620,12 @@ export class OgLiberarVagaComponent {
     return `${this.occupancy()}/${max}`;
   });
 
-  /** "duplas" / "equipes": o teto conta EQUIPES, e chamar trio de dupla mente na tela. */
+  /** "duplas" / "equipes" / "atletas" inscritas: o teto conta EQUIPES, e chamar trio de dupla mente na tela. */
   protected readonly unitLabelPlural = computed(() => {
-    const size = this.categorias().find((c) => c.id === this.categoryId())?.teamSize ?? 2;
-    return size >= 3 ? 'equipes' : 'duplas';
+    const category = this.categorias().find((c) => c.id === this.categoryId());
+    const size = category?.teamSize ?? 2;
+    if (size === 1) return category?.gender === 'female' ? 'atletas inscritas' : 'atletas inscritos';
+    return size >= 3 ? 'equipes inscritas' : 'duplas inscritas';
   });
 
   /**

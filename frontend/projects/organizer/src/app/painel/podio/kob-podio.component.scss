@@ -1,0 +1,266 @@
+:host {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+h2,
+p,
+ol,
+ul,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+
+ol,
+ul {
+  list-style: none;
+}
+
+h2 {
+  font-family: var(--nx-font-display);
+  font-weight: 700;
+  font-size: 17px;
+  color: var(--nx-text);
+}
+
+.sub {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--nx-text-mute);
+}
+
+.podio {
+  padding: 28px 28px 0;
+  overflow: hidden;
+  background: var(--nx-surface-0);
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-r-5);
+}
+
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px;
+  max-width: 860px;
+  margin: 18px auto 0;
+}
+
+.steps li {
+  flex: 1 1 220px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.steps og-avatar {
+  background: var(--nx-surface-2);
+  border: 1px solid var(--nx-line-strong);
+}
+
+.steps og-avatar.champion-avatar {
+  background: var(--nx-orange-tint);
+  border-color: var(--nx-orange-500);
+  color: var(--nx-orange-400);
+}
+
+.name {
+  max-width: 100%;
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+  font-family: var(--nx-font-display);
+  font-weight: 700;
+  font-size: 17px;
+  color: var(--nx-text);
+}
+
+.champion .name {
+  font-size: 24px;
+}
+
+.role {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--nx-text);
+}
+
+.champion .role {
+  color: var(--nx-orange-400);
+}
+
+.note {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--nx-text-mute);
+}
+
+.step {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 48px;
+  margin-top: 16px;
+  background: var(--nx-surface-1);
+  border: 1px solid var(--nx-line);
+  border-bottom: none;
+  border-radius: var(--nx-r-3) var(--nx-r-3) 0 0;
+  font-family: var(--nx-font-display);
+  font-weight: 700;
+  font-size: 26px;
+  color: var(--nx-text-mute);
+}
+
+/* A lista vem na ordem 2º, 1º, 3º: o primeiro degrau é o do vice. */
+.steps li:first-child:not(.champion) .step {
+  height: 74px;
+}
+
+.champion .step {
+  height: 128px;
+  background: var(--nx-surface-2);
+  border-color: var(--nx-line-strong);
+  font-size: 40px;
+  color: var(--nx-text);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 500px), 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.card {
+  min-width: 0;
+  padding: 20px;
+  background: var(--nx-surface-0);
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-r-4);
+}
+
+.card dl {
+  margin-top: 12px;
+}
+
+.phase {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 11px 0;
+  border-top: 1px solid var(--nx-line);
+}
+
+dt {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--nx-text);
+}
+
+.summary,
+.score {
+  font-family: var(--nx-font-mono);
+  font-weight: 600;
+  color: var(--nx-text);
+}
+
+.summary {
+  font-size: 15px;
+}
+
+.games {
+  grid-column: 1 / -1;
+}
+
+.games li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(56px, auto);
+  align-items: baseline;
+  gap: 12px;
+  padding: 4px 0;
+  font-size: 12.5px;
+  color: var(--nx-text-mute);
+}
+
+.games .score {
+  text-align: right;
+}
+
+.partner,
+.partner-name {
+  overflow-wrap: anywhere;
+}
+
+.result.won {
+  color: var(--nx-win);
+}
+
+.description {
+  margin-top: 6px;
+  line-height: 1.5;
+}
+
+.partners {
+  margin-top: 12px;
+}
+
+.partners li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  border-top: 1px solid var(--nx-line);
+}
+
+.partners og-avatar {
+  flex: none;
+}
+
+.who {
+  flex: 1;
+  min-width: 0;
+}
+
+.partner-name {
+  display: block;
+  font-family: var(--nx-font-display);
+  font-weight: 600;
+  font-size: 13.5px;
+  color: var(--nx-text);
+}
+
+.placement {
+  font-size: 13px;
+  font-weight: 500;
+  text-align: right;
+  color: var(--nx-text);
+}
+
+.notice {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--nx-text-mute);
+}
+
+.retry {
+  min-height: 40px;
+  margin-left: 8px;
+}
+
+@media (max-width: 760px) {
+  .podio {
+    padding: 20px 16px 0;
+  }
+
+  /* Empilhado, a leitura é pela colocação. */
+  .steps .champion {
+    order: -1;
+  }
+}

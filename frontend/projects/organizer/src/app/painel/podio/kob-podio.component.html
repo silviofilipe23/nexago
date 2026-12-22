@@ -1,0 +1,82 @@
+@if (view(); as v) {
+  <section class="podio" aria-labelledby="kob-podio-title">
+    <h2 id="kob-podio-title">Pódio</h2>
+    <ol class="steps">
+      @for (step of steps(); track step.athleteId) {
+        <li [class.champion]="step.place === 1">
+          <og-avatar
+            [class.champion-avatar]="step.place === 1"
+            [initials]="initials(step.name)"
+            [photoUrl]="photoOf(step.athleteId)"
+            [size]="avatarSize(step.place)"
+          />
+          <p class="name">{{ step.name }}</p>
+          <p class="role">{{ step.role }}</p>
+          <p class="note">{{ step.note }}</p>
+          <div class="step" aria-hidden="true">{{ step.place }}º</div>
+        </li>
+      }
+    </ol>
+  </section>
+
+  @if (loadingThird()) {
+    <p class="notice" role="status">Carregando o 3º lugar…</p>
+  }
+  @if (error(); as message) {
+    <p class="notice" role="alert">
+      {{ message }}
+      <button type="button" class="og-mini-btn retry" (click)="retry()">Tentar de novo</button>
+    </p>
+  }
+
+  <div class="grid">
+    <section class="card" aria-labelledby="kob-campaign-title">
+      <h2 id="kob-campaign-title">{{ v.campaign.title }}</h2>
+      <dl>
+        @for (phase of v.campaign.phases; track phase.title) {
+          <div class="phase">
+            <dt>
+              {{ phase.title }}
+              <span class="sub">{{ phase.detail }}</span>
+            </dt>
+            <dd class="summary">{{ phase.summary }}</dd>
+            @if (phase.games.length > 0) {
+              <dd class="games">
+                <ul>
+                  @for (game of phase.games; track game.matchId) {
+                    <li>
+                      <span class="partner">com {{ game.partner }}</span>
+                      <span class="result" [class.won]="game.won">{{ game.won ? 'Vitória' : 'Derrota' }}</span>
+                      <span class="score">{{ game.score }}</span>
+                    </li>
+                  }
+                </ul>
+              </dd>
+            }
+          </div>
+        }
+      </dl>
+    </section>
+
+    @if (v.partners.rows.length > 0) {
+      <section class="card" aria-labelledby="kob-partners-title">
+        <h2 id="kob-partners-title">{{ v.partners.title }}</h2>
+        <p class="sub description">{{ v.partners.description }}</p>
+        <ul class="partners">
+          @for (row of v.partners.rows; track row.athleteId) {
+            <li>
+              <og-avatar [initials]="initials(row.name)" [photoUrl]="photoOf(row.athleteId)" [size]="34" />
+              <span class="who">
+                <span class="partner-name">{{ row.name }}</span>
+                <span class="sub">{{ row.note }}</span>
+              </span>
+              <span class="placement">{{ row.placement }}</span>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  </div>
+} @else {
+  <p class="notice">{{ emptyMessage() }}</p>
+}

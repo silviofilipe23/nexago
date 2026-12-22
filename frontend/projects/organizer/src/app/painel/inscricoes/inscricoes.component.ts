@@ -5,7 +5,9 @@ import {
   type AthleteContact,
   type TwinRegistrationPair,
 } from '../data/athlete-contacts-repository';
+import { countBracketEligible } from '../data/bracket-eligibility';
 import { watchInscriptions, type TournamentInscription } from '../data/inscriptions-repository';
+import { isKingOfBeachCategory } from '../data/kob-category';
 import { formatPhoneBR } from '../data/phone-contact';
 import { environment } from '../../../environments/environment';
 import {
@@ -51,6 +53,9 @@ import {
   type InscricaoRow,
   type InscricaoTab,
 } from './inscricoes.model';
+import { inscricoesWords } from './inscricoes-words';
+import { OgKobInscricoesPlanoComponent } from './kob-inscricoes-plano.component';
+import { isAthleteList } from './kob-registration-plan';
 import { qualifySideMoveConfirm } from './qualify-side-move';
 import { buildInscricaoRows } from './inscricoes.rows';
 
@@ -102,19 +107,20 @@ interface PendingConfirm {
     OgPageHeaderComponent,
     OgIconComponent,
     OgInscricoesListComponent,
+    OgKobInscricoesPlanoComponent,
     OgNovaInscricaoComponent,
     OgLiberarVagaComponent,
     OgConfirmDialogComponent,
     OgCompartilharStoriesDialogComponent,
   ],
   template: `
-    <og-page-header title="Inscrições" [subtitle]="headerSubtitle()">
+    <og-page-header [title]="words().title" [subtitle]="headerSubtitle()">
       <label class="og-insc-search">
         <og-icon name="search" [size]="15" />
         <input
           type="search"
-          placeholder="Buscar dupla, atleta, e-mail ou categoria"
-          aria-label="Buscar inscrição por dupla, atleta ou categoria"
+          [placeholder]="words().searchPlaceholder"
+          [attr.aria-label]="words().searchLabel"
           [value]="query()"
           (input)="onQueryInput($event)"
         />
@@ -198,6 +204,12 @@ interface PendingConfirm {
         </div>
       }
 
+      @if (focusedKob(); as c) {
+        @if (!loading()) {
+          <og-kob-inscricoes-plano [tournamentId]="tournament()?.id ?? id()" [category]="c" [paidCount]="kobPaidCount()" />
+        }
+      }
+
       <div class="og-chart-tabs og-insc-tabs" role="group" aria-label="Filtrar por situação">
         @for (t of tabs; track t.id) {
           <button
@@ -220,6 +232,7 @@ interface PendingConfirm {
         [openId]="actionsFor()"
         [emptyTitle]="emptyTitle()"
         [emptyHint]="emptyHint()"
+        [personHead]="words().listHead"
         [canClear]="hasFilters()"
         (toggled)="toggleActions($event)"
         (action)="onAction($event)"
@@ -377,6 +390,21 @@ export class InscricoesComponent {
 
   protected readonly categorias = computed(() => this.tournament()?.categories ?? []);
 
+  /** Categoria em foco: a filtrada ou a única do torneio. */
+  private readonly focusedCategory = computed(() => {
+    const categorias = this.categorias();
+    return categorias.length === 1 ? categorias[0]! : (categorias.find((c) => c.id === this.categoryFilter()) ?? null);
+  });
+  /** A mesma, só quando é de Rei/Rainha da Praia. */
+  protected readonly focusedKob = computed(() => {
+    const category = this.focusedCategory();
+    return isKingOfBeachCategory(category) ? category : null;
+  });
+  protected readonly words = computed(() => inscricoesWords(isAthleteList(this.categorias(), this.focusedCategory())));
+  protected readonly kobPaidCount = computed(() =>
+    countBracketEligible(this.inscriptions().filter((i) => i.categoryId === this.focusedKob()?.id)),
+  );
+
   /** Exigência de uniforme por categoria — mesma fonte da tela de Uniformes, com a herança
    *  das flags da raiz resolvida. */
   protected readonly uniformConfigs = computed(() => uniformCategoryConfigs(this.tournament()));
@@ -413,8 +441,10 @@ export class InscricoesComponent {
   protected readonly headerSubtitle = computed(() => {
     const t = this.tournament();
     if (!t) return '';
-    const n = this.rows().length;
-    return `${t.name} · ${n} ${n === 1 ? 'inscrição' : 'inscrições'}`;
+    // Com uma categoria de atletas em foco, o total é o dela: somar duplas viraria "atletas".
+    const focused = this.focusedKob();
+    const n = focused ? this.countOf(focused.id) : this.rows().length;
+    return `${t.name} · ${this.words().count(n)}`;
   });
 
   /** Recorte por categoria e busca — a base sobre a qual as abas contam. Sem isso, o número da
@@ -437,16 +467,16 @@ export class InscricoesComponent {
   );
 
   protected readonly emptyTitle = computed(() => {
-    if (this.rows().length === 0) return 'Nenhuma inscrição ainda';
+    if (this.rows().length === 0) return this.words().emptyTitle;
     const q = this.query().trim();
     if (q !== '' && this.scoped().length === 0) return `Nada encontrado para “${q}”`;
     return `Nenhuma inscrição em “${this.tabLabel(this.tab())}”`;
   });
 
   protected readonly emptyHint = computed(() => {
-    if (this.rows().length === 0) return 'Assim que alguém se inscrever, a dupla aparece aqui.';
+    if (this.rows().length === 0) return this.words().emptyHint;
     const q = this.query().trim();
-    if (q !== '' && this.scoped().length === 0) return 'Busque pela dupla, pelo atleta (nome, apelido ou e-mail) ou pela categoria.';
+    if (q !== '' && this.scoped().length === 0) return this.words().notFoundHint;
     return 'Troque de situação ou limpe os filtros para ver as outras inscrições.';
   });
 
@@ -722,7 +752,9 @@ export class InscricoesComponent {
         return result;
       },
       (result) => {
-        const base = result.merged
+        const base = isKingOfBeachCategory(categoria)
+          ? `Inscrição feita em ${categoriaNome}.`
+          : result.merged
           ? `${unit} fechada em ${categoriaNome} sobre a inscrição que o atleta já tinha.`
           : `${unit} inscrita em ${categoriaNome}.`;
         if (result.capacityExpanded) {
@@ -731,6 +763,23 @@ export class InscricoesComponent {
         return result.waitlist ? `${base} A categoria está lotada: entrou na lista de espera.` : base;
       },
     );
+  }
+
+  /** Atleta única da inscrição no Rei/Rainha da Praia, no gênero da categoria; senão `null`. */
+  private soloGender(row: InscricaoRow): 'female' | 'male' | null {
+    const category = this.categorias().find((c) => c.id === row.categoriaId);
+    if (!category || !isKingOfBeachCategory(category)) return null;
+    return category.gender === 'female' ? 'female' : 'male';
+  }
+
+  private vacancyOwner(row: InscricaoRow): string {
+    const gender = this.soloGender(row);
+    return gender === null ? 'a dupla' : gender === 'female' ? 'a atleta' : 'o atleta';
+  }
+
+  private declaredBy(row: InscricaoRow): string {
+    const gender = this.soloGender(row);
+    return gender === null ? 'dos atletas' : gender === 'female' ? 'da atleta' : 'do atleta';
   }
 
   protected onAction(a: InscricaoAction): void {
@@ -779,7 +828,7 @@ export class InscricoesComponent {
           title: 'Reverter pagamento',
           message:
             `A confirmação de pagamento de ${row.name} é desfeita e a inscrição volta ao ` +
-            'estado anterior. A vaga continua com a dupla; o valor sai da arrecadação do ' +
+            `estado anterior. A vaga continua com ${this.vacancyOwner(row)}; o valor sai da arrecadação do ` +
             'torneio e o atleta é avisado.',
           confirmLabel: 'Reverter pagamento',
           destructive: false,
@@ -787,7 +836,7 @@ export class InscricoesComponent {
             void this.run(
               `revert-payment:${row.id}`,
               () => revertRegistrationPayment(row.id),
-              (result) => revertedMessage(row.name, result.outcome),
+              (result) => revertedMessage(row.name, result.outcome, this.declaredBy(row)),
             ),
         });
         return;
@@ -914,7 +963,7 @@ export class InscricoesComponent {
    *  que o Excel em pt-BR abre o arquivo já nas colunas certas e com acento. */
   protected exportCsv(): void {
     const head = [
-      'Dupla',
+      this.words().csvHead,
       'Atletas',
       'Nomes completos',
       'E-mails',
@@ -950,11 +999,11 @@ export class InscricoesComponent {
 /** O estado pra onde a inscrição volta depende do que havia ANTES da baixa (declaração dos
  *  atletas, fila, parcela já paga) — quem sabe isso é o servidor, então a mensagem segue o
  *  `outcome` dele em vez de adivinhar pela linha na tela. */
-function revertedMessage(name: string, outcome: string | undefined): string {
+function revertedMessage(name: string, outcome: string | undefined, declaredBy: string): string {
   const base = `Pagamento de ${name} revertido.`;
   switch (outcome) {
     case 'toVerify':
-      return `${base} A inscrição voltou para “A conferir” — a declaração dos atletas continua valendo.`;
+      return `${base} A inscrição voltou para “A conferir” — a declaração ${declaredBy} continua valendo.`;
     case 'waitlist':
       return `${base} A inscrição voltou para a lista de espera.`;
     case 'paid':

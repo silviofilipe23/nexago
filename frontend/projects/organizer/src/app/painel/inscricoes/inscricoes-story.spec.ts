@@ -352,3 +352,14 @@ describe('storyFileName', () => {
     );
   });
 });
+
+describe('stories da Rainha da Praia', () => {
+  it('concorda o título com a categoria feminina', () => {
+    const story = buildInscricoesStory(
+      [row(['Ana Ferreira'])],
+      tournament({ categories: [category({ teamSize: 1, bracketFormat: 'king_of_beach', gender: 'female' })] }),
+      OPTS,
+    );
+    expect([story.unitTitle, story.unitVerb]).toEqual(['ATLETAS', 'INSCRITAS']);
+  });
+});

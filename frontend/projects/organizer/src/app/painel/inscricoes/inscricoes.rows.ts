@@ -1,4 +1,5 @@
 import { isNamedTeamSize } from '../data/team-size';
+import { isKingOfBeachCategory } from '../data/kob-category';
 import type { AthleteContact, TwinRegistrationPair } from '../data/athlete-contacts-repository';
 import type { TournamentInscription } from '../data/inscriptions-repository';
 import type { OrganizerTournament } from '../data/tournament.model';
@@ -67,6 +68,7 @@ export function buildInscricaoRows(
 ): InscricaoRow[] {
   const twinLinks = twinLinksByInscription(inscriptions, twinPairs);
   const categoryNames = new Map((tournament?.categories ?? []).map((c) => [c.id, c.name]));
+  const soloCategories = new Map((tournament?.categories ?? []).filter(isKingOfBeachCategory).map((c) => [c.id, c.gender === 'female' ? 'a' : 'o']));
   // No modo direto o atleta DECLARA que pagou; no modo app o dinheiro entrou de verdade.
   // A legenda da linha não pode dizer a mesma coisa nos dois casos.
   const direct = tournament?.paymentMode === 'directWithOrganizer';
@@ -137,6 +139,8 @@ export function buildInscricaoRows(
     // já entrou — "1 de 4 pagaram" com 2 confirmados no elenco conta a história certa.
     const total = insc.teamSize ?? insc.participants.length;
     const partial = pay !== 'conferir' && total > 1 && insc.sharePaidCount > 0 && insc.sharePaidCount < total;
+    /** Rei/Rainha da Praia: artigo de quem se inscreveu sozinho; vazio nas outras modalidades. */
+    const soloArticle = (insc.categoryId && soloCategories.get(insc.categoryId)) || '';
     const categoria = (insc.categoryId && categoryNames.get(insc.categoryId)) || '—';
     return {
       id: insc.id,
@@ -151,12 +155,12 @@ export function buildInscricaoRows(
       partialPayment: partial,
       payTitle:
         pay === 'conferir'
-          ? 'Os atletas declararam ter pago o Pix do organizador. Confira o recebimento e confirme.'
+          ? `${soloArticle ? `${soloArticle.toUpperCase()} atleta declarou` : 'Os atletas declararam'} ter pago o Pix do organizador. Confira o recebimento e confirme.`
           : '',
       payNote: partial
         ? `${insc.sharePaidCount} de ${total} ${direct ? 'declararam' : 'pagaram'}`
         : pay === 'conferir'
-          ? 'Declarado pelos atletas'
+          ? soloArticle ? `Declarado pel${soloArticle} atleta` : 'Declarado pelos atletas'
           : null,
       roster:
         isNamedTeamSize(insc.teamSize) && insc.partnerPending

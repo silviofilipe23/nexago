@@ -9,7 +9,7 @@ import { TournamentLiveStore } from './tournament-live.store';
 /** Sem Firestore: a live do YouTube nunca chega. */
 const NO_LIVE_STREAM = { provide: TournamentLiveStreamSource, useValue: { watch: () => () => undefined } };
 
-const KOB_PLAN = { config: { groupCount: 1, groupSize: 4, qualifiers: 0, pointsPerWin: 3 }, groups: [], stage2Qualified: null, final: null };
+const KOB_PLAN = { config: { groupCount: 1, groupSize: 4, qualifiers: 0, pointsPerWin: 3 }, groups: [], builtStages: [], final: null };
 
 describe('TournamentLiveStore — Rei/Rainha da Praia', () => {
   const games = kobGroupGames({ athletes: ['a1', 'a2', 'a3', 'a4'], categoryId: 'cat-kob' });

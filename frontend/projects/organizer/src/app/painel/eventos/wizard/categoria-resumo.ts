@@ -5,7 +5,7 @@ import {
   knockoutPhaseLabel,
   planGroupsKnockout,
 } from '../../data/groups-knockout-plan';
-import { kobPlanLine } from '../../data/kob-plan-summary';
+import { hasKobOwnScoring, kobPlanLine } from '../../data/kob-plan-summary';
 import {
   BEST_OF_LABEL,
   BRACKET_SYSTEM_DESCRIPTION,
@@ -101,6 +101,7 @@ export function categorySetRulesLabel(c: TournamentCategoryDraft, scoring: Scori
   // O toggle "Mata-mata em MD3" só existe (e só vale) em categoria de set único.
   if (single && c.knockoutBestOf3) parts.push('mata-mata MD3');
   if (c.finalBestOf5) parts.push('final MD5');
+  if (c.bracketSystem === 'kingOfBeach' && hasKobOwnScoring(c.kob)) parts.push('fases com placar próprio');
   return parts.join(' · ');
 }
 

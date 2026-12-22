@@ -44,7 +44,7 @@ export interface KobGameFixture {
   id: string;
   matchNumber: number;
   round: number;
-  stage?: 1 | 2;
+  stage?: number;
   groupId?: string;
   sideA: readonly string[];
   sideB: readonly string[];
@@ -90,7 +90,7 @@ export function kobGame(fixture: KobGameFixture): TournamentMatch {
 export interface KobGroupFixture {
   athletes: readonly string[];
   groupId?: string;
-  stage?: 1 | 2;
+  stage?: number;
   /** Número do primeiro jogo; os demais seguem em sequência. */
   firstNumber?: number;
   /** Placar de cada jogo na ordem do rodízio; `null`/ausente = ainda não jogado. */
@@ -123,7 +123,9 @@ export interface KobVacancyFixture {
   matchNumber: number;
   round: number;
   /** `null` = a final. */
-  stage: 2 | null;
+  stage: number | null;
+  /** Letra do grupo; o padrão é o grupo único da fase, que leva o número dela. */
+  groupId?: string;
   descriptionA: string;
   descriptionB: string;
 }
@@ -140,7 +142,7 @@ export function kobVacancy(fixture: KobVacancyFixture): TournamentMatch {
     teamBId: '',
     teamADescription: fixture.descriptionA,
     teamBDescription: fixture.descriptionB,
-    kob: kobStateFrom(matchType, { kobStage: fixture.stage, kobGroupId: fixture.stage === 2 ? '2' : '' }),
+    kob: kobStateFrom(matchType, { kobStage: fixture.stage, kobGroupId: fixture.groupId ?? (fixture.stage === null ? 'F' : String(fixture.stage)) }),
   });
 }
 

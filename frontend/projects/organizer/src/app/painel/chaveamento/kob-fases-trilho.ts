@@ -1,17 +1,19 @@
+import { kobStageName, kobStageTitle } from '@nexago/king-of-beach';
 import { kobWords, type KobWordGender } from '../data/kob-words';
 import type { TournamentMatch } from '../data/matches-repository';
-import { kobCanRedoGroups, kobChampion, kobMatchStarted, kobReviewableTie, type KobCategoryView, type KobGameCount, type KobPhaseView } from './kob-fases';
+import { kobCanRedoGroups, kobChampion, kobDecisive, kobMatchStarted, kobReviewableTie, kobStageOf, type KobCategoryView, type KobGameCount, type KobStageView } from './kob-fases';
 import { FALLBACK_NAME, firstScheduled, joinNames, kobGroupName, nameIn, numberWord, pick, placeAndTime, plural, tiedGroups, whenText, type KobNames } from './kob-fases-format';
 import type { OgIconName } from '../ui/icon.component';
 import { kobSideLabel } from './kob-match-view';
 
-/** O trilho das três fases do Rei/Rainha da Praia e a próxima ação do organizador. Puro. */
+/** O trilho das fases do Rei/Rainha da Praia e a próxima ação do organizador. Puro. */
 
 export type KobTrailTone = 'active' | 'ready' | 'done' | 'waiting';
-export type KobFooterAction = 'open_games' | 'build_stage2' | 'build_final' | 'swap_partners' | 'podium';
+export type KobFooterAction = 'open_games' | 'build_stage' | 'build_final' | 'swap_partners' | 'podium';
 
 export interface KobTrailPhase {
-  key: 'stage1' | 'stage2' | 'final';
+  /** "stage1", "stage2"… e "final". */
+  key: string;
   title: string;
   status: { label: string; tone: KobTrailTone };
   number: number;
@@ -43,10 +45,31 @@ const RUNNING = { label: 'Em andamento', tone: 'active' } as const;
 const WAITING = { label: 'Aguardando', tone: 'waiting' } as const;
 const readyTo = (verb: string): KobTrailPhase['status'] => ({ label: `Pronta para ${verb}`, tone: 'ready' });
 
-function stage2Status(view: KobCategoryView, phase: KobPhaseView): KobTrailPhase['status'] {
-  if (!view.stage2Qualified) return view.nextAction === 'build_stage2' ? readyTo('gerar') : WAITING;
+function stageStatus(view: KobCategoryView, phase: KobStageView): KobTrailPhase['status'] {
+  if (!phase.roster) return view.nextAction === 'build_stage' && view.nextStage === phase.stage ? readyTo('gerar') : WAITING;
   if (phase.complete) return DONE;
   return phase.started ? RUNNING : readyTo('começar');
+}
+
+function stageCaption({ stage, groupCount, roster }: KobStageView, gender: KobWordGender): string {
+  const groups = `em ${groupCount} ${plural(groupCount, 'grupo', 'grupos')}`;
+  if (stage === 1) return `atletas ${groups}`;
+  const who = roster ? kobWords(gender).qualifiedPlural : 'passam para cá';
+  return groupCount > 1 ? `${who}, ${groups}` : who;
+}
+
+function stagePhase(view: KobCategoryView, phase: KobStageView, gender: KobWordGender): KobTrailPhase {
+  const isStageAction = view.nextAction === 'wait_stage' || view.nextAction === 'build_stage';
+  return {
+    key: `stage${phase.stage}`,
+    title: kobStageTitle(phase.stage),
+    status: stageStatus(view, phase),
+    number: phase.entrants,
+    caption: stageCaption(phase, gender),
+    dashes: dashesOf(phase.count),
+    line: progressLine(phase.matches, phase.count),
+    isCurrent: isStageAction && view.nextStage === phase.stage,
+  };
 }
 
 function finalPhase(view: KobCategoryView, gender: KobWordGender): KobTrailPhase {
@@ -74,31 +97,7 @@ function finalPhase(view: KobCategoryView, gender: KobWordGender): KobTrailPhase
 }
 
 export function kobTrail(view: KobCategoryView, gender: KobWordGender): KobTrailPhase[] {
-  const { stage1, stage2, nextAction } = view;
-  const groups = stage1.tables.length;
-  const first: KobTrailPhase = {
-    key: 'stage1',
-    title: 'Classificatória',
-    status: stage1.complete ? DONE : stage1.started ? RUNNING : readyTo('começar'),
-    number: stage1.tables.reduce((total, table) => total + table.rows.length, 0),
-    caption: `atletas em ${groups} ${plural(groups, 'grupo', 'grupos')}`,
-    dashes: dashesOf(stage1.count),
-    line: progressLine(stage1.matches, stage1.count),
-    isCurrent: nextAction === 'wait_stage1',
-  };
-  const second: KobTrailPhase[] = stage2
-    ? [{
-        key: 'stage2',
-        title: 'Segunda fase',
-        status: stage2Status(view, stage2),
-        number: view.config.qualifiers,
-        caption: view.stage2Qualified ? kobWords(gender).qualifiedPlural : 'passam para cá',
-        dashes: dashesOf(stage2.count),
-        line: progressLine(stage2.matches, stage2.count),
-        isCurrent: nextAction === 'build_stage2' || nextAction === 'wait_stage2',
-      }]
-    : [];
-  return [first, ...second, finalPhase(view, gender)];
+  return [...view.stages.map((phase) => stagePhase(view, phase, gender)), finalPhase(view, gender)];
 }
 
 /** A ação discreta ao lado da principal. */
@@ -130,27 +129,28 @@ function waitingFooter(count: KobGameCount, goal: string, phase: string): KobFoo
   };
 }
 
-function buildStage2Footer(view: KobCategoryView, gender: KobWordGender): KobFooter {
-  const count = view.config.qualifiers;
-  const groups = tiedGroups(view);
+function buildStageFooter(view: KobCategoryView, gender: KobWordGender): KobFooter {
+  const source = kobStageOf(view, view.nextStage - 1)!;
+  const groups = tiedGroups(source);
   const tieText = groups?.length === 1
-    ? `Antes de gerar, confirme a ordem do ${kobGroupName(groups[0]!, view.stage1.tables.length)}, que terminou empatado.`
+    ? `Antes de gerar, confirme a ordem do ${kobGroupName(groups[0]!, source.tables.length)}, que terminou empatado.`
     : 'Antes de gerar, confirme a ordem de quem empatou na linha de corte.';
   return {
-    title: `A classificatória acabou. ${numberWord(count, gender)} atletas passam.`,
-    text: view.cutTies.length > 0 ? tieText : 'Confira abaixo quem passa e por quê. Os horários da agenda ficam.',
-    action: 'build_stage2',
-    label: 'Gerar segunda fase',
+    title: `A ${kobStageName(source.stage)} acabou. ${numberWord(source.cutSize, gender)} atletas passam.`,
+    text: source.openTies.length > 0 ? tieText : 'Confira abaixo quem passa e por quê. Os horários da agenda ficam.',
+    action: 'build_stage',
+    label: `Gerar ${kobStageName(view.nextStage)}`,
     icon: 'arrowRight',
   };
 }
 
 function buildFinalFooter(view: KobCategoryView, gender: KobWordGender, names: KobNames): KobFooter {
   const button = { action: 'build_final', label: 'Montar a final', icon: 'users' } as const;
-  if (view.finalTie) {
+  const tie = kobDecisive(view).openTies[0];
+  if (tie) {
     return {
       title: 'A vaga na final terminou empatada',
-      text: `Confirme a ordem de ${joinNames(view.finalTie.map((id) => nameIn(names, id)))} antes de registrar ${pick(gender, 'as parceiras', 'os parceiros')}.`,
+      text: `Confirme a ordem de ${joinNames(tie.map((id) => nameIn(names, id)))} antes de registrar ${pick(gender, 'as parceiras', 'os parceiros')}.`,
       ...button,
     };
   }
@@ -169,11 +169,11 @@ export function kobFinalLine(final: TournamentMatch, gender: KobWordGender): str
 
 /** Final montada e jogo reaberto na fase que a define: antes de mexer nas duplas, falta encerrar. */
 function reopenedFooter(view: KobCategoryView, final: TournamentMatch, gender: KobWordGender): KobFooter {
-  const phase = view.stage2 ?? view.stage1;
+  const phase = kobDecisive(view);
   const open = Math.max(1, phase.matches.filter((m) => m.status !== 'completed' || m.winnerSide === null).length);
   const same = pick(gender, 'as finalistas continuam as mesmas', 'os finalistas continuam os mesmos');
   return {
-    title: `Há ${open} ${plural(open, 'jogo', 'jogos')} em aberto na ${view.stage2 ? 'segunda fase' : 'classificatória'}`,
+    title: `Há ${open} ${plural(open, 'jogo', 'jogos')} em aberto na ${kobStageName(phase.stage)}`,
     text: kobMatchStarted(final)
       ? 'A final já começou, então as duplas ficam como estão.'
       : `A final já está montada. Encerre ${plural(open, 'o jogo', 'os jogos')} para conferir se ${same}.`,
@@ -194,19 +194,20 @@ export function kobFooter(view: KobCategoryView, gender: KobWordGender, names: K
 }
 
 function primaryFooter(view: KobCategoryView, gender: KobWordGender, names: KobNames): KobFooter | null {
-  const { stage1, stage2, final } = view;
+  const { final } = view;
   switch (view.nextAction) {
-    case 'wait_stage1':
-      return waitingFooter(stage1.count, stage2 ? 'gerar a segunda fase' : 'montar a final', 'classificatória');
-    case 'build_stage2':
-      return buildStage2Footer(view, gender);
-    case 'wait_stage2':
-      return stage2 ? waitingFooter(stage2.count, 'montar a final', 'segunda fase') : null;
+    case 'wait_stage': {
+      const phase = kobStageOf(view, view.nextStage)!;
+      const goal = phase === kobDecisive(view) ? 'montar a final' : `gerar a ${kobStageName(phase.stage + 1)}`;
+      return waitingFooter(phase.count, goal, kobStageName(phase.stage));
+    }
+    case 'build_stage':
+      return buildStageFooter(view, gender);
     case 'build_final':
       return buildFinalFooter(view, gender, names);
     case 'wait_final': {
       if (!final) return null;
-      if (!(stage2 ?? stage1).complete) return reopenedFooter(view, final, gender);
+      if (!kobDecisive(view).complete) return reopenedFooter(view, final, gender);
       if (kobMatchStarted(final)) return { title: 'A final está em andamento', text: kobFinalLine(final, gender), ...OPEN_GAMES };
       return { title: 'A final está montada', text: kobFinalLine(final, gender), action: 'swap_partners', label: 'Trocar duplas da final', icon: 'users' };
     }

@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { kobGroupLabel } from '@nexago/king-of-beach';
 import { buildBracketColumns, matchSetWins, type TournamentMatch } from '../../data/matches-repository';
 import { knockoutRounds } from '../focus/focus-journey';
 import { kobMatchSectionsOf } from '../kob/kob-match-sections';
@@ -167,7 +168,7 @@ export class CategoryMatchesComponent {
     const state = matchRowStateOf(m);
     const showPills = state === 'done' || state === 'live';
     const group =
-      showGroup && m.poolId ? groupLabelOf(m.poolId, this.categoryMatches()) : showKobGroup && m.kob?.groupId ? `Grupo ${m.kob.groupId}` : null;
+      showGroup && m.poolId ? groupLabelOf(m.poolId, this.categoryMatches()) : showKobGroup && m.kob ? kobGroupLabel(m.kob.groupId) : null;
     return {
       matchId: m.id,
       number: matchNumberLabelOf(m),

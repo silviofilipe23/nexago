@@ -5,9 +5,9 @@ import { normalizeSearch } from '../inscricoes/inscricoes.model';
 import { OgAvatarComponent } from '../ui/avatar.component';
 import { OgIconComponent } from '../ui/icon.component';
 import { KobDialogFocusDirective } from './kob-dialog-focus.directive';
-import { kobPartnerChoices, type KobPartnerChoice, type KobPlacement } from './kob-fases';
+import { kobPartnerChoices, type KobPartnerChoice, type KobPlacement, type KobStageView } from './kob-fases';
 import type { KobPhotos } from './kob-fases-cards.component';
-import { kobGroupName, nameIn, pick, type KobNames } from './kob-fases-format';
+import { nameIn, pick, type KobNames } from './kob-fases-format';
 import { kobPlacementText } from './kob-fases-text';
 import { KOB_BUTTON_STYLES, KOB_DIALOG_STYLES } from './kob-fases.styles';
 
@@ -154,7 +154,8 @@ export class KobFinalDialogComponent {
   /** Atletas com inscrição confirmada na categoria. */
   readonly athleteIds = input.required<readonly string[]>();
   readonly placements = input.required<ReadonlyMap<string, KobPlacement>>();
-  readonly hasSecondStage = input(true);
+  /** A fase de onde saíram os finalistas e quantos grupos ela teve. */
+  readonly decisive = input.required<Pick<KobStageView, 'stage' | 'groupCount'>>();
   readonly hasGroups = input(true);
   readonly names = input.required<KobNames>();
   readonly photos = input.required<KobPhotos>();
@@ -188,7 +189,7 @@ export class KobFinalDialogComponent {
     this.finalists().map((id, index) => {
       const isCurrent = this.chooser() === index;
       const partnerId = this.partners()[index] ?? null;
-      const origin = `${this.words().ordinal(index + 1)} ${this.hasSecondStage() ? 'da segunda fase' : `do ${kobGroupName('', 1)}`}`;
+      const origin = this.origin(id, index);
       return { id, name: this.name(id), partnerId, isCurrent, origin, status: partnerId ? 'Já escolheu' : isCurrent ? 'Escolhendo agora' : 'Escolhe depois' };
     }),
   );
@@ -227,6 +228,13 @@ export class KobFinalDialogComponent {
   protected measureOptions(): void {
     const list = this.optionsList()?.nativeElement;
     this.hasMore.set(list ? list.scrollHeight - list.clientHeight - list.scrollTop > SCROLL_END_TOLERANCE : false);
+  }
+
+  /** No grupo único a ordem confirmada manda; entre grupos, cada uma mostra o lugar no seu. */
+  private origin(id: string, index: number): string {
+    const { stage, groupCount } = this.decisive();
+    const placement = groupCount > 1 ? this.placements().get(id) : { stage, groupId: '', place: index + 1 };
+    return kobPlacementText(placement, this.gender(), groupCount > 1);
   }
 
   protected word(female: string, male: string): string {

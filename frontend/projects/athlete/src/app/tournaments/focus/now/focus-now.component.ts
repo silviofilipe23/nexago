@@ -85,7 +85,7 @@ export class FocusNowComponent {
    *  o comentário lá sobre por que ele precisa sobreviver à troca de seção dentro do Focus. Não
    *  existe callable pra avisar a mesa — o botão só recolhe o alerta, e o rótulo ("Ok, estou
    *  indo") diz exatamente isso. */
-  /** Rei/Rainha da Praia: a categoria ainda tem jogo em vaga (segunda fase ou final por montar).
+  /** Rei/Rainha da Praia: a categoria ainda tem jogo em vaga (fase seguinte ou final por montar).
    *  Como `pendingKnockout`, é um fato da CATEGORIA — quem não passou do corte também o lê, e por
    *  isso o texto não promete jogo a ninguém. Sem isto o atleta classificado leria "você não tem
    *  mais partidas" entre uma fase e a outra. */

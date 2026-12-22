@@ -204,7 +204,7 @@ describe('Rei/Rainha da Praia — leitura dos documentos', () => {
     // A config efetiva da geração vence o plano do cadastro.
     expect(kob?.kob?.config.qualifiers).toBe(4);
     expect(kob?.kob?.groups).toEqual([{ id: 'A', teamIds: ['a1', 'a2', 'a3', 'a4'] }]);
-    expect(kob?.kob?.stage2Qualified).toEqual(['a1', 'a2']);
+    expect(kob?.kob?.builtStages).toEqual([{ stage: 2, qualified: ['a1', 'a2'], groups: [{ id: '2', teamIds: ['a1', 'a2'] }] }]);
     expect(kob?.kob?.final).toBeNull();
     expect(duo?.kob).toBeNull();
   });
@@ -213,7 +213,7 @@ describe('Rei/Rainha da Praia — leitura dos documentos', () => {
     const summary = tournamentSummaryFromDoc('t1', {
       categories: [{ id: 'c1', categoryName: 'Masculino', bracketFormat: 'king_of_beach', kobConfig: { groupCount: 1, groupSize: 5, qualifiers: 0, pointsPerWin: 2 } }],
     });
-    expect(summary.categories[0]?.kob).toEqual({ config: { groupCount: 1, groupSize: 5, qualifiers: 0, pointsPerWin: 2 }, groups: [], stage2Qualified: null, final: null });
+    expect(summary.categories[0]?.kob).toEqual({ config: { groupCount: 1, groupSize: 5, qualifiers: 0, pointsPerWin: 2 }, groups: [], builtStages: [], final: null });
   });
 });
 

@@ -22,11 +22,13 @@ export type { KobWordGender, KobWords } from './words';
 
 export {
   isKingOfBeachMatchType,
+  kobGroupLabel,
   kobPhaseLabel,
   kobPhaseOrder,
   kobRoundLabel,
   kobSideIds,
   kobSideOfAthlete,
+  kobSlotLabel,
   kobStateFrom,
 } from './match-state';
 export type { KobMatchState } from './match-state';
@@ -38,7 +40,19 @@ export {
   kobCategoryOpsFrom,
   kobConfigFromRaw,
 } from './category';
-export type { KobCategoryOps, KobConfig, KobFinalSnapshot, KobGroupRoster } from './category';
+export type { KobBuiltStage, KobCategoryOps, KobFinalSnapshot, KobGroupRoster } from './category';
+
+export {
+  KOB_FINALIST_COUNT,
+  KOB_MAX_LATER_STAGES,
+  kobDecisiveStage,
+  kobLaterStages,
+  kobStageName,
+  kobStageQualifiers,
+  kobStageTitle,
+  kobStagesIssue,
+} from './plan';
+export type { KobConfig, KobScoring, KobStagePlan } from './plan';
 
 export { buildKobPhasesView, kobGameOf, kobGroupsFromMatches } from './phases';
 export type {

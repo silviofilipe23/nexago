@@ -1,3 +1,4 @@
+import { kobStageName, kobStageTitle } from '@nexago/king-of-beach';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { kobErrorDetails } from '../data/kob';
 import type { TournamentMatch } from '../data/matches-repository';
@@ -9,7 +10,21 @@ import { OgKobPodioComponent } from '../podio/kob-podio.component';
 import { OgIconComponent } from '../ui/icon.component';
 import { ChaveamentoContextService } from './chaveamento-context.service';
 import { KobCorteDialogComponent } from './kob-corte-dialog.component';
-import { buildKobCategoryView, kobFinalOrderToSend, kobMatchStarted, kobPlacements, kobReviewableTie, type KobPhaseView, type KobTableView } from './kob-fases';
+import type { KobCutTarget } from './kob-corte-text';
+import {
+  buildKobCategoryView,
+  kobCurrentStage,
+  kobDecisive,
+  kobFinalOrderToSend,
+  kobMatchStarted,
+  kobPlacements,
+  kobReviewableTie,
+  kobStageOf,
+  type KobDrift,
+  type KobPhaseView,
+  type KobStageView,
+  type KobTableView,
+} from './kob-fases';
 import {
   KobClassificadosCardComponent,
   KobFinalCardComponent,
@@ -17,7 +32,7 @@ import {
   KobVagaCardComponent,
   type KobFinalSide,
 } from './kob-fases-cards.component';
-import { kobGroupName, kobShortNames, nameIn, pick, placeAndTime } from './kob-fases-format';
+import { cutShape, kobGroupName, kobShortNames, nameIn, pick, placeAndTime } from './kob-fases-format';
 import {
   kobBestPlaceCard,
   kobBuildErrorMessage,
@@ -28,9 +43,9 @@ import {
   kobQualifiedList,
   kobRowNote,
   kobSpansDays,
-  kobStage1Lead,
-  kobStage2DriftText,
-  kobStage2Lead,
+  kobStageDriftText,
+  kobStageLead,
+  type KobDriftRow,
   type KobGameRow,
   type KobNote,
 } from './kob-fases-text';
@@ -43,10 +58,8 @@ import { KobJogosListaComponent } from './kob-jogos-lista.component';
 import { kobAthleteNames } from './kob-match-view';
 import { KobTrilhoComponent } from './kob-trilho.component';
 
-type Stage = 1 | 2;
-
 interface TieRequest {
-  target: 'stage2' | 'final';
+  target: KobCutTarget;
   ties: string[][];
   proposed: string[];
   /** Quem passa na ordem que o organizador já montou; `null` = começa pela sugerida. */
@@ -63,16 +76,26 @@ interface FinalRequest {
 
 /** O que foi mandado ao servidor, para a recusa voltar ao ponto certo sem perder escolhas. */
 type BuildAttempt =
-  | { target: 'stage2'; confirmedOrder: string[] | undefined }
+  | { target: number; confirmedOrder: string[] | undefined }
   | { target: 'final'; finalists: [string, string]; partners: [string, string]; confirmedOrder: [string, string] | undefined };
 
+interface StageAlert {
+  /** A fase que precisa ser regerada. */
+  stage: number;
+  title: string;
+  text: string;
+  actionLabel: string | null;
+  added: KobDriftRow[];
+  removed: KobDriftRow[];
+}
+
 function partnersOf(attempt: BuildAttempt): ReadonlyMap<string, string> {
-  if (attempt.target === 'stage2') return new Map();
+  if (attempt.target !== 'final') return new Map();
   return new Map(attempt.finalists.map((id, i) => [id, attempt.partners[i]!] as const));
 }
 
-/** Rei/Rainha da Praia na aba Chave: o caminho em fases, as tabelas individuais, a geração da
- *  segunda fase (com a ordem do empate no corte) e a montagem da final. */
+/** Rei/Rainha da Praia na aba Chave: o caminho em fases, as tabelas individuais, a geração de
+ *  cada fase (com a ordem do empate no corte) e a montagem da final. */
 @Component({
   selector: 'og-kob-fases',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -124,13 +147,13 @@ export class KobFasesComponent {
 
   protected readonly athletes = signal<KobAthlete[] | null>(null);
   protected readonly athletesFailed = signal(false);
-  protected readonly busy = signal<'stage2' | 'final' | null>(null);
+  protected readonly busy = signal<KobCutTarget | null>(null);
   /** Recusa da ação em curso; mora no diálogo aberto ou, sem diálogo, no topo. */
   protected readonly error = signal<string | null>(null);
   protected readonly done = signal<string | null>(null);
   protected readonly tieRequest = signal<TieRequest | null>(null);
   protected readonly finalRequest = signal<FinalRequest | null>(null);
-  protected readonly opened = signal<ReadonlySet<Stage>>(new Set());
+  protected readonly opened = signal<ReadonlySet<number>>(new Set());
 
   /** Troca só quando muda a categoria, não a cada releitura do torneio. */
   private readonly categoryKey = computed(() => `${this.tournamentId()}/${this.category().id}`);
@@ -149,7 +172,7 @@ export class KobFasesComponent {
       groups: ops?.groups ?? [],
       matches: this.own(),
       names: this.names(),
-      stage2Snapshot: ops?.stage2Qualified ?? null,
+      builtStages: ops?.builtStages ?? [],
       finalSnapshot: ops?.final ?? null,
     });
   });
@@ -162,28 +185,39 @@ export class KobFasesComponent {
   protected readonly footer = computed(() => kobFooter(this.view(), this.gender(), this.names()));
   protected readonly athleteIds = computed(() => (this.athletes() ?? []).map((a) => a.id));
   protected readonly placements = computed(() => kobPlacements(this.view()));
-  protected readonly hasGroups = computed(() => this.view().stage1.tables.length > 1);
+  protected readonly hasGroups = computed(() => this.view().stages[0]!.tables.length > 1);
+  protected readonly decisive = computed(() => kobDecisive(this.view()));
 
-  protected readonly bestPlace = computed(() => kobBestPlaceCard(this.view(), this.gender()));
-  protected readonly qualified = computed(() => (this.view().nextAction === 'build_stage2' ? kobQualifiedList(this.view(), this.gender(), this.names()) : []));
-  protected readonly qualifiedLead = computed(() => kobQualifiedLead(this.view(), this.gender()));
+  /** A fase aberta na tela. */
+  private readonly openStage = computed(() => kobCurrentStage(this.view()));
+  protected readonly bestPlace = computed(() => kobBestPlaceCard(this.openStage(), this.gender()));
+  protected readonly qualified = computed(() => (this.view().nextAction === 'build_stage' ? kobQualifiedList(this.openStage(), this.gender(), this.names()) : []));
+  protected readonly qualifiedLead = computed(() => kobQualifiedLead(this.openStage(), this.gender()));
+  /** As fases que ainda são só vagas, cada uma com os seus jogos na agenda. */
+  protected readonly waitingStages = computed(() => this.view().stages.filter(({ roster }) => roster === null));
 
   protected readonly isFinalBuilt = computed(() => this.view().finalPartners !== null);
   protected readonly isDone = computed(() => this.view().nextAction === 'done');
-  /** A fase aberta na tela; com a final encerrada, todas viram conferência. */
-  protected readonly currentStage = computed<Stage | null>(() => {
-    if (this.isDone()) return null;
-    return this.view().stage2Qualified ? 2 : 1;
-  });
-  protected readonly pastStages = computed<Stage[]>(() => {
-    const current = this.currentStage();
-    const all: Stage[] = this.view().stage2 ? [2, 1] : [1];
-    return all.filter((stage) => current === null || stage < current);
+  /** Com a final encerrada, todas as fases viram conferência. */
+  protected readonly currentStage = computed(() => (this.isDone() ? null : this.openStage()));
+  protected readonly pastStages = computed(() => {
+    const last = this.currentStage()?.stage ?? Number.MAX_SAFE_INTEGER;
+    return this.view().stages.filter(({ stage }) => stage < last).reverse();
   });
 
-  protected readonly stage2Drift = computed(() => this.driftOf(this.view().stage2Drift, 1));
-  protected readonly finalDrift = computed(() => this.driftOf(this.view().finalDrift, this.view().stage2 ? 2 : 1));
-  protected readonly stage2DriftText = computed(() => kobStage2DriftText(this.view()));
+  protected readonly stageAlerts = computed<StageAlert[]>(() => {
+    const view = this.view();
+    return view.stages.slice(1).flatMap((next) => {
+      const source = kobStageOf(view, next.stage - 1)!;
+      const drift = this.driftOf(source.drift, source);
+      if (!drift) return [];
+      const title = `A ${kobStageName(source.stage)} mudou depois que a ${kobStageName(next.stage)} foi gerada`;
+      const actionLabel = next.started ? null : `Regerar ${kobStageName(next.stage)}`;
+      return [{ stage: next.stage, title, text: kobStageDriftText(source, next), actionLabel, ...drift }];
+    });
+  });
+  protected readonly finalDrift = computed(() => this.driftOf(this.decisive().drift, this.decisive()));
+  protected readonly finalDriftTitle = computed(() => `A ${kobStageName(this.decisive().stage)} mudou depois que a final foi montada`);
   protected readonly isFinalStarted = computed(() => {
     const final = this.view().final;
     return !!final && kobMatchStarted(final);
@@ -219,28 +253,31 @@ export class KobFasesComponent {
     });
   }
 
-  protected title(table: KobTableView, stage: Stage): string {
-    return kobGroupName(table.groupId, this.phase(stage).tables.length);
+  protected title(table: KobTableView, phase: KobStageView): string {
+    return kobGroupName(table.groupId, phase.tables.length);
   }
 
-  protected phase(stage: Stage): KobPhaseView {
-    return stage === 2 ? this.view().stage2! : this.view().stage1;
+  /** Na conferência o cartão perde o cabeçalho da fase: a posterior precisa dizer qual é. */
+  protected pastTitle(table: KobTableView, phase: KobStageView): string {
+    if (phase.stage === 1) return this.title(table, phase);
+    return [this.phaseTitle(phase), phase.tables.length > 1 ? this.title(table, phase) : null].filter(Boolean).join(' · ');
   }
 
-  protected phaseTitle(stage: Stage): string {
-    return stage === 2 ? 'Segunda fase' : 'Classificatória';
+  protected phaseTitle({ stage }: KobStageView): string {
+    return kobStageTitle(stage);
   }
 
-  protected phaseLead(stage: Stage): string {
-    return stage === 2 ? kobStage2Lead(this.view(), this.gender()) : kobStage1Lead(this.view(), this.gender());
+  protected phaseLead({ stage }: KobStageView): string {
+    return kobStageLead(this.view(), stage, this.gender());
   }
 
-  protected cutLabel(stage: Stage): string {
-    if (stage === 1 && this.view().stage2) return 'linha de corte';
-    return pick(this.gender(), 'as duas primeiras vão à final', 'os dois primeiros vão à final');
+  protected cutLabel(phase: KobStageView): string {
+    if (phase !== this.decisive()) return 'linha de corte';
+    if (phase.groupCount === 1) return pick(this.gender(), 'as duas primeiras vão à final', 'os dois primeiros vão à final');
+    return cutShape(phase).extra === 0 ? pick(this.gender(), 'a primeira vai à final', 'o primeiro vai à final') : 'linha de corte';
   }
 
-  protected notes(table: KobTableView, stage: Stage): ReadonlyMap<string, KobNote> {
+  protected notes(table: KobTableView, { stage }: KobStageView): ReadonlyMap<string, KobNote> {
     return new Map(
       table.rows.flatMap((row) => {
         const note = kobRowNote(this.view(), stage, row, this.gender());
@@ -261,33 +298,33 @@ export class KobFasesComponent {
 
   protected finalSlotText(): string {
     const [who, each] = pick(this.gender(), 'As duas melhores|uma de cada lado, com a parceira que escolherem', 'Os dois melhores|um de cada lado, com o parceiro que escolherem').split('|');
-    return `${who} ${this.view().stage2 ? 'da segunda fase' : 'do grupo'}, ${each}.`;
+    return `${who} ${this.decisive().stage > 1 ? `da ${kobStageName(this.decisive().stage)}` : 'do grupo'}, ${each}.`;
   }
 
-  protected collapsedLine(stage: Stage): string {
-    return kobCollapsedLine(this.view(), stage, this.short());
+  protected collapsedLine(phase: KobStageView): string {
+    return kobCollapsedLine(phase, this.short());
   }
 
-  protected toggle(stage: Stage): void {
+  protected toggle(stage: number): void {
     this.opened.update((current) => new Set(current.has(stage) ? [...current].filter((s) => s !== stage) : [...current, stage]));
   }
 
   protected act(action: KobFooterAction | NonNullable<KobFooter['secondary']>['action']): void {
     if (action === 'review_tie') this.reviewTie();
-    if (action === 'build_stage2') void this.buildStage2();
+    if (action === 'build_stage') void this.buildStage(this.view().nextStage);
     if (action === 'build_final' || action === 'swap_partners') this.openFinal();
     if (action === 'podium') document.getElementById('kob-podio')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  protected async buildStage2(confirmedOrder?: string[]): Promise<void> {
+  protected async buildStage(stage: number, confirmedOrder?: string[]): Promise<void> {
     if (this.busy()) return;
-    this.start('stage2');
+    this.start(stage);
     try {
-      await this.gateway.buildSecondStage({ ...this.target(), ...(confirmedOrder ? { confirmedOrder } : {}) });
+      await this.gateway.buildSecondStage({ ...this.target(), stage, ...(confirmedOrder ? { confirmedOrder } : {}) });
       this.tieRequest.set(null);
-      this.done.set('Segunda fase gerada. Os horários da agenda ficaram.');
+      this.done.set(`${kobStageTitle(stage)} gerada. Os horários da agenda ficaram.`);
     } catch (error) {
-      this.handleRefusal(error, { target: 'stage2', confirmedOrder });
+      this.handleRefusal(error, { target: stage, confirmedOrder });
     } finally {
       this.busy.set(null);
     }
@@ -298,21 +335,22 @@ export class KobFasesComponent {
     if (!view.finalists) return;
     this.error.set(null);
     this.done.set(null);
+    const { ties } = kobDecisive(view).cut;
     // Quem pagou depois de a tela abrir também pode ser escolhido.
     void this.loadAthletes();
-    if (view.finalTie) {
-      this.tieRequest.set({ target: 'final', ties: view.finalCut.ties, proposed: view.finalists, current: null, chosen: new Map() });
+    if (kobDecisive(view).openTies.length > 0) {
+      this.tieRequest.set({ target: 'final', ties, proposed: view.finalists, current: null, chosen: new Map() });
       return;
     }
-    this.showFinalDialog(view.finalists, kobFinalOrderToSend(view.finalists, view.finalCut.ties), this.savedPartners());
+    this.showFinalDialog(view.finalists, kobFinalOrderToSend(view.finalists, ties), this.savedPartners());
   }
 
   /** Reabre o desempate já confirmado, na ordem em que ele está valendo. */
   private reviewTie(): void {
     const view = this.view();
     const target = kobReviewableTie(view);
-    const cut = target === 'final' ? view.finalCut : view.stage2Cut;
-    if (!target || !cut) return;
+    if (target === null) return;
+    const { cut } = this.tieSource(target);
     this.error.set(null);
     this.done.set(null);
     const isFinal = target === 'final';
@@ -321,16 +359,21 @@ export class KobFasesComponent {
       target,
       ties: cut.ties,
       proposed: cut.proposed,
-      current: isFinal ? view.finalists : view.stage2Qualified,
+      current: isFinal ? view.finalists : (kobStageOf(view, target)?.roster ?? null),
       chosen: isFinal ? this.savedPartners() : new Map(),
     });
+  }
+
+  /** A fase cujo empate define quem entra em `target`. */
+  protected tieSource(target: KobCutTarget): KobStageView {
+    return target === 'final' ? this.decisive() : kobStageOf(this.view(), target - 1)!;
   }
 
   protected onTieConfirmed(order: string[]): void {
     const request = this.tieRequest();
     if (!request) return;
-    if (request.target === 'stage2') {
-      void this.buildStage2(order);
+    if (request.target !== 'final') {
+      void this.buildStage(request.target, order);
       return;
     }
     const finalists: [string, string] = [order[0]!, order[1]!];
@@ -384,7 +427,7 @@ export class KobFasesComponent {
     return { tournamentId: this.tournamentId(), categoryId: this.category().id };
   }
 
-  private start(action: 'stage2' | 'final'): void {
+  private start(action: KobCutTarget): void {
     this.busy.set(action);
     this.error.set(null);
     this.done.set(null);
@@ -417,14 +460,14 @@ export class KobFasesComponent {
 
   /** As duplas já gravadas, quando os finalistas ainda são os mesmos. */
   private savedPartners(): ReadonlyMap<string, string> {
-    const { finalPartners, finalDrift, finalists } = this.view();
-    if (!finalPartners || finalDrift || !finalists) return new Map();
+    const { finalPartners, finalists } = this.view();
+    if (!finalPartners || this.decisive().drift || !finalists) return new Map();
     return new Map([[finalists[0], finalPartners[0]], [finalists[1], finalPartners[1]]]);
   }
 
-  private driftOf(drift: { added: string[]; removed: string[] } | null, stage: Stage) {
+  private driftOf(drift: KobDrift, phase: KobStageView): { added: KobDriftRow[]; removed: KobDriftRow[] } | null {
     if (!drift) return null;
-    const side = (ids: string[]) => kobDriftSide(ids, this.view(), stage, this.gender(), this.names());
+    const side = (ids: readonly string[]) => kobDriftSide(ids, phase, this.gender(), this.names());
     return { added: side(drift.added), removed: side(drift.removed) };
   }
 

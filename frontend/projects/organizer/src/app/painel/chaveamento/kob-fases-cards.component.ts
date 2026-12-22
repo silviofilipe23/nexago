@@ -143,7 +143,7 @@ export class KobClassificadosCardComponent {
   ],
 })
 export class KobMudancaAlertaComponent {
-  readonly warning = input.required<'kob-stage2-drift' | 'kob-final-drift'>();
+  readonly warning = input.required<string>();
   readonly title = input.required<string>();
   readonly text = input.required<string>();
   readonly added = input.required<readonly KobDriftRow[]>();

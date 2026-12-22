@@ -1,12 +1,13 @@
+import { kobStageTitle } from '@nexago/king-of-beach';
 import { afterNextRender, ChangeDetectionStrategy, Component, computed, ElementRef, inject, Injector, input, linkedSignal, output } from '@angular/core';
 import type { KobWordGender } from '../data/kob-words';
 import { initialsOf } from '../data/mock-data';
 import { OgAvatarComponent } from '../ui/avatar.component';
 import { OgIconComponent } from '../ui/icon.component';
-import { applyKobTieOrder, kobTieOrders, type KobCategoryView } from './kob-fases';
+import { applyKobTieOrder, kobTieOrders, type KobStageView } from './kob-fases';
 import { joinNames, nameIn, type KobNames } from './kob-fases-format';
 import type { KobPhotos } from './kob-fases-cards.component';
-import { kobImpossibleOrderText, kobTieView } from './kob-corte-text';
+import { kobImpossibleOrderText, kobTieView, type KobCutTarget } from './kob-corte-text';
 import { kobMisplacedAthlete, type KobCut } from './kob-cut-order';
 import { KobDialogFocusDirective } from './kob-dialog-focus.directive';
 import { KOB_BUTTON_STYLES, KOB_DIALOG_STYLES } from './kob-fases.styles';
@@ -107,8 +108,9 @@ function isSameCut(cut: KobCut, proposed: readonly string[], ties: readonly stri
   ],
 })
 export class KobCorteDialogComponent {
-  readonly view = input.required<KobCategoryView>();
-  readonly target = input.required<'stage2' | 'final'>();
+  /** A fase que terminou empatada. */
+  readonly source = input.required<KobStageView>();
+  readonly target = input.required<KobCutTarget>();
   readonly ties = input.required<readonly string[][]>();
   /** Quem passa segundo a tabela, em ordem: a lista que a confirmação devolve reordenada. */
   readonly proposed = input.required<readonly string[]>();
@@ -135,13 +137,13 @@ export class KobCorteDialogComponent {
   protected readonly result = computed(() => applyKobTieOrder(this.proposed(), this.orders()));
   protected readonly views = computed(() =>
     this.orders().map((order) =>
-      kobTieView({ view: this.view(), order, proposed: this.proposed(), target: this.target(), gender: this.gender(), names: this.names() }),
+      kobTieView({ source: this.source(), order, proposed: this.proposed(), target: this.target(), gender: this.gender(), names: this.names() }),
     ),
   );
   /** Por que o servidor recusaria esta ordem. Sem as mesmas tabelas que ele, quem julga é ele. */
   protected readonly impossible = computed(() => {
-    const cut = this.target() === 'final' ? this.view().finalCut : this.view().stage2Cut;
-    if (!cut || !isSameCut(cut, this.proposed(), this.ties())) return null;
+    const { cut } = this.source();
+    if (!isSameCut(cut, this.proposed(), this.ties())) return null;
     const id = kobMisplacedAthlete(this.result(), this.proposed(), cut.tables);
     if (!id) return null;
     const position = (this.orders().find((order) => order.includes(id)) ?? this.result()).indexOf(id) + 1;
@@ -149,7 +151,8 @@ export class KobCorteDialogComponent {
   });
   protected readonly summary = computed(() => {
     const names = joinNames(this.result().map((id) => nameIn(this.names(), id)));
-    return `${this.target() === 'final' ? 'Final' : 'Segunda fase'} com ${names}.`;
+    const target = this.target();
+    return `${target === 'final' ? 'Final' : kobStageTitle(target)} com ${names}.`;
   });
 
   protected move(tieIndex: number, index: number, step: -1 | 1): void {

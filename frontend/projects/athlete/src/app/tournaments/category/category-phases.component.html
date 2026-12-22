@@ -26,10 +26,8 @@
       </section>
     }
 
-    <ng-container [ngTemplateOutlet]="stageTpl" [ngTemplateOutletContext]="{ stage: view.stage1 }" />
-
-    @if (view.stage2; as stage2) {
-      <ng-container [ngTemplateOutlet]="stageTpl" [ngTemplateOutletContext]="{ stage: stage2 }" />
+    @for (stage of view.stages; track stage.stage) {
+      <ng-container [ngTemplateOutlet]="stageTpl" [ngTemplateOutletContext]="{ stage: stage }" />
     }
 
     <section class="ph-stage">
@@ -153,11 +151,11 @@
       </div>
     }
 
-    @if (stage.pendingGames.length > 0) {
+    @for (pending of stage.pendingGroups; track pending.id) {
       <div class="ph-round ph-round--pending">
-        <h3 class="ph-round-label">Jogos a definir</h3>
+        <h3 class="ph-round-label">{{ pending.label }}</h3>
         <div class="ph-pending-grid">
-          @for (game of stage.pendingGames; track game.matchId) {
+          @for (game of pending.games; track game.matchId) {
             <ng-container [ngTemplateOutlet]="gameTpl" [ngTemplateOutletContext]="{ game: game }" />
           }
         </div>

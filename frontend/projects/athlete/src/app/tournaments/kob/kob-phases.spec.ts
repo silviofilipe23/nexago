@@ -1,4 +1,4 @@
-import { kobGroupsFromMatches, type KobConfig } from '@nexago/king-of-beach';
+import { kobGroupsFromMatches, type KobBuiltStage, type KobConfig } from '@nexago/king-of-beach';
 import type { KobCategoryPlan } from '../../data/tournaments-repository';
 import { kobAthleteMatchOf, kobPhasesOf, type KobAthleteMatch } from './kob-category';
 import { kobFinal, kobGroupGames, kobVacancy } from './kob-testing';
@@ -9,7 +9,12 @@ const GROUP_A = ['a1', 'a2', 'a3', 'a4'];
 const GROUP_B = ['b1', 'b2', 'b3', 'b4'];
 
 function planOf(config: KobConfig, partial: Partial<KobCategoryPlan> = {}): { kob: KobCategoryPlan } {
-  return { kob: { config, groups: [], stage2Qualified: null, final: null, ...partial } };
+  return { kob: { config, groups: [], builtStages: [], final: null, ...partial } };
+}
+
+/** O retrato de uma segunda fase de grupo único. */
+function secondStageOf(qualified: string[]): KobBuiltStage {
+  return { stage: 2, qualified, groups: [{ id: '2', teamIds: qualified }] };
 }
 
 /** Rodízio de 4: (1,4)×(2,3), (1,2)×(3,4), (1,3)×(2,4). */
@@ -24,16 +29,15 @@ describe('kobPhasesOf — classificatória', () => {
 
   it('antes do sorteio a fase existe, vazia', () => {
     const phases = kobPhasesOf(planOf(DIRECT_TO_FINAL), [])!;
-    expect(phases.hasSecondStage).toBeFalse();
-    expect(phases.stage1.groups).toEqual([]);
-    expect(phases.stage2).toBeNull();
+    expect(phases.stages.length).toBe(1);
+    expect(phases.stages[0]!.groups).toEqual([]);
     expect(phases.final.match).toBeNull();
     expect(phases.podium).toBeNull();
   });
 
   it('lista todo atleta do grupo na ordem de semeadura antes do primeiro resultado', () => {
     const phases = kobPhasesOf(planOf(DIRECT_TO_FINAL), kobGroupGames({ athletes: GROUP_A }))!;
-    const group = phases.stage1.groups[0]!;
+    const group = phases.stages[0]!.groups[0]!;
     expect(group.rows.map((row) => row.teamId)).toEqual(GROUP_A);
     expect(group.rows.map((row) => row.place)).toEqual([1, 2, 3, 4]);
     expect(group.rows.some((row) => row.qualifying)).toBeFalse();
@@ -43,12 +47,12 @@ describe('kobPhasesOf — classificatória', () => {
 
   it('usa os grupos sorteados do torneio quando eles já chegaram', () => {
     const phases = kobPhasesOf(planOf(DIRECT_TO_FINAL, { groups: [{ id: 'A', teamIds: ['a4', 'a3', 'a2', 'a1'] }] }), [])!;
-    expect(phases.stage1.groups[0]?.rows.map((row) => row.teamId)).toEqual(['a4', 'a3', 'a2', 'a1']);
+    expect(phases.stages[0]!.groups[0]?.rows.map((row) => row.teamId)).toEqual(['a4', 'a3', 'a2', 'a1']);
   });
 
   it('monta a tabela individual: cada atleta soma a vitória e o saldo da dupla da rodada', () => {
     const phases = kobPhasesOf(planOf(DIRECT_TO_FINAL), kobGroupGames({ athletes: GROUP_A, scores: TWO_GAMES_PLAYED }))!;
-    const group = phases.stage1.groups[0]!;
+    const group = phases.stages[0]!.groups[0]!;
     expect(group.rows.map((row) => [row.teamId, row.played, row.wins, row.points, row.balance])).toEqual([
       ['a1', 2, 2, 6, 9],
       ['a4', 2, 1, 3, 3],
@@ -63,7 +67,7 @@ describe('kobPhasesOf — classificatória', () => {
   it('agrupa os jogos por rodada e diz quem folga', () => {
     const five = ['e1', 'e2', 'e3', 'e4', 'e5'];
     const config: KobConfig = { ...DIRECT_TO_FINAL, groupSize: 5 };
-    const group = kobPhasesOf(planOf(config), kobGroupGames({ athletes: five }))!.stage1.groups[0]!;
+    const group = kobPhasesOf(planOf(config), kobGroupGames({ athletes: five }))!.stages[0]!.groups[0]!;
     expect(group.rounds.length).toBe(5);
     expect(group.rounds[0]?.sitsOut).toEqual(['e1']);
     expect(group.rounds[0]?.matches.length).toBe(1);
@@ -73,7 +77,7 @@ describe('kobPhasesOf — classificatória', () => {
   it('W.O. sem sets vale a vitória e não mexe no saldo', () => {
     const games = kobGroupGames({ athletes: GROUP_A });
     const walkover = { ...games[0]!, status: 'Completed', winnerId: games[0]!.teamAId };
-    const group = kobPhasesOf(planOf(DIRECT_TO_FINAL), [walkover, ...games.slice(1)])!.stage1.groups[0]!;
+    const group = kobPhasesOf(planOf(DIRECT_TO_FINAL), [walkover, ...games.slice(1)])!.stages[0]!.groups[0]!;
     const winner = group.rows.find((row) => row.teamId === 'a1')!;
     expect([winner.wins, winner.points, winner.balance]).toEqual([1, 3, 0]);
   });
@@ -99,34 +103,41 @@ describe('kobPhasesOf — segunda fase', () => {
   ];
 
   it('enquanto é vaga, ninguém está confirmado nela: mostra as vagas e o corte de agora', () => {
-    const phases = kobPhasesOf(planOf(WITH_SECOND_STAGE, { stage2Qualified: ['a3', 'b3', 'a2', 'b2'] }), [...stage1, ...vacancies])!;
-    expect(phases.hasSecondStage).toBeTrue();
-    expect(phases.stage2?.groups).toEqual([]);
-    expect(phases.stage2?.pending.map((m) => m.match.id)).toEqual(['v1', 'v2']);
+    const phases = kobPhasesOf(planOf(WITH_SECOND_STAGE, { builtStages: [secondStageOf(['a3', 'b3', 'a2', 'b2'])] }), [...stage1, ...vacancies])!;
+    expect(phases.stages.map((stage) => stage.stage)).toEqual([1, 2]);
+    expect(phases.stages[1]?.groups).toEqual([]);
+    expect(phases.stages[1]?.pending.map((m) => m.match.id)).toEqual(['v1', 'v2']);
     // O retrato do torneio (lido uma vez) NÃO vence as partidas ao vivo: com jogo em vaga, o
     // corte é o da tabela — a4 e a1 pelo grupo A, nunca o a3 do retrato velho.
-    const groupA = phases.stage1.groups.find((group) => group.groupId === 'A')!;
+    const groupA = phases.stages[0]!.groups.find((group) => group.groupId === 'A')!;
     expect(groupA.rows.filter((row) => row.qualifying).map((row) => row.teamId)).toEqual(['a4', 'a1']);
     expect(groupA.complete).toBeTrue();
   });
 
   it('sem jogo da segunda fase carregado, vale o retrato do torneio', () => {
-    const phases = kobPhasesOf(planOf(WITH_SECOND_STAGE, { stage2Qualified: ['a1', 'b1', 'a2', 'b2'] }), stage1)!;
-    const groupA = phases.stage1.groups.find((group) => group.groupId === 'A')!;
+    const phases = kobPhasesOf(planOf(WITH_SECOND_STAGE, { builtStages: [secondStageOf(['a1', 'b1', 'a2', 'b2'])] }), stage1)!;
+    const groupA = phases.stages[0]!.groups.find((group) => group.groupId === 'A')!;
     // Quem passou sobe na ordem — o empate que o organizador decidiu aparece como ele decidiu.
     expect(groupA.rows.map((row) => row.teamId)).toEqual(['a1', 'a2', 'a4', 'a3']);
     expect(groupA.rows.map((row) => row.qualifying)).toEqual([true, true, false, false]);
-    expect(phases.stage2?.groups[0]?.rows.map((row) => row.teamId)).toEqual(['a1', 'b1', 'a2', 'b2']);
+    expect(phases.stages[1]?.groups[0]?.rows.map((row) => row.teamId)).toEqual(['a1', 'b1', 'a2', 'b2']);
+  });
+
+  it('quem passou empatado em tudo aparece na ordem que o organizador decidiu', () => {
+    const tied = [...kobGroupGames({ athletes: GROUP_A }), ...kobGroupGames({ athletes: GROUP_B, groupId: 'B', firstNumber: 4 })];
+    const phases = kobPhasesOf(planOf(WITH_SECOND_STAGE, { builtStages: [secondStageOf(['a3', 'b1', 'a2', 'b2'])] }), tied)!;
+    const groupA = phases.stages[0]!.groups.find((group) => group.groupId === 'A')!;
+    expect(groupA.rows.map((row) => row.teamId)).toEqual(['a3', 'a2', 'a1', 'a4']);
   });
 
   it('com elenco, a segunda fase é um grupo só e marca quem classificou na primeira', () => {
     const stage2 = kobGroupGames({ athletes: ['a4', 'b4', 'a1', 'b1'], stage: 2, groupId: '2', firstNumber: 7, scores: ['21-10'] });
     const phases = kobPhasesOf(planOf(WITH_SECOND_STAGE), [...stage1, ...stage2])!;
-    expect(phases.stage2?.groups.length).toBe(1);
-    expect(phases.stage2?.groups[0]?.rows.map((row) => row.teamId).sort()).toEqual(['a1', 'a4', 'b1', 'b4']);
-    expect(phases.stage2?.pending).toEqual([]);
-    expect([phases.stage2?.done, phases.stage2?.total, phases.stage2?.complete]).toEqual([1, 3, false]);
-    const groupB = phases.stage1.groups.find((group) => group.groupId === 'B')!;
+    expect(phases.stages[1]?.groups.length).toBe(1);
+    expect(phases.stages[1]?.groups[0]?.rows.map((row) => row.teamId).sort()).toEqual(['a1', 'a4', 'b1', 'b4']);
+    expect(phases.stages[1]?.pending).toEqual([]);
+    expect([phases.stages[1]?.done, phases.stages[1]?.total, phases.stages[1]?.complete]).toEqual([1, 3, false]);
+    const groupB = phases.stages[0]!.groups.find((group) => group.groupId === 'B')!;
     expect(groupB.rows.filter((row) => row.qualifying).map((row) => row.teamId).sort()).toEqual(['b1', 'b4']);
   });
 });

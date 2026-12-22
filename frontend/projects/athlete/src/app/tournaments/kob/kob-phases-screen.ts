@@ -1,4 +1,13 @@
-import { kobWords, type KobGroupView, type KobPhasesView, type KobStageView, type KobWordGender } from '@nexago/king-of-beach';
+import {
+  kobGroupLabel,
+  kobStageName,
+  kobStageTitle,
+  kobWords,
+  type KobGroupView,
+  type KobPhasesView,
+  type KobStageView,
+  type KobWordGender,
+} from '@nexago/king-of-beach';
 import type { TournamentMatch } from '../../data/matches-repository';
 import type { DuoPlayer } from '../duo-identity';
 import { MATCH_ROW_STATE_LABEL, matchRowStateOf, type MatchRowState } from '../match-row-state';
@@ -84,7 +93,17 @@ export interface KobGroupCardView {
   rounds: KobRoundRowsView[];
 }
 
+/** Os jogos em vaga de um grupo da fase. */
+export interface KobPendingGroupView {
+  id: string;
+  /** "Jogos a definir"; com vários grupos, "Grupo A · Jogos a definir". */
+  label: string;
+  games: KobGameView[];
+}
+
 export interface KobStageCardView {
+  /** 1 = classificatória. */
+  stage: number;
   title: string;
   /** "Em andamento", "Encerrada" ou "A definir". */
   statusLabel: string;
@@ -92,7 +111,7 @@ export interface KobStageCardView {
   note: string;
   groups: KobGroupCardView[];
   /** Jogos ainda em vaga, com o rótulo de cada lado no gênero da categoria. */
-  pendingGames: KobGameView[];
+  pendingGroups: KobPendingGroupView[];
   /** Texto do estado vazio; `null` quando há o que mostrar. */
   emptyText: string | null;
 }
@@ -118,26 +137,54 @@ export interface KobPodiumStepView extends KobAthleteView {
 
 export interface KobPhasesScreenView {
   podium: KobPodiumStepView[] | null;
-  stage1: KobStageCardView;
-  /** `null` quando a categoria vai direto da classificatória para a final. */
-  stage2: KobStageCardView | null;
+  /** Um cartão por fase de grupos, da classificatória à que decide os finalistas. */
+  stages: KobStageCardView[];
   final: KobFinalCardView;
 }
 
 /** Frases que concordam com o gênero da categoria e não cabem numa palavra de `kobWords`. */
-function finalNoteOf(gender: KobWordGender): string {
-  return gender === 'female'
+function finalNoteOf(gender: KobWordGender, groupCount: number): string {
+  const isFemale = gender === 'female';
+  if (groupCount === 2) {
+    return isFemale
+      ? 'As primeiras colocadas dos dois grupos fazem a final, cada uma com uma parceira.'
+      : 'Os primeiros colocados dos dois grupos fazem a final, cada um com um parceiro.';
+  }
+  if (groupCount > 2) {
+    return isFemale
+      ? 'As duas melhores entre as primeiras colocadas dos grupos fazem a final, cada uma com uma parceira.'
+      : 'Os dois melhores entre os primeiros colocados dos grupos fazem a final, cada um com um parceiro.';
+  }
+  return isFemale
     ? 'As duas melhores fazem a final, cada uma com uma parceira.'
     : 'Os dois melhores fazem a final, cada um com um parceiro.';
 }
 
-function firstStageNoteOf(gender: KobWordGender, qualifiers: number, isSingleGroup: boolean): string {
-  if (isSingleGroup) {
+function cutNoteOf(gender: KobWordGender, { stage, cutSize, groupCount }: KobStageView<KobAthleteMatch>): string {
+  const next = kobStageName(stage + 1);
+  if (groupCount === 1) {
     return gender === 'female'
-      ? `As ${qualifiers} primeiras colocadas passam para a segunda fase.`
-      : `Os ${qualifiers} primeiros colocados passam para a segunda fase.`;
+      ? `As ${cutSize} primeiras colocadas passam para a ${next}.`
+      : `Os ${cutSize} primeiros colocados passam para a ${next}.`;
   }
-  return `${qualifiers} ${kobWords(gender).athletes} passam para a segunda fase pela colocação no grupo; entre grupos, vale a melhor campanha por jogo.`;
+  return `${cutSize} ${kobWords(gender).athletes} passam para a ${next} pela colocação no grupo; entre grupos, vale a melhor campanha por jogo.`;
+}
+
+/** O que a fase decide. Da segunda em diante, lembra antes como ela se joga. */
+function stageNoteOf(gender: KobWordGender, view: KobStageView<KobAthleteMatch>, isDecisive: boolean): string {
+  const outcome = isDecisive ? finalNoteOf(gender, view.groupCount) : cutNoteOf(gender, view);
+  return view.stage === 1 ? outcome : `Todos contra todos em duplas que mudam a cada rodada. ${outcome}`;
+}
+
+/** `entrants` é quantos a fase anterior classifica; `null` na classificatória, que nasce do sorteio. */
+function emptyTextOf(gender: KobWordGender, stage: number, entrants: number | null): string {
+  if (entrants === null) return 'Os grupos aparecem assim que o organizador faz o sorteio.';
+  return `A ${kobStageName(stage)} é montada quando a ${kobStageName(stage - 1)} termina, com ${entrants} ${kobWords(gender).athletes}.`;
+}
+
+function groupTitleOf({ stage, groupCount }: KobStageView<KobAthleteMatch>, groupId: string): string {
+  if (stage === 1) return groupCount === 1 ? 'Grupo único' : `Grupo ${groupId}`;
+  return kobGroupLabel(groupId) ?? 'Classificação';
 }
 
 function athleteViewOf(deps: KobScreenDeps, id: string): KobAthleteView {
@@ -219,23 +266,25 @@ function statusLabelOf(stage: KobStageView<KobAthleteMatch>): string {
   return stage.groups.length > 0 ? 'Em andamento' : 'A definir';
 }
 
-interface StageText {
-  title: string;
-  note: string;
-  emptyText: string;
-  groupTitleOf(groupId: string): string;
+function pendingGroupsOf(deps: KobScreenDeps, pending: readonly KobAthleteMatch[]): KobPendingGroupView[] {
+  const groupIds = [...new Set(pending.map((game) => game.kob.groupId))].sort();
+  return groupIds.map((id) => ({
+    id,
+    label: [groupIds.length > 1 ? kobGroupLabel(id) : null, 'Jogos a definir'].filter(Boolean).join(' · '),
+    games: pending.filter((game) => game.kob.groupId === id).map((game) => kobGameViewOf(deps, game)),
+  }));
 }
 
-function stageCardOf(deps: KobScreenDeps, stage: KobStageView<KobAthleteMatch>, text: StageText): KobStageCardView {
-  const pendingGames = stage.pending.map((game) => kobGameViewOf(deps, game));
-  return {
-    title: text.title,
-    statusLabel: statusLabelOf(stage),
-    note: text.note,
-    groups: stage.groups.map((group) => groupCardOf(deps, group, text.groupTitleOf(group.groupId))),
-    pendingGames,
-    emptyText: stage.groups.length === 0 && pendingGames.length === 0 ? text.emptyText : null,
-  };
+function stageCardsOf(deps: KobScreenDeps, stages: readonly KobStageView<KobAthleteMatch>[]): KobStageCardView[] {
+  return stages.map((view, index) => ({
+    stage: view.stage,
+    title: kobStageTitle(view.stage),
+    statusLabel: statusLabelOf(view),
+    note: stageNoteOf(deps.gender, view, index === stages.length - 1),
+    groups: view.groups.map((group) => groupCardOf(deps, group, groupTitleOf(view, group.groupId))),
+    pendingGroups: pendingGroupsOf(deps, view.pending),
+    emptyText: view.groups.length === 0 && view.pending.length === 0 ? emptyTextOf(deps.gender, view.stage, stages[index - 1]?.cutSize ?? null) : null,
+  }));
 }
 
 function finalCardOf(deps: KobScreenDeps, phases: KobPhasesView<KobAthleteMatch>): KobFinalCardView {
@@ -263,32 +312,10 @@ function podiumOf(deps: KobScreenDeps, phases: KobPhasesView<KobAthleteMatch>): 
   return podium.third ? [...steps, { ...athleteViewOf(deps, podium.third), label: '3º lugar', partnerLine: null }] : steps;
 }
 
-/** `qualifiers` é quantos passam da classificatória; 0 = ela leva direto à final. */
-export function kobPhasesScreenOf(
-  deps: KobScreenDeps,
-  phases: KobPhasesView<KobAthleteMatch>,
-  qualifiers: number,
-): KobPhasesScreenView {
-  const words = kobWords(deps.gender);
-  const finalNote = finalNoteOf(deps.gender);
-  const isSingleGroup = phases.stage1.groups.length === 1;
-
+export function kobPhasesScreenOf(deps: KobScreenDeps, phases: KobPhasesView<KobAthleteMatch>): KobPhasesScreenView {
   return {
     podium: podiumOf(deps, phases),
-    stage1: stageCardOf(deps, phases.stage1, {
-      title: 'Classificatória',
-      note: phases.hasSecondStage ? firstStageNoteOf(deps.gender, qualifiers, isSingleGroup) : finalNote,
-      emptyText: 'Os grupos aparecem assim que o organizador faz o sorteio.',
-      groupTitleOf: (groupId) => (isSingleGroup ? 'Grupo único' : `Grupo ${groupId}`),
-    }),
-    stage2: phases.stage2
-      ? stageCardOf(deps, phases.stage2, {
-          title: 'Segunda fase',
-          note: `Todos contra todos em duplas que mudam a cada rodada. ${finalNote}`,
-          emptyText: `A segunda fase é montada quando a classificatória termina, com ${qualifiers} ${words.athletes}.`,
-          groupTitleOf: () => 'Classificação',
-        })
-      : null,
+    stages: stageCardsOf(deps, phases.stages),
     final: finalCardOf(deps, phases),
   };
 }

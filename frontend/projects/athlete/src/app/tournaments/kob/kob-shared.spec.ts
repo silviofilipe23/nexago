@@ -9,6 +9,7 @@ import {
   kobSideIds,
   kobSideOfAthlete,
   kobSideText,
+  kobSlotText,
   kobStateFrom,
   kobWords,
 } from '@nexago/king-of-beach';
@@ -68,14 +69,17 @@ describe('Rei/Rainha da Praia — rótulos e lados', () => {
   it('nomeia cada fase sem expor o código do tipo de partida', () => {
     expect(kobRoundLabel({ isFinal: false, stage: 1, groupId: 'A' }, 2)).toBe('Classificatória · Grupo A · Rodada 2');
     expect(kobRoundLabel({ isFinal: false, stage: 2, groupId: '2' }, 3)).toBe('Segunda fase · Rodada 3');
+    expect(kobRoundLabel({ isFinal: false, stage: 2, groupId: 'B' }, 1)).toBe('Segunda fase · Grupo B · Rodada 1');
+    expect(kobRoundLabel({ isFinal: false, stage: 3, groupId: '3' }, 2)).toBe('Terceira fase · Rodada 2');
     expect(kobRoundLabel({ isFinal: true, stage: null, groupId: '' }, 1)).toBe('Final');
     expect(kobPhaseLabel({ isFinal: false, stage: 1 })).toBe('Classificatória');
   });
 
-  it('ordena classificatória, segunda fase e final', () => {
+  it('ordena as fases de grupos pelo número e a final depois de todas', () => {
     expect(kobPhaseOrder({ isFinal: false, stage: 1 })).toBe(1);
     expect(kobPhaseOrder({ isFinal: false, stage: 2 })).toBe(2);
-    expect(kobPhaseOrder({ isFinal: true, stage: null })).toBe(3);
+    expect(kobPhaseOrder({ isFinal: false, stage: 5 })).toBe(5);
+    expect(kobPhaseOrder({ isFinal: true, stage: null })).toBe(6);
   });
 
   it('acha o lado do atleta pelo elenco da rodada', () => {
@@ -88,6 +92,13 @@ describe('Rei/Rainha da Praia — rótulos e lados', () => {
 
   it('vaga não é de ninguém, nem de quem tem id vazio', () => {
     expect(kobSideOfAthlete({ sideA: [], sideB: [] }, new Set(['a1', '']))).toBeNull();
+  });
+
+  it('as vagas por colocação no grupo também concordam com o gênero', () => {
+    expect(kobSlotText('1º do Grupo A', 'female')).toBe('1ª do Grupo A');
+    expect(kobSlotText('1º melhor 3º', 'female')).toBe('1ª melhor 3ª');
+    expect(kobSlotText('1º melhor 3º', 'male')).toBe('1º melhor 3º');
+    expect(kobSideText('1º do Grupo A / 2º do Grupo D', 'female')).toBe('1ª do Grupo A / 2ª do Grupo D');
   });
 
   it('reescreve o rótulo da vaga no gênero da categoria', () => {
@@ -131,12 +142,12 @@ describe('Rei/Rainha da Praia — plano da categoria', () => {
     );
     expect(ops?.config?.qualifiers).toBe(4);
     expect(ops?.groups).toEqual([{ id: 'A', teamIds: ['a1', 'a2', 'a3', 'a4'] }]);
-    expect(ops?.stage2Qualified).toEqual(['a1', 'b1', 'a2', 'b2']);
+    expect(ops?.builtStages).toEqual([{ stage: 2, qualified: ['a1', 'b1', 'a2', 'b2'], groups: [{ id: '2', teamIds: ['a1', 'b1', 'a2', 'b2'] }] }]);
     expect(ops?.final).toEqual({ finalists: ['a1', 'b1'], partners: ['a2', 'b2'], third: 'a3' });
   });
 
   it('categoria sem nada gravado não tem plano de operação', () => {
     expect(kobCategoryOpsFrom({}, 'c1')).toBeNull();
-    expect(kobCategoryOpsFrom({ c1: {} }, 'c1')).toEqual({ config: null, groups: [], stage2Qualified: null, final: null });
+    expect(kobCategoryOpsFrom({ c1: {} }, 'c1')).toEqual({ config: null, groups: [], builtStages: [], final: null });
   });
 });

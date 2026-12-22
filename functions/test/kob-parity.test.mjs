@@ -14,6 +14,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DOUBLES_ROTATION_SIZES, doublesRotation, gamesPerAthlete } from '../lib/doubles-rotation.js';
 import { KobBracketError, kobGroupSizes, kobSerpentineGroups } from '../lib/king-of-beach-builder.js';
+import { kobStagesIssue } from '../lib/king-of-beach-config.js';
 import {
   kobDivergence,
   kobQualifiers,
@@ -67,6 +68,12 @@ describe('kob-cases: divisão em grupos', () => {
     test(`serpentina ${c.sizes.join('·')}`, () => {
       assert.deepEqual(kobSerpentineGroups(c.teamIds, c.sizes), c.expected);
     });
+  }
+});
+
+describe('kob-cases: fases', () => {
+  for (const c of CASES.stages) {
+    test(c.name, () => assert.equal(kobStagesIssue(c.config) === null, c.valid));
   }
 });
 

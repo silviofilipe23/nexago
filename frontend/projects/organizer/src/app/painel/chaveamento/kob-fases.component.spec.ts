@@ -6,7 +6,7 @@ import type { OrganizerTournamentCategory } from '../data/tournament.model';
 import { OgKobPodioComponent } from '../podio/kob-podio.component';
 import { ChaveamentoContextService } from './chaveamento-context.service';
 import { KobFasesComponent } from './kob-fases.component';
-import { KOB_NAMES, kobFinalMatch, kobGroup, kobSlotMatches, kobStageMatches, type KobResult } from './kob-fases.fixtures';
+import { KOB_NAMES, kobBuilt, kobFinalMatch, kobGroup, kobSlotMatches, kobStageMatches, type KobResult } from './kob-fases.fixtures';
 import { KobFasesGateway } from './kob-fases.gateway';
 
 const FIRST_WINS: KobResult[] = [[21, 10], [21, 12], [21, 14]];
@@ -86,7 +86,7 @@ describe('KobFasesComponent', () => {
     fixture.componentRef.setInput('tournamentId', 't1');
     fixture.componentRef.setInput('category', {
       id: 'c1', name: 'Feminino', gender: 'female', bracketFormat: 'king_of_beach', kobConfig: config,
-      kobOps: { config, groups, stage2Qualified: null, final: null, ...kobOps },
+      kobOps: { config, groups, builtStages: [], final: null, ...kobOps },
     } as unknown as OrganizerTournamentCategory);
     fixture.componentRef.setInput('matches', matches);
     await settle();
@@ -106,7 +106,7 @@ describe('KobFasesComponent', () => {
     await mount([...dead, ...kobSlotMatches(4), kobFinalMatch(null)]);
     gateway.buildSecondStage.and.rejectWith(refusal('kob_cut_tie', { ties: [['b1', 'b2', 'b3']], proposed: ['a1', 'b1', 'b2', 'a4'] }));
     await click('Gerar segunda fase');
-    expect(gateway.buildSecondStage).toHaveBeenCalledWith({ tournamentId: 't1', categoryId: 'c1' });
+    expect(gateway.buildSecondStage).toHaveBeenCalledWith({ tournamentId: 't1', categoryId: 'c1', stage: 2 });
     const dialog = root().querySelector('[role="dialog"]')!;
     expect(dialog.textContent).toContain('Confirme a ordem do Grupo B');
     await click('Subir Gina Luz');
@@ -115,7 +115,7 @@ describe('KobFasesComponent', () => {
     expect(dialog.querySelector('[data-summary]')!.textContent).toContain('Ana Lima, Gina Luz, Eva Pinto e Dora Melo');
     gateway.buildSecondStage.and.resolveTo({ qualified: [] });
     await click('Confirmar ordem e gerar');
-    expect(gateway.buildSecondStage.calls.mostRecent().args[0]).toEqual({ tournamentId: 't1', categoryId: 'c1', confirmedOrder: ['a1', 'b3', 'b1', 'a4'] });
+    expect(gateway.buildSecondStage.calls.mostRecent().args[0]).toEqual({ tournamentId: 't1', categoryId: 'c1', stage: 2, confirmedOrder: ['a1', 'b3', 'b1', 'a4'] });
     expect(root().querySelector('[role="dialog"]')).toBeNull();
   });
 
@@ -182,7 +182,7 @@ describe('KobFasesComponent', () => {
 
   it('rever o desempate da segunda fase abre com a ordem atual e reenvia a nova', async () => {
     const roster = ['a1', 'b3', 'b1', 'a4'];
-    await mount([...dead, ...kobStageMatches(2, { id: '2', teamIds: roster }, [], 50), kobFinalMatch(null)], { stage2Qualified: roster });
+    await mount([...dead, ...kobStageMatches(2, { id: '2', teamIds: roster }, [], 50), kobFinalMatch(null)], { builtStages: [kobBuilt(2, roster)] });
     await click('Rever desempate');
     const summary = () => root().querySelector('[role="dialog"] [data-summary]')!.textContent;
     expect(summary()).toContain('Gina Luz');
@@ -204,7 +204,7 @@ describe('KobFasesComponent', () => {
   it('placar corrigido: regerar antes do primeiro jogo, só aviso depois', async () => {
     const wrong = ['a1', 'b1', 'a4', 'b2'];
     const stage2 = (results: KobResult[]) => [...done, ...kobStageMatches(2, { id: '2', teamIds: wrong }, results, 50), kobFinalMatch(null)];
-    await mount(stage2([]), { stage2Qualified: wrong });
+    await mount(stage2([]), { builtStages: [kobBuilt(2, wrong)] });
     const alert = root().querySelector('[data-warning="kob-stage2-drift"]')!;
     expect(alert.getAttribute('role')).toBe('status');
     expect(alert.textContent).toContain('Hilda Sá');
@@ -219,7 +219,7 @@ describe('KobFasesComponent', () => {
   const stage2Done = [...done, ...kobStageMatches(2, { id: '2', teamIds: ROSTER }, FIRST_WINS, 50)];
 
   it('monta a final: o 1º escolhe antes, trocar limpa a 2ª, impedida não entra', async () => {
-    await mount([...stage2Done, kobFinalMatch(null)], { stage2Qualified: ROSTER });
+    await mount([...stage2Done, kobFinalMatch(null)], { builtStages: [kobBuilt(2, ROSTER)] });
     await click('Montar a final');
     const option = (id: string) => root().querySelector<HTMLButtonElement>(`[data-option="${id}"]`);
     const pickOption = async (id: string) => { option(id)!.click(); await settle(); };
@@ -256,7 +256,7 @@ describe('KobFasesComponent', () => {
 
   it('empate entre 2ª e 3ª: pede a ordem antes e manda junto com as parceiras', async () => {
     const tied = [...done, ...kobStageMatches(2, { id: '2', teamIds: ROSTER }, ['A', 'A', 'A'], 50), kobFinalMatch(null)];
-    await mount(tied, { stage2Qualified: ROSTER });
+    await mount(tied, { builtStages: [kobBuilt(2, ROSTER)] });
     await click('Montar a final');
     expect(root().querySelector('[role="dialog"]')!.textContent).toContain('Confirme quem vai à final');
     await click('Subir Dora Melo');
@@ -270,7 +270,7 @@ describe('KobFasesComponent', () => {
   });
 
   it('empate descoberto só na hora de confirmar: reordena e reenvia com as mesmas parceiras', async () => {
-    await mount([...stage2Done, kobFinalMatch(null)], { stage2Qualified: ROSTER });
+    await mount([...stage2Done, kobFinalMatch(null)], { builtStages: [kobBuilt(2, ROSTER)] });
     await click('Montar a final');
     for (const id of ['c1', 'c2']) {
       root().querySelector<HTMLButtonElement>(`[data-option="${id}"]`)!.click();
@@ -285,7 +285,7 @@ describe('KobFasesComponent', () => {
   });
 
   const lineup = { A: ['a1', 'c1'] as [string, string], B: ['b4', 'c2'] as [string, string] };
-  const finalOps = { stage2Qualified: ROSTER, final: { finalists: ['a1', 'b4'] as [string, string], partners: ['c1', 'c2'] as [string, string], third: 'b1' } };
+  const finalOps = { builtStages: [kobBuilt(2, ROSTER)], final: { finalists: ['a1', 'b4'] as [string, string], partners: ['c1', 'c2'] as [string, string], third: 'b1' } };
 
   it('final montada oferece trocar as duplas já preenchidas', async () => {
     await mount([...stage2Done, kobFinalMatch(lineup)], finalOps);
@@ -306,7 +306,7 @@ describe('KobFasesComponent', () => {
   it('rever o desempate da final reenvia com as mesmas parceiras', async () => {
     const tied = kobStageMatches(2, { id: '2', teamIds: ROSTER }, ['A', 'A', 'A'], 50);
     const built = { A: ['a1', 'c1'] as [string, string], B: ['a4', 'c2'] as [string, string] };
-    await mount([...done, ...tied, kobFinalMatch(built)], { stage2Qualified: ROSTER, final: { finalists: ['a1', 'a4'], partners: ['c1', 'c2'], third: 'b1' } });
+    await mount([...done, ...tied, kobFinalMatch(built)], { builtStages: [kobBuilt(2, ROSTER)], final: { finalists: ['a1', 'a4'], partners: ['c1', 'c2'], third: 'b1' } });
     await click('Rever desempate');
     expect(root().querySelector('[role="dialog"] [data-summary]')!.textContent).toBe('Final com Ana Lima e Dora Melo.');
     await click('Confirmar ordem');
@@ -314,7 +314,7 @@ describe('KobFasesComponent', () => {
   });
 
   it('parceira recusada depois do desempate volta à escolha da final com a mensagem', async () => {
-    await mount([...stage2Done, kobFinalMatch(null)], { stage2Qualified: ROSTER });
+    await mount([...stage2Done, kobFinalMatch(null)], { builtStages: [kobBuilt(2, ROSTER)] });
     await click('Montar a final');
     for (const id of ['c1', 'c2']) {
       root().querySelector<HTMLButtonElement>(`[data-option="${id}"]`)!.click();

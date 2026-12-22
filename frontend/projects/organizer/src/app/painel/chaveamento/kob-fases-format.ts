@@ -2,7 +2,7 @@ import type { KobRow } from '@nexago/king-of-beach';
 import { kobWords, type KobWordGender } from '../data/kob-words';
 import type { TournamentMatch } from '../data/matches-repository';
 import { formatCourtLabel, spDayLabel, spTimeLabel } from '../data/schedule-format';
-import type { KobCategoryView } from './kob-fases';
+import type { KobStageView } from './kob-fases';
 
 /** Peças de texto que as telas das fases do Rei/Rainha da Praia dividem. Puro. */
 
@@ -93,9 +93,9 @@ export const kobGroupName = (groupId: string, groupCount: number): string => (gr
 // Corte
 
 /** Os grupos onde existe empate na linha de corte; `null` se algum empate mistura grupos. */
-export function tiedGroups(view: KobCategoryView): string[] | null {
-  const groupsOf = (tie: readonly string[]): string[] => view.stage1.tables.filter((t) => t.rows.some((row) => tie.includes(row.teamId))).map((t) => t.groupId);
-  const perTie = view.cutTies.map(groupsOf);
+export function tiedGroups(phase: Pick<KobStageView, 'tables' | 'openTies'>): string[] | null {
+  const groupsOf = (tie: readonly string[]): string[] => phase.tables.filter((t) => t.rows.some((row) => tie.includes(row.teamId))).map((t) => t.groupId);
+  const perTie = phase.openTies.map(groupsOf);
   return perTie.every((groups) => groups.length === 1) ? perTie.flat() : null;
 }
 
@@ -106,10 +106,8 @@ export interface CutShape {
   extra: number;
 }
 
-export function cutShape(view: KobCategoryView): CutShape {
-  const groups = view.stage1.tables.length;
-  if (groups === 0) return { direct: 0, extra: 0 };
-  return { direct: Math.floor(view.config.qualifiers / groups), extra: view.config.qualifiers % groups };
+export function cutShape({ groupCount, cutSize }: Pick<KobStageView, 'groupCount' | 'cutSize'>): CutShape {
+  return { direct: Math.floor(cutSize / groupCount), extra: cutSize % groupCount };
 }
 
 /** "melhor 2ª" ou "uma das melhores 2ªs". */

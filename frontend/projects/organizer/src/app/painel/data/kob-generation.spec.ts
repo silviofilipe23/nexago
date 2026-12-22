@@ -1,11 +1,9 @@
 import {
-  clampKobQualifiers,
   friendlyKobGenerationError,
   kobFieldNotice,
   kobGenerationError,
   kobGenerationErrorMessage,
   kobGenerationPlan,
-  kobQualifierOptions,
   kobRoundsPreview,
   maxKobGroupCount,
   moveKobAthlete,
@@ -85,19 +83,6 @@ describe('grupos e classificados', () => {
     expect(maxKobGroupCount(7)).toBe(1);
   });
 
-  it('oferece de 4 a 8 classificados, menos que o total; "sem segunda fase" só com um grupo', () => {
-    expect(kobQualifierOptions(13, 3)).toEqual([4, 5, 6, 7, 8]);
-    expect(kobQualifierOptions(6, 1)).toEqual([0, 4, 5]);
-    expect(kobQualifierOptions(4, 1)).toEqual([0]);
-    expect(kobQualifierOptions(8, 2)).toEqual([4, 5, 6, 7]);
-  });
-
-  it('prende os classificados às opções', () => {
-    expect(clampKobQualifiers(8, 8, 2)).toBe(7);
-    expect(clampKobQualifiers(0, 8, 2)).toBe(4);
-    expect(clampKobQualifiers(0, 6, 1)).toBe(0);
-  });
-
   it('mover troca o tamanho dos dois grupos sem mutar o rascunho', () => {
     const draft = proposeKobGeneration(ids(13), planned())!;
     const snapshot = structuredClone(draft);
@@ -130,10 +115,10 @@ describe('kobGenerationError', () => {
   });
 
   it('explica a quantidade de grupos que não fecha e diz quantos usar', () => {
-    expect(kobGenerationError(redistributeKobGroups(ids(13), 1, 4), ids(13))).toBe(
+    expect(kobGenerationError(redistributeKobGroups(ids(13), 1, { qualifiers: 4 }), ids(13))).toBe(
       '13 atletas em 1 grupo não fecha: cada grupo precisa de 4 a 8. Use de 2 a 3 grupos.',
     );
-    expect(kobGenerationError(redistributeKobGroups(ids(9), 1, 4), ids(9))).toBe(
+    expect(kobGenerationError(redistributeKobGroups(ids(9), 1, { qualifiers: 4 }), ids(9))).toBe(
       '9 atletas em 1 grupo não fecha: cada grupo precisa de 4 a 8. Use 2 grupos.',
     );
   });
@@ -189,15 +174,15 @@ describe('kobRoundsPreview', () => {
 
 describe('textos da geração', () => {
   it('aviso só quando os pagos diferem do planejado', () => {
-    expect(kobFieldNotice(12, planned(), redistributeKobGroups(ids(12), 3, 4), 'female')).toBeNull();
-    expect(kobFieldNotice(13, planned(), redistributeKobGroups(ids(13), 3, 4), 'female')).toEqual({
+    expect(kobFieldNotice(12, planned(), redistributeKobGroups(ids(12), 3, { qualifiers: 4 }), 'female')).toBeNull();
+    expect(kobFieldNotice(13, planned(), redistributeKobGroups(ids(13), 3, { qualifiers: 4 }), 'female')).toEqual({
       title: 'Pagaram 13 atletas. O planejado eram 12.',
       text: 'Refizemos a divisão da forma mais parelha: 5 · 4 · 4. No grupo de 5 cada atleta joga 4 vezes; nos de 4, joga 3. Por isso a melhor 2ª sai da média por jogo.',
     });
   });
 
   it('depois de mover atleta, o aviso descreve a divisão que está na tela', () => {
-    const start = redistributeKobGroups(ids(13), 3, 4);
+    const start = redistributeKobGroups(ids(13), 3, { qualifiers: 4 });
     const uneven = moveKobAthlete(start, start.groups[1]!.teamIds.at(-1)!, 'A');
     expect(kobFieldNotice(13, planned(), uneven, 'female')?.text).toBe('Com as suas mudanças, a divisão está assim: 6 · 3 · 4.');
     const swapped = moveKobAthlete(start, start.groups[0]!.teamIds.at(-1)!, 'C');
@@ -207,13 +192,13 @@ describe('textos da geração', () => {
   });
 
   it('sem diferença de jogos por atleta, o aviso não fala em média', () => {
-    expect(kobFieldNotice(11, planned({ groupCount: 2 }), redistributeKobGroups(ids(11), 2, 5), 'male')?.text).toBe(
+    expect(kobFieldNotice(11, planned({ groupCount: 2 }), redistributeKobGroups(ids(11), 2, { qualifiers: 5 }), 'male')?.text).toBe(
       'Refizemos a divisão da forma mais parelha: 6 · 5. Cada atleta joga 4 vezes.',
     );
   });
 
   it('conta os jogos de cada fase', () => {
-    const plan = kobGenerationPlan(redistributeKobGroups(ids(13), 3, 4));
+    const plan = kobGenerationPlan(redistributeKobGroups(ids(13), 3, { qualifiers: 4 }));
     expect(plan.total).toBe(15);
     expect(plan.rows.map((r) => [r.label, r.games])).toEqual([
       ['Classificatória', 11],
@@ -224,7 +209,7 @@ describe('textos da geração', () => {
   });
 
   it('sem segunda fase a linha some do plano', () => {
-    const plan = kobGenerationPlan(redistributeKobGroups(ids(5), 1, 0));
+    const plan = kobGenerationPlan(redistributeKobGroups(ids(5), 1, { qualifiers: 0 }));
     expect(plan.rows.map((r) => r.label)).toEqual(['Classificatória', 'Final']);
     expect(plan.total).toBe(6);
   });

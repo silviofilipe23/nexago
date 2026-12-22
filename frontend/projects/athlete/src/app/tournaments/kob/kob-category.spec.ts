@@ -94,7 +94,7 @@ describe('kobAthleteIdsOf / teamIdsToHydrateOf', () => {
           kob: {
             config: { groupCount: 1, groupSize: 4, qualifiers: 0, pointsPerWin: 3 },
             groups: [{ id: 'A', teamIds: ['a1', 'a2'] }],
-            stage2Qualified: ['a3'],
+            builtStages: [{ stage: 2, qualified: ['a3'], groups: [{ id: '2', teamIds: ['a3'] }] }],
             final: { finalists: ['a1', 'a2'], partners: ['a3', 'a4'], third: null },
           },
         },
@@ -168,6 +168,21 @@ describe('kobMatchSectionsOf', () => {
     expect(twoGroups[0]?.showGroup).toBeTrue();
     expect(twoGroups[3]?.showGroup).toBeFalse();
     expect(kobMatchSectionsOf(groupA)[0]?.showGroup).toBeFalse();
+  });
+
+  it('fase seguinte com vários grupos também diz o grupo no card, e a mesma letra não junta fases', () => {
+    const second = ['A', 'B'].flatMap((groupId, i) =>
+      kobGroupGames({ athletes: [1, 2, 3, 4].map((n) => `${groupId}${n}`), stage: 2, groupId, firstNumber: 7 + i * 3 }));
+    const third = kobGroupGames({ athletes: ['A1', 'B1', 'A2', 'B2'], stage: 3, groupId: '3', firstNumber: 13 });
+    const sections = kobMatchSectionsOf([final, ...third, ...second, ...groupA]);
+    expect(sections.map((section) => section.title)).toEqual([
+      ...[1, 2, 3].map((round) => `Classificatória · Rodada ${round}`),
+      ...[1, 2, 3].map((round) => `Segunda fase · Rodada ${round}`),
+      ...[1, 2, 3].map((round) => `Terceira fase · Rodada ${round}`),
+      'Final',
+    ]);
+    expect([0, 3, 6, 9].map((index) => sections[index]?.showGroup)).toEqual([false, true, false, false]);
+    expect(sections[3]?.matches.map((m) => m.kob?.groupId)).toEqual(['A', 'B']);
   });
 
   it('ignora partidas de outro formato', () => {

@@ -18,7 +18,9 @@ export interface KobMatchSection {
  */
 export function kobMatchSectionsOf(matches: readonly TournamentMatch[]): KobMatchSection[] {
   const games = matches.filter((m) => m.kob != null);
-  const firstStageGroups = new Set(games.filter((m) => m.kob && kobPhaseOrder(m.kob) === 1).map((m) => m.kob?.groupId ?? ''));
+  // A letra se repete entre fases: os grupos contam dentro de cada uma.
+  const groupCountOf = (phase: number): number =>
+    new Set(games.filter((m) => kobPhaseOrder(m.kob!) === phase).map((m) => m.kob!.groupId)).size;
   const keys = [...new Set(games.map(sectionKeyOf))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
 
   return keys.map((key) => {
@@ -28,7 +30,7 @@ export function kobMatchSectionsOf(matches: readonly TournamentMatch[]): KobMatc
     return {
       id: `kob-${key}`,
       title: kob.isFinal ? kobPhaseLabel(kob) : `${kobPhaseLabel(kob)} · Rodada ${first.round}`,
-      showGroup: kobPhaseOrder(kob) === 1 && firstStageGroups.size > 1,
+      showGroup: groupCountOf(kobPhaseOrder(kob)) > 1,
       matches: inSection,
     };
   });

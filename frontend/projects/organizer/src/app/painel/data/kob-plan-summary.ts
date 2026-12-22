@@ -1,17 +1,31 @@
-import { DOUBLES_ROTATION_SIZES, doublesRotation, gamesPerAthlete } from '@nexago/king-of-beach';
+import { DOUBLES_ROTATION_SIZES, doublesRotation, gamesPerAthlete, kobDecisiveStage, kobStageName, kobStageQualifiers, kobStageTitle, type KobScoring } from '@nexago/king-of-beach';
+import { kobStageDrafts, kobStageGroupSizes } from './kob-stage-plan';
 import { kobWords, type KobWordGender } from './kob-words';
 import type { KobDraftConfig } from './tournament-create.model';
 
 /** Rei/Rainha da Praia: quanto a configuração da categoria custa em jogos e quem passa de fase.
  *  É a conta pelas vagas; os grupos de verdade saem dos confirmados, na tela de gerar grupos. */
+export interface KobStageSummary {
+  /** 2 em diante. */
+  stage: number;
+  title: string;
+  entrants: number;
+  groupCount: number;
+  games: number;
+  /** "4" ou, com grupos de tamanhos diferentes, "3 ou 4". */
+  gamesPerAthlete: string;
+  qualifierText: string;
+  /** Vazio quando segue o da categoria. */
+  scoringText: string;
+}
+
 export interface KobPlanSummary {
   spots: number;
   stage1Games: number;
   gamesPerAthlete: number;
-  /** 0 sem segunda fase. */
-  stage2Games: number;
-  stage2GamesPerAthlete: number;
-  /** Classificatória + segunda fase + final. */
+  /** As fases entre a classificatória e a final; vazio quando o grupo único vai direto. */
+  laterStages: KobStageSummary[];
+  /** Todas as fases, com a final. */
   totalGames: number;
   qualifierText: string;
   /** Grupo em que ninguém chega a fazer dupla com todos. */
@@ -37,7 +51,7 @@ export function kobSpots(config: Pick<KobDraftConfig, 'groupCount' | 'groupSize'
 }
 
 /** "Passam os três 1ºs e o melhor 2º", no gênero da categoria. */
-export function kobQualifierText(config: KobDraftConfig, gender: KobWordGender): string {
+export function kobQualifierText(config: Pick<KobDraftConfig, 'groupCount' | 'qualifiers'>, gender: KobWordGender): string {
   const { groupCount, qualifiers } = config;
   const female = gender === 'female';
   const the = female ? 'a' : 'o';
@@ -61,17 +75,48 @@ export function kobQualifierText(config: KobDraftConfig, gender: KobWordGender):
   return `Passam ${direct.join(', ')} e ${extra}`;
 }
 
+/** "set único até 15"; vazio quando a fase segue o placar da categoria. */
+export function kobScoringText(scoring: KobScoring | undefined): string {
+  if (!scoring) return '';
+  const { bestOf, setTarget, decidingSetTarget } = scoring;
+  return bestOf === 1 ? `set único até ${setTarget}` : `melhor de ${bestOf}, sets até ${setTarget} e decisivo até ${decidingSetTarget}`;
+}
+
+/** Alguma fase com placar próprio? */
+export function hasKobOwnScoring(config: KobDraftConfig): boolean {
+  return Boolean(config.firstScoring ?? config.finalScoring) || kobStageDrafts(config).some(({ scoring }) => scoring);
+}
+
+function stageSummary(config: KobDraftConfig, stage: number, gender: KobWordGender): KobStageSummary {
+  const { entrants, groupCount, scoring } = kobStageDrafts(config)[stage - 2]!;
+  const rotations = kobStageGroupSizes({ entrants, groupCount }).map(rotationOf);
+  const perAthlete = [...new Set(rotations.map((rotation) => rotation.perAthlete))].sort((a, b) => a - b);
+  const isDecisive = stage === kobDecisiveStage(config);
+  const { ordinal } = kobWords(gender);
+  const the = gender === 'female' ? 'a' : 'o';
+  const cut = kobQualifierText({ groupCount, qualifiers: kobStageQualifiers(config, stage) }, gender);
+  return {
+    stage,
+    title: kobStageTitle(stage),
+    entrants,
+    groupCount,
+    games: rotations.reduce((total, rotation) => total + rotation.games, 0),
+    gamesPerAthlete: perAthlete.join(' ou '),
+    qualifierText: isDecisive && groupCount === 1 ? `Passam ${the} ${ordinal(1)} e ${the} ${ordinal(2)}` : cut,
+    scoringText: kobScoringText(scoring),
+  };
+}
+
 export function kobPlanSummary(config: KobDraftConfig, gender: KobWordGender): KobPlanSummary {
   const stage1 = rotationOf(config.groupSize);
-  const stage2 = rotationOf(config.qualifiers);
   const stage1Games = config.groupCount * stage1.games;
+  const laterStages = kobStageDrafts(config).map((_, index) => stageSummary(config, index + 2, gender));
   return {
     spots: kobSpots(config),
     stage1Games,
     gamesPerAthlete: stage1.perAthlete,
-    stage2Games: stage2.games,
-    stage2GamesPerAthlete: stage2.perAthlete,
-    totalGames: stage1Games + stage2.games + FINAL_GAMES,
+    laterStages,
+    totalGames: laterStages.reduce((total, { games }) => total + games, stage1Games + FINAL_GAMES),
     qualifierText: kobQualifierText(config, gender),
     partialRotation: PARTIAL_ROTATION_SIZES.includes(config.groupSize),
   };
@@ -85,7 +130,10 @@ export function kobPlanLine(config: KobDraftConfig, gender: KobWordGender): stri
     `${plan.spots} vagas`,
     `${plan.stage1Games} jogos na classificatória, ${plan.gamesPerAthlete} por atleta`,
     qualifiers,
-    ...(config.qualifiers > 0 ? [`segunda fase com ${config.qualifiers}, mais ${plan.stage2Games} jogos`] : []),
+    ...plan.laterStages.map(({ stage, entrants, groupCount, games }) => {
+      const groups = groupCount > 1 ? ` em ${groupCount} grupos` : '';
+      return `${kobStageName(stage)} com ${entrants}${groups}, mais ${games} jogos`;
+    }),
     'final',
   ].join(' · ');
 }

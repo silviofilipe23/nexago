@@ -75,7 +75,7 @@ export function kobPhasesOf(
     config: plan.config,
     groups: plan.groups,
     matches: categoryMatches.map(kobAthleteMatchOf).filter((m): m is KobAthleteMatch => m !== null),
-    stage2Snapshot: plan.stage2Qualified,
+    builtStages: plan.builtStages,
     finalSnapshot: plan.final,
   });
 }
@@ -105,7 +105,7 @@ export function teamIdsToHydrateOf(
     const plan = category.kob;
     if (!plan) return [];
     const final = plan.final ? [...plan.final.finalists, ...plan.final.partners, plan.final.third ?? ''] : [];
-    return [...plan.groups.flatMap((group) => group.teamIds), ...(plan.stage2Qualified ?? []), ...final];
+    return [...plan.groups.flatMap((group) => group.teamIds), ...plan.builtStages.flatMap((stage) => stage.qualified), ...final];
   });
   return [...new Set([...fromMatches, ...fromPlans].filter((id) => id.length > 0))];
 }

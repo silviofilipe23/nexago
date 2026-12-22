@@ -7,8 +7,8 @@ import { TournamentLiveStore } from '../tournament-live.store';
 import { parentCategoryId } from './category-route';
 
 /**
- * Sub-visão "Fases": o Rei/Rainha da Praia da categoria — classificatória, segunda fase, final e
- * pódio — no lugar de "Chave", que o formato não tem.
+ * Sub-visão "Fases": o Rei/Rainha da Praia da categoria: cada fase de grupos, a final e o
+ * pódio, no lugar de "Chave", que o formato não tem.
  *
  * Só leitura: o atleta vê as tabelas individuais e os jogos de cada rodada, nunca os empates a
  * confirmar nem as ações do organizador. Tudo sai das partidas ao vivo do `TournamentLiveStore`
@@ -40,7 +40,7 @@ export class CategoryPhasesComponent {
   protected readonly screen = computed<KobPhasesScreenView | null>(() => {
     const category = this.store.categoryById(this.categoryId());
     const phases = kobPhasesOf(category, this.store.matchesOfCategory(this.categoryId()));
-    if (!category?.kob || !phases) return null;
+    if (!category || !phases) return null;
     const deps: KobScreenDeps = {
       gender: kobGenderOf(category),
       myAthleteIds: this.store.myTeamIds(),
@@ -48,6 +48,6 @@ export class CategoryPhasesComponent {
       athletePlayerOf: (soloTeamId) => this.store.athletePlayerOf(soloTeamId),
       sideNameOf: (m, side) => this.store.matchSideOf(m, side).name,
     };
-    return kobPhasesScreenOf(deps, phases, category.kob.config.qualifiers);
+    return kobPhasesScreenOf(deps, phases);
   });
 }

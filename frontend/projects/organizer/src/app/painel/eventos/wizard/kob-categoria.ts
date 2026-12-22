@@ -1,4 +1,5 @@
 import { kobSpots } from '../../data/kob-plan-summary';
+import { fitKobStages, withKobStages } from '../../data/kob-stage-plan';
 import {
   KOB_MAX_GROUP_SIZE,
   KOB_MIN_GROUP_SIZE,
@@ -31,13 +32,7 @@ export const KOB_CONFIG_RANGE: Readonly<Record<'groupCount' | 'groupSize' | 'poi
 /** Mesmo teto do seletor de vagas dos outros formatos. */
 const MAX_SPOTS_OTHER_FORMATS = 64;
 
-export interface KobQualifierChoice {
-  value: number;
-  label: string;
-  disabled: boolean;
-}
-
-export type KobConfigField = keyof KobDraftConfig;
+export type KobConfigField = 'groupCount' | 'groupSize' | 'qualifiers' | 'pointsPerWin';
 
 function clamp(value: number, { min, max }: KobRange): number {
   return Math.min(Math.max(value, min), max);
@@ -55,7 +50,7 @@ function enterKob(category: TournamentCategoryDraft): TournamentCategoryDraft {
     gender: category.gender === 'mixed' ? 'female' : category.gender,
     spots: kobSpots(category.kob),
     qualify: null,
-    // O servidor usa o mesmo placar em todos os jogos do formato, da classificatória à final.
+    // Aqui o placar diferente por fase mora em `kob`, não nestes atalhos do mata-mata.
     knockoutBestOf3: false,
     finalBestOf5: false,
   };
@@ -85,14 +80,6 @@ export function withCategoryGender(category: TournamentCategoryDraft, gender: Ca
   return normalizeCategoryComposition({ ...category, name, gender, genderFree: false });
 }
 
-/** Classificados que cabem no total: abaixo dele, de 4 a 8, ou nenhum com um grupo só. */
-function fitQualifiers(config: KobDraftConfig): number {
-  const total = kobSpots(config);
-  const wanted = config.groupCount > 1 && config.qualifiers === 0 ? KOB_MIN_GROUP_SIZE : config.qualifiers;
-  const fitted = wanted >= total ? Math.min(KOB_MAX_GROUP_SIZE, total - 1) : wanted;
-  return fitted < KOB_MIN_GROUP_SIZE ? 0 : fitted;
-}
-
 function clampPatch(patch: Partial<KobDraftConfig>): Partial<KobDraftConfig> {
   return {
     ...patch,
@@ -102,26 +89,18 @@ function clampPatch(patch: Partial<KobDraftConfig>): Partial<KobDraftConfig> {
   };
 }
 
+/** O Firestore recusa `undefined`: placar que voltou a ser o da categoria sai do plano. */
+function withoutUndefined(config: KobDraftConfig): KobDraftConfig {
+  return Object.fromEntries(Object.entries(config).filter(([, value]) => value !== undefined)) as unknown as KobDraftConfig;
+}
+
 /** Edição da config. As vagas só são refeitas quando a conta delas muda: a categoria pode ter
  *  ganhado vaga extra depois de lotada, e mexer nos pontos não pode apagá-la. */
 export function withKobConfig(category: TournamentCategoryDraft, patch: Partial<KobDraftConfig>): TournamentCategoryDraft {
   const merged = { ...category.kob, ...clampPatch(patch) };
-  const kob = { ...merged, qualifiers: fitQualifiers(merged) };
+  const kob = withoutUndefined(withKobStages(merged, fitKobStages(merged, kobSpots(merged), merged.groupCount)));
   const sameSpots = kobSpots(kob) === kobSpots(category.kob);
   return { ...category, kob, spots: sameSpots ? category.spots : kobSpots(kob) };
-}
-
-export function kobQualifierChoices(config: KobDraftConfig): KobQualifierChoice[] {
-  const total = kobSpots(config);
-  const sizes = Array.from({ length: KOB_MAX_GROUP_SIZE - KOB_MIN_GROUP_SIZE + 1 }, (_, i) => KOB_MIN_GROUP_SIZE + i);
-  const choices = sizes.map((value) => ({ value, label: String(value), disabled: value >= total }));
-  return config.groupCount === 1 ? [{ value: 0, label: 'Sem segunda fase', disabled: false }, ...choices] : choices;
-}
-
-export function kobQualifierHint(config: KobDraftConfig): string {
-  if (kobSpots(config) <= KOB_MIN_GROUP_SIZE) return 'Um grupo de 4 não tem segunda fase: precisa sobrar alguém fora do corte.';
-  if (config.groupCount === 1) return 'Com um grupo só, a segunda fase é opcional.';
-  return 'Formam um grupo novo e jogam o rodízio de novo.';
 }
 
 /** Campo a que a mensagem de `kobConfigError` se refere, na mesma ordem de checagem dela. */

@@ -1,5 +1,5 @@
 import { doublesRotation } from '@nexago/king-of-beach';
-import type { KobGroupRoster } from '../data/kob-category';
+import type { KobBuiltStage, KobGroupRoster } from '../data/kob-category';
 import type { TournamentMatch } from '../data/matches-repository';
 
 /** Fixtures dos specs das fases do Rei/Rainha da Praia. Só os specs importam daqui. */
@@ -34,7 +34,7 @@ function resultFields(result: KobResult): Partial<TournamentMatch> {
   return { status: 'completed', winnerSide: a > b ? 1 : 2, sets: [{ a, b }] };
 }
 
-export function kobStageMatches(stage: 1 | 2, group: KobGroupRoster, results: readonly KobResult[], firstNumber = 1): TournamentMatch[] {
+export function kobStageMatches(stage: number, group: KobGroupRoster, results: readonly KobResult[], firstNumber = 1): TournamentMatch[] {
   return doublesRotation(group.teamIds.length).map((game, i) => {
     const pick = (positions: readonly number[]): string[] => positions.map((p) => group.teamIds[p]!);
     const sideA = pick(game.sideA);
@@ -51,14 +51,19 @@ export function kobStageMatches(stage: 1 | 2, group: KobGroupRoster, results: re
   });
 }
 
-/** Vagas da segunda fase, antes de ela ser gerada. */
-export function kobSlotMatches(size: number, firstNumber = 50): TournamentMatch[] {
+/** O retrato de uma fase de grupo único, como o servidor grava. */
+export function kobBuilt(stage: number, qualified: readonly string[], groups?: KobGroupRoster[]): KobBuiltStage {
+  return { stage, qualified: [...qualified], groups: groups ?? [{ id: String(stage), teamIds: [...qualified] }] };
+}
+
+/** Vagas de um grupo, antes de a fase ser gerada. */
+export function kobSlotMatches(size: number, firstNumber = 50, stage = 2, groupId = String(stage)): TournamentMatch[] {
   return doublesRotation(size).map((game, i) => {
     const label = ([x, y]: readonly [number, number]): [string, string] => [`${x + 1}º classificado`, `${y + 1}º classificado`];
     const slots = { A: label(game.sideA), B: label(game.sideB) };
     return kobMatch({
-      id: `s2-${i + 1}`, roundNumber: game.round, matchNumber: firstNumber + i, team1Label: slots.A.join(' / '), team2Label: slots.B.join(' / '),
-      kob: { stage: 2, groupId: '2', sideA: [], sideB: [], sitsOut: [], slots, finalists: null, isFinal: false, isPlaceholder: true },
+      id: `s${stage}-${groupId === String(stage) ? '' : `${groupId}-`}${i + 1}`, roundNumber: game.round, matchNumber: firstNumber + i, team1Label: slots.A.join(' / '), team2Label: slots.B.join(' / '),
+      kob: { stage, groupId, sideA: [], sideB: [], sitsOut: [], slots, finalists: null, isFinal: false, isPlaceholder: true },
     });
   });
 }

@@ -51,11 +51,13 @@ export function kobWords(gender: KobWordGender): KobWords {
   return gender === 'female' ? FEMALE : MALE;
 }
 
-/** Rótulo de vaga do servidor ("1º classificado", "2º da 2ª fase", "parceiro") no gênero da categoria. */
+/** Rótulo de vaga do servidor ("1º classificado", "1º do Grupo A", "1º melhor 3º", "2º da 2ª fase",
+ *  "parceiro") no gênero da categoria. */
 export function kobSlotText(label: string, gender: KobWordGender): string {
   if (gender !== 'female') return label;
   return label
     .replace(/^(\d+)º /, '$1ª ')
+    .replace(/ melhor (\d+)º$/, ' melhor $1ª')
     .replace(/classificado\b/, 'classificada')
     .replace(/\bparceiro\b/, 'parceira');
 }

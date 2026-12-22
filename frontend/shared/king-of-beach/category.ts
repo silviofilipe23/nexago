@@ -1,21 +1,13 @@
 /**
  * Rei/Rainha da Praia na categoria: o plano escolhido no cadastro (`kobConfig`) e o que o
- * servidor gravou em `categoryOps[cat]` ao gerar cada fase. Só leitura e tipos, para o portal
- * do atleta. O painel do organizador tem a própria cópia em `painel/data/kob-category.ts`:
- * mudou lá, muda aqui. Módulo puro.
+ * servidor gravou em `categoryOps[cat]` ao gerar cada fase. Só leitura e tipos. Módulo puro.
  */
+
+import { KOB_MAX_LATER_STAGES, kobPlanFromRaw, type KobConfig } from './plan';
 
 export const KING_OF_BEACH_FORMAT = 'king_of_beach';
 
-export interface KobConfig {
-  groupCount: number;
-  groupSize: number;
-  /** Quantos passam à segunda fase; 0 = sem segunda fase (os 2 primeiros vão à final). */
-  qualifiers: number;
-  pointsPerWin: number;
-}
-
-export const DEFAULT_KOB_CONFIG: Readonly<KobConfig> = { groupCount: 2, groupSize: 4, qualifiers: 4, pointsPerWin: 3 };
+export const DEFAULT_KOB_CONFIG: Readonly<Required<Pick<KobConfig, 'groupCount' | 'groupSize' | 'qualifiers' | 'pointsPerWin'>>> = { groupCount: 2, groupSize: 4, qualifiers: 4, pointsPerWin: 3 };
 
 export interface KobGroupRoster {
   id: string;
@@ -30,12 +22,21 @@ export interface KobFinalSnapshot {
   third: string | null;
 }
 
+/** Retrato de uma fase já montada (`categoryOps[cat].kobStage2` a `kobStage5`). */
+export interface KobBuiltStage {
+  /** 2 em diante. */
+  stage: number;
+  /** Quem entrou na fase, na ordem do corte da anterior. */
+  qualified: string[];
+  groups: KobGroupRoster[];
+}
+
 export interface KobCategoryOps {
   /** Config efetiva da geração; pode diferir do plano do cadastro. */
   config: KobConfig | null;
   groups: KobGroupRoster[];
-  /** Classificados para a segunda fase, em ordem; `null` enquanto ela não foi gerada. */
-  stage2Qualified: string[] | null;
+  /** As fases depois da classificatória que já foram montadas, em ordem. */
+  builtStages: KobBuiltStage[];
   final: KobFinalSnapshot | null;
 }
 
@@ -66,7 +67,7 @@ function pairOf(raw: unknown): [string, string] | null {
 export function kobConfigFromRaw(raw: unknown): KobConfig | null {
   const data = recordOf(raw);
   if (!data) return null;
-  const read = (key: keyof KobConfig): number => {
+  const read = (key: keyof typeof DEFAULT_KOB_CONFIG): number => {
     const value = data[key];
     return typeof value === 'number' && Number.isFinite(value) ? value : DEFAULT_KOB_CONFIG[key];
   };
@@ -75,6 +76,7 @@ export function kobConfigFromRaw(raw: unknown): KobConfig | null {
     groupSize: read('groupSize'),
     qualifiers: read('qualifiers'),
     pointsPerWin: read('pointsPerWin'),
+    ...kobPlanFromRaw(data),
   };
 }
 
@@ -93,15 +95,24 @@ function finalFromRaw(raw: unknown): KobFinalSnapshot | null {
   return { finalists, partners, third: idOf(data?.['third']) || null };
 }
 
+/** Retrato gravado antes de existir mais de um grupo por fase traz só a lista: um grupo único. */
+function builtStageFromRaw(raw: unknown, stage: number): KobBuiltStage[] {
+  const data = recordOf(raw);
+  const qualified = idsOf(data?.['qualified']);
+  if (qualified.length === 0) return [];
+  const groups = groupsFromRaw(data?.['groups']);
+  return [{ stage, qualified, groups: groups.length > 0 ? groups : [{ id: String(stage), teamIds: qualified }] }];
+}
+
 /** `null` quando a categoria ainda não tem nada em `categoryOps`. */
 export function kobCategoryOpsFrom(categoryOps: unknown, categoryId: string): KobCategoryOps | null {
   const entry = recordOf(recordOf(categoryOps)?.[categoryId]);
   if (!entry) return null;
-  const qualified = idsOf(recordOf(entry['kobStage2'])?.['qualified']);
+  const laterStages = Array.from({ length: KOB_MAX_LATER_STAGES }, (_, i) => i + 2);
   return {
     config: kobConfigFromRaw(entry['bracketConfig']),
     groups: groupsFromRaw(entry['groupsPreview']),
-    stage2Qualified: qualified.length > 0 ? qualified : null,
+    builtStages: laterStages.flatMap((stage) => builtStageFromRaw(entry[`kobStage${stage}`], stage)),
     final: finalFromRaw(entry['kobFinal']),
   };
 }

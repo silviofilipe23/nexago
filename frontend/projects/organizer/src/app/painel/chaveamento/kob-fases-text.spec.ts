@@ -1,5 +1,5 @@
 import type { TournamentMatch } from '../data/matches-repository';
-import { KOB_NAMES, kobFinalMatch, kobGroup, kobSlotMatches, kobStageMatches, type KobResult } from './kob-fases.fixtures';
+import { KOB_NAMES, kobBuilt, kobFinalMatch, kobGroup, kobSlotMatches, kobStageMatches, type KobResult } from './kob-fases.fixtures';
 import { buildKobCategoryView, kobTieOrders, type KobCategoryView } from './kob-fases';
 import { kobTieView } from './kob-corte-text';
 import { joinNames, kobShortNames } from './kob-fases-format';
@@ -12,7 +12,7 @@ import {
   kobPlacementText,
   kobQualifiedList,
   kobRowNote,
-  kobStage1Lead,
+  kobStageLead,
 } from './kob-fases-text';
 import { kobFooter, kobTrail } from './kob-fases-trilho';
 
@@ -26,7 +26,7 @@ function view(matches: TournamentMatch[], over: { qualifiers?: number; groups?: 
   const groups = over.groups ?? [A, B];
   return buildKobCategoryView({
     config: { groupCount: groups.length, groupSize: 4, qualifiers: over.qualifiers ?? 4, pointsPerWin: 3 },
-    groups, matches, names: KOB_NAMES, stage2Snapshot: over.stage2 ?? null, finalSnapshot: null,
+    groups, matches, names: KOB_NAMES, builtStages: over.stage2 ? [kobBuilt(2, over.stage2)] : [], finalSnapshot: null,
   });
 }
 
@@ -78,7 +78,7 @@ describe('trilho das fases', () => {
     const footer = kobFooter(v, 'female', KOB_NAMES)!;
     expect(footer.title).toBe('A classificatória acabou. Quatro atletas passam.');
     expect(footer.text).toBe('Antes de gerar, confirme a ordem do Grupo B, que terminou empatado.');
-    expect(footer.action).toBe('build_stage2');
+    expect(footer.action).toBe('build_stage');
   });
 
   it('final: quem escolhe primeiro, a dupla montada e o título, no gênero da categoria', () => {
@@ -112,9 +112,9 @@ describe('tabelas', () => {
   it('a linha diz se passaria e por qual vaga', () => {
     const live = three.map((m) => (m.id === 's1-A-3' ? { ...m, status: 'scheduled' as const, winnerSide: null, sets: [] } : m));
     const v = view([...live, ...kobSlotMatches(4)], { groups: [A, B, C] });
-    const note = (group: number, row: number) => kobRowNote(v, 1, v.stage1.tables[group]!.rows[row]!, 'female')?.text;
+    const note = (group: number, row: number) => kobRowNote(v, 1, v.stages[0]!.tables[group]!.rows[row]!, 'female')?.text;
     expect(note(0, 0)).toBe('Passaria como 1ª');
-    const texts = v.stage1.tables.map((_, g) => note(g, 1));
+    const texts = v.stages[0]!.tables.map((_, g) => note(g, 1));
     expect(texts.filter((t) => t === 'Passaria como melhor 2ª').length).toBe(1);
     expect(texts.filter((t) => t === 'Disputa a vaga da melhor 2ª').length).toBe(2);
     expect(note(0, 3)).toBeUndefined();
@@ -122,22 +122,22 @@ describe('tabelas', () => {
 
   it('empatada em tudo tem texto próprio; a segunda fase zerada mostra de onde cada uma veio', () => {
     const v = view([...dead, ...kobSlotMatches(4)]);
-    expect(kobRowNote(v, 1, v.stage1.tables[1]!.rows[0]!, 'female')).toEqual({ text: 'Empatada em tudo', tone: 'warn' });
+    expect(kobRowNote(v, 1, v.stages[0]!.tables[1]!.rows[0]!, 'female')).toEqual({ text: 'Empatada em tudo', tone: 'warn' });
     const roster = { id: '2', teamIds: ['a1', 'b1', 'a4', 'b4'] };
     const next = view([...done, ...kobStageMatches(2, roster, [], 50)], { stage2: roster.teamIds });
-    expect(kobRowNote(next, 2, next.stage2!.tables[0]!.rows[2]!, 'male')?.text).toBe('2º do Grupo A');
+    expect(kobRowNote(next, 2, next.stages[1]!.tables[0]!.rows[2]!, 'male')?.text).toBe('2º do Grupo A');
   });
 
   it('explica quantas passam direto e de quem é a vaga que sobra', () => {
-    expect(kobStage1Lead(view([...three.slice(0, 7), ...kobSlotMatches(4)], { groups: [A, B, C] }), 'female'))
+    expect(kobStageLead(view([...three.slice(0, 7), ...kobSlotMatches(4)], { groups: [A, B, C] }), 1, 'female'))
       .toBe('As 1ªs de cada grupo passam direto. A última vaga é da melhor 2ª. A marcação mostra quem passaria se a fase terminasse agora.');
-    expect(kobStage1Lead(view(done), 'female')).toBe('Tabelas finais por grupo.');
+    expect(kobStageLead(view(done), 1, 'female')).toBe('Tabelas finais por grupo.');
   });
 
   it('a vaga da melhor 2ª só existe quando o corte não fecha nos grupos', () => {
-    expect(kobBestPlaceCard(view([...done.slice(0, 5), ...kobSlotMatches(4)]), 'female')).toBeNull();
+    expect(kobBestPlaceCard(view([...done.slice(0, 5), ...kobSlotMatches(4)]).stages[0]!, 'female')).toBeNull();
     const live = three.slice(0, -1).concat({ ...three.at(-1)!, status: 'scheduled', winnerSide: null, sets: [] });
-    const card = kobBestPlaceCard(view([...live, ...kobSlotMatches(4)], { groups: [A, B, C] }), 'female')!;
+    const card = kobBestPlaceCard(view([...live, ...kobSlotMatches(4)], { groups: [A, B, C] }).stages[0]!, 'female')!;
     expect(card.title).toBe('A vaga da melhor 2ª');
     expect(card.rows.length).toBe(3);
     expect(card.rows.map((r) => r.isIn)).toEqual([true, false, false]);
@@ -145,11 +145,11 @@ describe('tabelas', () => {
   });
 
   it('quem passa e por quê: campanha, vaga da melhor 2ª e empate', () => {
-    const list = kobQualifiedList(view([...three, ...kobSlotMatches(4)], { groups: [A, B, C] }), 'female', KOB_NAMES);
+    const list = kobQualifiedList(view([...three, ...kobSlotMatches(4)], { groups: [A, B, C] }).stages[0]!, 'female', KOB_NAMES);
     expect(list.length).toBe(4);
     expect(list[0]!.reason).toMatch(/^1ª do Grupo [ABC], venceu os 3 jogos$/);
     expect(list[3]!.reason).toBe('Melhor 2ª: 33% e saldo 0 por jogo, contra 33% e −1,7 de Dora Melo (A) e 33% e −1,7 de Lia Mota (C)');
-    const tied = kobQualifiedList(view([...dead, ...kobSlotMatches(4)]), 'female', KOB_NAMES).find((r) => r.id === 'b1')!;
+    const tied = kobQualifiedList(view([...dead, ...kobSlotMatches(4)]).stages[0]!, 'female', KOB_NAMES).find((r) => r.id === 'b1')!;
     expect(tied).toEqual(jasmine.objectContaining({ needsOrder: true, reason: '1ª do Grupo B, empatada em tudo com Fábia Cruz e Gina Luz' }));
   });
 });
@@ -157,8 +157,8 @@ describe('tabelas', () => {
 describe('empate no corte', () => {
   it('um grupo só: título, campanha e o destino de cada posição', () => {
     const v = view([...dead, ...kobSlotMatches(4)]);
-    const order = kobTieOrders(v.qualified, v.cutTies)[0]!;
-    const tie = kobTieView({ view: v, order, proposed: v.qualified, target: 'stage2', gender: 'female', names: KOB_NAMES });
+    const order = kobTieOrders(v.stages[0]!.qualified, v.stages[0]!.openTies)[0]!;
+    const tie = kobTieView({ source: v.stages[0]!, order, proposed: v.stages[0]!.qualified, target: 2, gender: 'female', names: KOB_NAMES });
     expect(tie.title).toBe('Confirme a ordem do Grupo B');
     expect(tie.description).toBe('Eva Pinto, Fábia Cruz e Gina Luz empataram em todos os critérios: 2 vitórias e saldo zero cada uma.');
     expect(tie.rows.map((r) => [r.position, r.fate, r.isIn])).toEqual([['1ª', 'Passa como 1ª do grupo', true], ['2ª', 'Passa como 2ª do grupo', true], ['3ª', 'Fica fora', false]]);
@@ -173,15 +173,15 @@ describe('grupo único', () => {
     const results: KobResult[] = [[21, 10], [21, 12], [21, 14], [21, 9], [21, 8]];
     const v = view([...kobStageMatches(1, five, results), ...kobStageMatches(2, roster, [], 50)], { groups: [five], stage2: roster.teamIds });
     const texts = [
-      kobRowNote(v, 2, v.stage2!.tables[0]!.rows[0]!, 'female')!.text,
-      kobCollapsedLine(v, 1, KOB_NAMES),
-      ...kobQualifiedList(v, 'female', KOB_NAMES).map((r) => r.reason),
-      ...kobDriftSide(['a1'], v, 1, 'female', KOB_NAMES).map((r) => r.where),
+      kobRowNote(v, 2, v.stages[1]!.tables[0]!.rows[0]!, 'female')!.text,
+      kobCollapsedLine(v.stages[0]!, KOB_NAMES),
+      ...kobQualifiedList(v.stages[0]!, 'female', KOB_NAMES).map((r) => r.reason),
+      ...kobDriftSide(['a1'], v.stages[0]!, 'female', KOB_NAMES).map((r) => r.where),
       kobPlacementText({ stage: 1, groupId: 'A', place: 2 }, 'female', false),
     ];
     for (const text of texts) expect(text).toContain('Grupo único');
     const tied = view([...kobStageMatches(1, A, DEAD_GROUP), kobFinalMatch(null)], { groups: [A], qualifiers: 2 });
-    const tie = kobTieView({ view: tied, order: ['a1', 'a2', 'a3'], proposed: ['a1', 'a2'], target: 'stage2', gender: 'female', names: KOB_NAMES });
+    const tie = kobTieView({ source: tied.stages[0]!, order: ['a1', 'a2', 'a3'], proposed: ['a1', 'a2'], target: 2, gender: 'female', names: KOB_NAMES });
     expect(tie.title).toBe('Confirme a ordem do Grupo único');
     expect(kobFooter(tied, 'female', KOB_NAMES)!.text).toContain('Grupo único');
   });
@@ -190,7 +190,7 @@ describe('grupo único', () => {
 describe('mudança depois de gerada', () => {
   it('mostra de quem é a vaga com a campanha atual', () => {
     const v = view(done);
-    expect(kobDriftSide(['a4'], v, 1, 'female', KOB_NAMES)).toEqual([{ id: 'a4', name: 'Dora Melo', where: '2ª do Grupo A', percent: '33%', balance: 'saldo −1,7 por jogo' }]);
+    expect(kobDriftSide(['a4'], v.stages[0]!, 'female', KOB_NAMES)).toEqual([{ id: 'a4', name: 'Dora Melo', where: '2ª do Grupo A', percent: '33%', balance: 'saldo −1,7 por jogo' }]);
   });
 });
 
@@ -220,7 +220,7 @@ describe('jogos e nomes', () => {
     expect(joinNames(['A', 'B', 'C'])).toBe('A, B e C');
     expect(kobPlacementText({ stage: 2, groupId: '2', place: 3 }, 'female', true)).toBe('3ª da segunda fase');
     expect(kobPlacementText(undefined, 'female', true)).toBe('Fora dos grupos');
-    expect(kobCollapsedLine(view(done), 1, KOB_NAMES)).toBe('Grupos A e B · 6 jogos');
+    expect(kobCollapsedLine(view(done).stages[0]!, KOB_NAMES)).toBe('Grupos A e B · 6 jogos');
   });
 });
 

@@ -3,6 +3,7 @@ import {
   isKingOfBeachFormat,
   kobCategoryOpsFrom,
   kobConfigFromRaw,
+  type KobBuiltStage,
   type KobConfig,
   type KobFinalSnapshot,
   type KobGroupRoster,
@@ -76,8 +77,8 @@ export interface KobCategoryPlan {
   config: KobConfig;
   /** Grupos sorteados, na ordem de semeadura; vazio antes do sorteio. */
   groups: KobGroupRoster[];
-  /** Quem a segunda fase recebeu, em ordem; `null` enquanto ela não foi montada. */
-  stage2Qualified: string[] | null;
+  /** As fases depois da classificatória que já foram montadas, em ordem. */
+  builtStages: KobBuiltStage[];
   final: KobFinalSnapshot | null;
 }
 
@@ -86,7 +87,7 @@ function kobPlanOf(rawConfig: unknown, categoryOps: unknown, categoryId: string)
   return {
     config: ops?.config ?? kobConfigFromRaw(rawConfig) ?? { ...DEFAULT_KOB_CONFIG },
     groups: ops?.groups ?? [],
-    stage2Qualified: ops?.stage2Qualified ?? null,
+    builtStages: ops?.builtStages ?? [],
     final: ops?.final ?? null,
   };
 }

@@ -11,6 +11,7 @@ import {
   kobGroupSizes,
   kobQualifiers,
   kobSerpentineGroups,
+  kobStagesIssue,
   kobTiedClusters,
   rankKobGroup,
   tallyKobGroup,
@@ -25,6 +26,7 @@ import type {
 } from '../../../../../../shared/king-of-beach';
 
 interface KobCases {
+  stages: { name: string; config: Parameters<typeof kobStagesIssue>[0]; valid: boolean }[];
   rotation: { size: number; gamesPerAthlete: number; games: DoublesGame[] }[];
   invalidRotationSizes: number[];
   standings: {
@@ -101,6 +103,10 @@ describe('kob-cases (portal)', () => {
       expect(rankKobGroup(rows, c.seedOrder)).toEqual(c.expectedOrder);
       expect(kobTiedClusters(rows)).toEqual(c.expectedTies);
     });
+  }
+
+  for (const c of CASES.stages) {
+    it(`fases: ${c.name}`, () => expect(kobStagesIssue(c.config) === null).toBe(c.valid));
   }
 
   for (const c of CASES.ranking) {

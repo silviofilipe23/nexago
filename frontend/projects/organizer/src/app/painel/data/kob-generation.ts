@@ -2,17 +2,17 @@
  *  serpentina, deixa mover de grupo, confere as regras do servidor e conta os jogos que vão
  *  nascer. Funções puras; quem grava é `generateCategoryBracket`. */
 
-import { doublesRotation, gamesPerAthlete, kobGroupSizes, kobSerpentineGroups, type KobGroup } from '@nexago/king-of-beach';
+import { doublesRotation, gamesPerAthlete, kobGroupSizes, kobSerpentineGroups, kobStagesIssue, kobStageTitle, type KobGroup } from '@nexago/king-of-beach';
 import { kobErrorDetails } from './kob';
+import { fitKobStages, kobStageDrafts, kobStageGroupSizes, type KobStageChain } from './kob-stage-plan';
 import { kobWords, type KobWordGender } from './kob-words';
 import { friendlyPrizeDrawError } from './prize-draw-errors';
 import { KOB_MAX_GROUP_SIZE, KOB_MIN_GROUP_SIZE, type KobDraftConfig } from './tournament-create.model';
 
-export interface KobGenerationDraft {
+/** Os grupos da classificatória e o plano das fases seguintes. */
+export interface KobGenerationDraft extends KobStageChain {
   sizes: number[];
   groups: KobGroup[];
-  /** Quantos vão à segunda fase; 0 = sem segunda fase (só com um grupo). */
-  qualifiers: number;
 }
 
 export interface KobRoundPreview {
@@ -58,35 +58,15 @@ export function maxKobGroupCount(athletes: number): number {
   return Math.min(MAX_GROUP_COUNT, Math.max(1, Math.floor(athletes / KOB_MIN_GROUP_SIZE)));
 }
 
-/** Divisão mais parelha mesmo quando não fecha: a tela mostra os grupos e diz por quê. */
-function evenSizes(athletes: number, groupCount: number): number[] {
-  const base = Math.floor(athletes / groupCount);
-  const larger = athletes % groupCount;
-  return Array.from({ length: groupCount }, (_, i) => (i < larger ? base + 1 : base));
-}
-
-/** Opções de classificados, em ordem; o 0 é "sem segunda fase". */
-export function kobQualifierOptions(athletes: number, groupCount: number): number[] {
-  const cuts = range(KOB_MIN_GROUP_SIZE, Math.min(KOB_MAX_GROUP_SIZE, athletes - 1));
-  return groupCount === 1 ? [0, ...cuts] : cuts;
-}
-
-/** Mantém a escolha se ela ainda vale; senão, a maior opção abaixo dela (ou a menor). */
-export function clampKobQualifiers(qualifiers: number, athletes: number, groupCount: number): number {
-  const options = kobQualifierOptions(athletes, groupCount);
-  if (options.includes(qualifiers)) return qualifiers;
-  const cuts = options.filter((option) => option > 0);
-  return cuts.filter((option) => option < qualifiers).at(-1) ?? cuts[0] ?? 0;
-}
-
 /** Serpentina do zero, na ordem de semeadura recebida. */
-export function redistributeKobGroups(teamIds: readonly string[], groupCount: number, qualifiers: number): KobGenerationDraft {
+export function redistributeKobGroups(teamIds: readonly string[], groupCount: number, chain: KobStageChain): KobGenerationDraft {
   const count = Math.min(Math.max(1, groupCount), maxKobGroupCount(teamIds.length));
-  const sizes = evenSizes(teamIds.length, count);
+  // Mais parelha mesmo quando não fecha: a tela mostra os grupos e diz por quê.
+  const sizes = kobStageGroupSizes({ entrants: teamIds.length, groupCount: count });
   return {
     sizes,
     groups: kobSerpentineGroups(teamIds, sizes),
-    qualifiers: clampKobQualifiers(qualifiers, teamIds.length, count),
+    ...fitKobStages(chain, teamIds.length, count),
   };
 }
 
@@ -99,7 +79,7 @@ function closestGroupCount(athletes: number, planned: number): number {
 /** Proposta inicial da tela. `null` com menos de 4 pagos. */
 export function proposeKobGeneration(paidTeamIds: readonly string[], planned: KobDraftConfig): KobGenerationDraft | null {
   if (paidTeamIds.length < KOB_MIN_GROUP_SIZE) return null;
-  return redistributeKobGroups(paidTeamIds, closestGroupCount(paidTeamIds.length, planned.groupCount), planned.qualifiers);
+  return redistributeKobGroups(paidTeamIds, closestGroupCount(paidTeamIds.length, planned.groupCount), planned);
 }
 
 /** Tira o atleta do grupo atual e põe no fim do destino. */
@@ -146,9 +126,8 @@ function rosterError(draft: KobGenerationDraft, paidTeamIds: readonly string[]):
 function qualifiersError(draft: KobGenerationDraft, athletes: number): string | null {
   const { qualifiers, groups } = draft;
   if (qualifiers === 0) return groups.length === 1 ? null : 'Só dá para ficar sem segunda fase com um grupo só.';
-  if (!isKobGroupSize(qualifiers)) return `A segunda fase precisa de ${SIZE_RANGE} atletas.`;
   if (qualifiers >= athletes) return 'Classifique menos que o total de atletas para a segunda fase.';
-  return null;
+  return kobStagesIssue(draft)?.message ?? null;
 }
 
 /** Primeiro motivo para não publicar, ou `null`. As mesmas regras do servidor. */
@@ -197,9 +176,15 @@ export function kobGenerationPlan(draft: KobGenerationDraft): { rows: KobPlanRow
       detail: stage1.map(({ id, games }) => `${id}: ${games}`).join(' · '),
       games: stage1.reduce((sum, { games }) => sum + games, 0),
     },
-    ...(draft.qualifiers > 0
-      ? [{ label: 'Segunda fase', detail: 'Nasce como vaga, já dá para agendar.', games: kobGroupGames(draft.qualifiers) }]
-      : []),
+    ...kobStageDrafts(draft).map((stage, index): KobPlanRow => {
+      const sizes = kobStageGroupSizes(stage);
+      const groups = sizes.length > 1 ? `${sizes.length} grupos: ${sizes.join(' · ')}. ` : '';
+      return {
+        label: kobStageTitle(index + 2),
+        detail: `${groups}Nasce como vaga, já dá para agendar.`,
+        games: sizes.reduce((sum, size) => sum + kobGroupGames(size), 0),
+      };
+    }),
     { label: 'Final', detail: 'Também entra na agenda desde já.', games: 1 },
   ];
   return { rows, total: rows.reduce((sum, row) => sum + row.games, 0) };
@@ -265,7 +250,8 @@ const GENERATION_FALLBACK = 'Não foi possível publicar os grupos e jogos. Tent
 const BY_REASON: Record<string, string> = {
   kob_field_too_small: `São necessários ao menos ${KOB_MIN_GROUP_SIZE} atletas com inscrição paga. Recarregue a página para ver as inscrições de agora.`,
   kob_invalid_layout: 'Os grupos não fecham com as inscrições pagas de agora. Recarregue a página e monte de novo.',
-  kob_invalid_qualifiers: `Escolha de ${SIZE_RANGE} classificados, menos que o total de atletas.`,
+  kob_invalid_qualifiers: `As fases depois da classificatória não fecham: cada grupo precisa de ${SIZE_RANGE} atletas, e cada fase, de menos gente que a anterior.`,
+  kob_invalid_scoring: 'O placar de uma das fases não vale. Confira os placares por fase na configuração da categoria.',
   kob_format_mismatch: 'O formato desta categoria mudou. Recarregue a página antes de publicar.',
 };
 

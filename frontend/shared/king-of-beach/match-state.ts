@@ -1,16 +1,17 @@
 /**
  * Rei/Rainha da Praia: a partida é um duelo comum, mas os lados mudam a cada rodada.
  * `teamAId`/`teamBId` guardam uma chave de lado sintética (sem doc em `teams`), e o elenco
- * real vive nos campos `kob*` do documento. Aqui mora a leitura desses campos, para o portal
- * do atleta. O painel do organizador tem a própria cópia em `painel/data/kob.ts`: mudou lá,
- * muda aqui. Módulo puro.
+ * real vive nos campos `kob*` do documento. Aqui mora a leitura desses campos. Módulo puro.
  *
  * "kob" é só nome de código: nunca aparece em tela.
  */
 
+import { KOB_MAX_LATER_STAGES, kobStageTitle } from './plan';
+
 export interface KobMatchState {
-  /** 1 = classificatória, 2 = segunda fase, `null` = final. */
-  stage: 1 | 2 | null;
+  /** 1 = classificatória, 2 = segunda fase e assim por diante; `null` = final. */
+  stage: number | null;
+  /** Letra do grupo; fase com um grupo só depois da classificatória leva o número dela ("2"). */
   groupId: string;
   /** Ids solo dos dois atletas de cada lado; vazio enquanto a partida é vaga. */
   sideA: string[];
@@ -67,8 +68,8 @@ function finalistsOf(raw: unknown): KobMatchState['finalists'] {
   return A && B ? { A, B } : null;
 }
 
-function stageOf(raw: unknown): 1 | 2 | null {
-  return raw === 1 || raw === 2 ? raw : null;
+function stageOf(raw: unknown): number | null {
+  return typeof raw === 'number' && Number.isInteger(raw) && raw >= 1 ? raw : null;
 }
 
 /** `null` em toda partida que não é do Rei/Rainha da Praia. */
@@ -92,21 +93,29 @@ export function kobStateFrom(matchType: string, data: Record<string, unknown>): 
 /** Nome da fase, sem grupo nem rodada. */
 export function kobPhaseLabel(state: Pick<KobMatchState, 'isFinal' | 'stage'>): string {
   if (state.isFinal) return 'Final';
-  return state.stage === 2 ? 'Segunda fase' : 'Classificatória';
+  return kobStageTitle(state.stage ?? 1);
+}
+
+/** "Grupo A"; `null` no grupo único de uma fase, que não tem letra. */
+export function kobGroupLabel(groupId: string): string | null {
+  return groupId && !/^\d+$/.test(groupId) ? `Grupo ${groupId}` : null;
 }
 
 /** "Classificatória · Grupo A · Rodada 2", "Segunda fase · Rodada 3", "Final". */
 export function kobRoundLabel(state: Pick<KobMatchState, 'isFinal' | 'stage' | 'groupId'>, round: number): string {
   const phase = kobPhaseLabel(state);
   if (state.isFinal) return phase;
-  const group = state.stage !== 2 && state.groupId ? ` · Grupo ${state.groupId}` : '';
-  return `${phase}${group} · Rodada ${round}`;
+  return [phase, kobGroupLabel(state.groupId), `Rodada ${round}`].filter(Boolean).join(' · ');
 }
 
-/** Ordem da fase: classificatória, segunda fase, final. */
+/** Ordem da fase na chave: as de grupos pelo número, a final depois de todas. */
 export function kobPhaseOrder(state: Pick<KobMatchState, 'isFinal' | 'stage'>): number {
-  if (state.isFinal) return 3;
-  return state.stage === 2 ? 2 : 1;
+  return state.isFinal ? KOB_MAX_LATER_STAGES + 2 : (state.stage ?? 1);
+}
+
+/** "1º classificado / 4º classificado": o rótulo do lado enquanto a partida é vaga. */
+export function kobSlotLabel(state: Pick<KobMatchState, 'slots'> | null, side: 'A' | 'B'): string | null {
+  return state?.slots ? state.slots[side].join(' / ') : null;
 }
 
 /** Os atletas de um lado; vazio enquanto a partida é vaga. */

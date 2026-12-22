@@ -663,7 +663,7 @@ export interface CategoryViewInput {
 
 /** "Grupos" só existe em categoria com fase de grupos; "Partidas" só depois que o organizador
  *  publica os jogos. "Chave" fica sempre — é onde a mensagem de "ainda não sorteada" aparece.
- *  No Rei/Rainha da Praia o lugar dela é de "Fases" (classificatória, segunda fase e final). */
+ *  No Rei/Rainha da Praia o lugar dela é de "Fases" (as fases de grupos e a final). */
 export function categoryViewsOf(input: CategoryViewInput): CategoryViewId[] {
   const views: CategoryViewId[] = [];
   if (input.hasMatches) views.push('partidas');

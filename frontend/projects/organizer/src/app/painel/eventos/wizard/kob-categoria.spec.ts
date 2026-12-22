@@ -3,8 +3,6 @@ import {
   isBracketSwitchLocked,
   kobConfigErrorField,
   kobSpotsLabel,
-  kobQualifierChoices,
-  kobQualifierHint,
   selectBracketSystem,
   withCategoryGender,
   withKobConfig,
@@ -100,22 +98,7 @@ describe('kobSpotsLabel', () => {
   });
 });
 
-describe('classificados e erros', () => {
-  it('"Sem segunda fase" só com um grupo, e o total limita as opções', () => {
-    const many = kobQualifierChoices({ groupCount: 2, groupSize: 4, qualifiers: 4, pointsPerWin: 3 });
-    expect(many.map((c) => c.value)).toEqual([4, 5, 6, 7, 8]);
-    expect(many.filter((c) => c.disabled).map((c) => c.value)).toEqual([8]);
-    const single = kobQualifierChoices({ groupCount: 1, groupSize: 5, qualifiers: 0, pointsPerWin: 3 });
-    expect(single[0]).toEqual({ value: 0, label: 'Sem segunda fase', disabled: false });
-    expect(single.filter((c) => !c.disabled).map((c) => c.value)).toEqual([0, 4]);
-  });
-
-  it('explica a escolha de classificados', () => {
-    expect(kobQualifierHint({ groupCount: 1, groupSize: 4, qualifiers: 0, pointsPerWin: 3 })).toContain('não tem segunda fase');
-    expect(kobQualifierHint({ groupCount: 1, groupSize: 5, qualifiers: 4, pointsPerWin: 3 })).toContain('opcional');
-    expect(kobQualifierHint({ groupCount: 2, groupSize: 5, qualifiers: 4, pointsPerWin: 3 })).toContain('grupo novo');
-  });
-
+describe('kobConfigErrorField', () => {
   it('aponta o campo do erro', () => {
     const ok = { groupCount: 2, groupSize: 4, qualifiers: 4, pointsPerWin: 3 };
     expect(kobConfigErrorField(ok)).toBeNull();

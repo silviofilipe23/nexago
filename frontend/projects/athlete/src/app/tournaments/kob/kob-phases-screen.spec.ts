@@ -21,13 +21,13 @@ function depsOf(partial: Partial<KobScreenDeps> = {}): KobScreenDeps {
 }
 
 function screenOf(config: KobConfig, matches: readonly TournamentMatch[], deps = depsOf(), plan: Partial<KobCategoryPlan> = {}) {
-  const phases = kobPhasesOf({ kob: { config, groups: [], stage2Qualified: null, final: null, ...plan } }, matches)!;
-  return kobPhasesScreenOf(deps, phases, config.qualifiers);
+  const phases = kobPhasesOf({ kob: { config, groups: [], builtStages: [], final: null, ...plan } }, matches)!;
+  return kobPhasesScreenOf(deps, phases);
 }
 
 describe('kobPhasesScreenOf — tabela individual', () => {
   const screen = screenOf(DIRECT_TO_FINAL, kobGroupGames({ athletes: ['a1', 'a2', 'a3', 'a4'], scores: ['21-15', '21-18'] }));
-  const group = screen.stage1.groups[0]!;
+  const group = screen.stages[0]!.groups[0]!;
 
   it('traz colocação, atleta, jogos, vitórias, pontos e saldo com sinal', () => {
     expect(group.rows.map((row) => [row.place, row.name, row.played, row.wins, row.points, row.balance])).toEqual([
@@ -48,19 +48,19 @@ describe('kobPhasesScreenOf — tabela individual', () => {
   it('grupo único não é chamado de "Grupo A"; o progresso conta os jogos', () => {
     expect(group.title).toBe('Grupo único');
     expect(group.progressLabel).toBe('2/3 jogos');
-    expect(screen.stage1.statusLabel).toBe('Em andamento');
+    expect(screen.stages[0]!.statusLabel).toBe('Em andamento');
   });
 
   it('sem segunda fase, a nota da classificatória fala da final no gênero da categoria', () => {
-    expect(screen.stage1.note).toBe('As duas melhores fazem a final, cada uma com uma parceira.');
-    expect(screenOf(DIRECT_TO_FINAL, [], depsOf({ gender: 'male' })).stage1.note).toBe('Os dois melhores fazem a final, cada um com um parceiro.');
-    expect(screen.stage2).toBeNull();
+    expect(screen.stages[0]!.note).toBe('As duas melhores fazem a final, cada uma com uma parceira.');
+    expect(screenOf(DIRECT_TO_FINAL, [], depsOf({ gender: 'male' })).stages[0]!.note).toBe('Os dois melhores fazem a final, cada um com um parceiro.');
+    expect(screen.stages.length).toBe(1);
   });
 });
 
 describe('kobPhasesScreenOf — jogos por rodada', () => {
   const screen = screenOf(DIRECT_TO_FINAL, kobGroupGames({ athletes: ['a1', 'a2', 'a3', 'a4'], scores: ['21-15'] }));
-  const rounds = screen.stage1.groups[0]!.rounds;
+  const rounds = screen.stages[0]!.groups[0]!.rounds;
 
   it('mostra as duas duplas, o placar e quem venceu', () => {
     const game = rounds[0]!.games[0]!;
@@ -88,7 +88,7 @@ describe('kobPhasesScreenOf — jogos por rodada', () => {
 
   it('diz quem folga na rodada, pelo nome', () => {
     const five = screenOf({ ...DIRECT_TO_FINAL, groupSize: 5 }, kobGroupGames({ athletes: ['e1', 'a1', 'a2', 'a3', 'a4'] }));
-    expect(five.stage1.groups[0]?.rounds[0]?.sitsOutLabel).toBe('Folga: Eva');
+    expect(five.stages[0]!.groups[0]?.rounds[0]?.sitsOutLabel).toBe('Folga: Eva');
     expect(rounds[0]?.sitsOutLabel).toBeNull();
   });
 });
@@ -102,9 +102,9 @@ describe('kobPhasesScreenOf — segunda fase e final', () => {
 
   it('antes do sorteio cada fase explica o que falta, em português', () => {
     const empty = screenOf(WITH_SECOND_STAGE, []);
-    expect(empty.stage1.emptyText).toBe('Os grupos aparecem assim que o organizador faz o sorteio.');
-    expect(empty.stage1.statusLabel).toBe('A definir');
-    expect(empty.stage2?.emptyText).toBe('A segunda fase é montada quando a classificatória termina, com 4 atletas.');
+    expect(empty.stages[0]!.emptyText).toBe('Os grupos aparecem assim que o organizador faz o sorteio.');
+    expect(empty.stages[0]!.statusLabel).toBe('A definir');
+    expect(empty.stages[1]?.emptyText).toBe('A segunda fase é montada quando a classificatória termina, com 4 atletas.');
     expect(empty.final.emptyText).toBe('A final é montada quando a fase anterior termina.');
     expect(empty.final.game).toBeNull();
     expect(empty.podium).toBeNull();
@@ -112,15 +112,16 @@ describe('kobPhasesScreenOf — segunda fase e final', () => {
 
   it('com dois grupos, cada cartão leva o nome do grupo e a nota explica o corte', () => {
     const screen = screenOf(WITH_SECOND_STAGE, stage1);
-    expect(screen.stage1.groups.map((group) => group.title)).toEqual(['Grupo A', 'Grupo B']);
-    expect(screen.stage1.note).toContain('4 atletas passam para a segunda fase');
+    expect(screen.stages[0]!.groups.map((group) => group.title)).toEqual(['Grupo A', 'Grupo B']);
+    expect(screen.stages[0]!.note).toContain('4 atletas passam para a segunda fase');
   });
 
   it('enquanto a segunda fase é vaga, mostra os jogos com o rótulo de cada lado e sem link', () => {
     const screen = screenOf(WITH_SECOND_STAGE, [...stage1, vacancy]);
-    const pending = screen.stage2!.pendingGames[0]!;
-    expect(screen.stage2?.groups).toEqual([]);
-    expect(screen.stage2?.emptyText).toBeNull();
+    const pending = screen.stages[1]!.pendingGroups[0]!.games[0]!;
+    expect(screen.stages[1]?.groups).toEqual([]);
+    expect(screen.stages[1]?.emptyText).toBeNull();
+    expect(screen.stages[1]?.pendingGroups.map((group) => group.label)).toEqual(['Jogos a definir']);
     expect([pending.sideA.name, pending.sideB.name]).toEqual(['1ª e 4ª classificadas', '2ª e 3ª classificadas']);
     expect([pending.sideA.tbd, pending.clickable, pending.isMine]).toEqual([true, false, false]);
   });

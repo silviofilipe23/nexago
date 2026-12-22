@@ -131,6 +131,7 @@ describe('pôster da partida no Rei/Rainha da Praia', () => {
     expect([data.teamA.name, data.teamB.name]).toEqual(['Ana / Duda', 'Bia / Cida']);
     expect([...data.teamA.players, ...data.teamB.players].map((p) => p.photo)).toEqual(['a1', 'a4', 'a2', 'a3'].map((id) => `https://fotos.test/${id}.jpg`));
     expect(data.winner).toBe('A');
+    expect(data.phaseLabel).toBe('Classificatória · Rodada 1');
   });
 
   it('a final fica na arte comum: o título não é da dupla', () => {

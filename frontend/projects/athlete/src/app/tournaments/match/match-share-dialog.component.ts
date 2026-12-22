@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { kobPosterLabel } from '@nexago/king-of-beach';
 import { isKingOfBeachMatch, matchBestOf, matchClosedDisplaySets, matchIsCompleted, matchIsLive, matchSetWins, type TournamentMatch } from '../../data/matches-repository';
 import { NxToastService } from '../../shared/feedback';
 import { knockoutRounds } from '../focus/focus-journey';
@@ -91,6 +92,7 @@ export class MatchShareDialogComponent {
   private phaseLabel(m: TournamentMatch): string {
     // Categoria, nunca torneio: `poolId` só é único dentro da categoria (ver `buildGroupStandings`).
     const categoryMatches = this.store.matchesOfCategory(m.categoryId);
+    if (m.kob) return kobPosterLabel(m.kob, m.round);
     if (m.poolId) return `${groupLabelOf(m.poolId, categoryMatches)} · rodada ${roundDisplayNumberOf(categoryMatches, m.poolId, m.round)}`;
     return knockoutLabelOf(m, knockoutRounds(categoryMatches, m.categoryId));
   }

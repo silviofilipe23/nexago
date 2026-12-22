@@ -108,6 +108,13 @@ export function kobRoundLabel(state: Pick<KobMatchState, 'isFinal' | 'stage' | '
   return [phase, kobGroupLabel(state.groupId), `Rodada ${round}`].filter(Boolean).join(' · ');
 }
 
+/** "Classificatória · Rodada 2": o selo do pôster não comporta fase, grupo e rodada juntos. Mesmo
+ *  texto do pôster do app. */
+export function kobPosterLabel(state: Pick<KobMatchState, 'isFinal' | 'stage'>, round: number): string {
+  const phase = kobPhaseLabel(state);
+  return state.isFinal ? phase : `${phase} · Rodada ${round}`;
+}
+
 /** Ordem da fase na chave: as de grupos pelo número, a final depois de todas. */
 export function kobPhaseOrder(state: Pick<KobMatchState, 'isFinal' | 'stage'>): number {
   return state.isFinal ? KOB_MAX_LATER_STAGES + 2 : (state.stage ?? 1);

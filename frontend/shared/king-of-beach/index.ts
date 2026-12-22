@@ -24,6 +24,7 @@ export {
   isKingOfBeachMatchType,
   kobGroupLabel,
   kobPhaseLabel,
+  kobPosterLabel,
   kobPhaseOrder,
   kobRoundLabel,
   kobSideIds,

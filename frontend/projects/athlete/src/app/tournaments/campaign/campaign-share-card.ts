@@ -321,8 +321,10 @@ function drawHero(ctx: CanvasRenderingContext2D, data: CampaignShareData, photos
 
   // Título: o maior elemento do card. `fitFont` encolhe, `truncate` garante o encaixe — sozinho
   // o `fitFont` para no piso e devolve o texto inteiro, vazando a margem.
-  const title = data.placement === 'champion' && data.championTitle ? data.championTitle : TITLES[data.placement];
-  fitFont(ctx, title, W - M * 2, 168, 96, (s) => sora(800, s), 4);
+  const formatTitle = data.placement === 'champion' ? data.championTitle : undefined;
+  const title = formatTitle ?? TITLES[data.placement];
+  // "REI" e "RAINHA" são curtos e cabem no corpo máximo, que encosta na linha de cima.
+  fitFont(ctx, title, W - M * 2, formatTitle ? 140 : 168, 96, (s) => sora(800, s), 4);
   ctx.fillStyle = skin.title;
   ctx.textAlign = 'left';
   ctx.fillText(truncate(ctx, title, W - M * 2), M, 334);

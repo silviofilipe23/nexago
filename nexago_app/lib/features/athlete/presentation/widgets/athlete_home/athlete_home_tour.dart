@@ -77,7 +77,7 @@ const athleteHomeTourSteps = [
     target: AthleteHomeTourTarget.account,
     title: 'Sua conta fica aqui',
     body: 'Toque na sua foto para abrir o perfil, as configurações e trocar '
-        'de papel. Ela está no topo de todas as abas.',
+        'de papel. Ela fica no topo da Início.',
     holeRadius: 999,
   ),
   AthleteHomeTourStep(

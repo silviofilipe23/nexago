@@ -12,7 +12,7 @@ abstract final class AnalyticsEvents {
 
   // Navegação descobrível: menu da conta (avatar) e tour da Início. Medem se
   // o atleta passou a achar perfil e configurações — a queixa que originou a
-  // seta ⌄, o avatar em todas as abas e o tour.
+  // seta ⌄ e o tour. O avatar mora só na Início.
   static const accountMenuOpened = 'menu_conta_aberto';
   static const accountMenuAction = 'menu_conta_acao';
   static const homeTourStep = 'tour_inicio_passo';

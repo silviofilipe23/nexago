@@ -36,7 +36,6 @@ import 'widgets/arena_search/arena_search_date_time_row.dart';
 import 'widgets/arena_search/arena_search_filters_sheet.dart';
 import 'widgets/arena_search/arena_search_location_sheet.dart';
 import 'widgets/arena_search/arena_search_sort_sheet.dart';
-import 'widgets/athlete_home/athlete_account_sheet.dart';
 
 /// Fração da tela que o sheet ocupa ao abrir. Compartilhada com o
 /// posicionamento dos controles flutuantes, que precisam ficar acima dele.
@@ -45,11 +44,10 @@ const double _sheetInitialSize = 0.32;
 /// Mapa de arenas com a lista num sheet arrastável. Mora na aba Jogar, atrás
 /// da porta "Reservar quadra".
 class ArenaListPage extends ConsumerStatefulWidget {
-  const ArenaListPage({super.key, this.onBack});
+  const ArenaListPage({super.key, required this.onBack});
 
-  /// Volta para o hub da aba Jogar. Com ele, a seta ocupa o lugar do botão da
-  /// conta no topo.
-  final VoidCallback? onBack;
+  /// Volta para o hub da aba Jogar.
+  final VoidCallback onBack;
 
   @override
   ConsumerState<ArenaListPage> createState() => _ArenaListPageState();
@@ -823,10 +821,7 @@ class _ArenaListPageState extends ConsumerState<ArenaListPage>
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
             children: [
-              if (widget.onBack case final onBack?)
-                _MapBackButton(onTap: onBack)
-              else
-                const AthleteAccountButton(origin: 'reservar'),
+              _MapBackButton(onTap: widget.onBack),
               const SizedBox(width: 8),
               Expanded(
                 child: ArenaMapSearchBar(

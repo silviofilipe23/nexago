@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nexago_app/core/auth/active_role_providers.dart';
+import 'package:nexago_app/core/observability/analytics_service.dart';
 import 'package:nexago_app/core/router/routes.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
 import 'package:nexago_app/features/arena_contract/application/arena_contract_providers.dart';
@@ -10,10 +11,13 @@ import 'package:nexago_app/features/athlete/presentation/widgets/athlete_home/at
 import 'package:nexago_app/features/athlete_billing/application/athlete_billing_providers.dart';
 import 'package:nexago_app/features/athlete_billing/domain/athlete_billing.dart';
 
+import '../../support/recording_analytics.dart';
+
 Widget _harness({
   required bool multipleRoles,
   AthleteChargesSummary? billing = const AthleteChargesSummary(),
   bool hasContract = false,
+  AnalyticsService? analytics,
 }) {
   final router = GoRouter(
     routes: [
@@ -60,6 +64,8 @@ Widget _harness({
       athleteChargesSummaryProvider.overrideWith((ref) => billing),
       hasArenaContractProvider
           .overrideWith((ref) => Stream.value(hasContract)),
+      if (analytics != null)
+        analyticsServiceProvider.overrideWithValue(analytics),
     ],
     child: MaterialApp.router(theme: AppTheme.dark, routerConfig: router),
   );
@@ -117,6 +123,27 @@ void main() {
 
     expect(find.text('PERFIL'), findsOneWidget);
     expect(find.byKey(const Key('athlete-account-profile')), findsNothing);
+  });
+
+  testWidgets('registra de onde o menu abriu e que o atleta fechou', (
+    tester,
+  ) async {
+    final analytics = RecordingAnalytics();
+    await tester.pumpWidget(
+      _harness(multipleRoles: false, analytics: analytics),
+    );
+    await _open(tester);
+    expect(
+      analytics.of(#logAccountMenuOpened).single.positionalArguments,
+      ['inicio'],
+    );
+
+    // Fecha tocando fora da folha.
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    final action = analytics.of(#logAccountMenuAction).single;
+    expect(action.namedArguments[#origin], 'inicio');
+    expect(action.namedArguments[#action], 'fechou');
   });
 
   testWidgets('Configurações abre os ajustes do atleta', (tester) async {

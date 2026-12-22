@@ -332,8 +332,9 @@ class AnalyticsService {
 
   // --- Navegação: menu da conta e tour da Início ---
 
-  /// [origin]: `inicio` · `agenda` · `reservar` · `hub` · `loja` ·
-  /// `comunidade` — a aba de onde o avatar foi tocado.
+  /// [origin]: de onde o avatar foi tocado. Hoje só `inicio`; builds antigos
+  /// ainda mandam `agenda` · `reservar` · `jogar` · `hub` · `loja` ·
+  /// `comunidade`.
   Future<void> logAccountMenuOpened(String origin) => _analytics.logEvent(
         name: AnalyticsEvents.accountMenuOpened,
         parameters: {'origem': origin},

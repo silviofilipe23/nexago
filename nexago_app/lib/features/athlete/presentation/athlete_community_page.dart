@@ -17,7 +17,6 @@ import '../../ranking/domain/ranking_providers.dart';
 import '../../tournaments/presentation/widgets/compete_hub/compete_hub_ranking_row.dart';
 import '../domain/athlete_shell_providers.dart';
 import 'widgets/community/community_feed_section.dart';
-import 'widgets/athlete_home/athlete_account_sheet.dart';
 import '../../../core/layout/nexa_content_width.dart';
 
 /// Comunidade no padrão do painel do portal web: feed automático primeiro
@@ -79,15 +78,7 @@ class AthleteCommunityPage extends ConsumerWidget {
               ],
             )
           else
-            // Como aba, no lugar do voltar entra a conta — o mesmo canto das
-            // outras abas.
-            Row(
-              children: [
-                const AthleteAccountButton(origin: 'comunidade'),
-                const SizedBox(width: 10),
-                Expanded(child: title),
-              ],
-            ),
+            title,
           const SizedBox(height: 3),
           Text(
             'O QUE ESTÁ ROLANDO NOS ESPORTES DE AREIA',

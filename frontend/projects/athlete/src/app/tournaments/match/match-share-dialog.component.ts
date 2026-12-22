@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
-import { matchBestOf, matchClosedDisplaySets, matchIsCompleted, matchIsLive, matchSetWins, type TournamentMatch } from '../../data/matches-repository';
+import { isKingOfBeachMatch, matchBestOf, matchClosedDisplaySets, matchIsCompleted, matchIsLive, matchSetWins, type TournamentMatch } from '../../data/matches-repository';
 import { NxToastService } from '../../shared/feedback';
 import { knockoutRounds } from '../focus/focus-journey';
 import { courtLabelOf, dayLabelOf, liveScoreLineOf, timeLabelOf } from '../tournament-format';
@@ -52,8 +52,8 @@ export class MatchShareDialogComponent {
       stage: this.stageOf(m),
       live,
       finished,
-      teamA: this.teamOf(m.teamAId, m.teamADescription),
-      teamB: this.teamOf(m.teamBId, m.teamBDescription),
+      teamA: this.teamOf(m, 'A'),
+      teamB: this.teamOf(m, 'B'),
       winner: finished && m.winnerId ? (m.winnerId === m.teamAId ? 'A' : 'B') : null,
       // Super tie-break gravado 1×0 entra com os pontos dele (10-8).
       sets: matchClosedDisplaySets(m),
@@ -83,8 +83,9 @@ export class MatchShareDialogComponent {
     await drawShareCard(ctx, data);
   }
 
-  private teamOf(teamId: string, description: string | null): ShareTeam {
-    return { name: this.store.duoNameOf(teamId, description), players: this.store.duoPlayersOf(teamId) };
+  private teamOf(m: TournamentMatch, side: 'A' | 'B'): ShareTeam {
+    const { name, players } = this.store.matchSideOf(m, side);
+    return { name, players };
   }
 
   private phaseLabel(m: TournamentMatch): string {
@@ -96,7 +97,9 @@ export class MatchShareDialogComponent {
 
   /** Final e 3º lugar ganham a paleta ouro/bronze do pôster da Copa VH. */
   private stageOf(m: TournamentMatch): ShareStage {
-    if (m.poolId) return 'game';
+    // Rei/Rainha da Praia fica no pôster comum até na final: o tema de final coroa a DUPLA
+    // vencedora, e ali o título é de um atleta só (o finalista, nunca o parceiro).
+    if (m.poolId || isKingOfBeachMatch(m)) return 'game';
     const categoryMatches = this.store.matchesOfCategory(m.categoryId);
     const label = knockoutLabelOf(m, knockoutRounds(categoryMatches, m.categoryId));
     if (label === 'Final' || label === 'Grand final') return 'final';

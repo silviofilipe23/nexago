@@ -1,14 +1,20 @@
-import { matchIsCompleted, matchIsScheduled, type TournamentMatch } from '../../data/matches-repository';
+import { isKingOfBeachMatch, matchIsCompleted, matchIsScheduled, type TournamentMatch } from '../../data/matches-repository';
 import type { TournamentPredictionEntry } from '../../data/tournament-predictions-repository';
 
 /** Seletores puros dos palpites da torcida. Espelham as travas do backend
  *  (`functions/src/tournament-predictions.ts`) e a lógica já validada no app mobile
  *  (`tournament_predictions_logic.dart`) — nenhum deles toca Firestore nem Angular. */
 
+/** Os dois lados existem e são duplas de verdade. O Rei/Rainha da Praia fica de fora: cada lado
+ *  é uma dupla que só existe naquela rodada, e o servidor recusa o palpite (`kob_no_predictions`). */
+function hasPredictableSides(m: TournamentMatch): boolean {
+  return !isKingOfBeachMatch(m) && m.teamAId.trim().length > 0 && m.teamBId.trim().length > 0;
+}
+
 /** Palpite só vale enquanto a partida está `Scheduled` E os dois lados existem: um slot ainda
  *  "Vencedor do jogo 7" não tem em quem apostar. */
 export function canPredictMatch(m: TournamentMatch): boolean {
-  return matchIsScheduled(m) && m.teamAId.trim().length > 0 && m.teamBId.trim().length > 0;
+  return matchIsScheduled(m) && hasPredictableSides(m);
 }
 
 /** Partida travada: começou, terminou ou foi cancelada. O card continua visível — é assim que o
@@ -20,9 +26,20 @@ export function isPredictionLocked(m: TournamentMatch): boolean {
 /** Partidas que aparecem na aba, em ordem de jogo. Fora ficam só as que ainda não têm os dois
  *  competidores definidos — a chave não propagou até ali. */
 export function predictableMatches(matches: readonly TournamentMatch[]): TournamentMatch[] {
-  return matches
-    .filter((m) => m.teamAId.trim().length > 0 && m.teamBId.trim().length > 0)
-    .sort((a, b) => a.matchNumber - b.matchNumber);
+  return matches.filter(hasPredictableSides).sort((a, b) => a.matchNumber - b.matchNumber);
+}
+
+/** Mensagem de erro do salvamento: causa + o que fazer, sem vazar código de erro do Firebase.
+ *  O motivo (`details.reason`) vem antes do código: mais de uma recusa usa `failed-precondition`. */
+export function predictionSaveErrorMessage(error: unknown): string {
+  const record = error && typeof error === 'object' ? (error as { code?: unknown; details?: unknown }) : {};
+  const details = record.details && typeof record.details === 'object' ? (record.details as { reason?: unknown }) : {};
+  if (details.reason === 'kob_no_predictions') return 'Esta modalidade não tem palpites: as duplas mudam a cada rodada.';
+  const code = typeof record.code === 'string' ? record.code : '';
+  if (code === 'functions/unauthenticated') return 'Entre na sua conta de novo para palpitar.';
+  if (code === 'functions/failed-precondition') return 'Essa partida já começou — o palpite dela fechou.';
+  if (code === 'functions/invalid-argument') return 'Esse palpite não vale para a partida.';
+  return 'Tente de novo em instantes.';
 }
 
 export interface PredictionCategoryGroup {

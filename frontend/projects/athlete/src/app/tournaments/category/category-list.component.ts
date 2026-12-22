@@ -3,8 +3,18 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { map } from 'rxjs';
 import { distinctPoolIds, matchIsCompleted, matchIsLive } from '../../data/matches-repository';
+import { categoryUnitSingular, type TournamentCategoryOffer } from '../../data/tournaments-repository';
 import { bracketFormatLabelOf } from '../tournament-format';
 import { TournamentLiveStore } from '../tournament-live.store';
+
+/** "8 duplas inscritas" — ou "8 atletas inscritos" na categoria individual (Rei/Rainha da Praia
+ *  incluso) e "8 equipes inscritas" no trio+. */
+export function enrolledLabelOf(category: Pick<TournamentCategoryOffer, 'teamSize'>, enrolled: number): string {
+  const unit = categoryUnitSingular(category);
+  const isMasculine = unit === 'atleta';
+  if (enrolled === 1) return `1 ${unit} ${isMasculine ? 'inscrito' : 'inscrita'}`;
+  return `${enrolled} ${unit}s ${isMasculine ? 'inscritos' : 'inscritas'}`;
+}
 
 export interface CategoryCardView {
   id: string;
@@ -72,8 +82,8 @@ export class CategoryListComponent {
       return {
         id: c.id,
         name: c.categoryName,
-        formatLabel: hasGroups ? 'Grupos + eliminatória' : bracketFormatLabelOf(c.bracketFormat),
-        progressLabel: matches.length > 0 ? `${played}/${matches.length} jogos` : `${enrolled} ${enrolled === 1 ? 'dupla inscrita' : 'duplas inscritas'}`,
+        formatLabel: hasGroups ? 'Grupos + eliminatória' : bracketFormatLabelOf(c.bracketFormat, c.genderType),
+        progressLabel: matches.length > 0 ? `${played}/${matches.length} jogos` : enrolledLabelOf(c, enrolled),
         liveCount: matches.filter((m) => matchIsLive(m)).length,
         mine: mine.has(c.id),
       };

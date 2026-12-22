@@ -20,6 +20,7 @@ import {
   isPredictionLocked,
   predictableMatches,
   predictionResultOf,
+  predictionSaveErrorMessage,
   predictionStatsOf,
   type PredictionResult,
 } from './predictions.selectors';
@@ -109,15 +110,6 @@ function initialsOf(name: string): string {
   const first = parts[0]?.[0] ?? '';
   const last = parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? '') : '';
   return (first + last).toUpperCase() || '—';
-}
-
-/** Mensagem de erro do salvamento: causa + o que fazer, sem vazar código de erro do Firebase. */
-function saveErrorMessage(error: unknown): string {
-  const code = typeof (error as { code?: unknown })?.code === 'string' ? (error as { code: string }).code : '';
-  if (code === 'functions/unauthenticated') return 'Entre na sua conta de novo para palpitar.';
-  if (code === 'functions/failed-precondition') return 'Essa partida já começou — o palpite dela fechou.';
-  if (code === 'functions/invalid-argument') return 'Esse palpite não vale para a partida.';
-  return 'Tente de novo em instantes.';
 }
 
 /**
@@ -383,7 +375,7 @@ export class PredictionsTabComponent {
       this.flashSaved(matchId);
     } catch (error) {
       this.rollback(matchId, previous);
-      this.toast.error('Palpite não salvo', saveErrorMessage(error));
+      this.toast.error('Palpite não salvo', predictionSaveErrorMessage(error));
     } finally {
       this.savingMatchId.set(null);
     }

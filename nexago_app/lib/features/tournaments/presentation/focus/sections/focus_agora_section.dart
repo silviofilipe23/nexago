@@ -479,10 +479,10 @@ class FocusAgoraSection extends ConsumerWidget {
     final kob = m.kob;
     if (kob != null) {
       if (kob.isFinal) return ('Fase', 'Final');
-      final group = kobGroupLabel(kob);
+      // A célula é estreita: o nome da fase por extenso já está no topo.
       return (
-        kobPhaseLabel(kob),
-        [if (group != null) group, 'Rodada ${m.round}'].join(' · '),
+        kobGroupLabel(kob) ?? '${kob.stage ?? 1}ª fase',
+        'Rodada ${m.round}',
       );
     }
     if (m.poolId.trim().isNotEmpty) {

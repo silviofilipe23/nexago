@@ -35,3 +35,9 @@ String kobRoundLabel(KobMatchInfo info, int round) {
     if (round > 0) 'Rodada $round',
   ].join(' · ');
 }
+
+/// "Classificatória · Rodada 2": o selo do pôster não comporta fase, grupo e
+/// rodada juntos. Mesmo texto do pôster do portal.
+String kobPosterLabel(KobMatchInfo info, int round) => info.isFinal
+    ? kobPhaseLabel(info)
+    : '${kobPhaseLabel(info)} · Rodada $round';

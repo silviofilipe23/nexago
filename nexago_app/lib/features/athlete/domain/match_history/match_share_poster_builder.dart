@@ -119,7 +119,7 @@ String? _liveScoreLine(TournamentMatch match) =>
 String _phaseLabel(TournamentMatch match, List<TournamentMatch> matches) {
   // Rei/Rainha da Praia: sem isto o tipo cru da partida iria para a arte.
   final kob = match.kob;
-  if (kob != null) return kobRoundLabel(kob, match.round);
+  if (kob != null) return kobPosterLabel(kob, match.round);
   final poolId = match.poolId.trim();
   if (poolId.isEmpty) return _knockoutLabel(match);
   final round = _roundDisplayNumber(matches, poolId, match.round);

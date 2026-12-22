@@ -235,7 +235,7 @@ void main() {
         categoryName: 'Open',
       );
 
-      expect(poster.phaseLabel, 'Classificatória · Grupo B · Rodada 2');
+      expect(poster.phaseLabel, 'Classificatória · Rodada 2');
       expect(finalPoster.phaseLabel, 'Final');
       expect(finalPoster.stage, MatchSharePosterStage.finalMatch);
     });

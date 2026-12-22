@@ -1,0 +1,68 @@
+/** Rei/Rainha da Praia: as palavras da tela concordam com o gênero da categoria.
+ *  O servidor grava os rótulos de vaga no masculino ("1º classificado / parceiro");
+ *  aqui eles são reescritos para a categoria feminina, só na exibição. */
+
+export type KobWordGender = 'female' | 'male' | 'mixed' | null | undefined;
+
+export interface KobWords {
+  /** "Rainha" ou "Rei". */
+  title: string;
+  /** "Rainha da Praia" ou "Rei da Praia". */
+  fullTitle: string;
+  athlete: string;
+  athletes: string;
+  partner: string;
+  finalist: string;
+  finalists: string;
+  qualified: string;
+  qualifiedPlural: string;
+  /** "1ª", "2ª"… ou "1º", "2º"… */
+  ordinal(position: number): string;
+}
+
+const FEMALE: KobWords = {
+  title: 'Rainha',
+  fullTitle: 'Rainha da Praia',
+  athlete: 'atleta',
+  athletes: 'atletas',
+  partner: 'parceira',
+  finalist: 'finalista',
+  finalists: 'finalistas',
+  qualified: 'classificada',
+  qualifiedPlural: 'classificadas',
+  ordinal: (position) => `${position}ª`,
+};
+
+const MALE: KobWords = {
+  title: 'Rei',
+  fullTitle: 'Rei da Praia',
+  athlete: 'atleta',
+  athletes: 'atletas',
+  partner: 'parceiro',
+  finalist: 'finalista',
+  finalists: 'finalistas',
+  qualified: 'classificado',
+  qualifiedPlural: 'classificados',
+  ordinal: (position) => `${position}º`,
+};
+
+export function kobWords(gender: KobWordGender): KobWords {
+  return gender === 'female' ? FEMALE : MALE;
+}
+
+/** Rótulo de vaga do servidor ("1º classificado", "2º da 2ª fase", "parceiro") no gênero da categoria. */
+export function kobSlotText(label: string, gender: KobWordGender): string {
+  if (gender !== 'female') return label;
+  return label
+    .replace(/^(\d+)º /, '$1ª ')
+    .replace(/classificado\b/, 'classificada')
+    .replace(/\bparceiro\b/, 'parceira');
+}
+
+/** Lado inteiro de uma vaga ("1º classificado / 4º classificado") no gênero da categoria. */
+export function kobSideText(description: string, gender: KobWordGender): string {
+  return description
+    .split(' / ')
+    .map((part) => kobSlotText(part, gender))
+    .join(' / ');
+}

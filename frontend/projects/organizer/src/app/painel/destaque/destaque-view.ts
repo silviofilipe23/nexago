@@ -235,10 +235,10 @@ export function categoryTitle(phase: VotingPhase): string {
   return CATEGORY_TITLES[phase];
 }
 
-/** Selo do cabeçalho do O3: encerrada ainda não é pública; anunciada mostra a hora. */
+/** Selo do cabeçalho do O3: encerrada ainda não é pública (laranja); anunciada mostra a hora (verde, já é pública). */
 export function categoryHeaderTag(standing: Pick<VotingStandings, 'phase' | 'announcedAtMs'>): Situation {
   if (standing.phase === 'closed') return { text: 'Resultado ainda não é público', tone: 'hidden' };
-  if (standing.phase === 'announced' && standing.announcedAtMs != null) return { text: announcedAtLabel(standing.announcedAtMs), tone: 'done' };
+  if (standing.phase === 'announced' && standing.announcedAtMs != null) return { text: announcedAtLabel(standing.announcedAtMs), tone: 'open' };
   return situationLabel(standing.phase);
 }
 

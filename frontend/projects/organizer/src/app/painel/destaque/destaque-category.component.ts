@@ -5,6 +5,7 @@ import type { VotingStandings, VotingTally } from '../data/tournament-voting';
 import type { OrganizerTournament } from '../data/tournament.model';
 import { OgCardComponent } from '../ui/card.component';
 import { OgConfirmDialogComponent } from '../ui/confirm-dialog.component';
+import { OgIconComponent } from '../ui/icon.component';
 import { OgPageHeaderComponent } from '../ui/page-header.component';
 import { DestaqueApi } from './destaque.api';
 import { DESTAQUE_CARD_FORMATS, renderDestaqueCardPng, type DestaqueCardFormat } from './destaque-card';
@@ -24,7 +25,7 @@ import {
 @Component({
   selector: 'og-destaque-category',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NgTemplateOutlet, RouterLink, OgPageHeaderComponent, OgCardComponent, OgConfirmDialogComponent],
+  imports: [NgTemplateOutlet, RouterLink, OgPageHeaderComponent, OgCardComponent, OgConfirmDialogComponent, OgIconComponent],
   templateUrl: './destaque-category.component.html',
   styleUrl: './destaque-category.component.scss',
 })
@@ -61,6 +62,17 @@ export class DestaqueCategoryComponent {
   protected readonly headerTag = computed(() => {
     const s = this.standing();
     return s ? categoryHeaderTag(s) : null;
+  });
+  /** "Open Masculino · Melhor jogador da competição" (só a categoria enquanto não há votação). */
+  protected readonly headerSubtitle = computed(() => {
+    const award = this.standing()?.awardLabel;
+    return award ? `${this.categoryName()} · ${award}` : this.categoryName();
+  });
+  /** Quem votou (atletas + público), no selo do ranking. */
+  protected readonly votesLabel = computed(() => {
+    const t = this.tally();
+    const n = t ? t.athleteVoters + t.publicVoters : 0;
+    return n === 1 ? '1 voto' : `${n} votos`;
   });
   protected readonly winners = computed(() => winnersOf(this.tally(), this.standing() ?? null));
   protected readonly winnerLine = computed(() => {

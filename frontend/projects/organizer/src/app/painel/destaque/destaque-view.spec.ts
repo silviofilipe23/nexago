@@ -228,7 +228,7 @@ describe('cabeçalho e card do O3', () => {
 
   it('selo: encerrada não é pública; anunciada mostra a hora', () => {
     expect(categoryHeaderTag({ phase: 'closed', announcedAtMs: null })).toEqual({ text: 'Resultado ainda não é público', tone: 'hidden' });
-    expect(categoryHeaderTag({ phase: 'announced', announcedAtMs: Date.UTC(2026, 11, 20, 21, 50) })).toEqual({ text: 'Anunciado às 18:50', tone: 'done' });
+    expect(categoryHeaderTag({ phase: 'announced', announcedAtMs: Date.UTC(2026, 11, 20, 21, 50) })).toEqual({ text: 'Anunciado às 18:50', tone: 'open' });
     expect(categoryHeaderTag({ phase: 'open', announcedAtMs: null }).text).toBe('ABERTA');
   });
 

@@ -179,6 +179,42 @@ describe('DestaqueConfigComponent', () => {
     expect(el.textContent).toContain('copie manualmente');
     expect((el.querySelector('textarea.og-rules-manual') as HTMLTextAreaElement).value).toBe(votingRulesText('Melhor jogador da competição'));
   });
+
+  it('mostra o estado da votação e quantas categorias estão ativas', async () => {
+    await mount();
+    expect(el.querySelector('.dc-switch-card .dc-tag')?.textContent?.trim()).toBe('Desligada');
+    expect(el.querySelector('.dc-count')?.textContent?.trim()).toBe('0 de 4 ativas');
+
+    await click('button[aria-label="Votação do destaque"]');
+    await click('button[aria-label="Votação no Open Masculino"]');
+
+    expect(el.querySelector('.dc-switch-card .dc-tag')?.textContent?.trim()).toBe('Ligada');
+    expect(el.querySelector('og-card.dc-switch-card')?.classList).toContain('on');
+    expect(el.querySelector('.dc-count')?.textContent?.trim()).toBe('1 de 4 ativas');
+  });
+
+  it('aviso de sucesso some sozinho; o de erro fica até fechar', async () => {
+    await mount();
+    jasmine.clock().install();
+    try {
+      await click('button.og-save');
+      expect(el.querySelector('.dc-toast')?.textContent).toContain('Configuração salva.');
+      jasmine.clock().tick(3000);
+      await fixture.whenStable();
+      expect(el.querySelector('.dc-toast')).toBeNull();
+
+      save.and.rejectWith({ code: 'functions/internal', message: 'INTERNAL' });
+      await click('button.og-save');
+      jasmine.clock().tick(10_000);
+      await fixture.whenStable();
+      expect(el.querySelector('.dc-toast.error')).not.toBeNull();
+
+      await click('button[aria-label="Fechar aviso"]');
+      expect(el.querySelector('.dc-toast')).toBeNull();
+    } finally {
+      jasmine.clock().uninstall();
+    }
+  });
 });
 
 describe('friendlyVotingError', () => {

@@ -20,6 +20,7 @@
         "shared/br-documents/index.ts"
       ],
       "@nexago/br-locations": ["shared/br-locations/index.ts"],
+      "@nexago/king-of-beach": ["shared/king-of-beach/index.ts"],
       "@nexago/ladders": ["shared/ladders/index.ts"],
       "@nexago/leagues": ["shared/leagues/index.ts"],
       "@nexago/help-docs": ["shared/help-docs/index.ts"],

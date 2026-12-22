@@ -5,6 +5,7 @@ import { shareQrPngDataUrl } from '../data/share-qr';
 import { votingLink, type VotingConfig, type VotingStandings, type VotingTally } from '../data/tournament-voting';
 import type { OrganizerTournament } from '../data/tournament.model';
 import { OgCardComponent } from '../ui/card.component';
+import { OgIconComponent } from '../ui/icon.component';
 import { OgPageHeaderComponent } from '../ui/page-header.component';
 import { DestaqueApi } from './destaque.api';
 import { votableCategories } from './destaque-config.logic';
@@ -15,7 +16,7 @@ import { fileSlug, isVotingOff, overviewKpis, overviewRows, type OverviewRow } f
 @Component({
   selector: 'og-destaque-overview',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, OgPageHeaderComponent, OgCardComponent],
+  imports: [RouterLink, OgPageHeaderComponent, OgCardComponent, OgIconComponent],
   templateUrl: './destaque-overview.component.html',
   styleUrl: './destaque-overview.component.scss',
 })
@@ -43,6 +44,18 @@ export class DestaqueOverviewComponent {
   });
   protected readonly kpis = computed(() => overviewKpis(this.tallies(), this.standings()));
   protected readonly qrRows = computed(() => this.rows().filter((r) => r.phase !== 'cancelled'));
+  /** "Premiação individual · 3 categorias" (sem a contagem enquanto nenhuma categoria tem votação). */
+  protected readonly subtitle = computed(() => {
+    const n = this.off() ? 0 : this.rows().length;
+    if (n === 0) return 'Premiação individual · votação por categoria';
+    return `Premiação individual · ${n === 1 ? '1 categoria' : `${n} categorias`}`;
+  });
+  /** Selo do card da tabela: quantas ainda recebem voto. */
+  protected readonly openLabel = computed(() => {
+    const n = this.rows().filter((r) => r.phase === 'open' || r.phase === 'final_stretch').length;
+    if (n === 0) return null;
+    return n === 1 ? '1 aberta' : `${n} abertas`;
+  });
   protected readonly telaoHref = computed(() => `/telao/${this.id()}?tela=votacao`);
   protected readonly title = computed(() => {
     if (this.off()) return 'Destaque da categoria';

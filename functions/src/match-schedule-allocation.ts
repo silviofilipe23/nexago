@@ -1,4 +1,5 @@
 import type {Firestore, Timestamp} from "firebase-admin/firestore";
+import {cascadeTeamStart, type TeamGames} from "./team-schedule-intervals";
 import {artifactsMatchesPath} from "./firebase-paths";
 import {
   kobFreeAt,
@@ -169,6 +170,25 @@ export function allocateCourtSlots(params: {
   unscheduled: FirebaseFirestore.QueryDocumentSnapshot[];
   courtBusyUntil: Record<string, Date>;
   teamBusyUntil: Record<string, Date>;
+  /**
+   * Jogos FIXOS das equipes (já marcados, fora deste lote), como intervalos.
+   * Usado pela cascata, que recalcula uma quadra só: o jogo que a equipe fará
+   * depois em outra quadra só empurra a partida se os dois se sobrepõem, com o
+   * descanso mínimo. Não é mutado; o que este lote aloca segue em `teamBusyUntil`.
+   */
+  teamGames?: TeamGames;
+  /**
+   * Horário já publicado de cada partida (id → instante), para `teamGames`.
+   * A partida que passou dele está ATRASADA, e aí o descanso contra o próximo
+   * jogo fixo da equipe cede; ver `cascadeTeamStart`.
+   */
+  publishedStartById?: Record<string, Date>;
+  /**
+   * `unscheduled` já vem na ordem em que deve ser alocado. Usado por
+   * `allocateCourtQueue`, que decide quem passa na frente; quem muda a ordem
+   * responde por não pôr uma partida antes daquela de que ela depende.
+   */
+  keepOrder?: boolean;
   durationMin: number;
   minRestMin: number;
   avoidAthleteConflict: boolean;
@@ -194,6 +214,9 @@ export function allocateCourtSlots(params: {
     unscheduled,
     courtBusyUntil,
     teamBusyUntil,
+    teamGames,
+    publishedStartById,
+    keepOrder,
     durationMin,
     minRestMin,
     avoidAthleteConflict,
@@ -215,7 +238,7 @@ export function allocateCourtSlots(params: {
   const endByMatchNumber: Record<number, Date> = {...(params.endByMatchNumber ?? {})};
 
   const slots: CourtAllocationSlot[] = [];
-  const sorted = [...unscheduled].sort((a, b) =>
+  const sorted = keepOrder ? [...unscheduled] : [...unscheduled].sort((a, b) =>
     compareByMatchNumber(a.data(), b.data()),
   );
 
@@ -269,9 +292,22 @@ export function allocateCourtSlots(params: {
 
       return {courtId: court.id, start};
     });
+    // Jogos fixos das equipes entram por último, e ainda antes da comparação
+    // entre quadras: os pisos acima podem cair dentro de um deles, e o horário
+    // que se compara com os intervalos é o definitivo.
+    const fitted = avoidAthleteConflict && teamGames ?
+      candidates.map((candidate) => ({
+        ...candidate,
+        start: cascadeTeamStart(teamGames, matchTeamIds(data), candidate.start, {
+          durationMin: matchDurationMin(data, durationMin),
+          minRestMin,
+          publishedStart: publishedStartById?.[doc.id],
+        }),
+      })) :
+      candidates;
     // `courts` nunca é vazio (ambos os chamadores garantem isso), então
     // `reduce` sem valor inicial é seguro e tipa como não-opcional.
-    const chosen = candidates.reduce((best, c) => (c.start < best.start ? c : best));
+    const chosen = fitted.reduce((best, c) => (c.start < best.start ? c : best));
     const chosenCourt = chosen.courtId;
     const chosenStart = chosen.start;
 

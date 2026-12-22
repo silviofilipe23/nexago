@@ -9,13 +9,14 @@ import {deliverNotificationToUser} from "./notification-delivery";
 import {eventTimeLabel} from "./event-timezone";
 import {loadTeamMemberUids} from "./tournament-team-roster";
 import {
-  allocateCourtSlots,
   loadTournamentMatches,
   matchDurationMin,
   matchRosterTeamIds,
   matchTeamIds,
   seedKobSchedule,
 } from "./match-schedule-allocation";
+import type {TeamGame} from "./team-schedule-intervals";
+import {allocateCourtQueue} from "./court-queue-pass";
 
 /** Atraso no início a partir do qual a cascata considera que a fila escorregou. */
 export const SCHEDULE_DRIFT_THRESHOLD_MIN = 10;
@@ -154,7 +155,8 @@ export interface ScheduleShift {
 /**
  * Recalcula a fila de UMA quadra a partir da âncora, reaproveitando o mesmo
  * núcleo guloso de `autoScheduleTournamentDay` (`allocateCourtSlots`), mas só
- * sobre as partidas daquela quadra/dia que ainda não começaram. O descanso
+ * sobre as partidas daquela quadra/dia que ainda não começaram. Só o ATRASO
+ * de uma partida faz o descanso ceder (`cascadeTeamStart`); fora isso, o descanso
  * mínimo (`minRestMin`) continua respeitado mesmo contra partidas em OUTRAS
  * quadras: `teamBusyUntil` é semeado com o dia inteiro, não só a quadra. Os
  * jogos de Rei/Rainha da Praia entram como intervalos (`seedKobSchedule`): só
@@ -173,6 +175,9 @@ export async function recalculateCourtSchedule(
     trigger.dayKey,
   );
 
+  const triggerStart = (allMatches
+    .find((doc) => doc.id === trigger.triggerMatchId)?.data().scheduleTime as Timestamp | undefined)
+    ?.toMillis();
   const reassign = allMatches.filter((doc) => {
     if (doc.id === trigger.triggerMatchId) return false;
     const d = doc.data();
@@ -189,8 +194,15 @@ export async function recalculateCourtSchedule(
     const scheduledEnd = d.scheduleEndTime ?
       (d.scheduleEndTime as Timestamp).toDate() :
       null;
+    // Publicada do gatilho em diante, está ATRÁS dele na fila, seja qual for o
+    // número: a cascata deixa passar na frente (`allocateCourtQueue`), e quem
+    // saiu da frente fica com número menor e horário maior que o de quem passou.
+    const scheduledStart = (d.scheduleTime as Timestamp | undefined)?.toMillis();
+    const isQueuedBehindTrigger =
+      triggerStart !== undefined && scheduledStart !== undefined && scheduledStart >= triggerStart;
     const isDefinitelyBeforeAnchor =
       matchNumber <= trigger.matchNumber &&
+      !isQueuedBehindTrigger &&
       scheduledEnd !== null &&
       scheduledEnd.getTime() <= trigger.anchor.getTime();
     if (isDefinitelyBeforeAnchor) return false;
@@ -201,7 +213,10 @@ export async function recalculateCourtSchedule(
   if (reassign.length === 0) return [];
 
   const reassignIds = new Set(reassign.map((doc) => doc.id));
-  const teamBusyUntil: Record<string, Date> = {};
+  // Jogos das equipes que a cascata NÃO mexe (outras quadras, e o que já passou
+  // nesta), guardados como intervalos: o jogo que a equipe fará mais tarde em
+  // outra quadra só empurra a fila se os dois se sobrepõem.
+  const teamGames: Record<string, TeamGame[]> = {};
   for (const doc of allMatches) {
     if (reassignIds.has(doc.id)) continue;
     const d = doc.data();
@@ -213,10 +228,8 @@ export async function recalculateCourtSchedule(
       new Date(
         start.getTime() + matchDurationMin(d, config.durationMin) * 60 * 1000,
       );
-    const restUntil = new Date(end.getTime() + config.minRestMin * 60 * 1000);
     for (const tid of matchTeamIds(d)) {
-      const prev = teamBusyUntil[tid];
-      if (!prev || restUntil > prev) teamBusyUntil[tid] = restUntil;
+      teamGames[tid] = [...(teamGames[tid] ?? []), {start, end}];
     }
   }
 
@@ -225,18 +238,22 @@ export async function recalculateCourtSchedule(
   const now = config.now ?? new Date();
   const leadFloor = new Date(now.getTime() + MIN_ANTICIPATION_LEAD_MIN * 60 * 1000);
   const minStartById: Record<string, Date> = {};
+  const publishedStartById: Record<string, Date> = {};
   for (const doc of reassign) {
     const published = doc.data().scheduleTime as Timestamp | undefined;
     if (!published) continue; // sem horário publicado não há promessa a proteger
     const publishedStart = published.toDate();
     minStartById[doc.id] = leadFloor < publishedStart ? leadFloor : publishedStart;
+    publishedStartById[doc.id] = publishedStart;
   }
 
-  const slots = allocateCourtSlots({
+  const slots = allocateCourtQueue({
     courts: [{id: trigger.courtId}],
     unscheduled: reassign,
     courtBusyUntil: {[trigger.courtId]: trigger.anchor},
-    teamBusyUntil,
+    teamBusyUntil: {},
+    teamGames,
+    publishedStartById,
     durationMin: config.durationMin,
     minRestMin: config.minRestMin,
     avoidAthleteConflict: true,

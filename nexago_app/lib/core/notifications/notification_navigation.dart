@@ -138,6 +138,41 @@ const arenaWeatherCreditExpiringNotificationType =
 /// Push "Como foi jogar na arena?" (`functions/src/arena-review-request.ts`).
 const arenaReviewRequestNotificationType = 'arena_review_request';
 
+/// Resultado da votação do destaque (`functions/src/tournament-voting-announce.ts`):
+/// ao votante (`_result`) e a cada vencedor (`_winner`). `data` traz
+/// `tournamentId`, `categoryId` e `url: /torneios/{tid}/destaque/{cat}`.
+const tournamentVotingResultNotificationType = 'tournament_voting_result';
+const tournamentVotingWinnerNotificationType = 'tournament_voting_winner';
+
+/// Destino dos pushes de resultado da votação; `null` para outros tipos ou
+/// sem torneio. O `url` vale quando já é a rota da votação; senão, monta
+/// pelos ids (sem categoria, abre o torneio).
+String? tournamentVotingNotificationRoute(
+  String type,
+  Map<String, dynamic> data,
+) {
+  if (type != tournamentVotingResultNotificationType &&
+      type != tournamentVotingWinnerNotificationType) {
+    return null;
+  }
+  final url = appRouteForNotificationUrl(data['url'] as String?);
+  if (url != null &&
+      url.startsWith('/torneios/') &&
+      url.contains('/destaque/')) {
+    return url;
+  }
+  final tournamentId = (data['tournamentId'] as String?)?.trim() ?? '';
+  if (tournamentId.isEmpty) return null;
+  final categoryId = (data['categoryId'] as String?)?.trim() ?? '';
+  if (categoryId.isEmpty) {
+    return AppRoutes.tournamentDetail
+        .replaceAll(':tournamentId', Uri.encodeComponent(tournamentId));
+  }
+  return AppRoutes.tournamentVoting
+      .replaceAll(':tournamentId', Uri.encodeComponent(tournamentId))
+      .replaceAll(':categoryId', Uri.encodeComponent(categoryId));
+}
+
 /// Destino do push de avaliar a arena; `null` para outros tipos.
 String? arenaReviewRequestNotificationRoute(
   String type,
@@ -592,6 +627,12 @@ String? resolveNotificationRoute(Map<String, dynamic> data) {
     return appRouteForNotificationUrl(data['url'] as String?) ??
         AppRoutes.mySchedulePlans;
   }
+
+  // Votação do destaque (resultado ao votante e ao vencedor): abre a votação
+  // da categoria, que mostra o resultado (R1). O `tournament_voting_closed`
+  // (gestão) não entra: segue o `url` do painel como os demais.
+  final votingRoute = tournamentVotingNotificationRoute(type, data);
+  if (votingRoute != null) return votingRoute;
 
   final url = appRouteForNotificationUrl(data['url'] as String?);
   if (url != null) return url;

@@ -3,6 +3,7 @@ import type { LivePointEvent } from '@nexago/live-scoring';
 import { TestBed } from '@angular/core/testing';
 import type { TournamentMatch } from '../../painel/data/matches-repository';
 import type { OrganizerTournament } from '../../painel/data/tournament.model';
+import type { VotingConfig, VotingPhase, VotingStandings } from '../../painel/data/tournament-voting';
 import { DEFAULT_BROADCAST_CONTROL, type BroadcastControl, type BroadcastInterview, interviewWithDefaults } from '../../painel/data/broadcast-control';
 import { OverlayLiveGateway, type OverlayTeam } from './overlay-live.gateway';
 import type { BolaoContagem } from './overlay-bolao';
@@ -79,6 +80,12 @@ class FakeGateway
       | 'watchPointEvents'
       | 'palpites'
       | 'watchPalpites'
+      | 'votingConfig'
+      | 'votingStanding'
+      | 'winnerStanding'
+      | 'watchVotingConfig'
+      | 'watchVotingStanding'
+      | 'watchWinnerStanding'
     >
 {
   readonly match = signal<TournamentMatch | null>(null);
@@ -100,6 +107,31 @@ class FakeGateway
   allMatchesWatchers = 0;
   readonly ensuredTeams: string[] = [];
   readonly pointEvents = signal<readonly LivePointEvent[]>([]);
+
+  readonly votingConfig = signal<VotingConfig | null>(null);
+  readonly votingStanding = signal<VotingStandings | null>(null);
+  readonly winnerStanding = signal<VotingStandings | null>(null);
+  readonly votingConfigWatched: string[] = [];
+  readonly standingWatched: string[] = [];
+  readonly winnerWatched: string[] = [];
+  standingUnsubs = 0;
+
+  watchVotingConfig(tournamentId: string): () => void {
+    this.votingConfigWatched.push(tournamentId);
+    return () => {};
+  }
+
+  watchVotingStanding(tournamentId: string, categoryId: string): () => void {
+    this.standingWatched.push(`${tournamentId}/${categoryId}`);
+    return () => {
+      this.standingUnsubs++;
+    };
+  }
+
+  watchWinnerStanding(tournamentId: string, categoryId: string): () => void {
+    this.winnerWatched.push(`${tournamentId}/${categoryId}`);
+    return () => {};
+  }
 
   watchPointEvents(_matchId: string): () => void {
     return () => {};
@@ -895,7 +927,7 @@ describe('OverlayPageComponent — patrocinadores', () => {
     fake.match.set(match({}));
     fake.control.set(controle());
     await fixture.whenStable();
-    fake.control.set(controle({ commands: { donationNowAt: 0, sponsorsNowAt: 900 } }));
+    fake.control.set(controle({ commands: { ...DEFAULT_BROADCAST_CONTROL.commands, sponsorsNowAt: 900 } }));
     await fixture.whenStable();
 
     const el = card(fixture.nativeElement as HTMLElement);
@@ -910,7 +942,7 @@ describe('OverlayPageComponent — patrocinadores', () => {
     fake.match.set(match({}));
     fake.control.set(controle());
     await fixture.whenStable();
-    fake.control.set(controle({ commands: { donationNowAt: 0, sponsorsNowAt: 900 } }));
+    fake.control.set(controle({ commands: { ...DEFAULT_BROADCAST_CONTROL.commands, sponsorsNowAt: 900 } }));
     await fixture.whenStable();
 
     expect(card(fixture.nativeElement as HTMLElement)).toBeNull();
@@ -1030,13 +1062,13 @@ describe('OverlayPageComponent — controle do painel', () => {
 
   it('"Mostrar agora" da doação dispara no carimbo novo, não no da linha de base', async () => {
     const { fixture, fake } = await mount({ matchId: 'm1' });
-    fake.control.set(controle({ commands: { donationNowAt: 500, sponsorsNowAt: 0 } }));
+    fake.control.set(controle({ commands: { ...DEFAULT_BROADCAST_CONTROL.commands, donationNowAt: 500 } }));
     await fixture.whenStable();
     const host = fixture.nativeElement as HTMLElement;
 
     expect(host.querySelector('og-overlay-doacao .card')).toBeNull();
 
-    fake.control.set(controle({ commands: { donationNowAt: 900, sponsorsNowAt: 0 } }));
+    fake.control.set(controle({ commands: { ...DEFAULT_BROADCAST_CONTROL.commands, donationNowAt: 900 } }));
     await fixture.whenStable();
 
     expect(host.querySelector('og-overlay-doacao .card')).not.toBeNull();
@@ -1046,11 +1078,11 @@ describe('OverlayPageComponent — controle do painel', () => {
     const { fixture, fake } = await mount({ matchId: 'm1' });
     fake.control.set(controle());
     await fixture.whenStable();
-    fake.control.set(controle({ commands: { donationNowAt: 900, sponsorsNowAt: 0 } }));
+    fake.control.set(controle({ commands: { ...DEFAULT_BROADCAST_CONTROL.commands, donationNowAt: 900 } }));
     await fixture.whenStable();
     fake.control.set(
       controle({
-        commands: { donationNowAt: 900, sponsorsNowAt: 0 },
+        commands: { ...DEFAULT_BROADCAST_CONTROL.commands, donationNowAt: 900 },
         graphics: { ...DEFAULT_BROADCAST_CONTROL.graphics, scoreboard: false },
       }),
     );
@@ -1122,7 +1154,7 @@ describe('OverlayPageComponent — controle do painel', () => {
     } as unknown as OrganizerTournament);
     fake.control.set(controle());
     await fixture.whenStable();
-    fake.control.set(controle({ interview: TARJA, commands: { donationNowAt: 0, sponsorsNowAt: 900 } }));
+    fake.control.set(controle({ interview: TARJA, commands: { ...DEFAULT_BROADCAST_CONTROL.commands, sponsorsNowAt: 900 } }));
     await fixture.whenStable();
 
     expect((fixture.nativeElement as HTMLElement).querySelector('og-overlay-patro .card')).toBeNull();
@@ -1250,5 +1282,242 @@ describe('OverlayPageComponent — tabela do grupo', () => {
     expect(host.querySelector('.corte')).toBeNull();
     expect(host.querySelector('og-overlay-grupo')?.textContent).not.toContain('Eliminada');
     expect(host.querySelector('og-overlay-grupo')?.textContent).not.toContain('Classificada');
+  });
+});
+
+describe('OverlayPageComponent — votação do destaque (V1–V3)', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [OverlayPageComponent],
+      providers: [provideZonelessChangeDetection()],
+    }).compileComponents();
+  });
+
+  describe('partida da Feminina B no ar', () => {
+    const CONFIG: VotingConfig = {
+      enabled: true,
+      awardName: 'Melhor jogador da competição',
+      categories: {
+        cat1: { enabled: true, prizeText: 'R$ 200,00 + Medalha', customAwardName: null },
+        cat2: { enabled: true, prizeText: '', customAwardName: null },
+      },
+    };
+    const LEADERS = [
+      { uid: 'u1', name: 'Rafael Moura', photoUrl: null, teamLabel: '', pct: 34 },
+      { uid: 'u2', name: 'Caio Brandão', photoUrl: null, teamLabel: '', pct: 22 },
+      { uid: 'u3', name: 'Diego Furtado', photoUrl: null, teamLabel: '', pct: 14 },
+    ];
+
+    function standing(phase: VotingPhase, over: Partial<VotingStandings> = {}): VotingStandings {
+      return {
+        tournamentId: 't1', categoryId: 'cat1', phase, awardLabel: 'Melhor jogador da competição', prizeText: 'R$ 200,00 + Medalha',
+        candidateCount: 8, candidates: [], voterCount: null, leaders: LEADERS, othersCount: null, othersPct: null, winners: [],
+        sharedPrize: false, finalRows: [], athleteVoters: null, athleteTotal: null, publicVoters: null, openedAtMs: null,
+        closedAtMs: null, announcedAtMs: null, ...over,
+      };
+    }
+
+    /** Partida da cat1 no ar, controle na linha de base. */
+    async function noAr(config: VotingConfig | null, s: VotingStandings | null) {
+      const montado = await mount({ matchId: 'm1' });
+      montado.fake.tournament.set(TOURNAMENT);
+      montado.fake.match.set(match({}));
+      montado.fake.votingConfig.set(config);
+      montado.fake.votingStanding.set(s);
+      montado.fake.control.set(controle());
+      await montado.fixture.whenStable();
+      return { ...montado, host: montado.fixture.nativeElement as HTMLElement };
+    }
+
+    async function comando(m: { fake: FakeGateway; fixture: { whenStable(): Promise<unknown> } }, over: Partial<BroadcastControl['commands']>) {
+      m.fake.control.set(controle({ commands: { ...DEFAULT_BROADCAST_CONTROL.commands, ...over } }));
+      await m.fixture.whenStable();
+    }
+
+    it('overlay aberto antes de existir votação: nada no ar, sem erro no console', async () => {
+      const erro = spyOn(console, 'error').and.callThrough();
+      const m = await noAr(null, null);
+      await comando(m, { votingCallNowAt: 900, votingWinnerNow: { categoryId: 'cat1', at: 900 } });
+      expect(m.fake.votingConfigWatched).toEqual(['t1']);
+      expect(m.fake.standingWatched).toEqual([]);
+      expect(m.host.querySelector('og-overlay-voto .card')).toBeNull();
+      expect(m.host.querySelector('og-overlay-destaque .card')).toBeNull();
+      expect(erro).not.toHaveBeenCalled();
+    });
+
+    it('assina só o standings da categoria da partida no ar, e troca quando a partida muda de categoria', async () => {
+      const m = await noAr(CONFIG, standing('open'));
+      expect(m.fake.standingWatched).toEqual(['t1/cat1']);
+      m.fake.match.set(match({ categoryId: 'cat2' }));
+      await m.fixture.whenStable();
+      expect(m.fake.standingWatched).toEqual(['t1/cat1', 't1/cat2']);
+      expect(m.fake.standingUnsubs).toBe(1);
+    });
+
+    it('categoria da partida sem votação: não assina nem mostra', async () => {
+      const m = await noAr({ ...CONFIG, categories: { cat1: { ...CONFIG.categories['cat1']!, enabled: false } } }, null);
+      await comando(m, { votingCallNowAt: 900 });
+      expect(m.fake.standingWatched).toEqual([]);
+      expect(m.host.querySelector('og-overlay-voto .card')).toBeNull();
+    });
+
+    for (const phase of ['waiting', 'closed', 'cancelled'] as const) {
+      it(`votação ${phase}: nem o "Mostrar agora" põe a chamada no ar`, async () => {
+        const m = await noAr(CONFIG, standing(phase));
+        await comando(m, { votingCallNowAt: 900 });
+        expect(m.host.querySelector('og-overlay-voto .card')).toBeNull();
+      });
+    }
+
+    it('aberta: "Mostrar agora" põe a chamada com prêmio e parcial', async () => {
+      const m = await noAr(CONFIG, standing('open'));
+      await comando(m, { votingCallNowAt: 900 });
+      const card = m.host.querySelector('og-overlay-voto .card')!;
+      expect(card.textContent).toContain('Feminina B');
+      expect(card.textContent).toContain('Aberta');
+      expect(card.textContent).toContain('Vote no melhor jogador da competição');
+      expect(card.textContent).toContain('Vale R$ 200,00 + Medalha');
+      expect(card.textContent).toContain('Aponte a câmera');
+      expect(card.querySelectorAll('.lead').length).toBe(3);
+      expect(card.textContent).toContain('34%');
+    });
+
+    it('reta final: a chamada fica, a parcial some', async () => {
+      const m = await noAr(CONFIG, standing('final_stretch'));
+      await comando(m, { votingCallNowAt: 900 });
+      const card = m.host.querySelector('og-overlay-voto .card')!;
+      expect(card.textContent).toContain('Reta final');
+      expect(card.textContent).toContain('Placar escondido');
+      expect(card.textContent).toContain('O resultado sai na premiação. Vote até o fim da final.');
+      expect(card.textContent).not.toContain('%');
+    });
+
+    it('chave da chamada desligada no painel: nem o "Mostrar agora" entra', async () => {
+      const m = await noAr(CONFIG, standing('open'));
+      m.fake.control.set(
+        controle({ graphics: { ...DEFAULT_BROADCAST_CONTROL.graphics, votingCall: false }, commands: { ...DEFAULT_BROADCAST_CONTROL.commands, votingCallNowAt: 900 } }),
+      );
+      await m.fixture.whenStable();
+      expect(m.host.querySelector('og-overlay-voto .card')).toBeNull();
+    });
+
+    it('cede o canto para a doação: as duas nunca juntas', async () => {
+      const m = await noAr(CONFIG, standing('open'));
+      await comando(m, { votingCallNowAt: 900, donationNowAt: 900 });
+      expect(m.host.querySelector('og-overlay-doacao .card')).not.toBeNull();
+      expect(m.host.querySelector('og-overlay-voto .card')).toBeNull();
+    });
+
+    it('voto → doação: a chamada sai na hora (sem animar por cima da doação que entra)', async () => {
+      const m = await noAr(CONFIG, standing('open'));
+      await comando(m, { votingCallNowAt: 900 });
+      expect(m.host.querySelector('og-overlay-voto .card')).not.toBeNull();
+      await comando(m, { votingCallNowAt: 900, donationNowAt: 901 });
+      expect(m.host.querySelector('og-overlay-doacao .card')).not.toBeNull();
+      expect(m.host.querySelector('og-overlay-voto .card')).toBeNull();
+    });
+
+    it('doação → voto: a chamada espera a saída da doação (~500 ms) antes de entrar', async () => {
+      jasmine.clock().install();
+      try {
+        const m = await noAr(CONFIG, standing('open'));
+        await comando(m, { donationNowAt: 900 });
+        jasmine.clock().tick(5_000);
+        await comando(m, { donationNowAt: 900, votingCallNowAt: 901 });
+        expect(m.host.querySelector('og-overlay-voto .card')).toBeNull();
+        jasmine.clock().tick(15_100);
+        await m.fixture.whenStable();
+        expect(m.host.querySelector('og-overlay-doacao .card--out')).not.toBeNull();
+        expect(m.host.querySelector('og-overlay-voto .card')).toBeNull();
+        jasmine.clock().tick(600);
+        await m.fixture.whenStable();
+        expect(m.host.querySelector('og-overlay-doacao .card')).toBeNull();
+        const voto = m.host.querySelector('og-overlay-voto .card');
+        expect(voto).not.toBeNull();
+        expect(voto?.classList.contains('card--out')).toBeFalse();
+      } finally {
+        jasmine.clock().uninstall();
+      }
+    });
+
+    it('entra sozinha no ciclo: 150 s depois de abrir, 20 s no ar', async () => {
+      jasmine.clock().install();
+      try {
+        const m = await noAr(CONFIG, standing('open'));
+        jasmine.clock().tick(149_000);
+        await m.fixture.whenStable();
+        expect(m.host.querySelector('og-overlay-voto .card')).toBeNull();
+        jasmine.clock().tick(1_500);
+        await m.fixture.whenStable();
+        expect(m.host.querySelector('og-overlay-voto .card')).not.toBeNull();
+        jasmine.clock().tick(20_000);
+        await m.fixture.whenStable();
+        expect(m.host.querySelector('og-overlay-voto .card--out')).not.toBeNull();
+        jasmine.clock().tick(600);
+        await m.fixture.whenStable();
+        expect(m.host.querySelector('og-overlay-voto .card')).toBeNull();
+      } finally {
+        jasmine.clock().uninstall();
+      }
+    });
+
+    it('OBS recarregado com "Destaque eleito" antigo no controle: não reexibe', async () => {
+      const m = await mount({ matchId: 'm1' });
+      m.fake.tournament.set(TOURNAMENT);
+      m.fake.match.set(match({}));
+      m.fake.votingConfig.set(CONFIG);
+      m.fake.winnerStanding.set(standing('announced', { winners: [LEADERS[0]!] }));
+      m.fake.control.set(controle({ commands: { ...DEFAULT_BROADCAST_CONTROL.commands, votingCallNowAt: 800, votingWinnerNow: { categoryId: 'cat1', at: 900 } } }));
+      await m.fixture.whenStable();
+      const host = m.fixture.nativeElement as HTMLElement;
+      expect(m.fake.winnerWatched).toEqual([]);
+      expect(host.querySelector('og-overlay-destaque .card')).toBeNull();
+      expect(host.querySelector('og-overlay-voto .card')).toBeNull();
+    });
+
+    it('"Destaque eleito" de categoria ainda encerrada: o overlay ignora', async () => {
+      const m = await noAr(CONFIG, standing('open'));
+      m.fake.winnerStanding.set(standing('closed', { winners: [LEADERS[0]!] }));
+      await comando(m, { votingWinnerNow: { categoryId: 'cat1', at: 900 } });
+      expect(m.fake.winnerWatched).toEqual(['t1/cat1']);
+      expect(m.host.querySelector('og-overlay-destaque .card')).toBeNull();
+      expect(m.host.textContent).not.toContain('Rafael Moura');
+    });
+
+    it('"Destaque eleito" anunciado: faixa com nome e % por 12 s', async () => {
+      jasmine.clock().install();
+      try {
+        const m = await noAr(CONFIG, standing('open'));
+        m.fake.winnerStanding.set(standing('announced', { winners: [{ ...LEADERS[0]!, pct: 36, teamLabel: 'dupla com Tiago Sena' }] }));
+        await comando(m, { votingWinnerNow: { categoryId: 'cat1', at: 900 } });
+        const card = m.host.querySelector('og-overlay-destaque .card')!;
+        expect(card.textContent).toContain('Melhor jogador da competição');
+        expect(card.textContent).toContain('Rafael Moura');
+        expect(card.textContent).toContain('Feminina B · dupla com Tiago Sena');
+        expect(card.textContent).toContain('R$ 200,00 + Medalha');
+        expect(card.textContent).toContain('Eleito por votação · 36% dos pontos');
+        jasmine.clock().tick(11_900);
+        await m.fixture.whenStable();
+        expect(m.host.querySelector('og-overlay-destaque .card--out')).toBeNull();
+        jasmine.clock().tick(200);
+        await m.fixture.whenStable();
+        expect(m.host.querySelector('og-overlay-destaque .card--out')).not.toBeNull();
+        jasmine.clock().tick(600);
+        await m.fixture.whenStable();
+        expect(m.host.querySelector('og-overlay-destaque .card')).toBeNull();
+      } finally {
+        jasmine.clock().uninstall();
+      }
+    });
+
+    it('prêmio dividido: nomes empilhados com o selo, sem %', async () => {
+      const m = await noAr(CONFIG, standing('open'));
+      m.fake.winnerStanding.set(standing('announced', { winners: [LEADERS[0]!, LEADERS[1]!], sharedPrize: true }));
+      await comando(m, { votingWinnerNow: { categoryId: 'cat1', at: 900 } });
+      const card = m.host.querySelector('og-overlay-destaque .card')!;
+      expect(card.querySelectorAll('.name').length).toBe(2);
+      expect(card.textContent).toContain('Prêmio dividido');
+      expect(card.textContent).not.toContain('%');
+    });
   });
 });

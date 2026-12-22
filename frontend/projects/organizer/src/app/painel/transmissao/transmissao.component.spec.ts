@@ -7,6 +7,7 @@ import { INTERVALO_PRESETS } from '../data/broadcast-intervalo';
 import type { EventosCard } from '../data/broadcast-eventos';
 import type { BroadcastPrejogo } from '../data/broadcast-prejogo';
 import type { TournamentMatch } from '../data/matches-repository';
+import type { VotingConfig, VotingStandings as VotingStanding } from '../data/tournament-voting';
 import { FakeTransmissaoData as FakeData, PARTIDA, torneio } from './transmissao-data.fake';
 import { ATLETA_HISTORY_FETCHER } from './transmissao-atleta.component';
 import { CABINE_PHOTO_UPLOADER } from './transmissao-comentaristas.component';
@@ -1548,5 +1549,118 @@ describe('TransmissaoComponent', () => {
     fake.saveError.set(true);
     const { el } = await mount(fake);
     expect(el.querySelector('[role="alert"]')?.textContent).toContain('Não deu pra salvar');
+  });
+  describe('votação do destaque (C1)', () => {
+    const CONFIG: VotingConfig = {
+      enabled: true,
+      awardName: 'Melhor jogador da competição',
+      categories: { cat1: { enabled: true, prizeText: 'R$ 200,00', customAwardName: null } },
+    };
+
+    function standing(phase: VotingStanding['phase'], winners: VotingStanding['winners'] = []): VotingStanding {
+      return {
+        tournamentId: 't1', categoryId: 'cat1', phase, awardLabel: '', prizeText: '', candidateCount: 0, candidates: [],
+        voterCount: null, leaders: [], othersCount: null, othersPct: null, winners, sharedPrize: false, finalRows: [],
+        athleteVoters: null, athleteTotal: null, publicVoters: null, openedAtMs: null, closedAtMs: null, announcedAtMs: null,
+      };
+    }
+
+    const HELENA = { uid: 'u1', name: 'Helena Prates', photoUrl: null, teamLabel: '', pct: 40 };
+
+    function grupos(el: HTMLElement): (string | undefined)[] {
+      return [...el.querySelectorAll('.og-tx-lista .og-tx-grupo')].map((g) => g.textContent?.trim());
+    }
+
+    it('sem votação no torneio, o grupo não aparece', async () => {
+      const { el } = await mount();
+      expect(grupos(el)).not.toContain('Votação do destaque');
+    });
+
+    it('com votação ligada, o grupo entra logo depois de Partida', async () => {
+      const fake = new FakeData();
+      fake.votingConfig.set(CONFIG);
+      const { el } = await mount(fake);
+      expect(grupos(el).slice(0, 2)).toEqual(['Partida', 'Votação do destaque']);
+      expect(linha(el, 'Chamada da votação')).toBeTruthy();
+      expect(linha(el, 'Destaque eleito')).toBeTruthy();
+    });
+
+    it('"Mostrar agora" da chamada grava o carimbo da chamada', async () => {
+      const fake = new FakeData();
+      fake.votingConfig.set(CONFIG);
+      const { el } = await mount(fake);
+      (linha(el, 'Chamada da votação').querySelector('.og-tx-agora') as HTMLButtonElement).click();
+      expect(typeof fake.saved[0]?.commands?.votingCallNowAt).toBe('number');
+    });
+
+    it('categoria ainda encerrada (falta anunciar): sem botão de "Mostrar agora", só o aviso', async () => {
+      const fake = new FakeData();
+      fake.votingConfig.set(CONFIG);
+      fake.votingStandings.set({ cat1: standing('closed', [HELENA]) });
+      const { el, fixture } = await mount(fake);
+      selecionar(el, 'Destaque eleito');
+      await fixture.whenStable();
+      const row = el.querySelector('[aria-label="Destaque eleito por categoria"] .og-tx-destaque')!;
+      expect(row.textContent).toContain('Feminina B');
+      expect(row.textContent).toContain('Depois do anúncio');
+      expect(row.textContent).not.toContain('Helena Prates');
+      expect(row.querySelector('button')).toBeNull();
+    });
+
+    function ativosTexto(el: HTMLElement): string {
+      return el.querySelector('.og-tx-ativos')?.textContent ?? '';
+    }
+
+    function boxesTexto(el: HTMLElement): string[] {
+      return [...el.querySelectorAll('.og-tx-pv')].map((b) => b.textContent?.trim() ?? '');
+    }
+
+    it('"Destaque eleito" ligado sem faixa no ar: não conta como no ar nem desenha caixa na prévia', async () => {
+      const fake = new FakeData();
+      fake.votingConfig.set(CONFIG);
+      const { el } = await mount(fake);
+      expect(fake.control().graphics.votingWinner).toBeTrue();
+      expect(linha(el, 'Destaque eleito').querySelector('.og-tx-dot')?.classList.contains('on')).toBeFalse();
+      expect(ativosTexto(el)).not.toContain('Destaque eleito');
+      expect(boxesTexto(el)).not.toContain('Destaque eleito');
+    });
+
+    it('"Destaque eleito" com a faixa no ar (12 s do comando): conta como no ar', async () => {
+      const fake = new FakeData();
+      fake.votingConfig.set(CONFIG);
+      fake.control.set({
+        ...fake.control(),
+        commands: { ...fake.control().commands, votingWinnerNow: { categoryId: 'cat1', at: Date.now() - 2_000 } },
+      });
+      const { el } = await mount(fake);
+      expect(linha(el, 'Destaque eleito').querySelector('.og-tx-dot')?.classList.contains('on')).toBeTrue();
+      expect(ativosTexto(el)).toContain('Destaque eleito');
+    });
+
+    it('"Destaque eleito" com comando vencido (mais de 12 s): fora do ar de novo', async () => {
+      const fake = new FakeData();
+      fake.votingConfig.set(CONFIG);
+      fake.control.set({
+        ...fake.control(),
+        commands: { ...fake.control().commands, votingWinnerNow: { categoryId: 'cat1', at: Date.now() - 13_000 } },
+      });
+      const { el } = await mount(fake);
+      expect(ativosTexto(el)).not.toContain('Destaque eleito');
+    });
+
+    it('categoria anunciada: "Mostrar agora" grava categoria e carimbo', async () => {
+      const fake = new FakeData();
+      fake.votingConfig.set(CONFIG);
+      fake.votingStandings.set({ cat1: standing('announced', [HELENA]) });
+      const { el, fixture } = await mount(fake);
+      selecionar(el, 'Destaque eleito');
+      await fixture.whenStable();
+      const btn = el.querySelector('[aria-label="Destaque eleito por categoria"] .og-tx-destaque button') as HTMLButtonElement;
+      expect(btn.disabled).toBeFalse();
+      btn.click();
+      const cmd = fake.saved.at(-1)?.commands?.votingWinnerNow;
+      expect(cmd?.categoryId).toBe('cat1');
+      expect(typeof cmd?.at).toBe('number');
+    });
   });
 });

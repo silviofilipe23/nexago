@@ -22,12 +22,12 @@ const CENTER_BILLING_TYPES = new Set([
   'training_center_payment_confirmed',
 ]);
 
-/** Para onde o toque no item do inbox leva: a avaliação do torneio, os convites para jogar
- *  numa reserva, a fatura da mensalidade de aula e o vínculo de professor. O resto continua só
+/** Para onde o toque no item do inbox leva: a avaliação do torneio, a votação do destaque, os
+ *  convites para jogar numa reserva, a fatura da mensalidade de aula e o vínculo de professor. O resto continua só
  *  marcando como lido. */
 export function notificationTarget(
   n: Pick<AthleteNotification, 'type' | 'tournamentId'> &
-    Partial<Pick<AthleteNotification, 'inviteId' | 'bookingId' | 'invoiceUrl' | 'linkId' | 'centerId' | 'invoiceId'>>,
+    Partial<Pick<AthleteNotification, 'inviteId' | 'bookingId' | 'invoiceUrl' | 'linkId' | 'centerId' | 'invoiceId' | 'categoryId'>>,
 ): NotificationTarget | null {
   const type = n.type?.toLowerCase() ?? '';
   // Mensalidade de aula (`ensureClassAsaasPayment`): a fatura do Asaas, como no app; sem link, a
@@ -45,6 +45,11 @@ export function notificationTarget(
   }
   if ((type === 'tournament_review_request' || type === 'tournament_review_reminder') && n.tournamentId) {
     return { commands: ['/torneios', n.tournamentId, 'minha-inscricao'], queryParams: { avaliar: '1' } };
+  }
+  // Votação do destaque: o "Como ficou" da categoria, como o `webUrl` do push; sem categoria, a
+  // votação do torneio.
+  if ((type === 'tournament_voting_result' || type === 'tournament_voting_winner') && n.tournamentId) {
+    return n.categoryId ? { commands: ['/votacao', n.tournamentId, n.categoryId] } : { commands: ['/votacao', n.tournamentId] };
   }
   if (type === 'booking_invite' && n.inviteId) return { commands: ['/convite', n.inviteId] };
   if (BOOKING_DETAIL_TYPES.has(type) && n.bookingId) return { commands: ['/agenda/reserva', n.bookingId] };

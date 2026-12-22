@@ -6,8 +6,13 @@ import {
   overlayFinalModeOf,
   overlayLayersOf,
   panelRoundEndScreen,
+  votingLayersOf,
+  type CommandMemory,
   type OverlayAutoLayers,
 } from './overlay-broadcast';
+
+const CMD = DEFAULT_BROADCAST_CONTROL.commands;
+const MEM: CommandMemory = { donationNowAt: 0, sponsorsNowAt: 0, votingCallNowAt: 0, votingWinnerAt: 0 };
 
 const TUDO: OverlayAutoLayers = { duel: true, kocBar: true, kocPreRound: true, roundEnd: true, champions: true };
 
@@ -81,25 +86,62 @@ describe('overlayLayersOf', () => {
 
 describe('nextCommandStep', () => {
   it('o 1º snapshot é linha de base: nada dispara, mesmo com carimbo antigo', () => {
-    const step = nextCommandStep(null, controle({ commands: { donationNowAt: 500, sponsorsNowAt: 700 } }));
+    const step = nextCommandStep(null, controle({ commands: { ...CMD, donationNowAt: 500, sponsorsNowAt: 700 } }));
     expect(step.donationNow).toBeFalse();
     expect(step.sponsorsNow).toBeFalse();
-    expect(step.memory).toEqual({ donationNowAt: 500, sponsorsNowAt: 700 });
+    expect(step.memory).toEqual({ donationNowAt: 500, sponsorsNowAt: 700, votingCallNowAt: 0, votingWinnerAt: 0 });
   });
 
   it('carimbo novo depois da linha de base dispara só o comando que mudou', () => {
-    const base = { donationNowAt: 500, sponsorsNowAt: 700 };
-    const step = nextCommandStep(base, controle({ commands: { donationNowAt: 900, sponsorsNowAt: 700 } }));
+    const base = { ...MEM, donationNowAt: 500, sponsorsNowAt: 700 };
+    const step = nextCommandStep(base, controle({ commands: { ...CMD, donationNowAt: 900, sponsorsNowAt: 700 } }));
     expect(step.donationNow).toBeTrue();
     expect(step.sponsorsNow).toBeFalse();
   });
 
   it('snapshot de outra chave, com carimbos iguais, não dispara nada', () => {
-    const base = { donationNowAt: 500, sponsorsNowAt: 700 };
-    const c = controle({ commands: { ...base }, graphics: { ...DEFAULT_BROADCAST_CONTROL.graphics, scoreboard: false } });
+    const base = { ...MEM, donationNowAt: 500, sponsorsNowAt: 700 };
+    const c = controle({ commands: { ...CMD, donationNowAt: 500, sponsorsNowAt: 700 }, graphics: { ...DEFAULT_BROADCAST_CONTROL.graphics, scoreboard: false } });
     const step = nextCommandStep(base, c);
     expect(step.donationNow).toBeFalse();
     expect(step.sponsorsNow).toBeFalse();
+    expect(step.votingCallNow).toBeFalse();
+    expect(step.votingWinnerCategoryId).toBeNull();
+  });
+
+  it('OBS recarregado com "Mostrar agora" antigo da votação no controle: linha de base, nada reexibe', () => {
+    const c = controle({ commands: { ...CMD, votingCallNowAt: 800, votingWinnerNow: { categoryId: 'cat1', at: 900 } } });
+    const step = nextCommandStep(null, c);
+    expect(step.votingCallNow).toBeFalse();
+    expect(step.votingWinnerCategoryId).toBeNull();
+    expect(step.memory).toEqual({ donationNowAt: 0, sponsorsNowAt: 0, votingCallNowAt: 800, votingWinnerAt: 900 });
+    // O snapshot seguinte, de outra chave, com os mesmos carimbos, também não dispara.
+    const again = nextCommandStep(step.memory, c);
+    expect(again.votingCallNow).toBeFalse();
+    expect(again.votingWinnerCategoryId).toBeNull();
+  });
+
+  it('carimbo novo da chamada dispara a chamada; o do destaque devolve a categoria', () => {
+    const base = { ...MEM, votingCallNowAt: 800, votingWinnerAt: 900 };
+    const call = nextCommandStep(base, controle({ commands: { ...CMD, votingCallNowAt: 1_000, votingWinnerNow: { categoryId: 'cat1', at: 900 } } }));
+    expect(call.votingCallNow).toBeTrue();
+    expect(call.votingWinnerCategoryId).toBeNull();
+    const winner = nextCommandStep(base, controle({ commands: { ...CMD, votingCallNowAt: 800, votingWinnerNow: { categoryId: 'cat2', at: 1_100 } } }));
+    expect(winner.votingCallNow).toBeFalse();
+    expect(winner.votingWinnerCategoryId).toBe('cat2');
+  });
+});
+
+describe('votingLayersOf', () => {
+  it('vai ao ar o que a votação pede E a chave do painel deixa', () => {
+    expect(votingLayersOf(controle(), { call: true, winner: true }, false)).toEqual({ call: true, winner: true });
+    expect(votingLayersOf(controle(), { call: false, winner: false }, false)).toEqual({ call: false, winner: false });
+    const off = controle({ graphics: { ...DEFAULT_BROADCAST_CONTROL.graphics, votingCall: false, votingWinner: false } });
+    expect(votingLayersOf(off, { call: true, winner: true }, false)).toEqual({ call: false, winner: false });
+  });
+
+  it('tarja no ar toma a tela: nada da votação entra', () => {
+    expect(votingLayersOf(controle(), { call: true, winner: true }, true)).toEqual({ call: false, winner: false });
   });
 });
 

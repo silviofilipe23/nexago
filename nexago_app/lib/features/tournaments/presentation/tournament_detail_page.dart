@@ -38,6 +38,7 @@ import '../domain/tournament_review_public_logic.dart';
 import 'widgets/tournament_review/tournament_public_reviews_section.dart';
 import 'widgets/live_stream/tournament_live_stream_section.dart';
 import '../../prize_draw/presentation/widgets/prize_draw_tournament_card.dart';
+import '../../tournament_voting/presentation/widgets/tournament_voting_card.dart';
 import '../../organizer_public_profile/domain/organizer_public_profile_logic.dart';
 import '../../organizer_public_profile/domain/organizer_public_profile_models.dart';
 import '../../organizer_public_profile/domain/organizer_public_profile_providers.dart';
@@ -432,6 +433,16 @@ class _TournamentDetailContentState
                 SliverToBoxAdapter(
                   child: PrizeDrawTournamentCard(
                     tournamentId: widget.tournament.id,
+                  ),
+                ),
+                // Votação do destaque (A1): sem votação, some sem altura.
+                SliverToBoxAdapter(
+                  child: TournamentVotingCard(
+                    tournamentId: widget.tournament.id,
+                    categoryNames: {
+                      for (final c in widget.tournament.categoryOffers)
+                        c.id: c.name,
+                    },
                   ),
                 ),
                 SliverToBoxAdapter(

@@ -34,6 +34,20 @@ describe('app.routes', () => {
     expect(findRoute(routes, ['painel', 'eventos/:id', 'telao'])).not.toBeNull();
   });
 
+  it('serve as três telas do Destaque, todas atrás da guarda da votação', () => {
+    for (const path of ['destaque', 'destaque/configurar', 'destaque/:categoryId']) {
+      const rota = findRoute(routes, ['painel', 'eventos/:id', path]);
+      expect(rota).withContext(path).not.toBeNull();
+      expect(rota?.canActivate?.length ?? 0).withContext(path).toBeGreaterThan(0);
+    }
+  });
+
+  it('declara destaque/configurar antes de destaque/:categoryId', () => {
+    const filhos = findRoute(routes, ['painel', 'eventos/:id'])?.children?.map((r) => r.path) ?? [];
+    expect(filhos.indexOf('destaque/configurar')).toBeGreaterThan(-1);
+    expect(filhos.indexOf('destaque/configurar')).toBeLessThan(filhos.indexOf('destaque/:categoryId'));
+  });
+
   it('serve as avaliações como aba do torneio', () => {
     expect(findRoute(routes, ['painel', 'eventos/:id', 'avaliacoes'])).not.toBeNull();
   });

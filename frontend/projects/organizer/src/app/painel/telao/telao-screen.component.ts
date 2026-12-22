@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { resolveCourtNames, type TournamentMatch } from '../data/matches-repository';
 import { formatCourtLabel, spDayLabel, spTimeLabel } from '../data/schedule-format';
 import { shareQrSvgDataUrl } from '../data/share-qr';
@@ -7,6 +8,7 @@ import { publicTournamentUrl } from '../../publico/public-link';
 import { OgPulseDirective } from './og-pulse.directive';
 import { fallbackTeamDisplay, TelaoDataService } from './telao-data.service';
 import { TelaoCourtCardComponent } from './telao-court-card.component';
+import { TelaoVotacaoComponent } from './telao-votacao.component';
 import { TelaoFinalModeComponent } from './telao-final-mode.component';
 import { finalKindOf, finalShowcaseOf, hasOtherLiveCourts } from './telao-final-mode';
 import { TelaoKocModeComponent } from './telao-koc-mode.component';
@@ -42,10 +44,12 @@ interface TelaoQueueRow {
 @Component({
   selector: 'og-telao-screen',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TelaoCourtCardComponent, TelaoFinalModeComponent, TelaoKocModeComponent, TelaoLedSoloComponent, OgPulseDirective],
+  imports: [TelaoVotacaoComponent, TelaoCourtCardComponent, TelaoFinalModeComponent, TelaoKocModeComponent, TelaoLedSoloComponent, OgPulseDirective],
   host: { class: 'og-telao' },
   template: `
-    @if (finalTakeover(); as fm) {
+    @if (votacaoOnly) {
+      <og-telao-votacao />
+    } @else if (finalTakeover(); as fm) {
       <og-telao-final-mode
         [match]="fm.match"
         [kind]="fm.kind"
@@ -516,6 +520,9 @@ interface TelaoQueueRow {
 })
 export class TelaoScreenComponent {
   private readonly svc = inject(TelaoDataService);
+
+  /** `?tela=votacao`: a TV mostra só a votação do destaque; qualquer outro valor mantém o telão. */
+  protected readonly votacaoOnly = inject(ActivatedRoute, { optional: true })?.snapshot.queryParamMap.get('tela') === 'votacao';
 
   protected readonly now = signal(Date.now());
   /** Mapa `teamId` → dupla, para o card da rodada KOTC: ela tem elenco, não dois

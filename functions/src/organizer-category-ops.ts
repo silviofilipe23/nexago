@@ -111,6 +111,7 @@ import {
 import {teamAppearsInAnyMatch} from "./tournament-team-matches";
 import {organizerContactFromUser} from "./tournament-contacts";
 import {notifyBracketPublishedAthletes} from "./organizer-category-ops-bracket-notify";
+import {openCategoryVoting} from "./tournament-voting-ops";
 import {artifactsInscriptionsPath, artifactsMatchesPath, artifactsTeamsPath, getFirebaseProjectId} from "./firebase-paths";
 import {CLIENT_FACING_REGIONS} from "./function-regions";
 import {refreshRegistrationHold} from "./tournament-registration-hold-ops";
@@ -1137,6 +1138,13 @@ export async function runGenerateCategoryBracket(
       categoryId,
       e,
     });
+  }
+
+  // Votação do destaque abre com a chave publicada; falha nela nunca derruba a chave.
+  try {
+    await openCategoryVoting(db, projectId, tournamentId, categoryId);
+  } catch (e) {
+    logger.error("generateCategoryBracket: falha ao abrir a votação do destaque", {tournamentId, categoryId, e});
   }
 
   return {matchCount: newMatchDocs.length, format};

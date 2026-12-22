@@ -51,9 +51,14 @@ import {
   overlayFinalModeOf,
   overlayLayersOf,
   panelRoundEndScreen,
+  votingLayersOf,
   type CommandMemory,
   type InterviewAir,
 } from './overlay-broadcast';
+import { environment } from '../../../environments/environment';
+import { OverlayVotoComponent } from './overlay-voto.component';
+import { OverlayDestaqueComponent } from './overlay-destaque.component';
+import { DESTAQUE_VISIVEL_MS, DOACAO_SAIDA_MS, VOTO_CYCLE, overlayDestaqueView, overlayVotoView, voteCornerShow } from './overlay-voto';
 import { OverlayInterviewComponent } from './overlay-interview.component';
 import { kocRoundTitleOf } from './overlay-koc-bar';
 import { overlayViewOf } from './overlay-selectors';
@@ -126,6 +131,8 @@ function telaFixadaEm(raw: string | null): TelaKoc | null {
     OverlayEventosComponent,
     OverlayDecisivoComponent,
     OverlayBolaoComponent,
+    OverlayVotoComponent,
+    OverlayDestaqueComponent,
   ],
   providers: [OverlayLiveGateway],
   host: {
@@ -270,6 +277,8 @@ function telaFixadaEm(raw: string | null): TelaKoc | null {
 
         <og-overlay-doacao [config]="doacaoConfig" [show]="cardsNoAr() && doacaoShow()" />
         <og-overlay-patro [itens]="patroItens()" [show]="cardsNoAr() && patroShow()" [visivelSeg]="patroConfig.card.visivelSeg" />
+        <og-overlay-voto [view]="votoView()" [show]="votoNoAr()" [instantOut]="doacaoShow()" />
+        <og-overlay-destaque [view]="destaqueNoAr()" />
         <!-- Sempre montada: o animate.leave da tarja precisa do host vivo. -->
         <og-overlay-interview [data]="interviewNoAr()" [eventName]="gateway.tournament()?.name ?? ''" [sponsors]="patroItens()" />
       </div>
@@ -637,6 +646,99 @@ export class OverlayPageComponent {
 
   protected mostrarPatro(): void {
     this.runPatro(patroCycleShowNow(this.patroInput()));
+  }
+
+  // ── Votação do destaque (V1/V2 chamada, V3 destaque eleito) ─────────────────────────────
+  // Só lê `tournamentVoting/{tid}` e `votingStandings/{cat}` (públicos). Sem doc = desligada.
+
+  private readonly votoCategoryId = computed(() => this.gateway.match()?.categoryId ?? null);
+  /** Assinatura do standings da partida no ar: só com a categoria ligada na config. String:
+   *  o effect só re-assina quando a categoria (ou o torneio) MUDA. */
+  private readonly votoStandingKey = computed(() => {
+    const tid = this.torneioDoControle();
+    const cat = this.votoCategoryId();
+    const cfg = this.gateway.votingConfig();
+    return tid && cat && cfg?.enabled && cfg.categories[cat]?.enabled ? `${tid}|${cat}` : '';
+  });
+  protected readonly votoView = computed(() =>
+    overlayVotoView({
+      config: this.gateway.votingConfig(),
+      standings: this.gateway.votingStanding(),
+      categoryId: this.votoCategoryId(),
+      categoryName: this.categoryName() ?? '',
+      tournamentId: this.torneioDoControle(),
+      athleteBaseUrl: environment.athleteAppUrl,
+    }),
+  );
+  private readonly votoTemConteudo = computed(() => this.votoView().mode !== 'off');
+  private readonly votoNoPainel = computed(() => this.controle().graphics.votingCall);
+  /** Mesmo ciclo da doação (atraso → no ar → intervalo), com os tempos da chamada. */
+  private readonly votoCycle = signal<DoacaoCycleState>(doacaoCycleStop());
+  private votoTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Categoria pedida no "Destaque eleito" enquanto a faixa tem direito ao ar (12 s). */
+  private readonly destaquePedido = signal<string | null>(null);
+  private destaqueTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly destaqueKey = computed(() => {
+    const tid = this.torneioDoControle();
+    const cat = this.destaquePedido();
+    return tid && cat ? `${tid}|${cat}` : '';
+  });
+  /** `null` fora de `announced` (ou sem vencedor): o comando é ignorado, nada vai ao ar. */
+  private readonly destaqueView = computed(() => {
+    const cat = this.destaquePedido();
+    const s = this.gateway.winnerStanding();
+    if (!cat || !s || (s.categoryId !== '' && s.categoryId !== cat)) return null;
+    const name = this.gateway.tournament()?.categories.find((c) => c.id === cat)?.name ?? '';
+    return overlayDestaqueView(s, name);
+  });
+
+  private readonly votingLayers = computed(() =>
+    votingLayersOf(
+      this.controle(),
+      { call: this.votoCycle().show && this.votoTemConteudo(), winner: this.destaqueView() != null },
+      this.interviewOnAir(),
+    ),
+  );
+  /** Doação acabou de sair e ainda anima a saída (`DOACAO_SAIDA_MS`): a chamada espera. */
+  private readonly doacaoSaindo = signal(false);
+  private doacaoSaidaTimer: ReturnType<typeof setTimeout> | null = null;
+  private doacaoEstavaNoAr = false;
+  /** A chamada divide o canto com a doação e cede: as duas nunca no ar juntas — nem na troca
+   *  (entra a doação: a chamada sai na hora; sai a doação: a chamada espera a animação). */
+  protected readonly votoNoAr = computed(
+    () => this.cardsNoAr() && voteCornerShow(this.votingLayers().call, this.doacaoShow() || this.doacaoSaindo()),
+  );
+  protected readonly destaqueNoAr = computed(() => (this.cardsNoAr() && this.votingLayers().winner ? this.destaqueView() : null));
+
+  private votoInput() {
+    return {
+      // `untracked`: roda dentro de effects; a chave e o conteúdo têm effect próprio.
+      enabled: untracked(() => this.votoNoPainel()),
+      hasPix: untracked(() => this.votoTemConteudo()),
+      ...VOTO_CYCLE,
+    };
+  }
+
+  private runVoto(state: DoacaoCycleState): void {
+    if (this.votoTimer != null) clearTimeout(this.votoTimer);
+    this.votoTimer = null;
+    this.votoCycle.set(state);
+    if (state.waitMs == null) return;
+    this.votoTimer = setTimeout(() => this.runVoto(doacaoCycleTick(this.votoCycle(), this.votoInput())), state.waitMs);
+  }
+
+  protected mostrarVoto(): void {
+    this.runVoto(doacaoCycleShowNow(this.votoInput()));
+  }
+
+  protected mostrarDestaque(categoryId: string): void {
+    if (this.destaqueTimer != null) clearTimeout(this.destaqueTimer);
+    this.destaquePedido.set(categoryId);
+    this.destaqueTimer = setTimeout(() => {
+      this.destaqueTimer = null;
+      this.destaquePedido.set(null);
+    }, DESTAQUE_VISIVEL_MS);
   }
 
   protected readonly phaseName = computed(() => {
@@ -1055,6 +1157,55 @@ export class OverlayPageComponent {
         this.interviewAir.set(nextInterviewAir(this.interviewAir(), c.interview, isBaseline, Date.now()));
         if (step.donationNow) this.mostrarDoacao();
         if (step.sponsorsNow) this.mostrarPatro();
+        if (step.votingCallNow) this.mostrarVoto();
+        if (step.votingWinnerCategoryId) this.mostrarDestaque(step.votingWinnerCategoryId);
+      });
+    });
+
+    // Votação: config do torneio; standings da categoria da partida no ar; e o da categoria do
+    // "Destaque eleito" só enquanto ele está pedido.
+    effect((onCleanup) => {
+      const torneio = this.torneioDoControle();
+      if (!torneio) return;
+      onCleanup(this.gateway.watchVotingConfig(torneio));
+    });
+    effect((onCleanup) => {
+      const [torneio, cat] = this.votoStandingKey().split('|');
+      if (!torneio || !cat) return;
+      onCleanup(this.gateway.watchVotingStanding(torneio, cat));
+    });
+    effect((onCleanup) => {
+      const [torneio, cat] = this.destaqueKey().split('|');
+      if (!torneio || !cat) return;
+      onCleanup(this.gateway.watchWinnerStanding(torneio, cat));
+    });
+    // Chamada: chave desligada ou nada a chamar (sem votação aberta na categoria) para o ciclo;
+    // ligada com conteúdo (re)começa do atraso, sem derrubar o que já roda.
+    effect(() => {
+      const ligada = this.votoNoPainel();
+      const tem = this.votoTemConteudo();
+      untracked(() => {
+        if (!ligada || !tem) {
+          if (this.votoCycle().phase !== 'off') this.runVoto(doacaoCycleStop());
+          return;
+        }
+        if (this.votoCycle().phase === 'off') this.runVoto(doacaoCycleStart(this.votoInput()));
+      });
+    });
+
+    // Saída da doação: segura a chamada pelo tempo da animação de saída.
+    effect(() => {
+      const noAr = this.doacaoShow();
+      untracked(() => {
+        if (this.doacaoSaidaTimer != null) clearTimeout(this.doacaoSaidaTimer);
+        this.doacaoSaidaTimer = null;
+        if (!noAr && this.doacaoEstavaNoAr) {
+          this.doacaoSaindo.set(true);
+          this.doacaoSaidaTimer = setTimeout(() => this.doacaoSaindo.set(false), DOACAO_SAIDA_MS);
+        } else {
+          this.doacaoSaindo.set(false);
+        }
+        this.doacaoEstavaNoAr = noAr;
       });
     });
 
@@ -1073,6 +1224,9 @@ export class OverlayPageComponent {
     destroyRef.onDestroy(() => {
       this.clearDoacaoTimer();
       if (this.patroTimer != null) clearTimeout(this.patroTimer);
+      if (this.votoTimer != null) clearTimeout(this.votoTimer);
+      if (this.doacaoSaidaTimer != null) clearTimeout(this.doacaoSaidaTimer);
+      if (this.destaqueTimer != null) clearTimeout(this.destaqueTimer);
     });
     // A lista chega depois do overlay abrir (snapshot do torneio): quando passa a ter (ou deixa
     // de ter) patrocinador, o ciclo (re)começa — mas nunca derruba um card que está no ar.

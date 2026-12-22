@@ -55,6 +55,7 @@ import {
 import {handleDynamicRescheduleOnMatchUpdate} from "./match-dynamic-reschedule";
 import {loadTeamMemberUids} from "./tournament-team-roster";
 import {CLIENT_FACING_REGIONS} from "./function-regions";
+import {closeCategoryVoting} from "./tournament-voting-lifecycle";
 
 export {compareByMatchNumber} from "./match-schedule-allocation";
 
@@ -365,6 +366,13 @@ async function tryCompleteTournamentAfterFinal(
     },
     {merge: true},
   );
+
+  // Votação do destaque fecha com a final; falha nela nunca derruba a conclusão.
+  try {
+    await closeCategoryVoting(db, projectId, tournamentId, categoryId, "final");
+  } catch (e) {
+    logger.error("tryCompleteTournamentAfterFinal: falha ao fechar a votação do destaque", {tournamentId, categoryId, e});
+  }
 
   const tournamentSnap = await tournamentRef.get();
   const tournamentData = tournamentSnap.data() ?? {};

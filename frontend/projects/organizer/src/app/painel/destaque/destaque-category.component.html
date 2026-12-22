@@ -1,0 +1,145 @@
+<og-page-header [title]="title()" [subtitle]="categoryName()">
+  @if (headerTag(); as tag) {
+    <span [class]="'ct-tag ' + tag.tone">{{ tag.text }}</span>
+  }
+</og-page-header>
+
+<div class="og-content">
+  @if (load.anyFailed()) {
+    <og-card><p class="ct-mute">Não foi possível carregar a votação. Verifique a conexão: a tela volta sozinha.</p></og-card>
+  } @else if (loading()) {
+    <og-card pad="sm"><div class="og-skeleton-line" style="width: 100%"></div></og-card>
+  } @else if (!standing()) {
+    <og-card>
+      <div class="ct-title">Esta categoria não tem votação.</div>
+      <a class="ct-link" [routerLink]="['/painel/eventos', id(), 'destaque']">Voltar ao Destaque</a>
+    </og-card>
+  } @else if (isResult()) {
+    <div class="ct-grid">
+      <div class="ct-col">
+        <div class="ct-hero">
+          <div class="ct-star" aria-hidden="true">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z"></path>
+            </svg>
+          </div>
+          <div class="ct-kick ct-gold">{{ standing()!.awardLabel }}</div>
+          @for (w of winners(); track w.uid) {
+            <div class="ct-winner">{{ w.name }}</div>
+          } @empty {
+            <div class="ct-winner ct-winner-none">Ninguém votou nesta categoria</div>
+          }
+          <div class="ct-mute">{{ winnerLine() }}</div>
+          @if (winners().length > 1) {
+            <span class="ct-tag done">Prêmio dividido</span>
+          }
+          @if (standing()!.prizeText) {
+            <span class="ct-tag done">{{ standing()!.prizeText }}</span>
+          }
+        </div>
+
+        @if (phase() === 'closed') {
+          <button type="button" class="og-mini-btn og-mini-btn-primary ct-btn" (click)="openConfirm()">Marcar como anunciado</button>
+        }
+        @if (winners().length > 0) {
+          <div class="ct-formats" role="group" aria-label="Formato do card">
+            @for (f of formats; track f.id) {
+              <button type="button" class="ct-chip" [class.on]="cardFormat() === f.id" [attr.aria-pressed]="cardFormat() === f.id" (click)="cardFormat.set(f.id)">
+                {{ f.label }}
+              </button>
+            }
+          </div>
+          <button type="button" class="og-mini-btn ct-btn" [disabled]="cardBusy()" (click)="downloadCard()">
+            {{ cardBusy() ? 'Gerando…' : 'Baixar card do destaque' }}
+          </button>
+          @if (cardError(); as msg) {
+            <p class="ct-error" role="status">{{ msg }}</p>
+          }
+        }
+        @if (phase() === 'closed') {
+          <p class="ct-mute">
+            Ao marcar, o resultado aparece no app e no portal e quem votou recebe o aviso. Se você não marcar, ele fica público sozinho em 2 horas.
+          </p>
+        }
+      </div>
+
+      <div class="ct-col">
+        <ng-container *ngTemplateOutlet="tallyTable" />
+        <ng-container *ngTemplateOutlet="tallyKpis" />
+        @if (closedText(); as closed) {
+          <og-card>
+            <div class="ct-title">{{ closed }}</div>
+            <div class="ct-mute">{{ pushNote() }}</div>
+          </og-card>
+        }
+        <og-card><p class="ct-mute ct-flush">{{ privacyNote() }}</p></og-card>
+      </div>
+    </div>
+  } @else if (isLive()) {
+    <div class="ct-col">
+      <ng-container *ngTemplateOutlet="tallyTable" />
+      <ng-container *ngTemplateOutlet="tallyKpis" />
+      <og-card><p class="ct-mute ct-flush">{{ privacyNote() }}</p></og-card>
+    </div>
+  } @else if (phase() === 'waiting') {
+    <og-card><p class="ct-mute ct-flush">Abre quando a chave for publicada</p></og-card>
+  } @else {
+    <og-card><p class="ct-mute ct-flush">A votação desta categoria foi cancelada e não volta a abrir.</p></og-card>
+  }
+</div>
+
+<ng-template #tallyTable>
+  <og-card pad="0">
+    <table class="ct-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Atleta</th>
+          <th>Colocação</th>
+          <th>Pontos</th>
+          <th>% dos pontos</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of tableRows(); track $index) {
+          <tr>
+            <td class="ct-mono">{{ r.rank }}</td>
+            <td [class.ct-title]="!r.aggregate">{{ r.name }}</td>
+            <td>{{ r.placement }}</td>
+            <td class="ct-mono">{{ r.points }}</td>
+            <td class="ct-mono">{{ r.pct }}</td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="ct-mute">Ninguém votou ainda.</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </og-card>
+</ng-template>
+
+<ng-template #tallyKpis>
+  @if (tally(); as t) {
+    <div class="ct-kpis">
+      <og-card>
+        <div class="ct-kick">Atletas (vale 3)</div>
+        <div class="ct-sv">{{ t.athleteVoters }} <span class="ct-mute-inline">de {{ t.athleteTotal }}</span></div>
+      </og-card>
+      <og-card><div class="ct-kick">Público (vale 1)</div><div class="ct-sv">{{ t.publicVoters }}</div></og-card>
+      <og-card><div class="ct-kick">Pontos</div><div class="ct-sv">{{ t.totalPoints }}</div></og-card>
+    </div>
+  }
+</ng-template>
+
+@if (confirmOpen()) {
+  <og-confirm-dialog
+    title="Marcar como anunciado?"
+    message="O resultado aparece no app e no portal e quem votou recebe o aviso. Depois disso não dá para voltar."
+    confirmLabel="Marcar como anunciado"
+    [busy]="announcing()"
+    [error]="announceError()"
+    (confirmed)="announce()"
+    (cancelled)="closeConfirm()"
+  />
+}

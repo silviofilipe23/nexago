@@ -11,8 +11,12 @@ import '../../../../../core/theme/app_typography.dart';
 import '../../../domain/athlete_podiums.dart';
 import '../../../domain/athlete_public_profile_providers.dart';
 import '../../../domain/sport_art_catalog.dart';
+import '../../../../tournament_voting/application/tournament_voting_providers.dart';
+import '../../../../tournament_voting/domain/tournament_voting.dart';
+import '../../../../tournament_voting/presentation/widgets/voting_award_tile.dart';
 
-/// Aba "Conquistas" do perfil público: os pódios do atleta em torneios.
+/// Aba "Conquistas" do perfil público: os pódios do atleta em torneios e,
+/// antes deles, os selos de destaque eleitos por votação (um por prêmio).
 ///
 /// São RESULTADOS, não gamificação. As conquistas de XP vivem em
 /// `users/{uid}/gamification/**`, que só o dono pode ler — daí esta aba mostrar
@@ -22,9 +26,16 @@ class PublicProfileAchievementsTab extends ConsumerWidget {
 
   final String userId;
 
+  /// Linha do resumo (Campeão · Vice · 3º lugar · Destaque).
+  static const summaryKey = Key('public-profile-achievements-summary');
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(athletePodiumsProvider(userId));
+    // Selo é extra: carregando ou com erro, conta como sem prêmio e os
+    // pódios seguem iguais.
+    final awards = ref.watch(athleteVotingAwardsProvider(userId)).valueOrNull ??
+        const <VotingAward>[];
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -44,22 +55,30 @@ class PublicProfileAchievementsTab extends ConsumerWidget {
           texto: 'Não foi possível carregar as conquistas.',
         ),
         data: (podiums) {
-          if (podiums.isEmpty) {
+          if (podiums.isEmpty && awards.isEmpty) {
             return const _Aviso(
               texto: 'Ainda sem pódios em torneios.',
             );
           }
 
           final counts = podiumCounts(podiums);
+          final tiles = <Widget>[
+            for (final award in awards) VotingAwardTile(award: award),
+            for (final podium in podiums) _PodiumTile(podium: podium),
+          ];
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _ResumoPodio(counts: counts),
+              _ResumoPodio(
+                key: summaryKey,
+                counts: counts,
+                awards: awards.length,
+              ),
               const SizedBox(height: AppSpacing.xl),
-              for (var i = 0; i < podiums.length; i++) ...[
+              for (var i = 0; i < tiles.length; i++) ...[
                 if (i > 0) const SizedBox(height: AppSpacing.md),
-                _PodiumTile(podium: podiums[i]),
+                tiles[i],
               ],
             ],
           );
@@ -69,11 +88,13 @@ class PublicProfileAchievementsTab extends ConsumerWidget {
   }
 }
 
-/// Quantos ouros, pratas e bronzes — a leitura rápida antes da lista.
+/// Quantos ouros, pratas e bronzes — a leitura rápida antes da lista. Com
+/// selo de destaque, ganha a célula "Destaque" (sem selo, nada muda).
 class _ResumoPodio extends StatelessWidget {
-  const _ResumoPodio({required this.counts});
+  const _ResumoPodio({super.key, required this.counts, required this.awards});
 
   final Map<int, int> counts;
+  final int awards;
 
   @override
   Widget build(BuildContext context) {
@@ -85,7 +106,31 @@ class _ResumoPodio extends StatelessWidget {
             child: _ResumoCelula(place: place, total: counts[place] ?? 0),
           ),
         ],
+        if (awards > 0) ...[
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(child: _ResumoDestaque(total: awards)),
+        ],
       ],
+    );
+  }
+}
+
+/// Célula dourada dos selos de destaque (só existe com ao menos um).
+class _ResumoDestaque extends StatelessWidget {
+  const _ResumoDestaque({required this.total});
+
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    final gold = colors.pending;
+    return _ResumoCaixa(
+      borderColor: gold.withValues(alpha: 0.45),
+      icon: Icon(Icons.star_rounded, size: 20, color: gold),
+      total: '$total',
+      totalColor: colors.onSurface,
+      label: 'DESTAQUE',
     );
   }
 }
@@ -103,6 +148,43 @@ class _ResumoCelula extends StatelessWidget {
     // Zero fica apagado: a vitrine não deve gritar o que a pessoa não tem.
     final vazio = total == 0;
 
+    return _ResumoCaixa(
+      borderColor: vazio
+          ? colors.onSurfaceMuted.withValues(alpha: 0.12)
+          : metal.color.withValues(alpha: 0.45),
+      icon: Icon(
+        Icons.emoji_events_rounded,
+        size: 20,
+        color: vazio
+            ? colors.onSurfaceMuted.withValues(alpha: 0.35)
+            : metal.tone(colors),
+      ),
+      total: '$total',
+      totalColor: vazio ? colors.onSurfaceMuted : colors.onSurface,
+      label: metal.label,
+    );
+  }
+}
+
+/// Moldura comum das células do resumo: ícone, número e rótulo.
+class _ResumoCaixa extends StatelessWidget {
+  const _ResumoCaixa({
+    required this.borderColor,
+    required this.icon,
+    required this.total,
+    required this.totalColor,
+    required this.label,
+  });
+
+  final Color borderColor;
+  final Widget icon;
+  final String total;
+  final Color totalColor;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
@@ -111,33 +193,23 @@ class _ResumoCelula extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surfaceCard,
         borderRadius: AppRadii.mdAll,
-        border: Border.all(
-          color: vazio
-              ? colors.onSurfaceMuted.withValues(alpha: 0.12)
-              : metal.color.withValues(alpha: 0.45),
-        ),
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         children: [
-          Icon(
-            Icons.emoji_events_rounded,
-            size: 20,
-            color: vazio
-                ? colors.onSurfaceMuted.withValues(alpha: 0.35)
-                : metal.tone(colors),
-          ),
+          icon,
           const SizedBox(height: AppSpacing.sm),
           Text(
-            '$total',
+            total,
             style: AppTypography.soraRegular(
               fontSize: 18,
               fontWeight: FontWeight.w800,
-              color: vazio ? colors.onSurfaceMuted : colors.onSurface,
+              color: totalColor,
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            metal.label,
+            label,
             style: AppTypography.mono(
               fontSize: 10,
               fontWeight: FontWeight.w600,

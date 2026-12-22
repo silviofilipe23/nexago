@@ -1,0 +1,87 @@
+// Peças comuns do O2/O3 (Destaque). Só tokens `--nx-*`.
+
+@mixin tag {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--nx-r-pill);
+  font-family: var(--nx-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  background: var(--nx-surface-2);
+  color: var(--nx-text-mute);
+
+  &.open {
+    background: rgb(43 209 126 / 14%);
+    color: var(--nx-win);
+  }
+
+  &.hidden {
+    background: var(--nx-orange-tint);
+    color: var(--nx-orange-400);
+  }
+
+  &.done {
+    background: rgb(244 197 67 / 14%);
+    color: var(--nx-pending);
+  }
+}
+
+@mixin kick {
+  font-family: var(--nx-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--nx-text-dim);
+}
+
+@mixin stat {
+  margin-top: 8px;
+  font-family: var(--nx-font-display);
+  font-weight: 700;
+  font-size: 26px;
+  color: var(--nx-text);
+}
+
+@mixin table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+
+  th {
+    padding: 12px 16px;
+    text-align: left;
+    font-family: var(--nx-font-mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--nx-text-dim);
+    border-bottom: 1px solid var(--nx-line);
+  }
+
+  td {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--nx-line);
+    vertical-align: middle;
+    color: var(--nx-text);
+  }
+
+  tr:last-child td {
+    border-bottom: none;
+  }
+}
+
+@mixin title {
+  font-family: var(--nx-font-display);
+  font-weight: 600;
+  font-size: 13.5px;
+  color: var(--nx-text);
+}
+
+@mixin mute {
+  font-size: 12.5px;
+  color: var(--nx-text-mute);
+}

@@ -16,3 +16,15 @@ export async function readMyStaffRole(uid: string, tournamentId: string): Promis
     return null;
   }
 }
+
+/** O uid é o dono do torneio (`tournaments/{tid}.managerId`)? É como `listMyTournaments` resolve
+ *  'owner'; o dono não tem doc de espelho. Falha de leitura = `null` (não decide; fecha). */
+export async function readIsTournamentOwner(uid: string, tournamentId: string): Promise<boolean | null> {
+  try {
+    const snap = await getDoc(doc(organizerFirestore(), 'tournaments', tournamentId));
+    return snap.exists() && snap.data()['managerId'] === uid;
+  } catch (err) {
+    console.warn('Dono do torneio: falha ao ler o torneio', err);
+    return null;
+  }
+}

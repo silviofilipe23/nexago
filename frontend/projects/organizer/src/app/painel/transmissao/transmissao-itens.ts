@@ -24,8 +24,8 @@ export interface TxItem {
   resumo: string;
   /** Tem o botão "Mostrar agora" (Patrocinadores e Doação). */
   agora: boolean;
-  /** Entra e sai sozinho (Momento decisivo): o switch só autoriza — não conta como "no ar"
-   *  nem aparece em "Ativos agora". */
+  /** Entra e sai sozinho (Momento decisivo) ou só por comando (Destaque eleito, fora da faixa
+   *  de 12 s): o switch só autoriza — não conta como "no ar" nem aparece em "Ativos agora". */
   auto?: boolean;
   /** Dispara em vez de ligar/desligar (Lances, Atleta): sem switch "No ar". Lances, enquanto passa, entra em "Ativos agora" e no Esc. */
   disparo?: boolean;
@@ -46,6 +46,10 @@ export interface TxInput {
   queue: InterviewQueue;
   /** Tarja no ar agora (a tela decide pelo relógio). */
   interview: BroadcastInterview | null;
+  /** Votação do destaque ligada no torneio (`votingOnFor`). Ausente = desligada. */
+  votingOn?: boolean;
+  /** Faixa do "Destaque eleito" (V3) passando agora (a tela decide pelo relógio). */
+  votingWinnerOnAir?: boolean;
 }
 
 const KOC_ITEMS = BROADCAST_GRAPHICS.filter((g) => g.grupo === 'koc');
@@ -154,6 +158,17 @@ export function txGroupsOf(x: TxInput): TxGroup[] {
       ],
     },
   ];
+  if (x.votingOn) {
+    groups.push({
+      label: 'Votação do destaque',
+      itens: [
+        graphic('votingCall', GRAPHIC('votingCall').descricao),
+        // O "Mostrar agora" do destaque é por categoria, no painel de configurações.
+        // A chave só autoriza: conta como "no ar" só enquanto a faixa passa.
+        graphic('votingWinner', GRAPHIC('votingWinner').descricao, { agora: false, auto: !x.votingWinnerOnAir }),
+      ],
+    });
+  }
   if (t && tournamentHasKoc(t, x.matches)) {
     groups.push({ label: 'King of the Court', itens: KOC_ITEMS.map((g) => graphic(g.id, g.descricao)) });
   }

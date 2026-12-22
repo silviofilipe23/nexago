@@ -19,6 +19,7 @@ import type { DiscoveryLeague } from '../tournament-discovery.models';
 import { TournamentLiveStore } from '../tournament-live.store';
 import { TournamentReviewCtaComponent } from '../review/tournament-review-cta.component';
 import { reviewBadgeLabel } from '../../data/tournament-reviews';
+import { VotacaoChamadaComponent } from '../../votacao/votacao-chamada.component';
 import { TournamentReviewAspectsComponent } from '../review/tournament-review-aspects.component';
 
 function hashHue(id: string): number {
@@ -52,7 +53,7 @@ const CATEGORY_START_TIME = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', 
  *  ou etapas fictícias — o Flutter também não tem nada disso no detalhe. */
 @Component({
   selector: 'app-overview-tab',
-  imports: [RouterLink, TournamentReviewCtaComponent, TournamentReviewAspectsComponent, LiveStreamPlayerComponent],
+  imports: [RouterLink, TournamentReviewCtaComponent, TournamentReviewAspectsComponent, LiveStreamPlayerComponent, VotacaoChamadaComponent],
   templateUrl: './overview-tab.component.html',
   styleUrl: './overview-tab.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

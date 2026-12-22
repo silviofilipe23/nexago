@@ -1,0 +1,113 @@
+<og-page-header [title]="title()">
+  @if (!loading() && !off()) {
+    <a class="og-mini-btn" [routerLink]="['/painel/eventos', id(), 'destaque', 'configurar']">Configurar</a>
+    <div class="ov-qr">
+      <button type="button" class="og-mini-btn" [disabled]="qrRows().length === 0" [attr.aria-expanded]="qrMenuOpen()" (click)="onQrClick()">
+        Baixar QR code
+      </button>
+      @if (qrMenuOpen()) {
+        <div class="ov-qr-menu" role="menu" aria-label="QR code de qual categoria">
+          @for (r of qrRows(); track r.categoryId) {
+            <button type="button" role="menuitem" (click)="downloadQr(r)">{{ r.name }}</button>
+          }
+        </div>
+      }
+    </div>
+    <a class="og-mini-btn og-mini-btn-primary" [href]="telaoHref()" target="_blank" rel="noopener">Abrir no telão</a>
+  }
+</og-page-header>
+
+<div class="og-content">
+  @if (qrError(); as msg) {
+    <p class="ov-feedback" role="status">{{ msg }}</p>
+  }
+
+  @if (load.anyFailed()) {
+    <og-card><p class="ov-mute">Não foi possível carregar a votação. Verifique a conexão: a tela volta sozinha.</p></og-card>
+  } @else if (loading()) {
+    <og-card pad="sm"><div class="og-skeleton-line" style="width: 100%"></div></og-card>
+  } @else if (off()) {
+    <og-card>
+      <div class="ov-off">
+        <div>
+          <div class="ov-title">Votação do destaque desligada</div>
+          <div class="ov-mute">Atletas e público elegem um atleta por categoria. Você entrega o prêmio na premiação.</div>
+        </div>
+        <a class="og-mini-btn og-mini-btn-primary ov-configure" [routerLink]="['/painel/eventos', id(), 'destaque', 'configurar']">Ligar a votação</a>
+      </div>
+    </og-card>
+  } @else {
+    <div class="ov-kpis">
+      <og-card><div class="ov-kick">Votos no torneio</div><div class="ov-sv">{{ kpis().votes }}</div></og-card>
+      <og-card>
+        <div class="ov-kick">Atletas que votaram</div>
+        <div class="ov-sv">{{ kpis().athleteVoters }} <span class="ov-mute-inline">de {{ kpis().athleteTotal }}</span></div>
+      </og-card>
+      <og-card><div class="ov-kick">Votos do público</div><div class="ov-sv">{{ kpis().publicVoters }}</div></og-card>
+      <og-card><div class="ov-kick">Contas novas com SMS</div><div class="ov-sv">{{ kpis().newAccountsSms }}</div></og-card>
+    </div>
+
+    <og-card pad="0">
+      <table class="ov-table">
+        <thead>
+          <tr>
+            <th>Categoria</th>
+            <th>Situação</th>
+            <th>Atletas (vale 3)</th>
+            <th>Público (vale 1)</th>
+            <th>Na frente agora</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of rows(); track r.categoryId) {
+            <tr>
+              <td class="ov-title">{{ r.name }}</td>
+              <td><span [class]="'ov-tag ' + r.situation.tone">{{ r.situation.text }}</span></td>
+              <td class="ov-mono">{{ r.athletes }}</td>
+              <td class="ov-mono">{{ r.public }}</td>
+              <td>
+                @if (r.leader; as leader) {
+                  {{ leader.name }} · <span class="ov-mono">{{ leader.pct }}</span>
+                } @else if (r.note) {
+                  <span class="ov-mute-inline">{{ r.note }}</span>
+                } @else {
+                  <span class="ov-mute-inline">—</span>
+                }
+              </td>
+              <td>
+                @if (r.linkLabel) {
+                  <a class="ov-link" [routerLink]="['/painel/eventos', id(), 'destaque', r.categoryId]">{{ r.linkLabel }}</a>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="ov-mute-inline">Nenhuma categoria com votação ligada.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </og-card>
+
+    <og-card class="ov-warn">
+      <div class="ov-info">
+        <svg class="ov-info-ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M12 7v6M12 16.5h.01"></path>
+        </svg>
+        <div>
+          <div class="ov-title">A votação fecha quando você lança o placar da final</div>
+          <div class="ov-mute">
+            Lance o placar assim que a final terminar. Se ele atrasar, o destaque sai depois da premiação. Sem placar, a votação fecha sozinha à
+            meia-noite do último dia.
+          </div>
+        </div>
+      </div>
+    </og-card>
+    <og-card>
+      <div class="ov-title">Você vê quem está na frente, mas não em quem cada pessoa votou</div>
+      <div class="ov-mute">Com os finalistas definidos, o placar some para o público e continua aparecendo só para você.</div>
+    </og-card>
+  }
+</div>

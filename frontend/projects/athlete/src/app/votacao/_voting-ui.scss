@@ -1,0 +1,190 @@
+// Peças comuns das telas da votação (página, cabeçalho, selos, barras). Reaproveita o kit do sorteio
+// (`rf-card`, `rf-btn`, `rf-state`, `rf-avatar`) — cada componente leva a sua cópia escopada.
+@use '../sorteios/raffle-ui';
+
+:host {
+  display: block;
+  // Ouro do resultado (canvas R1): não há token do portal para ele.
+  --vt-gold: #ffc94a;
+}
+
+.vt-page {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 640px;
+  padding: 22px 24px 40px;
+
+  @media (max-width: 640px) {
+    padding: 12px 0 32px;
+  }
+}
+
+.vt-back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  font-family: var(--nx-font-ui);
+  font-size: 13px;
+  color: var(--nx-text-mute);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--nx-text);
+  }
+}
+
+.vt-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.vt-kick {
+  font-family: var(--nx-font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--nx-text-dim);
+  margin: 0;
+}
+
+.vt-kick--gold {
+  color: var(--vt-gold);
+}
+
+.vt-title {
+  margin: 0;
+  font-family: var(--nx-font-display);
+  font-weight: 800;
+  font-size: 22px;
+  line-height: 1.15;
+  color: var(--nx-text);
+}
+
+.vt-h2 {
+  margin: 0;
+  font-family: var(--nx-font-display);
+  font-weight: 700;
+  font-size: 18px;
+  color: var(--nx-text);
+}
+
+.vt-h3 {
+  margin: 0;
+  font-family: var(--nx-font-display);
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--nx-text);
+}
+
+.vt-mut {
+  margin: 0;
+  font-family: var(--nx-font-ui);
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--nx-text-mute);
+
+  b {
+    color: var(--nx-text);
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.vt-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.vt-row--center {
+  justify-content: center;
+}
+
+.vt-sp {
+  flex: 1;
+}
+
+.vt-center {
+  text-align: center;
+}
+
+.vt-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 18px;
+  border-radius: var(--nx-r-4);
+  background: linear-gradient(160deg, var(--nx-orange-tint), var(--nx-surface-0) 70%);
+  border: 1px solid var(--nx-line);
+}
+
+.vt-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--nx-r-pill);
+  font-family: var(--nx-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: var(--nx-surface-1);
+  color: var(--nx-text-mute);
+}
+
+.vt-tag--open {
+  background: color-mix(in srgb, var(--nx-win) 14%, transparent);
+  color: var(--nx-win);
+}
+
+.vt-tag--w3 {
+  background: var(--nx-orange-tint);
+  color: var(--nx-orange-500);
+}
+
+.vt-tag--hid {
+  background: color-mix(in srgb, var(--nx-pending) 16%, transparent);
+  color: var(--nx-pending);
+}
+
+.vt-tag--done {
+  background: color-mix(in srgb, var(--vt-gold) 16%, transparent);
+  color: var(--vt-gold);
+}
+
+.vt-track {
+  display: block;
+  flex: 1;
+  height: 6px;
+  min-width: 40px;
+  border-radius: var(--nx-r-pill);
+  background: var(--nx-surface-2);
+  overflow: hidden;
+
+  i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--nx-orange-500);
+  }
+}
+
+.vt-pct {
+  flex: none;
+  min-width: 40px;
+  text-align: right;
+  font-family: var(--nx-font-mono);
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--nx-text);
+}

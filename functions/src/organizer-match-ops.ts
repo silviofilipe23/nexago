@@ -15,6 +15,8 @@ import {
 import {
   MatchStatus,
   isDuelMatch,
+  isFixedTeamDuelMatch,
+  isKingOfBeachMatch,
   isKingOfCourtMatch,
   isMatchCanceled,
   isMatchCompleted,
@@ -22,6 +24,7 @@ import {
   isWinnerInMatch,
 } from "./match-status";
 import {syncTournamentLiveMatchesNow} from "./tournament-live-matches";
+import {kobChampionTeamId} from "./king-of-beach-builder";
 import {shouldAdvanceKocPhase, tryAdvanceKocPhase} from "./koc-phase-advance";
 import {tryAwardLeagueStagePointsForMatch} from "./league-ranking";
 import {applyBracketAdvances, canFillBracketSlot} from "./category-bracket-advance";
@@ -49,6 +52,7 @@ import {
   allocateCourtSlots,
   courtOccupancyWindow,
   matchDurationMin,
+  matchRosterTeamIds,
   matchTeamIds,
   loadTournamentMatches,
 } from "./match-schedule-allocation";
@@ -244,6 +248,10 @@ export async function advanceBracketWinnerInternal(
   projectId: string,
   data: FirebaseFirestore.DocumentData,
 ): Promise<{advanced: boolean; nextMatchId?: string; nextMatchIds?: string[]}> {
+  // Rei/Rainha da Praia não tem fiação de chave: a fase seguinte sai da
+  // classificação. O cálculo legado abaixo acertaria outro jogo do rodízio.
+  if (isKingOfBeachMatch(data.matchType)) return {advanced: false};
+
   const winnerId = data.winnerId as string | undefined;
   if (!winnerId) {
     return {advanced: false};
@@ -347,7 +355,15 @@ async function tryCompleteTournamentAfterFinal(
   if (!isFinalMatchType(String(after.matchType ?? ""))) return;
   const tournamentId = String(after.tournamentId ?? "").trim();
   const categoryId = String(after.categoryId ?? "").trim();
-  const championTeamId = String(after.winnerId ?? "").trim();
+  const isKobFinal = isKingOfBeachMatch(after.matchType);
+  const championTeamId = isKobFinal ?
+    kobChampionTeamId(after) :
+    String(after.winnerId ?? "").trim();
+  if (isKobFinal && !championTeamId) {
+    logger.error("tryCompleteTournamentAfterFinal: final do Rei/Rainha da Praia sem finalista vencedor", {
+      tournamentId, categoryId, winnerId: after.winnerId ?? null,
+    });
+  }
   if (!tournamentId || !categoryId || !championTeamId) return;
 
   const tournamentRef = db.doc(`tournaments/${tournamentId}`);
@@ -795,9 +811,9 @@ export const callMatchToCourt = onCall({
   await notifyMatchCalledToCourt(db, projectId, {
     matchId,
     tournamentId,
-    // `matchTeamIds` cobre a rodada KOTC: lá os dois lados estão vazios e as
-    // quatro duplas chamadas para a quadra ficariam sem aviso nenhum.
-    teamIds: matchTeamIds(data),
+    // O elenco cobre a rodada KOTC (dois lados vazios) e o Rei/Rainha da Praia
+    // (lados sem doc de equipe): sem ele ninguém seria avisado.
+    teamIds: matchRosterTeamIds(data),
     courtId: effectiveCourtId,
     courtLabel,
   });
@@ -1513,6 +1529,18 @@ export const applyLeagueRankingForMatch = onCall({
   return {ok: true, ...result};
 });
 
+/** Concluída com vencedor, e o resultado acabou de ser definido ou o vencedor mudou. */
+function isResultJustDecided(
+  before: Record<string, unknown> | undefined,
+  after: Record<string, unknown>,
+): boolean {
+  if (!isMatchCompleted(after.status)) return false;
+  const winnerId = String(after.winnerId ?? "").trim();
+  if (!winnerId) return false;
+  if (!before || !isMatchCompleted(before.status)) return true;
+  return String(before.winnerId ?? "").trim() !== winnerId;
+}
+
 /**
  * Decide se uma partida recém-atualizada deve propagar (avanço de chave +
  * ranking de liga): precisa estar concluída com vencedor, e só quando o
@@ -1525,12 +1553,20 @@ export function shouldPropagateMatchAdvance(
   if (!after) return false;
   // Rodada KOTC não avança vencedor por fiação de chave: quem classifica sai da
   // TABELA da rodada, não de um `winnerId` único (fase 3 do KOTC cuida disso).
-  if (!isDuelMatch(after.matchType)) return false;
-  if (!isMatchCompleted(after.status)) return false;
-  const winnerId = String(after.winnerId ?? "").trim();
-  if (!winnerId) return false;
-  if (!before || !isMatchCompleted(before.status)) return true;
-  return String(before.winnerId ?? "").trim() !== winnerId;
+  // No Rei/Rainha da Praia também é a classificação que decide, e ele não pontua.
+  if (!isFixedTeamDuelMatch(after.matchType)) return false;
+  return isResultJustDecided(before, after);
+}
+
+/**
+ * A partida de Rei/Rainha da Praia não avança chave nem pontua, mas ao encerrar
+ * ainda precisa fechar a categoria (na final) e atualizar o contador de ao vivo.
+ */
+function shouldSettleKobMatch(
+  before: Record<string, unknown> | undefined,
+  after: Record<string, unknown> | undefined,
+): boolean {
+  return after !== undefined && isKingOfBeachMatch(after.matchType) && isResultJustDecided(before, after);
 }
 
 /** O placar como a classificação do grupo o lê: sets, `resultA`/`resultB`. */
@@ -1552,7 +1588,7 @@ export function shouldRefillKnockoutAfterGroupCorrection(
   after: Record<string, unknown> | undefined,
 ): boolean {
   if (!before || !after) return false;
-  if (!isDuelMatch(after.matchType)) return false;
+  if (!isFixedTeamDuelMatch(after.matchType)) return false;
   const matchType = String(after.matchType ?? "").trim().toLowerCase();
   const isGroup = after.isGroupMatch === true || matchType === "group" || matchType === "groups";
   if (!isGroup) return false;
@@ -1590,6 +1626,18 @@ export function kocRoundIsPlanned(
   return hasRoster || hasSlots;
 }
 
+/**
+ * Partida do Rei/Rainha da Praia já descrita o bastante para reservar quadra e
+ * hora: com os atletas definidos ou com os rótulos das vagas (`kobSlots`).
+ */
+export function kobRoundIsPlanned(
+  data: {kobTeamIds?: unknown; kobSlots?: unknown},
+): boolean {
+  const hasRoster = Array.isArray(data.kobTeamIds) && data.kobTeamIds.length > 0;
+  const hasSlots = data.kobSlots !== null && typeof data.kobSlots === "object";
+  return hasRoster || hasSlots;
+}
+
 export function isMatchAutoSchedulable(
   data: {
     teamAId?: unknown;
@@ -1597,6 +1645,8 @@ export function isMatchAutoSchedulable(
     matchType?: unknown;
     kocTeamIds?: unknown;
     kocQualifiers?: unknown;
+    kobTeamIds?: unknown;
+    kobSlots?: unknown;
   },
   respectBracketDeps: boolean,
 ): boolean {
@@ -1606,6 +1656,9 @@ export function isMatchAutoSchedulable(
   // silêncio. Ver `kocRoundIsPlanned`.
   if (isKingOfCourtMatch(data.matchType)) {
     return kocRoundIsPlanned(data);
+  }
+  if (isKingOfBeachMatch(data.matchType)) {
+    return kobRoundIsPlanned(data);
   }
   const teamA = typeof data.teamAId === "string" ? data.teamAId.trim() : "";
   const teamB = typeof data.teamBId === "string" ? data.teamBId.trim() : "";
@@ -1720,7 +1773,10 @@ export const onTournamentMatchCompletedAdvance = onDocumentUpdated(
       return;
     }
 
-    if (!shouldPropagateMatchAdvance(before, after) || !after) return;
+    // Rei/Rainha da Praia passa por aqui só para concluir a categoria e
+    // sincronizar o ao vivo: avanço e liga devolvem cedo para esse tipo.
+    if (!after) return;
+    if (!shouldPropagateMatchAdvance(before, after) && !shouldSettleKobMatch(before, after)) return;
 
     try {
       await advanceBracketWinnerInternal(db, projectId, after);

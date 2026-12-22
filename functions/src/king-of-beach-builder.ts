@@ -182,6 +182,19 @@ export function kobSideKey(a: string, b: string): string {
   return a < b ? `kobside_${a}_${b}` : `kobside_${b}_${a}`;
 }
 
+/**
+ * Id solo do campeão: o finalista do lado vencedor, não a chave de lado. Vazio
+ * quando a final não tem vencedor válido ou finalistas gravados.
+ */
+export function kobChampionTeamId(match: Record<string, unknown>): string {
+  const winnerId = String(match.winnerId ?? "").trim();
+  if (!winnerId) return "";
+  const finalists = (match.kobFinalists ?? {}) as Record<string, unknown>;
+  if (winnerId === match.teamAId) return String(finalists.A ?? "").trim();
+  if (winnerId === match.teamBId) return String(finalists.B ?? "").trim();
+  return "";
+}
+
 const sideDescription = (side: readonly [string, string]): string => side.join(" / ");
 
 const pickSide = (

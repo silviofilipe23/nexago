@@ -12,13 +12,14 @@ export interface CompletionMatch {
  *
  * `koc_final` entra aqui porque a rodada final do King of the Court É a decisão
  * — a tabela dela é o pódio, não existe "jogo da final". Sem esta linha a
- * categoria termina e o TORNEIO nunca fecha.
+ * categoria termina e o TORNEIO nunca fecha. `kob_final` é a decisão do
+ * Rei/Rainha da Praia.
  *
  * `normalizeMatchType` troca `_` por espaço, daí a grafia com espaço.
  */
 export function isFinalMatchType(matchType: string): boolean {
   const normalized = normalizeMatchType(matchType);
-  return normalized === "final" || normalized === "koc final";
+  return normalized === "final" || normalized === "koc final" || normalized === "kob final";
 }
 
 /**

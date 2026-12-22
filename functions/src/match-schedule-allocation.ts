@@ -1,6 +1,6 @@
 import type {Firestore, Timestamp} from "firebase-admin/firestore";
 import {artifactsMatchesPath} from "./firebase-paths";
-import {isMatchCanceled, isMatchCompleted} from "./match-status";
+import {isKingOfBeachMatch, isMatchCanceled, isMatchCompleted} from "./match-status";
 
 /**
  * Compara duas partidas pela numeração GLOBAL cronológica (`matchNumber`).
@@ -33,6 +33,10 @@ export const KOC_CHANGEOVER_MIN = 5;
  * `kocTeamIds`: colher só os dois lados deixaria a rodada sem marcar ninguém
  * ocupado, e a mesma dupla poderia ser agendada para um duelo no mesmo horário
  * em que está na rodada.
+ *
+ * No Rei/Rainha da Praia os lados são chaves de um jogo só (`kobside_…`):
+ * conflito e descanso valem por atleta, então conta só `kobTeamIds` (vazio
+ * enquanto a partida é vaga).
  */
 export function matchTeamIds(data: FirebaseFirestore.DocumentData): string[] {
   const out: string[] = [];
@@ -41,10 +45,22 @@ export function matchTeamIds(data: FirebaseFirestore.DocumentData): string[] {
     const id = value.trim();
     if (id && !out.includes(id)) out.push(id);
   };
+  if (isKingOfBeachMatch(data.matchType)) {
+    if (Array.isArray(data.kobTeamIds)) data.kobTeamIds.forEach(push);
+    return out;
+  }
   push(data.teamAId);
   push(data.teamBId);
   if (Array.isArray(data.kocTeamIds)) for (const id of data.kocTeamIds) push(id);
   return out;
+}
+
+/**
+ * Equipes cujos atletas jogam a partida, para quem vai avisar PESSOAS. É o mesmo
+ * elenco da agenda; todo id devolvido tem doc em `teams`.
+ */
+export function matchRosterTeamIds(data: FirebaseFirestore.DocumentData): string[] {
+  return matchTeamIds(data);
 }
 
 /**

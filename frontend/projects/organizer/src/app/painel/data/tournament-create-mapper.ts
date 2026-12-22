@@ -472,7 +472,8 @@ export function categoryFromMap(map: Record<string, unknown>): TournamentCategor
   };
 }
 
-/** Chave do qualify publicada (ou encerrada): vagas e limite ficam travados no wizard. */
+/** Chave publicada (ou encerrada): no qualify trava vagas e limite; em qualquer categoria, a
+ *  remoção pelo wizard (os jogos e as inscrições ficariam sem categoria). */
 function bracketPublished(categoryOps: unknown, categoryId: string): boolean {
   if (!categoryOps || typeof categoryOps !== 'object') return false;
   const entry = (categoryOps as Record<string, unknown>)[categoryId];
@@ -535,6 +536,8 @@ function scoringProfileRawOf(raw: unknown): Record<string, unknown> | null {
 export interface TournamentDraftLoad {
   draft: TournamentCreateDraft;
   existingListingStatus: string | null;
+  /** Categorias com chave publicada ou encerrada: não saem do torneio pelo wizard. */
+  bracketCategoryIds: string[];
 }
 
 export function tournamentDraftFromFirestore(data: Record<string, unknown>, id: string): TournamentDraftLoad {
@@ -591,7 +594,8 @@ export function tournamentDraftFromFirestore(data: Record<string, unknown>, id: 
   };
 
   const listingStatus = str(data['listingStatus']) || str(data['status']) || null;
-  return { draft, existingListingStatus: listingStatus };
+  const bracketCategoryIds = categories.filter((c) => bracketPublished(data['categoryOps'], c.id)).map((c) => c.id);
+  return { draft, existingListingStatus: listingStatus, bracketCategoryIds };
 }
 
 // ── Persistência ──────────────────────────────────────────────────────────────

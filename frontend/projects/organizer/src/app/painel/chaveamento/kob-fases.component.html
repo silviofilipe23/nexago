@@ -48,6 +48,7 @@
     [isDone]="isDone()"
     [isWalkover]="isDone() && view().final?.sets?.length === 0"
     [photos]="photos()"
+    [scoreLink]="finalScoreLink()"
   />
 }
 @if (isDone()) {

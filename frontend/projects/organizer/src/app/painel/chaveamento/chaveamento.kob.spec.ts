@@ -50,10 +50,11 @@ describe('ChaveamentoComponent · Rei/Rainha da Praia', () => {
     expect(el.textContent).not.toContain('Carregando');
   });
 
-  it('ainda sem jogos: segue o vazio de sempre, com o caminho do sorteio', async () => {
+  it('ainda sem jogos: segue o vazio de sempre, e o caminho é gerar os grupos', async () => {
     const el = await mount([]);
     expect(el.querySelector('og-kob-fases')).toBeNull();
     expect(el.textContent).toContain('Chave ainda não gerada');
-    expect(el.textContent).toContain('Sortear chave');
+    expect(el.querySelector('a[href$="/seeds"]')!.textContent).toContain('Gerar grupos');
+    expect(el.textContent).not.toContain('Sortear chave');
   });
 });

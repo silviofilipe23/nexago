@@ -162,6 +162,20 @@ describe('Rei/Rainha da Praia · ida e volta pelo Firestore', () => {
       expect(saved[field]).withContext(field).toEqual(category[field]);
     }
   });
+
+  it('a leitura diz quais categorias já têm chave publicada ou encerrada', () => {
+    const category = (id: string) => ({ id, categoryName: id, bracketFormat: 'king_of_beach', disputeType: 'individual', teamSize: 1, genderType: 'female', maxTeams: 15, kobConfig: CONFIG });
+    const load = tournamentDraftFromFirestore(
+      {
+        name: 'Seed test', startAt: START_AT, endAt: START_AT,
+        categories: [category('c1'), category('c2'), category('c3'), category('c4')],
+        categoryOps: { c1: { bracketStatus: 'published' }, c2: { bracketStatus: 'completed' }, c3: { bracketStatus: 'draft' } },
+      },
+      'torneio-1',
+    );
+    expect(load.draft.categories.map((c) => c.id)).toEqual(['c1', 'c2', 'c3', 'c4']);
+    expect(load.bracketCategoryIds).toEqual(['c1', 'c2']);
+  });
 });
 
 describe('Rei/Rainha da Praia · bloqueio de publicação', () => {

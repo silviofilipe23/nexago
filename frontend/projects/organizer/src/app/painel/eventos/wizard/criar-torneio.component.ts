@@ -732,10 +732,13 @@ function sameDay(a: Date, b: Date): boolean {
                           [format]="bracketShortLabel[c.bracketSystem]"
                           [start]="startLabelOf(c)"
                           [startError]="categoryStartError(c, draft())"
-                          [removable]="true"
+                          [removable]="!bracketCategoryIds().has(c.id)"
                           (edit)="openCategoriaBuilder(c.id)"
                           (remove)="removeCategory(c.id)"
                         />
+                      }
+                      @if (hasBracketCategory()) {
+                        <p class="og-wizard-hint">Categoria com chave publicada não pode ser removida: os jogos e as inscrições dela ficariam sem categoria.</p>
                       }
                       <og-add-tile label="Adicionar categoria" sub="Gênero, idade, nível, vagas e preço" (click)="openCategoriaBuilder(null)" />
                     </div>
@@ -810,11 +813,13 @@ function sameDay(a: Date, b: Date): boolean {
                     </og-card>
                     <og-card kicker="Vagas" title="Regras de vagas" icon="users">
                       <div class="og-step-toggles">
-                        <og-toggle-row title="Lista de espera" desc="Quando lotar, novas duplas entram na fila automaticamente." [on]="draft().waitlistEnabled" (toggled)="patch({ waitlistEnabled: $event })" />
-                        <og-toggle-row title="Exigir dupla já formada" desc="Sem inscrição individual: a vaga só é criada quando o parceiro aceita o convite." [on]="draft().requireFormedPair" (toggled)="patch({ requireFormedPair: $event })" />
+                        <og-toggle-row title="Lista de espera" desc="Quando lotar, as novas inscrições entram na fila automaticamente." [on]="draft().waitlistEnabled" (toggled)="patch({ waitlistEnabled: $event })" />
+                        @if (!isAllKob()) {
+                          <og-toggle-row title="Exigir dupla já formada" desc="Sem inscrição individual: a vaga só é criada quando o parceiro aceita o convite." [on]="draft().requireFormedPair" (toggled)="patch({ requireFormedPair: $event })" />
+                        }
                         <og-toggle-row
                           title="Prazo para pagar"
-                          desc="Sem pagamento no prazo, a vaga volta pro público. O relógio começa quando a dupla fecha — convite pendente não conta."
+                          [desc]="holdDesc()"
                           [on]="draft().registrationHoldEnabled"
                           (toggled)="patch({ registrationHoldEnabled: $event })"
                         />
@@ -884,7 +889,7 @@ function sameDay(a: Date, b: Date): boolean {
                     <div class="og-rules-pair">
                       <og-card kicker="Uniforme" title="Regras de uniforme" icon="shirt">
                         <div class="og-step-toggles">
-                          <og-toggle-row title="Uniforme obrigatório" desc="Camisa padronizada para as duplas." [on]="draft().uniformRequired" (toggled)="patch({ uniformRequired: $event })" />
+                          <og-toggle-row title="Uniforme obrigatório" desc="Camisa padronizada para todos os atletas." [on]="draft().uniformRequired" (toggled)="patch({ uniformRequired: $event })" />
                           <og-toggle-row title="Número na camisa" desc="Identificação numérica por atleta." [on]="draft().uniformRequired && draft().uniformNumberOnShirt" [disabled]="!draft().uniformRequired" (toggled)="patch({ uniformNumberOnShirt: $event })" />
                           <og-toggle-row title="Nome do atleta" desc="Sobrenome impresso na camisa." [on]="draft().uniformRequired && draft().uniformNameOnShirt" [disabled]="!draft().uniformRequired" (toggled)="patch({ uniformNameOnShirt: $event })" />
                         </div>
@@ -990,7 +995,7 @@ function sameDay(a: Date, b: Date): boolean {
                       <div class="og-step-toggles">
                         <og-toggle-row
                           title="Mostrar equipes inscritas"
-                          desc="O atleta vê quem já confirmou vaga, dupla por dupla. Desligado, a lista some do app e do portal — a contagem de inscritos continua aparecendo."
+                          [desc]="enrolledDesc()"
                           [on]="draft().enrolledTeamsVisible"
                           (toggled)="patch({ enrolledTeamsVisible: $event })"
                         />
@@ -1286,6 +1291,21 @@ export class CriarTorneioComponent {
    *  `publishedCategoryIds`, que só enxerga torneio publicado. */
   private readonly savedBracketSystems = signal<ReadonlyMap<string, TournamentBracketSystem>>(new Map());
   protected readonly catIsKob = computed(() => this.cat().bracketSystem === 'kingOfBeach');
+  /** Torneio só de Rei/Rainha da Praia: a inscrição é de uma pessoa, e os textos de dupla saem. */
+  protected readonly isAllKob = computed(() => {
+    const categories = this.draft().categories;
+    return categories.length > 0 && categories.every((c) => c.bracketSystem === 'kingOfBeach');
+  });
+  protected readonly holdDesc = computed(
+    () => `Sem pagamento no prazo, a vaga volta pro público. ${this.isAllKob() ? 'O relógio começa na inscrição.' : 'O relógio começa quando a dupla fecha — convite pendente não conta.'}`,
+  );
+  protected readonly enrolledDesc = computed(
+    () =>
+      `O atleta vê quem já confirmou vaga, ${this.isAllKob() ? 'atleta por atleta' : 'dupla por dupla'}. Desligado, a lista some do app e do portal — a contagem de inscritos continua aparecendo.`,
+  );
+  /** Categorias com chave publicada no torneio em edição: remover deixaria jogos e inscrições órfãos. */
+  protected readonly bracketCategoryIds = signal<ReadonlySet<string>>(new Set());
+  protected readonly hasBracketCategory = computed(() => this.draft().categories.some((c) => this.bracketCategoryIds().has(c.id)));
   protected readonly catKobBlocked = computed(
     () => this.subView() === 'categoria' && this.catIsKob() && kobConfigError(this.cat().kob) !== null,
   );
@@ -1548,6 +1568,7 @@ export class CriarTorneioComponent {
       this.draft.set(loaded.draft);
       this.rememberSavedBrackets(loaded.draft.categories);
       this.existingListingStatus = loaded.existingListingStatus;
+      this.bracketCategoryIds.set(new Set(loaded.bracketCategoryIds));
       const published = !!loaded.existingListingStatus && !['draft', 'rascunho'].includes(loaded.existingListingStatus.toLowerCase());
       this.publishedCategoryIds.set(published ? new Set(loaded.draft.categories.map((c) => c.id)) : new Set());
       this.editEntry.set(true);
@@ -1944,6 +1965,7 @@ export class CriarTorneioComponent {
   protected readonly removeCatPending = signal<string | null>(null);
 
   protected removeCategory(id: string): void {
+    if (this.bracketCategoryIds().has(id)) return;
     this.removeCatPending.set(id);
   }
 

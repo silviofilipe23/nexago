@@ -136,7 +136,7 @@ export function bracketSetsWonOf(m: TournamentMatch): [number, number] | null {
         </button>
       }
       @if (seedsLink(); as link) {
-        <a class="og-mini-btn" [routerLink]="link"><og-icon name="whistle" [size]="14" />Sortear chave</a>
+        <a class="og-mini-btn" [routerLink]="link"><og-icon name="whistle" [size]="14" />{{ seedsLabel() }}</a>
       }
       @if (treeLayout()) {
         <div class="og-bracket-zoom" role="group" aria-label="Zoom da chave">
@@ -780,10 +780,16 @@ export class ChaveamentoComponent {
   /** Partidas de mata-mata da categoria selecionada — exclui fase de grupos (ver GruposComponent, que usa o mesmo rótulo "Grupo "). */
   protected readonly knockoutMatches = computed<TournamentMatch[]>(() => this.ctx.matchesFiltered().filter((m) => !m.kob && !m.round?.startsWith('Grupo ')));
 
+  private readonly selectedCategory = computed(() => {
+    const catId = this.ctx.selectedCategoryId();
+    return this.ctx.tournament()?.categories.find((c) => c.id === catId) ?? null;
+  });
+  /** O Rei/Rainha da Praia não sorteia chave: gera grupos. */
+  protected readonly seedsLabel = computed(() => (isKingOfBeachCategory(this.selectedCategory()) ? 'Gerar grupos' : 'Sortear chave'));
+
   /** Categoria do Rei/Rainha da Praia já gerada: a chave dela são as fases, não uma árvore. */
   protected readonly kobCategory = computed(() => {
-    const catId = this.ctx.selectedCategoryId();
-    const category = this.ctx.tournament()?.categories.find((c) => c.id === catId) ?? null;
+    const category = this.selectedCategory();
     if (!isKingOfBeachCategory(category)) return null;
     return this.ctx.matchesFiltered().some((m) => m.kob) ? category : null;
   });

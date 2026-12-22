@@ -195,6 +195,10 @@ export class KobFasesComponent {
     const parts = [formatCourtLabel(final.court), final.scheduledAt ? spTimeLabel(final.scheduledAt) : '', final.bestOf === 1 ? 'set único' : 'melhor de 3 sets'];
     return parts.filter(Boolean).join(' · ');
   });
+  protected readonly finalScoreLink = computed(() => {
+    const final = this.view().final;
+    return final ? [...this.categoryLink(), 'placar', final.id] : null;
+  });
   protected readonly finalSchedule = computed(() => (this.view().final ? placeAndTime(this.view().final!) : ''));
 
   constructor() {

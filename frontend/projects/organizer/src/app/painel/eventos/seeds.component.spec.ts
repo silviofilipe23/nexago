@@ -1,5 +1,6 @@
 import { provideZonelessChangeDetection, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { EMPTY_INSCRIPTION_UNIFORM, type InscriptionParticipant, type TournamentInscription } from '../data/inscriptions-repository';
 import { EMPTY_TOURNAMENT_COLLECTED } from '../data/tournament-collected';
@@ -1167,6 +1168,7 @@ describe('SeedsComponent · Rei/Rainha da Praia', () => {
     expect(host.querySelector('og-kob-grupos-editor')).not.toBeNull();
     expect(host.textContent).toContain('Gerar grupos e jogos');
     expect(host.textContent).not.toContain('Gerar chave');
+    expect(TestBed.inject(Title).getTitle()).toBe('Gerar grupos — NexaGO Organizador');
   });
 
   it('os outros formatos seguem na tela de sempre', async () => {

@@ -1,5 +1,6 @@
 import { provideZonelessChangeDetection, type WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { CategoriaDetalheComponent, categoryFormatLabel } from './categoria-detalhe.component';
 import { EMPTY_INSCRIPTION_UNIFORM, type InscriptionParticipant, type TournamentInscription } from '../data/inscriptions-repository';
@@ -364,6 +365,7 @@ describe('CategoriaDetalheComponent · Rei/Rainha da Praia', () => {
     expect(plan).toContain('Passam as três 1ªs e a melhor 2ª');
     expect(el.textContent).toContain('Rei/Rainha da Praia');
     expect(el.textContent).not.toMatch(/dupla completa|kob/i);
+    expect(TestBed.inject(Title).getTitle()).toBe('Atletas — NexaGO Organizador');
   });
 
   it('só libera gerar os grupos com 4 confirmados', async () => {

@@ -293,6 +293,16 @@ describe('KobFasesComponent', () => {
     expect(root().querySelector('[role="dialog"] [data-summary]')!.textContent).toBe('Ana Lima / Iara Nunes × Hilda Sá / Jô Prado.');
   });
 
+  it('final montada tem atalho para o placar dela, antes e depois do jogo', async () => {
+    const scoreLink = () => root().querySelector<HTMLAnchorElement>('og-kob-final-card a.score-link')!;
+    await mount([...stage2Done, kobFinalMatch(lineup)], finalOps);
+    expect(scoreLink().textContent!.trim()).toBe('Lançar placar');
+    expect(scoreLink().getAttribute('href')).toBe('/painel/eventos/t1/categorias/c1/placar/final');
+    fixture.componentRef.setInput('matches', [...stage2Done, kobFinalMatch(lineup, [21, 18])]);
+    await settle();
+    expect(scoreLink().textContent!.trim()).toBe('Placar');
+  });
+
   it('rever o desempate da final reenvia com as mesmas parceiras', async () => {
     const tied = kobStageMatches(2, { id: '2', teamIds: ROSTER }, ['A', 'A', 'A'], 50);
     const built = { A: ['a1', 'c1'] as [string, string], B: ['a4', 'c2'] as [string, string] };

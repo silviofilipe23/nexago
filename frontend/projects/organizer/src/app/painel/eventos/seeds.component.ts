@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Title } from '@angular/platform-browser';
 import { Router } from '@angular/router';
 import { tournamentSportToLevelSportCode } from '@nexago/levels';
 import { initialsOf, truncateName } from '../data/mock-data';
@@ -1425,7 +1426,15 @@ export class SeedsComponent {
     return `${n} duplas · ${FORMAT_LABEL[format]}`;
   });
 
+  private readonly pageTitle = inject(Title);
+
   constructor() {
+    // O título da rota diz "Gerar chave"; no Rei/Rainha da Praia a tela gera grupos e jogos.
+    // Lê a categoria para refazer a troca quando o roteador repõe o título ao mudar de categoria.
+    effect(() => {
+      this.catId();
+      if (this.isKob()) this.pageTitle.setTitle('Gerar grupos — NexaGO Organizador');
+    });
     effect(() => {
       const tid = this.id();
       const cid = this.catId();

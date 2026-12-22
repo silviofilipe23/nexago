@@ -501,6 +501,8 @@ describe('OgNovaInscricaoComponent', () => {
       const el = await render([category({ teamSize: 1, name: 'Simples' })]);
       expect(el.querySelectorAll('.og-ni-slot').length).toBe(1);
       expect(el.textContent).toContain('Atleta · 1 atleta');
+      expect(el.textContent).toContain('Inscrever atleta');
+      expect(el.textContent).not.toContain('uma atleta');
       expect(el.textContent).not.toContain('Nome da equipe');
     });
   });

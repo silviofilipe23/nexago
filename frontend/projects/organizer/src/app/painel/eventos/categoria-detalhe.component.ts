@@ -3,7 +3,8 @@ import { qualifyLinkOfMain, qualifyLinkOfQualifier } from '../data/qualify-link'
 import { DRAW_WAITING_TITLE, mainDrawGate, type MainDrawGate } from './qualify-category-view';
 import { QualifyRebalanceComponent } from './qualify-rebalance.component';
 import { canonicalCategoryId, movable, rebalanceLinkOf } from './qualify-rebalance-view';
-import { ChangeDetectionStrategy, Component, computed, effect, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { LEVEL_OPTIONS, tournamentSportToLevelSportCode } from '@nexago/levels';
 import { initialsOf, truncateName } from '../data/mock-data';
@@ -102,7 +103,7 @@ export function categoryFormatLabel(raw: string | null | undefined): string {
       @if (!loading() && matches().length === 0) {
         @if (drawGate().state === 'waiting') {
           <button type="button" class="og-mini-btn og-mini-btn-primary" disabled [title]="drawWaitingTitle">
-            <og-icon name="bracket" [size]="14" />Sortear chave
+            <og-icon name="bracket" [size]="14" />{{ isKob() ? 'Gerar grupos' : 'Sortear chave' }}
           </button>
         } @else if (canDrawBracket()) {
           <a class="og-mini-btn og-mini-btn-primary" [routerLink]="['/painel/eventos', id(), 'categorias', catId(), 'seeds']">
@@ -586,7 +587,15 @@ export class CategoriaDetalheComponent {
     return `${cat.name} · ${taken}/${cat.maxTeams} · ${hint}`;
   });
 
+  private readonly pageTitle = inject(Title);
+
   constructor() {
+    // O título da rota diz "Duplas"; no Rei/Rainha da Praia a tela é de atletas.
+    // Lê a categoria para refazer a troca quando o roteador repõe o título ao mudar de categoria.
+    effect(() => {
+      this.catId();
+      if (this.isKob()) this.pageTitle.setTitle('Atletas — NexaGO Organizador');
+    });
     effect(() => {
       const tid = this.id();
       const cid = this.catId();

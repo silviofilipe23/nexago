@@ -12,6 +12,15 @@
 - Toda inscrição pertence a uma categoria.
 - Limite de vagas deve ser respeitado.
 
+## Formatos de disputa
+Valor de `categories[].bracketFormat`:
+- `groups_knockout`: grupos + mata-mata (padrão).
+- `single_elimination`: eliminatória simples.
+- `double_elimination`: [dupla eliminação](double-elimination.md).
+- `round_robin`: todos contra todos.
+- `king_of_court`: [King of the Court](king-of-court.md), 3 a 6 duplas na mesma quadra.
+- `king_of_beach`: [Rei/Rainha da Praia](king-of-beach.md), inscrição individual, duplas que mudam a cada rodada e classificação por atleta. O formato não muda depois de salvo.
+
 ## Presets globais
 A plataforma oferece **seis presets de nível fechados**, mapeando faixas de degraus a rótulos (piso e teto). O preset é **derivado** (não gravado) — a partir da faixa exata, a função `presetFromRange()` identifica qual preset se aplica. Faixas sem match exato (categorias legadas ou customizadas) permanecem válidas na leitura, mas o wizard cria novas categorias sempre como **Livre**.
 

@@ -84,6 +84,21 @@ export function isKingOfCourtMatch(matchType: unknown): boolean {
   return normalizeMatchType(matchType).startsWith("koc ");
 }
 
+/** Tipos de partida do Rei/Rainha da Praia: jogos do rodízio (fases 1 e 2) e a final. */
+export const KobMatchType = {
+  round: "kob_round",
+  final: "kob_final",
+} as const;
+
+/**
+ * Partida do Rei/Rainha da Praia: dois lados e um vencedor, mas cada lado é uma
+ * dupla montada só para aquele jogo (`kobside_…`), sem doc em `teams`. Testa o
+ * prefixo pelo mesmo motivo de `isKingOfCourtMatch`.
+ */
+export function isKingOfBeachMatch(matchType: unknown): boolean {
+  return normalizeMatchType(matchType).startsWith("kob ");
+}
+
 /**
  * Partida de duelo: dois lados (`teamAId` × `teamBId`) e um vencedor.
  *
@@ -95,4 +110,13 @@ export function isKingOfCourtMatch(matchType: unknown): boolean {
  */
 export function isDuelMatch(matchType: unknown): boolean {
   return !isKingOfCourtMatch(matchType);
+}
+
+/**
+ * Duelo entre equipes inscritas. É a guarda de quem lê `teamAId`/`teamBId` como
+ * equipe de verdade (ranking, rating, XP, liga): Rei/Rainha da Praia é duelo na
+ * mesa e no placar, mas os lados não são equipes.
+ */
+export function isFixedTeamDuelMatch(matchType: unknown): boolean {
+  return isDuelMatch(matchType) && !isKingOfBeachMatch(matchType);
 }

@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, input, signal } from '@angular/core';
 import { ladderPublicUrl } from '@nexago/ladders';
 import { environment } from '../../../environments/environment';
@@ -50,6 +51,7 @@ type LadderView = 'rodada' | 'lista' | 'historico';
   selector: 'og-escada-detalhe',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    NgTemplateOutlet,
     OgPageHeaderComponent,
     OgCardComponent,
     OgPillComponent,
@@ -62,6 +64,9 @@ type LadderView = 'rodada' | 'lista' | 'historico';
   ],
   template: `
     <og-page-header [title]="ladder()?.name ?? 'Ranking Escada'" [subtitle]="subtitle()">
+      @if (ladder(); as l) {
+        <og-pill title-badge [tone]="ladderTone(l.status)">{{ statusName(l.status) }}</og-pill>
+      }
       @if (ladder(); as l) {
         <a class="og-mini-btn" [href]="publicUrl()" target="_blank" rel="noopener">
           <og-icon name="link" [size]="14" />Página pública
@@ -126,40 +131,44 @@ type LadderView = 'rodada' | 'lista' | 'historico';
           </og-card>
         }
 
-        <div class="og-escada-stats">
-          @for (c of counts(); track c.division.id) {
-            <og-card [title]="c.division.label" pad="sm">
-              <div class="og-escada-stat-row">
-                <span><strong>{{ c.active }}</strong> com conta</span>
-                <span><strong>{{ c.invited }}</strong> convites</span>
-                @if (l.status === 'draft') {
+        @if (l.status === 'draft') {
+          <div class="og-escada-stats">
+            @for (c of counts(); track c.division.id) {
+              <og-card [title]="c.division.label" pad="sm">
+                <div class="og-escada-stat-row">
+                  <span><strong>{{ c.active }}</strong> com conta</span>
+                  <span><strong>{{ c.invited }}</strong> convites</span>
                   <span>{{ planLabel(c.plan) }}</span>
                   @if (c.plan.idle > 0 && c.active >= 4) {
                     <span>{{ c.plan.idle }} fora da rodada</span>
                   }
-                }
-              </div>
-            </og-card>
-          }
-        </div>
-
-        @if (l.divisions.length > 1) {
-          <div class="og-escada-tabs" role="tablist">
-            @for (d of l.divisions; track d.id) {
-              <button type="button" class="og-chip" role="tab" [class.active]="d.id === divisionId()" [attr.aria-selected]="d.id === divisionId()" (click)="divisionId.set(d.id)">
-                {{ d.label }}
-              </button>
+                </div>
+              </og-card>
             }
           </div>
         }
 
+        @if (l.status === 'draft' && l.divisions.length > 1) {
+          <ng-container [ngTemplateOutlet]="divisionTabs" />
+        }
+
         @if (l.status !== 'draft') {
-          <div class="og-escada-tabs" role="tablist" aria-label="Seções do ranking">
-            @for (v of views(); track v.key) {
-              <button type="button" class="og-chip" role="tab" [class.active]="v.key === view()" [attr.aria-selected]="v.key === view()" (click)="chosenView.set(v.key)">
-                {{ v.label }}
-              </button>
-            }
+          <div class="og-escada-bar">
+            <div class="og-escada-bar-division">
+              @if (l.divisions.length > 1) {
+                <ng-container [ngTemplateOutlet]="divisionTabs" />
+              } @else {
+                <h2 class="og-escada-division">{{ division()?.label }}</h2>
+              }
+              <span class="og-escada-count">{{ countLabel() }}</span>
+            </div>
+            <div class="og-seg" role="tablist" aria-label="Seções do ranking">
+              @for (v of views(); track v.key) {
+                <button type="button" class="og-chip" role="tab" [class.active]="v.key === view()" [attr.aria-selected]="v.key === view()" (click)="chosenView.set(v.key)">
+                  {{ v.label }}
+                </button>
+              }
+            </div>
           </div>
           @if (division(); as d) {
             @if (view() === 'rodada') {
@@ -225,6 +234,16 @@ type LadderView = 'rodada' | 'lista' | 'historico';
       }
     </div>
 
+    <ng-template #divisionTabs>
+      <div class="og-seg" role="tablist" aria-label="Divisões">
+        @for (d of ladder()?.divisions ?? []; track d.id) {
+          <button type="button" class="og-chip" role="tab" [class.active]="d.id === division()?.id" [attr.aria-selected]="d.id === division()?.id" (click)="divisionId.set(d.id)">
+            {{ d.label }}
+          </button>
+        }
+      </div>
+    </ng-template>
+
     @if (confirmingPublish()) {
       <og-confirm-dialog
         title="Publicar a 1ª rodada?"
@@ -262,9 +281,36 @@ type LadderView = 'rodada' | 'lista' | 'historico';
     .og-escada-date .og-select-el {
       max-width: 260px;
     }
-    .og-escada-tabs {
+    .og-escada-bar {
       display: flex;
-      gap: 6px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px 16px;
+      padding: 14px 20px;
+      border: 1px solid var(--nx-line);
+      border-radius: var(--nx-r-4);
+      background: var(--nx-surface-0);
+    }
+    .og-escada-bar-division {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+      min-width: 0;
+    }
+    .og-escada-division {
+      margin: 0;
+      font-family: var(--nx-font-display);
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--nx-text);
+    }
+    .og-escada-count {
+      font-family: var(--nx-font-ui);
+      font-size: 12.5px;
+      color: var(--nx-text-mute);
     }
     .og-escada-warn {
       margin-top: 6px;
@@ -347,6 +393,11 @@ export class EscadaDetalheComponent {
     const l = this.ladder();
     return l ? divisionCounts(l, this.entries()) : [];
   });
+  /** "8 com conta · 0 convites", da divisão aberta. */
+  protected readonly countLabel = computed(() => {
+    const c = this.counts().find((x) => x.division.id === this.division()?.id);
+    return c ? `${c.active} com conta · ${c.invited} ${c.invited === 1 ? 'convite' : 'convites'}` : '';
+  });
   protected readonly readiness = computed(() => {
     const l = this.ladder();
     return l ? publishReadiness(l, this.entries(), this.today) : { canPublish: false, blocker: null, warnings: [] };
@@ -358,9 +409,8 @@ export class EscadaDetalheComponent {
   protected readonly subtitle = computed(() => {
     const l = this.ladder();
     if (!l) return '';
-    const status = LADDER_STATUS_LABEL[l.status];
     const round = l.currentRound > 0 ? ` · Rodada ${l.currentRound}` : ` · 1ª rodada em ${formatDayKey(l.firstRoundStartsOn)}`;
-    return `${ladderSportLabel(l.sport)} · ${status}${round}`;
+    return `${ladderSportLabel(l.sport)}${round}`;
   });
   protected readonly publishMessage = computed(() => {
     const plans = this.counts()
@@ -401,6 +451,15 @@ export class EscadaDetalheComponent {
         : `Rodada ${out.closedRound} fechada. A rodada ${out.nextRound} foi publicada e os atletas foram avisados.`,
     );
     await this.reload(this.ladderId()).catch(() => undefined);
+  }
+
+  protected statusName(status: LadderSummary['status']): string {
+    return LADDER_STATUS_LABEL[status];
+  }
+
+  protected ladderTone(status: LadderSummary['status']): 'green' | 'yellow' | 'dim' {
+    if (status === 'running') return 'green';
+    return status === 'draft' ? 'yellow' : 'dim';
   }
 
   protected formatDay(key: string): string {

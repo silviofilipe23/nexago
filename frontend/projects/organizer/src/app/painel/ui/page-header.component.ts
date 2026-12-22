@@ -7,6 +7,8 @@ import { PanelContextService } from '../shell/panel-context.service';
  *  Em contexto de torneio/categoria (cascata), mostra o breadcrumb dos níveis acima
  *  automaticamente, lendo o `PanelContextService` — as telas não precisam passar nada.
  *
+ *  Um selo de status vai ao lado do título com o atributo `title-badge`.
+ *
  *  É também onde o sino de notificações vive no desktop: esta é a faixa do topo de toda
  *  tela do painel, e a sidebar não é lugar de aviso (fica fora do caminho do olho).
  *  Abaixo de 1024px ele sai daqui — a linha já divide o espaço com o botão de ação — e
@@ -29,7 +31,10 @@ import { PanelContextService } from '../shell/panel-context.service';
           }
         </div>
       }
-      <h1 class="og-page-header-title">{{ title() }}</h1>
+      <div class="og-page-header-title-row">
+        <h1 class="og-page-header-title">{{ title() }}</h1>
+        <ng-content select="[title-badge]" />
+      </div>
       @if (subtitle()) {
         <div class="og-page-header-subtitle">{{ subtitle() }}</div>
       }

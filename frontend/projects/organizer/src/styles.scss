@@ -626,6 +626,28 @@ button {
   color: var(--nx-text-on-orange);
 }
 
+/* Chips num trilho só: escolha única entre visões ou filtros da mesma tela. */
+.og-seg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--nx-line);
+  border-radius: 22px;
+  background: var(--nx-surface-1);
+}
+
+.og-seg .og-chip:not(.active) {
+  background: transparent;
+  border-color: transparent;
+}
+
+.og-seg .og-chip:not(.active):hover {
+  background: var(--nx-surface-2);
+}
+
 .og-shortcut {
   display: flex;
   align-items: center;
@@ -1470,7 +1492,16 @@ button {
   min-width: 0;
 }
 
+/* Título + selo de status opcional (`title-badge`). Quem encolhe é o título. */
+.og-page-header-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
 .og-page-header-title {
+  min-width: 0;
   font-family: var(--nx-font-display);
   font-weight: 800;
   font-size: 21px;

@@ -1,20 +1,18 @@
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { closeLadderRound, listLadderRounds, listRoundGroups } from '../data/ladders-repository';
 import { OgCardComponent } from '../ui/card.component';
 import { OgConfirmDialogComponent } from '../ui/confirm-dialog.component';
-import { OgPillComponent } from '../ui/pill.component';
+import { OgIconComponent } from '../ui/icon.component';
 import { friendlyLadderError } from './escada-errors';
+import { EscadaGrupoCardComponent } from './escada-grupo-card.component';
 import { formatDayKey, type LadderEntry, type LadderSummary } from './escada.model';
 import {
   closeRoundMessage,
+  filterCounts,
   filterGroups,
   formatDateTime,
-  gameScoreText,
-  groupSituation,
   roundDeadlines,
   roundSummary,
-  scheduleLine,
   type GroupFilter,
   type LadderGroup,
   type LadderRound,
@@ -27,6 +25,12 @@ const FILTERS: readonly { key: GroupFilter; label: string }[] = [
   { key: 'walkover', label: 'W.O.' },
 ];
 
+interface RoundStat {
+  label: string;
+  value: number;
+  tone?: 'good' | 'alert' | 'todo';
+}
+
 /** Painel da rodada em andamento: situação de cada grupo (agendamento, placar, W.O.), os
  *  prazos da rodada e o botão de fechar. Cada grupo abre a tela do grupo, onde o organizador
  *  corrige placar, dá ou anula W.O., fixa a data e impõe a ordem.
@@ -36,7 +40,7 @@ const FILTERS: readonly { key: GroupFilter; label: string }[] = [
 @Component({
   selector: 'og-escada-rodada',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, OgCardComponent, OgPillComponent, OgConfirmDialogComponent],
+  imports: [OgCardComponent, OgConfirmDialogComponent, OgIconComponent, EscadaGrupoCardComponent],
   template: `
     @if (loading()) {
       <og-card><div class="og-skeleton-line" style="width:100%"></div></og-card>
@@ -47,79 +51,55 @@ const FILTERS: readonly { key: GroupFilter; label: string }[] = [
         <div class="og-banner">A rodada {{ r.round }} está sendo fechada. Atualize em alguns instantes.</div>
       }
 
-      <og-card [title]="'Rodada ' + r.round" [kicker]="roundKicker()" pad="sm">
-        <div class="og-rodada-head">
-          <div class="og-rodada-dates">
-            <span>Fecha sozinha em <strong>{{ when(r.closesAtMs) }}</strong>, com a apuração dos jogos de domingo.</span>
+      <section class="og-rodada-head" [attr.aria-label]="'Rodada ' + r.round">
+        <div class="og-rodada-when">
+          <div class="og-rodada-kicker">{{ roundKicker() }}</div>
+          <h2 class="og-rodada-title">Rodada {{ r.round }}</h2>
+          <ul class="og-rodada-dates">
             @if (deadlines(); as d) {
-              <span>Propor data até <strong>{{ day(d.proposalBy) }}</strong> · responder até <strong>{{ day(d.answerBy) }}</strong>. Prazo vencido vira W.O. automático.</span>
+              <li><og-icon name="calendar" [size]="14" />Propor data até <strong>{{ day(d.proposalBy) }}</strong></li>
+              <li><og-icon name="clock" [size]="14" />Responder até <strong>{{ day(d.answerBy) }}</strong></li>
             }
-          </div>
-          <div class="og-rodada-actions">
-            <button type="button" class="og-mini-btn" [disabled]="refreshing()" (click)="refresh()">
-              {{ refreshing() ? 'Atualizando…' : 'Atualizar' }}
-            </button>
-            @if (r.status === 'open' && ladder().status === 'running') {
-              <button type="button" class="og-mini-btn og-mini-btn-primary" (click)="confirmingClose.set(true)">Fechar rodada</button>
-            }
-          </div>
+            <li><og-icon name="flag" [size]="14" />Fecha sozinha em <strong>{{ when(r.closesAtMs) }}</strong></li>
+          </ul>
+          <p class="og-rodada-note">Quem perde o prazo de propor ou de responder leva W.O. automático.</p>
         </div>
-      </og-card>
+        <div class="og-rodada-actions">
+          <button type="button" class="og-mini-btn" [disabled]="refreshing()" (click)="refresh()">
+            {{ refreshing() ? 'Atualizando…' : 'Atualizar' }}
+          </button>
+          @if (r.status === 'open' && ladder().status === 'running') {
+            <button type="button" class="og-mini-btn og-mini-btn-primary" (click)="confirmingClose.set(true)">Fechar rodada</button>
+          }
+        </div>
+      </section>
 
-      <div class="og-rodada-stats">
-        <div class="og-rodada-stat"><strong>{{ summary().groups }}</strong><span>grupos</span></div>
-        <div class="og-rodada-stat"><strong>{{ summary().confirmed }}</strong><span>confirmados</span></div>
-        <div class="og-rodada-stat"><strong>{{ summary().reported }}</strong><span>placar em conferência</span></div>
-        <div class="og-rodada-stat" [class.alert]="summary().contested > 0"><strong>{{ summary().contested }}</strong><span>contestados</span></div>
-        <div class="og-rodada-stat" [class.alert]="summary().walkover > 0"><strong>{{ summary().walkover }}</strong><span>com W.O.</span></div>
-        <div class="og-rodada-stat"><strong>{{ summary().scheduled }}</strong><span>com data, sem placar</span></div>
-        <div class="og-rodada-stat"><strong>{{ summary().unscheduled }}</strong><span>sem data</span></div>
-      </div>
+      <dl class="og-rodada-stats">
+        @for (s of stats(); track s.label) {
+          <div class="og-rodada-stat" [class]="s.value > 0 ? (s.tone ?? '') : ''">
+            <dt>{{ s.label }}</dt>
+            <dd>{{ s.value }}</dd>
+          </div>
+        }
+      </dl>
 
-      <div class="og-rodada-filters" role="tablist" aria-label="Filtrar grupos">
+      <div class="og-seg" role="tablist" aria-label="Filtrar grupos">
         @for (f of filters; track f.key) {
           <button type="button" class="og-chip" role="tab" [class.active]="filter() === f.key" [attr.aria-selected]="filter() === f.key" (click)="filter.set(f.key)">
-            {{ f.label }}
+            {{ f.label }} ({{ counts()[f.key] }})
           </button>
         }
       </div>
 
-      <div class="og-rodada-grid">
-        @for (g of visibleGroups(); track g.id) {
-          <a class="og-rodada-group" [routerLink]="['/painel/escadas', ladder().id, 'grupos', g.id]">
-            <div class="og-rodada-group-head">
-              <span class="og-rodada-group-title">Grupo {{ g.index }}</span>
-              <og-pill [tone]="situation(g).tone">{{ situation(g).label }}</og-pill>
-            </div>
-            <ol class="og-rodada-athletes">
-              @for (a of g.athletes; track a.uid) {
-                <li [class.wo]="isWalkover(g, a.uid)">
-                  <span class="name">{{ a.name }}</span>
-                  <span class="cat">{{ a.category }}</span>
-                  @if (a.uid === g.responsibleId) {
-                    <span class="tag" title="Responsável por marcar o jogo">marca</span>
-                  }
-                  @if (isWalkover(g, a.uid)) {
-                    <span class="tag wo">W.O.</span>
-                  }
-                </li>
-              }
-            </ol>
-            @if (schedule(g); as line) {
-              <div class="og-rodada-line">{{ line }}</div>
-            }
-            @if (g.resultStatus !== 'none') {
-              <div class="og-rodada-line mono">
-                @for (game of g.games; track $index) {
-                  <span>{{ score(game) }}</span>
-                }
-              </div>
-            }
-          </a>
-        } @empty {
-          <p class="og-empty">Nenhum grupo neste filtro.</p>
-        }
-      </div>
+      @if (visibleGroups().length > 0) {
+        <div class="og-rodada-grid">
+          @for (g of visibleGroups(); track g.id) {
+            <og-escada-grupo-card [ladderId]="ladder().id" [group]="g" />
+          }
+        </div>
+      } @else {
+        <og-card><p class="og-rodada-empty">{{ emptyMessage() }}</p></og-card>
+      }
 
       @if (idleNames().length > 0) {
         <p class="og-rodada-note">
@@ -146,132 +126,135 @@ const FILTERS: readonly { key: GroupFilter; label: string }[] = [
   styles: `
     :host {
       display: grid;
-      gap: 12px;
+      gap: 16px;
     }
     .og-rodada-head {
       display: flex;
-      gap: 16px;
-      align-items: flex-start;
+      gap: 16px 24px;
+      align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
+      padding: 20px;
+      border: 1px solid var(--nx-line);
+      border-radius: var(--nx-r-4);
+      background: var(--nx-surface-0);
+    }
+    .og-rodada-when {
+      flex: 1 1 320px;
+      min-width: 0;
+    }
+    .og-rodada-kicker {
+      font-family: var(--nx-font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--nx-orange-500);
+    }
+    .og-rodada-title {
+      margin: 4px 0 12px;
+      font-family: var(--nx-font-display);
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--nx-text);
     }
     .og-rodada-dates {
-      display: grid;
-      gap: 4px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0 0 10px;
+      padding: 0;
+      list-style: none;
+    }
+    .og-rodada-dates li {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 32px;
+      padding: 4px 12px;
+      border: 1px solid var(--nx-line);
+      border-radius: var(--nx-r-2);
+      background: var(--nx-surface-1);
       font-family: var(--nx-font-ui);
       font-size: 13px;
       color: var(--nx-text-mute);
     }
+    .og-rodada-dates og-icon {
+      flex: none;
+      display: inline-flex;
+      color: var(--nx-orange-500);
+    }
     .og-rodada-dates strong {
+      font-weight: 600;
       color: var(--nx-text);
     }
     .og-rodada-actions {
       display: flex;
       gap: 8px;
     }
+    /* 7 por linha quando cabem; apertado, quebra em 4 + 3 e a última linha estica. */
     .og-rodada-stats {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-      gap: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 0;
     }
     .og-rodada-stat {
-      display: grid;
-      gap: 2px;
-      padding: 10px 12px;
+      flex: 1 1 118px;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 14px 16px;
       border: 1px solid var(--nx-line);
-      border-radius: var(--nx-r-3, 10px);
+      border-radius: var(--nx-r-3);
       background: var(--nx-surface-0);
-      font-family: var(--nx-font-ui);
-      font-size: 11.5px;
+    }
+    .og-rodada-stat dt {
+      font-family: var(--nx-font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1.4;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
       color: var(--nx-text-dim);
     }
-    .og-rodada-stat strong {
+    .og-rodada-stat dd {
+      margin: 0;
       font-family: var(--nx-font-display);
-      font-size: 20px;
+      font-size: 26px;
+      font-weight: 800;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
       color: var(--nx-text);
     }
-    .og-rodada-stat.alert strong {
+    .og-rodada-stat.good dd {
+      color: var(--nx-win);
+    }
+    .og-rodada-stat.alert dd {
       color: var(--nx-live);
     }
-    .og-rodada-filters {
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
+    .og-rodada-stat.todo {
+      border-color: var(--nx-orange-500);
+    }
+    .og-rodada-stat.todo dt,
+    .og-rodada-stat.todo dd {
+      color: var(--nx-orange-500);
     }
     .og-rodada-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+      gap: 16px;
     }
-    .og-rodada-group {
-      display: grid;
-      gap: 10px;
-      padding: 14px;
-      border: 1px solid var(--nx-line);
-      border-radius: var(--nx-r-4, 14px);
-      background: var(--nx-surface-0);
-      color: inherit;
-      text-decoration: none;
-      transition: border-color 0.15s ease;
-    }
-    .og-rodada-group:hover,
-    .og-rodada-group:focus-visible {
-      border-color: var(--nx-orange, var(--nx-accent));
-      outline: none;
-    }
-    .og-rodada-group-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .og-rodada-group-title {
-      font-family: var(--nx-font-display);
-      font-size: 15px;
-      font-weight: 800;
-      color: var(--nx-text);
-    }
-    .og-rodada-athletes {
+    .og-rodada-empty {
       margin: 0;
-      padding-left: 18px;
-      display: grid;
-      gap: 4px;
+      padding: 16px 0;
+      text-align: center;
       font-family: var(--nx-font-ui);
-      font-size: 13px;
-      color: var(--nx-text);
-    }
-    .og-rodada-athletes li.wo .name {
-      text-decoration: line-through;
-      color: var(--nx-text-dim);
-    }
-    .og-rodada-athletes .cat {
-      margin-left: 6px;
-      font-family: var(--nx-font-mono);
-      font-size: 11px;
-      color: var(--nx-text-dim);
-    }
-    .og-rodada-athletes .tag {
-      margin-left: 6px;
-      font-family: var(--nx-font-mono);
-      font-size: 10px;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
+      font-size: 13.5px;
       color: var(--nx-text-mute);
-    }
-    .og-rodada-athletes .tag.wo {
-      color: var(--nx-live);
-    }
-    .og-rodada-line {
-      font-family: var(--nx-font-ui);
-      font-size: 12px;
-      color: var(--nx-text-mute);
-    }
-    .og-rodada-line.mono {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      font-family: var(--nx-font-mono);
-      color: var(--nx-text);
     }
     .og-rodada-note {
       margin: 0;
@@ -303,6 +286,23 @@ export class EscadaRodadaComponent {
   protected readonly divisionGroups = computed(() => this.groups().filter((g) => g.divisionId === this.divisionId()));
   protected readonly visibleGroups = computed(() => filterGroups(this.divisionGroups(), this.filter()));
   protected readonly summary = computed(() => roundSummary(this.divisionGroups()));
+  protected readonly counts = computed(() => filterCounts(this.divisionGroups()));
+  protected readonly emptyMessage = computed(() =>
+    this.divisionGroups().length === 0 ? 'Esta divisão não tem grupos nesta rodada.' : 'Nenhum grupo neste filtro.',
+  );
+  /** O destaque só entra com valor acima de zero: "0 contestados" não é alerta. */
+  protected readonly stats = computed<readonly RoundStat[]>(() => {
+    const s = this.summary();
+    return [
+      { label: 'Grupos', value: s.groups },
+      { label: 'Confirmados', value: s.confirmed, tone: 'good' },
+      { label: 'Em conferência', value: s.reported },
+      { label: 'Contestados', value: s.contested, tone: 'alert' },
+      { label: 'Com W.O.', value: s.walkover, tone: 'alert' },
+      { label: 'Data, sem placar', value: s.scheduled },
+      { label: 'Sem data', value: s.unscheduled, tone: 'todo' },
+    ];
+  });
   protected readonly deadlines = computed(() => {
     const r = this.round();
     return r?.startDate ? roundDeadlines(r.startDate, this.ladder().roundDurationDays) : null;
@@ -331,22 +331,6 @@ export class EscadaRodadaComponent {
       const l = this.ladder();
       void this.load(l.id, l.currentRound);
     });
-  }
-
-  protected situation(g: LadderGroup) {
-    return groupSituation(g);
-  }
-
-  protected isWalkover(g: LadderGroup, uid: string): boolean {
-    return uid in g.walkovers;
-  }
-
-  protected schedule(g: LadderGroup): string {
-    return scheduleLine(g);
-  }
-
-  protected score(game: LadderGroup['games'][number]): string {
-    return gameScoreText(game);
   }
 
   protected when(ms: number | null): string {

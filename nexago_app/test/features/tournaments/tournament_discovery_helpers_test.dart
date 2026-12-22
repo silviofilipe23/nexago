@@ -12,6 +12,7 @@ DiscoveryTournament _tournament({
   double priceValue = 100,
   List<TournamentGenderCat> categories = const [TournamentGenderCat.m],
   TournamentListingStatus status = TournamentListingStatus.open,
+  String? sport,
 }) {
   return DiscoveryTournament(
     id: id,
@@ -31,6 +32,7 @@ DiscoveryTournament _tournament({
     featured: false,
     enrolledCount: 0,
     liveMatchesNow: 0,
+    sport: sport,
   );
 }
 
@@ -56,9 +58,11 @@ DiscoveryLeague _league({
 DiscoveryLeague _ladderLeague({
   bool acceptsNewcomers = true,
   String listingStatus = 'open',
+  String sport = '',
 }) =>
     DiscoveryLeague(
       id: 'esc',
+      sport: sport,
       name: 'Liga Padel',
       ladderId: 'esc',
       acceptsNewcomers: acceptsNewcomers,
@@ -548,6 +552,61 @@ void main() {
       );
 
       expect(result.map((t) => t.id), ['passa']);
+    });
+  });
+
+  group('filtro de esporte', () {
+    List<String> ids(Set<String>? sports) {
+      final tournaments = [
+        _tournament(
+          id: 'volei',
+          name: 'Vôlei',
+          startDate: now,
+          sport: 'beachVolleyball',
+        ),
+        _tournament(
+          id: 'rotulo',
+          name: 'Rótulo',
+          startDate: now,
+          sport: 'Vôlei de praia',
+        ),
+        _tournament(
+          id: 'beach',
+          name: 'Beach',
+          startDate: now,
+          sport: 'beach_tennis',
+        ),
+        _tournament(id: 'sem', name: 'Sem esporte', startDate: now),
+      ];
+      final result = sports == null
+          ? filterDiscoveryTournaments(
+              tournaments: tournaments,
+              category: TournamentDiscoveryCategoryFilter.all,
+              openOnly: false,
+            )
+          : filterDiscoveryTournaments(
+              tournaments: tournaments,
+              category: TournamentDiscoveryCategoryFilter.all,
+              openOnly: false,
+              sports: sports,
+            );
+      return [for (final t in result) t.id];
+    }
+
+    test('ausente ou vazio deixa todos', () {
+      expect(ids(null), ['volei', 'rotulo', 'beach', 'sem']);
+      expect(ids(const {}), ['volei', 'rotulo', 'beach', 'sem']);
+    });
+
+    test('casa qualquer grafia do mesmo esporte', () {
+      expect(ids({'beachvolleyball'}), ['volei', 'rotulo']);
+      expect(ids({'beachtennis'}), ['beach']);
+    });
+
+    test('vale para a liga em escada', () {
+      const filter = LadderLeagueFilter(sports: {'padel'});
+      expect(filter.matches(_ladderLeague(sport: 'padel')), isTrue);
+      expect(filter.matches(_ladderLeague(sport: 'beachTennis')), isFalse);
     });
   });
 

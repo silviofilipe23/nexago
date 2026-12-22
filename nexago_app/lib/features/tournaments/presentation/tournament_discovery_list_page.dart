@@ -1,35 +1,35 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/errors/friendly_error_message.dart';
 import '../../../core/layout/nexa_content_width.dart';
-import '../../../core/layout/nexa_page_header.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/search/search_keywords.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_radii.dart';
+import '../../../core/theme/app_motion.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme_colors.dart';
+import '../../../core/theme/system_ui_overlay_style.dart';
 import '../../../core/ui/app_status_views.dart';
 import '../../../core/ui/nexa_async_view.dart';
-import '../../../core/ui/nexa_section_header.dart';
-import '../../../core/ui/nexa_segmented_control.dart';
-import '../../../core/ui/nexa_skeleton.dart';
-import '../../arena/presentation/widgets/arena_dashboard_tokens.dart';
+import '../../../core/ui/rebuild_at.dart';
 import '../data/my_tournament_registrations_repository.dart';
+import '../domain/discovery_spotlight_logic.dart';
+import '../domain/discovery_spotlight_models.dart';
 import '../domain/tournament_discovery_helpers.dart';
-import '../domain/tournament_discovery_hub_logic.dart';
-import '../domain/tournament_discovery_hub_providers.dart';
 import '../domain/tournament_discovery_models.dart';
 import '../domain/tournament_discovery_providers.dart';
-import '../../../core/theme/app_spacing.dart';
-import '../../../core/theme/app_typography.dart';
-import 'widgets/discovery_list/discovery_list_filters_panel.dart';
-import 'widgets/discovery_list/discovery_list_header.dart';
-import 'widgets/discovery_list/discovery_list_stats_row.dart';
-import 'widgets/league_discovery_card.dart';
-import 'widgets/tournament_discovery_card.dart';
+import 'widgets/discovery_spotlight/spotlight_empty_state.dart';
+import 'widgets/discovery_spotlight/spotlight_filters_sheet.dart';
+import 'widgets/discovery_spotlight/spotlight_leagues_notice.dart';
+import 'widgets/discovery_spotlight/spotlight_list_view.dart';
+import 'widgets/discovery_spotlight/spotlight_mode_toggle_button.dart';
+import 'widgets/discovery_spotlight/spotlight_skeleton.dart';
+import 'widgets/discovery_spotlight/spotlight_stage_view.dart';
+import 'widgets/discovery_spotlight/spotlight_top_bar.dart';
 
 void _handleDiscoveryListBack(BuildContext context) {
   if (context.canPop()) {
@@ -39,7 +39,8 @@ void _handleDiscoveryListBack(BuildContext context) {
   context.go('${AppRoutes.discover}?tab=competir');
 }
 
-/// Listagem completa de ligas e torneios (busca, filtros, segmentos).
+/// Torneios e ligas: um pôster por vez (palco) ou a mesma seleção em lista,
+/// com recorte, busca e filtros na barra superior.
 class TournamentDiscoveryListPage extends ConsumerStatefulWidget {
   const TournamentDiscoveryListPage({
     super.key,
@@ -57,39 +58,41 @@ class TournamentDiscoveryListPage extends ConsumerStatefulWidget {
 
 class _TournamentDiscoveryListPageState
     extends ConsumerState<TournamentDiscoveryListPage> {
-  static const _pageSize = 20;
-  static const _horizontalPadding = ArenaDashboardTokens.horizontalPadding;
+  static const _searchDelay = Duration(milliseconds: 350);
 
-  late DiscoveryListSegment _segment = DiscoveryListSegment.all;
-  TournamentDiscoveryCategoryFilter _category =
-      TournamentDiscoveryCategoryFilter.all;
-  bool _openOnly = false;
-  TournamentFormat? _format;
-  DateTime? _dateFrom;
-  double? _priceMax;
-  bool _showFilters = false;
-  late final TextEditingController _priceController = TextEditingController();
-  late bool _searching = widget.initialSearchOpen;
+  /// Rolagem a partir da qual a barra superior ganha fundo.
+  static const double _solidBarOffset = 84;
+  static const double _toggleMargin = AppSpacing.xxl;
+
+  DiscoveryViewMode _mode = DiscoveryViewMode.posters;
+  DiscoveryListSegment _segment = DiscoveryListSegment.all;
+  DiscoveryFilters _filters = DiscoveryFilters.empty;
+  int _index = 0;
+
+  /// Pôster em que o atleta parou. Os dados são ao vivo: se o baralho mudar de
+  /// ordem, ele continua no mesmo evento. Nulo = primeiro do baralho.
+  String? _currentItemId;
+
+  // Com texto inicial a busca já abre: senão a tela ficaria filtrada sem
+  // nada mostrando o porquê.
+  late bool _searching =
+      widget.initialSearchOpen || widget.initialQuery.trim().isNotEmpty;
+  late String _query = widget.initialQuery.trim();
   late final TextEditingController _searchController = TextEditingController(
     text: widget.initialQuery,
   );
-  late final FocusNode _searchFocus = FocusNode();
-  final _scrollController = ScrollController();
+  final FocusNode _searchFocus = FocusNode();
   Timer? _searchDebounce;
-  String _debouncedQuery = '';
-  int _visibleLimit = _pageSize;
+
+  final ScrollController _listController = ScrollController();
+  bool _listScrolled = false;
 
   @override
   void initState() {
     super.initState();
-    _debouncedQuery = widget.initialQuery;
-    _scrollController.addListener(_onScroll);
     _searchController.addListener(_onSearchChanged);
-    if (widget.initialSearchOpen) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _searchFocus.requestFocus();
-      });
-    }
+    _listController.addListener(_onListScroll);
+    if (widget.initialSearchOpen) _focusSearch();
   }
 
   @override
@@ -97,604 +100,534 @@ class _TournamentDiscoveryListPageState
     _searchDebounce?.cancel();
     _searchController.dispose();
     _searchFocus.dispose();
-    _scrollController.dispose();
-    _priceController.dispose();
+    _listController.dispose();
     super.dispose();
   }
 
-  /// Aceita vírgula como separador decimal; vazio/inválido limpa o teto.
-  void _onPriceMaxChanged(String raw) {
-    final parsed = double.tryParse(raw.trim().replaceAll(',', '.'));
-    setState(() {
-      _priceMax = parsed != null && parsed > 0 ? parsed : null;
-      _resetVisibleLimit();
+  // ── Estado ──────────────────────────────────────────────────────────────
+
+  void _focusSearch() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _searchFocus.requestFocus();
     });
   }
 
-  void _resetFilters() {
+  /// Todo recorte novo recomeça do primeiro pôster e do topo da lista.
+  void _applySelection(VoidCallback change) {
     setState(() {
-      _category = TournamentDiscoveryCategoryFilter.all;
-      _format = null;
-      _dateFrom = null;
-      _priceMax = null;
-      _openOnly = false;
-      _priceController.clear();
-      _resetVisibleLimit();
+      change();
+      _index = 0;
+      _currentItemId = null;
+      _listScrolled = false;
     });
-  }
-
-  void _resetVisibleLimit() {
-    _visibleLimit = _pageSize;
-  }
-
-  void _onScroll() {
-    if (!_scrollController.hasClients) return;
-    final pos = _scrollController.position;
-    if (pos.pixels >= pos.maxScrollExtent - 200) {
-      setState(() => _visibleLimit += _pageSize);
-    }
+    if (_listController.hasClients) _listController.jumpTo(0);
   }
 
   void _onSearchChanged() {
-    setState(() {});
     _searchDebounce?.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 350), () {
-      if (mounted) {
-        setState(() {
-          _debouncedQuery = _searchController.text;
-          _resetVisibleLimit();
-        });
-      }
+    // O controller também avisa quando só o cursor anda.
+    if (_searchController.text.trim() == _query) return;
+    _searchDebounce = Timer(_searchDelay, _commitSearch);
+  }
+
+  void _commitSearch() {
+    _searchDebounce?.cancel();
+    final text = _searchController.text.trim();
+    if (!mounted || text == _query) return;
+    _applySelection(() => _query = text);
+  }
+
+  void _openSearch() {
+    setState(() => _searching = true);
+    _focusSearch();
+  }
+
+  void _closeSearch() {
+    _searchFocus.unfocus();
+    _searchController.clear();
+    _commitSearch();
+    setState(() => _searching = false);
+  }
+
+  /// Tocar de novo na sugestão ativa desfaz a busca.
+  void _onSuggestionTap(String suggestion) {
+    final next = _searchController.text.trim() == suggestion ? '' : suggestion;
+    _searchController.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
+    _searchFocus.unfocus();
+    _commitSearch();
+  }
+
+  void _clearAll() {
+    _closeSearch();
+    _applySelection(() => _filters = DiscoveryFilters.empty);
+  }
+
+  void _setMode(DiscoveryViewMode mode) {
+    _searchFocus.unfocus();
+    setState(() {
+      _mode = mode;
+      _listScrolled = false;
     });
   }
 
-  Future<void> _refresh() async {
+  void _onListScroll() {
+    // Durante a troca de modo a lista que sai e a que entra podem coexistir.
+    if (_listController.positions.length != 1) return;
+    final scrolled = _listController.offset > _solidBarOffset;
+    if (scrolled != _listScrolled) setState(() => _listScrolled = scrolled);
+  }
+
+  // ── Dados ───────────────────────────────────────────────────────────────
+
+  void _reloadCatalog() {
     ref.invalidate(discoveryTournamentsProvider);
     ref.invalidate(discoveryLeaguesProvider);
-    ref.invalidate(myTournamentRegistrationsProvider);
-    final query = _debouncedQuery.trim();
-    if (isSearchTermLongEnough(query)) {
-      ref.invalidate(discoveryTournamentKeywordSearchProvider(query));
-      ref.invalidate(discoveryLeagueKeywordSearchProvider(query));
-    }
-    setState(_resetVisibleLimit);
   }
 
-  List<_DiscoveryListRow> _buildRows({
-    required List<DiscoveryLeague> leaguesByQuery,
-    required List<DiscoveryTournament> tournamentsToShow,
-    required bool tournamentsEmpty,
-  }) {
-    final rows = <_DiscoveryListRow>[];
-    if (_segment == DiscoveryListSegment.all ||
-        _segment == DiscoveryListSegment.leagues) {
-      if (leaguesByQuery.isNotEmpty) {
-        rows.add(const _DiscoveryListRow.section('Ligas'));
-        for (final league in leaguesByQuery) {
-          rows.add(_DiscoveryListRow.league(league));
-        }
-      }
+  void _reloadLeagues() => ref.invalidate(discoveryLeaguesProvider);
+
+  Future<void> _refresh() async {
+    _reloadCatalog();
+    ref.invalidate(myTournamentRegistrationsProvider);
+    if (isSearchTermLongEnough(_query)) {
+      ref.invalidate(discoveryTournamentKeywordSearchProvider(_query));
+      ref.invalidate(discoveryLeagueKeywordSearchProvider(_query));
     }
-    if (_segment == DiscoveryListSegment.all ||
-        _segment == DiscoveryListSegment.tournaments) {
-      rows.add(const _DiscoveryListRow.section('Torneios'));
-      if (tournamentsEmpty) {
-        rows.add(const _DiscoveryListRow.emptyTournaments());
-      } else {
-        for (final tournament in tournamentsToShow) {
-          rows.add(_DiscoveryListRow.tournament(tournament));
-        }
-      }
-    }
-    return rows;
   }
+
+  /// Resultado do servidor quando ele trouxe algo; senão, a lista inteira com
+  /// a busca local por texto.
+  _SearchPools _watchPools({
+    required List<DiscoveryTournament> tournaments,
+    required List<DiscoveryLeague> leagues,
+    required List<String> suggestions,
+  }) {
+    // Sugestão sai dos dados já carregados: o servidor só acharia quem tem o
+    // esporte ou a arena nas palavras-chave e esconderia o resto.
+    if (!isSearchTermLongEnough(_query) || suggestions.contains(_query)) {
+      return _SearchPools(
+        tournaments: tournaments,
+        leagues: leagues,
+        tournamentQuery: _query,
+        leagueQuery: _query,
+      );
+    }
+    final tournamentHits = ref.watch(
+      discoveryTournamentKeywordSearchProvider(_query),
+    );
+    final leagueHits = ref.watch(discoveryLeagueKeywordSearchProvider(_query));
+    final foundTournaments = _hitsOrNull(tournamentHits);
+    final foundLeagues = _hitsOrNull(leagueHits);
+    return _SearchPools(
+      tournaments: foundTournaments ?? tournaments,
+      leagues: foundLeagues ?? leagues,
+      tournamentQuery: foundTournaments == null ? _query : '',
+      leagueQuery: foundLeagues == null ? _query : '',
+      loading: (tournamentHits.isLoading && !tournamentHits.hasValue) ||
+          (leagueHits.isLoading && !leagueHits.hasValue),
+    );
+  }
+
+  static List<T>? _hitsOrNull<T>(AsyncValue<List<T>> result) {
+    if (result.hasError) return null;
+    final hits = result.valueOrNull;
+    return hits == null || hits.isEmpty ? null : hits;
+  }
+
+  /// Próxima abertura de inscrição: quem está parado na tela vê o botão
+  /// liberar na hora marcada, sem precisar rolar nem atualizar.
+  static DateTime? _nextOpening(List<DiscoveryTournament> tournaments) {
+    final now = DateTime.now();
+    DateTime? next;
+    for (final tournament in tournaments) {
+      final opensAt = tournament.registrationOpensAt;
+      if (opensAt == null || !opensAt.isAfter(now)) continue;
+      if (next == null || opensAt.isBefore(next)) next = opensAt;
+    }
+    return next;
+  }
+
+  /// O [RebuildAt] agenda um instante só e, ao disparar, refaz apenas o corpo:
+  /// refazer a página escolhe a abertura seguinte.
+  void _scheduleFollowingOpening() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  // ── Navegação ───────────────────────────────────────────────────────────
+
+  void _open({
+    required SpotlightItemKind kind,
+    DiscoveryTournament? tournament,
+    DiscoveryLeague? league,
+  }) {
+    _searchFocus.unfocus();
+    if (kind == SpotlightItemKind.league && league != null) {
+      context.pushNamed(
+        AppRouteNames.leagueDetail,
+        pathParameters: {'leagueId': league.id},
+      );
+      return;
+    }
+    if (tournament == null) return;
+    context.pushNamed(
+      AppRouteNames.tournamentDetail,
+      pathParameters: {'tournamentId': tournament.id},
+    );
+  }
+
+  Future<void> _openFilters({
+    required _SpotlightQuery query,
+    required List<DiscoveryTournament> tournaments,
+    required List<DiscoveryLeague> leagues,
+  }) async {
+    _searchFocus.unfocus();
+    final applied = await showSpotlightFiltersSheet(
+      context,
+      initial: _filters,
+      sportOptions: discoverySportOptions(
+        tournaments: tournaments,
+        leagues: leagues,
+      ),
+      dateShortcuts: discoveryDateShortcuts(query.now),
+      priceStops: discoveryPriceStops(tournaments),
+      countFor: (draft) => query.run(draft).resultCount,
+    );
+    if (!mounted || applied == null || applied == _filters) return;
+    _applySelection(() => _filters = applied);
+  }
+
+  // ── Tela ────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final tournamentsAsync = ref.watch(discoveryTournamentsProvider);
-    final searchQuery = _debouncedQuery;
-    final useKeywordSearch = isSearchTermLongEnough(searchQuery);
-    final keywordSearchAsync = useKeywordSearch
-        ? ref.watch(discoveryTournamentKeywordSearchProvider(searchQuery))
-        : null;
-    final leagueKeywordSearchAsync = useKeywordSearch
-        ? ref.watch(discoveryLeagueKeywordSearchProvider(searchQuery))
-        : null;
-    final leaguesAsync = ref.watch(discoveryLeaguesProvider);
-    final stats = ref.watch(tournamentHubStatsProvider);
-    final myRegs = ref.watch(myTournamentRegistrationsProvider);
-    final regsByTournament = ref.watch(myRegistrationsByTournamentProvider);
-
-    return Scaffold(
-      backgroundColor: theme.colorScheme.surfaceContainerLowest,
-      body: SafeArea(
-        top: false,
-        bottom: false,
-        child: NexaAsyncView<List<DiscoveryTournament>>(
-          value: tournamentsAsync,
-          skeleton: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(
-              _horizontalPadding,
-              24,
-              _horizontalPadding,
-              24,
-            ),
-            child: const Column(
-              children: [
-                NexaSkeleton(height: 210, radius: AppRadii.lgAll),
-                SizedBox(height: 10),
-                NexaSkeleton(height: 210, radius: AppRadii.lgAll),
-                SizedBox(height: 10),
-                NexaSkeleton(height: 210, radius: AppRadii.lgAll),
-              ],
-            ),
-          ),
-          onRetry: () {
-            ref.invalidate(discoveryTournamentsProvider);
-            ref.invalidate(discoveryLeaguesProvider);
-          },
-          data: (allTournaments) {
-            final allLeagues = leaguesAsync.valueOrNull ?? const [];
-            final leaguesFailed =
-                leaguesAsync.hasError && !leaguesAsync.hasValue;
-            final keywordTournaments = keywordSearchAsync?.valueOrNull;
-            final useKeywordTournamentResults = useKeywordSearch &&
-                keywordSearchAsync != null &&
-                !keywordSearchAsync.hasError &&
-                keywordTournaments != null &&
-                keywordTournaments.isNotEmpty;
-
-            final keywordLeagues = leagueKeywordSearchAsync?.valueOrNull;
-            final useKeywordLeagueResults = useKeywordSearch &&
-                leagueKeywordSearchAsync != null &&
-                !leagueKeywordSearchAsync.hasError &&
-                keywordLeagues != null &&
-                keywordLeagues.isNotEmpty;
-
-            final keywordSearchLoading = useKeywordSearch &&
-                ((keywordSearchAsync?.isLoading == true &&
-                        !keywordSearchAsync!.hasValue) ||
-                    (leagueKeywordSearchAsync?.isLoading == true &&
-                        !leagueKeywordSearchAsync!.hasValue)) &&
-                !useKeywordTournamentResults &&
-                !useKeywordLeagueResults;
-
-            final tournamentPool = useKeywordTournamentResults
-                ? keywordTournaments
-                : allTournaments;
-
-            final filtered = filterDiscoveryTournaments(
-              tournaments: tournamentPool,
-              category: _category,
-              openOnly: _openOnly,
-              format: _format,
-              dateFrom: _dateFrom,
-              priceMax: _priceMax,
-            );
-            final filteredByQuery = useKeywordTournamentResults
-                ? filtered
-                : filterTournamentsByQuery(
-                    filtered,
-                    searchQuery,
-                  );
-            final sortedTournaments = sortDiscoveryTournamentsByDateProximity(
-              filteredByQuery,
-            );
-            final leagueSource =
-                useKeywordLeagueResults ? keywordLeagues : allLeagues;
-            final leagues = visibleLeaguesForTournaments(
-              leagues: leagueSource,
-              filteredTournaments: sortedTournaments,
-              ladderFilter: LadderLeagueFilter(
-                category: _category,
-                openOnly: _openOnly,
-                dateFrom: _dateFrom,
-              ),
-            );
-            final leaguesByQuery = sortDiscoveryLeaguesByDateProximity(
-              useKeywordLeagueResults
-                  ? leagues
-                  : filterLeaguesByQuery(leagues, searchQuery),
-              sortedTournaments,
-            );
-            final standalone = standaloneTournaments(
-              leagues: allLeagues,
-              filteredTournaments: sortedTournaments,
-            );
-            final filteredIds = sortedTournaments.map((t) => t.id).toSet();
-            final tournamentsToShow = _segment == DiscoveryListSegment.all
-                ? standalone
-                : sortedTournaments;
-            final rows = _buildRows(
-              leaguesByQuery: leaguesByQuery,
-              tournamentsToShow: tournamentsToShow,
-              tournamentsEmpty: tournamentsToShow.isEmpty,
-            );
-            final visibleRows = rows.take(_visibleLimit).toList();
-            final hasMoreRows = rows.length > visibleRows.length;
-
-            // No tablet a vitrine fica numa coluna de leitura (até 720).
-            return NexaReadableInset(
-              builder: (context, inset) => Padding(
-              padding: EdgeInsets.symmetric(horizontal: inset),
-              child: NexaPageHeader(
-              padding: const EdgeInsets.fromLTRB(
-                _horizontalPadding,
-                0,
-                _horizontalPadding,
-                12,
-              ),
-              topGap: 4,
-              header: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  DiscoveryListHeader(
-                    searching: _searching,
-                    controller: _searchController,
-                    focusNode: _searchFocus,
-                    onBack: () => _handleDiscoveryListBack(context),
-                    onToggleSearch: () {
-                      setState(() => _searching = !_searching);
-                      if (!_searching) {
-                        _searchController.clear();
-                        _searchFocus.unfocus();
-                        _resetVisibleLimit();
-                      } else {
-                        _searchFocus.requestFocus();
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  // Ordem da toolbar do portal: abas → pills de stats →
-                  // "Mais filtros" com badge de ativos.
-                  NexaSegmentedControl<DiscoveryListSegment>(
-                    segments: const [
-                      NexaSegment(
-                        value: DiscoveryListSegment.all,
-                        label: 'Tudo',
-                      ),
-                      NexaSegment(
-                        value: DiscoveryListSegment.tournaments,
-                        label: 'Torneios',
-                      ),
-                      NexaSegment(
-                        value: DiscoveryListSegment.leagues,
-                        label: 'Ligas',
-                      ),
-                    ],
-                    selected: _segment,
-                    onChanged: (s) => setState(() {
-                      _segment = s;
-                      _resetVisibleLimit();
-                    }),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: DiscoveryListStatsRow(stats: stats),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      _MoreFiltersButton(
-                        active: _showFilters,
-                        count: discoveryActiveFilterCount(
-                          category: _category,
-                          openOnly: _openOnly,
-                          format: _format,
-                          dateFrom: _dateFrom,
-                          priceMax: _priceMax,
-                        ),
-                        onTap: () => setState(
-                          () => _showFilters = !_showFilters,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              child: RefreshIndicator(
-                color: AppColors.brand,
-                onRefresh: _refresh,
-                child: CustomScrollView(
-                  controller: _scrollController,
-                  physics: const AlwaysScrollableScrollPhysics(
-                    parent: BouncingScrollPhysics(),
-                  ),
-                  slivers: [
-                    // O painel de filtros e o aviso de ligas rolam com a
-                    // lista: dentro do header fixo eles espremeriam a tela
-                    // (e estourariam a altura no aparelho pequeno).
-                    if (_showFilters ||
-                        (leaguesFailed &&
-                            _segment != DiscoveryListSegment.tournaments))
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(
-                          _horizontalPadding,
-                          12,
-                          _horizontalPadding,
-                          0,
-                        ),
-                        sliver: SliverToBoxAdapter(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (_showFilters)
-                                DiscoveryListFiltersPanel(
-                                  category: _category,
-                                  format: _format,
-                                  dateFrom: _dateFrom,
-                                  priceMaxController: _priceController,
-                                  openOnly: _openOnly,
-                                  onCategoryChanged: (v) => setState(() {
-                                    _category = v;
-                                    _resetVisibleLimit();
-                                  }),
-                                  onFormatChanged: (v) => setState(() {
-                                    _format = v;
-                                    _resetVisibleLimit();
-                                  }),
-                                  onDateFromChanged: (v) => setState(() {
-                                    _dateFrom = v;
-                                    _resetVisibleLimit();
-                                  }),
-                                  onPriceMaxChanged: _onPriceMaxChanged,
-                                  onOpenOnlyChanged: (v) => setState(() {
-                                    _openOnly = v;
-                                    _resetVisibleLimit();
-                                  }),
-                                  onReset: _resetFilters,
-                                ),
-                              if (leaguesFailed &&
-                                  _segment !=
-                                      DiscoveryListSegment.tournaments) ...[
-                                const SizedBox(height: 10),
-                                AppInlineErrorView(
-                                  message: 'Não foi possível carregar ligas.',
-                                  error: leaguesAsync.error,
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    if (keywordSearchLoading)
-                      const SliverToBoxAdapter(
-                        child: NexaListSkeleton.cards(cardHeight: 132),
-                      )
-                    else if (rows.isEmpty)
-                      SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: _segment == DiscoveryListSegment.leagues
-                            ? const AppEmptyView(
-                                icon: Icons.flag_outlined,
-                                title: 'Nenhuma liga encontrada',
-                                subtitle:
-                                    'Nenhuma liga encontrada com esses filtros.',
-                              )
-                            : const AppEmptyView(
-                                icon: Icons.emoji_events_outlined,
-                                title: 'Nenhum torneio encontrado',
-                                subtitle:
-                                    'Nenhum torneio encontrado com esses filtros.',
-                              ),
-                      )
-                    else
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(
-                          _horizontalPadding,
-                          8,
-                          _horizontalPadding,
-                          24,
-                        ),
-                        sliver: SliverList(
-                          delegate: SliverChildBuilderDelegate(
-                            (context, index) {
-                              if (index == visibleRows.length) {
-                                if (hasMoreRows) {
-                                  return const Padding(
-                                    padding: EdgeInsets.symmetric(vertical: 16),
-                                    child: Center(
-                                      child: CircularProgressIndicator(
-                                        color: AppColors.brand,
-                                        strokeWidth: 2,
-                                      ),
-                                    ),
-                                  );
-                                }
-                                return const SizedBox(height: 8);
-                              }
-
-                              final row = visibleRows[index];
-                              return switch (row.kind) {
-                                _DiscoveryListRowKind.sectionTitle => Padding(
-                                    padding: EdgeInsets.only(
-                                      top: index == 0 ? 0 : 14,
-                                      bottom: 10,
-                                    ),
-                                    child: NexaSectionHeader(
-                                      title: row.sectionTitle!,
-                                      padding: EdgeInsets.zero,
-                                    ),
-                                  ),
-                                _DiscoveryListRowKind.league => Padding(
-                                    padding: const EdgeInsets.only(bottom: 10),
-                                    child: LeagueDiscoveryCard(
-                                      league: row.league!,
-                                      tournamentCount: leagueTournamentCount(
-                                        row.league!,
-                                        filteredIds,
-                                      ),
-                                      enrolled: leagueHasRegistration(
-                                        league: row.league!,
-                                        regs: myRegs.valueOrNull ?? const [],
-                                      ),
-                                      open: leagueHasOpenTournaments(
-                                        league: row.league!,
-                                        tournaments: sortedTournaments,
-                                      ),
-                                      onTap: () => context.pushNamed(
-                                        AppRouteNames.leagueDetail,
-                                        pathParameters: {
-                                          'leagueId': row.league!.id,
-                                        },
-                                      ),
-                                    ),
-                                  ),
-                                _DiscoveryListRowKind.tournament => Padding(
-                                    padding: const EdgeInsets.only(bottom: 10),
-                                    child: TournamentDiscoveryCard(
-                                      tournament: row.tournament!,
-                                      registration:
-                                          regsByTournament[row.tournament!.id],
-                                      onTap: () => context.pushNamed(
-                                        AppRouteNames.tournamentDetail,
-                                        pathParameters: {
-                                          'tournamentId': row.tournament!.id,
-                                        },
-                                      ),
-                                    ),
-                                  ),
-                                _DiscoveryListRowKind.emptyTournaments => Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 24,
-                                    ),
-                                    child: Text(
-                                      'Nenhum torneio encontrado com esses filtros.',
-                                      textAlign: TextAlign.center,
-                                      style: theme.textTheme.bodyMedium?.copyWith(
-                                        color: context.themeColors.onSurfaceMuted,
-                                      ),
-                                    ),
-                                  ),
-                              };
-                            },
-                            childCount: visibleRows.length + 1,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            ),
-            );
+    final tournaments = ref.watch(discoveryTournamentsProvider).valueOrNull;
+    final opening = _nextOpening(tournaments ?? const []);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // No escuro os ícones ficam claros; no claro o palco é claro também.
+      value: systemUiOverlayForBrightness(Theme.of(context).brightness),
+      child: Scaffold(
+        backgroundColor: context.themeColors.canvas,
+        // O teclado cobre o painel em vez de espremer o pôster.
+        resizeToAvoidBottomInset: false,
+        body: RebuildAt(
+          instant: opening,
+          builder: (context, now) {
+            if (opening != null && !now.isBefore(opening)) {
+              _scheduleFollowingOpening();
+            }
+            return _buildBody(context, now);
           },
         ),
       ),
     );
   }
+
+  Widget _buildBody(BuildContext context, DateTime now) {
+    final tournamentsAsync = ref.watch(discoveryTournamentsProvider);
+    final leaguesAsync = ref.watch(discoveryLeaguesProvider);
+    final registrations =
+        ref.watch(myTournamentRegistrationsProvider).valueOrNull ?? const [];
+    final tournaments = tournamentsAsync.valueOrNull;
+    final leagues = leaguesAsync.valueOrNull ?? const <DiscoveryLeague>[];
+
+    final suggestions = _searching && tournaments != null
+        ? discoverySearchSuggestions(tournaments: tournaments, leagues: leagues)
+        : const <String>[];
+    final pools = _watchPools(
+      tournaments: tournaments ?? const [],
+      leagues: leagues,
+      suggestions: suggestions,
+    );
+    final query = _SpotlightQuery(
+      pools: pools,
+      allTournaments: tournaments ?? const [],
+      allLeagues: leagues,
+      registrations: registrations,
+      segment: _segment,
+      now: now,
+    );
+    final barInset =
+        MediaQuery.paddingOf(context).top + SpotlightTopBar.contentHeight;
+    final stateInset = suggestions.isEmpty
+        ? barInset
+        : barInset + SpotlightTopBar.suggestionsHeight;
+    final error = tournamentsAsync.error;
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        NexaAsyncView<List<DiscoveryTournament>>(
+          value: tournamentsAsync,
+          skeleton: SpotlightSkeleton(topInset: barInset),
+          errorMessage: error == null
+              ? ''
+              : friendlyErrorMessage(
+                  error,
+                  action: 'Não foi possível carregar os torneios',
+                ),
+          onRetry: _reloadCatalog,
+          data: (_) => _buildContent(
+            spotlight: query.run(_filters),
+            leaguesAsync: leaguesAsync,
+            searchLoading: pools.loading,
+            barInset: barInset,
+            stateInset: stateInset,
+          ),
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: SpotlightTopBar(
+            segment: _segment,
+            onSegmentChanged: (segment) {
+              if (segment == _segment) return;
+              _applySelection(() => _segment = segment);
+            },
+            onBack: () => _handleDiscoveryListBack(context),
+            searching: _searching,
+            searchController: _searchController,
+            searchFocus: _searchFocus,
+            onOpenSearch: _openSearch,
+            onCloseSearch: _closeSearch,
+            suggestions: suggestions,
+            onSuggestionTap: _onSuggestionTap,
+            activeFilterCount: _filters.activeCount,
+            onOpenFilters: tournaments == null
+                ? null
+                : () => _openFilters(
+                      query: query,
+                      tournaments: tournaments,
+                      leagues: leagues,
+                    ),
+            solid: _mode == DiscoveryViewMode.list &&
+                (_listScrolled || _searching),
+            onPhoto: context.themeColors.isDark,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildContent({
+    required DiscoverySpotlight spotlight,
+    required AsyncValue<List<DiscoveryLeague>> leaguesAsync,
+    required bool searchLoading,
+    required double barInset,
+    required double stateInset,
+  }) {
+    final leaguesError = leaguesAsync.hasValue ? null : leaguesAsync.error;
+    final Widget child;
+    if (spotlight.isEmpty) {
+      child = _buildWithoutResults(
+        leaguesError: leaguesError,
+        loading: searchLoading || leaguesAsync.isLoading,
+        topInset: stateInset,
+      );
+    } else if (_mode == DiscoveryViewMode.posters) {
+      child = _buildStage(spotlight, stateInset, leaguesError);
+    } else {
+      child = _buildList(spotlight, barInset, leaguesError);
+    }
+    return AnimatedSwitcher(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : AppMotion.base,
+      layoutBuilder: (current, previous) => Stack(
+        fit: StackFit.expand,
+        children: [...previous, if (current != null) current],
+      ),
+      child: child,
+    );
+  }
+
+  Widget _buildWithoutResults({
+    required Object? leaguesError,
+    required bool loading,
+    required double topInset,
+  }) {
+    if (loading) {
+      return SpotlightSkeleton(
+        key: const ValueKey('loading'),
+        topInset: topInset,
+      );
+    }
+    // "Nenhuma liga" seria mentira: elas não carregaram.
+    if (leaguesError != null && _segment == DiscoveryListSegment.leagues) {
+      return SpotlightCenteredState(
+        key: const ValueKey('leagues-error'),
+        topInset: topInset,
+        child: AppErrorView(
+          title: 'Algo deu errado',
+          message: friendlyErrorMessage(
+            leaguesError,
+            action: 'Não foi possível carregar as ligas',
+          ),
+          onRetry: _reloadLeagues,
+        ),
+      );
+    }
+    final canClear = _filters.isActive || _query.isNotEmpty;
+    return SpotlightEmptyState(
+      key: const ValueKey('empty'),
+      segment: _segment,
+      topInset: topInset,
+      onClear: canClear ? _clearAll : null,
+    );
+  }
+
+  Widget _buildStage(
+    DiscoverySpotlight spotlight,
+    double topInset,
+    Object? leaguesError,
+  ) {
+    final showNotice =
+        leaguesError != null && _segment != DiscoveryListSegment.tournaments;
+    final deck = spotlight.deck;
+    final kept = _currentItemId == null
+        ? 0
+        : deck.indexWhere((item) => item.id == _currentItemId);
+    final index = kept >= 0 ? kept : _index.clamp(0, deck.length - 1);
+    return SpotlightStageView(
+      key: const ValueKey('stage'),
+      items: deck,
+      index: index,
+      onIndexChanged: (next) => setState(() {
+        _index = next;
+        _currentItemId = next < deck.length ? deck[next].id : null;
+      }),
+      onOpenItem: (item) => _open(
+        kind: item.kind,
+        tournament: item.tournament,
+        league: item.league,
+      ),
+      onToggleMode: () => _setMode(DiscoveryViewMode.list),
+      topInset: topInset,
+      notice:
+          showNotice ? SpotlightLeaguesNotice(onRetry: _reloadLeagues) : null,
+    );
+  }
+
+  Widget _buildList(
+    DiscoverySpotlight spotlight,
+    double topInset,
+    Object? leaguesError,
+  ) {
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
+    // O teclado cobre a tela em vez de encolhê-la: o fim da lista precisa
+    // subir por cima dele.
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final hero = spotlight.deck.first;
+    return Stack(
+      key: const ValueKey('list'),
+      fit: StackFit.expand,
+      children: [
+        SpotlightListView(
+          controller: _listController,
+          sections: spotlight.sections,
+          summaryLabel: spotlight.summaryLabel,
+          onOpenRow: (row) => _open(
+            kind: row.kind,
+            tournament: row.tournament,
+            league: row.league,
+          ),
+          onOpenMine: (card) => _open(
+            kind: card.kind,
+            tournament: card.tournament,
+            league: card.league,
+          ),
+          onRefresh: _refresh,
+          topInset: topInset,
+          bottomInset: keyboard +
+              safeBottom +
+              _toggleMargin +
+              SpotlightModeToggleButton.size,
+          heroCoverUrl: hero.coverUrl,
+          heroSport: hero.sport,
+          leaguesError: _segment == DiscoveryListSegment.tournaments
+              ? null
+              : leaguesError,
+        ),
+        NexaReadableInset(
+          builder: (context, inset) => Align(
+            alignment: Alignment.bottomRight,
+            child: Padding(
+              padding: EdgeInsets.only(
+                right: inset + AppSpacing.screenH,
+                bottom: safeBottom + _toggleMargin,
+              ),
+              child: SpotlightModeToggleButton(
+                mode: DiscoveryViewMode.list,
+                onTap: () => _setMode(DiscoveryViewMode.posters),
+                onPhoto: context.themeColors.isDark,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
-/// Botão "Mais filtros" da toolbar (paridade com o portal): abre o painel
-/// colapsável e mostra o número de filtros ativos.
-class _MoreFiltersButton extends StatelessWidget {
-  const _MoreFiltersButton({
-    required this.active,
-    required this.count,
-    required this.onTap,
+/// De onde saem torneios e ligas para a busca atual.
+class _SearchPools {
+  const _SearchPools({
+    required this.tournaments,
+    required this.leagues,
+    required this.tournamentQuery,
+    required this.leagueQuery,
+    this.loading = false,
   });
 
-  final bool active;
-  final int count;
-  final VoidCallback onTap;
+  final List<DiscoveryTournament> tournaments;
+  final List<DiscoveryLeague> leagues;
+  final String tournamentQuery;
+  final String leagueQuery;
+  final bool loading;
+}
 
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    final accent = active || count > 0 ? AppColors.brand : colors.onSurfaceMuted;
+/// Tudo que define o resultado, menos os filtros: a folha roda o mesmo
+/// recorte com o rascunho dela para contar.
+class _SpotlightQuery {
+  const _SpotlightQuery({
+    required this.pools,
+    required this.allTournaments,
+    required this.allLeagues,
+    required this.registrations,
+    required this.segment,
+    required this.now,
+  });
 
-    return Material(
-      color: active
-          ? AppColors.brand.withValues(alpha: 0.12)
-          : colors.surfaceRaised,
-      borderRadius: AppRadii.pillAll,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.sm + 1,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: AppRadii.pillAll,
-            border: Border.all(color: accent.withValues(alpha: 0.35)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.tune_rounded, size: 15, color: accent),
-              const SizedBox(width: AppSpacing.xs + 2),
-              Text(
-                'Filtros',
-                style: AppTypography.labelS.copyWith(color: accent),
-              ),
-              if (count > 0) ...[
-                const SizedBox(width: AppSpacing.xs + 2),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 1,
-                  ),
-                  decoration: const BoxDecoration(
-                    color: AppColors.brand,
-                    borderRadius: AppRadii.pillAll,
-                  ),
-                  child: Text(
-                    '$count',
-                    style: AppTypography.mono(
-                      fontSize: 10,
-                      color: AppColors.black,
-                      height: 1.2,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
+  final _SearchPools pools;
+
+  /// Sem o corte da busca: a régua das ligas e o resumo contam por aqui.
+  final List<DiscoveryTournament> allTournaments;
+  final List<DiscoveryLeague> allLeagues;
+  final List<MyTournamentRegistration> registrations;
+  final DiscoveryListSegment segment;
+  final DateTime now;
+
+  DiscoverySpotlight run(DiscoveryFilters filters) {
+    return buildDiscoverySpotlight(
+      DiscoverySpotlightInput(
+        tournaments: pools.tournaments,
+        leagues: pools.leagues,
+        allTournaments: allTournaments,
+        allLeagues: allLeagues,
+        registrations: registrations,
+        segment: segment,
+        filters: filters,
+        now: now,
+        tournamentQuery: pools.tournamentQuery,
+        leagueQuery: pools.leagueQuery,
       ),
     );
   }
-}
-
-enum DiscoveryListSegment { all, tournaments, leagues }
-
-enum _DiscoveryListRowKind {
-  sectionTitle,
-  league,
-  tournament,
-  emptyTournaments,
-}
-
-class _DiscoveryListRow {
-  const _DiscoveryListRow.section(this.sectionTitle)
-      : kind = _DiscoveryListRowKind.sectionTitle,
-        league = null,
-        tournament = null;
-
-  const _DiscoveryListRow.league(this.league)
-      : kind = _DiscoveryListRowKind.league,
-        sectionTitle = null,
-        tournament = null;
-
-  const _DiscoveryListRow.tournament(this.tournament)
-      : kind = _DiscoveryListRowKind.tournament,
-        sectionTitle = null,
-        league = null;
-
-  const _DiscoveryListRow.emptyTournaments()
-      : kind = _DiscoveryListRowKind.emptyTournaments,
-        sectionTitle = null,
-        league = null,
-        tournament = null;
-
-  final _DiscoveryListRowKind kind;
-  final String? sectionTitle;
-  final DiscoveryLeague? league;
-  final DiscoveryTournament? tournament;
 }
 
 bool leagueHasRegistration({

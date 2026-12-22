@@ -253,7 +253,15 @@ export function awardLabel(
   return custom ? custom : awardName;
 }
 
-type VotingMatch = {matchType: string; status: unknown; teamAId: string; teamBId: string; winnerId: string};
+type VotingMatch = {
+  matchType: string;
+  status: unknown;
+  teamAId: string;
+  teamBId: string;
+  winnerId: string;
+  /** 3º lugar decidido fora de um jogo de 3º lugar (Rei/Rainha da Praia); só na final. */
+  thirdTeamId?: string;
+};
 
 function loserOf(m: VotingMatch): string | null {
   if (!m.winnerId) return null;
@@ -278,6 +286,8 @@ export function placementFromMatches(matches: readonly VotingMatch[]): Map<strin
     result.set(third.winnerId, 3);
     const fourth = loserOf(third);
     if (fourth) result.set(fourth, 4);
+  } else if (final?.thirdTeamId) {
+    result.set(final.thirdTeamId, 3);
   } else if (final) {
     const finalists = new Set([final.teamAId, final.teamBId]);
     for (const m of done) {

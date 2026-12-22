@@ -51,6 +51,21 @@ test("assertPickIsAllowed aceita escolha do time B", () => {
   );
 });
 
+test("assertPickIsAllowed recusa partida do Rei/Rainha da Praia, que não vale palpite", () => {
+  assertThrowsHttpsError(
+    () =>
+      assertPickIsAllowed(
+        {
+          tournamentId: "t1", status: "Scheduled", matchType: "kob_round",
+          teamAId: "kobside_a_c", teamBId: "kobside_b_d",
+        },
+        "t1",
+        "kobside_a_c",
+      ),
+    "failed-precondition",
+  );
+});
+
 // —— pick rejeitado após início da partida ——
 
 test("assertPickIsAllowed rejeita partida In Progress", () => {

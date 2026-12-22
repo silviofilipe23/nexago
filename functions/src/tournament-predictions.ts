@@ -8,7 +8,7 @@ import {
 import * as logger from "firebase-functions/logger";
 
 import {artifactsMatchesPath, getFirebaseProjectId} from "./firebase-paths";
-import {isMatchScheduled} from "./match-status";
+import {isKingOfBeachMatch, isMatchScheduled} from "./match-status";
 import {isFinalMatchType} from "./tournament-completion";
 import {
   parseGamificationSummary,
@@ -52,6 +52,7 @@ export function bracketPredictionEventId(matchId: string, userId: string): strin
 // ─────────────────────────── validação de picks ───────────────────────────
 
 export interface PredictableMatchLookup {
+  matchType?: unknown;
   tournamentId?: unknown;
   status?: unknown;
   teamAId?: unknown;
@@ -78,6 +79,13 @@ export function assertPickIsAllowed(
     throw new HttpsError(
       "invalid-argument",
       "Partida não pertence a este torneio",
+    );
+  }
+  if (isKingOfBeachMatch(match.matchType)) {
+    throw new HttpsError(
+      "failed-precondition",
+      "Partidas de Rei e Rainha da Praia não recebem palpites",
+      {reason: "kob_no_predictions"},
     );
   }
   if (!isMatchScheduled(match.status)) {

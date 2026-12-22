@@ -1,7 +1,7 @@
 import {onCall, HttpsError} from "firebase-functions/v2/https";
 import {getFirestore, FieldValue, type Firestore} from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
-import {isDuelMatch, isMatchCompleted, isMatchInProgress} from "./match-status";
+import {isDuelMatch, isKingOfBeachMatch, isMatchCompleted, isMatchInProgress} from "./match-status";
 import {isWalkoverMatch} from "./rating-engine";
 import {syncTournamentLiveMatchesNow} from "./tournament-live-matches";
 import {revokeLeagueStagePointsForMatch} from "./league-ranking";
@@ -92,6 +92,9 @@ async function knockoutSlotClears(
   matchesPath: string,
   match: Record<string, unknown>,
 ): Promise<WalkoverSlotClear[]> {
+  // Rei/Rainha da Praia não avança vencedor (`advanceBracketWinnerInternal`), e a
+  // conta sem fiação abaixo cairia em outro jogo do rodízio.
+  if (isKingOfBeachMatch(match.matchType)) return [];
   const tournamentId = String(match.tournamentId ?? "").trim();
   const categoryId = String(match.categoryId ?? "").trim();
   const winnerId = String(match.winnerId ?? "").trim();

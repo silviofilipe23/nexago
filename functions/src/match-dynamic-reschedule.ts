@@ -4,7 +4,7 @@ import {
   type Firestore,
 } from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
-import {isMatchCanceled, isMatchCompleted} from "./match-status";
+import {isKingOfBeachMatch, isMatchCanceled, isMatchCompleted} from "./match-status";
 import {deliverNotificationToUser} from "./notification-delivery";
 import {eventTimeLabel} from "./event-timezone";
 import {loadTeamMemberUids} from "./tournament-team-roster";
@@ -12,7 +12,9 @@ import {
   allocateCourtSlots,
   loadTournamentMatches,
   matchDurationMin,
+  matchRosterTeamIds,
   matchTeamIds,
+  seedKobSchedule,
 } from "./match-schedule-allocation";
 
 /** Atraso no início a partir do qual a cascata considera que a fila escorregou. */
@@ -201,7 +203,8 @@ export async function recalculateCourtSchedule(
   for (const doc of allMatches) {
     if (reassignIds.has(doc.id)) continue;
     const d = doc.data();
-    if (!d.scheduleTime) continue;
+    // Rei/Rainha da Praia tem a sua própria conta (`seedKobSchedule`, abaixo).
+    if (!d.scheduleTime || isKingOfBeachMatch(d.matchType)) continue;
     const start = (d.scheduleTime as Timestamp).toDate();
     const end = d.scheduleEndTime ?
       (d.scheduleEndTime as Timestamp).toDate() :
@@ -237,6 +240,10 @@ export async function recalculateCourtSchedule(
     avoidAthleteConflict: true,
     dayStart: trigger.anchor,
     minStartById,
+    kobSchedule: seedKobSchedule(
+      allMatches.filter((doc) => !reassignIds.has(doc.id)).map((doc) => doc.data()),
+      config.durationMin,
+    ),
   });
 
   const matchesById = new Map(reassign.map((doc) => [doc.id, doc] as const));
@@ -259,7 +266,7 @@ export async function recalculateCourtSchedule(
     }
     shifts.push({
       matchId: slot.matchId,
-      teamIds: matchTeamIds(data),
+      teamIds: matchRosterTeamIds(data),
       oldStart,
       newStart: slot.start,
       courtLabel: String(data.courtName ?? trigger.courtId),

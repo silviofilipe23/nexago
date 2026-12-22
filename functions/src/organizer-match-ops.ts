@@ -25,6 +25,7 @@ import {
 } from "./match-status";
 import {syncTournamentLiveMatchesNow} from "./tournament-live-matches";
 import {kobChampionTeamId} from "./king-of-beach-builder";
+import {isSameKobCategory, kobWaitsForLaterDay} from "./king-of-beach-schedule";
 import {shouldAdvanceKocPhase, tryAdvanceKocPhase} from "./koc-phase-advance";
 import {tryAwardLeagueStagePointsForMatch} from "./league-ranking";
 import {applyBracketAdvances, canFillBracketSlot} from "./category-bracket-advance";
@@ -55,6 +56,7 @@ import {
   matchRosterTeamIds,
   matchTeamIds,
   loadTournamentMatches,
+  seedKobSchedule,
 } from "./match-schedule-allocation";
 import {handleDynamicRescheduleOnMatchUpdate} from "./match-dynamic-reschedule";
 import {loadTeamMemberUids} from "./tournament-team-roster";
@@ -97,7 +99,7 @@ export interface RestConflict {
 /** Janela assumida quando a partida não tem `scheduleEndTime` gravado. */
 const FALLBACK_SLOT_MIN = 50;
 
-function detectRestConflict(
+export function detectRestConflict(
   target: FirebaseFirestore.DocumentData,
   scheduleStart: Date,
   scheduleEnd: Date,
@@ -126,6 +128,19 @@ function detectRestConflict(
 
     const sharesTeam = matchTeamIds(other).some((id) => teamIds.has(id));
     if (!sharesTeam) continue;
+
+    // Rodízio contínuo: entre jogos da mesma categoria de Rei só a sobreposição conta.
+    if (isSameKobCategory(target, other)) {
+      const window = courtOccupancyWindow(other, FALLBACK_SLOT_MIN);
+      if (window && scheduleStart < window.end && scheduleEnd > window.start) {
+        conflicts.push({
+          type: "overlap",
+          message: "Atleta em outra partida da categoria neste horário.",
+          matchId: doc.id,
+        });
+      }
+      continue;
+    }
 
     const gapBefore =
       (scheduleStart.getTime() - otherEnd.getTime()) / 60000;
@@ -1377,7 +1392,8 @@ export const autoScheduleTournamentDay = onCall({
   }
 
   const allMatches = await loadTournamentMatches(db, projectId, tournamentId);
-  const unscheduled = allMatches.filter((doc) => {
+  const allMatchData = allMatches.map((doc) => doc.data());
+  const eligible = allMatches.filter((doc) => {
     const d = doc.data();
     if (d.scheduleTime || isMatchCompleted(d.status)) return false;
     return isMatchEligibleForAutoSchedule(d, {
@@ -1386,6 +1402,9 @@ export const autoScheduleTournamentDay = onCall({
       categoryId,
     });
   });
+  const waitsForLaterDay = (doc: FirebaseFirestore.QueryDocumentSnapshot): boolean =>
+    kobWaitsForLaterDay(doc.data(), allMatchData, dayKey);
+  const unscheduled = eligible.filter((doc) => !waitsForLaterDay(doc));
 
   const courtBusyUntil: Record<string, Date> = {};
   for (const c of courts) {
@@ -1415,6 +1434,8 @@ export const autoScheduleTournamentDay = onCall({
       courtBusyUntil[courtId] = courtEnd;
     }
 
+    // Rei/Rainha da Praia tem a sua própria conta (`seedKobSchedule`, abaixo).
+    if (isKingOfBeachMatch(d.matchType)) continue;
     const teamRestUntil = new Date(schedEnd.getTime() + minRest * 60 * 1000);
     for (const tid of matchTeamIds(d)) {
       const prevTeam = teamBusyUntil[tid];
@@ -1438,13 +1459,19 @@ export const autoScheduleTournamentDay = onCall({
     minRestMin: minRest,
     avoidAthleteConflict,
     dayStart,
+    kobSchedule: seedKobSchedule(
+      allMatchData.filter((d) => String(d.dayKey ?? "").trim() === dayKey),
+      duration,
+    ),
   }).map((slot) => ({
     matchId: slot.matchId,
     courtId: slot.courtId,
     start: slot.start.toISOString(),
     end: slot.end.toISOString(),
   }));
-  const skipped: Array<{matchId: string; reason: string}> = [];
+  const skipped: Array<{matchId: string; reason: string}> = eligible
+    .filter(waitsForLaterDay)
+    .map((doc) => ({matchId: doc.id, reason: "A fase anterior da categoria termina em outro dia."}));
 
   let applied = 0;
   if (!preview) {

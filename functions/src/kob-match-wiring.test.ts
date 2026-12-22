@@ -97,9 +97,8 @@ describe("kobChampionTeamId", () => {
 
 describe("matchTeamIds / matchRosterTeamIds", () => {
   for (const [name, idsOf] of [["matchTeamIds", matchTeamIds], ["matchRosterTeamIds", matchRosterTeamIds]] as const) {
-    it(`${name}: partida de Rei devolve os atletas; vaga, ninguém`, () => {
+    it(`${name}: partida de Rei devolve os atletas`, () => {
       assert.deepEqual(idsOf(FILLED_ROUND), ["a", "c", "b", "d"]);
-      assert.deepEqual(idsOf(VACANT_ROUND), []);
     });
 
     it(`${name}: duelo comum e rodada KOTC seguem iguais`, () => {

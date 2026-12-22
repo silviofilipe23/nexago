@@ -131,6 +131,23 @@ describe("revertMatchWalkoverCore", () => {
     assert.equal(next.teamADescription, "Vencedor Jogo #1");
   });
 
+  it("Rei/Rainha da Praia: reverte mesmo que a mesma dupla já tenha jogado no jogo que a conta antiga aponta", async () => {
+    // Jogo 7 (2ª fase, rodada 1) → pela conta antiga, vaga A do jogo 4 (rodada 2),
+    // que é um jogo encerrado da 1ª fase, com a mesma dupla.
+    const kob = {matchType: "kob_round", teamAId: "kobside_a_c", teamBId: "kobside_b_d", winnerId: "kobside_a_c"};
+    const fake = new FakeFirestore();
+    seed(fake, woMatch({...kob, kobStage: 2, round: 1, matchNumber: 7}));
+    const earlier = {...kob, tournamentId: "t1", categoryId: "c1", kobStage: 1, round: 2, matchNumber: 4, status: "Completed"};
+    fake.seedDoc(`${matchesPath}/m4`, earlier);
+
+    const result = await revertMatchWalkoverCore(db(fake), OWNER, {matchId: "m1"});
+
+    assert.equal(result.clearedSlots, 0);
+    assert.equal(fake.store.get(`${matchesPath}/m1`)!.status, "Scheduled");
+    assert.equal(fake.store.get(`${matchesPath}/m1`)!.teamAId, "kobside_a_c");
+    assert.deepEqual(fake.store.get(`${matchesPath}/m4`), earlier);
+  });
+
   it("dupla eliminação: desfaz a vaga do vencedor E a do perdedor", async () => {
     const fake = new FakeFirestore();
     seed(fake, woMatch({

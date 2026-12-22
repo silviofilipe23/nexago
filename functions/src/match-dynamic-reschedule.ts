@@ -14,6 +14,7 @@ import {
   matchDurationMin,
   matchTeamIds,
 } from "./match-schedule-allocation";
+import type {TeamGame} from "./team-schedule-intervals";
 
 /** Atraso no início a partir do qual a cascata considera que a fila escorregou. */
 export const SCHEDULE_DRIFT_THRESHOLD_MIN = 10;
@@ -197,7 +198,10 @@ export async function recalculateCourtSchedule(
   if (reassign.length === 0) return [];
 
   const reassignIds = new Set(reassign.map((doc) => doc.id));
-  const teamBusyUntil: Record<string, Date> = {};
+  // Jogos das equipes que a cascata NÃO mexe (outras quadras, e o que já passou
+  // nesta), guardados como intervalos: o jogo que a equipe fará mais tarde em
+  // outra quadra só empurra a fila se os dois se sobrepõem, com o descanso.
+  const teamGames: Record<string, TeamGame[]> = {};
   for (const doc of allMatches) {
     if (reassignIds.has(doc.id)) continue;
     const d = doc.data();
@@ -208,10 +212,8 @@ export async function recalculateCourtSchedule(
       new Date(
         start.getTime() + matchDurationMin(d, config.durationMin) * 60 * 1000,
       );
-    const restUntil = new Date(end.getTime() + config.minRestMin * 60 * 1000);
     for (const tid of matchTeamIds(d)) {
-      const prev = teamBusyUntil[tid];
-      if (!prev || restUntil > prev) teamBusyUntil[tid] = restUntil;
+      teamGames[tid] = [...(teamGames[tid] ?? []), {start, end}];
     }
   }
 
@@ -231,7 +233,8 @@ export async function recalculateCourtSchedule(
     courts: [{id: trigger.courtId}],
     unscheduled: reassign,
     courtBusyUntil: {[trigger.courtId]: trigger.anchor},
-    teamBusyUntil,
+    teamBusyUntil: {},
+    teamGames,
     durationMin: config.durationMin,
     minRestMin: config.minRestMin,
     avoidAthleteConflict: true,

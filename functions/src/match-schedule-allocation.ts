@@ -1,4 +1,5 @@
 import type {Firestore, Timestamp} from "firebase-admin/firestore";
+import {teamFreeAt, type TeamGames} from "./team-schedule-intervals";
 import {artifactsMatchesPath} from "./firebase-paths";
 import {isMatchCanceled, isMatchCompleted} from "./match-status";
 
@@ -129,6 +130,13 @@ export function allocateCourtSlots(params: {
   unscheduled: FirebaseFirestore.QueryDocumentSnapshot[];
   courtBusyUntil: Record<string, Date>;
   teamBusyUntil: Record<string, Date>;
+  /**
+   * Jogos FIXOS das equipes (já marcados, fora deste lote), como intervalos.
+   * Usado pela cascata, que recalcula uma quadra só: o jogo que a equipe fará
+   * depois em outra quadra só empurra a partida se os dois se sobrepõem, com o
+   * descanso mínimo. Não é mutado; o que este lote aloca segue em `teamBusyUntil`.
+   */
+  teamGames?: TeamGames;
   durationMin: number;
   minRestMin: number;
   avoidAthleteConflict: boolean;
@@ -152,6 +160,7 @@ export function allocateCourtSlots(params: {
     unscheduled,
     courtBusyUntil,
     teamBusyUntil,
+    teamGames,
     durationMin,
     minRestMin,
     avoidAthleteConflict,
@@ -216,9 +225,21 @@ export function allocateCourtSlots(params: {
 
       return {courtId: court.id, start};
     });
+    // Jogos fixos das equipes entram por último, e ainda antes da comparação
+    // entre quadras: os pisos acima podem cair dentro de um deles, e o horário
+    // que se compara com os intervalos é o definitivo.
+    const fitted = avoidAthleteConflict && teamGames ?
+      candidates.map((candidate) => ({
+        ...candidate,
+        start: teamFreeAt(teamGames, matchTeamIds(data), candidate.start, {
+          durationMin: matchDurationMin(data, durationMin),
+          minRestMin,
+        }),
+      })) :
+      candidates;
     // `courts` nunca é vazio (ambos os chamadores garantem isso), então
     // `reduce` sem valor inicial é seguro e tipa como não-opcional.
-    const chosen = candidates.reduce((best, c) => (c.start < best.start ? c : best));
+    const chosen = fitted.reduce((best, c) => (c.start < best.start ? c : best));
     const chosenCourt = chosen.courtId;
     const chosenStart = chosen.start;
 

@@ -1,4 +1,4 @@
-import { collection, getDocs, limit, query, where } from 'firebase/firestore';
+import { collection, getDocs, getDocsFromServer, limit, query, where } from 'firebase/firestore';
 import {
   normalizeSearchTerm,
   profileMatchesSearchTokens,
@@ -89,16 +89,24 @@ interface AthleteSearchCandidate {
   athlete: AthleteSearchResult;
 }
 
+export interface AthleteSearchOptions {
+  /** Sem internet, falha em vez de voltar vazia. O `getDocs` comum resolve com o cache (vazio),
+   *  e quem diz "não tem conta" a partir disso estaria mentindo. */
+  requireServer?: boolean;
+}
+
 export async function searchAthletes(
   term: string,
   excludeUids: readonly string[] = [],
+  options: AthleteSearchOptions = {},
 ): Promise<AthleteSearchResult[]> {
   const tokens = searchQueryTokens(term);
   const anchor = searchAnchorToken(tokens);
   if (anchor.length < ATHLETE_SEARCH_MIN_TERM) return [];
 
   const db = organizerFirestore();
-  const snap = await getDocs(
+  const fetchDocs = options.requireServer ? getDocsFromServer : getDocs;
+  const snap = await fetchDocs(
     query(
       collection(db, 'public_profiles'),
       where('hasAthleteRole', '==', true),

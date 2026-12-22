@@ -7,7 +7,7 @@ import { importLadderEntries, type LadderInvite } from '../data/ladders-reposito
 @Injectable({ providedIn: 'root' })
 export class EscadaImportarApi {
   search(term: string, excludeUids: readonly string[]): Promise<AthleteSearchResult[]> {
-    return searchAthletes(term, excludeUids);
+    return searchAthletes(term, excludeUids, { requireServer: true });
   }
 
   importEntries(

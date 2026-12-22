@@ -120,4 +120,70 @@ describe('EscadaImportarComponent', () => {
     await fixture.whenStable();
     expect(importButton().disabled).toBeFalse();
   });
+
+  describe('busca sem resultado', () => {
+    async function searchNew(term: string): Promise<void> {
+      if (!host.querySelector('.og-imp-search')) button('Adicionar atleta').click();
+      await fixture.whenStable();
+      const field = host.querySelector('.og-imp-search input') as HTMLInputElement;
+      field.value = term;
+      field.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      button('Buscar').click();
+      await settle();
+    }
+
+    function searchText(): string {
+      return host.querySelector('.og-imp-results')!.textContent!.replace(/\s+/g, ' ').trim();
+    }
+
+    /** Como a busca de verdade: tira da resposta as contas excluídas. */
+    function searchFinds(...found: AthleteSearchResult[]): void {
+      api.search.and.callFake((_term, exclude) => Promise.resolve(found.filter((a) => !exclude.includes(a.uid))));
+    }
+
+    beforeEach(async () => {
+      button('Escolher atletas pela conta').click();
+      await fixture.whenStable();
+    });
+
+    it('diz que não há conta só quando ninguém tem esse nome', async () => {
+      searchFinds();
+      await searchNew('Joaquim');
+
+      expect(searchText()).toContain('Nenhuma conta com esse nome');
+    });
+
+    it('avisa que o atleta já está na lista em conferência', async () => {
+      searchFinds(BIA);
+      await searchNew('Bia');
+      (host.querySelector('.og-imp-result') as HTMLButtonElement).click();
+      await fixture.whenStable();
+      await searchNew('Bia');
+
+      expect(searchText()).toContain('Beatriz Lima “Bia” já está na lista');
+      expect(searchText()).not.toContain('Nenhuma conta');
+    });
+
+    it('avisa que o atleta já foi importado para a divisão', async () => {
+      fixture.componentRef.setInput('takenUids', ['u-ana']);
+      searchFinds(ANA);
+      await searchNew('Ana');
+
+      expect(searchText()).toContain('Ana Souza já está na lista');
+    });
+
+    it('mostra o erro quando a busca falha, sem dizer que não há conta', async () => {
+      api.search.and.callFake(() => Promise.reject(new Error('offline')));
+      await searchNew('Bia');
+
+      expect(searchText()).toContain('Não foi possível buscar');
+      expect(searchText()).not.toContain('Nenhuma conta');
+
+      searchFinds(BIA);
+      await searchNew('Bia');
+      expect(searchText()).toContain('Beatriz Lima');
+      expect(searchText()).not.toContain('Não foi possível');
+    });
+  });
 });

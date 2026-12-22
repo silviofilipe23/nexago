@@ -60,7 +60,8 @@ class _FakeQuery extends Fake implements Query<Map<String, dynamic>> {
   final List<_FakeDoc> found;
 
   @override
-  Future<QuerySnapshot<Map<String, dynamic>>> get([GetOptions? options]) async =>
+  Future<QuerySnapshot<Map<String, dynamic>>> get(
+          [GetOptions? options]) async =>
       _FakeSnapshot(found);
 }
 
@@ -123,7 +124,8 @@ void main() {
   test('só a equipe solo entra na consulta por elenco', () async {
     final db = _FakeFirestore({'rodizio': _kobDoc()});
 
-    await TournamentMatchesRepository(db).getByAthleteTeams([_duo, _solo, _trio]);
+    await TournamentMatchesRepository(db)
+        .getByAthleteTeams([_duo, _solo, _trio]);
 
     expect(db.rosterQueries, [
       ['solo'],

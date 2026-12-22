@@ -13,7 +13,8 @@ import 'kob_fixtures.dart';
 import 'kob_stage_fixtures.dart';
 
 final _names = {
-  for (final id in ['s1', 's2', 's3', 's4', 's5']) id: 'Atleta ${id.substring(1)}',
+  for (final id in ['s1', 's2', 's3', 's4', 's5'])
+    id: 'Atleta ${id.substring(1)}',
 };
 
 KobAthletes get _athletes => KobAthletes.fromCards([
@@ -165,7 +166,8 @@ void main() {
   });
 
   group('campanha encerrada no Focus', () {
-    bool ended(String me, List<TournamentMatch> matches, KobCategoryState kob) =>
+    bool ended(
+            String me, List<TournamentMatch> matches, KobCategoryState kob) =>
         athleteFocusCampaignEnded(
           matches: matches,
           myTeamIds: {me},

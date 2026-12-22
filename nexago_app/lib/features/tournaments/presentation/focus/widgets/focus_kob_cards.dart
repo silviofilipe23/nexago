@@ -74,8 +74,9 @@ class FocusKobHero extends StatelessWidget {
               campaign: FocusCampaignSummary(
                 wins: campaign.wins,
                 losses: campaign.losses,
-                groupRank:
-                    standing != null && standing.started ? standing.place : null,
+                groupRank: standing != null && standing.started
+                    ? standing.place
+                    : null,
               ),
             ),
           ],

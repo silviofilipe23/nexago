@@ -36,17 +36,22 @@ final _teams = {
   for (final id in _names.keys)
     id: TournamentTeam(id: id, player1Id: id, player2Id: id),
   'duo': const TournamentTeam(id: 'duo', player1Id: 'eu', player2Id: 'ana'),
-  'rival': const TournamentTeam(id: 'rival', player1Id: 'bia', player2Id: 'carla'),
+  'rival':
+      const TournamentTeam(id: 'rival', player1Id: 'bia', player2Id: 'carla'),
 };
 
 class _Teams extends Fake implements TournamentTeamsRepository {
   @override
-  Future<List<TournamentTeam>> teamsForAthlete(String uid) async =>
-      [for (final team in _teams.values) if (team.containsPlayer(uid)) team];
+  Future<List<TournamentTeam>> teamsForAthlete(String uid) async => [
+        for (final team in _teams.values)
+          if (team.containsPlayer(uid)) team
+      ];
 
   @override
-  Future<Map<String, TournamentTeam>> getTeamsByIds(Set<String> ids) async =>
-      {for (final id in ids) if (_teams[id] case final team?) id: team};
+  Future<Map<String, TournamentTeam>> getTeamsByIds(Set<String> ids) async => {
+        for (final id in ids)
+          if (_teams[id] case final team?) id: team
+      };
 }
 
 class _Matches extends Fake implements TournamentMatchesRepository {
@@ -70,7 +75,8 @@ class _Users extends Fake implements UsersRepository {
     Iterable<String> uids,
   ) async =>
       {
-        for (final id in uids) id: AppUserProfile(uid: id, fullName: _names[id]),
+        for (final id in uids)
+          id: AppUserProfile(uid: id, fullName: _names[id]),
       };
 }
 
@@ -181,7 +187,8 @@ void main() {
   setUpAll(() => initializeDateFormatting('pt_BR'));
 
   group('histórico com os dois formatos', () {
-    test('a linha do rodízio diz contra quem, com quem e em que fase', () async {
+    test('a linha do rodízio diz contra quem, com quem e em que fase',
+        () async {
       final bundle = await _historyOf([_won, _fixedDuo]);
       final item = bundle.matches.firstWhere((m) => m.id == 'k1');
 
@@ -222,8 +229,7 @@ void main() {
     });
 
     test('a finalista que perde fica com a prata', () async {
-      final bundle =
-          await _historyOf([_final(iAmFinalist: true, winner: 'B')]);
+      final bundle = await _historyOf([_final(iAmFinalist: true, winner: 'B')]);
 
       expect(bundle.tournaments.single.medal, TournamentPlacement.silver);
     });
@@ -243,7 +249,8 @@ void main() {
       );
     });
 
-    test('quem ficou em 3º e jogou a final como parceira segue em 3º', () async {
+    test('quem ficou em 3º e jogou a final como parceira segue em 3º',
+        () async {
       final bundle = await _historyOf(
         [_won, _final(iAmFinalist: false)],
         kob: const KobCategoryState(

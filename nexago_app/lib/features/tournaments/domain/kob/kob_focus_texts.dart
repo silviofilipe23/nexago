@@ -34,8 +34,8 @@ String? kobNextMatchSentence(
   final lineup = kobLineupSentence(info, myTeamIds, athletes);
   if (lineup == null || !info.isFinal) return lineup;
   final article = words.isFemale ? 'a' : 'o';
-  final isFinalist = myTeamIds.contains(info.finalistA) ||
-      myTeamIds.contains(info.finalistB);
+  final isFinalist =
+      myTeamIds.contains(info.finalistA) || myTeamIds.contains(info.finalistB);
   if (isFinalist) {
     return '$lineup Se vencer, você é $article ${words.fullTitle}.';
   }

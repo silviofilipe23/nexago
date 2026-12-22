@@ -13,7 +13,12 @@ import 'package:nexago_app/features/tournaments/domain/tournament_team.dart';
 
 import 'kob_fixtures.dart';
 
-const _people = {'ana': 'Ana Lima', 'bia': 'Bia Reis', 'carla': 'Carla Sá', 'duda': 'Duda Paz'};
+const _people = {
+  'ana': 'Ana Lima',
+  'bia': 'Bia Reis',
+  'carla': 'Carla Sá',
+  'duda': 'Duda Paz'
+};
 
 final _soloTeams = {
   for (final id in _people.keys)
@@ -68,7 +73,8 @@ void main() {
       expect(detail.isParticipantView, isTrue);
       expect(detail.isWin, isTrue);
       expect(detail.resultBadgeLabel, 'VOCÊ VENCEU');
-      expect(detail.ourTeam.players.map((p) => p.name), ['Bia Reis', 'Ana Lima']);
+      expect(
+          detail.ourTeam.players.map((p) => p.name), ['Bia Reis', 'Ana Lima']);
       expect(detail.opponentTeam.label, 'Carla Sá / Duda Paz');
       expect(detail.sets.single.ourScore, 21);
       expect(detail.setTimelineItems.single.isWin, isTrue);
@@ -160,7 +166,12 @@ void main() {
         match: next,
         myTeamId: 'bia',
         athletesMatches: [played, next],
-        names: const {'ana': 'Ana', 'bia': 'Bia', 'carla': 'Carla', 'eva': 'Eva'},
+        names: const {
+          'ana': 'Ana',
+          'bia': 'Bia',
+          'carla': 'Carla',
+          'eva': 'Eva'
+        },
       );
 
       expect(rows.map((r) => r.label), ['Você', 'Ana', 'Carla']);

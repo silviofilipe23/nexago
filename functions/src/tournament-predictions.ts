@@ -106,6 +106,31 @@ export function assertPickIsAllowed(
 }
 
 /**
+ * Os palpites do lote que serão gravados. Partida de Rei/Rainha da Praia não
+ * recebe palpite, mas o app da loja a oferece e manda o rascunho inteiro: o dela
+ * é descartado, e o lote só é recusado quando não sobra nada. Qualquer outro
+ * problema continua recusando o lote.
+ */
+export function selectAllowedPicks(
+  picks: ReadonlyArray<{
+    matchId: string;
+    match: PredictableMatchLookup | undefined;
+    predictedWinnerId: string;
+  }>,
+  tournamentId: string,
+  hasChampionPick: boolean,
+): Record<string, string> {
+  const isDiscarded = ({match}: {match: PredictableMatchLookup | undefined}): boolean =>
+    isKingOfBeachMatch(match?.matchType) && stringField(match?.tournamentId) === tournamentId.trim();
+  const kept = picks.filter((pick) => !isDiscarded(pick));
+  const isNothingLeft = kept.length === 0 && !hasChampionPick;
+  for (const {match, predictedWinnerId} of isNothingLeft ? picks : kept) {
+    assertPickIsAllowed(match, tournamentId, predictedWinnerId);
+  }
+  return Object.fromEntries(kept.map(({matchId, predictedWinnerId}) => [matchId, predictedWinnerId]));
+}
+
+/**
  * Monta o patch gravado em `tournamentPredictions/{tid}/entries/{uid}` com
  * `set(..., {merge: true})`.
  *
@@ -180,23 +205,19 @@ export const submitBracketPrediction = onCall({
   const db = getFirestore();
   const projectId = getFirebaseProjectId();
 
-  const sanitizedPicks: Record<string, string> = {};
+  let sanitizedPicks: Record<string, string> = {};
   if (matchIds.length > 0) {
     const matchRefs = matchIds.map((id) =>
       db.doc(`${artifactsMatchesPath(projectId)}/${id}`),
     );
     const matchSnaps = await db.getAll(...matchRefs);
 
-    matchSnaps.forEach((snap, index) => {
-      const matchId = matchIds[index];
-      const predictedWinnerId = stringField(picks[matchId]);
-      assertPickIsAllowed(
-        snap.exists ? (snap.data() as PredictableMatchLookup) : undefined,
-        tournamentId,
-        predictedWinnerId,
-      );
-      sanitizedPicks[matchId] = predictedWinnerId;
-    });
+    const submitted = matchSnaps.map((snap, index) => ({
+      matchId: matchIds[index],
+      match: snap.exists ? (snap.data() as PredictableMatchLookup) : undefined,
+      predictedWinnerId: stringField(picks[matchIds[index]]),
+    }));
+    sanitizedPicks = selectAllowedPicks(submitted, tournamentId, Boolean(championPick));
   }
 
   const entryRef = db.doc(bracketPredictionEntryPath(tournamentId, uid));

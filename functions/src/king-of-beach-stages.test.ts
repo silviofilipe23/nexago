@@ -5,6 +5,7 @@ import {
   KobStageError,
   kobGroupTables,
   kobMatchStarted,
+  kobSlotResidueReset,
   kobStageDrift,
   planFinal,
   planSecondStage,
@@ -129,6 +130,39 @@ describe("kobMatchStarted", () => {
     assert.equal(kobMatchStarted({status: "Scheduled"}), false);
     assert.equal(kobMatchStarted({status: "Scheduled", sets: [], winnerId: ""}), false);
   });
+
+  it("vaga de Rei nunca começou, mesmo com placar ou status lançados nela", () => {
+    const residue = {status: "Completed", winnerId: "", sets: [{a: 21, b: 10}]};
+    assert.equal(kobMatchStarted({...residue, matchType: "kob_final", kobTeamIds: []}), false);
+    assert.equal(kobMatchStarted({...residue, matchType: "kob_round"}), false);
+    assert.equal(kobMatchStarted({...residue, matchType: "kob_final", kobTeamIds: ["a", "b", "c", "d"]}), true);
+  });
+});
+
+describe("kobSlotResidueReset", () => {
+  const SLOT = {matchType: "kob_final", kobTeamIds: [], status: "Scheduled", resultA: "", resultB: ""};
+
+  it("vaga limpa, partida com elenco e partida de outro formato: nada a limpar", () => {
+    assert.equal(kobSlotResidueReset(SLOT), null);
+    assert.equal(kobSlotResidueReset({...SLOT, status: "Completed", kobTeamIds: ["a", "b", "c", "d"]}), null);
+    assert.equal(kobSlotResidueReset({matchType: "Final", status: "Completed"}), null);
+  });
+
+  it("vaga com placar volta a agendada e perde todo o ao vivo", () => {
+    const reset = kobSlotResidueReset({
+      ...SLOT, status: "Completed", resultA: "1", resultB: "0", sets: [{a: 21, b: 10}], matchEndedAt: 1,
+    });
+    assert.equal(reset?.status, "Scheduled");
+    for (const field of ["sets", "resultA", "resultB", "winnerId", "liveScore", "matchStartedAt", "currentGame"]) {
+      assert.ok(reset?.deleteFields.includes(field), field);
+    }
+  });
+
+  it("resíduo sem troca de status também é limpo; cancelada continua cancelada", () => {
+    assert.equal(kobSlotResidueReset({...SLOT, liveScore: {setsA: 0}})?.status, "Scheduled");
+    assert.equal(kobSlotResidueReset({...SLOT, status: "Canceled"}), null);
+    assert.equal(kobSlotResidueReset({...SLOT, status: "Canceled", sets: [{a: 1, b: 0}]})?.status, "Canceled");
+  });
 });
 
 describe("kobGroupTables", () => {
@@ -211,9 +245,17 @@ describe("planSecondStage", () => {
 
   it("segunda fase já começou", () => {
     const base = afterStage1();
-    const matches = base.matches.map((m) =>
+    const filled = applyFills(base.matches, planSecondStage({...base, names: NAMES}).fills);
+    const matches = filled.map((m) =>
       m.id === "m8" ? {...m, data: {...m.data, status: "In Progress"}} : m);
     assert.throws(() => planSecondStage({...base, matches, names: NAMES}), failsWith("kob_next_stage_started"));
+  });
+
+  it("placar lançado numa vaga não impede montar a fase", () => {
+    const base = afterStage1();
+    const matches = base.matches.map((m) =>
+      m.id === "m8" ? {...m, data: {...m.data, status: "Completed", winnerId: "", sets: [{a: 21, b: 10}]}} : m);
+    assert.deepEqual(planSecondStage({...base, matches, names: NAMES}).qualified, ["a1", "b1", "a2", "b2"]);
   });
 
   it("vagas que não batem com os classificados", () => {
@@ -275,6 +317,49 @@ describe("planSecondStage", () => {
     const confirmed = ["a3", "b3", "a1", "b2"];
     assert.throws(() => planSecondStage(input), failsWith("kob_cut_tie"));
     assert.deepEqual(planSecondStage({...input, confirmedOrder: confirmed}).qualified, confirmed);
+  });
+
+  describe("a ordem confirmada precisa ser alcançável pelo corte por nível", () => {
+    const accepts = (input: Parameters<typeof planSecondStage>[0], confirmedOrder: string[]): boolean => {
+      try {
+        return planSecondStage({...input, confirmedOrder}).qualified.join() === confirmedOrder.join();
+      } catch (error) {
+        return !failsWith("kob_cut_tie")(error);
+      }
+    };
+
+    it("4 grupos mortos por W.O., X = 4: um atleta de cada grupo, nunca dois do mesmo", () => {
+      const groups = ["A", "B", "C", "D"].map((id) => ({
+        id, teamIds: [1, 2, 3, 4].map((n) => `${id.toLowerCase()}${n}`),
+      }));
+      const base = category(groups, 4);
+      const matches = groups.reduce(
+        (current, group) => walkovers(current, group.teamIds[3]!),
+        play(base.matches, isStage(1)),
+      );
+      const input = {...base, matches, names: NAMES};
+      assert.throws(() => planSecondStage(input), failsWith("kob_cut_tie", (details) => {
+        assert.deepEqual(details.proposed, ["a1", "b1", "c1", "d1"]);
+      }));
+      for (const order of [["a1", "b1", "c1", "d1"], ["d2", "a3", "c1", "b2"]]) {
+        assert.equal(accepts(input, order), true, order.join());
+      }
+      for (const order of [["a1", "a2", "a3", "b1"], ["a1", "b1", "c1", "a2"], ["a4", "b1", "c1", "d1"]]) {
+        assert.equal(accepts(input, order), false, order.join());
+      }
+    });
+
+    it("2 grupos mortos, X = 4: aceita exatamente as listas que alguma ordenação produz", () => {
+      const base = category(TWO_GROUPS, 4);
+      const matches = walkovers(walkovers(play(base.matches, isStage(1)), "a4"), "b4");
+      const input = {...base, matches, names: NAMES};
+      const lists = ALL.flatMap((w) => ALL.flatMap((x) => ALL.flatMap((y) => ALL.map((z) => [w, x, y, z]))));
+      const accepted = lists.filter((order) => accepts(input, order));
+      // 1ºs: 3 × 3 escolhas em 2 ordens; 2ºs: 2 × 2 dos que sobraram em 2 ordens.
+      assert.equal(accepted.length, 18 * 8);
+      const oneOfEach = (pair: string[]): boolean => pair[0]![0] !== pair[1]![0];
+      assert.ok(accepted.every((order) => oneOfEach(order.slice(0, 2)) && oneOfEach(order.slice(2))));
+    });
   });
 
   it("sem empate, ordem confirmada diferente da tabela é recusada", () => {
@@ -431,6 +516,15 @@ describe("kobStageDrift", () => {
     const matches = walkovers(play(base.matches, isStage(1)), "a4");
     const qualified = ["b1", "a3", "a1", "b2"];
     assert.deepEqual(kobStageDrift({...base, matches, stage2Qualified: qualified, finalists: null}), NONE);
+  });
+
+  it("retrato com dois do mesmo grupo no lugar de um 1º é divergência", () => {
+    const base = category(TWO_GROUPS, 4);
+    const matches = walkovers(walkovers(play(base.matches, isStage(1)), "a4"), "b4");
+    const drift = (qualified: string[]) =>
+      kobStageDrift({...base, matches, stage2Qualified: qualified, finalists: null}).stage2;
+    assert.equal(drift(["b2", "a3", "a1", "b1"]), null);
+    assert.notEqual(drift(["a1", "a2", "a3", "b1"]), null);
   });
 
   it("fase reaberta: sem tabela final não há o que comparar", () => {

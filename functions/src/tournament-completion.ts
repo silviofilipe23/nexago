@@ -1,10 +1,12 @@
-import {isMatchCompleted, normalizeMatchType} from "./match-status";
+import {isMatchCompleted, isVacantKobMatch, normalizeMatchType} from "./match-status";
 import {isQualifyCategory} from "./qualify-link";
 
 export interface CompletionMatch {
   categoryId: string;
   matchType: string;
   status: unknown;
+  /** Elenco da partida de Rei/Rainha da Praia; vazio = vaga. */
+  kobTeamIds?: unknown;
 }
 
 /**
@@ -25,7 +27,8 @@ export function isFinalMatchType(matchType: string): boolean {
 /**
  * O torneio está concluído quando TODAS as categorias têm uma grande final
  * já concluída. Categorias sem final concluída (inclusive sem chave gerada)
- * bloqueiam a conclusão — evita encerrar o torneio cedo demais.
+ * bloqueiam a conclusão — evita encerrar o torneio cedo demais. Vaga de final do
+ * Rei/Rainha da Praia "encerrada" sem atletas não decide nada.
  */
 export function allCategoryFinalsComplete(
   categoryIds: string[],
@@ -38,7 +41,8 @@ export function allCategoryFinalsComplete(
       (m) =>
         m.categoryId === catId &&
         isFinalMatchType(m.matchType) &&
-        isMatchCompleted(m.status),
+        isMatchCompleted(m.status) &&
+        !isVacantKobMatch(m),
     ),
   );
 }

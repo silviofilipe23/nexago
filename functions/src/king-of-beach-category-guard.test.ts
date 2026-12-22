@@ -92,6 +92,14 @@ describe("planKobCategoryRepair: categoryOps", () => {
     });
   });
 
+  it("categoria concluída: o override também volta para king_of_beach", () => {
+    const after = tournament([KOB_CATEGORY], {
+      bracketStatus: "completed",
+      bracketFormatOverride: "single_elimination",
+    });
+    assert.deepEqual(planKobCategoryRepair(before, after)?.opsPatch, {[FIELD]: "king_of_beach"});
+  });
+
   it("chave não publicada: o override é apagado (null)", () => {
     const after = tournament([KOB_CATEGORY], {bracketFormatOverride: "single_elimination"});
     assert.deepEqual(planKobCategoryRepair(before, after), {categories: null, opsPatch: {[FIELD]: null}});

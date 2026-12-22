@@ -128,7 +128,7 @@ function perGame(total: number, played: number): number {
  * Pontos por jogo ordenam igual ao aproveitamento, porque a vitória vale o
  * mesmo em toda a categoria.
  */
-function compareAcrossGroups(a: KobRow, b: KobRow): number {
+export function compareAcrossGroups(a: KobRow, b: KobRow): number {
   return (
     perGame(b.points, b.played) - perGame(a.points, a.played) ||
     perGame(b.balance, b.played) - perGame(a.balance, a.played) ||

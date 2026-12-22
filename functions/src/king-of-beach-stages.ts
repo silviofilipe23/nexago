@@ -10,18 +10,25 @@ import {doublesRotation} from "./doubles-rotation";
 import {KOB_MAX_GROUP, KOB_MIN_GROUP, kobRoundFields, kobSideKey} from "./king-of-beach-builder";
 import type {KobConfig} from "./king-of-beach-builder";
 import {
+  compareAcrossGroups,
   kobDivergence,
   kobGameFromMatch,
   kobQualifiers,
+  kobTiedClusters,
   rankKobGroup,
   tallyKobGroup,
 } from "./king-of-beach-standings";
-import type {KobDivergence, KobGame, KobGroupTable} from "./king-of-beach-standings";
+import type {KobDivergence, KobGame, KobGroupTable, KobRow} from "./king-of-beach-standings";
+import {LIVE_MATCH_FIELDS} from "./match-live-fields";
 import {
   KobMatchType,
+  MatchStatus,
   isKingOfBeachMatch,
+  isMatchCanceled,
   isMatchCompleted,
   isMatchInProgress,
+  isMatchScheduled,
+  isVacantKobMatch,
   normalizeMatchType,
 } from "./match-status";
 
@@ -73,14 +80,40 @@ export interface KobStageDrift {
 
 const SLOT_ONLY_FIELDS: readonly string[] = ["kobSlots"];
 
-/** Em andamento, concluída, com vencedor ou com placar lançado. */
+/**
+ * Em andamento, concluída, com vencedor ou com placar lançado. Vaga nunca
+ * começou: a mesa grava direto no doc, e placar sem atletas é engano dela.
+ */
 export function kobMatchStarted(data: Record<string, unknown>): boolean {
+  if (isVacantKobMatch(data)) return false;
   return (
     isMatchInProgress(data.status) ||
     isMatchCompleted(data.status) ||
     String(data.winnerId ?? "").trim() !== "" ||
     (Array.isArray(data.sets) && data.sets.length > 0)
   );
+}
+
+function hasValue(value: unknown): boolean {
+  if (Array.isArray(value)) return value.length > 0;
+  return value !== undefined && value !== null && value !== "";
+}
+
+/**
+ * O que limpar ao preencher uma vaga em que a mesa lançou placar: ela volta a
+ * agendada, sem nada do ao vivo. `null` = não é vaga ou está limpa. O
+ * cancelamento é decisão do organizador e fica.
+ */
+export function kobSlotResidueReset(
+  data: Record<string, unknown>,
+): {status: string; deleteFields: readonly string[]} | null {
+  if (!isVacantKobMatch(data)) return null;
+  const keepsStatus = isMatchScheduled(data.status) || isMatchCanceled(data.status);
+  if (keepsStatus && !LIVE_MATCH_FIELDS.some((field) => hasValue(data[field]))) return null;
+  return {
+    status: keepsStatus ? String(data.status) : MatchStatus.scheduled,
+    deleteFields: LIVE_MATCH_FIELDS,
+  };
 }
 
 /** Pelo tipo, nunca pelo grupo: com 6+ grupos existe um "F" na classificatória. */
@@ -145,15 +178,82 @@ function respectsTies(
   );
 }
 
+/** Uma colocação de um grupo. Quem a ocupa pode mudar dentro do empate do grupo. */
+interface KobSeat {
+  readonly table: KobGroupTable;
+  readonly level: number;
+}
+
+function seatOf(teamId: string, tables: readonly KobGroupTable[]): KobSeat | null {
+  const table = tables.find(({order}) => order.includes(teamId));
+  return table ? {table, level: table.order.indexOf(teamId)} : null;
+}
+
+function rowAt({table, level}: KobSeat): KobRow | undefined {
+  return table.rows.find((row) => row.teamId === table.order[level]);
+}
+
+function isTiedInGroup(table: KobGroupTable, a: string, b: string): boolean {
+  return a === b || kobTiedClusters(table.rows).some((tie) => tie.includes(a) && tie.includes(b));
+}
+
+/**
+ * A colocação que `teamId` precisa ter no próprio grupo para sair na posição de
+ * `proposedId`: a do mesmo nível, empatada com a dele entre os grupos e ao
+ * alcance do atleta pelo empate do grupo. `null` = não há.
+ */
+function seatForPosition(
+  teamId: string,
+  proposedId: string,
+  tables: readonly KobGroupTable[],
+): KobSeat | null {
+  const target = seatOf(proposedId, tables);
+  const own = seatOf(teamId, tables);
+  if (!target || !own) return null;
+  const seat: KobSeat = {table: own.table, level: target.level};
+  const holder = seat.table.order[seat.level];
+  if (holder === undefined || !isTiedInGroup(seat.table, teamId, holder)) return null;
+  if (seat.table.groupId === target.table.groupId) return seat;
+  const [row, targetRow] = [rowAt(seat), rowAt(target)];
+  return row && targetRow && compareAcrossGroups(row, targetRow) === 0 ? seat : null;
+}
+
+/**
+ * Existe uma ordenação dos empatados de cada grupo que, passada pelo corte por
+ * nível, dá esta lista. Os empatados de um grupo têm números idênticos, então
+ * trocá-los não move as colocações: basta cada atleta caber numa colocação da
+ * sua posição, sem duas pessoas na mesma. Sem isso, o empate encadeado deixaria
+ * passar dois do mesmo grupo no lugar do 1º de outro.
+ */
+function isReachable(
+  order: readonly string[],
+  proposed: readonly string[],
+  tables: readonly KobGroupTable[],
+): boolean {
+  const seats = order.map((id, i) => seatForPosition(id, proposed[i]!, tables));
+  const taken = new Set(seats.map((seat) => seat && seat.table.order[seat.level]));
+  return !taken.has(null) && taken.size === order.length;
+}
+
+/** O que o organizador pode confirmar, e o que um retrato pode ser sem divergir. */
+function isAllowedOrder(
+  order: readonly string[],
+  tables: readonly KobGroupTable[],
+  {qualified, cutTies}: {qualified: readonly string[]; cutTies: readonly string[][]},
+): boolean {
+  return respectsTies(order, qualified, cutTies) && isReachable(order, qualified, tables);
+}
+
 /** Quem passa: a proposta da tabela, ou a ordem que o organizador confirmou no empate. */
 function resolveCut(
   tables: readonly KobGroupTable[],
   count: number,
   confirmedOrder: readonly string[] | undefined,
 ): string[] {
-  const {qualified: proposed, cutTies: ties} = kobQualifiers(tables, count);
+  const cut = kobQualifiers(tables, count);
+  const {qualified: proposed, cutTies: ties} = cut;
   if (!confirmedOrder && ties.length === 0) return proposed;
-  if (confirmedOrder && respectsTies(confirmedOrder, proposed, ties)) return [...confirmedOrder];
+  if (confirmedOrder && isAllowedOrder(confirmedOrder, tables, cut)) return [...confirmedOrder];
   const message = ties.length > 0
     ? "Há empate na última vaga. Confirme a ordem dos atletas empatados para continuar."
     : "A classificação mudou desde a confirmação. Confira a ordem e tente de novo.";
@@ -317,8 +417,8 @@ function driftFrom(
   tables: readonly KobGroupTable[],
   count: number,
 ): KobDivergence | null {
-  const {qualified, cutTies} = kobQualifiers(tables, count);
-  return respectsTies(snapshot, qualified, cutTies) ? null : kobDivergence(snapshot, qualified);
+  const cut = kobQualifiers(tables, count);
+  return isAllowedOrder(snapshot, tables, cut) ? null : kobDivergence(snapshot, cut.qualified);
 }
 
 /**

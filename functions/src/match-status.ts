@@ -100,6 +100,15 @@ export function isKingOfBeachMatch(matchType: unknown): boolean {
 }
 
 /**
+ * Vaga do Rei/Rainha da Praia: partida já criada cujos atletas a fase anterior
+ * ainda vai definir. Não pode ser jogada, e placar gravado nela é resíduo.
+ */
+export function isVacantKobMatch(match: {matchType?: unknown; kobTeamIds?: unknown}): boolean {
+  if (!isKingOfBeachMatch(match.matchType)) return false;
+  return !Array.isArray(match.kobTeamIds) || match.kobTeamIds.length === 0;
+}
+
+/**
  * Partida de duelo: dois lados (`teamAId` × `teamBId`) e um vencedor.
  *
  * É a guarda dos consumidores que assumem esse formato — rating, XP, avanço de

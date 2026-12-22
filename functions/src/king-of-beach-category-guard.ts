@@ -14,6 +14,8 @@ import {KOB_BRACKET_FORMAT, KOB_MAX_GROUP, KOB_MIN_GROUP} from "./king-of-beach-
 
 const KOB_TEAM_SIZE = 1;
 const KOB_DISPUTE_TYPE = "individual";
+/** A conclusão da final troca o status: a chave segue publicada. */
+const PUBLISHED_STATUSES: readonly unknown[] = ["published", "completed"];
 
 type Data = Record<string, unknown>;
 
@@ -40,7 +42,7 @@ function isIntegerBetween(value: unknown, min: number, max: number): boolean {
   return Number.isInteger(value) && Number(value) >= min && Number(value) <= max;
 }
 
-function isValidKobConfig(raw: unknown): boolean {
+export function isValidKobConfig(raw: unknown): boolean {
   const {groupCount, groupSize, qualifiers, pointsPerWin} = asData(raw);
   return (
     isIntegerBetween(groupCount, 1, Number.MAX_SAFE_INTEGER) &&
@@ -77,7 +79,7 @@ function planOpsPatch(after: Data, categoryIds: readonly string[]): Record<strin
     const ops = asData(allOps[id]);
     const override = ops.bracketFormatOverride;
     if (override === undefined || override === null || override === KOB_BRACKET_FORMAT) return [];
-    const isPublished = ops.bracketStatus === "published";
+    const isPublished = PUBLISHED_STATUSES.includes(ops.bracketStatus);
     return [[`categoryOps.${id}.bracketFormatOverride`, isPublished ? KOB_BRACKET_FORMAT : null]];
   });
   return Object.fromEntries(entries);

@@ -21,8 +21,10 @@ import {
   isMatchCanceled,
   isMatchCompleted,
   isMatchInProgress,
+  isVacantKobMatch,
   isWinnerInMatch,
 } from "./match-status";
+import {LIVE_MATCH_FIELDS} from "./match-live-fields";
 import {syncTournamentLiveMatchesNow} from "./tournament-live-matches";
 import {kobChampionTeamId} from "./king-of-beach-builder";
 import {isSameKobCategory, kobWaitsForLaterDay} from "./king-of-beach-schedule";
@@ -205,6 +207,16 @@ function assertDuelMatch(data: Record<string, unknown>): void {
     "failed-precondition",
     "Rodada King of the Court não tem placar de duelo — use a mesa do KOTC.",
     {reason: "not_a_duel_match"},
+  );
+}
+
+/** Vaga do Rei/Rainha da Praia não vai à quadra nem recebe resultado. */
+function assertKobMatchHasRoster(data: Record<string, unknown>): void {
+  if (!isVacantKobMatch(data)) return;
+  throw new HttpsError(
+    "failed-precondition",
+    "Esta partida ainda não tem atletas definidos.",
+    {reason: "kob_match_vacant"},
   );
 }
 
@@ -420,6 +432,7 @@ async function tryCompleteTournamentAfterFinal(
       categoryId: String(m.categoryId ?? ""),
       matchType: String(m.matchType ?? ""),
       status: m.status,
+      kobTeamIds: m.kobTeamIds,
     };
   });
 
@@ -778,6 +791,7 @@ export const callMatchToCourt = onCall({
   const {ref, data} = await getMatchOrThrow(db, projectId, matchId);
   const tournamentId = data.tournamentId as string;
   await assertCanScoreTournament(db, uid, tournamentId);
+  assertKobMatchHasRoster(data);
 
   const checkIn = data.checkIn as Record<string, Record<string, string>> | undefined;
   const a = checkIn?.teamA?.status;
@@ -849,6 +863,7 @@ export const releaseMatchAfterCheckIn = onCall({
   const projectId = getFirebaseProjectId();
   const {ref, data} = await getMatchOrThrow(db, projectId, matchId);
   await assertCanScoreTournament(db, uid, data.tournamentId as string);
+  assertKobMatchHasRoster(data);
 
   const checkIn = data.checkIn as Record<string, Record<string, string>> | undefined;
   const a = checkIn?.teamA?.status;
@@ -1037,6 +1052,7 @@ export const submitMatchResult = onCall({
   const {ref, data} = await getMatchOrThrow(db, projectId, matchId);
   await assertCanScoreTournament(db, uid, data.tournamentId as string);
   assertDuelMatch(data);
+  assertKobMatchHasRoster(data);
 
   let result;
   try {
@@ -1110,6 +1126,7 @@ export async function updateLiveMatchScoreCore(
   await assertCanScoreTournament(db, uid, data.tournamentId as string);
 
   assertDuelMatch(data);
+  assertKobMatchHasRoster(data);
 
   if (isMatchCompleted(data.status) || isMatchCanceled(data.status)) {
     throw new HttpsError(
@@ -1175,21 +1192,7 @@ export const updateLiveMatchScore = onCall({
 export function revertToScheduledFields(): Record<string, unknown> {
   return {
     status: MatchStatus.scheduled,
-    matchStartedAt: FieldValue.delete(),
-    matchEndedAt: FieldValue.delete(),
-    liveScore: FieldValue.delete(),
-    sets: FieldValue.delete(),
-    currentGame: FieldValue.delete(),
-    currentSetIndex: FieldValue.delete(),
-    servingTeamId: FieldValue.delete(),
-    servingPlayerSlot: FieldValue.delete(),
-    servingPlayerSlots: FieldValue.delete(),
-    medicalTimeout: FieldValue.delete(),
-    medicalTimeoutPlayers: FieldValue.delete(),
-    resultA: FieldValue.delete(),
-    resultB: FieldValue.delete(),
-    winnerId: FieldValue.delete(),
-    queueStatus: FieldValue.delete(),
+    ...Object.fromEntries(LIVE_MATCH_FIELDS.map((field) => [field, FieldValue.delete()])),
     updatedAt: FieldValue.serverTimestamp(),
   };
 }
@@ -1270,6 +1273,7 @@ export const validateMatchResult = onCall({
   const projectId = getFirebaseProjectId();
   const {ref, data} = await getMatchOrThrow(db, projectId, matchId);
   await assertCanScoreTournament(db, uid, data.tournamentId as string);
+  assertKobMatchHasRoster(data);
 
   await ref.update({
     report: {

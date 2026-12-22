@@ -22,7 +22,7 @@ getAuth().getUser = async (uid) => ({uid, customClaims: {}});
 
 const {generateCategoryBracket} = await import('../lib/organizer-category-ops.js');
 const {kobBuildFinal, kobBuildSecondStage} = await import('../lib/king-of-beach-ops.js');
-const {onTournamentMatchCompletedAdvance} = await import('../lib/organizer-match-ops.js');
+const {onTournamentMatchCompletedAdvance, submitMatchResult, updateLiveMatchScore} = await import('../lib/organizer-match-ops.js');
 const {createDrawSession} = await import('../lib/draw-sessions.js');
 
 const TID = 't1';
@@ -252,6 +252,74 @@ test('com a final em andamento a segunda fase não é regerada, e nada muda', as
   assert.equal((await finalMatch()).kobTeamIds.length, 4);
   assert.equal((await rejection(buildFinal({partners: [soloId(8), qualified[2]]})))?.reason,
     'kob_next_stage_started');
+});
+
+/** O que a mesa deixa ao lançar placar direto no doc da vaga. */
+const RESIDUE = {
+  status: 'Completed', winnerId: '', sets: [{a: 21, b: 10}], resultA: '1', resultB: '0',
+  liveScore: {setsA: 1, setsB: 0}, matchStartedAt: AGENDA.scheduledAt, matchEndedAt: AGENDA.scheduledAt,
+  currentGame: {a: 0, b: 0}, queueStatus: 'completed',
+};
+const LIVE_FIELDS = Object.keys(RESIDUE).filter((field) => field !== 'status');
+
+function assertClean(m) {
+  assert.equal(m.status, 'Scheduled');
+  // A vaga que nunca teve placar mantém o `resultA: ''` da geração.
+  for (const field of LIVE_FIELDS) assert.ok(!m[field], `${field} da vaga ficou`);
+  assert.equal(m.kobTeamIds.length, 4);
+}
+
+test('placar em vaga é recusado e nada muda', async () => {
+  const slot = await finalMatch();
+  for (const attempt of [
+    () => call(submitMatchResult, {matchId: slot.id, sets: [{a: 21, b: 10}], bestOf: 1}),
+    () => call(updateLiveMatchScore, {matchId: slot.id, setsA: 0, setsB: 0, currentGamesA: 1, currentGamesB: 0}),
+  ]) {
+    const error = await rejection(attempt());
+    assert.equal(error?.code, 'failed-precondition');
+    assert.equal(error?.reason, 'kob_match_vacant');
+  }
+  const {ref: _a, ...after} = await finalMatch();
+  const {ref: _b, ...before} = slot;
+  assert.deepEqual(after, before);
+});
+
+test('vaga com resíduo da mesa é consertada pela montagem da segunda fase e da final', async () => {
+  const [slot] = await stage(2);
+  await slot.ref.update({...AGENDA, ...RESIDUE});
+  await slot.ref.collection('pointEvents').add({team: 'A'});
+  await (await finalMatch()).ref.update({...RESIDUE, status: 'In Progress'});
+  await db.doc(`tournaments/${TID}`).update({liveMatchesNow: 1});
+  await finishStage1();
+
+  const {qualified} = await buildStage2();
+
+  const games = await stage(2);
+  games.forEach(assertClean);
+  const fixed = games.find((m) => m.id === slot.id);
+  assert.equal(fixed.courtId, AGENDA.courtId);
+  assert.equal(fixed.scheduledAt.toMillis(), AGENDA.scheduledAt.toMillis());
+  assert.equal((await slot.ref.collection('pointEvents').get()).size, 0);
+
+  await finishStage(2, {2: qualified});
+  await buildFinal({partners: [soloId(8), qualified[2]]});
+  assertClean(await finalMatch());
+  assert.equal((await db.doc(`tournaments/${TID}`).get()).data().liveMatchesNow, 0);
+});
+
+test('trocar o elenco da final apaga presença e lembrete; o mesmo elenco mantém', async () => {
+  const qualified = await reachFinal();
+  await buildFinal({partners: [soloId(8), qualified[2]]});
+  const marks = {sentReminder: true, checkIn: {teamA: {status: 'present'}}};
+  await (await finalMatch()).ref.update(marks);
+
+  await buildFinal({partners: [soloId(8), qualified[2]]});
+  assert.equal((await finalMatch()).sentReminder, true);
+
+  await buildFinal({partners: [soloId(8), qualified[3]]});
+  const final = await finalMatch();
+  assert.ok(!('sentReminder' in final));
+  assert.ok(!('checkIn' in final));
 });
 
 test('fase anterior em aberto: kob_stage_incomplete, sem gravar nada', async () => {

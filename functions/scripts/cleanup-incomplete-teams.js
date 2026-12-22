@@ -179,18 +179,20 @@ function buildRegistrationCancellationAudit(params) {
 }
 
 /**
- * Cópia de `teamAppearsInAnyMatch` (tournament-team-matches.ts): duas consultas
- * de campo único, os mesmos campos que a produção olha.
+ * Cópia de `teamAppearsInAnyMatch` (tournament-team-matches.ts): consultas de
+ * campo único, os mesmos campos que a produção olha. `kobTeamIds` é o elenco do
+ * Rei/Rainha da Praia, em que a equipe solo não aparece como lado.
  */
 async function teamAppearsInAnyMatch(teamId) {
   const id = String(teamId ?? "").trim();
   if (!id) return false;
   const matches = db.collection(`${base}/matches`);
-  const [comoA, comoB] = await Promise.all([
+  const [comoA, comoB, noRei] = await Promise.all([
     matches.where("teamAId", "==", id).limit(1).get(),
     matches.where("teamBId", "==", id).limit(1).get(),
+    matches.where("kobTeamIds", "array-contains", id).limit(1).get(),
   ]);
-  return !comoA.empty || !comoB.empty;
+  return !comoA.empty || !comoB.empty || !noRei.empty;
 }
 
 /** Roda `fn` sobre `items` em lotes, para não abrir centenas de conexões de uma vez. */

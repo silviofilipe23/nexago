@@ -18,14 +18,24 @@ import {CLIENT_FACING_REGIONS} from "./function-regions";
 import {KOB_BRACKET_FORMAT, kobFinalSlotFields, resolveKobConfig} from "./king-of-beach-builder";
 import type {KobConfig, KobGroup} from "./king-of-beach-builder";
 import {loadKobAthleteNames} from "./king-of-beach-names";
-import {KobStageError, kobMatchStarted, planFinal, planSecondStage} from "./king-of-beach-stages";
+import {
+  KobStageError,
+  kobMatchStarted,
+  kobSlotResidueReset,
+  planFinal,
+  planSecondStage,
+} from "./king-of-beach-stages";
 import type {KobMatchDoc, KobMatchFill} from "./king-of-beach-stages";
 import {KobMatchType, normalizeMatchType} from "./match-status";
 import {confirmedTeamIds} from "./organizer-category-ops";
 import {assertCanManageTournament} from "./tournament-acl";
+import {syncTournamentLiveMatchesNow} from "./tournament-live-matches";
 import {findCategory} from "./tournament-registration-guards";
 
 type Data = Record<string, unknown>;
+
+/** Valem para quem estava escalado: presença na mesa e lembrete já enviado. */
+const LINEUP_BOUND_FIELDS: readonly string[] = ["checkIn", "sentReminder"];
 
 /** O que identifica a categoria em toda leitura e gravação deste módulo. */
 interface CategoryScope {
@@ -118,18 +128,45 @@ async function readCategory(tx: Transaction, scope: CategoryScope): Promise<KobC
   };
 }
 
-/** Grava por cima da partida com `update`: agenda e quadra da vaga ficam. */
-function writeFill(tx: Transaction, scope: CategoryScope, state: KobCategoryState, fill: KobMatchFill): void {
+/**
+ * Grava por cima da partida com `update`: agenda e quadra da vaga ficam; placar
+ * lançado nela por engano sai (`true` = havia e foi limpo).
+ */
+function writeFill(tx: Transaction, scope: CategoryScope, state: KobCategoryState, fill: KobMatchFill): boolean {
   const current = state.matches.find((match) => match.id === fill.matchId)?.data ?? {};
   const isSameLineup =
     current.teamAId === fill.fields.teamAId && current.teamBId === fill.fields.teamBId;
-  // Presença é de quem estava escalado: a mesa refaz a chamada quando o elenco muda.
-  const removed = isSameLineup ? fill.deleteFields : [...fill.deleteFields, "checkIn"];
+  const reset = kobSlotResidueReset(current);
+  const removed = [
+    ...fill.deleteFields,
+    ...(isSameLineup ? [] : LINEUP_BOUND_FIELDS),
+    ...(reset?.deleteFields ?? []),
+  ];
   tx.update(scope.db.doc(`${artifactsMatchesPath(scope.projectId)}/${fill.matchId}`), {
     ...fill.fields,
+    ...(reset ? {status: reset.status} : {}),
     ...Object.fromEntries(removed.map((field) => [field, FieldValue.delete()])),
     updatedAt: FieldValue.serverTimestamp(),
   });
+  return reset !== null;
+}
+
+/**
+ * O que a vaga limpa deixa fora do doc: a sequência de pontos, que a mesa
+ * reproduziria no jogo de verdade, e o contador de partidas ao vivo. A fase já
+ * está gravada: falha aqui é registrada e não vira erro da callable.
+ */
+async function settleResetSlots(scope: CategoryScope, matchIds: readonly string[]): Promise<void> {
+  if (matchIds.length === 0) return;
+  const {db, projectId, tournamentId} = scope;
+  try {
+    const events = await Promise.all(matchIds.map((id) =>
+      db.collection(`${artifactsMatchesPath(projectId)}/${id}/pointEvents`).get()));
+    await Promise.all(events.flatMap((snap) => snap.docs).map((doc) => doc.ref.delete()));
+    await syncTournamentLiveMatchesNow(db, projectId, tournamentId);
+  } catch (e) {
+    logger.error("king-of-beach: falha ao limpar o ao vivo das vagas", {tournamentId, matchIds, e});
+  }
 }
 
 function writeCategoryOps(tx: Transaction, scope: CategoryScope, fields: Data): void {
@@ -188,8 +225,8 @@ export const kobBuildSecondStage = onCall({
   const scope = await authorize(request.auth?.uid, data);
   const confirmedOrder = optional(data.confirmedOrder, (raw) => parseIds(raw, "confirmedOrder"));
 
-  return translateErrors("kobBuildSecondStage", scope, () =>
-    scope.db.runTransaction(async (tx) => {
+  return translateErrors("kobBuildSecondStage", scope, async () => {
+    const {resetIds, ...result} = await scope.db.runTransaction(async (tx) => {
       const state = await readCategory(tx, scope);
       const {config, groups, matches} = state;
       const names = await loadKobAthleteNames(
@@ -197,13 +234,17 @@ export const kobBuildSecondStage = onCall({
       const {qualified, fills} = planSecondStage({config, groups, matches, names, confirmedOrder});
       const reopening = planFinalReopening(state);
 
-      for (const fill of reopening ? [...fills, reopening] : fills) writeFill(tx, scope, state, fill);
+      const reset = (reopening ? [...fills, reopening] : fills)
+        .filter((fill) => writeFill(tx, scope, state, fill));
       writeCategoryOps(tx, scope, {
         kobStage2: {qualified, builtAt: FieldValue.serverTimestamp()},
         kobFinal: FieldValue.delete(),
       });
-      return {qualified};
-    }));
+      return {qualified, resetIds: reset.map((fill) => fill.matchId)};
+    });
+    await settleResetSlots(scope, resetIds);
+    return result;
+  });
 });
 
 /** Monta a final com os dois finalistas e o parceiro que cada um escolheu. */
@@ -215,8 +256,8 @@ export const kobBuildFinal = onCall({
   const partners = parsePair(data.partners, "partners");
   const confirmedOrder = optional(data.confirmedOrder, (raw) => parsePair(raw, "confirmedOrder"));
 
-  return translateErrors("kobBuildFinal", scope, () =>
-    scope.db.runTransaction(async (tx) => {
+  return translateErrors("kobBuildFinal", scope, async () => {
+    const {resetIds, ...result} = await scope.db.runTransaction(async (tx) => {
       const [state, inscriptions] = await Promise.all([
         readCategory(tx, scope),
         tx.get(
@@ -233,10 +274,13 @@ export const kobBuildFinal = onCall({
         config, groups, stage2Qualified, matches, names, categoryTeamIds, partners, confirmedOrder,
       });
 
-      writeFill(tx, scope, state, fill);
+      const wasReset = writeFill(tx, scope, state, fill);
       writeCategoryOps(tx, scope, {
         kobFinal: {finalists, partners: plan.partners, third, builtAt: FieldValue.serverTimestamp()},
       });
-      return {finalists};
-    }));
+      return {finalists, resetIds: wasReset ? [fill.matchId] : []};
+    });
+    await settleResetSlots(scope, resetIds);
+    return result;
+  });
 });

@@ -93,7 +93,10 @@ describe("resolveKobConfig", () => {
 
   it("vitória vale 3 por padrão", () => {
     assert.equal(resolveKobConfig({groupCount: 2, groupSize: 4, qualifiers: 4}, undefined).pointsPerWin, 3);
-    assert.equal(resolveKobConfig({pointsPerWin: 0}, undefined).pointsPerWin, 3);
+    for (const pointsPerWin of [0, -1, 0.1, 2.5, "x", Infinity]) {
+      assert.equal(resolveKobConfig({pointsPerWin}, undefined).pointsPerWin, 3, String(pointsPerWin));
+    }
+    assert.equal(resolveKobConfig({pointsPerWin: 1}, undefined).pointsPerWin, 1);
   });
 });
 
@@ -268,6 +271,25 @@ describe("buildKobCategoryDocs", () => {
 
   it("prévia desatualizada não gera", () => {
     assert.throws(() => build(9, {groupCount: 2, qualifiers: 4}, preview), failsWith("kob_invalid_layout"));
+  });
+
+  it("grupo malformado no pedido vira kob_invalid_layout, não erro interno", () => {
+    const malformed: unknown[] = [
+      null,
+      "A",
+      {teamIds: preview[0]!.teamIds},
+      {id: 1, teamIds: preview[0]!.teamIds},
+      {id: "A"},
+      {id: "A", teamIds: "solo01"},
+      {id: "A", teamIds: ["solo01", null, "solo05", "solo08"]},
+    ];
+    for (const group of malformed) {
+      const groups = [group, preview[1]] as Group[];
+      assert.throws(() => build(8, {groupCount: 2, qualifiers: 4}, groups), failsWith("kob_invalid_layout"));
+      assert.throws(() => assertKobLayout(groups, athletes(8), 4), failsWith("kob_invalid_layout"));
+    }
+    const notAList = {A: preview[0]} as unknown as Group[];
+    assert.throws(() => build(8, {groupCount: 2, qualifiers: 4}, notAList), failsWith("kob_invalid_layout"));
   });
 
   it("não altera a prévia recebida", () => {

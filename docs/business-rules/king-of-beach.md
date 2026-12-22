@@ -69,7 +69,8 @@ com todos exatamente uma vez.
 No grupo de 8, os dois jogos da rodada podem rodar ao mesmo tempo, em duas quadras.
 
 ## Pontuação e classificação
-- Vitória vale `pointsPerWin` (padrão **3**). Derrota vale 0.
+- Vitória vale `pointsPerWin`, inteiro a partir de 1 (padrão **3**, também para valor
+  inválido). Derrota vale 0.
 - A tabela é **derivada das partidas**, nunca acumulada. Corrigir um placar muda a tabela
   sozinho e reprocessar não duplica ponto.
 - Só conta partida concluída.
@@ -118,6 +119,11 @@ ordem sugerida). O organizador confirma enviando `confirmedOrder`.
   troca. Vale a ordem da tabela.
 - Empates se encadeiam. Se A1 e A2 só se separam pela semeadura, e A2 empata com B2, a vaga
   está em aberto entre os três.
+- A lista precisa ser **alcançável**: tem de existir uma ordem dos empatados dentro de cada
+  grupo que, passada pela regra do corte, dê exatamente aquela lista. Todos os 1ºs continuam
+  entrando antes de qualquer 2º. Exemplo: 4 grupos, X = 4 e uma desistência em cada grupo.
+  Vale qualquer lista com um dos empatados de cada grupo, em qualquer ordem; dois do mesmo
+  grupo são recusados.
 - Ordem confirmada que não bate mais com a tabela também volta como `kob_cut_tie`.
 
 A mesma regra define os finalistas: um empate entre o 2º e o 3º pede confirmação.
@@ -140,7 +146,7 @@ A mesma regra define os finalistas: um empate entre o 2º e o 3º pede confirma�
 | Ranking de liga | não soma | `tryAwardLeagueStagePointsForMatch` |
 | Rating | não muda nível | `rating-engine.ts` |
 | XP | não soma | `shouldProcessTournamentMatchXp` |
-| Palpites | recusados (`kob_no_predictions`) | `assertPickIsAllowed` |
+| Palpites | descartados; os demais do envio são gravados | `selectAllowedPicks` |
 | Seguir ao vivo | sem push de acompanhamento | `match-live-follow-notify.ts` |
 | Avanço de chave | não existe | `advanceBracketWinnerInternal` |
 
@@ -151,6 +157,11 @@ e avanço direto, sem passar pelo gatilho.
 
 `isKingOfBeachMatch` testa o prefixo do `matchType`, então um tipo novo `kob_*` já nasce
 protegido.
+
+**Palpites.** O app da loja oferece todo jogo agendado e manda o rascunho inteiro. O palpite em
+partida de Rei é descartado e o resto do envio é gravado, inclusive o palpite de campeão. A
+recusa com `kob_no_predictions` só acontece quando não sobra nada. Os outros motivos de recusa
+(partida iniciada, por exemplo) continuam derrubando o envio inteiro.
 
 O lembrete de partida e os avisos de quadra e de horário continuam: vão para os quatro
 atletas do elenco.
@@ -199,7 +210,20 @@ ter jogado e poderia ser apagada com a inscrição.
 A geração já cria **todas** as partidas do dia, inclusive as da segunda fase e a final. As que
 ainda não têm atletas nascem com lados vazios e `kobSlots` ("1º classificado", "1º da 2ª
 fase", "parceiro"). Montar a fase seguinte **preenche** essas partidas e não cria outras.
-Horário e quadra marcados na vaga ficam. O `checkIn` é apagado quando o elenco muda.
+Horário e quadra marcados na vaga ficam. O `checkIn` e a marca de lembrete enviado
+(`sentReminder`) são apagados quando o elenco muda.
+
+**Vaga não se joga.** Partida de Rei com `kobTeamIds` vazio não vai à quadra e não recebe
+placar nem resultado: as callables recusam com `kob_match_vacant`. O W.O. já é recusado porque
+não há lado vencedor.
+
+A mesa também grava direto no doc, e isso o servidor não barra. Por isso, status e placar numa
+vaga são tratados como **resíduo**:
+
+- a vaga nunca conta como começada, então não trava a montagem da fase;
+- montar a fase devolve a partida a agendada e apaga placar, vencedor, horários reais e pontos
+  lançados (`kobSlotResidueReset`); agenda e quadra ficam;
+- vaga de final "encerrada" não conta como final concluída no fechamento do torneio.
 
 ### Estado publicado (`categoryOps[cat]`)
 | Campo | Conteúdo | Quem grava |
@@ -228,24 +252,25 @@ As recusas de regra saem como `failed-precondition`, com o motivo em `details.re
 |---|---|---|
 | `kob_format_mismatch` | as três | gerar categoria de Rei em outro formato, ou o inverso; montar fase de categoria que não é de Rei |
 | `kob_field_too_small` | geração | menos de 4 atletas confirmados |
-| `kob_invalid_layout` | as três | grupo fora de 4 a 8, atleta repetido, prévia que não bate com os confirmados, quantidade ou identificação de grupo inválida; na montagem, chave não gerada, final inexistente ou número de vagas diferente do rodízio |
+| `kob_invalid_layout` | as três | grupo fora de 4 a 8, atleta repetido, grupo malformado no pedido, prévia que não bate com os confirmados, quantidade ou identificação de grupo inválida; na montagem, chave não gerada, final inexistente ou número de vagas diferente do rodízio |
 | `kob_invalid_qualifiers` | geração | X fora de 4 a 8, X = 0 com mais de um grupo, ou X que não elimina ninguém |
 | `bracket_has_results` | geração | já há partida em andamento, concluída ou com vencedor, e o pedido veio sem `force` (regra comum a todos os formatos) |
 | `kob_no_second_stage` | `kobBuildSecondStage` | categoria com X = 0 |
 | `kob_stage_incomplete` | `kobBuildSecondStage`, `kobBuildFinal` | falta jogo concluído e com vencedor na fase anterior, ou a segunda fase ainda não foi gerada |
-| `kob_cut_tie` | `kobBuildSecondStage`, `kobBuildFinal` | empate na linha de corte sem confirmação, ou ordem confirmada que a tabela não permite |
+| `kob_cut_tie` | `kobBuildSecondStage`, `kobBuildFinal` | empate na linha de corte sem confirmação, ou ordem confirmada que a tabela não permite ou que o corte por nível não alcança |
 | `kob_next_stage_started` | `kobBuildSecondStage`, `kobBuildFinal` | a fase a montar já começou, ou a final já começou ao regerar a segunda fase |
 | `kob_invalid_partner` | `kobBuildFinal` | parceiro que é finalista, repetido ou sem inscrição confirmada |
 | `kob_draw_unsupported` | criação do Sorteio ao Vivo | categoria de Rei; os grupos são montados em "Gerar grupos" |
-| `kob_no_predictions` | envio de palpite | partida de Rei |
+| `kob_no_predictions` | envio de palpite | o envio só tem partidas de Rei |
+| `kob_match_vacant` | `submitMatchResult`, `updateLiveMatchScore`, `callMatchToCourt`, `releaseMatchAfterCheckIn`, `validateMatchResult` | a partida ainda não tem atletas definidos |
 
-"Começou" é estar em andamento, concluída, com vencedor ou com set lançado.
+"Começou" é ter elenco e estar em andamento, concluída, com vencedor ou com set lançado.
 
 ## Regerar e corrigir
 
 | O quê | Até quando | Efeito |
 |---|---|---|
-| Chave inteira | a qualquer momento; com resultados, só com `force` | apaga tudo, inclusive agenda e os retratos das fases |
+| Chave inteira | a qualquer momento; com resultados, só com `force` | apaga tudo, inclusive agenda, os retratos das fases e o campeão |
 | Segunda fase | enquanto nem ela nem a final começaram | recalcula os classificados e preenche de novo; se a final já estava montada, ela **volta a ser vaga** e `kobFinal` é apagado |
 | Final | enquanto ela não começou | recalcula os finalistas e grava os parceiros; serve também para trocar um parceiro |
 
@@ -285,8 +310,8 @@ que era Rei e continua no torneio, ele:
 
 - restaura `bracketFormat`, `teamSize` e `disputeType`;
 - restaura o `kobConfig` anterior, se o novo é inválido e o anterior era válido;
-- corrige `bracketFormatOverride` para `king_of_beach` se a chave está publicada, ou apaga o
-  campo se não está.
+- corrige `bracketFormatOverride` para `king_of_beach` se a chave está publicada ou concluída,
+  ou apaga o campo se não está.
 
 As demais edições ficam. Editar `kobConfig` com valores válidos e excluir a categoria
 continuam permitidos.
@@ -294,7 +319,10 @@ continuam permitidos.
 **Consequência: o formato não muda depois de salvo.** O gatilho trata toda troca como estrago.
 Para mudar, exclua a categoria e crie outra.
 
-A geração também decide pela categoria gravada: um pedido em outro formato é recusado.
+A geração também decide pela categoria gravada: um pedido em outro formato é recusado. Para
+cobrir os segundos entre o estrago e o reparo, ela trata como Rei a categoria que tem
+`bracketFormat`, `bracketFormatOverride` ou um `kobConfig` válido do formato. Resta uma janela:
+categoria **sem chave publicada** cujo `kobConfig` o app antigo também apagou.
 
 ## Campeão e pódio
 | Posição | Quem é |

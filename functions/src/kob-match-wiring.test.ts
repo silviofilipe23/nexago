@@ -9,10 +9,15 @@ import {matchRosterTeamIds, matchTeamIds} from "./match-schedule-allocation";
 import * as notificationDelivery from "./notification-delivery";
 import {sendMatchReminders} from "./notification-endpoints";
 import {
+  callMatchToCourt,
   isMatchAutoSchedulable,
   kobRoundIsPlanned,
   notifyMatchCalledToCourt,
   onTournamentMatchCompletedAdvance,
+  releaseMatchAfterCheckIn,
+  submitMatchResult,
+  updateLiveMatchScore,
+  validateMatchResult,
   walkoverFields,
 } from "./organizer-match-ops";
 
@@ -161,10 +166,66 @@ describe("conclusão da final pelo gatilho", () => {
     assert.equal(fake.store.get("tournaments/t1")?.listingStatus, "closed");
   });
 
+  it("vaga de final 'encerrada' em outra categoria não fecha o torneio", async () => {
+    const fake = new FakeFirestore();
+    fake.seedDoc("tournaments/t1", {listingStatus: "closed", categories: [{id: "rei"}, {id: "rainha"}]});
+    const completed = {...FINAL, status: "Completed", winnerId: "kobside_a_c"};
+    fake.seedDoc(`${MATCHES}/m7`, completed);
+    fake.seedDoc(`${MATCHES}/vaga`, {
+      ...VACANT_ROUND, matchType: "kob_final", tournamentId: "t1", categoryId: "rainha", status: "Completed", winnerId: "",
+    });
+    useDb(fake);
+    await onTournamentMatchCompletedAdvance.run({
+      params: {appId: PROJECT_ID, matchId: "m7"},
+      data: {before: {data: () => FINAL}, after: {data: () => completed}},
+    } as unknown as Parameters<typeof onTournamentMatchCompletedAdvance.run>[0]);
+    assert.equal(opsOf(fake)?.championTeamId, "a");
+    assert.equal(fake.store.get("tournaments/t1")?.listingStatus, "closed");
+  });
+
   it("jogo do rodízio encerrado não conclui a categoria", async () => {
     const fake = await complete({matchType: "kob_round", winnerId: "kobside_a_c"});
     assert.equal(opsOf(fake), undefined);
   });
+});
+
+describe("placar e quadra em vaga", () => {
+  const PRESENT = {checkIn: {teamA: {status: "present"}, teamB: {status: "present"}}};
+  const callables = {
+    submitMatchResult: [submitMatchResult, {sets: [{a: 21, b: 10}], bestOf: 1}],
+    updateLiveMatchScore: [updateLiveMatchScore, {setsA: 0, setsB: 0, currentGamesA: 1, currentGamesB: 0}],
+    callMatchToCourt: [callMatchToCourt, {}],
+    releaseMatchAfterCheckIn: [releaseMatchAfterCheckIn, {}],
+    validateMatchResult: [validateMatchResult, {}],
+  } as const;
+
+  function run(name: keyof typeof callables, match: Record<string, unknown>) {
+    const [callable, input] = callables[name];
+    const fake = new FakeFirestore();
+    fake.seedDoc("tournaments/t1", {managerId: "org"});
+    const seeded = {...match, ...PRESENT, tournamentId: "t1", categoryId: "rei", status: "Scheduled"};
+    fake.seedDoc(`${MATCHES}/m1`, seeded);
+    useDb(fake);
+    const promise = (callable as unknown as {run: (request: unknown) => Promise<unknown>}).run({
+      auth: {uid: "org", token: {}}, data: {matchId: "m1", ...input},
+    });
+    return {fake, seeded, promise};
+  }
+
+  for (const name of Object.keys(callables) as Array<keyof typeof callables>) {
+    it(`${name}: recusa a vaga sem gravar e aceita a partida com elenco`, async () => {
+      for (const kobTeamIds of [[], undefined]) {
+        const {fake, seeded, promise} = run(name, {...VACANT_ROUND, kobTeamIds});
+        await assert.rejects(promise, (error: {code?: string; details?: {reason?: string}}) => {
+          assert.equal(error.code, "failed-precondition");
+          assert.equal(error.details?.reason, "kob_match_vacant");
+          return true;
+        });
+        assert.deepEqual(fake.store.get(`${MATCHES}/m1`), seeded);
+      }
+      await run(name, FILLED_ROUND).promise;
+    });
+  }
 });
 
 describe("chamada para a quadra", () => {

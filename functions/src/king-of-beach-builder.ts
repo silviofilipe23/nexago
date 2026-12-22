@@ -68,6 +68,8 @@ function layoutError(message: string, details: Record<string, unknown> = {}): Ko
 /**
  * O pedido vence a categoria, campo a campo. Número inválido NÃO cai no padrão:
  * vira `NaN` e é recusado na validação, para não gerar uma chave que ninguém pediu.
+ * A exceção é `pointsPerWin`: fração desfaria empates no arredondamento, então
+ * só vale inteiro a partir de 1, e o resto cai no padrão.
  */
 export function resolveKobConfig(
   bracketConfig: Record<string, unknown> | undefined,
@@ -81,7 +83,7 @@ export function resolveKobConfig(
     groupCount: pick("groupCount", DEFAULT_GROUP_COUNT),
     groupSize: pick("groupSize", KOB_MIN_GROUP),
     qualifiers: pick("qualifiers", KOB_MIN_GROUP),
-    pointsPerWin: Number.isFinite(pointsPerWin) && pointsPerWin > 0 ? pointsPerWin : DEFAULT_POINTS_PER_WIN,
+    pointsPerWin: Number.isInteger(pointsPerWin) && pointsPerWin >= 1 ? pointsPerWin : DEFAULT_POINTS_PER_WIN,
   };
 }
 
@@ -112,6 +114,18 @@ export function kobSerpentineGroups(
     id: String.fromCharCode("A".charCodeAt(0) + i),
     teamIds: roster,
   }));
+}
+
+/** Os grupos vêm do pedido: o tipo só vale depois daqui. */
+function assertGroupShape(groups: unknown): asserts groups is readonly KobGroup[] {
+  const isGroup = (raw: unknown): boolean => {
+    const {id, teamIds} = (raw ?? {}) as Record<string, unknown>;
+    return typeof id === "string" && Array.isArray(teamIds) &&
+      teamIds.every((teamId) => typeof teamId === "string");
+  };
+  if (!Array.isArray(groups) || !groups.every(isGroup)) {
+    throw layoutError("Os grupos chegaram incompletos. Monte os grupos novamente.");
+  }
 }
 
 function assertGroupIds(groups: readonly KobGroup[]): void {
@@ -173,6 +187,7 @@ export function assertKobLayout(
   teamIds: readonly string[],
   qualifiers: number,
 ): void {
+  assertGroupShape(groups);
   assertGroupIds(groups);
   assertRosters(groups, teamIds);
   assertQualifiers(qualifiers, groups.length, teamIds.length);
@@ -294,6 +309,7 @@ function resolveGroups(
   groupsPreview: ReadonlyArray<KobGroup>,
   groupCount: number,
 ): KobGroup[] {
+  assertGroupShape(groupsPreview);
   if (groupsPreview.length === 0) {
     return kobSerpentineGroups(teamIds, kobGroupSizes(teamIds.length, groupCount));
   }

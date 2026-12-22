@@ -41,6 +41,7 @@ import {
   buildKobCategoryDocs,
   type KobCategoryDocs,
 } from "./king-of-beach-builder";
+import {isValidKobConfig} from "./king-of-beach-category-guard";
 import {loadKobAthleteNames} from "./king-of-beach-names";
 import {
   BRACKET_DEFINITIONS,
@@ -501,12 +502,20 @@ const DEFAULT_BRACKET_FORMAT = "groups_knockout";
  * gera em categoria criada como tal, e ela só aceita esse formato: o app antigo
  * não o conhece e manda o padrão, o que montaria uma chave de duplas com
  * inscrições individuais. Entre os outros formatos, o pedido manda.
+ *
+ * O mesmo app pode ter acabado de trocar o `bracketFormat` da categoria, antes
+ * de o gatilho de reparo rodar: a chave publicada (`categoryOps`) e um
+ * `kobConfig` válido também dizem que ela é de Rei.
  */
 export function resolveGenerationFormat(
   requestFormat: string,
   categoryMeta: Record<string, unknown> | undefined,
+  categoryOps?: Record<string, unknown>,
 ): string {
-  const isKobCategory = categoryMeta?.bracketFormat === KOB_BRACKET_FORMAT;
+  const isKobCategory =
+    categoryMeta?.bracketFormat === KOB_BRACKET_FORMAT ||
+    categoryOps?.bracketFormatOverride === KOB_BRACKET_FORMAT ||
+    isValidKobConfig(categoryMeta?.kobConfig);
   if (isKobCategory === (requestFormat === KOB_BRACKET_FORMAT)) return requestFormat;
   throw new HttpsError(
     "failed-precondition",
@@ -702,7 +711,7 @@ async function generateKobCategory(
  * O que o Rei/Rainha da Praia grava em `categoryOps[cat]` no lugar dos campos
  * dos outros formatos. `bracketConfig` é só o plano EFETIVO, nunca o pedido. Os
  * apagados existem porque a gravação é com `merge`: sem eles, regerar herdaria a
- * segunda fase e a final da chave anterior.
+ * segunda fase, a final e o campeão da chave anterior.
  */
 function kobCategoryOpsFields(kob: KobCategoryDocs): Record<string, unknown> {
   return {
@@ -715,6 +724,8 @@ function kobCategoryOpsFields(kob: KobCategoryDocs): Record<string, unknown> {
     groupsPreview: kob.groups,
     kobStage2: FieldValue.delete(),
     kobFinal: FieldValue.delete(),
+    championTeamId: FieldValue.delete(),
+    completedAt: FieldValue.delete(),
   };
 }
 
@@ -789,6 +800,7 @@ export async function runGenerateCategoryBracket(
   const format = resolveGenerationFormat(
     requestedFormat,
     categoryMeta as Record<string, unknown> | undefined,
+    (tournamentData.categoryOps as Record<string, Record<string, unknown>> | undefined)?.[categoryId],
   );
   const isKingOfCourt = format === "king_of_court";
   const isKingOfBeach = format === KOB_BRACKET_FORMAT;

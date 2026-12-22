@@ -48,6 +48,23 @@ describe("resolveGenerationFormat", () => {
     assert.equal(resolveGenerationFormat("king_of_beach", KOB_CATEGORY), "king_of_beach");
   });
 
+  it("categoria estragada por app antigo segue Rei pelo override publicado ou pelo kobConfig", () => {
+    const kobConfig = {groupCount: 2, groupSize: 4, qualifiers: 4, pointsPerWin: 3};
+    const damaged = {id: "rei", bracketFormat: "groups_knockout"};
+    const published = {bracketFormatOverride: "king_of_beach"};
+    for (const [category, ops] of [[damaged, published], [{...damaged, kobConfig}, undefined]] as const) {
+      assertMismatch(() => resolveGenerationFormat("groups_knockout", category, ops));
+      assert.equal(resolveGenerationFormat("king_of_beach", category, ops), "king_of_beach");
+    }
+  });
+
+  it("override de outro formato e kobConfig inválido não tornam a categoria de Rei", () => {
+    const category = {...PAIRS_CATEGORY, kobConfig: {groupSize: 2}};
+    const ops = {bracketFormatOverride: "single_elimination"};
+    assert.equal(resolveGenerationFormat("groups_knockout", category, ops), "groups_knockout");
+    assertMismatch(() => resolveGenerationFormat("king_of_beach", category, ops));
+  });
+
   it("entre os outros formatos o pedido continua mandando", () => {
     assert.equal(resolveGenerationFormat("double_elimination", PAIRS_CATEGORY), "double_elimination");
     assert.equal(resolveGenerationFormat("groups_knockout", undefined), "groups_knockout");

@@ -6,6 +6,9 @@
  */
 import {beforeEach, test} from 'node:test';
 import assert from 'node:assert/strict';
+import {execFile} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {promisify} from 'node:util';
 import {initializeApp} from 'firebase-admin/app';
 import {getFirestore} from 'firebase-admin/firestore';
 
@@ -170,6 +173,8 @@ test('regerar troca as partidas e zera os retratos das fases seguintes', async (
         kobStage2: {qualified: soloIds(1, 4)},
         kobFinal: {finalists: [soloId(1), soloId(2)], partners: [soloId(3), soloId(4)], third: null},
         bracketConfig: {qualifiersPerGroup: 2},
+        championTeamId: soloId(1),
+        completedAt: new Date(),
       },
     },
   }, {merge: true});
@@ -187,7 +192,44 @@ test('regerar troca as partidas e zera os retratos das fases seguintes', async (
   const ops = await kobOps();
   assert.ok(!('kobStage2' in ops));
   assert.ok(!('kobFinal' in ops));
+  assert.ok(!('championTeamId' in ops), 'o campeão era da chave anterior');
+  assert.ok(!('completedAt' in ops));
   assert.deepEqual(ops.bracketConfig, KOB_CONFIG);
+});
+
+test('categoria publicada e estragada por app antigo não vira chave de duplas', async () => {
+  await generate();
+  const ref = db.doc(`tournaments/${TID}`);
+  const {categories} = (await ref.get()).data();
+  await ref.update({
+    categories: categories.map(({kobConfig, ...c}) => (c.id === KOB ? {...c, bracketFormat: 'groups_knockout'} : c)),
+  });
+
+  const error = await rejection(generate({format: 'groups_knockout'}));
+
+  assert.equal(error?.reason, 'kob_format_mismatch');
+  assert.ok((await matches()).every((m) => m.matchType.startsWith('kob_')));
+});
+
+test('grupo malformado no pedido: kob_invalid_layout, sem gravar', async () => {
+  const error = await rejection(generate({groupsPreview: [{id: 'A'}, {teamIds: soloIds(5, 8)}]}));
+  assert.equal(error?.code, 'failed-precondition');
+  assert.equal(error?.reason, 'kob_invalid_layout');
+  assert.equal((await matches()).length, 0);
+});
+
+test('limpeza de equipes: a órfã que está em jogo de Rei é preservada', async () => {
+  await generate();
+  await seedSolo(9);
+  for (const n of [1, 9]) await db.doc(`${BASE}/inscriptions/insc_${n}`).delete();
+  const script = fileURLToPath(new URL('../scripts/cleanup-incomplete-teams.js', import.meta.url));
+
+  const {stdout} = await promisify(execFile)(
+    process.execPath, [script, '--project', PROJECT_ID, '--only', 'teams']);
+
+  assert.match(stdout, /órfã mas aparece em partida \(preservada\): 1/);
+  assert.ok(!stdout.includes(soloId(1)), 'a equipe em jogo não entra na lista a apagar');
+  assert.ok(stdout.includes(soloId(9)), 'a que não joga continua sendo lixo');
 });
 
 test('formato do pedido diferente do da categoria é recusado sem gravar nada', async () => {

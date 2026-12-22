@@ -26,6 +26,7 @@ import '../domain/tournament_detail_tabs_logic.dart';
 import '../domain/tournament_discovery_providers.dart';
 import 'widgets/tournament_detail/tournament_detail_bracket_tab.dart';
 import 'widgets/tournament_detail/tournament_detail_groups_tab.dart';
+import 'widgets/kob/kob_phases_panel.dart';
 import 'widgets/tournament_match_card.dart';
 
 /// Casca da categoria (paridade com o portal web): nome e meta da categoria
@@ -93,8 +94,7 @@ class _TournamentCategoryViewPageState
     if (_filter == TournamentMatchesFilter.mine) {
       cards = [
         for (final c in cards)
-          if (athleteTeamIds.contains(c.match.teamAId) ||
-              athleteTeamIds.contains(c.match.teamBId))
+          if (matchSideOfAnyTeam(c.match, athleteTeamIds) != null)
             c,
       ];
     }
@@ -212,6 +212,7 @@ class _TournamentCategoryViewPageState
                 hasGroups: hasGroups,
                 groupsComplete: groupsComplete,
                 hasBracket: bracketMatches.isNotEmpty,
+                isKingOfBeach: offer.isKingOfBeach,
               );
               final preferBracket =
                   hasGroups && (groupsComplete || bracketMatches.isNotEmpty);
@@ -299,6 +300,12 @@ class _TournamentCategoryViewPageState
                           onCategorySelected: (id) =>
                               setState(() => _categoryId = id),
                           onFilterChanged: (f) => setState(() => _filter = f),
+                        ),
+                      TournamentCategoryView.fases => KobPhasesPanel(
+                          offer: offer,
+                          categoryCards: categoryCards,
+                          athleteTeamIds: athleteTeamIds,
+                          onOpenMatch: _openMatchDetail,
                         ),
                       // Chave = bracket navegável: canvas com chips de fase e
                       // arrasto livre (a lista com filtros vive em Partidas).

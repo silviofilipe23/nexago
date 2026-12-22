@@ -107,6 +107,13 @@ export const tournamentRoutes: Routes = [
                 path: 'chave',
                 loadComponent: () => import('./category/category-bracket.component').then((m) => m.CategoryBracketComponent),
               },
+              {
+                // Rei/Rainha da Praia não tem chave: a sub-visão dele são as fases (tabelas
+                // individuais, jogos por rodada, final e pódio). `categoryViewsOf` é quem decide
+                // qual das duas a casca oferece.
+                path: 'fases',
+                loadComponent: () => import('./category/category-phases.component').then((m) => m.CategoryPhasesComponent),
+              },
             ],
           },
           // Rotas antigas (`/partidas`, `/chaves`) continuam válidas: eram abas do torneio e hoje

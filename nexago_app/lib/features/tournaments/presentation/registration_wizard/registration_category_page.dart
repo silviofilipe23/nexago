@@ -318,7 +318,7 @@ class _RegistrationCategoryPageState
               ),
             RegistrationWizardSpecRow(
               label: 'Formato',
-              value: bracketFormatLabel(category.bracketFormat),
+              value: tournamentCategoryFormatName(category),
             ),
             // O protótipo tinha também "Sorteio da chave · 09 jul". NÃO existe
             // campo de data de sorteio — nem no app, nem nas functions, nem no

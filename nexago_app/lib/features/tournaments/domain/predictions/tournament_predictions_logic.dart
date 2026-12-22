@@ -11,8 +11,12 @@ import 'tournament_prediction_entry.dart';
 /// a mesma trava aplicada no backend (`assertPickIsAllowed`,
 /// `functions/src/tournament-predictions.ts`). Também exige os dois
 /// competidores já definidos (sem "TBD" pendente de rodada anterior).
+///
+/// Rei/Rainha da Praia fica de fora: cada lado é uma dupla de um jogo só e o
+/// servidor descarta o palpite.
 bool canPredictMatch(TournamentMatch match) {
-  return TournamentMatchStatus.isScheduled(match.status) &&
+  return !match.isKingOfBeach &&
+      TournamentMatchStatus.isScheduled(match.status) &&
       match.teamAId.trim().isNotEmpty &&
       match.teamBId.trim().isNotEmpty;
 }
@@ -47,6 +51,7 @@ List<TournamentMatchCardViewModel> predictableMatchCards(
   final sorted = cards
       .where(
         (card) =>
+            !card.match.isKingOfBeach &&
             card.match.teamAId.trim().isNotEmpty &&
             card.match.teamBId.trim().isNotEmpty,
       )

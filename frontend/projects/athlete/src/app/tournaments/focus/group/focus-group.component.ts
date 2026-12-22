@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import type { TournamentMatch } from '../../../data/matches-repository';
 import type { TournamentSummary } from '../../../data/tournaments-repository';
 import { courtLabelOf } from '../../tournament-format';
-import { groupLabelOf, knockoutLabelOf } from '../../tournament-live.selectors';
+import { groupLabelOf, isKnockoutMatch, knockoutLabelOf } from '../../tournament-live.selectors';
 import { TournamentLiveStore } from '../../tournament-live.store';
 import { knockoutRounds } from '../focus-journey';
 import { roundScenariosOf } from '../focus-scenarios';
@@ -29,7 +29,7 @@ export function crossingRowsOf(matches: readonly TournamentMatch[], categoryId: 
   if (!categoryId) return [];
   const rounds = knockoutRounds(matches, categoryId);
   return matches
-    .filter((m) => m.categoryId === categoryId && !m.poolId && !m.isGroupMatch)
+    .filter((m) => m.categoryId === categoryId && isKnockoutMatch(m))
     .filter((m) => m.teamADescription != null && m.teamBDescription != null)
     .sort((a, b) => a.round - b.round || a.matchNumber - b.matchNumber)
     .slice(0, 4)

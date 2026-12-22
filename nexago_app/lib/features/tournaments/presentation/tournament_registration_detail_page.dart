@@ -56,6 +56,11 @@ class _TournamentRegistrationDetailPageState
   String _unitWord(MyTournamentRegistration registration) =>
       _isTeam(registration) ? 'equipe' : 'dupla';
 
+  /// Inscrição individual (ex.: Rei/Rainha da Praia): não existe "dupla" para
+  /// citar na tela.
+  bool _isIndividual(MyTournamentRegistration registration) =>
+      registration.teamSize == 1;
+
   TournamentPartnerInvite? _pendingSubstitutionInvite(
     List<TournamentPartnerInvite> invites,
   ) {
@@ -213,9 +218,14 @@ class _TournamentRegistrationDetailPageState
                 _ActionCard(
                   highlighted: true,
                   icon: Icons.swap_horiz_rounded,
-                  title: 'Substituir um atleta da ${_unitWord(reg)}',
-                  subtitle: 'Alguém não vai poder jogar — mantenha a vaga '
-                      'trocando o ${_isTeam(reg) ? 'atleta' : 'parceiro'}',
+                  title: _isIndividual(reg)
+                      ? 'Substituir o atleta'
+                      : 'Substituir um atleta da ${_unitWord(reg)}',
+                  subtitle: _isIndividual(reg)
+                      ? 'Não vai poder jogar? Mantenha a vaga passando '
+                          'para outro atleta'
+                      : 'Alguém não vai poder jogar — mantenha a vaga '
+                          'trocando o ${_isTeam(reg) ? 'atleta' : 'parceiro'}',
                   onTap: () => context.pushNamed(
                     AppRouteNames.tournamentSubstitutionWizard,
                     pathParameters: {
@@ -229,7 +239,9 @@ class _TournamentRegistrationDetailPageState
               _ActionCard(
                 highlighted: false,
                 icon: Icons.cancel_outlined,
-                title: 'Cancelar a inscrição da ${_unitWord(reg)}',
+                title: _isIndividual(reg)
+                    ? 'Cancelar a inscrição'
+                    : 'Cancelar a inscrição da ${_unitWord(reg)}',
                 subtitle: 'Sujeito à política de cancelamento do organizador',
                 onTap: _busy ? null : () => _handleCancel(reg),
               ),
@@ -319,10 +331,12 @@ class _StatusCard extends StatelessWidget {
     if (registration.isPaid) {
       final fee = registration.category?.entryFee;
       final base = fee != null ? '${formatBRL(fee)} pagos' : 'Pagamento em dia';
-      final publishedSuffix =
-          registration.category?.bracketPublished == true
-              ? ' · chave publicada'
-              : '';
+      final category = registration.category;
+      final publishedSuffix = category?.bracketPublished == true
+          ? (category!.isKingOfBeach
+                ? ' · jogos publicados'
+                : ' · chave publicada')
+          : '';
       return '$base$publishedSuffix';
     }
     if (registration.isWaitlist) return 'na lista de espera';
@@ -584,7 +598,11 @@ class _InfoCard extends StatelessWidget {
     final category = registration.category;
     final maxTeams = category?.maxTeams ?? 0;
     final unitLabel = category?.unitLabel ??
-        ((registration.teamSize ?? 2) >= 3 ? 'equipes' : 'duplas');
+        switch (registration.teamSize ?? 2) {
+          1 => 'atletas',
+          >= 3 => 'equipes',
+          _ => 'duplas',
+        };
 
     return NexaCard(
       child: Column(

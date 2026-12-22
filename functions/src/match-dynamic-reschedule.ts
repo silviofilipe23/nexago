@@ -9,12 +9,12 @@ import {deliverNotificationToUser} from "./notification-delivery";
 import {eventTimeLabel} from "./event-timezone";
 import {loadTeamMemberUids} from "./tournament-team-roster";
 import {
-  allocateCourtSlots,
   loadTournamentMatches,
   matchDurationMin,
   matchTeamIds,
 } from "./match-schedule-allocation";
 import type {TeamGame} from "./team-schedule-intervals";
+import {allocateCourtQueue} from "./court-queue-pass";
 
 /** Atraso no início a partir do qual a cascata considera que a fila escorregou. */
 export const SCHEDULE_DRIFT_THRESHOLD_MIN = 10;
@@ -171,6 +171,9 @@ export async function recalculateCourtSchedule(
     trigger.dayKey,
   );
 
+  const triggerStart = (allMatches
+    .find((doc) => doc.id === trigger.triggerMatchId)?.data().scheduleTime as Timestamp | undefined)
+    ?.toMillis();
   const reassign = allMatches.filter((doc) => {
     if (doc.id === trigger.triggerMatchId) return false;
     const d = doc.data();
@@ -187,8 +190,15 @@ export async function recalculateCourtSchedule(
     const scheduledEnd = d.scheduleEndTime ?
       (d.scheduleEndTime as Timestamp).toDate() :
       null;
+    // Publicada do gatilho em diante, está ATRÁS dele na fila, seja qual for o
+    // número: a cascata deixa passar na frente (`allocateCourtQueue`), e quem
+    // saiu da frente fica com número menor e horário maior que o de quem passou.
+    const scheduledStart = (d.scheduleTime as Timestamp | undefined)?.toMillis();
+    const isQueuedBehindTrigger =
+      triggerStart !== undefined && scheduledStart !== undefined && scheduledStart >= triggerStart;
     const isDefinitelyBeforeAnchor =
       matchNumber <= trigger.matchNumber &&
+      !isQueuedBehindTrigger &&
       scheduledEnd !== null &&
       scheduledEnd.getTime() <= trigger.anchor.getTime();
     if (isDefinitelyBeforeAnchor) return false;
@@ -232,7 +242,7 @@ export async function recalculateCourtSchedule(
     publishedStartById[doc.id] = publishedStart;
   }
 
-  const slots = allocateCourtSlots({
+  const slots = allocateCourtQueue({
     courts: [{id: trigger.courtId}],
     unscheduled: reassign,
     courtBusyUntil: {[trigger.courtId]: trigger.anchor},

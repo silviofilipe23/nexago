@@ -143,6 +143,12 @@ export function allocateCourtSlots(params: {
    * jogo fixo da equipe cede; ver `cascadeTeamStart`.
    */
   publishedStartById?: Record<string, Date>;
+  /**
+   * `unscheduled` já vem na ordem em que deve ser alocado. Usado por
+   * `allocateCourtQueue`, que decide quem passa na frente; quem muda a ordem
+   * responde por não pôr uma partida antes daquela de que ela depende.
+   */
+  keepOrder?: boolean;
   durationMin: number;
   minRestMin: number;
   avoidAthleteConflict: boolean;
@@ -168,6 +174,7 @@ export function allocateCourtSlots(params: {
     teamBusyUntil,
     teamGames,
     publishedStartById,
+    keepOrder,
     durationMin,
     minRestMin,
     avoidAthleteConflict,
@@ -188,7 +195,7 @@ export function allocateCourtSlots(params: {
   const endByMatchNumber: Record<number, Date> = {...(params.endByMatchNumber ?? {})};
 
   const slots: CourtAllocationSlot[] = [];
-  const sorted = [...unscheduled].sort((a, b) =>
+  const sorted = keepOrder ? [...unscheduled] : [...unscheduled].sort((a, b) =>
     compareByMatchNumber(a.data(), b.data()),
   );
 

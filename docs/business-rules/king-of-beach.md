@@ -27,20 +27,33 @@ O servidor não confere esporte, gênero nem liga na geração. Quem barra é o 
 "Confirmado" é a inscrição paga, fora da fila de espera e sem parceiro pendente
 (`confirmedTeamIds`, a mesma regra dos outros formatos).
 
-## As três fases
+## As fases
+A quantidade de fases, os grupos de cada uma e quantos passam são **escolha do organizador**.
+
 1. **Classificatória.** De 1 a 26 grupos, de 4 a 8 atletas cada, jogando o rodízio do
-   tamanho do grupo. Passam X atletas (`qualifiers`).
-2. **Segunda fase.** Um grupo novo só com os X classificados, com o rodízio do tamanho X e
-   a tabela zerada. A ordem de entrada é a ordem de classificação.
-3. **Final.** Uma partida. O 1º e o 2º da segunda fase ficam em lados opostos, cada um com
-   um parceiro que ele escolhe.
+   tamanho do grupo. Passam `qualifiers` atletas.
+2. **Fases seguintes** (segunda, terceira, quarta e quinta). De nenhuma a quatro. Cada uma
+   recebe quem passou da anterior, divide em um ou mais grupos e joga o rodízio com a
+   **tabela zerada**. A divisão é em serpentina, pela ordem de classificação.
+3. **Final.** Uma partida. Os dois que saem da última fase de grupos ficam em lados opostos,
+   cada um com um parceiro que ele escolhe.
 
-**X vai de 4 a 8** e precisa ser menor que o total de atletas.
+### O que o plano precisa cumprir
+- Cada grupo de cada fase tem de 4 a 8 atletas, com tamanhos parelhos.
+- Cada fase elimina alguém: passa menos gente do que entrou.
+- A última fase de grupos classifica exatamente 2.
+- **Direto à final** (`qualifiers` = 0): só com um grupo na classificatória.
 
-**Sem segunda fase (X = 0).** Só com um grupo. Os dois primeiros do grupo vão direto à final.
+Exemplo com 25 atletas: 5 grupos de 5 (passam 10), 2 grupos de 5 (passam 4), 1 grupo de 4
+(passam 2) e final. São 25 + 10 + 3 + 1 = 39 jogos.
+
+### Placar por fase
+Cada fase de grupos e a final podem ter placar próprio: 1 set ou melhor de 3, set de 5 a 50
+pontos e decisivo até o mesmo alvo ou menos. Sem placar próprio, vale o da categoria. Só existe
+em esporte de set por pontos; nos outros, o servidor ignora o placar da fase.
 
 **O parceiro da final** pode ser qualquer atleta confirmado na categoria, inclusive quem
-caiu na classificatória. Não pode ser um dos finalistas, nem o mesmo para os dois. O 1º
+caiu numa fase anterior. Não pode ser um dos finalistas, nem o mesmo para os dois. O 1º
 colocado escolhe primeiro. Quem registra as escolhas é o organizador.
 
 ### Divisão dos grupos
@@ -81,10 +94,10 @@ No grupo de 8, os dois jogos da rodada podem rodar ao mesmo tempo, em duas quadr
 3. Saldo de pontos de jogo
 4. Pontos marcados
 5. Menos pontos sofridos
-6. Ordem de entrada no grupo (semeadura na classificatória, classificação na segunda fase)
+6. Ordem de entrada no grupo (semeadura na classificatória, classificação nas fases seguintes)
 
 ### Comparação entre grupos
-Vale só no corte da classificatória e é sempre **por jogo**, porque quem está num grupo
+Vale no corte de toda fase com mais de um grupo e é sempre **por jogo**, porque quem está num grupo
 maior pode jogar mais:
 
 1. Pontos por jogo (ordena igual ao aproveitamento)
@@ -104,14 +117,16 @@ Quando o último nível não cabe inteiro, entram os melhores dele pela compara�
 | 3 | 4 | os três 1ºs e o melhor 2º |
 | 3 | 6 | 1º e 2º de cada grupo |
 | 4 | 6 | os quatro 1ºs e os dois melhores 2ºs |
+| 5 | 10 | 1º e 2º de cada grupo |
+| 3 | 2 | os dois melhores 1ºs |
 
 ### Empate na linha de corte
 Se atletas dos dois lados do corte empatam em todos os critérios de resultado, a vaga não sai
 calada. A callable recusa com `kob_cut_tie` e devolve `ties` (os empatados) e `proposed` (a
 ordem sugerida). O organizador confirma enviando `confirmedOrder`.
 
-- `confirmedOrder` é a lista completa de quem passa, na ordem: X atletas na segunda fase,
-  dois na final.
+- `confirmedOrder` é a lista completa de quem passa, na ordem: os que entram na
+  fase a montar, ou dois na final.
 - **Pode** trocar entre si, ou trazer para dentro, atletas do **mesmo empate que atravessa a
   linha**.
 - **Não pode** mexer em quem não está nesse empate. Cada um continua na sua posição.
@@ -170,16 +185,24 @@ atletas do elenco.
 
 ### Categoria (`tournaments/{id}.categories[]`)
 `bracketFormat: "king_of_beach"`, `teamSize: 1`, `disputeType: "individual"` e
-`kobConfig: {groupCount, groupSize, qualifiers, pointsPerWin}` (o planejado).
+`kobConfig: {groupCount, groupSize, qualifiers, pointsPerWin, stages?, firstScoring?,
+finalScoring?}` (o planejado).
+
+- `qualifiers`: quantos passam da classificatória.
+- `stages`: as fases **depois** da classificatória, em ordem: `[{groupCount, qualifiers,
+  scoring?}]`. O `qualifiers` de cada uma é quantos **saem** dela; o da última é 2.
+- `scoring`, `firstScoring` e `finalScoring`: `{bestOf, setTarget, decidingSetTarget}`.
+- **Sem `stages`**, `qualifiers` maior que 0 quer dizer uma segunda fase de grupo único. É a
+  forma das categorias antigas, e o painel continua gravando assim quando o plano é esse.
 
 O "id do atleta" em todo o formato é o `teamId` da **equipe solo** criada na inscrição.
 
 ### Partida (`matches`)
 | Campo | Conteúdo |
 |---|---|
-| `matchType` | `kob_round` (fases 1 e 2) ou `kob_final` |
-| `kobStage` | `1` classificatória, `2` segunda fase, `null` na final |
-| `kobGroupId` | id do grupo na fase 1 (`"A"` a `"Z"`, ou o id da prévia), `"2"` na segunda fase, `"F"` na final |
+| `matchType` | `kob_round` (fases de grupos) ou `kob_final` |
+| `kobStage` | `1` classificatória, `2` a `5` as fases seguintes, `null` na final |
+| `kobGroupId` | id do grupo na fase 1 (`"A"` a `"Z"`, ou o id da prévia); nas seguintes, `"A"` a `"Z"` com vários grupos ou o número da fase (`"2"`) com um só; `"F"` na final |
 | `round` | rodada; recomeça em 1 a cada fase |
 | `teamAId`, `teamBId` | chave de lado sintética; vazia na vaga |
 | `teamADescription`, `teamBDescription` | "Nome1 / Nome2", ou os rótulos da vaga |
@@ -189,6 +212,8 @@ O "id do atleta" em todo o formato é o `teamId` da **equipe solo** criada na in
 | `kobSlots` | `{A: [rótulo, rótulo], B: [rótulo, rótulo]}`, só enquanto é vaga |
 | `kobFinalists` | `{A, B}` com o id solo do finalista de cada lado, só na final montada |
 
+- **A mesma letra existe em fases diferentes.** Um grupo só se identifica com `kobStage` e
+  `kobGroupId` juntos.
 - Com 6 grupos ou mais existe um grupo "F" na classificatória. Para achar a final, use o
   `matchType`, nunca o `kobGroupId`.
 - `isGroupMatch` é `false` e `poolId` é vazio de propósito. A tabela de grupos comum é por
@@ -207,9 +232,9 @@ formato cai na descrição.
 ter jogado e poderia ser apagada com a inscrição.
 
 ### Vagas
-A geração já cria **todas** as partidas do dia, inclusive as da segunda fase e a final. As que
-ainda não têm atletas nascem com lados vazios e `kobSlots` ("1º classificado", "1º da 2ª
-fase", "parceiro"). Montar a fase seguinte **preenche** essas partidas e não cria outras.
+A geração já cria **todas** as partidas do dia, inclusive as das fases seguintes e a final. As que
+ainda não têm atletas nascem com lados vazios e `kobSlots` ("1º classificado"; vindo de vários
+grupos, "1º do Grupo A" ou "1º melhor 3º"; "1º da 2ª fase" e "parceiro" na final). Montar a fase seguinte **preenche** essas partidas e não cria outras.
 Horário e quadra marcados na vaga ficam. O `checkIn` e a marca de lembrete enviado
 (`sentReminder`) são apagados quando o elenco muda.
 
@@ -228,13 +253,13 @@ vaga são tratados como **resíduo**:
 ### Estado publicado (`categoryOps[cat]`)
 | Campo | Conteúdo | Quem grava |
 |---|---|---|
-| `bracketConfig` | o plano **efetivo**: `groupCount` real, `groupSize` do maior grupo, `qualifiers`, `pointsPerWin` | geração |
+| `bracketConfig` | o plano **efetivo**: `groupCount` real, `groupSize` do maior grupo, `qualifiers`, `pointsPerWin`, `stages` e os placares por fase | geração |
 | `groupsPreview` | composição real dos grupos da fase 1 | geração |
-| `kobStage2` | `{qualified, builtAt}`, os classificados em ordem | `kobBuildSecondStage` |
+| `kobStage2` a `kobStage5` | `{qualified, groups, builtAt}`: quem entrou na fase, em ordem, e a divisão. Retrato antigo sem `groups` = um grupo só | `kobBuildSecondStage` |
 | `kobFinal` | `{finalists, partners, third, builtAt}` | `kobBuildFinal` |
 | `championTeamId` | id solo do campeão | gatilho de conclusão |
 
-`kobStage2` e `kobFinal` são **retratos**. É o retrato que vale para a competição, mesmo que a
+`kobStageN` e `kobFinal` são **retratos**. É o retrato que vale para a competição, mesmo que a
 tabela da fase anterior mude depois.
 
 ## Callables e recusas
@@ -243,7 +268,7 @@ As três exigem login e gestão do torneio.
 | Callable | Entrada própria | Efeito |
 |---|---|---|
 | `generateCategoryBracket` | `format: "king_of_beach"`, `seeds`, `groupsPreview`, `bracketConfig`, `force` | apaga as partidas da categoria e cria todas de novo |
-| `kobBuildSecondStage` | `confirmedOrder` (opcional) | preenche a segunda fase e devolve `qualified` |
+| `kobBuildSecondStage` | `stage` de 2 a 5 (opcional; padrão 2) e `confirmedOrder` (opcional) | preenche a fase pedida e devolve `qualified` |
 | `kobBuildFinal` | `partners: [do 1º, do 2º]`, `confirmedOrder` (opcional) | preenche a final e devolve `finalists` |
 
 As recusas de regra saem como `failed-precondition`, com o motivo em `details.reason`:
@@ -253,12 +278,13 @@ As recusas de regra saem como `failed-precondition`, com o motivo em `details.re
 | `kob_format_mismatch` | as três | gerar categoria de Rei em outro formato, ou o inverso; montar fase de categoria que não é de Rei |
 | `kob_field_too_small` | geração | menos de 4 atletas confirmados |
 | `kob_invalid_layout` | as três | grupo fora de 4 a 8, atleta repetido, grupo malformado no pedido, prévia que não bate com os confirmados, quantidade ou identificação de grupo inválida; na montagem, chave não gerada, final inexistente ou número de vagas diferente do rodízio |
-| `kob_invalid_qualifiers` | geração | X fora de 4 a 8, X = 0 com mais de um grupo, ou X que não elimina ninguém |
+| `kob_invalid_qualifiers` | geração | o plano das fases não fecha: grupo fora de 4 a 8, fase que não elimina ninguém, última fase que não deixa 2, fases demais, ou X = 0 com mais de um grupo |
+| `kob_invalid_scoring` | geração | placar de alguma fase fora do que a mesa aceita |
 | `bracket_has_results` | geração | já há partida em andamento, concluída ou com vencedor, e o pedido veio sem `force` (regra comum a todos os formatos) |
-| `kob_no_second_stage` | `kobBuildSecondStage` | categoria com X = 0 |
-| `kob_stage_incomplete` | `kobBuildSecondStage`, `kobBuildFinal` | falta jogo concluído e com vencedor na fase anterior, ou a segunda fase ainda não foi gerada |
+| `kob_no_second_stage` | `kobBuildSecondStage` | a fase pedida não existe no plano |
+| `kob_stage_incomplete` | `kobBuildSecondStage`, `kobBuildFinal` | falta jogo concluído e com vencedor na fase anterior, ou ela ainda não foi gerada |
 | `kob_cut_tie` | `kobBuildSecondStage`, `kobBuildFinal` | empate na linha de corte sem confirmação, ou ordem confirmada que a tabela não permite ou que o corte por nível não alcança |
-| `kob_next_stage_started` | `kobBuildSecondStage`, `kobBuildFinal` | a fase a montar já começou, ou a final já começou ao regerar a segunda fase |
+| `kob_next_stage_started` | `kobBuildSecondStage`, `kobBuildFinal` | a fase a montar já começou, ou alguma fase depois dela já começou |
 | `kob_invalid_partner` | `kobBuildFinal` | parceiro que é finalista, repetido ou sem inscrição confirmada |
 | `kob_draw_unsupported` | criação do Sorteio ao Vivo | categoria de Rei; os grupos são montados em "Gerar grupos" |
 | `kob_no_predictions` | envio de palpite | o envio só tem partidas de Rei |
@@ -271,7 +297,7 @@ As recusas de regra saem como `failed-precondition`, com o motivo em `details.re
 | O quê | Até quando | Efeito |
 |---|---|---|
 | Chave inteira | a qualquer momento; com resultados, só com `force` | apaga tudo, inclusive agenda, os retratos das fases e o campeão |
-| Segunda fase | enquanto nem ela nem a final começaram | recalcula os classificados e preenche de novo; se a final já estava montada, ela **volta a ser vaga** e `kobFinal` é apagado |
+| Fase seguinte à classificatória | enquanto nem ela nem as posteriores começaram | recalcula os classificados e preenche de novo; as fases posteriores e a final já montadas **voltam a ser vaga** e os retratos delas são apagados |
 | Final | enquanto ela não começou | recalcula os finalistas e grava os parceiros; serve também para trocar um parceiro |
 
 Regerar uma fase mantém horário e quadra das partidas.
@@ -354,8 +380,8 @@ categoria **sem chave publicada** cujo `kobConfig` o app antigo também apagou.
   a lista de candidatos depende desse campo. Vale para toda categoria individual e é anterior
   ao formato.
 - **Cascata de atraso é por quadra.** Um atraso numa quadra não empurra os jogos das outras.
-- **Agendamento manual não confere a ordem das fases.** Dá para marcar a final antes da
-  segunda fase. Conflito de atleta sai como aviso, sem bloquear; só quadra ocupada bloqueia.
+- **Agendamento manual não confere a ordem das fases.** Dá para marcar a final antes das
+  fases de grupos. Conflito de atleta sai como aviso, sem bloquear; só quadra ocupada bloqueia.
 - **Jogo cancelado trava a fase.** Ele não conta como concluído. Para seguir, o jogo precisa de
   resultado ou W.O.
 - **Empate entre 1º e 2º não pede confirmação.** Os dois são finalistas de qualquer forma, e a
@@ -363,5 +389,7 @@ categoria **sem chave publicada** cujo `kobConfig` o app antigo também apagou.
 - **O gatilho de reparo não tem nova tentativa.** Se uma execução falhar, a categoria só é
   reparada se outra escrita voltar a derrubar o formato.
 - O organizador registra o parceiro da final. O atleta não escolhe pelo app nem pelo portal.
-- Grupos acima de 8, mais de um grupo na segunda fase e critérios de desempate configuráveis
-  não existem.
+- Grupos acima de 8, mais de quatro fases entre a classificatória e a final e critérios de
+  desempate configuráveis não existem.
+- O parceiro campeão não recebe título próprio.
+- **No app do atleta**, as fases só aparecem a partir do build da loja que levar esta mudança.

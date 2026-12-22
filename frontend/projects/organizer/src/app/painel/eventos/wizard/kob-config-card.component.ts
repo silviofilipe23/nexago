@@ -1,16 +1,15 @@
+import type { KobScoring } from '@nexago/king-of-beach';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { kobPlanSummary } from '../../data/kob-plan-summary';
+import { kobPlanSummary, kobSpots } from '../../data/kob-plan-summary';
+import type { KobStageChain } from '../../data/kob-stage-plan';
 import type { KobWordGender } from '../../data/kob-words';
 import { kobConfigError, type KobDraftConfig } from '../../data/tournament-create.model';
 import { OgIconComponent } from '../../ui/icon.component';
+import { OgKobFasesEditorComponent } from '../../ui/kob-fases-editor.component';
 import { OgKobPlanoComponent } from '../../ui/kob-plano.component';
-import {
-  KOB_CONFIG_RANGE,
-  kobConfigErrorField,
-  kobQualifierChoices,
-  kobQualifierHint,
-  type KobQualifierChoice,
-} from './kob-categoria';
+import { OgKobStepperComponent } from '../../ui/kob-stepper.component';
+import { KOB_CONFIG_RANGE, kobConfigErrorField } from './kob-categoria';
+import { OgKobPlacaresComponent } from './kob-placares.component';
 
 type StepperField = keyof typeof KOB_CONFIG_RANGE;
 
@@ -42,51 +41,25 @@ const STEPPERS: readonly KobStepper[] = [
 ];
 
 /** Configuração do Rei/Rainha da Praia no construtor de categoria. Só emite a mudança pedida;
- *  limites, vagas e ajuste dos classificados ficam em `withKobConfig`. */
+ *  limites, vagas e ajuste das fases ficam em `withKobConfig`. */
 @Component({
   selector: 'og-kob-config-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [OgIconComponent, OgKobPlanoComponent],
+  imports: [OgIconComponent, OgKobFasesEditorComponent, OgKobPlacaresComponent, OgKobPlanoComponent, OgKobStepperComponent],
   template: `
     <div class="kc-steppers">
       @for (s of steppers; track s.field) {
-        <div class="kc-field" role="group" [attr.aria-label]="s.label">
-          <div class="kc-label">{{ s.label }}</div>
-          <div class="kc-stepper">
-            <button type="button" [attr.aria-label]="s.less" [attr.aria-disabled]="atMin(s.field) || null" (click)="bump(s.field, -1)">−</button>
-            <span class="kc-value" aria-live="polite">{{ config()[s.field] }}</span>
-            <button type="button" [attr.aria-label]="s.more" [attr.aria-disabled]="atMax(s.field) || null" (click)="bump(s.field, 1)">+</button>
-          </div>
-          @if (errorField() === s.field) {
-            <p class="kc-error" role="alert">{{ error() }}</p>
-          } @else {
-            <p class="kc-hint">{{ s.hint }}</p>
-          }
-        </div>
-      }
-    </div>
-
-    <div>
-      <div class="kc-label" id="kob-qualifiers-label">Classificam para a segunda fase</div>
-      <div class="kc-chips" role="radiogroup" aria-labelledby="kob-qualifiers-label">
-        @for (c of choices(); track c.value) {
-          <button
-            type="button"
-            role="radio"
-            class="kc-chip"
-            [class.active]="config().qualifiers === c.value"
-            [attr.aria-checked]="config().qualifiers === c.value"
-            [disabled]="c.disabled"
-            (click)="pick(c)"
-          >
-            {{ c.label }}
-          </button>
-        }
-      </div>
-      @if (errorField() === 'qualifiers') {
-        <p class="kc-error" role="alert">{{ error() }}</p>
-      } @else {
-        <p class="kc-hint">{{ qualifierHint() }}</p>
+        <og-kob-stepper
+          [label]="s.label"
+          [value]="config()[s.field]"
+          [min]="range[s.field].min"
+          [max]="range[s.field].max"
+          [less]="s.less"
+          [more]="s.more"
+          [hint]="s.hint"
+          [error]="errorField() === s.field ? error() : null"
+          (valueChange)="set(s.field, $event)"
+        />
       }
     </div>
 
@@ -95,6 +68,15 @@ const STEPPERS: readonly KobStepper[] = [
         <og-icon name="info" [size]="17" />
         <span>{{ partialRotationText() }}</span>
       </div>
+    }
+
+    <og-kob-fases-editor [chain]="config()" [athletes]="spots()" [firstGroupCount]="config().groupCount" (chainChange)="setStages($event)" />
+    @if (errorField() === 'qualifiers') {
+      <p class="kc-error" role="alert">{{ error() }}</p>
+    }
+
+    @if (scoring(); as base) {
+      <og-kob-placares [config]="config()" [base]="base" (configChange)="configChange.emit($event)" />
     }
 
     <og-kob-plano class="kc-plan" [config]="config()" [gender]="gender()" />
@@ -111,91 +93,12 @@ const STEPPERS: readonly KobStepper[] = [
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
       gap: 20px;
     }
-    .kc-field {
-      min-width: 0;
-    }
-    .kc-label {
-      margin-bottom: 8px;
-      font-family: var(--nx-font-ui);
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--nx-text);
-    }
-    .kc-stepper {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px;
-      border: 1px solid var(--nx-line-strong);
-      border-radius: var(--nx-r-3);
-      background: var(--nx-bg);
-    }
-    .kc-stepper button {
-      flex: none;
-      width: 44px;
-      height: 44px;
-      border-radius: var(--nx-r-2);
-      border: 1px solid var(--nx-line);
-      background: var(--nx-surface-1);
-      color: var(--nx-text);
-      font-family: var(--nx-font-display);
-      font-size: 20px;
-      cursor: pointer;
-    }
-    .kc-stepper button[aria-disabled='true'] {
-      opacity: 0.35;
-      cursor: not-allowed;
-    }
-    .kc-value {
-      flex: 1;
-      text-align: center;
-      font-family: var(--nx-font-mono);
-      font-weight: 600;
-      font-size: 18px;
-      color: var(--nx-text);
-      font-variant-numeric: tabular-nums;
-    }
-    .kc-hint,
     .kc-error {
-      margin: 6px 0 0;
+      margin: 0;
       font-family: var(--nx-font-ui);
       font-size: 12.5px;
       line-height: 1.5;
-      color: var(--nx-text-mute);
-    }
-    .kc-error {
       color: var(--nx-live);
-    }
-    .kc-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .kc-chip {
-      min-height: 40px;
-      padding: 0 16px;
-      border-radius: var(--nx-r-pill);
-      border: 1px solid var(--nx-line-strong);
-      background: var(--nx-surface-1);
-      color: var(--nx-text);
-      font-family: var(--nx-font-display);
-      font-weight: 600;
-      font-size: 13px;
-      cursor: pointer;
-    }
-    .kc-chip.active {
-      border-color: var(--nx-orange-500);
-      background: var(--nx-orange-tint);
-      color: var(--nx-orange-400);
-    }
-    .kc-chip:disabled {
-      background: transparent;
-      color: var(--nx-text-dim);
-      cursor: not-allowed;
-    }
-    button:focus-visible {
-      outline: 2px solid var(--nx-orange-500);
-      outline-offset: 2px;
     }
     .kc-notice {
       display: flex;
@@ -224,11 +127,13 @@ const STEPPERS: readonly KobStepper[] = [
 export class OgKobConfigCardComponent {
   readonly config = input.required<KobDraftConfig>();
   readonly gender = input<KobWordGender>(null);
+  /** O placar da categoria; `null` quando o esporte não joga set por pontos. */
+  readonly scoring = input<Pick<KobScoring, 'setTarget' | 'decidingSetTarget'> | null>(null);
   readonly configChange = output<Partial<KobDraftConfig>>();
 
   protected readonly steppers = STEPPERS;
-  protected readonly choices = computed(() => kobQualifierChoices(this.config()));
-  protected readonly qualifierHint = computed(() => kobQualifierHint(this.config()));
+  protected readonly range = KOB_CONFIG_RANGE;
+  protected readonly spots = computed(() => kobSpots(this.config()));
   protected readonly error = computed(() => kobConfigError(this.config()));
   protected readonly errorField = computed(() => kobConfigErrorField(this.config()));
   protected readonly partialRotation = computed(() => kobPlanSummary(this.config(), this.gender()).partialRotation);
@@ -238,20 +143,12 @@ export class OgKobConfigCardComponent {
       : 'Com 6 ou 7 atletas no grupo, cada um joga 4 vezes e não chega a fazer dupla com todos.',
   );
 
-  protected atMin(field: StepperField): boolean {
-    return this.config()[field] <= RANGE[field].min;
+  protected set(field: StepperField, value: number): void {
+    this.configChange.emit({ [field]: value });
   }
 
-  protected atMax(field: StepperField): boolean {
-    return this.config()[field] >= RANGE[field].max;
-  }
-
-  protected bump(field: StepperField, delta: 1 | -1): void {
-    if (delta < 0 ? this.atMin(field) : this.atMax(field)) return;
-    this.configChange.emit({ [field]: this.config()[field] + delta });
-  }
-
-  protected pick(choice: KobQualifierChoice): void {
-    if (!choice.disabled) this.configChange.emit({ qualifiers: choice.value });
+  /** Plano sem `stages` precisa apagar o anterior. */
+  protected setStages(chain: KobStageChain): void {
+    this.configChange.emit({ stages: undefined, ...chain });
   }
 }

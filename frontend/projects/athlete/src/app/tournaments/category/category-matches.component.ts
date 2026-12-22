@@ -1,14 +1,17 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { buildBracketColumns, matchIsCanceled, matchIsCompleted, matchIsLive, matchSetWins, type TournamentMatch } from '../../data/matches-repository';
+import { kobGroupLabel } from '@nexago/king-of-beach';
+import { buildBracketColumns, matchSetWins, type TournamentMatch } from '../../data/matches-repository';
 import { knockoutRounds } from '../focus/focus-journey';
+import { kobMatchSectionsOf } from '../kob/kob-match-sections';
+import { MATCH_ROW_STATE_LABEL, matchRowStateOf, type MatchRowState } from '../match-row-state';
 import { matchNumberLabelOf, timeLabelOf } from '../tournament-format';
 import { byScheduleTime, displaySetsOf, groupLabelOf, isMyMatch, knockoutLabelOf, liveSideScoreOf, roundGroupsOf } from '../tournament-live.selectors';
 import { TournamentLiveStore, type DuoPlayer } from '../tournament-live.store';
 import { parentCategoryId } from './category-route';
 
-export type MatchRowState = 'done' | 'live' | 'scheduled' | 'canceled' | 'tbd';
+export type { MatchRowState } from '../match-row-state';
 
 export interface MatchCardSideView {
   name: string;
@@ -42,6 +45,8 @@ export interface MatchRowView {
   sideA: MatchCardSideView;
   sideB: MatchCardSideView;
   pills: SetPillView[];
+  /** "Folga: Ana" — só no Rei/Rainha da Praia, quando alguém do grupo não joga a rodada. */
+  note: string | null;
   isMine: boolean;
   clickable: boolean;
 }
@@ -51,14 +56,6 @@ export interface MatchSectionView {
   title: string;
   rows: MatchRowView[];
 }
-
-const STATE_LABEL: Record<MatchRowState, string> = {
-  done: 'Encerrada',
-  live: 'Ao vivo',
-  scheduled: 'Agendada',
-  canceled: 'Cancelada',
-  tbd: 'A definir',
-};
 
 /**
  * Sub-visão "Partidas": todos os jogos da categoria em ordem de rodada, com filtro por grupo.
@@ -127,6 +124,9 @@ export class CategoryMatchesComponent {
     const sections: MatchSectionView[] = [];
     if (hasGroups) sections.push(...this.groupSections(matches, poolId));
     if (!poolId) sections.push(...this.knockoutSections(matches.filter((m) => !m.poolId)));
+    // Rei/Rainha da Praia não tem grupo com `poolId` nem coluna de chave: as seções saem das
+    // fases do formato, e sem elas as partidas simplesmente não apareceriam aqui.
+    if (!poolId) sections.push(...this.kingOfBeachSections(matches));
 
     return sections.map((s) => ({ ...s, rows: this.onlyMine() ? s.rows.filter((r) => r.isMine) : s.rows })).filter((s) => s.rows.length > 0);
   });
@@ -156,23 +156,39 @@ export class CategoryMatchesComponent {
     }));
   }
 
-  private rowOf(m: TournamentMatch, showGroup: boolean): MatchRowView {
-    const state = this.stateOf(m);
+  private kingOfBeachSections(matches: readonly TournamentMatch[]): MatchSectionView[] {
+    return kobMatchSectionsOf(matches).map((section) => ({
+      id: section.id,
+      title: section.title,
+      rows: section.matches.map((m) => this.rowOf(m, false, section.showGroup)),
+    }));
+  }
+
+  private rowOf(m: TournamentMatch, showGroup: boolean, showKobGroup = false): MatchRowView {
+    const state = matchRowStateOf(m);
     const showPills = state === 'done' || state === 'live';
-    const group = showGroup && m.poolId ? groupLabelOf(m.poolId, this.categoryMatches()) : null;
+    const group =
+      showGroup && m.poolId ? groupLabelOf(m.poolId, this.categoryMatches()) : showKobGroup && m.kob ? kobGroupLabel(m.kob.groupId) : null;
     return {
       matchId: m.id,
       number: matchNumberLabelOf(m),
       head: [group, timeLabelOf(m.scheduleTime), this.courtOf(m)].filter((p): p is string => p != null).join(' · '),
       state,
-      stateLabel: state === 'scheduled' ? timeLabelOf(m.scheduleTime) : STATE_LABEL[state],
+      stateLabel: state === 'scheduled' ? timeLabelOf(m.scheduleTime) : MATCH_ROW_STATE_LABEL[state],
       stage: this.stageOf(m),
       sideA: this.sideViewOf(m, 'A', state),
       sideB: this.sideViewOf(m, 'B', state),
       pills: showPills ? displaySetsOf(m).map((s) => ({ label: `${s.a}·${s.b}`, tone: s.inProgress ? ('current' as const) : ('win' as const) })) : [],
+      note: this.sitsOutNoteOf(m),
       isMine: isMyMatch(m, this.store.myTeamIds()),
-      clickable: Boolean(m.teamAId && m.teamBId),
+      // No Rei/Rainha da Praia quem diz se há partida para abrir é o elenco, não o `teamId`.
+      clickable: m.kob ? !m.kob.isPlaceholder : Boolean(m.teamAId && m.teamBId),
     };
+  }
+
+  private sitsOutNoteOf(m: TournamentMatch): string | null {
+    const sitsOut = m.kob?.sitsOut ?? [];
+    return sitsOut.length > 0 ? `Folga: ${sitsOut.map((id) => this.store.athleteNameOf(id)).join(', ')}` : null;
   }
 
   private courtOf(m: TournamentMatch): string | null {
@@ -181,9 +197,11 @@ export class CategoryMatchesComponent {
     return /quadra/i.test(court) ? court : `Quadra ${court}`;
   }
 
-  /** Final e 3º lugar têm identidade própria (ouro/bronze) — só no mata-mata. */
+  /** Final e 3º lugar têm identidade própria (ouro/bronze) — só no mata-mata e na final do
+   *  Rei/Rainha da Praia. */
   private stageOf(m: TournamentMatch): 'final' | 'third' | null {
     if (m.poolId) return null;
+    if (m.kob) return m.kob.isFinal ? 'final' : null;
     const label = knockoutLabelOf(m, this.knockoutRoundsOfCategory());
     if (label === 'Final' || label === 'Grand final') return 'final';
     if (label === '3º lugar') return 'third';
@@ -192,7 +210,7 @@ export class CategoryMatchesComponent {
 
   private sideViewOf(m: TournamentMatch, side: 'A' | 'B', state: MatchRowState): MatchCardSideView {
     const teamId = side === 'A' ? m.teamAId : m.teamBId;
-    const description = side === 'A' ? m.teamADescription : m.teamBDescription;
+    const identity = this.store.matchSideOf(m, side);
     const [setsA, setsB] = matchSetWins(m);
     const mySets = side === 'A' ? setsA : setsB;
 
@@ -215,22 +233,15 @@ export class CategoryMatchesComponent {
     }
 
     return {
-      name: this.store.duoNameOf(teamId, description),
-      players: this.store.duoPlayersOf(teamId),
-      mine: this.store.isMyTeam(teamId),
-      tbd: !teamId,
+      name: identity.name,
+      players: identity.players,
+      mine: identity.mine,
+      tbd: identity.tbd,
       score,
       won,
       lost,
       leading,
     };
-  }
-
-  private stateOf(m: TournamentMatch): MatchRowState {
-    if (matchIsCompleted(m)) return 'done';
-    if (matchIsLive(m)) return 'live';
-    if (matchIsCanceled(m)) return 'canceled';
-    return m.scheduleTime ? 'scheduled' : 'tbd';
   }
 
   protected selectPool(id: string | null): void {

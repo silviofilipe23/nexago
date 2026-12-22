@@ -4,13 +4,13 @@ import { OgIconComponent } from '../ui/icon.component';
 import type { KobFooter, KobFooterAction, KobFooterSecondary, KobTrailPhase } from './kob-fases-trilho';
 import { KOB_BUTTON_STYLES, KOB_CARD_STYLES } from './kob-fases.styles';
 
-/** O caminho da categoria em duas ou três fases e, embaixo, a próxima ação do organizador. */
+/** O caminho da categoria em fases e, embaixo, a próxima ação do organizador. */
 @Component({
   selector: 'og-kob-trilho',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, OgIconComponent],
   template: `
-    <section class="card trail" [class.three]="phases().length > 2" aria-label="Fases da categoria">
+    <section class="card trail" [class.three]="phases().length > 2" [class.many]="phases().length > 3" aria-label="Fases da categoria">
       <ol>
         @for (phase of phases(); track phase.key; let last = $last) {
           <li [class.current]="phase.isCurrent" [class.waiting]="phase.status.tone === 'waiting'" [attr.aria-current]="phase.isCurrent ? 'step' : null">
@@ -98,6 +98,8 @@ import { KOB_BUTTON_STYLES, KOB_CARD_STYLES } from './kob-fases.styles';
       @container (max-width: 900px) { .three .title { flex-direction: column; align-items: flex-start; } .three .count { flex-wrap: nowrap; } }
       /* Sem largura para as fases lado a lado, a seta apontaria para o vazio. */
       @container (max-width: 690px) { li.arrow { display: none; } }
+      .many li:not(.arrow) { flex-basis: 170px; }
+      @container (max-width: 1100px) { .many li.arrow { display: none; } .many .title { flex-direction: column; align-items: flex-start; } }
       @media (max-width: 760px) { .footer { padding-left: 20px; } .footer-actions, .footer .btn { flex: 1 1 100%; } }
     `,
   ],

@@ -6,9 +6,9 @@ import {
   kobGroupTables,
   kobMatchStarted,
   kobSlotResidueReset,
-  kobStageDrift,
+  kobStageDrift as stageDrift,
   planFinal,
-  planSecondStage,
+  planNextStage,
   type KobMatchDoc,
 } from "./king-of-beach-stages";
 import {legacyScoringProfile} from "./sports/scoring";
@@ -103,6 +103,27 @@ const failsWith = (reason: string, check: (details: Record<string, unknown>) => 
     check(error.details);
     return true;
   };
+
+/** Os retratos da segunda fase como ela sempre foi: um grupo só, de id "2". */
+const builtSecond = (qualified: readonly string[] | null): Map<number, KobGroup[]> =>
+  new Map(qualified ? [[2, [{id: "2", teamIds: [...qualified]}]]] : []);
+
+type NextStageInput = Parameters<typeof planNextStage>[0];
+
+const planSecondStage = (input: Omit<NextStageInput, "stage" | "builtStages">) =>
+  planNextStage({...input, stage: 2, builtStages: new Map()});
+
+function kobStageDrift({stage2Qualified, ...input}: Category & {
+  stage2Qualified: string[] | null;
+  finalists: [string, string] | null;
+}) {
+  const {stages, final} = stageDrift({
+    ...input,
+    qualifiedByStage: new Map(stage2Qualified ? [[2, stage2Qualified]] : []),
+    builtStages: builtSecond(stage2Qualified),
+  });
+  return {stage2: stages.get(2) ?? null, final};
+}
 
 /** Dois grupos com a fase 1 jogada, X = 4. */
 function afterStage1(): Category {
@@ -383,7 +404,7 @@ describe("planFinal", () => {
     confirmedOrder?: [string, string],
   ) => planFinal({
     ...base,
-    stage2Qualified: base.qualified,
+    builtStages: builtSecond(base.qualified),
     names: NAMES,
     categoryTeamIds: ALL,
     partners,

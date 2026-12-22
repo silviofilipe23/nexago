@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { kobPlanSummary } from '../data/kob-plan-summary';
+import { kobPlanSummary, kobScoringText } from '../data/kob-plan-summary';
 import type { KobWordGender } from '../data/kob-words';
 import type { KobDraftConfig } from '../data/tournament-create.model';
 import { OgIconComponent } from './icon.component';
 
-/** Plano do Rei/Rainha da Praia em blocos: Classificatória, Segunda fase (quando há) e Final. */
+/** Plano do Rei/Rainha da Praia em blocos: a classificatória, cada fase seguinte e a final. */
 @Component({
   selector: 'og-kob-plano',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -19,15 +19,17 @@ import { OgIconComponent } from './icon.component';
         <div class="kp-name">Classificatória</div>
         <div class="kp-number"><strong>{{ plan().spots }}</strong> vagas</div>
         <p class="kp-games">{{ plan().stage1Games }} jogos, {{ plan().gamesPerAthlete }} por atleta</p>
+        @if (firstScoring()) { <p class="kp-scoring">Placar: {{ firstScoring() }}</p> }
         <p>{{ plan().qualifierText }}</p>
       </li>
-      @if (config().qualifiers > 0) {
+      @for (stage of plan().laterStages; track stage.stage) {
         <li class="kp-arrow" aria-hidden="true"><og-icon name="chevron" [size]="14" /></li>
         <li class="kp-stage">
-          <div class="kp-name">Segunda fase</div>
-          <div class="kp-number"><strong>{{ config().qualifiers }}</strong> atletas</div>
-          <p class="kp-games">+ {{ plan().stage2Games }} jogos, {{ plan().stage2GamesPerAthlete }} por atleta</p>
-          <p>Tabela zerada. Passam a 1ª e a 2ª colocação.</p>
+          <div class="kp-name">{{ stage.title }}</div>
+          <div class="kp-number"><strong>{{ stage.entrants }}</strong> atletas{{ stage.groupCount > 1 ? ' em ' + stage.groupCount + ' grupos' : '' }}</div>
+          <p class="kp-games">+ {{ stage.games }} jogos, {{ stage.gamesPerAthlete }} por atleta</p>
+          @if (stage.scoringText) { <p class="kp-scoring">Placar: {{ stage.scoringText }}</p> }
+          <p>Tabela zerada. {{ stage.qualifierText }}.</p>
         </li>
       }
       <li class="kp-arrow" aria-hidden="true"><og-icon name="chevron" [size]="14" /></li>
@@ -35,6 +37,7 @@ import { OgIconComponent } from './icon.component';
         <div class="kp-name">Final</div>
         <div class="kp-number"><strong>2</strong> finalistas</div>
         <p class="kp-games">1 jogo, dupla contra dupla</p>
+        @if (finalScoring()) { <p class="kp-scoring">Placar: {{ finalScoring() }}</p> }
         <p>Cada finalista escolhe quem joga ao seu lado.</p>
       </li>
     </ol>
@@ -126,4 +129,6 @@ export class OgKobPlanoComponent {
   readonly heading = input('O que isso significa');
 
   protected readonly plan = computed(() => kobPlanSummary(this.config(), this.gender()));
+  protected readonly firstScoring = computed(() => kobScoringText(this.config().firstScoring));
+  protected readonly finalScoring = computed(() => kobScoringText(this.config().finalScoring));
 }

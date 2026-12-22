@@ -4,6 +4,7 @@
  *  renomear. */
 
 import { KOC_LEGACY_MAX_TEAMS_PER_ROUND, type KocPhaseSpec } from './koc-phase-plan';
+import { DEFAULT_KOB_CONFIG, kobStagesIssue, type KobConfig } from '@nexago/king-of-beach';
 import { legacyScoringProfile, scoringProfileFromRaw, sportLabel, SPORT_CATALOG, type ScoringProfile } from '@nexago/sports';
 
 export type TournamentSport = 'beachVolleyball' | 'indoorVolleyball' | 'footvolley' | 'tennis' | 'beachTennis' | 'padel';
@@ -115,15 +116,8 @@ export interface CategoryPrizeDraft {
 }
 
 /** Config do Rei/Rainha da Praia (`kobConfig` no doc). Os nomes são o contrato com o servidor. */
-export interface KobDraftConfig {
-  groupCount: number;
-  groupSize: number;
-  /** Quantos avançam para a segunda fase; 0 = sem segunda fase (só com um grupo). */
-  qualifiers: number;
-  pointsPerWin: number;
-}
-
-export const DEFAULT_KOB_CONFIG: Readonly<KobDraftConfig> = { groupCount: 2, groupSize: 4, qualifiers: 4, pointsPerWin: 3 };
+export type KobDraftConfig = KobConfig;
+export { DEFAULT_KOB_CONFIG };
 
 export interface TournamentCategoryDraft {
   id: string;
@@ -734,9 +728,8 @@ export function kobConfigError(config: KobDraftConfig): string | null {
   if (qualifiers === 0) {
     return groupCount === 1 ? null : 'Só dá para ficar sem segunda fase com um grupo.';
   }
-  if (!isKobGroupSize(qualifiers)) return `A segunda fase precisa ter de ${KOB_MIN_GROUP_SIZE} a ${KOB_MAX_GROUP_SIZE} classificados.`;
   if (qualifiers >= groupCount * groupSize) return 'O número de classificados precisa ser menor que o total de vagas.';
-  return null;
+  return kobStagesIssue(config)?.message ?? null;
 }
 
 /** Primeiro problema de uma categoria de Rei/Rainha da Praia, ou `null` (outro formato também). */

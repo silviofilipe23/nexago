@@ -74,7 +74,7 @@ export interface GenerateBracketParams {
   seeds?: string[];
   groupsPreview?: Array<{ id: string; teamIds: string[] }>;
   /** Cada formato manda os seus campos; os do Rei/Rainha da Praia são tipados. */
-  bracketConfig?: Record<string, unknown> & Partial<KobBracketConfig>;
+  bracketConfig?: Record<string, unknown> | Partial<KobBracketConfig>;
   force?: boolean;
 }
 
@@ -684,6 +684,8 @@ export function removeKocTeam(params: { matchId: string; teamId: string; descrip
 export interface KobBuildSecondStageParams {
   tournamentId: string;
   categoryId: string;
+  /** A fase a montar; ausente = a segunda. */
+  stage?: number;
   /** Ordem confirmada pelo organizador quando o empate cruza a linha de corte (`kob_cut_tie`). */
   confirmedOrder?: string[];
 }
@@ -692,11 +694,12 @@ export function kobBuildSecondStagePayload(params: KobBuildSecondStageParams): R
   return {
     tournamentId: params.tournamentId.trim(),
     categoryId: params.categoryId.trim(),
+    ...(params.stage ? { stage: params.stage } : {}),
     ...(params.confirmedOrder ? { confirmedOrder: [...params.confirmedOrder] } : {}),
   };
 }
 
-/** Preenche as vagas da segunda fase com os classificados da classificatória. */
+/** Preenche as vagas de uma fase com os classificados da anterior. */
 export function kobBuildSecondStage(params: KobBuildSecondStageParams): Promise<{ qualified: string[] }> {
   return call('kobBuildSecondStage', kobBuildSecondStagePayload(params));
 }

@@ -11,7 +11,7 @@ const COPY: Record<KobHiddenScreen, { title: string; heading: string; text: stri
   groups: {
     title: 'Fase de grupos',
     heading: 'Os grupos ficam no Chaveamento',
-    text: 'No Rei/Rainha da Praia, a classificatória, a segunda fase e a final aparecem juntas no Chaveamento.',
+    text: 'No Rei/Rainha da Praia, todas as fases, da classificatória à final, aparecem juntas no Chaveamento.',
   },
   draw: {
     title: 'Sorteio ao vivo',

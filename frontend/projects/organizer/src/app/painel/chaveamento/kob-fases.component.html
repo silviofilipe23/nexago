@@ -3,7 +3,7 @@
   [footer]="footer()"
   [gamesLink]="gamesLink()"
   [groupsLink]="groupsLink()"
-  [busyLabel]="busy() === 'stage2' ? 'Gerando…' : busy() === 'final' ? 'Montando…' : null"
+  [busyLabel]="busy() === 'final' ? 'Montando…' : busy() !== null ? 'Gerando…' : null"
   (act)="act($event)"
 />
 
@@ -14,23 +14,23 @@
   <p class="notice ok" role="status"><og-icon name="check" [size]="18" />{{ message }}</p>
 }
 
-@if (stage2Drift(); as drift) {
+@for (alert of stageAlerts(); track alert.stage) {
   <og-kob-mudanca-alerta
-    warning="kob-stage2-drift"
-    title="A classificatória mudou depois que a segunda fase foi gerada"
-    [text]="stage2DriftText()"
-    [added]="drift.added"
-    [removed]="drift.removed"
+    [warning]="'kob-stage' + alert.stage + '-drift'"
+    [title]="alert.title"
+    [text]="alert.text"
+    [added]="alert.added"
+    [removed]="alert.removed"
     [photos]="photos()"
-    [actionLabel]="view().stage2?.started ? null : 'Regerar segunda fase'"
-    [busyLabel]="busy() === 'stage2' ? 'Gerando…' : null"
-    (act)="buildStage2()"
+    [actionLabel]="alert.actionLabel"
+    [busyLabel]="busy() === alert.stage ? 'Gerando…' : null"
+    (act)="buildStage(alert.stage)"
   />
 }
 @if (finalDrift(); as drift) {
   <og-kob-mudanca-alerta
     warning="kob-final-drift"
-    [title]="(view().stage2 ? 'A segunda fase' : 'A classificatória') + ' mudou depois que a final foi montada'"
+    [title]="finalDriftTitle()"
     [text]="isFinalStarted() ? 'A final já começou, então as duplas ficam como estão.' : 'Dá para montar a final de novo até ela começar. O horário e a quadra ficam.'"
     [added]="drift.added"
     [removed]="drift.removed"
@@ -55,40 +55,38 @@
   <og-kob-podio id="kob-podio" [matches]="matches()" [category]="category()" />
 }
 
-@if (currentStage(); as stage) {
-  <section class="section" [attr.aria-label]="phaseTitle(stage)">
+@if (currentStage(); as phase) {
+  <section class="section" [attr.aria-label]="phaseTitle(phase)">
     @if (qualified().length > 0) {
       <og-kob-classificados-card [rows]="qualified()" [lead]="qualifiedLead()" [photos]="photos()" />
     }
     <header>
-      <h2>{{ phaseTitle(stage) }}</h2>
-      <p class="sub">{{ phaseLead(stage) }}</p>
+      <h2>{{ phaseTitle(phase) }}</h2>
+      <p class="sub">{{ phaseLead(phase) }}</p>
     </header>
     <div class="grid">
-      @for (table of phase(stage).tables; track table.groupId) {
+      @for (table of phase.tables; track table.groupId) {
         <og-kob-grupo-card
-          [title]="title(table, stage)"
+          [title]="title(table, phase)"
           [table]="table"
-          [notes]="notes(table, stage)"
-          [games]="games(phase(stage), table.groupId)"
+          [notes]="notes(table, phase)"
+          [games]="games(phase, table.groupId)"
           [categoryLink]="categoryLink()"
-          [cutLabel]="cutLabel(stage)"
-          [wide]="phase(stage).tables.length === 1"
+          [cutLabel]="cutLabel(phase)"
+          [wide]="phase.tables.length === 1"
         />
       }
-      @if (stage === 1) {
-        @if (bestPlace(); as card) {
-          <og-kob-vaga-card [card]="card" [photos]="photos()" />
-        }
-        @if (view().stage2; as next) {
-          <section class="card slots" aria-label="Segunda fase">
-            <div class="intro">
-              <h3>Segunda fase</h3>
-              <p class="sub">Ainda sem atletas. Os jogos já têm lugar na agenda.</p>
-            </div>
-            <og-kob-jogos-lista [games]="games(next)" [categoryLink]="categoryLink()" />
-          </section>
-        }
+      @if (bestPlace(); as card) {
+        <og-kob-vaga-card [card]="card" [photos]="photos()" />
+      }
+      @for (next of waitingStages(); track next.stage) {
+        <section class="card slots" [attr.aria-label]="phaseTitle(next)">
+          <div class="intro">
+            <h3>{{ phaseTitle(next) }}</h3>
+            <p class="sub">Ainda sem atletas. Os jogos já têm lugar na agenda.</p>
+          </div>
+          <og-kob-jogos-lista [games]="games(next)" [categoryLink]="categoryLink()" />
+        </section>
       }
       @if (!isFinalBuilt()) {
         <section class="card slots" aria-label="Final">
@@ -110,28 +108,28 @@
       <p class="sub">Tabelas fechadas, para conferência.</p>
     </header>
     <ul class="card">
-      @for (stage of pastStages(); track stage) {
+      @for (phase of pastStages(); track phase.stage) {
         <li class="past">
-          <span><span class="person-name">{{ phaseTitle(stage) }}</span><span class="meta">{{ collapsedLine(stage) }}</span></span>
-          <button type="button" class="toggle" [attr.aria-expanded]="opened().has(stage)" [attr.aria-label]="(opened().has(stage) ? 'Ocultar tabela: ' : 'Ver tabela: ') + phaseTitle(stage)" (click)="toggle(stage)">
-            {{ opened().has(stage) ? 'Ocultar tabela' : 'Ver tabela' }}
-            <og-icon [name]="opened().has(stage) ? 'chevronUp' : 'chevronDown'" [size]="15" />
+          <span><span class="person-name">{{ phaseTitle(phase) }}</span><span class="meta">{{ collapsedLine(phase) }}</span></span>
+          <button type="button" class="toggle" [attr.aria-expanded]="opened().has(phase.stage)" [attr.aria-label]="(opened().has(phase.stage) ? 'Ocultar tabela: ' : 'Ver tabela: ') + phaseTitle(phase)" (click)="toggle(phase.stage)">
+            {{ opened().has(phase.stage) ? 'Ocultar tabela' : 'Ver tabela' }}
+            <og-icon [name]="opened().has(phase.stage) ? 'chevronUp' : 'chevronDown'" [size]="15" />
           </button>
         </li>
       }
     </ul>
-    @for (stage of pastStages(); track stage) {
-      @if (opened().has(stage)) {
+    @for (phase of pastStages(); track phase.stage) {
+      @if (opened().has(phase.stage)) {
         <div class="grid">
-          @for (table of phase(stage).tables; track table.groupId) {
+          @for (table of phase.tables; track table.groupId) {
             <og-kob-grupo-card
-              [title]="stage === 2 ? 'Segunda fase' : title(table, stage)"
+              [title]="pastTitle(table, phase)"
               [table]="table"
-              [notes]="notes(table, stage)"
-              [games]="games(phase(stage), table.groupId)"
+              [notes]="notes(table, phase)"
+              [games]="games(phase, table.groupId)"
               [categoryLink]="categoryLink()"
-              [cutLabel]="cutLabel(stage)"
-              [wide]="phase(stage).tables.length === 1"
+              [cutLabel]="cutLabel(phase)"
+              [wide]="phase.tables.length === 1"
             />
           }
         </div>
@@ -142,7 +140,7 @@
 
 @if (tieRequest(); as request) {
   <og-kob-corte-dialog
-    [view]="view()"
+    [source]="tieSource(request.target)"
     [target]="request.target"
     [ties]="request.ties"
     [proposed]="request.proposed"
@@ -162,7 +160,7 @@
     [initialPartners]="request.initialPartners"
     [athleteIds]="athleteIds()"
     [placements]="placements()"
-    [hasSecondStage]="view().stage2 !== null"
+    [decisive]="decisive()"
     [hasGroups]="hasGroups()"
     [names]="names()"
     [photos]="photos()"

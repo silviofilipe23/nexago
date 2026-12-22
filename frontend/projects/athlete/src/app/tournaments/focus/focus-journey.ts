@@ -1,7 +1,7 @@
 import { matchClosedSets, matchIsCompleted, matchScoringProfile, type TournamentMatch } from '../../data/matches-repository';
 import type { TournamentPrize } from '../../data/tournaments-repository';
 import { isDoubleElimination } from '../bracket-tree';
-import { isPending, outcomeOf, sideOf } from '../tournament-live.selectors';
+import { isKnockoutMatch, isPending, outcomeOf, sideOf } from '../tournament-live.selectors';
 
 /** Uma barra do gráfico "você × adversário": um set de uma partida do atleta. */
 export interface SetBar {
@@ -29,7 +29,7 @@ export interface TournamentNumbers {
  *  consumidoras. */
 export function knockoutRounds(matches: readonly TournamentMatch[], categoryId: string): number[] {
   const rounds = matches
-    .filter((m) => m.categoryId === categoryId && !m.poolId && !m.isGroupMatch)
+    .filter((m) => m.categoryId === categoryId && isKnockoutMatch(m))
     .map((m) => m.round);
   return [...new Set(rounds)].sort((a, b) => a - b);
 }
@@ -163,7 +163,7 @@ function happyPathAnchorOf(
  * termina no meio da chave viraria um número menor que a verdade. Melhor não afirmar nada.
  */
 export function happyPathOf(matches: readonly TournamentMatch[], categoryId: string, myTeamIds: ReadonlySet<string>): TournamentMatch[] | null {
-  const knockouts = matches.filter((m) => m.categoryId === categoryId && !m.poolId && !m.isGroupMatch);
+  const knockouts = matches.filter((m) => m.categoryId === categoryId && isKnockoutMatch(m));
   const byMatchNumber = new Map(knockouts.map((m) => [m.matchNumber, m]));
   const anchor = happyPathAnchorOf(
     knockouts.filter((m) => sideOf(m, myTeamIds) !== null),
@@ -214,7 +214,7 @@ export function winsToTitleOf(matches: readonly TournamentMatch[], categoryId: s
   if (rounds.length === 0) return null;
 
   const categoryMatches = matches.filter((m) => m.categoryId === categoryId);
-  const myKnockouts = categoryMatches.filter((m) => !m.poolId && !m.isGroupMatch && sideOf(m, myTeamIds) !== null);
+  const myKnockouts = categoryMatches.filter((m) => isKnockoutMatch(m) && sideOf(m, myTeamIds) !== null);
 
   // Campeão primeiro, e não mais depois de `lost`: na DUPLA ELIMINAÇÃO uma derrota não elimina —
   // quem cai pra LB e volta pra vencer a final é campeão com uma derrota no currículo, e a ordem

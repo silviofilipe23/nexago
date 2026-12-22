@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 
+import '../domain/kob/kob_category.dart';
 import '../domain/tournament_detail_logic.dart';
 import '../domain/registration_payment_method.dart';
 import '../domain/tournament_detail_model.dart';
@@ -424,6 +425,14 @@ abstract final class TournamentDocumentMapper {
           genderCompositionWomen: compositionValid ? compositionWomen : null,
           bracketPublished: _categoryOpsBracketPublished(categoryOpsRaw, offerId),
           startsAt: _timestamp(map['startsAt']),
+          kob: isKingOfBeachBracketFormat(bracketFormat)
+              ? KobCategoryState.fromRaw(
+                  categoryRaw: map,
+                  opsRaw: categoryOpsRaw is Map
+                      ? categoryOpsRaw[offerId]
+                      : null,
+                )
+              : null,
         ),
       );
     }

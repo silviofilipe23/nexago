@@ -19,7 +19,7 @@ describe('Rei/Rainha da Praia na categoria do torneio', () => {
     expect(ops).toEqual({
       config: CONFIG,
       groups: [{ id: 'A', teamIds: ['a', 'b', 'c', 'd'] }],
-      stage2Qualified: ['a', 'b', 'c', 'd'],
+      builtStages: [{ stage: 2, qualified: ['a', 'b', 'c', 'd'], groups: [{ id: '2', teamIds: ['a', 'b', 'c', 'd'] }] }],
       final: { finalists: ['a', 'b'], partners: ['c', 'd'], third: 'c' },
     });
   });
@@ -27,7 +27,7 @@ describe('Rei/Rainha da Praia na categoria do torneio', () => {
   it('fase não montada e dado torto viram null', () => {
     expect(kobCategoryOpsFrom(undefined, 'cat')).toBeNull();
     const ops = kobCategoryOpsFrom({ cat: { kobFinal: { finalists: ['a'], partners: ['c', 'd'] } } }, 'cat');
-    expect(ops).toEqual({ config: null, groups: [], stage2Qualified: null, final: null });
+    expect(ops).toEqual({ config: null, groups: [], builtStages: [], final: null });
     expect(kobConfigFromRaw(null)).toBeNull();
   });
 

@@ -851,6 +851,17 @@
     {"athleteCount": 8, "groupCount": 0, "expected": null},
     {"athleteCount": 8, "groupCount": 1.5, "expected": null}
   ],
+  "stages": [
+    {"name": "formato antigo, sem fases declaradas", "config": {"qualifiers": 4}, "valid": true},
+    {"name": "direto à final", "config": {"qualifiers": 0}, "valid": true},
+    {"name": "25 atletas: 10 em 2 grupos, 4 num grupo", "config": {"qualifiers": 10, "stages": [{"groupCount": 2, "qualifiers": 4}, {"groupCount": 1, "qualifiers": 2}]}, "valid": true},
+    {"name": "última fase com dois grupos", "config": {"qualifiers": 8, "stages": [{"groupCount": 2, "qualifiers": 2}]}, "valid": true},
+    {"name": "classificados demais para um grupo", "config": {"qualifiers": 9}, "valid": false},
+    {"name": "grupo com menos de 4", "config": {"qualifiers": 7, "stages": [{"groupCount": 2, "qualifiers": 2}]}, "valid": false},
+    {"name": "fase que não elimina ninguém", "config": {"qualifiers": 8, "stages": [{"groupCount": 2, "qualifiers": 8}, {"groupCount": 2, "qualifiers": 2}]}, "valid": false},
+    {"name": "última fase sem dois finalistas", "config": {"qualifiers": 8, "stages": [{"groupCount": 2, "qualifiers": 4}]}, "valid": false},
+    {"name": "fases demais", "config": {"qualifiers": 8, "stages": [{"groupCount": 1, "qualifiers": 7}, {"groupCount": 1, "qualifiers": 6}, {"groupCount": 1, "qualifiers": 5}, {"groupCount": 1, "qualifiers": 4}, {"groupCount": 1, "qualifiers": 2}]}, "valid": false}
+  ],
   "serpentine": [
     {
       "teamIds": ["1", "2", "3", "4", "5", "6", "7", "8", "9"],

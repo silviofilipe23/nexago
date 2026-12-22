@@ -514,3 +514,10 @@
   color: var(--nx-orange-400);
   text-decoration: none;
 }
+
+/* Rei/Rainha da Praia: quem do grupo não joga esta rodada. */
+.md-sits-out {
+  margin: 0;
+  font-size: 13px;
+  color: var(--nx-text-dim);
+}

@@ -476,7 +476,7 @@ function sameDay(a: Date, b: Date): boolean {
                       <hr class="og-cat-rules-sep" />
                     }
                     @if (catIsKob()) {
-                      <og-kob-config-card [config]="cat().kob" [gender]="cat().gender" (configChange)="setCatKob($event)" />
+                      <og-kob-config-card [config]="cat().kob" [gender]="cat().gender" [scoring]="catPointsScoring()" (configChange)="setCatKob($event)" />
                       <hr class="og-cat-rules-sep" />
                     }
                     @if (cat().bracketSystem === 'kingOfCourt') {
@@ -510,7 +510,7 @@ function sameDay(a: Date, b: Date): boolean {
                     <og-form-field label="Melhor de">
                       <og-select-chips [options]="['Set único', 'MD3', 'MD5']" [active]="bestOfLabel[cat().bestOf]" (changed)="setCatBestOf($event)" />
                     </og-form-field>
-                    <!-- Rei/Rainha da Praia joga tudo no mesmo placar, inclusive a final. -->
+                    <!-- No Rei/Rainha da Praia o placar próprio de cada fase fica no cartão do formato. -->
                     @if (!catIsKob()) {
                       <div class="og-field-grid og-cat-toggle-grid">
                         @if (cat().bestOf === 'singleSet') {
@@ -1655,6 +1655,11 @@ export class CriarTorneioComponent {
     // Esporte desconhecido (`sportRaw`): sem bloco de placar — o servidor usa o padrão dele.
     const sport = scoringSportOf(this.draft());
     return sport ? categoryScoringView(this.cat(), sport) : null;
+  });
+  /** Só sets por pontos têm alvo para trocar por fase. */
+  protected readonly catPointsScoring = computed(() => {
+    const scoring = this.catScoring();
+    return scoring?.kind === 'sets_points' ? scoring : null;
   });
   protected readonly decidingSetOptions = ['Super tie-break', 'Set completo'];
   protected readonly catNoAd = computed(() => {

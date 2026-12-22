@@ -8,20 +8,21 @@ import {
   kobFieldNotice,
   kobGenerationError,
   kobGenerationPlan,
-  kobQualifierOptions,
   maxKobGroupCount,
   moveKobAthlete,
   proposeKobGeneration,
   redistributeKobGroups,
   type KobGenerationDraft,
 } from '../data/kob-generation';
-import { kobQualifierText } from '../data/kob-plan-summary';
+import { hasKobOwnScoring, kobQualifierText } from '../data/kob-plan-summary';
+import { withKobStages, type KobStageChain } from '../data/kob-stage-plan';
 import { initialsOf } from '../data/mock-data';
 import { generateCategoryBracket } from '../data/organizer-ops.service';
-import { DEFAULT_KOB_CONFIG, KOB_MIN_GROUP_SIZE } from '../data/tournament-create.model';
+import { DEFAULT_KOB_CONFIG, KOB_MIN_GROUP_SIZE, type KobDraftConfig } from '../data/tournament-create.model';
 import type { OrganizerTournament, OrganizerTournamentCategory } from '../data/tournament.model';
 import { OgConfirmDialogComponent } from '../ui/confirm-dialog.component';
 import { OgIconComponent } from '../ui/icon.component';
+import { OgKobFasesEditorComponent } from '../ui/kob-fases-editor.component';
 import { OgPageHeaderComponent } from '../ui/page-header.component';
 import { KobGrupoCardComponent, type KobSeededAthlete } from './kob-grupo-card.component';
 import { KobPublicarCardComponent } from './kob-publicar-card.component';
@@ -48,6 +49,7 @@ interface PendingRegeneration {
     KobRodadasPreviaComponent,
     OgConfirmDialogComponent,
     OgIconComponent,
+    OgKobFasesEditorComponent,
     OgPageHeaderComponent,
   ],
   host: { '(keydown.escape)': 'selectedId.set(null)' },
@@ -80,16 +82,13 @@ interface PendingRegeneration {
                 <p>Divisão: {{ d.sizes.join(' · ') }}</p>
               </div>
               <div>
-                <div class="og-kge-label" id="og-kge-qualifiers">Classificam para a segunda fase</div>
-                <div class="og-kge-chips" role="group" aria-labelledby="og-kge-qualifiers">
-                  @for (q of qualifierOptions(); track q) {
-                    <button type="button" [class.active]="q === d.qualifiers" [attr.aria-pressed]="q === d.qualifiers" [disabled]="publishing()" (click)="setQualifiers(q)">
-                      {{ q === 0 ? 'Sem segunda fase' : q }}
-                    </button>
-                  }
-                </div>
-                <p>{{ qualifierText() }}</p>
+                <div class="og-kge-label">Quem passa</div>
+                <p class="og-kge-cut">{{ qualifierText() }}</p>
               </div>
+            </section>
+
+            <section class="og-kge-stages">
+              <og-kob-fases-editor [chain]="d" [athletes]="athletes().length" [firstGroupCount]="d.groups.length" [disabled]="publishing()" (chainChange)="setStages($event)" />
             </section>
 
             <section>
@@ -193,7 +192,6 @@ export class KobGruposEditorComponent {
 
   protected readonly isFemale = computed(() => this.category().gender === 'female');
   protected readonly maxGroups = computed(() => maxKobGroupCount(this.seeds().length));
-  protected readonly qualifierOptions = computed(() => kobQualifierOptions(this.seeds().length, this.draft()?.groups.length ?? 1));
 
   protected readonly qualifierText = computed(() => {
     const draft = this.draft();
@@ -231,6 +229,7 @@ export class KobGruposEditorComponent {
   });
 
   private setsLabel(): string {
+    if (hasKobOwnScoring(this.planned())) return 'placar por fase';
     const { bestOf, setTarget } = this.category();
     if (!bestOf) return '';
     const target = setTarget ?? DEFAULT_SET_TARGET;
@@ -274,12 +273,12 @@ export class KobGruposEditorComponent {
   /** Também é o "Refazer a serpentina", com a quantidade atual. */
   protected setGroupCount(groupCount: number): void {
     const draft = this.draft();
-    if (draft) this.applyDraft(redistributeKobGroups(this.seeds(), groupCount, draft.qualifiers));
+    if (draft) this.applyDraft(redistributeKobGroups(this.seeds(), groupCount, draft));
   }
 
-  protected setQualifiers(qualifiers: number): void {
+  protected setStages(chain: KobStageChain): void {
     const draft = this.draft();
-    if (draft) this.applyDraft({ ...draft, qualifiers });
+    if (draft) this.applyDraft(withKobStages(draft, chain));
   }
 
   private applyDraft(draft: KobGenerationDraft): void {
@@ -288,13 +287,11 @@ export class KobGruposEditorComponent {
     this.serverError.set(null);
   }
 
-  private configOf(draft: KobGenerationDraft): { groupCount: number; groupSize: number; qualifiers: number; pointsPerWin: number } {
-    return {
-      groupCount: draft.groups.length,
-      groupSize: Math.max(...draft.sizes),
-      qualifiers: draft.qualifiers,
-      pointsPerWin: this.planned().pointsPerWin,
-    };
+  /** O plano da categoria (pontos e placares) com os grupos e as fases desta tela. */
+  private configOf(draft: KobGenerationDraft): KobDraftConfig {
+    const { qualifiers, stages } = draft;
+    const config = { ...this.planned(), groupCount: draft.groups.length, groupSize: Math.max(...draft.sizes) };
+    return withKobStages(config, { qualifiers, ...(stages ? { stages } : {}) });
   }
 
   protected requestPublish(): void {

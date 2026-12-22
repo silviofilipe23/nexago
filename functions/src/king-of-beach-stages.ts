@@ -1,5 +1,5 @@
 /**
- * Rei/Rainha da Praia: monta a segunda fase e a final sobre as vagas que a
+ * Rei/Rainha da Praia: monta cada fase seguinte e a final sobre as vagas que a
  * primeira geração já criou, e compara o retrato gravado com a tabela atual.
  * Spec: docs/superpowers/specs/2026-12-21-rei-rainha-da-praia-design.md (4.2).
  *
@@ -7,8 +7,16 @@
  */
 
 import {doublesRotation} from "./doubles-rotation";
-import {KOB_MAX_GROUP, KOB_MIN_GROUP, kobRoundFields, kobSideKey} from "./king-of-beach-builder";
-import type {KobConfig} from "./king-of-beach-builder";
+import {kobRoundFields, kobSideKey} from "./king-of-beach-builder";
+import {
+  KOB_FINALIST_COUNT,
+  isKobGroupSize,
+  kobDecisiveStage,
+  kobStageName,
+  kobStageQualifiers,
+} from "./king-of-beach-config";
+import type {KobConfig} from "./king-of-beach-config";
+import {kobSeatAthletes, kobStageLayouts} from "./king-of-beach-layout";
 import {
   compareAcrossGroups,
   kobDivergence,
@@ -32,8 +40,6 @@ import {
   normalizeMatchType,
 } from "./match-status";
 
-const SECOND_STAGE_GROUP_ID = "2";
-const FINALIST_COUNT = 2;
 const FALLBACK_ATHLETE_NAME = "Atleta";
 
 export class KobStageError extends Error {
@@ -50,7 +56,10 @@ export class KobStageError extends Error {
 
 export type KobMatchDoc = {id: string; data: Record<string, unknown>};
 
-type KobGroupRoster = {id: string; teamIds: string[]};
+export type KobGroupRoster = {id: string; teamIds: string[]};
+
+/** Os grupos das fases já montadas: número da fase (2 em diante) → composição. */
+export type KobBuiltStages = ReadonlyMap<number, readonly KobGroupRoster[]>;
 
 export interface KobMatchFill {
   matchId: string;
@@ -60,9 +69,10 @@ export interface KobMatchFill {
   deleteFields: readonly string[];
 }
 
-export interface KobSecondStagePlan {
-  /** Retrato para `categoryOps[cat].kobStage2.qualified`. */
+export interface KobNextStagePlan {
+  /** Retrato para `categoryOps[cat].kobStage{N}`: quem passou, em ordem, e em que grupo caiu. */
   qualified: string[];
+  groups: KobGroupRoster[];
   fills: KobMatchFill[];
 }
 
@@ -74,7 +84,8 @@ export interface KobFinalPlan {
 }
 
 export interface KobStageDrift {
-  stage2: KobDivergence | null;
+  /** Por fase montada (2 em diante). */
+  stages: ReadonlyMap<number, KobDivergence | null>;
   final: KobDivergence | null;
 }
 
@@ -121,7 +132,7 @@ function isFinalMatch({data}: KobMatchDoc): boolean {
   return normalizeMatchType(data.matchType) === normalizeMatchType(KobMatchType.final);
 }
 
-function stageMatches(matches: readonly KobMatchDoc[], stage: 1 | 2): KobMatchDoc[] {
+export function kobStageMatches(matches: readonly KobMatchDoc[], stage: number): KobMatchDoc[] {
   return matches
     .filter((match) =>
       isKingOfBeachMatch(match.data.matchType) && !isFinalMatch(match) && match.data.kobStage === stage)
@@ -129,7 +140,7 @@ function stageMatches(matches: readonly KobMatchDoc[], stage: 1 | 2): KobMatchDo
 }
 
 function gamesInGroup(size: number): number | null {
-  return size >= KOB_MIN_GROUP && size <= KOB_MAX_GROUP ? doublesRotation(size).length : null;
+  return isKobGroupSize(size) ? doublesRotation(size).length : null;
 }
 
 /**
@@ -138,11 +149,11 @@ function gamesInGroup(size: number): number | null {
  */
 export function kobGroupTables(
   matches: readonly KobMatchDoc[],
-  stage: 1 | 2,
+  stage: number,
   groups: readonly KobGroupRoster[],
   pointsPerWin: number,
 ): {tables: KobGroupTable[]; complete: boolean} {
-  const inStage = stageMatches(matches, stage);
+  const inStage = kobStageMatches(matches, stage);
   const results = groups.map((group) => {
     const games = inStage
       .filter((match) => match.data.kobGroupId === group.id)
@@ -266,67 +277,95 @@ function assertNotStarted(matches: readonly KobMatchDoc[], message: string): voi
   }
 }
 
-/** Preenche as vagas da segunda fase. Chamar de novo, antes do primeiro jogo, é regerar. */
-export function planSecondStage(input: {
+/** As tabelas de uma fase, pela composição em que ela foi montada. */
+function tablesOfStage(
+  stage: number,
+  {config, groups, builtStages, matches}: {
+    config: KobConfig;
+    groups: readonly KobGroupRoster[];
+    builtStages: KobBuiltStages;
+    matches: readonly KobMatchDoc[];
+  },
+): {rosters: readonly KobGroupRoster[]; tables: KobGroupTable[]; complete: boolean} {
+  const rosters = stage === 1 ? groups : builtStages.get(stage) ?? [];
+  return {rosters, ...kobGroupTables(matches, stage, rosters, config.pointsPerWin)};
+}
+
+/** Preenche as vagas de uma fase. Chamar de novo, antes do primeiro jogo, é regerar. */
+export function planNextStage(input: {
   config: KobConfig;
+  /** A fase a montar: 2 em diante. */
+  stage: number;
+  /** Os grupos da classificatória. */
   groups: readonly KobGroupRoster[];
+  builtStages: KobBuiltStages;
   matches: readonly KobMatchDoc[];
   names: ReadonlyMap<string, string>;
   confirmedOrder?: readonly string[];
-}): KobSecondStagePlan {
-  const {config, groups, matches, names, confirmedOrder} = input;
-  if (config.qualifiers === 0) {
+}): KobNextStagePlan {
+  const {config, stage, groups, matches, names, confirmedOrder} = input;
+  const layout = kobStageLayouts(config, groups.map((group) => group.id))
+    .find((candidate) => candidate.stage === stage);
+  if (!layout) {
     throw new KobStageError(
-      "Esta categoria não tem segunda fase: os dois primeiros do grupo vão direto à final.",
+      stage === 2
+        ? "Esta categoria não tem segunda fase: os dois primeiros do grupo vão direto à final."
+        : `Esta categoria não tem ${kobStageName(stage)}.`,
       "kob_no_second_stage",
     );
   }
-  const slots = stageMatches(matches, 2);
-  assertNotStarted(slots, "A segunda fase já começou e não pode mais ser gerada de novo.");
+  const name = kobStageName(stage);
+  const slots = kobStageMatches(matches, stage);
+  assertNotStarted(slots, `A ${name} já começou e não pode mais ser gerada de novo.`);
 
-  const {tables, complete} = kobGroupTables(matches, 1, groups, config.pointsPerWin);
+  const {rosters, tables, complete} = tablesOfStage(stage - 1, input);
   if (!complete) {
     throw new KobStageError(
-      "Encerre todos os jogos da classificatória antes de gerar a segunda fase.",
+      `Encerre todos os jogos da ${kobStageName(stage - 1)} antes de gerar a ${name}.`,
       "kob_stage_incomplete",
     );
   }
-  const qualified = resolveCut(tables, config.qualifiers, confirmedOrder);
-  const games = kobRoundFields({
-    stage: 2,
-    groupId: SECOND_STAGE_GROUP_ID,
-    athleteIds: qualified,
-    names,
-  });
-  if (games.length !== slots.length) {
-    throw new KobStageError(
-      "Os jogos da segunda fase não batem com o número de classificados. Gere a chave novamente.",
-      "kob_invalid_layout",
-      {expected: games.length, found: slots.length},
-    );
-  }
-  return {
+  const qualified = resolveCut(tables, kobStageQualifiers(config, stage - 1), confirmedOrder);
+  const stageGroups = kobSeatAthletes(
+    layout.groups,
     qualified,
-    fills: games.map((fields, i) => ({
-      matchId: slots[i]!.id,
+    rosters.map((roster) => roster.id),
+    (teamId) => rosters.find((roster) => roster.teamIds.includes(teamId))?.id,
+  );
+  const fills = stageGroups.flatMap(({id, teamIds}) => {
+    const games = kobRoundFields({stage, groupId: id, athleteIds: teamIds, names});
+    const groupSlots = slots.filter((slot) => slot.data.kobGroupId === id);
+    if (games.length !== groupSlots.length) {
+      throw new KobStageError(
+        `Os jogos da ${name} não batem com o número de classificados. Gere a chave novamente.`,
+        "kob_invalid_layout",
+        {expected: games.length, found: groupSlots.length},
+      );
+    }
+    return games.map((fields, i) => ({
+      matchId: groupSlots[i]!.id,
       fields,
       deleteFields: SLOT_ONLY_FIELDS,
-    })),
-  };
+    }));
+  });
+  return {qualified, groups: stageGroups, fills};
 }
 
-/** A fase que define os finalistas: a segunda, ou o grupo único quando ela não existe. */
-function decisiveStage(
+/**
+ * Montar `stage` de novo desfaz tudo o que vem depois dela. Se alguma dessas
+ * fases já começou, a operação é recusada.
+ */
+export function assertLaterStagesOpen(
   config: KobConfig,
-  groups: readonly KobGroupRoster[],
-  stage2Qualified: readonly string[] | null,
+  stage: number,
   matches: readonly KobMatchDoc[],
-): {tables: KobGroupTable[]; complete: boolean} {
-  if (config.qualifiers === 0) return kobGroupTables(matches, 1, groups, config.pointsPerWin);
-  const roster = stage2Qualified
-    ? [{id: SECOND_STAGE_GROUP_ID, teamIds: [...stage2Qualified]}]
-    : [];
-  return kobGroupTables(matches, 2, roster, config.pointsPerWin);
+): void {
+  const rebuilt = `A ${kobStageName(stage)} não pode mais ser gerada de novo.`;
+  for (let later = stage + 1; later <= kobDecisiveStage(config); later += 1) {
+    assertNotStarted(
+      kobStageMatches(matches, later), `A ${kobStageName(later)} já começou. ${rebuilt}`);
+  }
+  assertNotStarted(matches.filter(isFinalMatch), `A final já começou. ${rebuilt}`);
 }
 
 function assertPartners(
@@ -374,39 +413,43 @@ function finalFill(
   };
 }
 
+/** Todos os atletas da fase, na ordem do corte. */
+const rankAll = (tables: readonly KobGroupTable[]): string[] =>
+  kobQualifiers(tables, tables.reduce((total, table) => total + table.order.length, 0)).qualified;
+
 /** Preenche a final. `partners` segue a ordem dos finalistas: [do 1º, do 2º]. */
 export function planFinal(input: {
   config: KobConfig;
   groups: readonly KobGroupRoster[];
-  stage2Qualified: readonly string[] | null;
+  builtStages: KobBuiltStages;
   matches: readonly KobMatchDoc[];
   names: ReadonlyMap<string, string>;
   categoryTeamIds: readonly string[];
   partners: readonly [string, string];
   confirmedOrder?: readonly [string, string];
 }): KobFinalPlan {
-  const {config, groups, stage2Qualified, matches, names, partners} = input;
+  const {config, matches, names, partners} = input;
   const final = matches.find(isFinalMatch);
   if (!final) {
     throw new KobStageError("A partida da final não existe. Gere a chave novamente.", "kob_invalid_layout");
   }
   assertNotStarted([final], "A final já começou e não pode mais ser montada de novo.");
 
-  const {tables, complete} = decisiveStage(config, groups, stage2Qualified, matches);
+  const {tables, complete} = tablesOfStage(kobDecisiveStage(config), input);
   if (!complete) {
     throw new KobStageError(
       "Encerre todos os jogos da fase anterior antes de montar a final.",
       "kob_stage_incomplete",
     );
   }
-  const [first, second] = resolveCut(tables, FINALIST_COUNT, input.confirmedOrder);
+  const [first, second] = resolveCut(tables, KOB_FINALIST_COUNT, input.confirmedOrder);
   const finalists: [string, string] = [first!, second!];
   assertPartners(partners, finalists, input.categoryTeamIds);
   return {
     finalists,
     partners: [partners[0], partners[1]],
     // Num empate resolvido pelo organizador, o 3º é o melhor dos que ficaram.
-    third: tables[0]!.order.find((id) => !finalists.includes(id)) ?? null,
+    third: rankAll(tables).find((id) => !finalists.includes(id)) ?? null,
     fill: finalFill(final.id, finalists, partners, names),
   };
 }
@@ -429,18 +472,22 @@ export function kobStageDrift(input: {
   config: KobConfig;
   groups: readonly KobGroupRoster[];
   matches: readonly KobMatchDoc[];
-  stage2Qualified: readonly string[] | null;
+  /** Quem entrou em cada fase montada, na ordem gravada: fase (2 em diante) → atletas. */
+  qualifiedByStage: ReadonlyMap<number, readonly string[]>;
+  builtStages: KobBuiltStages;
   finalists: readonly [string, string] | null;
 }): KobStageDrift {
-  const {config, groups, matches, stage2Qualified, finalists} = input;
-  const first = kobGroupTables(matches, 1, groups, config.pointsPerWin);
-  const decisive = decisiveStage(config, groups, stage2Qualified, matches);
+  const {config, qualifiedByStage, finalists} = input;
+  const stages = [...qualifiedByStage].map(([stage, snapshot]): [number, KobDivergence | null] => {
+    const previous = tablesOfStage(stage - 1, input);
+    const count = kobStageQualifiers(config, stage - 1);
+    return [stage, previous.complete ? driftFrom(snapshot, previous.tables, count) : null];
+  });
+  const decisive = tablesOfStage(kobDecisiveStage(config), input);
   return {
-    stage2: config.qualifiers > 0 && stage2Qualified && first.complete
-      ? driftFrom(stage2Qualified, first.tables, config.qualifiers)
-      : null,
+    stages: new Map(stages),
     final: finalists && decisive.complete
-      ? driftFrom(finalists, decisive.tables, FINALIST_COUNT)
+      ? driftFrom(finalists, decisive.tables, KOB_FINALIST_COUNT)
       : null,
   };
 }

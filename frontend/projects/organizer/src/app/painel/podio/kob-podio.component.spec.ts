@@ -33,7 +33,7 @@ const CATEGORY = {
   kobOps: {
     config: null,
     groups: [{ id: 'A', teamIds: ['ma', 'bi', 'na', 'lu'] }],
-    stage2Qualified: null,
+    builtStages: [],
     final: { finalists: ['ma', 'bi'], partners: ['na', 'lu'], third: 'na' },
   },
 } as unknown as OrganizerTournamentCategory;

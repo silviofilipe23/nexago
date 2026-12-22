@@ -7,7 +7,7 @@ type Side = [string, string];
 
 let sequence = 0;
 
-function game(stage: 1 | 2 | null, groupId: string, A: Side, B: Side, points: [number, number] | null, over: Partial<TournamentMatch> = {}): TournamentMatch {
+function game(stage: number | null, groupId: string, A: Side, B: Side, points: [number, number] | null, over: Partial<TournamentMatch> = {}): TournamentMatch {
   sequence += 1;
   const kob: KobMatchState = {
     stage,
@@ -67,7 +67,7 @@ const CONFIG = { groupCount: 2, groupSize: 4, qualifiers: 4, pointsPerWin: 3 };
 const OPS: KobCategoryOps = {
   config: CONFIG,
   groups: [{ id: 'A', teamIds: ['ma', 'bi', 'na', 'el'] }, { id: 'B', teamIds: ['ca', 'lu', 'ju', 'ra'] }],
-  stage2Qualified: ['ma', 'ca', 'bi', 'lu'],
+  builtStages: [{ stage: 2, qualified: ['ma', 'ca', 'bi', 'lu'], groups: [{ id: '2', teamIds: ['ma', 'ca', 'bi', 'lu'] }] }],
   final: { finalists: ['bi', 'ma'], partners: ['ju', 'na'], third: 'ca' },
 };
 
@@ -76,9 +76,9 @@ function matches(): TournamentMatch[] {
     game(1, 'A', ['ma', 'bi'], ['na', 'el'], [21, 10]),
     game(1, 'A', ['ma', 'na'], ['bi', 'el'], [21, 15]),
     game(1, 'A', ['ma', 'el'], ['bi', 'na'], [21, 18]),
-    game(2, '', ['bi', 'ca'], ['ma', 'lu'], [21, 19]),
-    game(2, '', ['bi', 'ma'], ['ca', 'lu'], [21, 18]),
-    game(2, '', ['bi', 'lu'], ['ca', 'ma'], [21, 20]),
+    game(2, '2', ['bi', 'ca'], ['ma', 'lu'], [21, 19]),
+    game(2, '2', ['bi', 'ma'], ['ca', 'lu'], [21, 18]),
+    game(2, '2', ['bi', 'lu'], ['ca', 'ma'], [21, 20]),
     game(null, '', ['bi', 'ju'], ['ma', 'na'], [19, 21]),
   ];
 }
@@ -128,7 +128,7 @@ describe('visão do pódio do Rei/Rainha da Praia', () => {
   });
 
   it('grupo único: sem segunda fase, o 3º vem do grupo', () => {
-    const single: KobCategoryOps = { ...OPS, config: { ...CONFIG, groupCount: 1, qualifiers: 0 }, groups: [OPS.groups[0]!], stage2Qualified: null, final: { finalists: ['ma', 'bi'], partners: ['na', 'el'], third: 'na' } };
+    const single: KobCategoryOps = { ...OPS, config: { ...CONFIG, groupCount: 1, qualifiers: 0 }, groups: [OPS.groups[0]!], builtStages: [], final: { finalists: ['ma', 'bi'], partners: ['na', 'el'], third: 'na' } };
     const played = [...matches().slice(0, 3), game(null, '', ['ma', 'na'], ['bi', 'el'], [21, 12])];
     const view = buildKobPodioView(played, category('female', single), nameOf)!;
     expect(view.campaign.phases.map((p) => p.title)).toEqual(['Classificatória', 'Final']);

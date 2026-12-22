@@ -41,9 +41,7 @@ class AthleteFocusHomeTarget {
 int athleteMatchPriority(TournamentMatch match, String teamId) {
   final tid = teamId.trim();
   if (tid.isEmpty) return 99;
-  final isMine =
-      match.teamAId.trim() == tid || match.teamBId.trim() == tid;
-  if (!isMine) return 99;
+  if (match.sideOfTeam(tid) == null) return 99;
   if (match.queueStatus == 'on_court') return 0;
   if (TournamentMatchStatus.isInProgress(match.status)) return 1;
   if (match.scheduleTime != null) return 2;
@@ -82,7 +80,7 @@ AthleteNextMatch? pickAthleteNextMatch({
   final mine = matches.where((m) {
     final tid = teamId.trim();
     return tid.isNotEmpty &&
-        (m.teamAId.trim() == tid || m.teamBId.trim() == tid) &&
+        m.sideOfTeam(tid) != null &&
         !TournamentMatchStatus.isCompleted(m.status) &&
         matchBelongsToDay(m, today, tournamentRunningToday: true);
   }).toList();
@@ -121,7 +119,7 @@ AthleteNextMatch? pickAthleteCourtCallMatch({
     if (match.queueStatus != 'on_court') continue;
     final tid = teamId.trim();
     if (tid.isEmpty) continue;
-    if (match.teamAId.trim() != tid && match.teamBId.trim() != tid) continue;
+    if (match.sideOfTeam(tid) == null) continue;
     return AthleteNextMatch(
       match: match,
       tournamentId: tournamentId,

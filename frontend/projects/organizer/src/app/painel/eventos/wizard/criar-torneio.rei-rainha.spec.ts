@@ -115,11 +115,33 @@ describe('CriarTorneioComponent · Rei/Rainha da Praia', () => {
 
   it('com um grupo, oferece ficar sem segunda fase', async () => {
     await open(kobCategory());
-    expect(root().querySelector('.kc-chips')?.textContent).not.toContain('Sem segunda fase');
+    expect(button('Remover segunda fase')).toBeNull();
     await tap(button('Menos grupos'));
     expect(cat().kob.qualifiers).toBe(0);
-    expect(root().querySelector('.kc-chip.active')?.textContent).toContain('Sem segunda fase');
+    expect(text()).toContain('não há segunda fase');
     expect(button('Menos grupos').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('monta o torneio de 25 atletas em três fases, cada uma com o seu placar', async () => {
+    await open({ ...kobCategory(), kob: { groupCount: 5, groupSize: 5, qualifiers: 4, pointsPerWin: 3 } });
+    for (let i = 0; i < 6; i++) await tap(button('Mais classificados para a segunda fase'));
+    expect(text()).toContain('Divisão: 5 · 5');
+    const add = [...root().querySelectorAll<HTMLButtonElement>('og-kob-fases-editor button')].find((b) => b.textContent!.includes('Adicionar fase'))!;
+    await tap(add);
+    await tap(button('Menos classificados para a terceira fase'));
+    expect(cat().kob).toEqual({
+      groupCount: 5, groupSize: 5, qualifiers: 10, pointsPerWin: 3,
+      stages: [{ groupCount: 2, qualifiers: 4 }, { groupCount: 1, qualifiers: 2 }],
+    });
+    const finalChips = root().querySelector('[aria-labelledby="kob-placar-final"]')!;
+    await tap([...finalChips.querySelectorAll('button')].find((b) => b.textContent!.includes('Melhor de 3'))!);
+    const lastPhase = root().querySelector('[aria-labelledby="kob-placar-3"]')!;
+    await tap([...lastPhase.querySelectorAll('button')].find((b) => b.textContent!.includes('Set único'))!);
+    expect(cat().kob.finalScoring?.bestOf).toBe(3);
+    expect(cat().kob.stages![1]!.scoring?.bestOf).toBe(1);
+    await tap([...lastPhase.querySelectorAll('button')].find((b) => b.textContent!.includes('O da categoria'))!);
+    expect(cat().kob.stages).toEqual([{ groupCount: 2, qualifiers: 4 }, { groupCount: 1, qualifiers: 2 }]);
+    expect(text()).toContain('39');
   });
 
   it('Misto fica à mostra, desabilitado e com o motivo', async () => {
@@ -132,7 +154,7 @@ describe('CriarTorneioComponent · Rei/Rainha da Praia', () => {
 
   it('config inválida mostra a mensagem e bloqueia o salvar', async () => {
     await open({ ...kobCategory(), kob: { groupCount: 2, groupSize: 9, qualifiers: 4, pointsPerWin: 3 } });
-    expect(root().querySelector('.kc-error')?.textContent).toContain('de 4 a 8 atletas');
+    expect(root().querySelector('og-kob-config-card .error')?.textContent).toContain('de 4 a 8 atletas');
     expect(saveButton().disabled).toBeTrue();
   });
 

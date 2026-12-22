@@ -1,9 +1,11 @@
+import { kobRoundLabel, kobSideOfAthlete, type KobMatchState } from '@nexago/king-of-beach';
 import {
   buildGroupStandings,
   displaySetScoreOf,
   distinctPoolIds,
   isBracketMatch,
   isGamesGroup,
+  isKingOfBeachMatch,
   matchClosedSets,
   matchIsCanceled,
   matchIsCompleted,
@@ -39,14 +41,23 @@ export function isSameSaoPauloDay(a: Date, b: Date): boolean {
 
 export type MatchSide = 'A' | 'B';
 
-/** De que lado da partida o atleta está, ou `null` se a partida não é dele. */
-export function sideOf(m: Pick<TournamentMatch, 'teamAId' | 'teamBId'>, myTeamIds: ReadonlySet<string>): MatchSide | null {
+/** Os campos que dizem de quem é cada lado. `kob` é opcional porque a HOME reaproveita estas
+ *  funções com `ArenaMatch`, um tipo mais magro do mesmo documento. */
+export type MatchSideFields = Pick<TournamentMatch, 'teamAId' | 'teamBId'> & { kob?: KobMatchState | null };
+
+/** De que lado da partida o atleta está, ou `null` se a partida não é dele.
+ *
+ *  No Rei/Rainha da Praia `teamAId`/`teamBId` são uma chave de lado que muda a cada rodada e não
+ *  é a inscrição de ninguém: o lado sai do elenco da rodada (`kob.sideA`/`kob.sideB`), que guarda
+ *  o id solo de cada atleta. Vaga (elenco vazio) nunca é de ninguém. */
+export function sideOf(m: MatchSideFields, myTeamIds: ReadonlySet<string>): MatchSide | null {
+  if (m.kob) return kobSideOfAthlete(m.kob, myTeamIds);
   if (m.teamAId && myTeamIds.has(m.teamAId)) return 'A';
   if (m.teamBId && myTeamIds.has(m.teamBId)) return 'B';
   return null;
 }
 
-export function isMyMatch(m: Pick<TournamentMatch, 'teamAId' | 'teamBId'>, myTeamIds: ReadonlySet<string>): boolean {
+export function isMyMatch(m: MatchSideFields, myTeamIds: ReadonlySet<string>): boolean {
   return sideOf(m, myTeamIds) !== null;
 }
 
@@ -59,7 +70,7 @@ export type MatchOutcome = 'win' | 'loss' | null;
  *  (`teams-repository`), um tipo mais magro do mesmo documento. Todos os chamadores que passam
  *  `TournamentMatch` continuam válidos. */
 export function outcomeOf(
-  m: Pick<TournamentMatch, 'status' | 'winnerId' | 'teamAId' | 'teamBId'>,
+  m: Pick<TournamentMatch, 'status' | 'winnerId'> & MatchSideFields,
   myTeamIds: ReadonlySet<string>,
 ): MatchOutcome {
   if (!matchIsCompleted(m) || !m.winnerId) return null;
@@ -140,11 +151,17 @@ export function myDayTimeline(
     .sort(byScheduleTime);
 }
 
+/** Partida de mata-mata: fora de grupo e fora do Rei/Rainha da Praia, que também não tem
+ *  `poolId` mas não elimina ninguém a cada jogo. */
+export function isKnockoutMatch(m: Pick<TournamentMatch, 'isGroupMatch' | 'poolId' | 'matchType' | 'kob'>): boolean {
+  return !m.isGroupMatch && !m.poolId && !isKingOfBeachMatch(m);
+}
+
 /** Existe mata-mata pendente na categoria enquanto o atleta segue vivo? Serve pro rodapé
  *  "adversário e quadra saem ao fim dos grupos" — o protótipo mostra essa linha, mas os slots
  *  do bracket ainda não têm o teamId do atleta, então não dá pra tratá-la como partida dele. */
 export function hasPendingKnockout(matches: readonly TournamentMatch[], categoryId: string): boolean {
-  return matches.some((m) => m.categoryId === categoryId && !m.isGroupMatch && !m.poolId && isPending(m));
+  return matches.some((m) => m.categoryId === categoryId && isKnockoutMatch(m) && isPending(m));
 }
 
 /** O atleta já perdeu alguma partida do MATA-MATA desta categoria — eliminado, mesmo que a
@@ -154,7 +171,7 @@ export function hasPendingKnockout(matches: readonly TournamentMatch[], category
  *  o mesmo custo que `qualificationOf` se recusa a pagar antes do grupo estar 100% encerrado. */
 export function eliminatedFromKnockout(matches: readonly TournamentMatch[], categoryId: string, myTeamIds: ReadonlySet<string>): boolean {
   return matches.some(
-    (m) => m.categoryId === categoryId && !m.isGroupMatch && !m.poolId && sideOf(m, myTeamIds) !== null && outcomeOf(m, myTeamIds) === 'loss',
+    (m) => m.categoryId === categoryId && isKnockoutMatch(m) && sideOf(m, myTeamIds) !== null && outcomeOf(m, myTeamIds) === 'loss',
   );
 }
 
@@ -229,7 +246,8 @@ export function campaignOf(
   knockoutRoundsOfCategory: readonly number[],
 ): CampaignEntry[] {
   if (!teamId) return [];
-  const mine = matches.filter((m) => m.teamAId === teamId || m.teamBId === teamId);
+  // No Rei/Rainha da Praia o id do lado muda a cada rodada: "esta dupla" não tem campanha.
+  const mine = matches.filter((m) => !isKingOfBeachMatch(m) && (m.teamAId === teamId || m.teamBId === teamId));
   const entries: CampaignEntry[] = [];
 
   const groupMatches = mine.filter((m) => m.poolId && matchIsCompleted(m));
@@ -333,7 +351,14 @@ function positionalKnockoutLabelOf(round: number, knockoutRoundsOfCategory: read
  * rodadas independentes de WB e LB e uma posição "resolvida" ali seria só coincidência, nunca um
  * dado confiável.
  */
-export function knockoutLabelOf(m: Pick<TournamentMatch, 'matchType' | 'round' | 'qualify'>, knockoutRoundsOfCategory: readonly number[]): string {
+export function knockoutLabelOf(
+  m: Pick<TournamentMatch, 'matchType' | 'round' | 'qualify' | 'kob'>,
+  knockoutRoundsOfCategory: readonly number[],
+): string {
+  // Rei/Rainha da Praia não é mata-mata, mas chega aqui por não ter grupo (`poolId` vazio): a
+  // fase vem do próprio jogo. A posição rotularia a última rodada do rodízio como "Final".
+  if (m.kob) return kobRoundLabel(m.kob, m.round);
+  if (isKingOfBeachMatch(m)) return `Rodada ${m.round}`;
   // Qualify nunca tem Final: a distância até a última rodada o rotularia "Final"/"Semifinal".
   if (m.qualify) return `Qualify · Rodada ${m.round}`;
   const key = m.matchType.trim().toLowerCase();
@@ -627,18 +652,22 @@ export function visibleTabsOf(input: TabVisibilityInput): TournamentTabId[] {
 }
 
 /** Sub-visões da categoria — o segmentado que substituiu as abas Partidas/Chaves. */
-export type CategoryViewId = 'partidas' | 'grupos' | 'chave';
+export type CategoryViewId = 'partidas' | 'grupos' | 'chave' | 'fases';
 
 export interface CategoryViewInput {
   hasMatches: boolean;
   hasGroups: boolean;
+  /** Rei/Rainha da Praia: sem chave nem grupo de duplas — as fases têm visão própria. */
+  isKingOfBeach?: boolean;
 }
 
 /** "Grupos" só existe em categoria com fase de grupos; "Partidas" só depois que o organizador
- *  publica os jogos. "Chave" fica sempre — é onde a mensagem de "ainda não sorteada" aparece. */
+ *  publica os jogos. "Chave" fica sempre — é onde a mensagem de "ainda não sorteada" aparece.
+ *  No Rei/Rainha da Praia o lugar dela é de "Fases" (as fases de grupos e a final). */
 export function categoryViewsOf(input: CategoryViewInput): CategoryViewId[] {
   const views: CategoryViewId[] = [];
   if (input.hasMatches) views.push('partidas');
+  if (input.isKingOfBeach) return [...views, 'fases'];
   if (input.hasGroups) views.push('grupos');
   views.push('chave');
   return views;
@@ -647,6 +676,12 @@ export function categoryViewsOf(input: CategoryViewInput): CategoryViewId[] {
 /** Sub-visão de entrada da categoria: os jogos quando existem, senão a chave. */
 export function defaultCategoryViewOf(views: readonly CategoryViewId[]): CategoryViewId {
   return views[0] ?? 'chave';
+}
+
+/** Existe confronto em que dá para palpitar? O Rei/Rainha da Praia fica de fora: o servidor
+ *  recusa palpite nele (o "vencedor" é um lado que só existe naquela rodada). */
+export function hasPredictableMatchup(matches: readonly TournamentMatch[]): boolean {
+  return matches.some((m) => !isKingOfBeachMatch(m) && m.teamAId.length > 0 && m.teamBId.length > 0);
 }
 
 /** Aba de entrada: inscrito abre em "Minha inscrição"; quem só está olhando cai na visão geral.

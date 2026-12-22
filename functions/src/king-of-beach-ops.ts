@@ -1,5 +1,5 @@
 /**
- * Rei/Rainha da Praia: callables que montam a segunda fase e a final sobre as
+ * Rei/Rainha da Praia: callables que montam cada fase seguinte e a final sobre as
  * vagas da chave publicada. Quem decide é `king-of-beach-stages.ts` (puro); aqui
  * ficam a leitura, a autorização e a gravação, numa transação só.
  * Spec: docs/superpowers/specs/2026-12-21-rei-rainha-da-praia-design.md (4.2).
@@ -15,17 +15,26 @@ import {
   getFirebaseProjectId,
 } from "./firebase-paths";
 import {CLIENT_FACING_REGIONS} from "./function-regions";
-import {KOB_BRACKET_FORMAT, kobFinalSlotFields, resolveKobConfig} from "./king-of-beach-builder";
-import type {KobConfig, KobGroup} from "./king-of-beach-builder";
+import {KOB_BRACKET_FORMAT, kobFinalSlotFields, kobStageSlotFields} from "./king-of-beach-builder";
+import type {KobGroup} from "./king-of-beach-builder";
+import {
+  KOB_MAX_LATER_STAGES,
+  kobStageField,
+  kobStageFieldsFrom,
+  resolveKobConfig,
+} from "./king-of-beach-config";
+import type {KobConfig} from "./king-of-beach-config";
+import {kobStageLayouts} from "./king-of-beach-layout";
 import {loadKobAthleteNames} from "./king-of-beach-names";
 import {
   KobStageError,
-  kobMatchStarted,
+  assertLaterStagesOpen,
   kobSlotResidueReset,
+  kobStageMatches,
   planFinal,
-  planSecondStage,
+  planNextStage,
 } from "./king-of-beach-stages";
-import type {KobMatchDoc, KobMatchFill} from "./king-of-beach-stages";
+import type {KobBuiltStages, KobGroupRoster, KobMatchDoc, KobMatchFill} from "./king-of-beach-stages";
 import {KobMatchType, normalizeMatchType} from "./match-status";
 import {confirmedTeamIds} from "./organizer-category-ops";
 import {assertCanManageTournament} from "./tournament-acl";
@@ -49,7 +58,7 @@ interface KobCategoryState {
   config: KobConfig;
   groups: KobGroup[];
   matches: KobMatchDoc[];
-  stage2Qualified: string[] | null;
+  builtStages: KobBuiltStages;
   hasFinalSnapshot: boolean;
 }
 
@@ -79,6 +88,31 @@ function parsePair(raw: unknown, field: string): [string, string] {
 /** Campo opcional: o SDK web envia `undefined` como `null`. */
 function optional<T>(raw: unknown, parse: (value: unknown) => T): T | undefined {
   return raw === undefined || raw === null ? undefined : parse(raw);
+}
+
+/** A fase a montar: 2 em diante. O painel anterior às fases variáveis não manda o campo. */
+function parseStage(raw: unknown): number {
+  const stage = Number(raw);
+  if (!Number.isInteger(stage) || stage < 2 || stage > KOB_MAX_LATER_STAGES + 1) {
+    throw new HttpsError("invalid-argument", "stage precisa ser o número de uma fase seguinte.");
+  }
+  return stage;
+}
+
+/**
+ * Os grupos das fases já montadas. O retrato anterior às fases variáveis só tem
+ * `qualified`: era sempre um grupo só, de id "2".
+ */
+function builtStagesOf(ops: Data): KobBuiltStages {
+  const entries = kobStageFieldsFrom(2).flatMap((field, i): Array<[number, KobGroupRoster[]]> => {
+    const {qualified, groups} = asData(ops[field]);
+    if (!Array.isArray(qualified)) return [];
+    const stage = i + 2;
+    return [[stage, Array.isArray(groups)
+      ? (groups as KobGroupRoster[])
+      : [{id: String(stage), teamIds: qualified as string[]}]]];
+  });
+  return new Map(entries);
 }
 
 /** Login, entrada e gestão do torneio, nesta ordem. */
@@ -117,13 +151,12 @@ async function readCategory(tx: Transaction, scope: CategoryScope): Promise<KobC
       "kob_invalid_layout",
     );
   }
-  const {qualified} = asData(ops.kobStage2);
   return {
     // Já gravado pela geração: sem a categoria, para não misturar com o planejado.
     config: resolveKobConfig(asData(ops.bracketConfig), undefined),
     groups,
     matches: matchesSnap.docs.map((doc) => ({id: doc.id, data: doc.data()})),
-    stage2Qualified: Array.isArray(qualified) ? (qualified as string[]) : null,
+    builtStages: builtStagesOf(ops),
     hasFinalSnapshot: Boolean(ops.kobFinal),
   };
 }
@@ -178,27 +211,32 @@ function writeCategoryOps(tx: Transaction, scope: CategoryScope, fields: Data): 
   );
 }
 
+const hasLineup = ({data}: KobMatchDoc): boolean =>
+  Array.isArray(data.kobTeamIds) && data.kobTeamIds.length > 0;
+
 /**
- * Regerar a segunda fase invalida a final já montada: ela volta a ser vaga.
- * `null` quando não há final montada; final já iniciada recusa a operação.
+ * Montar `stage` de novo invalida o que veio depois dela: as fases seguintes e a
+ * final já montadas voltam a ser vagas. Alguma já iniciada recusa a operação.
  */
-function planFinalReopening({config, matches, hasFinalSnapshot}: KobCategoryState): KobMatchFill | null {
+function planReopening(state: KobCategoryState, stage: number): KobMatchFill[] {
+  const {config, groups, matches, builtStages, hasFinalSnapshot} = state;
+  assertLaterStagesOpen(config, stage, matches);
+
+  const stages = kobStageLayouts(config, groups.map((group) => group.id))
+    .filter((layout) => layout.stage > stage)
+    .flatMap((layout) => {
+      const slots = kobStageMatches(matches, layout.stage);
+      if (!slots.some(hasLineup) && !builtStages.has(layout.stage)) return [];
+      const planned = kobStageSlotFields(layout);
+      return slots.map((slot, i) => ({matchId: slot.id, fields: planned[i]!, deleteFields: []}));
+    });
   const final = matches.find(
     ({data}) => normalizeMatchType(data.matchType) === normalizeMatchType(KobMatchType.final));
-  if (!final) return null;
-  if (kobMatchStarted(final.data)) {
-    throw new KobStageError(
-      "A final já começou. A segunda fase não pode mais ser gerada de novo.",
-      "kob_next_stage_started",
-    );
-  }
-  const hasLineup = Array.isArray(final.data.kobTeamIds) && final.data.kobTeamIds.length > 0;
-  if (!hasLineup && !hasFinalSnapshot) return null;
-  return {
-    matchId: final.id,
-    fields: kobFinalSlotFields(config.qualifiers),
-    deleteFields: ["kobFinalists"],
-  };
+  if (!final || (!hasLineup(final) && !hasFinalSnapshot)) return stages;
+  return [
+    ...stages,
+    {matchId: final.id, fields: kobFinalSlotFields(config), deleteFields: ["kobFinalists"]},
+  ];
 }
 
 /** Recusa do planejador vira erro de tela; o inesperado é registrado e segue adiante. */
@@ -217,27 +255,33 @@ async function translateErrors<T>(operation: string, scope: CategoryScope, run: 
   }
 }
 
-/** Preenche a segunda fase com os classificados. Chamar de novo, antes do primeiro jogo, é regerar. */
+/**
+ * Preenche uma fase com os classificados da anterior: a segunda, ou a de `stage`.
+ * Chamar de novo, antes do primeiro jogo, é regerar.
+ */
 export const kobBuildSecondStage = onCall({
   region: CLIENT_FACING_REGIONS,
 }, async (request) => {
   const data = asData(request.data);
   const scope = await authorize(request.auth?.uid, data);
   const confirmedOrder = optional(data.confirmedOrder, (raw) => parseIds(raw, "confirmedOrder"));
+  const stage = optional(data.stage, parseStage) ?? 2;
 
   return translateErrors("kobBuildSecondStage", scope, async () => {
     const {resetIds, ...result} = await scope.db.runTransaction(async (tx) => {
       const state = await readCategory(tx, scope);
-      const {config, groups, matches} = state;
+      const {config, groups, builtStages, matches} = state;
       const names = await loadKobAthleteNames(
         scope.db, scope.projectId, groups.flatMap((group) => group.teamIds));
-      const {qualified, fills} = planSecondStage({config, groups, matches, names, confirmedOrder});
-      const reopening = planFinalReopening(state);
+      const {qualified, groups: stageGroups, fills} = planNextStage({
+        config, stage, groups, builtStages, matches, names, confirmedOrder,
+      });
 
-      const reset = (reopening ? [...fills, reopening] : fills)
+      const reset = [...fills, ...planReopening(state, stage)]
         .filter((fill) => writeFill(tx, scope, state, fill));
       writeCategoryOps(tx, scope, {
-        kobStage2: {qualified, builtAt: FieldValue.serverTimestamp()},
+        ...Object.fromEntries(kobStageFieldsFrom(stage + 1).map((field) => [field, FieldValue.delete()])),
+        [kobStageField(stage)]: {qualified, groups: stageGroups, builtAt: FieldValue.serverTimestamp()},
         kobFinal: FieldValue.delete(),
       });
       return {qualified, resetIds: reset.map((fill) => fill.matchId)};
@@ -266,12 +310,12 @@ export const kobBuildFinal = onCall({
             .where("categoryId", "==", scope.categoryId),
         ),
       ]);
-      const {config, groups, matches, stage2Qualified} = state;
+      const {config, groups, matches, builtStages} = state;
       const categoryTeamIds = [...confirmedTeamIds(inscriptions.docs)];
       const athleteIds = new Set([...groups.flatMap((group) => group.teamIds), ...categoryTeamIds]);
       const names = await loadKobAthleteNames(scope.db, scope.projectId, [...athleteIds]);
       const {finalists, third, fill, ...plan} = planFinal({
-        config, groups, stage2Qualified, matches, names, categoryTeamIds, partners, confirmedOrder,
+        config, groups, builtStages, matches, names, categoryTeamIds, partners, confirmedOrder,
       });
 
       const wasReset = writeFill(tx, scope, state, fill);

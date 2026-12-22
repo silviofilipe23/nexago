@@ -5,6 +5,7 @@ import 'tournament_detail_model.dart';
 import 'tournament_match.dart';
 import 'tournament_match_sequence_logic.dart';
 import 'tournament_match_status.dart';
+import 'tournament_matches_logic.dart';
 
 /// Abas adaptativas do detalhe do torneio (porte de
 /// `tournament-live.selectors.ts` do portal web): "Visão geral" e
@@ -55,7 +56,12 @@ TournamentDetailTab defaultTournamentDetailTab(
 enum TournamentCategoryView {
   partidas('Partidas'),
   grupos('Grupos'),
-  chave('Chave');
+  chave('Chave'),
+
+  /// Rei/Rainha da Praia: as fases de grupos e a final, cada uma com a
+  /// tabela individual. Toma o lugar de "Grupos" e "Chave", que esse formato
+  /// não tem.
+  fases('Fases');
 
   const TournamentCategoryView(this.label);
 
@@ -67,7 +73,14 @@ List<TournamentCategoryView> visibleCategoryViews({
   required bool hasGroups,
   bool groupsComplete = false,
   bool hasBracket = false,
+  bool isKingOfBeach = false,
 }) {
+  if (isKingOfBeach) {
+    return [
+      if (hasMatches) TournamentCategoryView.partidas,
+      TournamentCategoryView.fases,
+    ];
+  }
   final showChave = !hasGroups || groupsComplete || hasBracket;
   return [
     if (hasMatches) TournamentCategoryView.partidas,
@@ -82,6 +95,11 @@ TournamentCategoryView defaultCategoryView(
   List<TournamentCategoryView> views, {
   bool preferBracket = false,
 }) {
+  // No Rei/Rainha da Praia a tabela individual é a tela: é nela que o atleta
+  // vê onde está e com quem joga a próxima rodada.
+  if (views.contains(TournamentCategoryView.fases)) {
+    return TournamentCategoryView.fases;
+  }
   if (preferBracket && views.contains(TournamentCategoryView.chave)) {
     return TournamentCategoryView.chave;
   }
@@ -104,8 +122,14 @@ bool categoryGroupStageComplete(List<TournamentMatch> categoryMatches) {
 }
 
 /// Existe ao menos um confronto definido? Antes disso não há em quem palpitar.
+///
+/// Partida do Rei/Rainha da Praia não conta: o servidor descarta palpite nela
+/// (os lados são duplas de um jogo só), então um torneio só com essa modalidade
+/// não tem em quem palpitar.
 bool tournamentHasDefinedMatchups(List<TournamentMatch> matches) {
-  return matches.any((m) => m.teamAId.isNotEmpty && m.teamBId.isNotEmpty);
+  return matches.any(
+    (m) => !m.isKingOfBeach && m.teamAId.isNotEmpty && m.teamBId.isNotEmpty,
+  );
 }
 
 /// O dia de um torneio é o do FUSO DO EVENTO, nunca o do aparelho: o atleta
@@ -178,7 +202,7 @@ List<TournamentMatch> myTournamentDayTimeline(
   return matches
       .where(
         (m) =>
-            (myTeamIds.contains(m.teamAId) || myTeamIds.contains(m.teamBId)) &&
+            matchSideOfAnyTeam(m, myTeamIds) != null &&
             matchBelongsToDay(
               m,
               reference,
@@ -203,7 +227,7 @@ List<TournamentMatch> myFocusMatchRailTimeline(
         (m) =>
             m.teamAId.trim().isNotEmpty &&
             m.teamBId.trim().isNotEmpty &&
-            (myTeamIds.contains(m.teamAId) || myTeamIds.contains(m.teamBId)),
+            matchSideOfAnyTeam(m, myTeamIds) != null,
       )
       .toList()
     ..sort(compareMatchSequence);

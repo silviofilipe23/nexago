@@ -153,6 +153,11 @@
             />
           }
 
+          @if (sitsOutLine(); as sitsOut) {
+            <p class="md-sits-out">{{ sitsOut }}</p>
+          }
+
+          @if (!isKingOfBeach()) {
           <section class="md-card">
             <span class="md-kicker">Como cada dupla chegou até aqui</span>
             <h2 class="md-card-title">Campanha no torneio</h2>
@@ -183,6 +188,7 @@
               }
             </div>
           </section>
+          }
         </div>
 
         <div class="md-col md-col--side">

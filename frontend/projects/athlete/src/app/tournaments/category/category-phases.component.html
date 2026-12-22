@@ -1,0 +1,205 @@
+@if (screen(); as view) {
+  <div class="ph">
+    @if (view.podium; as podium) {
+      <section class="ph-podium" aria-label="Pódio">
+        <h2 class="ph-stage-title">Pódio</h2>
+        <ol class="ph-podium-list">
+          @for (step of podium; track step.id) {
+            <li class="ph-podium-step" [attr.data-place]="$index + 1" [attr.data-mine]="step.isMe">
+              <span class="ph-podium-label">{{ step.label }}</span>
+              <span class="ph-avatar ph-avatar--lg" aria-hidden="true">
+                <span class="duo-avatar">
+                  @if (step.player.photo) {
+                    <img [src]="step.player.photo" alt="" loading="lazy" />
+                  } @else {
+                    {{ step.player.initial }}
+                  }
+                </span>
+              </span>
+              <strong class="ph-podium-name">{{ step.name }}@if (step.isMe) {<span class="ph-you"> · você</span>}</strong>
+              @if (step.partnerLine) {
+                <span class="ph-podium-partner">{{ step.partnerLine }}</span>
+              }
+            </li>
+          }
+        </ol>
+      </section>
+    }
+
+    @for (stage of view.stages; track stage.stage) {
+      <ng-container [ngTemplateOutlet]="stageTpl" [ngTemplateOutletContext]="{ stage: stage }" />
+    }
+
+    <section class="ph-stage">
+      <header class="ph-stage-head">
+        <h2 class="ph-stage-title">Final</h2>
+      </header>
+
+      @if (view.final.finalists; as finalists) {
+        <ul class="ph-finalists">
+          @for (finalist of finalists; track finalist.id) {
+            <li class="ph-finalist" [attr.data-mine]="finalist.isMe">
+              <span class="ph-avatar" aria-hidden="true">
+                <span class="duo-avatar">
+                  @if (finalist.player.photo) {
+                    <img [src]="finalist.player.photo" alt="" loading="lazy" />
+                  } @else {
+                    {{ finalist.player.initial }}
+                  }
+                </span>
+              </span>
+              <span class="ph-finalist-text">
+                <strong class="ph-finalist-name">{{ finalist.name }}@if (finalist.isMe) {<span class="ph-you"> · você</span>}</strong>
+                <span class="ph-finalist-partner">{{ finalist.partnerLine }}</span>
+              </span>
+            </li>
+          }
+        </ul>
+      }
+
+      @if (view.final.game; as game) {
+        <ng-container [ngTemplateOutlet]="gameTpl" [ngTemplateOutletContext]="{ game: game }" />
+      } @else {
+        <p class="ph-empty">{{ view.final.emptyText }}</p>
+      }
+    </section>
+  </div>
+} @else {
+  <p class="ph-empty ph-empty--page">As fases aparecem assim que o organizador monta a categoria.</p>
+}
+
+<!-- Uma fase: o que ela decide, um cartão por grupo (tabela individual + jogos por rodada) e, enquanto
+     a fase é só vaga, os jogos com o rótulo de cada lado. -->
+<ng-template #stageTpl let-stage="stage">
+  <section class="ph-stage">
+    <header class="ph-stage-head">
+      <h2 class="ph-stage-title">{{ stage.title }}</h2>
+      <span class="ph-stage-status">{{ stage.statusLabel }}</span>
+    </header>
+    <p class="ph-stage-note">{{ stage.note }}</p>
+
+    @if (stage.emptyText) {
+      <p class="ph-empty">{{ stage.emptyText }}</p>
+    }
+
+    @if (stage.groups.length > 0) {
+      <div class="ph-grid">
+        @for (group of stage.groups; track group.id) {
+          <article class="ph-card">
+            <header class="ph-card-head">
+              <h3 class="ph-card-title">{{ group.title }}</h3>
+              <span class="ph-card-progress">{{ group.progressLabel }}</span>
+            </header>
+
+            <div class="ph-table-scroll">
+              <table class="ph-table">
+                <thead>
+                  <tr>
+                    <th scope="col" class="ph-th-rank"><span class="ph-sr">Colocação</span></th>
+                    <th scope="col">Atleta</th>
+                    <th scope="col" title="Jogos">J</th>
+                    <th scope="col" title="Vitórias">V</th>
+                    <th scope="col" title="Pontos">Pts</th>
+                    <th scope="col">Saldo</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of group.rows; track row.id) {
+                    <tr [attr.data-qualifies]="row.qualifying" [attr.data-mine]="row.isMe" [attr.data-cut]="row.isCutLine">
+                      <td class="ph-rank">{{ row.place }}</td>
+                      <td class="ph-athlete">
+                        <span class="ph-avatar" aria-hidden="true">
+                          <span class="duo-avatar">
+                            @if (row.player.photo) {
+                              <img [src]="row.player.photo" alt="" loading="lazy" />
+                            } @else {
+                              {{ row.player.initial }}
+                            }
+                          </span>
+                        </span>
+                        <span class="ph-athlete-name">{{ row.name }}@if (row.isMe) {<span class="ph-you"> · você</span>}</span>
+                      </td>
+                      <td>{{ row.played }}</td>
+                      <td>{{ row.wins }}</td>
+                      <td class="ph-pts">{{ row.points }}</td>
+                      <td>{{ row.balance }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            @if (group.hasCutLine) {
+              <p class="ph-legend"><span class="ph-legend-line" aria-hidden="true"></span>Linha de corte: quem está acima dela passa de fase.</p>
+            }
+
+            @for (round of group.rounds; track round.round) {
+              <div class="ph-round">
+                <h4 class="ph-round-label">
+                  {{ round.label }}
+                  @if (round.sitsOutLabel) {
+                    <span class="ph-round-sits">{{ round.sitsOutLabel }}</span>
+                  }
+                </h4>
+                @for (game of round.games; track game.matchId) {
+                  <ng-container [ngTemplateOutlet]="gameTpl" [ngTemplateOutletContext]="{ game: game }" />
+                }
+              </div>
+            }
+          </article>
+        }
+      </div>
+    }
+
+    @for (pending of stage.pendingGroups; track pending.id) {
+      <div class="ph-round ph-round--pending">
+        <h3 class="ph-round-label">{{ pending.label }}</h3>
+        <div class="ph-pending-grid">
+          @for (game of pending.games; track game.matchId) {
+            <ng-container [ngTemplateOutlet]="gameTpl" [ngTemplateOutletContext]="{ game: game }" />
+          }
+        </div>
+      </div>
+    }
+  </section>
+</ng-template>
+
+<!-- Um jogo: abre a partida quando já tem elenco; vaga é só leitura. -->
+<ng-template #gameTpl let-game="game">
+  @if (game.clickable) {
+    <a
+      [routerLink]="['/torneios', store.tournamentId(), 'partida', game.matchId]"
+      class="ph-game"
+      [class.ph-game--live]="game.state === 'live'"
+      [class.ph-game--mine]="game.isMine"
+    >
+      <ng-container [ngTemplateOutlet]="gameBodyTpl" [ngTemplateOutletContext]="{ game: game }" />
+    </a>
+  } @else {
+    <div class="ph-game" [class.ph-game--mine]="game.isMine">
+      <ng-container [ngTemplateOutlet]="gameBodyTpl" [ngTemplateOutletContext]="{ game: game }" />
+    </div>
+  }
+</ng-template>
+
+<ng-template #gameBodyTpl let-game="game">
+  <span class="ph-game-head">
+    <span class="ph-game-meta">
+      @if (game.number) {
+        <span class="ph-game-num">{{ game.number }}</span>
+      }
+      @if (game.meta) {
+        <span>{{ game.meta }}</span>
+      }
+    </span>
+    <span class="ph-game-chip" [attr.data-state]="game.state">{{ game.stateLabel }}</span>
+  </span>
+  @for (side of [game.sideA, game.sideB]; track $index) {
+    <span class="ph-game-row">
+      <span class="ph-game-name" [class.ph-game-name--tbd]="side.tbd" [class.ph-game-name--dim]="side.lost" [class.ph-game-name--mine]="side.mine"
+        >{{ side.name }}@if (side.mine) {<span class="ph-you"> · você</span>}</span
+      >
+      <span class="ph-game-score" [class.ph-game-score--win]="side.won" [class.ph-game-score--idle]="side.score === '—'">{{ side.score }}</span>
+    </span>
+  }
+</ng-template>

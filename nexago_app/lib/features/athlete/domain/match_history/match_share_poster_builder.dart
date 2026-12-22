@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import '../../../../core/profiles/app_user_profile.dart';
+import '../../../tournaments/domain/kob/kob_labels.dart';
 import '../../../tournaments/domain/tournament_match.dart';
 import '../../../tournaments/domain/tournament_match_display.dart';
 import '../../../tournaments/domain/tournament_match_set.dart';
@@ -105,6 +106,9 @@ String? _liveScoreLine(TournamentMatch match) =>
 
 /// "Grupo A · rodada 2" nos grupos, rótulo do mata-mata no resto.
 String _phaseLabel(TournamentMatch match, List<TournamentMatch> matches) {
+  // Rei/Rainha da Praia: sem isto o tipo cru da partida iria para a arte.
+  final kob = match.kob;
+  if (kob != null) return kobRoundLabel(kob, match.round);
   final poolId = match.poolId.trim();
   if (poolId.isEmpty) return _knockoutLabel(match);
   final round = _roundDisplayNumber(matches, poolId, match.round);
@@ -167,6 +171,12 @@ String _knockoutLabel(TournamentMatch match) {
 
 /// Final e 3º lugar ganham a paleta ouro/bronze.
 MatchSharePosterStage _stageOf(TournamentMatch match) {
+  final kob = match.kob;
+  if (kob != null) {
+    return kob.isFinal
+        ? MatchSharePosterStage.finalMatch
+        : MatchSharePosterStage.game;
+  }
   if (match.poolId.trim().isNotEmpty) return MatchSharePosterStage.game;
   return switch (_knockoutLabel(match)) {
     'Final' || 'Grand final' => MatchSharePosterStage.finalMatch,

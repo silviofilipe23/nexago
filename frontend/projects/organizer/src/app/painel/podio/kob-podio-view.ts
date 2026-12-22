@@ -1,5 +1,6 @@
-import { rankKobGroup, tallyKobGroup, type KobGame, type KobRow } from '@nexago/king-of-beach';
-import type { KobCategoryOps } from '../data/kob-category';
+import { KOB_MAX_LATER_STAGES, kobStageTitle, rankKobGroup, tallyKobGroup, type KobGame, type KobRow } from '@nexago/king-of-beach';
+import { kobWhereText } from '../data/kob';
+import type { KobCategoryOps, KobGroupRoster } from '../data/kob-category';
 import { kobWords, type KobWordGender, type KobWords } from '../data/kob-words';
 import type { TournamentMatch } from '../data/matches-repository';
 import { DEFAULT_KOB_CONFIG } from '../data/tournament-create.model';
@@ -52,9 +53,12 @@ export interface KobPodioCategory {
   kobOps?: KobCategoryOps | null;
 }
 
-/** Tabela de um grupo (ou da segunda fase) com a ordem final. */
+/** Tabela de um grupo com a ordem final. */
 interface Stage {
-  /** "do Grupo A" ou "da segunda fase". */
+  /** 1 = classificatória. */
+  stage: number;
+  groupId: string;
+  /** "do Grupo A", "da segunda fase" ou "do Grupo A da segunda fase". */
   where: string;
   order: string[];
   rows: readonly KobRow[];
@@ -81,34 +85,39 @@ function gameOf(m: TournamentMatch): KobGame {
 
 const athletesOf = (m: TournamentMatch): string[] => [...(m.kob?.sideA ?? []), ...(m.kob?.sideB ?? []), ...(m.kob?.sitsOut ?? [])];
 
-function buildStage(where: string, roster: readonly string[], confirmed: readonly string[], matches: readonly TournamentMatch[], pointsPerWin: number): Stage {
-  const rows = tallyKobGroup([...roster], matches.map(gameOf), pointsPerWin);
+function buildStage(stage: number, group: KobGroupRoster, confirmed: readonly string[], matches: readonly TournamentMatch[], pointsPerWin: number): Stage {
+  const { id, teamIds } = group;
+  const own = matches.filter((m) => m.kob?.groupId === id);
+  const rows = tallyKobGroup([...teamIds], own.map(gameOf), pointsPerWin);
   // A ordem confirmada pelo organizador só desempata quem está igual em todos os critérios.
-  const tieOrder = [...confirmed.filter((id) => roster.includes(id)), ...roster];
-  return { where, rows, matches, order: rankKobGroup(rows, tieOrder) };
+  const tieOrder = [...confirmed.filter((teamId) => teamIds.includes(teamId)), ...teamIds];
+  return { stage, groupId: id, where: kobWhereText(stage, id), rows, matches: own, order: rankKobGroup(rows, tieOrder) };
 }
 
-function groupRosters(ops: KobCategoryOps | null, stage1: readonly TournamentMatch[]): { id: string; teamIds: string[] }[] {
-  if (ops && ops.groups.length > 0) return ops.groups;
-  const ids = [...new Set(stage1.map((m) => m.kob?.groupId ?? ''))].sort();
+/** Os grupos gravados na geração; sem eles, os que os jogos mostram. */
+function groupRosters(recorded: readonly KobGroupRoster[], games: readonly TournamentMatch[]): KobGroupRoster[] {
+  if (recorded.length > 0) return [...recorded];
+  const ids = [...new Set(games.map((m) => m.kob?.groupId ?? ''))].sort();
   return ids.map((id) => ({
     id,
-    teamIds: [...new Set(stage1.filter((m) => m.kob?.groupId === id).flatMap(athletesOf))],
+    teamIds: [...new Set(games.filter((m) => m.kob?.groupId === id).flatMap(athletesOf))],
   }));
 }
 
-/** Os grupos e, quando existe, a segunda fase. */
-function stagesOf(category: readonly TournamentMatch[], ops: KobCategoryOps | null, finalOrder: readonly string[]): { groups: Stage[]; second: Stage | null } {
+/** Todos os grupos de todas as fases, na ordem de disputa. */
+function stagesOf(category: readonly TournamentMatch[], ops: KobCategoryOps | null, finalOrder: readonly string[]): Stage[] {
   const played = category.filter((m) => m.kob && !m.kob.isFinal && !m.kob.isPlaceholder && m.status === 'completed');
-  const stage1 = played.filter((m) => m.kob?.stage === 1);
-  const stage2 = played.filter((m) => m.kob?.stage === 2);
   const pointsPerWin = ops?.config?.pointsPerWin ?? DEFAULT_KOB_CONFIG.pointsPerWin;
-  const roster2 = ops?.stage2Qualified ?? [...new Set(stage2.flatMap(athletesOf))];
-  const hasSecond = roster2.length > 0;
-  const groups = groupRosters(ops, stage1).map((group) =>
-    buildStage(`do Grupo ${group.id}`, group.teamIds, hasSecond ? roster2 : finalOrder, stage1.filter((m) => m.kob?.groupId === group.id), pointsPerWin),
-  );
-  return { groups, second: hasSecond ? buildStage('da segunda fase', roster2, finalOrder, stage2, pointsPerWin) : null };
+  const phases = Array.from({ length: KOB_MAX_LATER_STAGES + 1 }, (_, i) => i + 1).map((stage) => {
+    const games = played.filter((m) => m.kob?.stage === stage);
+    const built = ops?.builtStages.find((snapshot) => snapshot.stage === stage);
+    const groups = groupRosters(stage === 1 ? (ops?.groups ?? []) : (built?.groups ?? []), games);
+    return { stage, games, groups, entered: built?.qualified ?? groups.flatMap(({ teamIds }) => teamIds) };
+  }).filter(({ groups }) => groups.length > 0);
+  return phases.flatMap(({ stage, games, groups }, index) => {
+    const confirmed = phases[index + 1]?.entered ?? finalOrder;
+    return groups.map((group) => buildStage(stage, group, confirmed, games, pointsPerWin));
+  });
 }
 
 function scoreOf(m: TournamentMatch, onSideA: boolean): string {
@@ -145,8 +154,8 @@ function phaseOf(title: string, stage: Stage, athleteId: string, detail: (positi
 }
 
 /** Colocação na última fase que a atleta jogou antes da final. */
-function placementOf(athleteId: string, stages: { groups: Stage[]; second: Stage | null }, words: KobWords): string {
-  const stage = [stages.second, ...stages.groups].find((s) => s?.order.includes(athleteId));
+function placementOf(athleteId: string, stages: readonly Stage[], words: KobWords): string {
+  const stage = stages.filter((s) => s.order.includes(athleteId)).at(-1);
   return stage ? `${words.ordinal(stage.order.indexOf(athleteId) + 1)} ${stage.where}` : '';
 }
 
@@ -181,11 +190,11 @@ export function buildKobPodioView(
   };
   const roles: Record<PodioPlaceNumber, string> = { 1: words.fullTitle, 2: 'Vice', 3: '3º lugar' };
 
-  const group = stages.groups.find((s) => s.order.includes(championId));
+  const hasLetter = (stage: Stage): boolean => stages.filter((other) => other.stage === stage.stage).length > 1 || stage.stage === 1;
+  const detailOf = (stage: Stage) => (position: number, row: KobRow): string =>
+    hasLetter(stage) ? `${words.ordinal(position)} ${kobWhereText(1, stage.groupId)}` : `${words.ordinal(position)} ${isFemale ? 'colocada' : 'colocado'}, saldo ${signed(row.balance)}`;
   const phases = [
-    group && phaseOf('Classificatória', group, championId, (position) => `${words.ordinal(position)} ${group.where}`, named),
-    stages.second &&
-      phaseOf('Segunda fase', stages.second, championId, (position, row) => `${words.ordinal(position)} ${isFemale ? 'colocada' : 'colocado'}, saldo ${signed(row.balance)}`, named),
+    ...stages.filter((s) => s.order.includes(championId)).map((s) => phaseOf(kobStageTitle(s.stage), s, championId, detailOf(s), named)),
     { title: 'Final', detail: `com ${championPartner}`, summary: scoreOf(final, sideA.includes(championId)), games: [] },
   ].filter((phase): phase is KobCampaignPhase => !!phase);
 

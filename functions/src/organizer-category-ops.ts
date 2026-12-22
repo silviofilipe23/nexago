@@ -42,6 +42,7 @@ import {
   type KobCategoryDocs,
 } from "./king-of-beach-builder";
 import {isValidKobConfig} from "./king-of-beach-category-guard";
+import {kobStageFieldsFrom, type KobConfig} from "./king-of-beach-config";
 import {loadKobAthleteNames} from "./king-of-beach-names";
 import {
   BRACKET_DEFINITIONS,
@@ -707,22 +708,26 @@ async function generateKobCategory(
   }
 }
 
+/** Campos do plano que só existem quando escolhidos: regerar sem eles não pode herdar os antigos. */
+const KOB_OPTIONAL_CONFIG = ["stages", "firstScoring", "finalScoring"] as const satisfies ReadonlyArray<keyof KobConfig>;
+
 /**
  * O que o Rei/Rainha da Praia grava em `categoryOps[cat]` no lugar dos campos
  * dos outros formatos. `bracketConfig` é só o plano EFETIVO, nunca o pedido. Os
- * apagados existem porque a gravação é com `merge`: sem eles, regerar herdaria a
- * segunda fase, a final e o campeão da chave anterior.
+ * apagados existem porque a gravação é com `merge`: sem eles, regerar herdaria as
+ * fases, a final e o campeão da chave anterior.
  */
 function kobCategoryOpsFields(kob: KobCategoryDocs): Record<string, unknown> {
   return {
     bracketConfig: {
+      ...Object.fromEntries(KOB_OPTIONAL_CONFIG.map((key) => [key, FieldValue.delete()])),
       ...kob.config,
       qualifiersPerGroup: FieldValue.delete(),
       overallQualifiers: FieldValue.delete(),
       extraQualifiers: FieldValue.delete(),
     },
     groupsPreview: kob.groups,
-    kobStage2: FieldValue.delete(),
+    ...Object.fromEntries(kobStageFieldsFrom(2).map((field) => [field, FieldValue.delete()])),
     kobFinal: FieldValue.delete(),
     championTeamId: FieldValue.delete(),
     completedAt: FieldValue.delete(),

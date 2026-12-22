@@ -2,6 +2,7 @@ import { Timestamp, addDoc, collection, deleteField, doc, getDoc, serverTimestam
 import { getDownloadURL, ref, uploadBytes } from 'firebase/storage';
 import { organizerFirestore } from './firestore';
 import { organizerStorage } from './storage';
+import { kobConfigFromRaw } from './kob-category';
 import { generateKeywords } from './search-keywords';
 import { KOC_LEGACY_MAX_TEAMS_PER_ROUND, parseKocPhases } from './koc-phase-plan';
 import { QUALIFY_BRACKET_FORMAT, qualifyLinksFromRaw, type QualifyLink } from './qualify-link';
@@ -400,13 +401,7 @@ function parseAgeReference(raw: unknown): AgeReference {
 
 /** Campo ausente ou inválido cai no padrão; `qualifiers: 0` é escolha válida (sem segunda fase). */
 function parseKobConfig(raw: unknown): KobDraftConfig {
-  const map = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  return {
-    groupCount: num(map['groupCount']) ?? DEFAULT_KOB_CONFIG.groupCount,
-    groupSize: num(map['groupSize']) ?? DEFAULT_KOB_CONFIG.groupSize,
-    qualifiers: num(map['qualifiers']) ?? DEFAULT_KOB_CONFIG.qualifiers,
-    pointsPerWin: num(map['pointsPerWin']) ?? DEFAULT_KOB_CONFIG.pointsPerWin,
-  };
+  return kobConfigFromRaw(raw) ?? { ...DEFAULT_KOB_CONFIG };
 }
 
 export function categoryFromMap(map: Record<string, unknown>): TournamentCategoryDraft | null {

@@ -1,7 +1,14 @@
 import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
 import {onDocumentUpdated} from "firebase-functions/v2/firestore";
-import {KOB_BRACKET_FORMAT, KOB_MAX_GROUP, KOB_MIN_GROUP} from "./king-of-beach-builder";
+import {KOB_BRACKET_FORMAT} from "./king-of-beach-builder";
+import {
+  KOB_MAX_GROUP,
+  KOB_MIN_GROUP,
+  kobScoringIssue,
+  kobStagesIssue,
+  resolveKobConfig,
+} from "./king-of-beach-config";
 
 /**
  * Proteção da categoria Rei/Rainha da Praia contra cliente antigo.
@@ -44,10 +51,13 @@ function isIntegerBetween(value: unknown, min: number, max: number): boolean {
 
 export function isValidKobConfig(raw: unknown): boolean {
   const {groupCount, groupSize, qualifiers, pointsPerWin} = asData(raw);
+  const config = resolveKobConfig(undefined, {kobConfig: raw});
   return (
     isIntegerBetween(groupCount, 1, Number.MAX_SAFE_INTEGER) &&
     isIntegerBetween(groupSize, KOB_MIN_GROUP, KOB_MAX_GROUP) &&
-    (qualifiers === 0 || isIntegerBetween(qualifiers, KOB_MIN_GROUP, KOB_MAX_GROUP)) &&
+    Number.isInteger(qualifiers) &&
+    kobStagesIssue(config) === null &&
+    kobScoringIssue(config) === null &&
     // Ausente vale o padrão na geração.
     (pointsPerWin === undefined || isIntegerBetween(pointsPerWin, 1, Number.MAX_SAFE_INTEGER))
   );

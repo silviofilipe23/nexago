@@ -10,6 +10,7 @@ import {
   setWinnerSide,
   type ScoringProfile,
 } from '@nexago/sports';
+import { isKingOfBeachMatchType, kobStateFrom, type KobMatchState } from '@nexago/king-of-beach';
 import { collection, doc, getDoc, getDocs, onSnapshot, query, where, type Firestore, type Unsubscribe } from 'firebase/firestore';
 
 /** `artifacts/{projectId}/public/data/matches` — espelha `TournamentMatchMapper` +
@@ -101,6 +102,10 @@ export interface TournamentMatch {
   scoringProfile?: ScoringProfile | null;
   /** Partida de games: pontos do game em andamento gravados pela mesa. */
   currentGame?: { a: number; b: number } | null;
+  /** Rei/Rainha da Praia: o elenco de cada lado nesta rodada (`teamAId`/`teamBId` são só uma
+   *  chave de lado, sem doc em `teams`). `null` em qualquer outro formato. Opcional pra não
+   *  obrigar os literais de `TournamentMatch` já existentes; `matchFromDoc` sempre preenche. */
+  kob?: KobMatchState | null;
 }
 
 export const DEFAULT_BEST_OF = 3;
@@ -169,12 +174,13 @@ function advanceSlotOf(raw: unknown): 'A' | 'B' | null {
 
 /** Exportada para teste: é onde o doc do Firestore vira partida. */
 export function matchFromDoc(id: string, data: Record<string, unknown>): TournamentMatch {
+  const matchType = optionalStr(data['matchType']) ?? '';
   return {
     id,
     tournamentId: optionalStr(data['tournamentId']) ?? '',
     categoryId: optionalStr(data['categoryId']) ?? '',
     round: typeof data['round'] === 'number' ? data['round'] : 0,
-    matchType: optionalStr(data['matchType']) ?? '',
+    matchType,
     poolId: optionalStr(data['poolId']) ?? '',
     teamAId: optionalStr(data['teamAId']) ?? '',
     teamBId: optionalStr(data['teamBId']) ?? '',
@@ -201,6 +207,7 @@ export function matchFromDoc(id: string, data: Record<string, unknown>): Tournam
     currentSetIndex: intOf(data['currentSetIndex']),
     scoringProfile: scoringProfileFromRaw(data['scoringProfile']),
     currentGame: gamePointsFromRaw(data['currentGame']),
+    kob: kobStateFrom(matchType, data),
   };
 }
 
@@ -371,9 +378,18 @@ function legacySets(resultA: string | null, resultB: string | null): MatchSet[] 
   return out;
 }
 
-/** Partida de mata-mata (exclui fase de grupos) — o mesmo recorte que `buildBracketColumns`
- *  aplica, exposto pra árvore da chave (`bracket-tree.ts`) usar o recorte idêntico. */
+/** Partida do Rei/Rainha da Praia. Não é grupo (`poolId` vazio) nem mata-mata: os lados mudam a
+ *  cada rodada e a fase vem dos campos `kob*`. Todo recorte "sem grupo = chave" precisa
+ *  excluí-la, senão ela vira coluna de mata-mata com o `matchType` cru no título. */
+export function isKingOfBeachMatch(m: Pick<TournamentMatch, 'matchType' | 'kob'>): boolean {
+  return m.kob != null || isKingOfBeachMatchType(m.matchType);
+}
+
+/** Partida de mata-mata (exclui fase de grupos e o Rei/Rainha da Praia) — o mesmo recorte que
+ *  `buildBracketColumns` aplica, exposto pra árvore da chave (`bracket-tree.ts`) usar o recorte
+ *  idêntico. */
 export function isBracketMatch(m: TournamentMatch): boolean {
+  if (isKingOfBeachMatch(m)) return false;
   return !m.isGroupMatch && m.matchType.trim().toLowerCase() !== 'group' && m.poolId.trim() === '';
 }
 

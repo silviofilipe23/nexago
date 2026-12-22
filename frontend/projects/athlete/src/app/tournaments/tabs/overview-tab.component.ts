@@ -9,6 +9,7 @@ import {
   categoryGenderDetail,
   categoryUnitLabel,
   categoryUnitSingular,
+  registrationCtaLabelOf,
   registrationOpensLabel,
   tournamentListingStatus,
   type TournamentCategoryOffer,
@@ -109,6 +110,11 @@ export class OverviewTabComponent {
    *  Deliberadamente ignora se o atleta já está inscrito: enquanto houver categoria aberta a
    *  vitrine fica de pé, e o botão da categoria dele é que vira "Ver inscrição". */
   protected readonly registrationOpen = computed(() => (this.tournament()?.categories ?? []).some((c) => this.categoryIsOpen(c)));
+
+  /** "Inscrever minha dupla" só quando toda categoria aberta é de dupla — ver `registrationCtaLabelOf`. */
+  protected readonly registrationCtaLabel = computed(() =>
+    registrationCtaLabelOf((this.tournament()?.categories ?? []).filter((c) => this.categoryIsOpen(c))),
+  );
 
   /** Sem vitrine e sem regulamento a coluna principal fica vazia — aí o grid vira uma coluna só,
    *  senão o card de prêmio ficaria espremido em 340px com metade da tela em branco. */

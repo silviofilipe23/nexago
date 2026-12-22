@@ -128,9 +128,22 @@ describe('KobGruposEditorComponent', () => {
     expect(button('Menos grupos').disabled).toBeTrue();
   });
 
+  it('publica as fases escolhidas e os placares planejados', async () => {
+    const finalScoring = { bestOf: 3, setTarget: 21, decidingSetTarget: 15 };
+    await render(13, { kobConfig: { groupCount: 3, groupSize: 5, qualifiers: 4, pointsPerWin: 3, finalScoring } });
+    await click('Adicionar fase');
+    publishButton().click();
+    await fixture.whenStable();
+    expect(generate.calls.mostRecent().args[0]['bracketConfig']).toEqual({
+      groupCount: 3, groupSize: 5, qualifiers: 5, pointsPerWin: 3, finalScoring,
+      stages: [{ groupCount: 1, qualifiers: 4 }, { groupCount: 1, qualifiers: 2 }],
+    });
+  });
+
   it('publica os grupos montados e vai para o Chaveamento', async () => {
     await render();
-    await click('6');
+    await click('Mais classificados para a segunda fase');
+    await click('Mais classificados para a segunda fase');
     publishButton().click();
     await fixture.whenStable();
 

@@ -168,7 +168,7 @@ describe('visão da partida do Rei/Rainha da Praia', () => {
 
   it('pontos por vitória: o da geração vence o do cadastro; sem nenhum, o padrão', () => {
     const config = (pointsPerWin: number) => ({ groupCount: 1, groupSize: 5, qualifiers: 4, pointsPerWin });
-    const ops = { config: config(2), groups: [], stage2Qualified: null, final: null };
+    const ops = { config: config(2), groups: [], builtStages: [], final: null };
     expect(kobPointsPerWin({ kobOps: ops, kobConfig: config(5) })).toBe(2);
     expect(kobPointsPerWin({ kobOps: null, kobConfig: config(5) })).toBe(5);
     expect(kobPointsPerWin(null)).toBe(3);

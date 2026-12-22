@@ -1,3 +1,4 @@
+import 'kob/kob_match_info.dart';
 import 'tournament_match_live_score.dart';
 import 'tournament_match_medical_timeout.dart';
 import 'tournament_match_point_action.dart';
@@ -68,6 +69,7 @@ class TournamentMatch {
     this.kocTeamIds = const [],
     this.kocDurationSec = 0,
     this.kocQualifierSlots = const [],
+    this.kob,
   });
 
   final String id;
@@ -183,6 +185,11 @@ class TournamentMatch {
   /// classificatória (que já nasce com elenco) e em todo duelo.
   final List<String> kocQualifierSlots;
 
+  /// Elenco da partida do Rei/Rainha da Praia; `null` em qualquer outro
+  /// formato. `teamAId`/`teamBId` guardam só uma chave de lado sintética, sem
+  /// doc em `teams`: quem precisa de pessoas lê daqui.
+  final KobMatchInfo? kob;
+
   /// Rodada KOTC já descrita o bastante para reservar quadra e horário: tem
   /// elenco fechado ou, ao menos, as vagas. Espelha `kocRoundIsPlanned` do
   /// servidor.
@@ -198,7 +205,10 @@ class TournamentMatch {
   /// Espelha `matchTeamIds` do servidor.
   List<String> get scheduleTeamIds {
     final out = <String>[];
-    for (final raw in [teamAId, teamBId, ...kocTeamIds]) {
+    // No Rei/Rainha da Praia quem ocupa o horário são os quatro atletas, não as
+    // chaves de lado (que mudam a cada rodada e nunca se repetiriam).
+    final sides = kob != null ? kob!.teamIds : [teamAId, teamBId];
+    for (final raw in [...sides, ...kocTeamIds]) {
       final id = raw.trim();
       if (id.isNotEmpty && !out.contains(id)) out.add(id);
     }
@@ -232,8 +242,16 @@ class TournamentMatch {
   /// Partida de duelo: dois lados e um vencedor.
   bool get isDuel => TournamentMatchType.isDuel(matchType);
 
+  /// Partida do Rei/Rainha da Praia: duelo com duplas que mudam a cada rodada.
+  bool get isKingOfBeach => TournamentMatchType.isKingOfBeach(matchType);
+
+  /// Vaga do Rei/Rainha da Praia: fase seguinte já criada, ainda sem atletas.
+  bool get isVacantKingOfBeach => isKingOfBeach && (kob?.isVacant ?? true);
+
   bool get isBracketMatch {
     if (isKingOfCourt) return false;
+    // O rodízio não é mata-mata: ninguém avança de um jogo para outro.
+    if (isKingOfBeach) return false;
     if (isGroupMatch) return false;
     final t = matchType.toLowerCase();
     if (t == 'group') return false;
@@ -276,17 +294,46 @@ class TournamentMatch {
     return '$a vs $b';
   }
 
+  /// De que lado [teamId] joga: `'A'`, `'B'` ou `null` se não está na partida.
+  ///
+  /// No Rei/Rainha da Praia [teamId] é a equipe solo do atleta e o lado sai do
+  /// elenco; a chave de lado em `teamAId`/`teamBId` nunca é igual a ele.
+  String? sideOfTeam(String teamId) {
+    final id = teamId.trim();
+    if (id.isEmpty) return null;
+    final roster = kob;
+    if (roster != null) return roster.sideOf(id);
+    if (teamAId.trim() == id) return 'A';
+    if (teamBId.trim() == id) return 'B';
+    return null;
+  }
+
+  /// Lado vencedor (`'A'`/`'B'`), ou `null` sem vencedor gravado.
+  String? get winnerSide {
+    final winner = winnerId?.trim() ?? '';
+    if (winner.isEmpty) return null;
+    if (winner == teamAId.trim()) return 'A';
+    if (winner == teamBId.trim()) return 'B';
+    return null;
+  }
+
   bool athleteTeamWon(String teamId) {
+    if (kob != null) {
+      final side = sideOfTeam(teamId);
+      return side != null && side == winnerSide;
+    }
     final winner = winnerId?.trim() ?? '';
     final id = teamId.trim();
     return winner.isNotEmpty && id.isNotEmpty && winner == id;
   }
 
+  /// Id do lado adversário. No Rei/Rainha da Praia é a chave de lado da dupla
+  /// rival (sem doc em `teams`): serve para comparar com `winnerId`, não para
+  /// buscar equipe.
   String? opponentTeamIdFor(String teamId) {
-    final id = teamId.trim();
-    if (id.isEmpty) return null;
-    if (teamAId == id) return teamBId.isNotEmpty ? teamBId : null;
-    if (teamBId == id) return teamAId.isNotEmpty ? teamAId : null;
-    return null;
+    final side = sideOfTeam(teamId);
+    if (side == null) return null;
+    final other = side == 'A' ? teamBId : teamAId;
+    return other.isNotEmpty ? other : null;
   }
 }

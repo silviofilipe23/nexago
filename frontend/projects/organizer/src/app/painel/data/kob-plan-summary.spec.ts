@@ -11,8 +11,9 @@ describe('kobPlanSummary', () => {
       spots: 15,
       stage1Games: 15,
       gamesPerAthlete: 4,
-      stage2Games: 3,
-      stage2GamesPerAthlete: 3,
+      laterStages: [
+        { stage: 2, title: 'Segunda fase', entrants: 4, groupCount: 1, games: 3, gamesPerAthlete: '3', qualifierText: 'Passam o 1º e o 2º', scoringText: '' },
+      ],
       totalGames: 19,
       qualifierText: 'Passam os três 1ºs e o melhor 2º',
       partialRotation: false,
@@ -41,7 +42,7 @@ describe('kobPlanSummary', () => {
 
   it('sem segunda fase', () => {
     const plan = kobPlanSummary(config(1, 5, 0), 'male');
-    expect(plan.stage2Games).toBe(0);
+    expect(plan.laterStages).toEqual([]);
     expect(plan.totalGames).toBe(6);
     expect(plan.qualifierText).toBe('Sem segunda fase: os dois primeiros vão direto à final');
   });

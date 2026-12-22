@@ -1,4 +1,4 @@
-import { kobPhaseLabel, kobPhaseOrder } from '../data/kob';
+import { kobPhaseLabel, kobPhaseOrder, kobWhereText } from '../data/kob';
 import { kobSideText, kobWords, type KobWordGender } from '../data/kob-words';
 import type { TournamentMatch } from '../data/matches-repository';
 import { initialsOf } from '../data/mock-data';
@@ -148,8 +148,7 @@ export function kobWinText(match: TournamentMatch, winner: KobSide, gender: KobW
   }
   const each = gender === 'female' ? 'Cada uma' : 'Cada um';
   const points = pointsPerWin === 1 ? '1 ponto' : `${pointsPerWin} pontos`;
-  const table = kob.stage === 2 ? 'da segunda fase' : `do Grupo ${kob.groupId}`;
-  return `${victory} ${each} soma ${points} na tabela ${table}.`;
+  return `${victory} ${each} soma ${points} na tabela ${kobWhereText(kob.stage ?? 1, kob.groupId)}.`;
 }
 
 function situationRank(match: TournamentMatch): number {

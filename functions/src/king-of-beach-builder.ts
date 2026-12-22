@@ -1,6 +1,6 @@
 /**
  * Rei/Rainha da Praia: monta as partidas da categoria (classificatória, vagas
- * da segunda fase e final). Inscrição individual; as duplas mudam a cada jogo.
+ * das fases seguintes e final). Inscrição individual; as duplas mudam a cada jogo.
  * Spec: docs/superpowers/specs/2026-12-21-rei-rainha-da-praia-design.md.
  *
  * Funções puras: os timestamps são da callable que grava.
@@ -8,31 +8,36 @@
 
 import {doublesRotation} from "./doubles-rotation";
 import type {DoublesGame} from "./doubles-rotation";
+import {
+  KOB_MAX_GROUP,
+  KOB_MAX_GROUP_COUNT,
+  KOB_MIN_GROUP,
+  KobBracketError,
+  isKobGroupSize,
+  kobDecisiveStage,
+  kobGroupSizes,
+  kobLaterStages,
+  kobLayoutError as layoutError,
+  kobPhaseProfile,
+  kobScoringIssue,
+  kobStagesIssue,
+  resolveKobConfig,
+} from "./king-of-beach-config";
+import type {KobConfig, KobScoring} from "./king-of-beach-config";
+import {kobFinalistLabels, kobStageLayouts} from "./king-of-beach-layout";
+import type {KobStageLayout} from "./king-of-beach-layout";
 import {kocSnakeDistribute} from "./koc-bracket-builders";
 import {KobMatchType, MatchStatus} from "./match-status";
 import type {ScoringProfile} from "./sports/scoring";
 
-export const KOB_BRACKET_FORMAT = "king_of_beach";
-export const KOB_MIN_GROUP = 4;
-export const KOB_MAX_GROUP = 8;
+export {KOB_MAX_GROUP, KOB_MIN_GROUP, KobBracketError, kobGroupSizes, resolveKobConfig};
+export type {KobConfig, KobScoring, KobStagePlan} from "./king-of-beach-config";
 
-const DEFAULT_POINTS_PER_WIN = 3;
-const DEFAULT_GROUP_COUNT = 1;
-/** Os grupos são "A".."Z". */
-const MAX_GROUP_COUNT = 26;
-const SECOND_STAGE_GROUP_ID = "2";
+export const KOB_BRACKET_FORMAT = "king_of_beach";
 const FINAL_GROUP_ID = "F";
 const FALLBACK_ATHLETE_NAME = "Atleta";
 /** Rótulo do parceiro que cada finalista ainda vai escolher. */
 export const KOB_PARTNER_LABEL = "parceiro";
-
-export interface KobConfig {
-  groupCount: number;
-  groupSize: number;
-  /** Quantos vão à segunda fase; 0 = os dois primeiros do grupo único vão direto à final. */
-  qualifiers: number;
-  pointsPerWin: number;
-}
 
 export interface KobGroup {
   id: string;
@@ -44,65 +49,6 @@ export interface KobCategoryDocs {
   config: KobConfig;
   groups: KobGroup[];
   docs: Array<Record<string, unknown>>;
-}
-
-export class KobBracketError extends Error {
-  /** `details` vira campo do `HttpsError`, ao lado do `reason`. */
-  constructor(
-    message: string,
-    readonly reason: string,
-    readonly details: Record<string, unknown> = {},
-  ) {
-    super(message);
-    this.name = "KobBracketError";
-  }
-}
-
-const isGroupSize = (n: number): boolean =>
-  Number.isInteger(n) && n >= KOB_MIN_GROUP && n <= KOB_MAX_GROUP;
-
-function layoutError(message: string, details: Record<string, unknown> = {}): KobBracketError {
-  return new KobBracketError(message, "kob_invalid_layout", details);
-}
-
-/**
- * O pedido vence a categoria, campo a campo. Número inválido NÃO cai no padrão:
- * vira `NaN` e é recusado na validação, para não gerar uma chave que ninguém pediu.
- * A exceção é `pointsPerWin`: fração desfaria empates no arredondamento, então
- * só vale inteiro a partir de 1, e o resto cai no padrão.
- */
-export function resolveKobConfig(
-  bracketConfig: Record<string, unknown> | undefined,
-  categoryMeta: Record<string, unknown> | undefined,
-): KobConfig {
-  const planned = (categoryMeta?.kobConfig ?? {}) as Record<string, unknown>;
-  const pick = (key: keyof KobConfig, fallback: number): number =>
-    Number(bracketConfig?.[key] ?? planned[key] ?? fallback);
-  const pointsPerWin = pick("pointsPerWin", DEFAULT_POINTS_PER_WIN);
-  return {
-    groupCount: pick("groupCount", DEFAULT_GROUP_COUNT),
-    groupSize: pick("groupSize", KOB_MIN_GROUP),
-    qualifiers: pick("qualifiers", KOB_MIN_GROUP),
-    pointsPerWin: Number.isInteger(pointsPerWin) && pointsPerWin >= 1 ? pointsPerWin : DEFAULT_POINTS_PER_WIN,
-  };
-}
-
-/** Divisão mais parelha, maiores primeiro (13 em 3 → 5, 4, 4). */
-export function kobGroupSizes(athleteCount: number, groupCount: number): number[] {
-  if (!Number.isInteger(groupCount) || groupCount < 1) {
-    throw layoutError("A quantidade de grupos precisa ser um número inteiro a partir de 1.");
-  }
-  const base = Math.floor(athleteCount / groupCount);
-  const larger = athleteCount % groupCount;
-  const largest = larger > 0 ? base + 1 : base;
-  if (!isGroupSize(base) || !isGroupSize(largest)) {
-    throw layoutError(
-      `${athleteCount} atletas em ${groupCount} grupo(s) não fecha: cada grupo precisa ` +
-        `ter de ${KOB_MIN_GROUP} a ${KOB_MAX_GROUP} atletas.`,
-      {athleteCount, groupCount},
-    );
-  }
-  return Array.from({length: groupCount}, (_, i) => (i < larger ? largest : base));
 }
 
 /** Distribui a semeadura em serpentina: A, B, C, C, B, A, A… */
@@ -129,8 +75,8 @@ function assertGroupShape(groups: unknown): asserts groups is readonly KobGroup[
 }
 
 function assertGroupIds(groups: readonly KobGroup[]): void {
-  if (groups.length < 1 || groups.length > MAX_GROUP_COUNT) {
-    throw layoutError(`A categoria precisa ter de 1 a ${MAX_GROUP_COUNT} grupos (há ${groups.length}).`);
+  if (groups.length < 1 || groups.length > KOB_MAX_GROUP_COUNT) {
+    throw layoutError(`A categoria precisa ter de 1 a ${KOB_MAX_GROUP_COUNT} grupos (há ${groups.length}).`);
   }
   const ids = new Set(groups.map((g) => g.id));
   if (ids.size !== groups.length || ids.has("")) {
@@ -139,7 +85,7 @@ function assertGroupIds(groups: readonly KobGroup[]): void {
 }
 
 function assertRosters(groups: readonly KobGroup[], teamIds: readonly string[]): void {
-  const wrongSize = groups.find((g) => !isGroupSize(g.teamIds.length));
+  const wrongSize = groups.find((g) => !isKobGroupSize(g.teamIds.length));
   if (wrongSize) {
     throw layoutError(
       `O grupo ${wrongSize.id} tem ${wrongSize.teamIds.length} atletas. Cada grupo precisa ` +
@@ -161,18 +107,18 @@ function assertRosters(groups: readonly KobGroup[], teamIds: readonly string[]):
   }
 }
 
-function assertQualifiers(qualifiers: number, groupCount: number, athleteCount: number): void {
+type KobCut = Pick<KobConfig, "qualifiers" | "stages">;
+
+function assertQualifiers(cut: KobCut, groupCount: number, athleteCount: number): void {
+  const {qualifiers} = cut;
   const invalid = (message: string): KobBracketError =>
     new KobBracketError(message, "kob_invalid_qualifiers", {qualifiers, athleteCount});
   if (qualifiers === 0) {
     if (groupCount === 1) return;
     throw invalid("Só dá para pular a segunda fase quando há um grupo só.");
   }
-  if (!isGroupSize(qualifiers)) {
-    throw invalid(
-      `A segunda fase precisa ter de ${KOB_MIN_GROUP} a ${KOB_MAX_GROUP} classificados.`,
-    );
-  }
+  const issue = kobStagesIssue(cut);
+  if (issue) throw invalid(issue);
   if (qualifiers >= athleteCount) {
     throw invalid(
       `Com ${athleteCount} atletas, classificar ${qualifiers} não elimina ninguém. ` +
@@ -181,16 +127,21 @@ function assertQualifiers(qualifiers: number, groupCount: number, athleteCount: 
   }
 }
 
-/** Grupos de 4 a 8 que fecham exatamente com os pagos, e um corte que corta. */
+/** Grupos de 4 a 8 que fecham exatamente com os pagos, e cortes que cortam. */
 export function assertKobLayout(
   groups: readonly KobGroup[],
   teamIds: readonly string[],
-  qualifiers: number,
+  cut: KobCut,
 ): void {
   assertGroupShape(groups);
   assertGroupIds(groups);
   assertRosters(groups, teamIds);
-  assertQualifiers(qualifiers, groups.length, teamIds.length);
+  assertQualifiers(cut, groups.length, teamIds.length);
+}
+
+function assertScoring(config: KobConfig): void {
+  const issue = kobScoringIssue(config);
+  if (issue) throw new KobBracketError(issue, "kob_invalid_scoring");
 }
 
 /** Chave estável de uma dupla de um jogo só. Não existe doc em `teams` para ela. */
@@ -223,7 +174,7 @@ const pickSide = (
  * `athleteIds` está em ordem de entrada no grupo (semeadura ou classificação).
  */
 export function kobRoundFields(input: {
-  stage: 1 | 2;
+  stage: number;
   groupId: string;
   athleteIds: readonly string[];
   names: ReadonlyMap<string, string>;
@@ -266,40 +217,45 @@ function plannedFields(
   };
 }
 
-/** Fase 1 por rodada, intercalando os grupos (A1, B1, A2, B2…). */
-function firstStageFields(
-  groups: readonly KobGroup[],
-  names: ReadonlyMap<string, string>,
-): Array<Record<string, unknown>> {
-  const byGroup = groups.map((g) =>
-    kobRoundFields({stage: 1, groupId: g.id, athleteIds: g.teamIds, names}));
+/** Por rodada, intercalando os grupos (A1, B1, A2, B2…). */
+function interleaveGroups(byGroup: ReadonlyArray<Array<Record<string, unknown>>>): Array<Record<string, unknown>> {
   const lastRound = Math.max(...byGroup.flat().map((game) => Number(game.round)));
   return Array.from({length: lastRound}, (_, i) => i + 1).flatMap((round) =>
     byGroup.flatMap((games) => games.filter((game) => game.round === round)));
 }
 
-function secondStageFields(qualifiers: number): Array<Record<string, unknown>> {
-  if (qualifiers === 0) return [];
-  const labels = Array.from({length: qualifiers}, (_, i) => `${i + 1}º classificado`);
-  return doublesRotation(qualifiers).map((game) => ({
-    round: game.round,
-    kobStage: 2,
-    kobGroupId: SECOND_STAGE_GROUP_ID,
-    ...plannedFields({A: pickSide(game.sideA, labels), B: pickSide(game.sideB, labels)}),
+function firstStageFields(
+  groups: readonly KobGroup[],
+  names: ReadonlyMap<string, string>,
+): Array<Record<string, unknown>> {
+  return interleaveGroups(groups.map((g) =>
+    kobRoundFields({stage: 1, groupId: g.id, athleteIds: g.teamIds, names})));
+}
+
+/**
+ * Os jogos de uma fase ainda sem atletas, na ordem de disputa. Serve à geração e
+ * a quem desfaz uma fase já montada.
+ */
+export function kobStageSlotFields({stage, groups}: KobStageLayout): Array<Record<string, unknown>> {
+  return interleaveGroups(groups.map(({id, seats}) => {
+    const labels = seats.map((seat) => seat.label);
+    return doublesRotation(seats.length).map((game) => ({
+      round: game.round,
+      kobStage: stage,
+      kobGroupId: id,
+      ...plannedFields({A: pickSide(game.sideA, labels), B: pickSide(game.sideB, labels)}),
+    }));
   }));
 }
 
 /** A final ainda sem finalistas: serve à geração e a quem desfaz uma final já montada. */
-export function kobFinalSlotFields(qualifiers: number): Record<string, unknown> {
-  const origin = qualifiers === 0 ? "do grupo" : "da 2ª fase";
+export function kobFinalSlotFields(config: KobCut): Record<string, unknown> {
+  const [first, second] = kobFinalistLabels(kobDecisiveStage(config));
   return {
     round: 1,
     kobStage: null,
     kobGroupId: FINAL_GROUP_ID,
-    ...plannedFields({
-      A: [`1º ${origin}`, KOB_PARTNER_LABEL],
-      B: [`2º ${origin}`, KOB_PARTNER_LABEL],
-    }),
+    ...plannedFields({A: [first!, KOB_PARTNER_LABEL], B: [second!, KOB_PARTNER_LABEL]}),
   };
 }
 
@@ -333,25 +289,34 @@ export function buildKobCategoryDocs(input: {
 }): KobCategoryDocs {
   const requested = resolveKobConfig(input.bracketConfig, input.categoryMeta);
   const groups = resolveGroups(input.teamIds, input.groupsPreview, requested.groupCount);
-  assertKobLayout(groups, input.teamIds, requested.qualifiers);
+  assertKobLayout(groups, input.teamIds, requested);
+  assertScoring(requested);
 
   const config: KobConfig = {
     ...requested,
     groupCount: groups.length,
     groupSize: Math.max(...groups.map((g) => g.teamIds.length)),
   };
-  const games = [
-    ...firstStageFields(groups, input.names),
-    ...secondStageFields(config.qualifiers),
-  ].map((fields) => ({matchType: KobMatchType.round, ...fields}));
-
-  const docs = [...games, {matchType: KobMatchType.final, ...kobFinalSlotFields(config.qualifiers)}]
+  const round = (fields: Record<string, unknown>): Record<string, unknown> =>
+    ({matchType: KobMatchType.round, ...fields});
+  const phases: Array<{scoring: KobScoring | undefined; games: Array<Record<string, unknown>>}> = [
+    {scoring: config.firstScoring, games: firstStageFields(groups, input.names).map(round)},
+    ...kobStageLayouts(config, groups.map((g) => g.id)).map((layout, i) => ({
+      scoring: kobLaterStages(config)[i]!.scoring,
+      games: kobStageSlotFields(layout).map(round),
+    })),
+    {scoring: config.finalScoring, games: [{matchType: KobMatchType.final, ...kobFinalSlotFields(config)}]},
+  ];
+  const docs = phases
+    .flatMap(({scoring, games}) => {
+      const scoringProfile = kobPhaseProfile(input.scoringProfile, scoring);
+      const bestOf = scoringProfile === input.scoringProfile ? input.bestOf : scoringProfile.bestOf;
+      return games.map((fields) => ({bestOf, scoringProfile, ...fields}));
+    })
     .map((fields, i) => ({
       tournamentId: input.tournamentId,
       categoryId: input.categoryId,
       status: MatchStatus.scheduled,
-      bestOf: input.bestOf,
-      scoringProfile: input.scoringProfile,
       resultA: "",
       resultB: "",
       // Fora de `poolId`/`isGroupMatch`: a tabela de grupos comum é por equipe.

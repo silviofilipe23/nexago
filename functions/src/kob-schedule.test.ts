@@ -360,8 +360,8 @@ describe("partidas que não são de Rei", () => {
     ]);
     await finishAndCascade("duelo-1", 30);
     assert.deepEqual(times(storedGrid("duplas")), [
-      "duelo-1 Q1 0-30", "duelo-2 Q2 0-30", "duelo-3 Q1 180-210",
-      "duelo-4 Q2 60-90", "duelo-5 Q1 240-270", "duelo-6 Q2 120-150",
+      "duelo-1 Q1 0-30", "duelo-2 Q2 0-30", "duelo-3 Q1 60-90",
+      "duelo-4 Q2 60-90", "duelo-5 Q1 120-150", "duelo-6 Q2 120-150",
     ]);
   });
 });

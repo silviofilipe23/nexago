@@ -222,7 +222,7 @@ export class CategoryBracketComponent {
     return {
       categoryId: category.id,
       categoryName: category.categoryName,
-      formatSummaryLabel: bracketFormatLabelOf(category.bracketFormat),
+      formatSummaryLabel: bracketFormatLabelOf(category.bracketFormat, category.genderType),
       bracketRounds,
     };
   });

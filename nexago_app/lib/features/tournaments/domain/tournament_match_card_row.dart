@@ -203,7 +203,11 @@ TournamentMatchRowSide _sideOf({
   return TournamentMatchRowSide(
     name: team.displayName,
     players: team.players,
-    mine: teamId.isNotEmpty && athleteTeamIds.contains(teamId),
+    // Pelo lado, não pelo id: no Rei/Rainha da Praia o atleta está no elenco
+    // da rodada, e o id do lado é uma chave que nunca é a equipe dele.
+    mine: athleteTeamIds.any(
+      (id) => match.sideOfTeam(id) == (isTeamA ? 'A' : 'B'),
+    ),
     tbd: teamId.isEmpty,
     score: score,
     won: won,

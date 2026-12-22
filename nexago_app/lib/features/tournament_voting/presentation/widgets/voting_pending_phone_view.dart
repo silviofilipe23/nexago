@@ -4,7 +4,6 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_theme_colors.dart';
 import '../../../../core/theme/app_typography.dart';
-import 'tournament_voting_card_parts.dart';
 import 'voting_page_parts.dart';
 
 /// A5 · conta nova: o voto está guardado e só entra com o celular
@@ -13,12 +12,14 @@ class VotingPendingPhoneView extends StatelessWidget {
   const VotingPendingPhoneView({
     super.key,
     required this.candidateName,
+    this.candidatePhotoUrl,
     required this.busy,
     required this.notice,
     required this.onConfirmPhone,
   });
 
   final String candidateName;
+  final String? candidatePhotoUrl;
   final bool busy;
   final String? notice;
   final VoidCallback onConfirmPhone;
@@ -51,6 +52,11 @@ class VotingPendingPhoneView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              const VotingIconBadge(
+                icon: Icons.smartphone_rounded,
+                color: AppColors.brand,
+              ),
+              const SizedBox(height: AppSpacing.md),
               Text(
                 'Falta um passo para votar',
                 style: AppTypography.titleM.copyWith(color: colors.onSurface),
@@ -66,8 +72,13 @@ class VotingPendingPhoneView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        VotingSurface(
-          child: VotingBoldSentence(
+        VotingVoteCard(
+          name: candidateName,
+          photoUrl: candidatePhotoUrl,
+          icon: Icons.hourglass_bottom_rounded,
+          color: colors.pending,
+          title: 'Voto guardado',
+          body: VotingBoldSentence(
             before: 'Seu voto em ',
             bold: candidateName,
             after: ' está guardado e entra assim que o celular for '

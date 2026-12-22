@@ -21,6 +21,7 @@ class VotingFinalStretchView extends StatelessWidget {
     required this.error,
     required this.onChoose,
     required this.onConfirm,
+    this.header,
   });
 
   final VotingStandings standings;
@@ -31,6 +32,9 @@ class VotingFinalStretchView extends StatelessWidget {
   final String? error;
   final ValueChanged<String> onChoose;
   final VoidCallback onConfirm;
+
+  /// Cabeçalho da tela (categoria, prêmio e etiquetas).
+  final Widget? header;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +53,7 @@ class VotingFinalStretchView extends StatelessWidget {
         onConfirm: onConfirm,
       ),
       children: [
+        ?header,
         VotingIconCard(
           borderColor: colors.pending.withValues(alpha: 0.4),
           badge: VotingIconBadge(
@@ -62,12 +67,7 @@ class VotingFinalStretchView extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        const Row(
-          children: [
-            Expanded(child: VotingKicker('Ainda dá para votar')),
-            VotingTag(label: 'Reta final', tone: VotingTagTone.hidden),
-          ],
-        ),
+        const VotingKicker('Ainda dá para votar'),
         const SizedBox(height: AppSpacing.md),
         VotingCandidateList(
           standings: standings,

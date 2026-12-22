@@ -5,7 +5,6 @@ import '../../../../core/theme/app_theme_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../domain/tournament_voting.dart';
 import '../../domain/tournament_voting_page_logic.dart';
-import 'tournament_voting_card_parts.dart';
 import 'voting_page_parts.dart';
 
 /// Estado centralizado (indisponível, erro ao carregar).
@@ -63,39 +62,46 @@ class VotingClosedView extends StatelessWidget {
     super.key,
     required this.standings,
     required this.countedBallot,
+    this.header,
   });
 
   final VotingStandings standings;
   final VotingBallot? countedBallot;
 
+  /// Cabeçalho da tela (categoria, prêmio e a etiqueta "Votação encerrada").
+  final Widget? header;
+
   @override
   Widget build(BuildContext context) {
-    final name = votingCandidateName(standings, countedBallot?.candidateUid);
+    final colors = context.themeColors;
+    final ballot = countedBallot;
+    final candidate = votingCandidate(standings, ballot?.candidateUid);
     return VotingScrollWithFooter(
       children: [
-        VotingSurface(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const VotingTag(
-                label: 'Votação encerrada',
-                tone: VotingTagTone.hidden,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text(
-                'A votação fechou. O resultado sai na premiação.',
-                style: votingMutedStyle(context),
-              ),
-            ],
+        ?header,
+        VotingIconCard(
+          borderColor: colors.pending.withValues(alpha: 0.4),
+          badge: VotingIconBadge(
+            icon: Icons.hourglass_bottom_rounded,
+            color: colors.pending,
+          ),
+          title: 'Aguardando a premiação',
+          body: Text(
+            'A votação fechou. O resultado sai na premiação.',
+            style: votingMutedStyle(context),
           ),
         ),
-        if (countedBallot != null && name != null) ...[
+        if (ballot != null && candidate != null) ...[
           const SizedBox(height: AppSpacing.md),
-          VotingSurface(
-            child: VotingBoldSentence(
+          VotingVoteCard(
+            name: candidate.name,
+            photoUrl: candidate.photoUrl,
+            icon: Icons.check_rounded,
+            color: colors.win,
+            body: VotingBoldSentence(
               before: 'Seu voto foi em ',
-              bold: name,
-              after: ' e valeu ${countedBallot!.weight}.',
+              bold: candidate.name,
+              after: ' e valeu ${ballot.weight}.',
             ),
           ),
         ],

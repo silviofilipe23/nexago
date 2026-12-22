@@ -184,10 +184,14 @@ String votingDecidedText(VotingStandings standings) {
       'e $public $people do público (cada voto vale 1). A votação fechou.';
 }
 
-String? votingCandidateName(VotingStandings standings, String? uid) {
+/// Candidato da categoria com esse uid; `null` sem uid ou fora da lista.
+VotingCandidate? votingCandidate(VotingStandings standings, String? uid) {
   if (uid == null) return null;
-  return standings.candidates.where((c) => c.uid == uid).firstOrNull?.name;
+  return standings.candidates.where((c) => c.uid == uid).firstOrNull;
 }
+
+String? votingCandidateName(VotingStandings standings, String? uid) =>
+    votingCandidate(standings, uid)?.name;
 
 String votingInitials(String name) {
   final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);

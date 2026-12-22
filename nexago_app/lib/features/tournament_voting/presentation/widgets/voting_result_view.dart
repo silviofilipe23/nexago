@@ -36,10 +36,7 @@ class VotingResultView extends StatelessWidget {
     final winners = standings.winners;
     final finalRows = votingFinalRows(standings);
     final decided = votingDecidedText(standings);
-    final myVoteName = votingCandidateName(
-      standings,
-      countedBallot?.candidateUid,
-    );
+    final myVote = votingCandidate(standings, countedBallot?.candidateUid);
     final soleWinner = winners.length == 1 && winners.first.uid.isNotEmpty
         ? winners.first
         : null;
@@ -89,25 +86,17 @@ class VotingResultView extends StatelessWidget {
             ),
           ),
         ],
-        if (countedBallot != null && myVoteName != null) ...[
+        if (countedBallot != null && myVote != null) ...[
           const SizedBox(height: AppSpacing.md),
-          VotingSurface(
-            child: Row(
-              children: [
-                VotingIconBadge(
-                  icon: Icons.check_rounded,
-                  color: context.themeColors.win,
-                  size: 36,
-                ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: VotingBoldSentence(
-                    before: 'Seu voto foi em ',
-                    bold: myVoteName,
-                    after: ' e valeu ${countedBallot!.weight}.',
-                  ),
-                ),
-              ],
+          VotingVoteCard(
+            name: myVote.name,
+            photoUrl: myVote.photoUrl,
+            icon: Icons.check_rounded,
+            color: context.themeColors.win,
+            body: VotingBoldSentence(
+              before: 'Seu voto foi em ',
+              bold: myVote.name,
+              after: ' e valeu ${countedBallot!.weight}.',
             ),
           ),
         ],
@@ -162,8 +151,8 @@ class _WinnerHero extends StatelessWidget {
       ),
       child: Column(
         children: [
-          VotingIconBadge(icon: Icons.star_rounded, color: gold, size: 56),
-          const SizedBox(height: AppSpacing.md),
+          _WinnerAvatars(winners: winners, gold: gold),
+          const SizedBox(height: AppSpacing.lg),
           VotingKicker(standings.awardLabel, color: gold),
           const SizedBox(height: AppSpacing.xs),
           Text(
@@ -203,6 +192,36 @@ class _WinnerHero extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Foto de quem venceu com a estrela; no prêmio dividido, lado a lado.
+class _WinnerAvatars extends StatelessWidget {
+  const _WinnerAvatars({required this.winners, required this.gold});
+
+  final List<VotingLeader> winners;
+  final Color gold;
+
+  static const int _maxShown = 3;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = winners.take(_maxShown).toList();
+    final size = shown.length == 1 ? 84.0 : 64.0;
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: AppSpacing.md,
+      children: [
+        for (final w in shown)
+          VotingBadgedAvatar(
+            name: w.name,
+            photoUrl: w.photoUrl,
+            icon: Icons.star_rounded,
+            color: gold,
+            size: size,
+          ),
+      ],
     );
   }
 }

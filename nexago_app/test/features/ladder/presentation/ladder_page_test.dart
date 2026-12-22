@@ -11,12 +11,14 @@ void main() {
   FakeLadderRepository repo({
     LadderStatus status = LadderStatus.running,
     bool member = true,
+    Map<String, Object?> extra = const {},
   }) =>
       FakeLadderRepository(
         ladders: [
           testLadder(
             status: status,
             currentRound: status == LadderStatus.draft ? 0 : 3,
+            extra: extra,
           ),
         ],
         entries: {
@@ -80,6 +82,59 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('mostra uma etapa por rodada e os dados da liga',
+        (tester) async {
+      await pumpLadderScreen(
+        tester,
+        page: const LadderPage(ladderId: 'lad1'),
+        repository: repo(extra: const {
+          'finalRound': 5,
+          'city': 'Goiânia',
+          'description': 'Jogos no clube.',
+          'organizationName': 'Clube Teste',
+        }),
+      );
+      expect(find.text('Etapas'), findsOneWidget);
+      expect(find.text('07/12 – 27/12'), findsOneWidget);
+      expect(find.text('Concluída'), findsNWidgets(2));
+      expect(find.text('Programada'), findsNWidgets(2));
+      expect(find.text('Jogos no clube.'), findsOneWidget);
+      expect(find.text('Organização: Clube Teste'), findsOneWidget);
+    });
+
+    testWidgets('liga aberta: quem não está nela entra pelo botão',
+        (tester) async {
+      final service = FakeLadderService();
+      await pumpLadderScreen(
+        tester,
+        page: const LadderPage(ladderId: 'lad1'),
+        repository: repo(member: false, extra: const {'acceptsNewcomers': true}),
+        service: service,
+      );
+      await tester.tap(find.byKey(const Key('ladder-join')));
+      await tester.pumpAndSettle();
+      expect(service.calls.single.$1, 'join');
+      expect(service.calls.single.$2, {'ladderId': 'lad1', 'divisionId': 'm'});
+      expect(find.text('Você entrou na liga, no fim da lista.'), findsOneWidget);
+    });
+
+    testWidgets('sem entrada livre (ou já dentro), não oferece entrar',
+        (tester) async {
+      await pumpLadderScreen(
+        tester,
+        page: const LadderPage(ladderId: 'lad1'),
+        repository: repo(member: false),
+      );
+      expect(find.byKey(const Key('ladder-join')), findsNothing);
+
+      await pumpLadderScreen(
+        tester,
+        page: const LadderPage(ladderId: 'lad1'),
+        repository: repo(extra: const {'acceptsNewcomers': true}),
+      );
+      expect(find.byKey(const Key('ladder-join')), findsNothing);
     });
 
     testWidgets('filtro de categoria', (tester) async {

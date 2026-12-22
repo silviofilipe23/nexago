@@ -28,7 +28,10 @@ class LeagueDiscoveryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final stageCount = league.stages.length;
-    final stagesLabel = totalStagesLabel ?? '$completedStages/$stageCount ETAPAS';
+    final doneStages = league.isLadder
+        ? league.stages.where((s) => s.state == LeagueStageState.done).length
+        : completedStages;
+    final stagesLabel = totalStagesLabel ?? '$doneStages/$stageCount ETAPAS';
 
     return Material(
       color: context.themeColors.surfaceRaised,
@@ -60,7 +63,7 @@ class LeagueDiscoveryCard extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        'Ligas',
+                        league.isLadder ? 'Liga em escada' : 'Ligas',
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: context.themeColors.onSurfaceMuted,
                           fontWeight: FontWeight.w800,
@@ -96,7 +99,9 @@ class LeagueDiscoveryCard extends StatelessWidget {
                 Text(
                   [
                     if (league.city != null) league.city!,
-                    '$stageCount etapas',
+                    stageCount == 1 ? '1 etapa' : '$stageCount etapas',
+                    if (league.isLadder && league.seasonLabel != null)
+                      league.seasonLabel!,
                   ].join(' · '),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: context.themeColors.onSurfaceMuted,

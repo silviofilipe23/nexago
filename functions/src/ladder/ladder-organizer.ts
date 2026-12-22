@@ -114,6 +114,24 @@ function parseFinalRound(raw: unknown): number | null {
   return n;
 }
 
+/** Texto opcional da vitrine: vazio apaga. */
+function optionalText(raw: unknown, max: number): string | null {
+  const value = typeof raw === "string" ? raw.trim().slice(0, max) : "";
+  return value || null;
+}
+
+/** O que a liga mostra na listagem além do ranking em si (espelho em `ladder-league.ts`). */
+const SHOWCASE_LIMITS = {city: 80, state: 40, organizationName: 80, description: 1000} as const;
+
+function showcasePatch(input: Data): Data {
+  const patch: Data = {};
+  for (const [field, max] of Object.entries(SHOWCASE_LIMITS)) {
+    if (input[field] !== undefined) patch[field] = optionalText(input[field], max);
+  }
+  if (typeof input.listed === "boolean") patch.listed = input.listed;
+  return patch;
+}
+
 export async function createLadderCore(db: Firestore, uid: string, claims: Claims, input: Data, nowMs: number): Promise<OrganizerResult> {
   if (!hasRoleInClaims(claims, "organizer") && !isPlatformAdmin(claims)) {
     throw new HttpsError("permission-denied", "Só organizadores criam ranking.");
@@ -140,6 +158,7 @@ export async function createLadderCore(db: Firestore, uid: string, claims: Claim
     scoringProfile: {...profile, bestOf: 1},
     acceptsNewcomers: input.acceptsNewcomers === true,
     entryFee: entryFee != null && Number.isFinite(entryFee) && entryFee >= 0 ? entryFee : null,
+    ...showcasePatch(input),
     createdAt: Timestamp.fromMillis(nowMs),
     updatedAt: Timestamp.fromMillis(nowMs),
   });
@@ -149,7 +168,7 @@ export async function createLadderCore(db: Firestore, uid: string, claims: Claim
 export async function updateLadderCore(db: Firestore, uid: string, claims: Claims, input: Data, nowMs: number): Promise<OrganizerResult> {
   const ladderId = String(input.ladderId ?? "");
   const ladder = await loadManagedLadder(db, ladderId, uid, claims);
-  const patch: Data = {updatedAt: Timestamp.fromMillis(nowMs)};
+  const patch: Data = {updatedAt: Timestamp.fromMillis(nowMs), ...showcasePatch(input)};
   if (input.name !== undefined) patch.name = text(input.name, "Nome do ranking");
   if (input.acceptsNewcomers !== undefined) patch.acceptsNewcomers = input.acceptsNewcomers === true;
   if (input.finalRound !== undefined) {

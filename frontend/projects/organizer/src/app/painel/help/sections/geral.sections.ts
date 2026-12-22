@@ -97,8 +97,8 @@ export const GERAL_SECTIONS: readonly HelpSection[] = [
       },
       {
         id: 'escada-wizard',
-        title: 'Ranking escada',
-        body: 'Divisões e categorias (da mais forte para a mais fraca), início da 1ª rodada (segunda-feira), duração e número de rodadas. Nasce como rascunho e ninguém é avisado até você importar a lista e publicar a 1ª rodada.',
+        title: 'Liga em escada',
+        body: 'Uma liga com Ranking Escada, em que cada rodada é uma etapa. Escolha nome, cidade e se ela já aparece para os atletas; depois, divisões e categorias (da mais forte para a mais fraca), início da 1ª rodada (segunda-feira), duração e número de rodadas. Ninguém é avisado até você importar a lista e publicar a 1ª rodada.',
       },
       {
         id: 'editar-torneio',
@@ -118,6 +118,11 @@ export const GERAL_SECTIONS: readonly HelpSection[] = [
     summary: 'Temporada por rodadas em grupos de 4 ou 5: quem vai bem sobe de grupo, quem vai mal desce. Abre pelo botão “Rankings Escada” de Meus eventos.',
     keywords: ['escada', 'rodada', 'w.o.', 'grupo', 'ladder'],
     topics: [
+      {
+        id: 'liga-etapas',
+        title: 'Liga e etapas',
+        body: 'Mostra as etapas (uma por rodada) e o que o atleta vê na lista de ligas. “Mostrar para os atletas” coloca a liga na lista do app, do portal e do site; desligado, só quem tem o link encontra.',
+      },
       {
         id: 'importar-lista',
         title: 'Importar a lista',

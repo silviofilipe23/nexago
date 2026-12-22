@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink } from '@angular/router';
 import { tournamentCoverOrDefault } from '@nexago/tournament-covers';
 import { AuthService } from '../../auth/auth.service';
-import { LEAGUE_STATUS_LABEL, type League, type LeagueListingStatus } from '@nexago/leagues';
+import { LEAGUE_STATUS_LABEL, type League, type LeagueLadderStatus, type LeagueListingStatus } from '@nexago/leagues';
 import { listMyLeagues } from '../data/leagues-repository';
 import { countInscriptions, idsMissingFrom, listInscriptions } from '../data/inscriptions-repository';
 import type { OrganizerTournament, OrganizerTournamentStatus } from '../data/tournament.model';
@@ -74,6 +74,36 @@ interface EventoCard {
   ownerLabel: string | null;
   /** `null` em liga: quem arrecada é cada etapa, que já entra na lista como torneio próprio. */
   collected: TournamentCollected | null;
+}
+
+const LADDER_STATUS: Record<LeagueLadderStatus, { label: string; tone: Tone }> = {
+  draft: { label: 'Rascunho', tone: LEAGUE_STATUS_TONE.draft },
+  running: { label: 'Em andamento', tone: LEAGUE_STATUS_TONE.open },
+  closed: { label: LEAGUE_STATUS_LABEL.closed, tone: LEAGUE_STATUS_TONE.closed },
+  cancelled: { label: LEAGUE_STATUS_LABEL.cancelled, tone: LEAGUE_STATUS_TONE.cancelled },
+};
+
+/** Liga em escada: a situação é a do ranking (a liga pode estar escondida do atleta e em
+ *  andamento) e a gestão mora na tela do ranking, não nas telas do circuito. */
+function ladderLeagueCard(l: League, ladderId: string): EventoCard {
+  const status = l.ladderStatus ?? 'draft';
+  return {
+    key: `l:${l.id}`,
+    kind: 'Liga',
+    name: l.name,
+    metaLabel: `Liga em escada · ${l.sportLabel}${l.seasonLabel ? ' · ' + l.seasonLabel : ''}`,
+    statusLabel: LADDER_STATUS[status].label,
+    statusTone: LADDER_STATUS[status].tone,
+    coverUrl: tournamentCoverOrDefault(l.coverUrl, l.sport),
+    inscritos: null,
+    vagas: null,
+    etapas: l.stages.length,
+    link: ['/painel/escadas', ladderId],
+    bucket: status === 'closed' || status === 'cancelled' ? 'encerrados' : 'ativos',
+    highlight: status === 'running',
+    ownerLabel: null,
+    collected: null,
+  };
 }
 
 /** Lista de ligas e torneios organizados, com progresso de inscrição por evento. */
@@ -336,7 +366,7 @@ export class EventosListComponent {
       collected: t.collected,
     }));
 
-    const ligas: EventoCard[] = this.leagues().map((l) => ({
+    const ligas: EventoCard[] = this.leagues().map((l) => (l.ladderId ? ladderLeagueCard(l, l.ladderId) : {
       key: `l:${l.id}`,
       kind: 'Liga',
       name: l.name,

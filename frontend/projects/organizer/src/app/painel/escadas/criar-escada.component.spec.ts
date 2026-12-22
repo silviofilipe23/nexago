@@ -28,7 +28,7 @@ describe('CriarEscadaComponent', () => {
   }
 
   it('começa no passo 1 com o CTA travado até ter nome', async () => {
-    expect(flowText()).toBe('Ranking Escada · Passo 1 de 4');
+    expect(flowText()).toBe('Liga em escada · Passo 1 de 4');
     expect(cta().disabled).toBeTrue();
 
     const name = host.querySelector('#og-escada-name') as HTMLInputElement;
@@ -39,7 +39,7 @@ describe('CriarEscadaComponent', () => {
     expect(cta().disabled).toBeFalse();
     cta().click();
     await fixture.whenStable();
-    expect(flowText()).toBe('Ranking Escada · Passo 2 de 4');
+    expect(flowText()).toBe('Liga em escada · Passo 2 de 4');
   });
 
   it('oferece só os esportes de raquete em duplas, com padel marcado', () => {

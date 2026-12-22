@@ -37,6 +37,14 @@ abstract final class LeagueDocumentMapper {
             order: _int(map['order']) ?? stages.length + 1,
             dateLabel: _str(map['dateLabel']),
             tournamentIds: ids,
+            state: switch (map['state']) {
+              'done' => LeagueStageState.done,
+              'current' => LeagueStageState.current,
+              'upcoming' => LeagueStageState.upcoming,
+              _ => null,
+            },
+            startAt: _timestamp(map['startAt']),
+            endAt: _timestamp(map['endAt']),
           ),
         );
       }
@@ -87,6 +95,9 @@ abstract final class LeagueDocumentMapper {
       plannedStagesCount: _int(data['plannedStagesCount']),
       grandFinalEnabled: data['grandFinalEnabled'] as bool? ?? false,
       grandFinalSpots: _int(data['grandFinalSpots']) ?? 16,
+      ladderId:
+          data['format'] == 'ladder' ? _str(data['ladderId']) ?? id : null,
+      acceptsNewcomers: data['acceptsNewcomers'] == true,
     );
   }
 

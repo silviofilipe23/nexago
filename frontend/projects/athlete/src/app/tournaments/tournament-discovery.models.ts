@@ -12,6 +12,16 @@ export interface DiscoveryLeague {
   /** Capa cadastrada (`coverUrl`/`imageUrl` no Firestore); null = fallback de gradiente. */
   coverUrl: string | null;
   stages: DiscoveryLeagueStage[];
+  /** Só na liga em escada (Ranking Escada, em que cada rodada é uma etapa). */
+  ladder?: DiscoveryLadderInfo;
+}
+
+export interface DiscoveryLadderInfo {
+  ladderId: string;
+  acceptsNewcomers: boolean;
+  ended: boolean;
+  categories: TournamentGenderCat[];
+  endsAt: Date | null;
 }
 
 export interface DiscoveryLeagueStage {
@@ -22,6 +32,8 @@ export interface DiscoveryLeagueStage {
   dateLabel?: string;
   /** Referências a `DiscoveryTournament.id` */
   tournamentIds: string[];
+  /** Só na liga em escada: a situação da rodada, gravada pelo servidor. */
+  state?: 'done' | 'current' | 'upcoming';
 }
 
 export interface DiscoveryTournament {

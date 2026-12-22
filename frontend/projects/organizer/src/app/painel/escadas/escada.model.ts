@@ -21,14 +21,18 @@ export type {
   LadderEntry,
   LadderEntryStatus,
   LadderHistoryItem,
+  LadderStageRow,
+  LadderStageState,
   LadderStatus,
   LadderSummary,
 } from '@nexago/ladders';
 export {
   DEFAULT_ROUND_WEEKS,
   LADDER_SPORTS,
+  LADDER_STAGE_LABEL,
   LADDER_STATUS_LABEL,
   ladderSportLabel,
+  ladderStages,
   parseLadderEntry,
   parseLadderSummary,
 } from '@nexago/ladders';
@@ -118,6 +122,12 @@ export interface LadderDraft {
   /** Vazio = sem fim definido (o organizador encerra). */
   finalRoundText: string;
   acceptsNewcomers: boolean;
+  organizationName: string;
+  state: string;
+  city: string;
+  description: string;
+  /** Aparece na lista de ligas do atleta desde a criação. */
+  listed: boolean;
 }
 
 export function emptyLadderDraft(firstMonday: string): LadderDraft {
@@ -129,6 +139,11 @@ export function emptyLadderDraft(firstMonday: string): LadderDraft {
     roundWeeks: DEFAULT_ROUND_WEEKS,
     finalRoundText: '',
     acceptsNewcomers: true,
+    organizationName: '',
+    state: '',
+    city: '',
+    description: '',
+    listed: true,
   };
 }
 
@@ -142,7 +157,7 @@ export function splitCategories(text: string): string[] {
 /** Erros do passo 1 (identidade). */
 export function identityErrors(draft: LadderDraft): string[] {
   const errors: string[] = [];
-  if (draft.name.trim().length < 3) errors.push('Dê um nome ao ranking (mínimo 3 letras).');
+  if (draft.name.trim().length < 3) errors.push('Dê um nome à liga (mínimo 3 letras).');
   if (!LADDER_SPORTS.some((s) => s.code === draft.sport)) errors.push('Escolha o esporte.');
   return errors;
 }
@@ -199,6 +214,38 @@ export function createPayload(draft: LadderDraft): Record<string, unknown> {
     roundDurationDays: draft.roundWeeks * 7,
     finalRound: finalRound === 'invalid' ? null : finalRound,
     acceptsNewcomers: draft.acceptsNewcomers,
+    ...showcasePayload(draft),
+  };
+}
+
+// ── Liga: vitrine e etapas ────────────────────────────────────────────────────
+
+/** O que o atleta lê no cartão e na página da liga, fora o ranking. */
+export interface LadderShowcase {
+  organizationName: string;
+  state: string;
+  city: string;
+  description: string;
+  listed: boolean;
+}
+
+export function showcaseOf(ladder: LadderSummary): LadderShowcase {
+  return {
+    organizationName: ladder.organizationName ?? '',
+    state: ladder.state ?? '',
+    city: ladder.city ?? '',
+    description: ladder.description ?? '',
+    listed: ladder.listed,
+  };
+}
+
+export function showcasePayload(showcase: LadderShowcase): Record<string, unknown> {
+  return {
+    organizationName: showcase.organizationName.trim(),
+    state: showcase.state,
+    city: showcase.city,
+    description: showcase.description.trim(),
+    listed: showcase.listed,
   };
 }
 

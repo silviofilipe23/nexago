@@ -28,6 +28,7 @@ function mapLeague(id: string, d: DocumentData): LeagueSummary {
     coverUrl: d['coverUrl'] ?? d['imageUrl'] ?? null,
     sport: d['sport'] ?? null,
     stages,
+    ladderId: d['format'] === 'ladder' ? String(d['ladderId'] ?? id) : null,
   };
 }
 

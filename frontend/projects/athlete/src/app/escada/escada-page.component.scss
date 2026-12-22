@@ -349,3 +349,51 @@
   font-size: 12px;
   color: var(--nx-text-dim);
 }
+
+.ld-about {
+  margin: 0;
+  white-space: pre-line;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--nx-text);
+}
+
+/* Etapas: rolagem lateral para a temporada longa (até 60 rodadas) não empurrar a lista. */
+.ld-stages {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0 0 4px;
+  list-style: none;
+  overflow-x: auto;
+
+  li {
+    flex: 0 0 auto;
+    display: grid;
+    gap: 4px;
+    min-width: 128px;
+    padding: 10px 12px;
+    border: 1px solid var(--nx-line);
+    border-radius: var(--nx-r-3);
+  }
+
+  li[data-state='current'] {
+    border-color: var(--nx-orange-500);
+  }
+
+  li[data-state='done'] .ld-stage-name {
+    color: var(--nx-text-mute);
+  }
+}
+
+.ld-stage-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--nx-text);
+}
+
+.ld-stage-dates,
+.ld-stage-state {
+  font-size: 12px;
+  color: var(--nx-text-mute);
+}

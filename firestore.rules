@@ -3780,16 +3780,19 @@ service cloud.firestore {
           request.resource.data.name is string &&
           request.resource.data.name.size() > 0 &&
           isValidLeagueListingStatus(request.resource.data.listingStatus) &&
-          request.resource.data.listingStatus in ['draft', 'open']
+          request.resource.data.listingStatus in ['draft', 'open'] &&
+          !('format' in request.resource.data)
         )
       );
+      // `format` = liga em escada, espelho de `ladders` gravado só pelo servidor.
       allow update: if request.auth != null && (
         isAdmin() ||
-        (organizerCanUpdateOwnLeague() && sportUnchanged())
+        (organizerCanUpdateOwnLeague() && sportUnchanged() &&
+         !('format' in request.resource.data) && !('format' in resource.data))
       );
       allow delete: if request.auth != null && (
         isAdmin() ||
-        resource.data.managerId == request.auth.uid
+        (resource.data.managerId == request.auth.uid && !('format' in resource.data))
       );
     }
 

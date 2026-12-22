@@ -25,9 +25,9 @@ describe('NovoEventoComponent (destinos)', () => {
     return [...host.querySelectorAll(selector)].map((a) => a.getAttribute('href') ?? '');
   }
 
-  it('oferece torneio, liga e Ranking Escada como formatos, nessa ordem', () => {
+  it('oferece torneio, liga e liga em escada como formatos, nessa ordem', () => {
     const titles = [...host.querySelectorAll('.og-format-title')].map((el) => el.textContent!.trim());
-    expect(titles).toEqual(['Torneio avulso', 'Liga / Circuito', 'Ranking Escada']);
+    expect(titles).toEqual(['Torneio avulso', 'Liga / Circuito', 'Liga em escada']);
   });
 
   it('leva cada formato ao seu wizard', () => {

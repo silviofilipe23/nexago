@@ -168,6 +168,14 @@ export class PanelContextService {
       void this.loadLeague(lid);
     });
 
+    // Liga em escada não tem as telas do circuito (etapas = torneios): a gestão é a do ranking.
+    effect(() => {
+      const ladderId = this.league()?.ladderId;
+      if (ladderId && this.routeLeagueId() === this.league()?.id) {
+        void this.router.navigate(['/painel/escadas', ladderId], { replaceUrl: true });
+      }
+    });
+
     // Dirige o contexto compartilhado do chaveamento a partir da rota — as telas de
     // grupos/chave/jogos/agendamento/placar continuam lendo dele como antes.
     // Em rotas operacionais, SEMPRE relê jogos + doc do torneio: o serviço é singleton e

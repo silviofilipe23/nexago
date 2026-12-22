@@ -2,19 +2,25 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  afterRenderEffect,
   computed,
   effect,
   inject,
   linkedSignal,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   LADDER_STATUS_LABEL,
   isValidLadderId,
   ladderPublicPath,
+  LADDER_STAGE_LABEL,
   ladderSportLabel,
+  ladderStageDates,
+  ladderStages,
   type LadderEntry,
   type LadderGroupRef,
   type LadderRound,
@@ -124,7 +130,7 @@ export class EscadaPageComponent {
   protected readonly kicker = computed(() => {
     const ladder = this.ladder();
     if (!ladder) return '';
-    return ['Ranking Escada', ladderSportLabel(ladder.sport), ladder.seasonYear ? String(ladder.seasonYear) : null]
+    return ['Liga em escada', ladderSportLabel(ladder.sport), ladder.city, ladder.seasonYear ? String(ladder.seasonYear) : null]
       .filter(Boolean)
       .join(' · ');
   });
@@ -132,6 +138,14 @@ export class EscadaPageComponent {
     const ladder = this.ladder();
     return ladder ? LADDER_STATUS_LABEL[ladder.status] : '';
   });
+  /** Cada rodada é uma etapa da liga. */
+  protected readonly stages = computed(() => {
+    const ladder = this.ladder();
+    return ladder ? ladderStages(ladder) : [];
+  });
+  private readonly stagesList = viewChild<ElementRef<HTMLOListElement>>('stagesList');
+  protected readonly stageLabel = LADDER_STAGE_LABEL;
+  protected readonly stageDates = ladderStageDates;
   protected readonly athletes = computed(() => listedCount(this.entries()));
   protected readonly canJoin = computed(() => {
     const ladder = this.ladder();
@@ -142,6 +156,14 @@ export class EscadaPageComponent {
   protected readonly moveLabel = moveAriaLabel;
 
   constructor() {
+    // Temporada longa: a lista de etapas já abre na rodada em andamento.
+    afterRenderEffect(() => {
+      this.stages();
+      const list = this.stagesList()?.nativeElement;
+      const current = list?.querySelector<HTMLElement>('[data-state="current"]');
+      if (list && current) list.scrollLeft = current.offsetLeft - list.offsetLeft;
+    });
+
     this.watch();
     // Calendário e grupos da rodada em andamento: lidos uma vez por rodada.
     effect(() => {

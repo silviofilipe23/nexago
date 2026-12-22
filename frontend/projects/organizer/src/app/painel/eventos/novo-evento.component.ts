@@ -15,8 +15,8 @@ interface EventFormat {
 }
 
 /** Descrições de torneio e liga iguais às do app (`organizer_create_chooser_page.dart`) — as
- *  duas superfícies explicam o mesmo formato com as mesmas palavras. O Ranking Escada ainda
- *  não existe no app (spec 2026-12-17: o organizador gerencia pelo portal). Os selos e os
+ *  duas superfícies explicam o mesmo formato com as mesmas palavras. A liga em escada
+ *  (Ranking Escada) só se cria pelo portal; o atleta a encontra no app como qualquer liga. Os selos e os
  *  destaques seguem o protótipo do painel: todos têm o mesmo peso visual, então nenhum
  *  formato é empurrado. */
 const FORMATS: readonly EventFormat[] = [
@@ -40,11 +40,11 @@ const FORMATS: readonly EventFormat[] = [
   },
   {
     icon: 'grid',
-    title: 'Ranking Escada',
-    badge: 'Temporada por rodadas',
-    description: 'Lista única por posição. A cada rodada, grupos de 4 jogam com parceiro girando e sobem ou descem.',
-    highlights: ['Agendamento pelo grupo e W.O. automático', 'Sobe e desce calculado no fechamento'],
-    example: 'Ex: Ranking Padel 2027 · 15 rodadas',
+    title: 'Liga em escada',
+    badge: 'Cada rodada é uma etapa',
+    description: 'Uma liga com Ranking Escada: lista única por posição. A cada rodada, grupos de 4 jogam com parceiro girando e sobem ou descem.',
+    highlights: ['Aparece para o atleta junto das outras ligas', 'Agendamento pelo grupo, W.O. e sobe e desce automáticos'],
+    example: 'Ex: Liga Padel 2027 · 15 rodadas',
     link: '/painel/nova-escada',
   },
 ];

@@ -36,6 +36,17 @@ String ladderDayLabel(DateTime instant) {
 String ladderDeadlineDayLabel(DateTime endOfDay) =>
     ladderDayLabel(endOfDay.subtract(const Duration(minutes: 1)));
 
+/// "01/02 – 21/02": o período de uma etapa.
+String ladderWindowLabel(LadderRoundWindow window) {
+  String day(DateTime instant) {
+    final d = toNexagoEventLocal(instant);
+    return '${_two(d.day)}/${_two(d.month)}';
+  }
+
+  return '${day(window.startsAt)} – '
+      '${day(window.endsAt.subtract(const Duration(minutes: 1)))}';
+}
+
 /// "seg, 01/02" a partir de `AAAA-MM-DD`.
 String ladderDayKeyLabel(String key) {
   final anchor = nexagoEventDayKeyAnchor(key);

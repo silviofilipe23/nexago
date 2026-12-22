@@ -34,6 +34,7 @@ import type {
   FilterCategory,
   FilterFormat,
 } from './tournament-discovery.models';
+import { ladderInfoOf, ladderLeagueCard, leagueLink } from './tournament-discovery.ladder';
 import { collectLeagueTournamentIds } from './tournament-league.helpers';
 import { sortByStartProximity } from './tournament-discovery.order';
 import {
@@ -100,7 +101,8 @@ export function discoveryLeagueFromLeague(l: League): DiscoveryLeague {
     seasonLabel: l.seasonLabel ?? undefined,
     city: l.city ?? undefined,
     coverUrl: tournamentCoverOrDefault(l.coverUrl, l.sport),
-    stages: l.stages.map((s) => ({ id: s.id, name: s.name, order: s.order, dateLabel: s.dateLabel ?? undefined, tournamentIds: s.tournamentIds })),
+    stages: l.stages.map((s) => ({ id: s.id, name: s.name, order: s.order, dateLabel: s.dateLabel ?? undefined, tournamentIds: s.tournamentIds, state: s.state ?? undefined })),
+    ladder: ladderInfoOf(l),
   };
 }
 
@@ -317,7 +319,15 @@ export class TournamentDiscoveryComponent {
     const filteredIds = new Set(this.filteredTournaments().map((t) => t.id));
     const byId = new Map(this.allTournaments().map((t) => [t.id, t]));
 
+    const ladderFilters = {
+      query: this.filterQuery(),
+      category: this.filterCategory(),
+      dateFrom: this.filterDateFrom(),
+      openOnly: this.openOnly(),
+    };
+
     return this.leagues().map((league) => {
+      if (league.ladder) return ladderLeagueCard(league, league.ladder, ladderFilters);
       const sortedStages = [...league.stages].sort((a, b) => a.order - b.order);
       const stageViews: CompeteStageView[] = sortedStages.map((stage) => {
         const stageTournaments = stage.tournamentIds
@@ -489,8 +499,10 @@ export class TournamentDiscoveryComponent {
     void this.router.navigate(['/torneios', t.id]);
   }
 
+  protected readonly leagueLink = leagueLink;
+
   protected openLeague(league: DiscoveryLeague): void {
-    void this.router.navigate(['/ligas', league.id]);
+    void this.router.navigateByUrl(leagueLink(league));
   }
 
   protected categoryPill(c: DiscoveryTournament['categories'][number]): string {

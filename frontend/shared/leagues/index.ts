@@ -3,6 +3,7 @@ export type {
   LeagueCategory,
   LeagueCountingStagesMode,
   LeagueGenderCat,
+  LeagueLadderStatus,
   LeagueListingStatus,
   LeagueStage,
 } from './league.model';

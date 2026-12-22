@@ -79,12 +79,52 @@ int discoveryActiveFilterCount({
   return count;
 }
 
+/// Filtros da listagem aplicados à liga em escada, que não tem torneio.
+class LadderLeagueFilter {
+  const LadderLeagueFilter({
+    this.category = TournamentDiscoveryCategoryFilter.all,
+    this.openOnly = false,
+    this.dateFrom,
+  });
+
+  final TournamentDiscoveryCategoryFilter category;
+  final bool openOnly;
+  final DateTime? dateFrom;
+
+  bool matches(DiscoveryLeague league) {
+    if (openOnly && !isLadderLeagueOpen(league)) return false;
+    final gender = switch (category) {
+      TournamentDiscoveryCategoryFilter.all => null,
+      TournamentDiscoveryCategoryFilter.m => 'male',
+      TournamentDiscoveryCategoryFilter.f => 'female',
+      TournamentDiscoveryCategoryFilter.mix => 'mixed',
+    };
+    if (gender != null &&
+        !league.categories.any((c) => c.genderType == gender)) {
+      return false;
+    }
+    // A temporada dura meses: vale se ainda tem etapa depois da data.
+    final end = league.seasonEndAt;
+    return dateFrom == null || end == null || !end.isBefore(dateFrom!);
+  }
+}
+
+/// Liga em escada em que o atleta ainda pode entrar.
+bool isLadderLeagueOpen(DiscoveryLeague league) =>
+    league.isLadder &&
+    league.acceptsNewcomers &&
+    league.listingStatus != 'closed';
+
+/// A liga de circuito aparece com algum torneio visível; a liga em escada,
+/// pelos próprios dados ([ladderFilter]).
 List<DiscoveryLeague> visibleLeaguesForTournaments({
   required List<DiscoveryLeague> leagues,
   required List<DiscoveryTournament> filteredTournaments,
+  LadderLeagueFilter ladderFilter = const LadderLeagueFilter(),
 }) {
   final filteredIds = filteredTournaments.map((t) => t.id).toSet();
   return leagues.where((league) {
+    if (league.isLadder) return ladderFilter.matches(league);
     for (final stage in league.stages) {
       for (final id in stage.tournamentIds) {
         if (filteredIds.contains(id)) return true;
@@ -117,11 +157,22 @@ int leagueTournamentCount(
 
 DateTime _dayStart(DateTime dt) => DateTime(dt.year, dt.month, dt.day);
 
+/// Data que ordena a liga em escada: a etapa em andamento conta até o fim
+/// dela; senão, o começo da próxima. Encerrada, o fim da temporada.
+DateTime? _ladderLeagueDate(DiscoveryLeague league) {
+  for (final stage in league.stages) {
+    if (stage.state == LeagueStageState.current) return stage.endAt;
+    if (stage.state == LeagueStageState.upcoming) return stage.startAt;
+  }
+  return league.seasonEndAt ?? league.seasonStartAt;
+}
+
 /// Próximo `startDate` entre os torneios visíveis da liga.
 DateTime? discoveryLeagueNearestStartDate(
   DiscoveryLeague league,
   Map<String, DiscoveryTournament> tournamentsById,
 ) {
+  if (league.isLadder) return _ladderLeagueDate(league);
   DateTime? nearest;
   for (final stage in league.stages) {
     for (final id in stage.tournamentIds) {

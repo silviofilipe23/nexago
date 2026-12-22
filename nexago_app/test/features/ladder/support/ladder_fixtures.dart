@@ -39,6 +39,7 @@ DateTime sp(int month, int day, [int hour = 0, int minute = 0]) =>
 Ladder testLadder({
   LadderStatus status = LadderStatus.running,
   int currentRound = 3,
+  Map<String, Object?> extra = const {},
 }) =>
     Ladder.fromMap('lad1', {
       'name': 'Ranking Padel 2027',
@@ -61,6 +62,7 @@ Ladder testLadder({
       'firstRoundStartsOn': '2026-12-07',
       'currentRound': currentRound,
       'scoringProfile': padelProfileRaw,
+      ...extra,
     });
 
 Map<String, Object?> athleteMap(String uid, String name, String category) =>

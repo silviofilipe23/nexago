@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ladderPublicPath } from '@nexago/ladders';
 import { getApps, initializeApp } from 'firebase/app';
 import { getFirestore, type Firestore } from 'firebase/firestore';
 import { environment } from '../../environments/environment';
@@ -72,6 +73,7 @@ function stageStatusOf(tournament: TournamentSummary | undefined, now: Date): Le
 })
 export class LeagueDetailShellComponent {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly firestore = createFirestore();
   private readonly toasts = inject(NxToastService);
@@ -109,6 +111,12 @@ export class LeagueDetailShellComponent {
       const league = await fetchLeague(db, id);
       if (!league) {
         this.league.set(null);
+        return;
+      }
+
+      if (league.ladderId) {
+        // Liga em escada: a página dela é a do ranking (sem torneios nem pontos por etapa).
+        await this.router.navigateByUrl(ladderPublicPath(league.ladderId), { replaceUrl: true });
         return;
       }
 

@@ -35,6 +35,17 @@ class LadderActions {
     }
   }
 
+  Future<LadderFeedback> join({
+    required String ladderId,
+    required String divisionId,
+  }) =>
+      _run(
+        () => _service.join(ladderId: ladderId, divisionId: divisionId),
+        success: 'Você entrou na liga, no fim da lista.',
+        failure: 'Não foi possível entrar na liga',
+        logReason: 'ladder_join',
+      );
+
   Future<LadderFeedback> proposeDate({
     required String ladderId,
     required String groupId,

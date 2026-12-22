@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../../core/ui/app_snackbar.dart';
 import '../../athlete/domain/daily_mission_sync_provider.dart';
+import '../../ladder/presentation/ladder_page.dart';
 import '../domain/tournament_discovery_models.dart';
 import '../domain/tournament_discovery_providers.dart';
 import '../domain/tournament_listing_status.dart';
@@ -51,6 +52,10 @@ class _LeagueDetailPageState extends ConsumerState<LeagueDetailPage>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final leagueAsync = ref.watch(leagueDetailProvider(widget.leagueId));
+    // Liga em escada: a página dela é a do ranking (etapas = rodadas).
+    final ladderId = leagueAsync.valueOrNull?.ladderId;
+    if (ladderId != null) return LadderPage(ladderId: ladderId);
+
     final tournamentsAsync = ref.watch(discoveryTournamentsProvider);
     final topInset = MediaQuery.paddingOf(context).top;
 

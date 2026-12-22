@@ -7,6 +7,7 @@ import { DownloadSection } from '../home/sections/download';
 import { LeagueHero } from './league-hero';
 import { getLeagueById } from '../../../lib/firestore/leagues';
 import { formatDate } from '../../../lib/format';
+import { ATHLETE_PORTAL_URL } from '../../../lib/squad';
 import { extractId, toSlugId } from '../../../lib/slug';
 import type { LeagueStage, LeagueSummary } from '../../../lib/firestore/types';
 
@@ -48,13 +49,23 @@ const BASE = 'https://nexago.com.br';
 
         <div nxReveal [nxRevealDelay]="50">
           <div class="mt-9 flex flex-col gap-3 sm:flex-row">
-            <a nxButton="primary" routerLink="/torneios">
-              Garantir minha vaga
-              <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
-              </svg>
-            </a>
-            <a nxButton="secondary" routerLink="/torneios">Ver torneios</a>
+            @if (l.ladderId; as ladderId) {
+              <!-- Liga em escada: não tem torneio; a classificação e a entrada ficam na página do ranking. -->
+              <a nxButton="primary" [href]="portalUrl + '/ranking-escada/' + ladderId">
+                Ver o ranking
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
+                </svg>
+              </a>
+            } @else {
+              <a nxButton="primary" routerLink="/torneios">
+                Garantir minha vaga
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14" /><path d="m12 5 7 7-7 7" />
+                </svg>
+              </a>
+              <a nxButton="secondary" routerLink="/torneios">Ver torneios</a>
+            }
           </div>
         </div>
 
@@ -116,6 +127,7 @@ export class LigaDetailPage {
   protected readonly league = signal<LeagueSummary | null>(null);
   protected readonly loading = signal(true);
   protected readonly formatDate = formatDate;
+  protected readonly portalUrl = ATHLETE_PORTAL_URL;
 
   private readonly router = inject(Router);
 

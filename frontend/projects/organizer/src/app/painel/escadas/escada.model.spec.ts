@@ -10,6 +10,8 @@ import {
   accountRow,
   importPayloadRows,
   isMondayKey,
+  ladderStages,
+  showcaseOf,
   parseImportText,
   parseLadderEntry,
   parseLadderSummary,
@@ -108,6 +110,11 @@ describe('escada.model · wizard', () => {
       roundDurationDays: 21,
       finalRound: 15,
       acceptsNewcomers: true,
+      organizationName: '',
+      state: '',
+      city: '',
+      description: '',
+      listed: true,
     });
   });
 });
@@ -204,5 +211,30 @@ describe('escada.model · publicar a 1ª rodada', () => {
   it('ordena pela posição e deixa quem não tem posição no fim', () => {
     const list = sortEntries([entry('z', { position: null }), entry('b', { position: 2 }), entry('a', { position: 1 })]);
     expect(list.map((e) => e.id)).toEqual(['a', 'b', 'z']);
+  });
+});
+
+describe('escada.model · liga', () => {
+  const base = {
+    status: 'running', firstRoundStartsOn: '2027-02-01', roundDurationDays: 21, currentRound: 2, finalRound: 3,
+  };
+  const states = (over: Record<string, unknown>) => ladderStages(parseLadderSummary('l1', { ...base, ...over })).map((s) => s.state);
+
+  it('cada rodada é uma etapa com período e situação', () => {
+    const stages = ladderStages(parseLadderSummary('l1', base));
+    expect(stages.map((s) => s.state)).toEqual(['done', 'current', 'upcoming']);
+    expect(stages[1]).toEqual({ round: 2, startsOn: '2027-02-22', lastDay: '2027-03-14', state: 'current' });
+  });
+
+  it('sem fim definido mostra a próxima; encerrada, só as que aconteceram', () => {
+    expect(states({ finalRound: null })).toEqual(['done', 'current', 'upcoming']);
+    expect(states({ status: 'draft', currentRound: 0, finalRound: null })).toEqual(['upcoming']);
+    expect(states({ status: 'closed', finalRound: 5 })).toEqual(['done', 'done']);
+  });
+
+  it('sem escolha gravada, rascunho fica escondido e ranking rodando aparece', () => {
+    expect(showcaseOf(parseLadderSummary('l1', { status: 'draft' })).listed).toBeFalse();
+    expect(showcaseOf(parseLadderSummary('l1', { status: 'running' })).listed).toBeTrue();
+    expect(showcaseOf(parseLadderSummary('l1', { status: 'running', listed: false })).listed).toBeFalse();
   });
 });

@@ -26,6 +26,8 @@ export function liga(over: Partial<League> = {}): League {
     grandFinalEnabled: false,
     grandFinalSpots: 16,
     countingStagesMode: 'best_4_of_6',
+    ladderId: null,
+    ladderStatus: null,
     stages: [],
     categories: [],
     updatedAt: null,

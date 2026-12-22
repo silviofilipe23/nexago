@@ -33,6 +33,13 @@ export interface LadderSummary {
   currentRound: number;
   finalRound: number | null;
   acceptsNewcomers: boolean;
+  /** O que a liga mostra na listagem, além do ranking. */
+  city: string | null;
+  state: string | null;
+  organizationName: string | null;
+  description: string | null;
+  /** O atleta encontra a liga na listagem do app, do portal e do site. */
+  listed: boolean;
   /** Perfil de placar do esporte com set único (`bestOf: 1`), gravado na criação. */
   scoringProfile: ScoringProfile | null;
 }
@@ -154,6 +161,12 @@ export function parseLadderSummary(id: string, raw: Raw | undefined): LadderSumm
     currentRound: int(data['currentRound']) ?? 0,
     finalRound: int(data['finalRound']),
     acceptsNewcomers: data['acceptsNewcomers'] === true,
+    city: str(data['city']) || null,
+    state: str(data['state']) || null,
+    organizationName: str(data['organizationName']) || null,
+    description: str(data['description']) || null,
+    // Mesma regra do servidor (`ladderListingStatus`): sem escolha, rascunho fica escondido.
+    listed: typeof data['listed'] === 'boolean' ? data['listed'] : parseStatus(data['status']) !== 'draft',
     scoringProfile: scoringProfileFromRaw(data['scoringProfile']),
   };
 }

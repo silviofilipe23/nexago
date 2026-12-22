@@ -57,6 +57,21 @@ LadderRoundWindow? ladderRoundWindow(String startDate, int durationDays) {
   );
 }
 
+/// Janela da rodada [round], contada a partir da 1ª ([firstStartDate]).
+LadderRoundWindow? ladderStageWindow(
+  String firstStartDate,
+  int durationDays,
+  int round,
+) {
+  final first = _parseKey(firstStartDate);
+  if (first == null || durationDays <= 0) return null;
+  final start = first.add(Duration(days: (round - 1) * durationDays));
+  return ladderRoundWindow(
+    start.toIso8601String().substring(0, 10),
+    durationDays,
+  );
+}
+
 /// Data-calendário em UTC ao meio-dia (aritmética de dias sem fuso).
 DateTime? _parseKey(String key) {
   final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(key.trim());

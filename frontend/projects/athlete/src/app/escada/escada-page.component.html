@@ -46,6 +46,18 @@
         </dl>
       </header>
 
+      @if (l.description || l.organizationName) {
+        <section class="ld-card" aria-label="Sobre a liga">
+          <span class="ld-section-title">Sobre a liga</span>
+          @if (l.description) {
+            <p class="ld-about">{{ l.description }}</p>
+          }
+          @if (l.organizationName) {
+            <p class="ld-fine">Organização: {{ l.organizationName }}</p>
+          }
+        </section>
+      }
+
       @if (myRow(); as me) {
         <section class="ld-card ld-me" aria-label="Sua situação">
           <span class="ld-section-title">Você no ranking</span>
@@ -106,6 +118,21 @@
               <p class="ld-error" role="alert">{{ error }}</p>
             }
           }
+        </section>
+      }
+
+      @if (stages().length > 0) {
+        <section class="ld-card" aria-label="Etapas da liga">
+          <span class="ld-section-title">Etapas</span>
+          <ol class="ld-stages" #stagesList>
+            @for (s of stages(); track s.round) {
+              <li [attr.data-state]="s.state" [attr.aria-current]="s.state === 'current' ? 'step' : null">
+                <span class="ld-stage-name">Rodada {{ s.round }}</span>
+                <span class="ld-stage-dates">{{ stageDates(s) }}</span>
+                <span class="ld-stage-state">{{ stageLabel[s.state] }}</span>
+              </li>
+            }
+          </ol>
         </section>
       }
 

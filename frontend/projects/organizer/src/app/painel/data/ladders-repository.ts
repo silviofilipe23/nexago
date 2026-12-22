@@ -122,6 +122,11 @@ export function fixLadderGroupDate(ladderId: string, groupId: string, proposalId
   return organizerAction('fixDate', { ladderId, groupId, proposalId }).then(() => undefined);
 }
 
+/** Avisa quem marca o jogo do grupo que falta propor a data. O servidor aceita um por grupo a cada 24h. */
+export function remindLadderScheduler(ladderId: string, groupId: string): Promise<{ remindedAtMs: number }> {
+  return organizerAction('remindScheduler', { ladderId, groupId });
+}
+
 /** Fecha a rodada atual, aplica o sobe e desce e publica a próxima (`nextRound` nulo na última). */
 export function closeLadderRound(ladderId: string): Promise<{ closedRound: number; nextRound: number | null }> {
   return organizerAction('closeRound', { ladderId });

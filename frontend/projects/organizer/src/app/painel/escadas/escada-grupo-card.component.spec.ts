@@ -65,4 +65,26 @@ describe('EscadaGrupoCardComponent', () => {
     expect(host.textContent).toContain('6×7 (5-7)');
     expect(host.textContent).not.toContain('ainda não propôs data');
   });
+
+  it('com a cobrança liberada, o botão avisa a tela e fica fora do link do grupo', async () => {
+    let asked = 0;
+    fixture.componentInstance.remind.subscribe(() => asked++);
+    fixture.componentRef.setInput('reminder', { kind: 'available' });
+    await render(group());
+    const button = host.querySelector('button')!;
+    expect(button.textContent).toContain('Cobrar data');
+    expect(button.closest('a')).toBeNull();
+    button.click();
+    expect(asked).toBe(1);
+    fixture.componentRef.setInput('reminding', true);
+    await fixture.whenStable();
+    expect(button.disabled).toBeTrue();
+  });
+
+  it('dentro das 24h, mostra quando o lembrete saiu e não deixa cobrar', async () => {
+    fixture.componentRef.setInput('reminder', { kind: 'cooldown', sentAtMs: Date.UTC(2027, 0, 5, 12, 40) });
+    await render(group());
+    expect(host.querySelector('button')).toBeNull();
+    expect(host.textContent).toContain('Lembrete enviado ter, 05/01 às 09:40');
+  });
 });

@@ -1,21 +1,26 @@
-import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { spDayKey } from '../data/auto-schedule-preview';
 import { closeLadderRound, listLadderRounds, listRoundGroups } from '../data/ladders-repository';
 import { OgCardComponent } from '../ui/card.component';
 import { OgConfirmDialogComponent } from '../ui/confirm-dialog.component';
 import { OgIconComponent } from '../ui/icon.component';
 import { friendlyLadderError } from './escada-errors';
 import { EscadaGrupoCardComponent } from './escada-grupo-card.component';
+import { EscadaRodadaApi } from './escada-rodada.api';
 import { formatDayKey, type LadderEntry, type LadderSummary } from './escada.model';
 import {
+  athleteName,
   closeRoundMessage,
   filterCounts,
   filterGroups,
   formatDateTime,
+  reminderState,
   roundDeadlines,
   roundSummary,
   type GroupFilter,
   type LadderGroup,
   type LadderRound,
+  type ReminderState,
 } from './escada-rodada.model';
 
 const FILTERS: readonly { key: GroupFilter; label: string }[] = [
@@ -24,6 +29,8 @@ const FILTERS: readonly { key: GroupFilter; label: string }[] = [
   { key: 'contested', label: 'Contestados' },
   { key: 'walkover', label: 'W.O.' },
 ];
+
+const NO_REMINDER: ReminderState = { kind: 'none' };
 
 interface RoundStat {
   label: string;
@@ -91,10 +98,23 @@ interface RoundStat {
         }
       </div>
 
+      @if (remindNotice(); as msg) {
+        <div class="og-banner win" role="status">{{ msg }}</div>
+      }
+      @if (remindError(); as msg) {
+        <div class="og-alert" role="alert">{{ msg }}</div>
+      }
+
       @if (visibleGroups().length > 0) {
         <div class="og-rodada-grid">
-          @for (g of visibleGroups(); track g.id) {
-            <og-escada-grupo-card [ladderId]="ladder().id" [group]="g" />
+          @for (c of cards(); track c.group.id) {
+            <og-escada-grupo-card
+              [ladderId]="ladder().id"
+              [group]="c.group"
+              [reminder]="c.reminder"
+              [reminding]="remindingId() === c.group.id"
+              (remind)="remind(c.group)"
+            />
           }
         </div>
       } @else {
@@ -265,6 +285,8 @@ interface RoundStat {
   `,
 })
 export class EscadaRodadaComponent {
+  private readonly api = inject(EscadaRodadaApi);
+
   readonly ladder = input.required<LadderSummary>();
   readonly divisionId = input.required<string>();
   /** Para os nomes de quem ficou sem grupo. */
@@ -285,6 +307,19 @@ export class EscadaRodadaComponent {
 
   protected readonly divisionGroups = computed(() => this.groups().filter((g) => g.divisionId === this.divisionId()));
   protected readonly visibleGroups = computed(() => filterGroups(this.divisionGroups(), this.filter()));
+  /** Os grupos do filtro, cada um com a situação da cobrança de data. */
+  protected readonly cards = computed(() => {
+    const open = this.round()?.status === 'open' && this.ladder().status === 'running';
+    const proposalBy = this.deadlines()?.proposalBy;
+    const now = new Date();
+    return this.visibleGroups().map((group) => ({
+      group,
+      reminder: open && proposalBy ? reminderState(group, proposalBy, spDayKey(now), now.getTime()) : NO_REMINDER,
+    }));
+  });
+  protected readonly remindingId = signal<string | null>(null);
+  protected readonly remindNotice = signal<string | null>(null);
+  protected readonly remindError = signal<string | null>(null);
   protected readonly summary = computed(() => roundSummary(this.divisionGroups()));
   protected readonly counts = computed(() => filterCounts(this.divisionGroups()));
   protected readonly emptyMessage = computed(() =>
@@ -365,8 +400,26 @@ export class EscadaRodadaComponent {
 
   protected async refresh(): Promise<void> {
     this.refreshing.set(true);
+    this.remindNotice.set(null);
+    this.remindError.set(null);
     await this.fetch(this.ladder().id, this.ladder().currentRound);
     this.refreshing.set(false);
+  }
+
+  protected async remind(group: LadderGroup): Promise<void> {
+    if (this.remindingId()) return;
+    this.remindingId.set(group.id);
+    this.remindNotice.set(null);
+    this.remindError.set(null);
+    try {
+      const { remindedAtMs } = await this.api.remindScheduler(this.ladder().id, group.id);
+      this.groups.update((list) => list.map((g) => (g.id === group.id ? { ...g, schedulerRemindedAtMs: remindedAtMs } : g)));
+      this.remindNotice.set(`Lembrete enviado para ${athleteName(group, group.responsibleId)}, que marca o jogo do Grupo ${group.index}.`);
+    } catch (e) {
+      this.remindError.set(friendlyLadderError(e, 'Não foi possível enviar o lembrete. Tente de novo em instantes.'));
+    } finally {
+      this.remindingId.set(null);
+    }
   }
 
   protected async close(): Promise<void> {

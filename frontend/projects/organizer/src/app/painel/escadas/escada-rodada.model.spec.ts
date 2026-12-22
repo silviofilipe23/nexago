@@ -10,6 +10,7 @@ import {
   parseGameDraft,
   parseLadderGroup,
   parseLadderRound,
+  reminderState,
   resultPayload,
   roundSummary,
   scheduleLine,
@@ -153,6 +154,26 @@ describe('escada-rodada.model · situação do grupo', () => {
     expect(msg).toContain('1 grupo(s) com W.O.');
     expect(msg).toContain('próxima rodada é publicada');
     expect(closeRoundMessage([], true)).toContain('o ranking encerra');
+  });
+});
+
+describe('escada-rodada.model · cobrar a data', () => {
+  const HOUR = 60 * 60 * 1000;
+  const now = Date.UTC(2027, 0, 8, 15);
+  const state = (g: LadderGroup, todayKey = '2027-01-08') => reminderState(g, '2027-01-08', todayKey, now);
+
+  it('só cobra grupo sem proposta, até o último dia para propor', () => {
+    expect(state(group())).toEqual({ kind: 'available' });
+    expect(state(group(), '2027-01-09')).toEqual({ kind: 'none' });
+    expect(state(group({ proposals: [{ id: 'x', by: 'p4', startsAt: ts(now), place: '', answers: {} }] }))).toEqual({ kind: 'none' });
+    expect(state(group({ walkovers: [{ uid: 'p4', reason: 'organizer' }] }))).toEqual({ kind: 'none' });
+    expect(state(group({ status: 'closed', outcome: 'not_played' }))).toEqual({ kind: 'none' });
+  });
+
+  it('espera 24h depois do último lembrete', () => {
+    const sentAtMs = now - 24 * HOUR + 1;
+    expect(state(group({ schedulerRemindedAt: ts(sentAtMs) }))).toEqual({ kind: 'cooldown', sentAtMs });
+    expect(state(group({ schedulerRemindedAt: ts(now - 24 * HOUR) }))).toEqual({ kind: 'available' });
   });
 });
 

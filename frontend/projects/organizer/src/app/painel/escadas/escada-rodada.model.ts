@@ -73,6 +73,8 @@ export interface LadderGroup {
   proposals: readonly LadderProposal[];
   fixed: { proposalId: string; by: FixedBy } | null;
   walkovers: Readonly<Record<string, WalkoverReason>>;
+  /** Último lembrete de data a quem marca o jogo (automático ou cobrado aqui). */
+  schedulerRemindedAtMs: number | null;
   resultStatus: GroupResultStatus;
   reportedBy: string | null;
   reportedAtMs: number | null;
@@ -88,6 +90,9 @@ export interface LadderGroup {
 
 /** Prazo para contestar o placar lançado, igual ao `CONTEST_WINDOW_MS` do servidor. */
 export const CONTEST_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** Intervalo entre dois lembretes, igual ao `SCHEDULER_REMINDER_COOLDOWN_MS` do servidor. */
+export const REMINDER_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
 // ── Leitura defensiva dos docs ────────────────────────────────────────────────
 
@@ -190,6 +195,7 @@ export function parseLadderGroup(id: string, raw: Raw | undefined): LadderGroup 
         ? { proposalId: str(fixedRaw['proposalId']), by: (str(fixedRaw['by']) || 'consensus') as FixedBy }
         : null,
     walkovers: parseWalkovers(data['walkovers']),
+    schedulerRemindedAtMs: millisOf(data['schedulerRemindedAt']),
     resultStatus: parseResultStatus(data['resultStatus']),
     reportedBy: str(data['reportedBy']) || null,
     reportedAtMs: millisOf(data['reportedAt']),
@@ -318,6 +324,18 @@ export function scheduleLine(group: LadderGroup): string {
   if (group.proposals.length === 1) return '1 data proposta, sem acordo ainda';
   if (group.proposals.length > 1) return `${group.proposals.length} datas propostas, sem acordo ainda`;
   return `${athleteName(group, group.responsibleId)} ainda não propôs data`;
+}
+
+/** `available`: dá para cobrar a data; `cooldown`: já houve lembrete nas últimas 24h;
+ *  `none`: não há o que cobrar (tem proposta, placar ou W.O., ou o prazo venceu). */
+export type ReminderState = { kind: 'none' | 'available' } | { kind: 'cooldown'; sentAtMs: number };
+
+/** `proposalBy` é o último dia para propor (`roundDeadlines`); `todayKey`, o dia de `nowMs`. */
+export function reminderState(group: LadderGroup, proposalBy: string, todayKey: string, nowMs: number): ReminderState {
+  if (groupSituation(group).key !== 'no_proposal' || todayKey > proposalBy) return { kind: 'none' };
+  const sentAtMs = group.schedulerRemindedAtMs;
+  if (sentAtMs == null || nowMs >= sentAtMs + REMINDER_COOLDOWN_MS) return { kind: 'available' };
+  return { kind: 'cooldown', sentAtMs };
 }
 
 export const WALKOVER_REASON_LABEL: Record<WalkoverReason, string> = {

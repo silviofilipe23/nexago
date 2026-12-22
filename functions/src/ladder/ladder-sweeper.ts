@@ -58,6 +58,7 @@ export async function sweepGroup(
     const actions = evaluateDeadlines(scheduleStateOf(group), window, nowMs);
     patch.deadlines = actions.flags;
     if (actions.remindUid) {
+      patch.schedulerRemindedAt = Timestamp.fromMillis(nowMs);
       notifications.push({
         userId: actions.remindUid, type: "ladder_schedule_reminder", title: ladder.name,
         body: `Você marca o jogo do Grupo ${group.index}. Proponha a data até sexta para não levar W.O.`, data,

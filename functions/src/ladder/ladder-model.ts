@@ -34,6 +34,9 @@ export const INVITES = "ladderInvites";
 /** Prazo para os outros do grupo contestarem o placar lançado. */
 export const CONTEST_WINDOW_MS = 24 * 60 * 60 * 1000;
 
+/** Intervalo mínimo entre dois lembretes de data para quem marca o jogo do grupo. */
+export const SCHEDULER_REMINDER_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+
 export type Data = Record<string, unknown>;
 
 export type LadderStatus = "draft" | "running" | "closed" | "cancelled";
@@ -91,6 +94,8 @@ export interface GroupDoc {
   readonly fixed: FixedDate | null;
   readonly walkovers: Record<string, WalkoverReason>;
   readonly deadlines: DeadlineFlags;
+  /** Último lembrete de data a quem marca o jogo (automático ou cobrado pelo organizador). */
+  readonly schedulerRemindedAt: Timestamp | null;
   readonly resultStatus: ResultStatus;
   readonly reportedBy: string | null;
   readonly reportedAt: Timestamp | null;
@@ -191,6 +196,7 @@ export function parseGroup(data: Data | undefined): GroupDoc {
     fixed,
     walkovers: parseWalkovers(data.walkovers),
     deadlines: (data.deadlines ?? {}) as DeadlineFlags,
+    schedulerRemindedAt: data.schedulerRemindedAt instanceof Timestamp ? data.schedulerRemindedAt : null,
     resultStatus: (str(data.resultStatus) || "none") as ResultStatus,
     reportedBy: typeof data.reportedBy === "string" ? data.reportedBy : null,
     reportedAt: data.reportedAt instanceof Timestamp ? data.reportedAt : null,

@@ -22,6 +22,10 @@ import {
   type LadderDivision,
 } from './escada.model';
 
+const NO_ACCOUNT_NOTICE =
+  'Nenhuma conta com esse nome. Sem conta na nexaGO o atleta não entra no ranking: ele cria a conta no app e depois você o adiciona aqui.';
+const SEARCH_FAILED_NOTICE = 'Não foi possível buscar. Confira a internet e tente de novo.';
+
 /** Onde a busca de conta está aberta: numa linha da lista, ou no fim para adicionar atleta. */
 type SearchTarget = number | 'new';
 
@@ -157,11 +161,8 @@ type SearchTarget = number | 'new';
         <div class="og-imp-results">
           @if (searching()) {
             <span class="og-imp-muted">Buscando…</span>
-          } @else if (searchDone() && results().length === 0) {
-            <span class="og-imp-muted">
-              Nenhuma conta com esse nome. Sem conta na nexaGO o atleta não entra no ranking: ele cria a conta no app e
-              depois você o adiciona aqui.
-            </span>
+          } @else if (searchNotice(); as notice) {
+            <span class="og-imp-muted" role="status">{{ notice }}</span>
           }
           @for (a of results(); track a.uid) {
             @let who = identityOf(a);
@@ -378,7 +379,8 @@ export class EscadaImportarComponent {
   protected readonly searchTarget = signal<SearchTarget | null>(null);
   protected readonly searchTerm = signal('');
   protected readonly searching = signal(false);
-  protected readonly searchDone = signal(false);
+  /** Por que a busca voltou vazia: ninguém com o nome, já está na lista ou falhou. */
+  protected readonly searchNotice = signal<string | null>(null);
   protected readonly results = signal<AthleteSearchResult[]>([]);
 
   protected readonly saving = signal(false);
@@ -430,7 +432,7 @@ export class EscadaImportarComponent {
   protected openSearch(target: SearchTarget): void {
     this.searchTarget.set(target);
     this.results.set([]);
-    this.searchDone.set(false);
+    this.searchNotice.set(null);
     this.searchTerm.set(target === 'new' ? '' : this.parsed()[target]?.name ?? '');
     if (target !== 'new') void this.runSearch();
   }
@@ -444,15 +446,29 @@ export class EscadaImportarComponent {
     const term = this.searchTerm().trim();
     if (term.length < 2) return;
     this.searching.set(true);
+    this.searchNotice.set(null);
     try {
-      const exclude = [...this.takenUids(), ...this.parsed().map((r) => r.athleteId).filter((id): id is string => !!id)];
-      this.results.set(await this.api.search(term, exclude));
+      const listed = [...this.takenUids(), ...this.parsed().map((r) => r.athleteId).filter((id): id is string => !!id)];
+      const found = await this.api.search(term, listed);
+      this.results.set(found);
+      if (found.length === 0) this.searchNotice.set(await this.emptySearchNotice(term, listed));
     } catch {
       this.results.set([]);
+      this.searchNotice.set(SEARCH_FAILED_NOTICE);
     } finally {
       this.searching.set(false);
-      this.searchDone.set(true);
     }
+  }
+
+  /** A busca tira quem já está na lista. Vazia, só uma segunda consulta sem esse corte separa
+   *  "não tem conta" de "já está na lista". */
+  private async emptySearchNotice(term: string, listed: readonly string[]): Promise<string> {
+    if (listed.length === 0) return NO_ACCOUNT_NOTICE;
+    const all = await this.api.search(term, []);
+    if (all.length === 0) return NO_ACCOUNT_NOTICE;
+    return all.length === 1
+      ? `${athleteIdentityLabel(athleteIdentity(all[0]!))} já está na lista.`
+      : 'Todas as contas com esse nome já estão na lista.';
   }
 
   protected pick(target: SearchTarget, athlete: AthleteSearchResult): void {
@@ -463,7 +479,7 @@ export class EscadaImportarComponent {
       // Continua aberta para adicionar o próximo.
       this.searchTerm.set('');
       this.results.set([]);
-      this.searchDone.set(false);
+      this.searchNotice.set(null);
       return;
     }
     this.patchRow(target, (r) => ({ ...r, athleteId: athlete.uid, athleteName: name }));

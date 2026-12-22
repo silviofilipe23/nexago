@@ -18,6 +18,10 @@ import { promoteAthleteLevel } from '../data/organizer-ops.service';
 import { levelCodeFor, shortLevelLabel, teamLevelScore, teamLevelsSummary, teamScoreLabel, type AthleteRatingLite, type TeamLevelScore } from '../data/team-level-score';
 import type { OrganizerTournament, OrganizerTournamentCategory } from '../data/tournament.model';
 import { getTournament } from '../data/tournaments-repository';
+import { isKingOfBeachCategory } from '../data/kob-category';
+import { KOB_MIN_GROUP_SIZE } from '../data/tournament-create.model';
+import { kobWords } from '../data/kob-words';
+import { OgKobPlanoComponent } from '../ui/kob-plano.component';
 import { OgAvatarComponent } from '../ui/avatar.component';
 import { OgIconComponent } from '../ui/icon.component';
 import { OgPageHeaderComponent } from '../ui/page-header.component';
@@ -49,6 +53,7 @@ export function categoryFormatLabel(raw: string | null | undefined): string {
     round_robin: 'Todos contra todos',
     groups_repechage: 'Grupos + rep.',
     king_of_court: 'King of the Court',
+    king_of_beach: 'Rei/Rainha da Praia',
   };
   const key = (raw ?? '').trim();
   // Categoria sem formato é o padrão da geração (grupos + mata-mata). Formato
@@ -64,13 +69,13 @@ export function categoryFormatLabel(raw: string | null | undefined): string {
 @Component({
   selector: 'og-categoria-detalhe',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, OgPageHeaderComponent, OgIconComponent, OgPillComponent, OgAvatarComponent, OgAthleteLevelDialogComponent, QualifyRebalanceComponent],
+  imports: [RouterLink, OgPageHeaderComponent, OgIconComponent, OgPillComponent, OgAvatarComponent, OgKobPlanoComponent, OgAthleteLevelDialogComponent, QualifyRebalanceComponent],
   host: {
     /** Largura do slot = maior elenco da lista (1–5); nomes ficam alinhados sem reservar 5 à toa. */
     '[style.--cat-avatar-n]': 'maxAvatarStack()',
   },
   template: `
-    <og-page-header title="Equipes" [subtitle]="headerSubtitle()">
+    <og-page-header [title]="isKob() ? 'Atletas' : 'Equipes'" [subtitle]="headerSubtitle()">
       <!-- Edição da categoria = wizard do torneio em modo edição, já no passo "Categorias" e com
            o builder desta categoria aberto (ver applyDeepLink em criar-torneio.component.ts). -->
       <a class="og-ghost-btn" routerLink="/painel/novo-torneio" [queryParams]="{ editar: id(), passo: 'categories', categoria: editCategoryId() }">
@@ -101,11 +106,15 @@ export function categoryFormatLabel(raw: string | null | undefined): string {
           </button>
         } @else if (canDrawBracket()) {
           <a class="og-mini-btn og-mini-btn-primary" [routerLink]="['/painel/eventos', id(), 'categorias', catId(), 'seeds']">
-            <og-icon name="bracket" [size]="14" />Sortear chave
+            <og-icon name="bracket" [size]="14" />{{ isKob() ? 'Gerar grupos' : 'Sortear chave' }}
           </a>
         } @else {
           <span class="og-draw-hint">
-            Chave a partir de {{ minTeams }} duplas confirmadas (pagas, fora da espera e com dupla completa) — há {{ eligibleCount() }}.
+            @if (isKob()) {
+              Grupos a partir de {{ kobMinAthletes }} atletas com inscrição paga e fora da espera. Agora: {{ eligibleCount() }}.
+            } @else {
+              Chave a partir de {{ minTeams }} duplas confirmadas (pagas, fora da espera e com dupla completa) — há {{ eligibleCount() }}.
+            }
           </span>
         }
       }
@@ -149,6 +158,15 @@ export function categoryFormatLabel(raw: string | null | undefined): string {
             <div class="og-kpi-value sm" style="font-size:15px;margin-top:10px">{{ formatLabel() }}</div>
           </div>
         </div>
+
+        @if (kobPlan(); as plan) {
+          <div class="og-card">
+            <og-kob-plano [heading]="kobPlanHeading()" [config]="plan" [gender]="category()!.gender" />
+            @if (matches().length > 0) {
+              <p class="og-categoria-plan-note">Este é o plano do cadastro. Os grupos gerados seguem os atletas confirmados.</p>
+            }
+          </div>
+        }
 
         <div class="og-card og-card-pad-0 og-categoria-card" style="flex:1;min-height:0">
           <div class="og-table-body" style="padding:4px 20px">
@@ -352,6 +370,13 @@ export function categoryFormatLabel(raw: string | null | undefined): string {
       padding: 8px 0;
       margin: 0;
     }
+    .og-categoria-plan-note {
+      margin: 12px 0 0;
+      font-family: var(--nx-font-ui);
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--nx-text-mute);
+    }
     .og-draw-hint {
       max-width: 320px;
       font-family: var(--nx-font-ui);
@@ -525,7 +550,15 @@ export class CategoriaDetalheComponent {
    *  quem está na fila de espera ou ainda sem parceiro. */
   protected readonly eligibleCount = computed(() => countBracketEligible(this.inscriptions()));
 
-  protected readonly canDrawBracket = computed(() => this.eligibleCount() >= MIN_TEAMS_FOR_BRACKET);
+  protected readonly isKob = computed(() => isKingOfBeachCategory(this.category()));
+  protected readonly kobPlan = computed(() => (this.isKob() ? (this.category()?.kobConfig ?? null) : null));
+  /** "Plano · Rainha da Praia": o nome da categoria pode ser outro. */
+  protected readonly kobPlanHeading = computed(() => `Plano · ${kobWords(this.category()?.gender).fullTitle}`);
+  protected readonly kobMinAthletes = KOB_MIN_GROUP_SIZE;
+
+  protected readonly canDrawBracket = computed(
+    () => this.eligibleCount() >= (this.isKob() ? KOB_MIN_GROUP_SIZE : MIN_TEAMS_FOR_BRACKET),
+  );
 
   /** Maior stack de avatares na lista — define a largura comum do slot (nomes alinhados). */
   protected readonly maxAvatarStack = computed(() => {

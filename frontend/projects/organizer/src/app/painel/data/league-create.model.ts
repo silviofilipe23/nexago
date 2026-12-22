@@ -187,6 +187,14 @@ export function reviewRankingSummary(draft: LeagueCreateDraft): string {
   return `${COUNTING_MODE_LABEL[draft.countingStagesMode]} · ${table}`;
 }
 
+/** Rei/Rainha da Praia é individual e não pontua: não existe em liga. `null` = nada a corrigir. */
+export function leagueBracketError(draft: LeagueCreateDraft): string | null {
+  const category = draft.categories.find((c) => c.bracketSystem === 'kingOfBeach');
+  if (!category) return null;
+  const label = category.name.trim() || suggestCategoryName(category);
+  return `A categoria "${label}" usa Rei/Rainha da Praia, que não está disponível em ligas. Remova essa categoria para continuar.`;
+}
+
 export function isValidLeagueForPublish(draft: LeagueCreateDraft): boolean {
   return (
     draft.name.trim().length > 0 &&
@@ -196,7 +204,8 @@ export function isValidLeagueForPublish(draft: LeagueCreateDraft): boolean {
     draft.seasonEndAt >= draft.seasonStartAt &&
     draft.categories.length > 0 &&
     // KOTC só em vôlei de praia (as etapas herdam o formato da categoria).
-    draft.categories.every((c) => bracketSystemsForSport(draft.sport).includes(c.bracketSystem))
+    draft.categories.every((c) => bracketSystemsForSport(draft.sport).includes(c.bracketSystem)) &&
+    leagueBracketError(draft) === null
   );
 }
 
@@ -385,6 +394,8 @@ function stageTournamentMap(params: { league: LeagueCreateDraft; stage: LeagueSt
 
 export async function publishLeague(params: { draft: LeagueCreateDraft; managerId: string }): Promise<string> {
   const { draft, managerId } = params;
+  const bracketError = leagueBracketError(draft);
+  if (bracketError) throw new Error(bracketError);
   if (!isValidLeagueForPublish(draft)) throw new Error('Dados da liga incompletos.');
   const definedStages = draft.stages.filter((s) => s.status === 'defined');
   if (definedStages.length === 0) throw new Error('Defina ao menos uma etapa antes de publicar o circuito.');

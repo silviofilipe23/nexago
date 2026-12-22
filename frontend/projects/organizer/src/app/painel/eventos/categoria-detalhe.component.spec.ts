@@ -326,3 +326,51 @@ describe('CategoriaDetalheComponent — qualify', () => {
     expect(el.textContent).toContain('via qualify');
   });
 });
+
+describe('CategoriaDetalheComponent · Rei/Rainha da Praia', () => {
+  async function mount(inscriptions: TournamentInscription[]): Promise<HTMLElement> {
+    await TestBed.configureTestingModule({
+      imports: [CategoriaDetalheComponent],
+      providers: [provideZonelessChangeDetection(), provideRouter([])],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(CategoriaDetalheComponent);
+    fixture.componentRef.setInput('catId', 'femB');
+    await fixture.whenStable();
+    const internals = fixture.componentInstance as unknown as Internals;
+    const base = tournament();
+    internals.tournament.set({
+      ...base,
+      categories: [
+        {
+          ...base.categories[0]!,
+          name: 'Rainha Open',
+          gender: 'female',
+          teamSize: 1,
+          maxTeams: 15,
+          bracketFormat: 'king_of_beach',
+          kobConfig: { groupCount: 3, groupSize: 5, qualifiers: 4, pointsPerWin: 3 },
+        },
+      ],
+    });
+    internals.inscriptions.set(inscriptions);
+    await fixture.whenStable();
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  it('mostra o plano do formato, no gênero da categoria', async () => {
+    const el = await mount([]);
+    const plan = el.querySelector('og-kob-plano')!.textContent!;
+    expect(plan).toContain('Rainha da Praia');
+    expect(plan).toContain('Passam as três 1ªs e a melhor 2ª');
+    expect(el.textContent).toContain('Rei/Rainha da Praia');
+    expect(el.textContent).not.toMatch(/dupla completa|kob/i);
+  });
+
+  it('só libera gerar os grupos com 4 confirmados', async () => {
+    const three = ['a', 'b', 'c'].map((id) => inscription({ id, teamSize: 1 }));
+    expect((await mount(three)).querySelector('a[href$="/seeds"]')).toBeNull();
+    TestBed.resetTestingModule();
+    const link = (await mount([...three, inscription({ id: 'd', teamSize: 1 })])).querySelector('a[href$="/seeds"]');
+    expect(link?.textContent).toContain('Gerar grupos');
+  });
+});

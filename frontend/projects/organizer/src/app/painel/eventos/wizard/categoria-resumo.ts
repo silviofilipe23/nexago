@@ -5,10 +5,12 @@ import {
   knockoutPhaseLabel,
   planGroupsKnockout,
 } from '../../data/groups-knockout-plan';
+import { kobPlanLine } from '../../data/kob-plan-summary';
 import {
   BEST_OF_LABEL,
   BRACKET_SYSTEM_DESCRIPTION,
   categoryUnitLabel,
+  kobTitle,
   type TournamentCategoryDraft,
 } from '../../data/tournament-create.model';
 
@@ -70,6 +72,8 @@ export function categoryStructureSummary(c: TournamentCategoryDraft): CategorySt
       };
     case 'doubleElimination':
       return { title: `${c.spots} ${unit} na chave`, detail: 'Quem perde duas vezes está fora.' };
+    case 'kingOfBeach':
+      return { title: kobTitle(c.gender), detail: kobPlanLine(c.kob, c.gender) };
     case 'kingOfCourt':
       return null;
     default:

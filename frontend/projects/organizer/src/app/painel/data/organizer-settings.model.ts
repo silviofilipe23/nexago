@@ -23,6 +23,7 @@ import {
   type TournamentSport,
   type TournamentVisibility,
   KNOWN_TOURNAMENT_SPORTS,
+  SUPPORTED_BRACKET_SYSTEMS,
   bracketSystemsForSport,
   onlinePaymentMethodsOf,
   suggestedScoringProfile,
@@ -192,6 +193,12 @@ function oneOf<T extends string>(v: unknown, allowed: readonly T[], fallback: T)
 }
 
 const SPORTS = KNOWN_TOURNAMENT_SPORTS;
+/** Formatos que podem ser o padrão das categorias novas. Rei/Rainha da Praia fica de fora: exige
+ *  inscrição individual e configuração própria, escolhidas categoria a categoria. */
+export const DEFAULT_BRACKET_SYSTEM_OPTIONS: readonly TournamentBracketSystem[] = SUPPORTED_BRACKET_SYSTEMS.filter(
+  (system) => system !== 'kingOfBeach',
+);
+
 const BRACKET_SYSTEMS: readonly TournamentBracketSystem[] = [
   'groupsThenKnockout',
   'singleElimination',

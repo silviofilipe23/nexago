@@ -20,10 +20,11 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import { deleteObject, getDownloadURL, ref, uploadBytes } from 'firebase/storage';
-import { sportLabel } from '@nexago/sports';
+import { scoringProfileFromRaw, sportLabel } from '@nexago/sports';
 import { organizerFirestore } from './firestore';
 import { organizerStorage } from './storage';
 import { collectedFromDoc } from './tournament-collected';
+import { isKingOfBeachCategory, KING_OF_BEACH_FORMAT, kobCategoryOpsFrom, kobConfigFromRaw } from './kob-category';
 import { kocClampMaxPerRound, parseKocPhases, type KocPhaseSpec } from './koc-phase-plan';
 import { qualifyLinksFromRaw } from './qualify-link';
 import { roleFromStaffMirror } from './tournament-role';
@@ -110,6 +111,11 @@ function extraQualifiersOf(v: unknown): number {
   return typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : 0;
 }
 
+function setTargetOf(raw: unknown): number | null {
+  const profile = scoringProfileFromRaw(raw);
+  return profile?.kind === 'sets_points' ? profile.setTarget : null;
+}
+
 /** Exportada para teste: é aqui que o que o WIZARD gravou vira a categoria que
  *  a tela de gerar chave lê. Um campo que o wizard grava e esta função não lê
  *  não dá erro em lugar nenhum — a chave só nasce com outra forma. */
@@ -146,7 +152,9 @@ export function categoryFromRaw(raw: unknown): OrganizerTournamentCategory | nul
       numberOf(o['kocMaxTeamsPerRound']) ?? numberOf(o['maxTeamsPerRound']),
     ),
     kocRoundDurationSec: numberOf(o['roundDurationSec']) ?? 900,
+    ...(optionalStr(o['bracketFormat']) === KING_OF_BEACH_FORMAT ? { kobConfig: kobConfigFromRaw(o['kobConfig']) } : {}),
     bestOf: optionalStr(o['bestOf']),
+    setTarget: setTargetOf(o['scoringProfile']),
     uniformType: optionalStr(o['uniformType']),
     uniformNumberOnShirt: o['uniformNumberOnShirt'] === true,
     uniformNameOnShirt: o['uniformNameOnShirt'] === true,
@@ -277,6 +285,11 @@ function qualifyOpsOf(categoryOps: unknown, categoryId: string): { qualifyDrift?
   };
 }
 
+/** Rei/Rainha da Praia: as fases já geradas. Vazio nas outras modalidades. */
+function kobOpsOf(categoryOps: unknown, category: OrganizerTournamentCategory): Pick<OrganizerTournamentCategory, 'kobOps'> {
+  return isKingOfBeachCategory(category) ? { kobOps: kobCategoryOpsFrom(categoryOps, category.id) } : {};
+}
+
 /** Classificados por grupo de fato, na mesma ordem do servidor ao gerar a chave
  *  (`organizer-category-ops.ts`) e do app (`tournament_document_mapper.dart`):
  *  bracketConfig → categoria → 2 (o default já vem de `categoryFromRaw`). */
@@ -308,7 +321,7 @@ export function tournamentFromDoc(id: string, data: Record<string, unknown>, myR
     ? data['categories']
         .map(categoryFromRaw)
         .filter((c): c is OrganizerTournamentCategory => c != null)
-        .map((c) => ({ ...c, bracketQualifiersPerGroup: bracketQualifiersPerGroupOf(data['categoryOps'], c.id), bracketOverallQualifiers: bracketOverallQualifiersOf(data['categoryOps'], c.id), bracketExtraQualifiers: bracketExtraQualifiersOf(data['categoryOps'], c.id), bracketStatus: bracketStatusOf(data['categoryOps'], c.id), ...qualifyOpsOf(data['categoryOps'], c.id) }))
+        .map((c) => ({ ...c, bracketQualifiersPerGroup: bracketQualifiersPerGroupOf(data['categoryOps'], c.id), bracketOverallQualifiers: bracketOverallQualifiersOf(data['categoryOps'], c.id), bracketExtraQualifiers: bracketExtraQualifiersOf(data['categoryOps'], c.id), bracketStatus: bracketStatusOf(data['categoryOps'], c.id), ...qualifyOpsOf(data['categoryOps'], c.id), ...kobOpsOf(data['categoryOps'], c) }))
     : [];
   const capacityFallback = categories.reduce((sum, c) => sum + (c.maxTeams ?? 0), 0);
   const statusRaw = optionalStr(data['listingStatus']) ?? optionalStr(data['status']) ?? '';

@@ -6,6 +6,7 @@ import {
   clampOrganizerDefault,
   parseOrganizerSettings,
   type OrganizerEventDefaults,
+  DEFAULT_BRACKET_SYSTEM_OPTIONS,
 } from './organizer-settings.model';
 import { emptyCategoryDraft, emptyTournamentDraft } from './tournament-create.model';
 
@@ -184,5 +185,13 @@ describe('organizer-settings', () => {
       expect(out.spots).toBe(32);
       expect(out.teamsPerGroup).toBe(5);
     });
+  });
+});
+
+describe('formato padrão do organizador', () => {
+  it('não oferece nem lê Rei/Rainha da Praia', () => {
+    expect(DEFAULT_BRACKET_SYSTEM_OPTIONS).toContain('kingOfCourt');
+    expect(DEFAULT_BRACKET_SYSTEM_OPTIONS).not.toContain('kingOfBeach');
+    expect(parseOrganizerSettings({ organizerDefaults: { bracketSystem: 'kingOfBeach' } }).defaults.bracketSystem).toBe('groupsThenKnockout');
   });
 });

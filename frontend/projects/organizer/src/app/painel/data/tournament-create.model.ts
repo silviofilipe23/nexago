@@ -405,9 +405,9 @@ export const BRACKET_SYSTEM_SHORT_LABEL: Record<TournamentBracketSystem, string>
 export const BRACKET_SYSTEM_DESCRIPTION: Record<TournamentBracketSystem, string> = {
   groupsThenKnockout: 'Grupos classificatórios e depois eliminatória. O mais comum em torneios de praia.',
   singleElimination: 'Eliminação direta do início ao fim.',
-  roundRobin: 'Pontos corridos — todos se enfrentam.',
+  roundRobin: 'Pontos corridos: todos se enfrentam.',
   groupsWithRepechage: 'Quem perde cedo ganha uma segunda chance.',
-  doubleElimination: 'Dupla eliminatória — sem fase de grupos.',
+  doubleElimination: 'Dupla eliminatória, sem fase de grupos.',
   kingOfCourt: 'Rodadas de 3 a 5 duplas na mesma quadra. Só quem está no trono pontua.',
   kingOfBeach: 'Inscrição individual. As duplas mudam a cada rodada e a classificação é por atleta.',
 };
@@ -418,7 +418,7 @@ const BEACH_VOLLEYBALL_ONLY_SYSTEMS: readonly TournamentBracketSystem[] = ['king
 
 /** Formatos que o wizard oferece, na ordem da tela. */
 export function bracketSystemsForSport(sport: TournamentSport): TournamentBracketSystem[] {
-  const all: TournamentBracketSystem[] = ['groupsThenKnockout', 'singleElimination', 'doubleElimination', 'kingOfCourt', 'kingOfBeach', 'roundRobin', 'groupsWithRepechage'];
+  const all: TournamentBracketSystem[] = ['groupsThenKnockout', 'singleElimination', 'doubleElimination', 'kingOfBeach', 'kingOfCourt', 'roundRobin', 'groupsWithRepechage'];
   return sport === 'beachVolleyball' ? all : all.filter((s) => !BEACH_VOLLEYBALL_ONLY_SYSTEMS.includes(s));
 }
 
@@ -795,6 +795,7 @@ export function bracketSystemFromRaw(raw: string): TournamentBracketSystem | nul
 }
 
 export function suggestCategoryName(category: TournamentCategoryDraft): string {
+  if (category.bracketSystem === 'kingOfBeach') return kobTitle(category.gender);
   const parts: string[] = [];
   if (isTeamDispute(category.dispute)) {
     parts.push(DISPUTE_LABEL[category.dispute]);

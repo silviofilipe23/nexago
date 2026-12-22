@@ -10,6 +10,7 @@ import {
 } from '../data/groups-knockout-plan';
 import { OrganizerSettingsError, saveOrganizerDefaults } from '../data/organizer-settings-repository';
 import {
+  DEFAULT_BRACKET_SYSTEM_OPTIONS,
   DEFAULT_ORGANIZER_EVENT_DEFAULTS,
   ORGANIZER_DEFAULTS_RANGE,
   clampOrganizerDefault,
@@ -22,7 +23,6 @@ import {
   KNOWN_TOURNAMENT_SPORTS,
   ONLINE_PAYMENT_OPTIONS,
   SPORT_LABEL,
-  SUPPORTED_BRACKET_SYSTEMS,
   type TournamentBestOf,
   type TournamentBracketSystem,
   onlinePaymentLabel,
@@ -228,8 +228,8 @@ export class OgConfigRegrasCardComponent {
   protected readonly sports = SPORTS;
   protected readonly bestOfs = BEST_OFS;
   /** Só os formatos com geração de chave implementada — default que nasce bloqueado no wizard
-   *  seria uma armadilha. */
-  protected readonly bracketSystems = SUPPORTED_BRACKET_SYSTEMS;
+   *  seria uma armadilha. Sem Rei/Rainha da Praia, que se escolhe categoria a categoria. */
+  protected readonly bracketSystems = DEFAULT_BRACKET_SYSTEM_OPTIONS;
   protected readonly sportLabel = SPORT_LABEL;
   protected readonly bracketLabel = BRACKET_SYSTEM_LABEL;
   protected readonly bestOfLabel = BEST_OF_LABEL;

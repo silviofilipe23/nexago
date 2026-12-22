@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { OgIconComponent } from '../../ui/icon.component';
+import { OgIconComponent, type OgIconName } from '../../ui/icon.component';
 import type { CategoryStructureSummary } from './categoria-resumo';
 
 /** Uma linha da lista de especificações do resumo. `tone` muda só a cor do valor. */
@@ -18,6 +18,9 @@ export interface CategorySummarySpec {
   host: { class: 'og-card og-cat-resumo' },
   template: `
     <header class="og-cat-resumo-head">
+      @if (icon(); as name) {
+        <span class="og-cat-resumo-icon"><og-icon [name]="name" [size]="22" /></span>
+      }
       <div class="og-cat-resumo-kicker">Resumo da categoria</div>
       <h2 class="og-cat-resumo-name">{{ name() }}</h2>
       @if (tags().length > 0) {
@@ -56,6 +59,9 @@ export interface CategorySummarySpec {
       <button type="button" class="og-mini-btn" [disabled]="saveDisabled()" (click)="saveAndNew.emit()">
         <og-icon name="plus" [size]="15" />Salvar e criar outra
       </button>
+      @if (note()) {
+        <p class="og-cat-resumo-note">{{ note() }}</p>
+      }
     </div>
   `,
   styles: `
@@ -66,6 +72,22 @@ export interface CategorySummarySpec {
       display: flex;
       flex-direction: column;
       gap: 8px;
+    }
+    .og-cat-resumo-icon {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      border-radius: var(--nx-r-3);
+      background: var(--nx-surface-2);
+      color: var(--nx-text);
+    }
+    .og-cat-resumo-note {
+      margin: 6px 0 0;
+      font-family: var(--nx-font-ui);
+      font-size: 12.5px;
+      line-height: 1.5;
+      color: var(--nx-text-mute);
     }
     .og-cat-resumo-kicker,
     .og-cat-resumo-label {
@@ -200,6 +222,9 @@ export class OgCategoriaResumoComponent {
   readonly structure = input<CategoryStructureSummary | null>(null);
   readonly specs = input<readonly CategorySummarySpec[]>([]);
   readonly saveDisabled = input(false);
+  readonly icon = input<OgIconName | null>(null);
+  /** Aviso abaixo das ações de salvar. */
+  readonly note = input('');
 
   readonly save = output<void>();
   readonly saveAndNew = output<void>();

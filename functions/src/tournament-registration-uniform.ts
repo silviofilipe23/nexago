@@ -46,8 +46,11 @@ export function isTeamUniformRegistration(
  * Slot do uniforme de [uid] nesta inscrição, ou `null` quando ele não é um dos
  * atletas dela (o chamador transforma isso em `permission-denied`).
  *
- * [team] é o doc de `teams/{registration.teamId}` quando existe; em reserva
- * solo ele é `null` e a decisão sai da própria inscrição.
+ * [team] é o doc de `teams/{registration.teamId}` quando existe. Ele diz QUEM é
+ * da dupla, mas não em qual slot: a equipe é reaproveitada entre torneios e
+ * guarda a ordem da primeira inscrição, enquanto os clientes, o aceite do
+ * convite e a substituição usam a ordem DESTA inscrição. Gravar pela ordem da
+ * equipe punha o uniforme no slot do parceiro.
  */
 export function resolveUniformSlot(
   registration: Record<string, unknown> | null | undefined,
@@ -67,7 +70,11 @@ export function resolveUniformSlot(
       isTeamRegistration && extractTeamMemberUids(team).includes(caller);
     if (!isPlayer1 && !isPlayer2 && !isMember) return null;
     if (isTeamRegistration) return "byUid";
-    return isPlayer1 ? "player1" : "player2";
+    const slot1Uid =
+      trimmed(registration.player1Id) || participantUidsOf(registration)[0];
+    // Inscrição antiga, sem elenco no doc: só a equipe sabe a ordem.
+    if (!slot1Uid) return isPlayer1 ? "player1" : "player2";
+    return slot1Uid === caller ? "player1" : "player2";
   }
 
   // Reserva solo (ou equipe sem doc): a inscrição responde por si.

@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import 'tournament_discovery_models.dart';
+import 'tournament_listing_status.dart';
 import 'tournament_payment_mode.dart';
 import 'tournament_uniform_selection.dart';
 
@@ -257,10 +258,20 @@ RegistrationProgress? buildRegistrationProgress(
   );
 }
 
+/// O torneio foi cancelado ou encerrado pelo organizador. Só o status GRAVADO
+/// conta: o derivado (`listingStatus`) vira "concluído" já no começo do último
+/// dia, quando ainda dá pra resolver pendência.
+bool _tournamentIsOver(MyTournamentRegistration registration) {
+  if (registration.tournamentIsCancelled) return true;
+  final status = listingStatusFromRaw(registration.listingStatusRaw);
+  return status != null && isTournamentTerminal(status);
+}
+
 /// Torneio/categoria que não resolve é descartado (não renderiza bloco
-/// quebrado). Torneio cancelado também sai: a trilha existe pra empurrar o
-/// atleta pro próximo passo, e não há próximo passo num torneio que não vai
-/// acontecer. Ordena por início do torneio, crescente; sem data vai pro fim.
+/// quebrado). Torneio cancelado ou encerrado também sai: a trilha existe pra
+/// empurrar o atleta pro próximo passo, e não há próximo passo num torneio que
+/// não vai acontecer ou já aconteceu (ex.: pago e jogado sem escolher o
+/// uniforme). Ordena por início do torneio, crescente; sem data vai pro fim.
 List<RegistrationProgress> buildInProgressRegistrations(
   List<MyTournamentRegistration> registrations, {
   required String myUid,
@@ -269,7 +280,7 @@ List<RegistrationProgress> buildInProgressRegistrations(
 }) {
   final items = <RegistrationProgress>[];
   for (final registration in registrations) {
-    if (registration.tournamentIsCancelled) continue;
+    if (_tournamentIsOver(registration)) continue;
     String? partnerUid;
     for (final uid in registration.participantUids) {
       if (uid != myUid) {

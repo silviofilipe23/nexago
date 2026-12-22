@@ -3,7 +3,11 @@ import {
   type AthleteTournamentRegistration,
   type RegistrationUniformSlot,
 } from '../data/tournament-registrations-repository';
-import type { TournamentCategoryOffer, TournamentSummary } from '../data/tournaments-repository';
+import {
+  tournamentIsFinishedOrCancelled,
+  type TournamentCategoryOffer,
+  type TournamentSummary,
+} from '../data/tournaments-repository';
 import { categoryRequiresUniform, isUniformSelectionComplete } from '../tournaments/tournament-uniform';
 
 /** Acompanhamento de inscrição do painel: dado o doc cru da inscrição + torneio + categoria,
@@ -223,9 +227,9 @@ export function buildRegistrationProgress(input: RegistrationProgressInput): Reg
 }
 
 /** Torneio/categoria que não resolve é descartado (não renderiza bloco quebrado). Torneio
- *  cancelado também sai: a trilha existe pra empurrar o atleta pro próximo passo, e não há
- *  próximo passo num torneio que não vai acontecer — o CTA levaria a uma inscrição que o
- *  backend recusa. Ordena por início do torneio, crescente; sem data vai pro fim. */
+ *  cancelado ou encerrado também sai: a trilha existe pra empurrar o atleta pro próximo passo, e
+ *  não há próximo passo num torneio que não vai acontecer ou já aconteceu — o CTA levaria a uma
+ *  inscrição que o backend recusa. Ordena por início do torneio, crescente; sem data vai pro fim. */
 export function buildInProgressRegistrations(
   registrations: readonly AthleteTournamentRegistration[],
   tournaments: ReadonlyMap<string, TournamentSummary>,
@@ -237,7 +241,7 @@ export function buildInProgressRegistrations(
     .flatMap((registration) => {
       const tournament = tournaments.get(registration.tournamentId);
       const category = tournament?.categories.find((c) => c.id === registration.categoryId);
-      if (!tournament || !category || tournament.isCancelled) return [];
+      if (!tournament || !category || tournamentIsFinishedOrCancelled(tournament)) return [];
       const partnerUid = registration.participantUids.find((uid) => uid !== myUid) ?? null;
       const progress = buildRegistrationProgress({
         registration,

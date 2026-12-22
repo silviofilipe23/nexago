@@ -217,6 +217,25 @@ OrganizerUniformAthleteRow? _athleteRow({
   );
 }
 
+/// Dupla na ordem dos slots de uniforme: a da INSCRIÇÃO, não a da equipe. A
+/// equipe é reaproveitada entre torneios e guarda a ordem da primeira
+/// inscrição; segui-la trocaria o uniforme de um atleta pelo do outro.
+(String, String) _uidsInUniformSlotOrder(
+  Map<String, dynamic> inscription,
+  Map<String, dynamic> team,
+) {
+  final p1 = (team['player1Id'] as String?)?.trim() ?? '';
+  final p2 = (team['player2Id'] as String?)?.trim() ?? '';
+  final ownerId = (inscription['player1Id'] as String?)?.trim() ?? '';
+  final participants = inscription['participantUids'];
+  final slot1Uid = ownerId.isNotEmpty
+      ? ownerId
+      : participants is List && participants.isNotEmpty
+          ? participants.first.toString().trim()
+          : '';
+  return slot1Uid.isNotEmpty && slot1Uid == p2 ? (p2, p1) : (p1, p2);
+}
+
 List<OrganizerUniformAthleteRow> flattenInscriptionsToUniformRows({
   required List<OrganizerInscriptionWithTeam> inscriptions,
   required List<OrganizerUniformCategoryConfig> categoryConfigs,
@@ -232,8 +251,7 @@ List<OrganizerUniformAthleteRow> flattenInscriptionsToUniformRows({
 
     final team = entry.team;
     if (team == null) continue;
-    final p1Id = (team['player1Id'] as String?)?.trim() ?? '';
-    final p2Id = (team['player2Id'] as String?)?.trim() ?? '';
+    final (p1Id, p2Id) = _uidsInUniformSlotOrder(inscription, team);
     final p1Name = p1Id.isNotEmpty
         ? uniformAthleteDisplayLabel(
             profilesByUid[p1Id] ?? AppUserProfile(uid: p1Id),

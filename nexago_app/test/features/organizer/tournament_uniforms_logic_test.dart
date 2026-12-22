@@ -82,6 +82,34 @@ void main() {
       expect(rows[1].isComplete, isTrue);
     });
 
+    test('segue a ordem da inscrição quando a equipe tem a ordem inversa', () {
+      final entry = _inscription(
+        registrationId: 'r1',
+        categoryId: 'sub19m',
+        sizeTopPlayer1: 'M',
+        jerseyNumberPlayer1: 7,
+        sizeTopPlayer2: 'G',
+        jerseyNumberPlayer2: 12,
+      );
+      final rows = flattenInscriptionsToUniformRows(
+        inscriptions: [
+          (
+            registrationId: entry.registrationId,
+            inscription: {
+              ...entry.inscription,
+              'participantUids': ['u2', 'u1'],
+            },
+            team: entry.team,
+          ),
+        ],
+        categoryConfigs: _kitConfigs(),
+        profilesByUid: _profiles(),
+      );
+
+      final sizeByUid = {for (final r in rows) r.athleteUid: r.sizeTop};
+      expect(sizeByUid, {'u2': 'M', 'u1': 'G'});
+    });
+
     test('reads jersey name from inscription when configured', () {
       final configs = [
         const OrganizerUniformCategoryConfig(

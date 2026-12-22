@@ -153,7 +153,8 @@ export interface ScheduleShift {
 /**
  * Recalcula a fila de UMA quadra a partir da âncora, reaproveitando o mesmo
  * núcleo guloso de `autoScheduleTournamentDay` (`allocateCourtSlots`), mas só
- * sobre as partidas daquela quadra/dia que ainda não começaram. O descanso
+ * sobre as partidas daquela quadra/dia que ainda não começaram. Só o ATRASO
+ * de uma partida faz o descanso ceder (`cascadeTeamStart`); fora isso, o descanso
  * mínimo (`minRestMin`) continua respeitado mesmo contra partidas em OUTRAS
  * quadras: `teamBusyUntil` é semeado com o dia inteiro, não só a quadra.
  */
@@ -200,7 +201,7 @@ export async function recalculateCourtSchedule(
   const reassignIds = new Set(reassign.map((doc) => doc.id));
   // Jogos das equipes que a cascata NÃO mexe (outras quadras, e o que já passou
   // nesta), guardados como intervalos: o jogo que a equipe fará mais tarde em
-  // outra quadra só empurra a fila se os dois se sobrepõem, com o descanso.
+  // outra quadra só empurra a fila se os dois se sobrepõem.
   const teamGames: Record<string, TeamGame[]> = {};
   for (const doc of allMatches) {
     if (reassignIds.has(doc.id)) continue;
@@ -222,11 +223,13 @@ export async function recalculateCourtSchedule(
   const now = config.now ?? new Date();
   const leadFloor = new Date(now.getTime() + MIN_ANTICIPATION_LEAD_MIN * 60 * 1000);
   const minStartById: Record<string, Date> = {};
+  const publishedStartById: Record<string, Date> = {};
   for (const doc of reassign) {
     const published = doc.data().scheduleTime as Timestamp | undefined;
     if (!published) continue; // sem horário publicado não há promessa a proteger
     const publishedStart = published.toDate();
     minStartById[doc.id] = leadFloor < publishedStart ? leadFloor : publishedStart;
+    publishedStartById[doc.id] = publishedStart;
   }
 
   const slots = allocateCourtSlots({
@@ -235,6 +238,7 @@ export async function recalculateCourtSchedule(
     courtBusyUntil: {[trigger.courtId]: trigger.anchor},
     teamBusyUntil: {},
     teamGames,
+    publishedStartById,
     durationMin: config.durationMin,
     minRestMin: config.minRestMin,
     avoidAthleteConflict: true,

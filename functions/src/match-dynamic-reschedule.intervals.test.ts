@@ -9,7 +9,8 @@ import {artifactsMatchesPath, getFirebaseProjectId} from "./firebase-paths";
 /**
  * Equipes fixas alternando entre duas quadras. A cascata recalcula UMA quadra,
  * e o jogo que a equipe fará MAIS TARDE na outra só pode empurrar a fila se os
- * dois intervalos (com o descanso mínimo) de fato se sobrepõem.
+ * dois horários de fato se sobrepõem. O descanso mínimo cede quando é o ATRASO
+ * que o consome; para adiantar uma partida ele continua valendo.
  */
 const PROJECT_ID = getFirebaseProjectId();
 const MATCHES_PATH = artifactsMatchesPath(PROJECT_ID);
@@ -101,16 +102,58 @@ describe("cascata com equipes alternando entre quadras", () => {
     assert.equal(await startOf(fake, "m8"), at("17:30").toISOString());
   });
 
-  it("conflito REAL com o descanso mínimo continua empurrando", async () => {
+  it("atraso que só come o descanso NÃO empurra: o descanso cede", async () => {
     const fake = new FakeFirestore();
     seedCourt1(fake);
-    // b2 joga na quadra 2 às 15:20: m3 às 14:40 terminaria 15:10, com só
-    // 10 min de descanso. Vai para depois desse jogo + 30 min.
+    // b2 joga na quadra 2 às 15:20. m3 às 14:40 termina 15:10 e deixa só
+    // 10 min de descanso, mas os horários não se sobrepõem.
     seedMatch(fake, "m6", "court-2", 6, "15:20", "15:50", ["b2", "b4"]);
 
     await recalcCourt1(fake);
 
-    assert.equal(await startOf(fake, "m3"), at("16:20").toISOString());
+    assert.equal(await startOf(fake, "m3"), at("14:40").toISOString());
+    assert.equal(await startOf(fake, "m5"), at("15:10").toISOString());
+  });
+
+  it("sobreposição REAL empurra para depois do jogo, com o descanso", async () => {
+    const fake = new FakeFirestore();
+    seedCourt1(fake);
+    // b2 joga na quadra 2 das 15:00 às 15:30: m3 às 14:40 ainda estaria em
+    // quadra. Vai para depois desse jogo, e aí o descanso vale: 16:00.
+    seedMatch(fake, "m6", "court-2", 6, "15:00", "15:30", ["b2", "b4"]);
+
+    await recalcCourt1(fake);
+
+    assert.equal(await startOf(fake, "m3"), at("16:00").toISOString());
+  });
+
+  it("antecipação não espreme a partida sem descanso antes do jogo da equipe", async () => {
+    const fake = new FakeFirestore();
+    seedMatch(fake, "m1", "court-1", 1, "14:00", "14:30", ["a1", "a2"], {
+      status: "Completed",
+      matchEndedAt: ts("14:10"),
+    });
+    // m3 está publicada para 16:00, depois do jogo de b2 na quadra 2 (15:00).
+    // A quadra 1 vagou 14:10, mas 14:20–14:50 deixaria 10 min até esse jogo:
+    // o descanso só cede a ATRASO, nunca para adiantar ninguém.
+    seedMatch(fake, "m3", "court-1", 3, "16:00", "16:30", ["b1", "b2"]);
+    seedMatch(fake, "m6", "court-2", 6, "15:00", "15:30", ["b2", "b4"]);
+
+    await recalculateCourtSchedule(
+      fake as unknown as Firestore,
+      PROJECT_ID,
+      {
+        tournamentId: TOURNAMENT_ID,
+        dayKey: DAY_KEY,
+        courtId: "court-1",
+        anchor: at("14:10"),
+        triggerMatchId: "m1",
+        matchNumber: 1,
+      },
+      {durationMin: 30, minRestMin: 30, now: at("14:10")},
+    );
+
+    assert.equal(await startOf(fake, "m3"), at("16:00").toISOString());
   });
 
   it("antecipação respeita o descanso do jogo que a equipe ACABOU de fazer na outra quadra", async () => {
@@ -263,14 +306,32 @@ describe("cascata na grade de grupos alternando quadras", () => {
     assertGridIsPlayable(await placed(fake), 15);
   });
 
-  it("atraso que come o descanso manda a fila para depois dos jogos na outra quadra", async () => {
+  it("atraso que come o descanso desloca a fila só pelo atraso: o descanso cede", async () => {
     // Descanso de 30 = intervalo entre os jogos da equipe. Com m1 atrasando
-    // 10 min, m3 às 14:40 deixaria b2 com 20 min até m8: é conflito real pela
-    // regra do descanso, e a fila segue a ordem.
+    // 10 min sobram 20 de descanso, e ninguém joga em duas quadras de uma vez:
+    // a fila anda os 10 min, sem ir para o fim do dia.
     const fake = new FakeFirestore();
     seedGrid(fake, "14:40");
 
     await recalcAfterM1(fake, "14:40");
+
+    const expected: Record<string, string> = {m3: "14:40", m5: "15:10", m7: "15:40", m9: "16:10", m11: "16:40"};
+    for (const [id, court, , start] of GRID) {
+      if (id === "m1") continue;
+      const want = court === "court-1" ? expected[id] : start;
+      assert.equal(await startOf(fake, id), at(want).toISOString(), `${id} fora do horário esperado`);
+    }
+    assertGridIsPlayable(await placed(fake), 20);
+  });
+
+  it("atraso maior que a folga: quem se sobrepõe vai para depois dos jogos da equipe", async () => {
+    // m1 termina 15:05. m3 às 15:05 estaria em quadra quando b2 começa m8
+    // (15:30) na quadra 2: sobreposição real. Depois de m8 vem m12, também de
+    // b2, e só às 17:30 há descanso. A fila segue a ordem atrás de m3.
+    const fake = new FakeFirestore();
+    seedGrid(fake, "15:05");
+
+    await recalcAfterM1(fake, "15:05");
 
     const expected: Record<string, string> = {m3: "17:30", m5: "18:00", m7: "18:30", m9: "19:00", m11: "19:30"};
     for (const [id, court, , start] of GRID) {

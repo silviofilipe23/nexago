@@ -1,5 +1,5 @@
 import type {Firestore, Timestamp} from "firebase-admin/firestore";
-import {teamFreeAt, type TeamGames} from "./team-schedule-intervals";
+import {cascadeTeamStart, type TeamGames} from "./team-schedule-intervals";
 import {artifactsMatchesPath} from "./firebase-paths";
 import {isMatchCanceled, isMatchCompleted} from "./match-status";
 
@@ -137,6 +137,12 @@ export function allocateCourtSlots(params: {
    * descanso mínimo. Não é mutado; o que este lote aloca segue em `teamBusyUntil`.
    */
   teamGames?: TeamGames;
+  /**
+   * Horário já publicado de cada partida (id → instante), para `teamGames`.
+   * A partida que passou dele está ATRASADA, e aí o descanso contra o próximo
+   * jogo fixo da equipe cede; ver `cascadeTeamStart`.
+   */
+  publishedStartById?: Record<string, Date>;
   durationMin: number;
   minRestMin: number;
   avoidAthleteConflict: boolean;
@@ -161,6 +167,7 @@ export function allocateCourtSlots(params: {
     courtBusyUntil,
     teamBusyUntil,
     teamGames,
+    publishedStartById,
     durationMin,
     minRestMin,
     avoidAthleteConflict,
@@ -231,9 +238,10 @@ export function allocateCourtSlots(params: {
     const fitted = avoidAthleteConflict && teamGames ?
       candidates.map((candidate) => ({
         ...candidate,
-        start: teamFreeAt(teamGames, matchTeamIds(data), candidate.start, {
+        start: cascadeTeamStart(teamGames, matchTeamIds(data), candidate.start, {
           durationMin: matchDurationMin(data, durationMin),
           minRestMin,
+          publishedStart: publishedStartById?.[doc.id],
         }),
       })) :
       candidates;

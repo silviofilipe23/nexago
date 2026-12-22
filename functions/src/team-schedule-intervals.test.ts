@@ -1,6 +1,6 @@
 import {describe, it} from "node:test";
 import assert from "node:assert/strict";
-import {teamFreeAt, type TeamGames} from "./team-schedule-intervals";
+import {cascadeTeamStart, teamFreeAt, type TeamGames} from "./team-schedule-intervals";
 import {allocateCourtSlots} from "./match-schedule-allocation";
 
 const at = (hhmm: string): Date => new Date(`2026-08-25T${hhmm}:00-03:00`);
@@ -62,6 +62,45 @@ describe("teamFreeAt", () => {
   it("jogos de outras equipes não contam", () => {
     const games = {t9: [game("14:00", "18:00")]};
     assert.equal(freeAt(games, ["t1", "t2"], "14:40"), at("14:40").toISOString());
+  });
+});
+
+describe("cascadeTeamStart", () => {
+  function startAt(games: TeamGames, from: string, publishedStart?: string): string {
+    return cascadeTeamStart(games, ["t1"], at(from), {
+      ...OPTIONS,
+      publishedStart: publishedStart ? at(publishedStart) : undefined,
+    }).toISOString();
+  }
+
+  it("sem horário publicado, vale o descanso inteiro", () => {
+    const games = {t1: [game("15:30", "16:00")]};
+    assert.equal(startAt(games, "14:40"), at("16:30").toISOString());
+  });
+
+  it("atrasada, pode terminar colada no próximo jogo da equipe", () => {
+    const games = {t1: [game("15:30", "16:00")]};
+    // Publicada 14:30; a quadra só vagou 14:40 e depois 15:00.
+    assert.equal(startAt(games, "14:40", "14:30"), at("14:40").toISOString());
+    assert.equal(startAt(games, "15:00", "14:30"), at("15:00").toISOString());
+  });
+
+  it("atrasada a ponto de se sobrepor, vai para depois do jogo com o descanso", () => {
+    const games = {t1: [game("15:30", "16:00")]};
+    assert.equal(startAt(games, "15:01", "14:30"), at("16:30").toISOString());
+  });
+
+  it("o descanso DEPOIS de um jogo da equipe não cede", () => {
+    const games = {t1: [game("14:00", "14:30")]};
+    assert.equal(startAt(games, "14:40", "14:35"), at("15:00").toISOString());
+  });
+
+  it("adiantada, só entra onde o descanso inteiro cabe", () => {
+    const games = {t1: [game("15:00", "15:30")]};
+    // Publicada 16:00. Às 14:20 terminaria 14:50, a 10 min do jogo: fica.
+    assert.equal(startAt(games, "14:20", "16:00"), at("16:00").toISOString());
+    // Às 13:40 termina 14:10, com 50 min de folga: pode adiantar.
+    assert.equal(startAt(games, "13:40", "16:00"), at("13:40").toISOString());
   });
 });
 

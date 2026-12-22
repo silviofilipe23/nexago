@@ -23,7 +23,8 @@ const MAX_GROUP_COUNT = 26;
 const SECOND_STAGE_GROUP_ID = "2";
 const FINAL_GROUP_ID = "F";
 const FALLBACK_ATHLETE_NAME = "Atleta";
-const PARTNER_LABEL = "parceiro";
+/** Rótulo do parceiro que cada finalista ainda vai escolher. */
+export const KOB_PARTNER_LABEL = "parceiro";
 
 export interface KobConfig {
   groupCount: number;
@@ -273,15 +274,16 @@ function secondStageFields(qualifiers: number): Array<Record<string, unknown>> {
   }));
 }
 
-function finalFields(qualifiers: number): Record<string, unknown> {
+/** A final ainda sem finalistas: serve à geração e a quem desfaz uma final já montada. */
+export function kobFinalSlotFields(qualifiers: number): Record<string, unknown> {
   const origin = qualifiers === 0 ? "do grupo" : "da 2ª fase";
   return {
     round: 1,
     kobStage: null,
     kobGroupId: FINAL_GROUP_ID,
     ...plannedFields({
-      A: [`1º ${origin}`, PARTNER_LABEL],
-      B: [`2º ${origin}`, PARTNER_LABEL],
+      A: [`1º ${origin}`, KOB_PARTNER_LABEL],
+      B: [`2º ${origin}`, KOB_PARTNER_LABEL],
     }),
   };
 }
@@ -327,7 +329,7 @@ export function buildKobCategoryDocs(input: {
     ...secondStageFields(config.qualifiers),
   ].map((fields) => ({matchType: KobMatchType.round, ...fields}));
 
-  const docs = [...games, {matchType: KobMatchType.final, ...finalFields(config.qualifiers)}]
+  const docs = [...games, {matchType: KobMatchType.final, ...kobFinalSlotFields(config.qualifiers)}]
     .map((fields, i) => ({
       tournamentId: input.tournamentId,
       categoryId: input.categoryId,

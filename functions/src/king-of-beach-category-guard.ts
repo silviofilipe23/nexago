@@ -1,6 +1,7 @@
 import {FieldValue, getFirestore} from "firebase-admin/firestore";
 import * as logger from "firebase-functions/logger";
 import {onDocumentUpdated} from "firebase-functions/v2/firestore";
+import {KOB_BRACKET_FORMAT, KOB_MAX_GROUP, KOB_MIN_GROUP} from "./king-of-beach-builder";
 
 /**
  * Proteção da categoria Rei/Rainha da Praia contra cliente antigo.
@@ -11,11 +12,8 @@ import {onDocumentUpdated} from "firebase-functions/v2/firestore";
  * formato é fixado na criação da categoria, então toda troca é estrago.
  */
 
-const KOB_FORMAT = "king_of_beach";
 const KOB_TEAM_SIZE = 1;
 const KOB_DISPUTE_TYPE = "individual";
-const MIN_ATHLETES = 4;
-const MAX_ATHLETES = 8;
 
 type Data = Record<string, unknown>;
 
@@ -46,8 +44,8 @@ function isValidKobConfig(raw: unknown): boolean {
   const {groupCount, groupSize, qualifiers, pointsPerWin} = asData(raw);
   return (
     isIntegerBetween(groupCount, 1, Number.MAX_SAFE_INTEGER) &&
-    isIntegerBetween(groupSize, MIN_ATHLETES, MAX_ATHLETES) &&
-    (qualifiers === 0 || isIntegerBetween(qualifiers, MIN_ATHLETES, MAX_ATHLETES)) &&
+    isIntegerBetween(groupSize, KOB_MIN_GROUP, KOB_MAX_GROUP) &&
+    (qualifiers === 0 || isIntegerBetween(qualifiers, KOB_MIN_GROUP, KOB_MAX_GROUP)) &&
     // Ausente vale o padrão na geração.
     (pointsPerWin === undefined || isIntegerBetween(pointsPerWin, 1, Number.MAX_SAFE_INTEGER))
   );
@@ -59,14 +57,14 @@ function repairCategory(before: Data, after: Data): Data {
   // trocar um pelo outro sem parar.
   const restoreConfig = !isValidKobConfig(after.kobConfig) && isValidKobConfig(before.kobConfig);
   const isIntact =
-    after.bracketFormat === KOB_FORMAT &&
+    after.bracketFormat === KOB_BRACKET_FORMAT &&
     after.teamSize === KOB_TEAM_SIZE &&
     after.disputeType === KOB_DISPUTE_TYPE &&
     !restoreConfig;
   if (isIntact) return after;
   return {
     ...after,
-    bracketFormat: KOB_FORMAT,
+    bracketFormat: KOB_BRACKET_FORMAT,
     teamSize: KOB_TEAM_SIZE,
     disputeType: KOB_DISPUTE_TYPE,
     ...(restoreConfig ? {kobConfig: before.kobConfig} : {}),
@@ -78,9 +76,9 @@ function planOpsPatch(after: Data, categoryIds: readonly string[]): Record<strin
   const entries = categoryIds.flatMap((id): Array<[string, unknown]> => {
     const ops = asData(allOps[id]);
     const override = ops.bracketFormatOverride;
-    if (override === undefined || override === null || override === KOB_FORMAT) return [];
+    if (override === undefined || override === null || override === KOB_BRACKET_FORMAT) return [];
     const isPublished = ops.bracketStatus === "published";
-    return [[`categoryOps.${id}.bracketFormatOverride`, isPublished ? KOB_FORMAT : null]];
+    return [[`categoryOps.${id}.bracketFormatOverride`, isPublished ? KOB_BRACKET_FORMAT : null]];
   });
   return Object.fromEntries(entries);
 }
@@ -92,7 +90,7 @@ function planOpsPatch(after: Data, categoryIds: readonly string[]): Record<strin
 export function planKobCategoryRepair(before: Data, after: Data): KobCategoryRepair | null {
   const kobBefore = new Map(
     categoryListOf(before)
-      .filter((category) => asData(category).bracketFormat === KOB_FORMAT)
+      .filter((category) => asData(category).bracketFormat === KOB_BRACKET_FORMAT)
       .map((category): [string, Data] => [categoryIdOf(category), asData(category)])
       .filter(([id]) => id.length > 0),
   );

@@ -22,6 +22,7 @@ import {
   type KocConfig,
   type KocPhaseSpec,
 } from "./koc-bracket-builders";
+import {KOB_BRACKET_FORMAT} from "./king-of-beach-builder";
 import {groupCapacities} from "./draw-plan";
 import {athleteRatingsPath} from "./rating-engine";
 import {buildEntrants, type EntrantHistoryMatch, type EntrantSource} from "./draw-entrants";
@@ -330,6 +331,15 @@ export const createDrawSession = onCall({
     throw new HttpsError("failed-precondition", qualifyBlock.message, {reason: qualifyBlock.reason});
   }
   const category = categoryMetaOf(tournament, categoryId);
+  // Pela categoria, não pelo pedido: um formato explícito criaria a sessão e a
+  // recusa só viria ao publicar, com o sorteio já feito em público.
+  if (category.bracketFormat === KOB_BRACKET_FORMAT) {
+    throw new HttpsError(
+      "failed-precondition",
+      "Rei/Rainha da Praia não usa o Sorteio ao Vivo: os grupos são montados em \"Gerar grupos\".",
+      {reason: "kob_draw_unsupported"},
+    );
+  }
 
   const rawFormat = str(request.data?.format) || category.bracketFormat || "groups_knockout";
   if (

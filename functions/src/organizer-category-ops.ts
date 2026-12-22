@@ -718,6 +718,20 @@ function kobCategoryOpsFields(kob: KobCategoryDocs): Record<string, unknown> {
   };
 }
 
+/**
+ * Equipes confirmadas da categoria. "Confirmado" no NexaGO = pago, fora da fila
+ * e com dupla completa: a reserva sem parceiro (`partnerPending`) não entra.
+ */
+export function confirmedTeamIds(
+  inscriptions: ReadonlyArray<{data: () => Record<string, unknown>}>,
+): Set<string> {
+  const ids = inscriptions
+    .map((doc) => doc.data())
+    .filter((data) => data.isPaid === true && data.waitlist !== true && data.partnerPending !== true)
+    .map((data) => (data.teamId as string | undefined)?.trim() ?? "");
+  return new Set(ids.filter(Boolean));
+}
+
 /** Payload da geração de chave, igual ao que a callable recebe. */
 export interface GenerateBracketInput {
   tournamentId?: string;
@@ -798,21 +812,7 @@ export async function runGenerateCategoryBracket(
     .where("categoryId", "==", categoryId)
     .get();
 
-  const paidTeamIds = new Set<string>();
-  for (const doc of inscriptionsSnap.docs) {
-    const data = doc.data();
-    const teamId = (data.teamId as string)?.trim();
-    // "Confirmado" no NexaGO = pago, fora da fila e com dupla completa.
-    // Inscrições solo (partnerPending) não entram na chave.
-    if (
-      teamId &&
-      data.isPaid === true &&
-      data.waitlist !== true &&
-      data.partnerPending !== true
-    ) {
-      paidTeamIds.add(teamId);
-    }
-  }
+  const paidTeamIds = confirmedTeamIds(inscriptionsSnap.docs);
 
   const teamIds: string[] = [];
   if (seeds.length > 0) {

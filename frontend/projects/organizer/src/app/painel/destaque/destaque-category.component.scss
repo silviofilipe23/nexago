@@ -6,7 +6,7 @@
 
 .ct-grid {
   display: grid;
-  grid-template-columns: 400px minmax(0, 1fr);
+  grid-template-columns: 360px minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
@@ -14,56 +14,49 @@
 .ct-col {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   min-width: 0;
 }
 
-.ct-hero {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 24px 18px;
-  text-align: center;
-  border: 1px solid rgb(244 197 67 / 45%);
-  border-radius: var(--nx-r-4);
-  background: linear-gradient(180deg, rgb(244 197 67 / 10%), transparent 70%), var(--nx-surface-1);
-}
-
-.ct-star {
-  display: grid;
-  place-items: center;
-  width: 64px;
-  height: 64px;
-  margin-bottom: 4px;
-  border-radius: 50%;
-  background: rgb(244 197 67 / 16%);
-  color: var(--nx-pending);
-}
-
-.ct-winner {
+.ct-h2,
+.ct-h3 {
+  margin: 0;
   font-family: var(--nx-font-display);
-  font-weight: 800;
-  font-size: 28px;
-  line-height: 1.15;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--nx-text);
 }
 
-.ct-winner-none {
-  font-size: 20px;
-  color: var(--nx-text-mute);
+.ct-h2 {
+  font-size: 16px;
+}
+
+.ct-h3 {
+  font-size: 14px;
+  line-height: 1.3;
 }
 
 .ct-kick {
   @include ds.kick;
 }
 
-.ct-gold {
-  color: var(--nx-pending);
+.ct-accent {
+  color: var(--nx-orange-400);
+}
+
+.ct-dim {
+  color: var(--nx-text-dim);
+}
+
+.ct-green {
+  color: var(--nx-win);
 }
 
 .ct-sv {
   @include ds.stat;
+
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
 }
 
 .ct-tag {
@@ -76,7 +69,9 @@
 
 .ct-mute {
   @include ds.mute;
+
   margin: 4px 0 0;
+  line-height: 1.45;
 }
 
 .ct-flush {
@@ -90,16 +85,102 @@
 .ct-mono {
   font-family: var(--nx-font-mono);
   color: var(--nx-text-mute);
+  font-variant-numeric: tabular-nums;
 }
 
-.ct-table {
-  @include ds.table;
+// ── Selo do cabeçalho ───────────────────────────────────────────────────────
+
+.ct-head-tag {
+  gap: 7px;
+  height: 28px;
+  padding: 0 12px;
+  font-family: var(--nx-font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0;
+
+  &.hidden {
+    border: 1px solid var(--nx-orange-500);
+    background: transparent;
+  }
 }
 
-.ct-kpis {
+.ct-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+// ── Destaque (coluna da esquerda) ───────────────────────────────────────────
+
+.ct-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 24px 20px;
+  text-align: center;
+  border: 1px solid var(--nx-orange-500);
+  border-radius: var(--nx-r-4);
+  background: var(--nx-surface-0);
+}
+
+.ct-star {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  border: 1px solid var(--nx-orange-500);
+  background: var(--nx-surface-2);
+  color: var(--nx-orange-500);
+}
+
+.ct-hero-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.ct-winner {
+  font-family: var(--nx-font-display);
+  font-weight: 800;
+  font-size: 26px;
+  line-height: 1.15;
+  color: var(--nx-text);
+}
+
+.ct-winner-none {
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.ct-winner-line {
+  font-size: 14px;
+  color: var(--nx-text-mute);
+}
+
+.ct-hero-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.ct-prize {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 14px;
+  border-radius: var(--nx-r-pill);
+  background: rgb(43 209 126 / 14%);
+  color: var(--nx-win);
+  font-family: var(--nx-font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .ct-btn {
@@ -107,8 +188,26 @@
   justify-content: center;
 }
 
+.ct-btn-lg {
+  height: 44px;
+  font-size: 14px;
+}
+
+.ct-note {
+  margin-top: -6px;
+}
+
+og-card.ct-card-box {
+  gap: 12px;
+
+  .ct-kick {
+    margin: 0;
+  }
+}
+
 .ct-formats {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -130,6 +229,118 @@
   }
 }
 
+// ── Totais ──────────────────────────────────────────────────────────────────
+
+.ct-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+
+  og-card {
+    justify-content: space-between;
+    padding: 16px;
+  }
+}
+
+.ct-kpi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+// ── Ranking ─────────────────────────────────────────────────────────────────
+
+og-card.ct-rank {
+  overflow: hidden;
+}
+
+.ct-rank-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--nx-line);
+
+  .ct-kick {
+    margin-bottom: 4px;
+  }
+}
+
+.ct-count {
+  @include ds.tag;
+
+  font-variant-numeric: tabular-nums;
+}
+
+.ct-table-wrap {
+  overflow-x: auto;
+}
+
+.ct-table {
+  @include ds.table;
+
+  min-width: 560px;
+
+  th {
+    background: var(--nx-surface-1);
+  }
+
+  th:first-child,
+  td:first-child {
+    width: 56px;
+    padding-left: 20px;
+  }
+
+  th:last-child,
+  td:last-child {
+    padding-right: 20px;
+  }
+
+  .ct-num {
+    text-align: right;
+  }
+}
+
+td.ct-empty {
+  padding: 32px 20px;
+  text-align: center;
+
+  og-icon {
+    display: inline-block;
+    margin-bottom: 6px;
+    color: var(--nx-text-dim);
+  }
+}
+
+.ct-empty-title {
+  font-size: 14px;
+  color: var(--nx-text);
+}
+
+// ── Notas ───────────────────────────────────────────────────────────────────
+
+.ct-notes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.ct-note-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  og-icon {
+    flex: none;
+  }
+}
+
+.ct-note-head + .ct-mute {
+  margin-top: 8px;
+}
+
 .ct-link {
   display: inline-block;
   margin-top: 8px;
@@ -145,6 +356,12 @@
 
 @media (max-width: 1100px) {
   .ct-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .ct-kpis {
     grid-template-columns: 1fr;
   }
 }

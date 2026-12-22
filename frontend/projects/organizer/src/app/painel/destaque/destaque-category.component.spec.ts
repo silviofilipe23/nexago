@@ -135,6 +135,19 @@ describe('DestaqueCategoryComponent (O3)', () => {
     expect(buttonByText('Baixar card do destaque')).toBeUndefined();
   });
 
+  it('cabeçalho traz categoria e prêmio; ranking mostra o total de votos e a apuração final', async () => {
+    await mount(standingFixture('c3', 'closed', { awardLabel: 'Melhor jogadora da competição' }), closedTally());
+    expect(el.querySelector('og-page-header')!.textContent).toContain('Intermediário Feminino · Melhor jogadora da competição');
+    expect(el.querySelector('.ct-rank-head')!.textContent).toContain('Apuração final');
+    expect(el.querySelector('.ct-count')!.textContent!.trim()).toBe('101 votos');
+  });
+
+  it('encerrada sem nenhum voto: o ranking explica que nada foi registrado', async () => {
+    await mount(standingFixture('c3', 'closed'), closedTally({ rows: [], winnerUids: [], totalPoints: 0, athleteVoters: 0, publicVoters: 0 }));
+    expect(el.querySelector('.ct-empty')!.textContent).toContain('Nenhum voto foi registrado antes do encerramento da votação.');
+    expect(el.querySelector('.ct-count')!.textContent!.trim()).toBe('0 votos');
+  });
+
   it('ainda aberta: parcial ao vivo, sem anunciar', async () => {
     await mount(standingFixture('c3', 'final_stretch'), closedTally({ winnerUids: [], closedBy: null, closedAtMs: null }));
     expect(el.textContent).toContain('PLACAR ESCONDIDO');

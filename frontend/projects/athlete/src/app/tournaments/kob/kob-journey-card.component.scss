@@ -1,0 +1,42 @@
+@use '../tournament-live' as tl;
+
+:host {
+  display: contents;
+}
+
+.kj {
+  @include tl.card;
+  display: grid;
+  gap: var(--nx-s-2);
+
+  p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.kj__kicker {
+  @include tl.kicker;
+}
+
+.kj__title {
+  @include tl.card-title;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.kj[data-tone='win'] .kj__title {
+  color: var(--nx-win);
+}
+
+.kj__standing,
+.kj__line {
+  font-size: 14px;
+  color: var(--nx-text);
+}
+
+.kj__text {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--nx-text-mute);
+}

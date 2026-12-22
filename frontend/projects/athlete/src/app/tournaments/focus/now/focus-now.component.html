@@ -171,6 +171,9 @@
     }
   }
 
+  <!-- Só aparece no Rei/Rainha da Praia: posição individual, quem passa, folga e desfecho. -->
+  <app-kob-journey-card [categoryId]="store.focusCategoryId()" [showNextGame]="false" />
+
   <section class="now-card">
     <h2 class="now-card__title">Ordem do seu dia</h2>
     @if (timeline().length === 0) {

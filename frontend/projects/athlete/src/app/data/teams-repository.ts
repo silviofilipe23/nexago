@@ -1,3 +1,4 @@
+import { kobStateFrom, type KobMatchState } from '@nexago/king-of-beach';
 import { parseTeamSizeField } from './team-size';
 import { collection, doc, documentId, getDoc, getDocs, query, where, type Firestore } from 'firebase/firestore';
 import type { MatchSet } from './matches-repository';
@@ -83,15 +84,37 @@ export function teamIsLargeRoster(team: Pick<ArenaTeam, 'player1Id' | 'player2Id
   return (team.teamSize ?? 0) > 2 || teamMemberIds(team).length > 2;
 }
 
+/** Inscrição individual: a "equipe" de um atleta só, sem segundo jogador. Dupla ainda sem parceiro
+ *  repete o uid nos dois slots (`teamIsLookingForPartner`) e não entra aqui. */
+export function teamIsSolo(team: Pick<ArenaTeam, 'player1Id' | 'player2Id' | 'memberUids' | 'teamSize'>): boolean {
+  return !!team.player1Id.trim() && !team.player2Id.trim() && !teamIsLargeRoster(team);
+}
+
 export async function fetchTeam(db: Firestore, projectId: string, teamId: string): Promise<ArenaTeam | null> {
   const snap = await getDoc(doc(teamsCol(db, projectId), teamId));
   if (!snap.exists()) return null;
   return teamFromDoc(snap.id, snap.data() as Record<string, unknown>);
 }
 
+export interface AthleteTeams {
+  /** As equipes que as telas listam: inscrição paga e dupla formada. */
+  listed: ArenaTeam[];
+  /** Inscrições individuais. Nunca são listadas como equipe; servem só para achar os jogos do
+   *  atleta no Rei/Rainha da Praia (`fetchKobMatchesForSoloTeam`). */
+  solo: ArenaTeam[];
+}
+
+export function splitAthleteTeams(teams: readonly ArenaTeam[]): AthleteTeams {
+  return {
+    // Fora da listagem: equipe sem inscrição paga (nunca jogou) e dupla ainda sem parceiro.
+    listed: teams.filter((t) => t.registrationPaid && !teamIsLookingForPartner(t)),
+    solo: teams.filter(teamIsSolo),
+  };
+}
+
 /** Times onde o atleta é player1 OU player2 — 2 queries paralelas de campo único (mesmo padrão
  *  de índice-avoidance usado em `arenaBookings`/`matches` no resto do repo), mescladas por id. */
-export async function fetchTeamsForAthlete(db: Firestore, projectId: string, uid: string): Promise<ArenaTeam[]> {
+export async function fetchAthleteTeams(db: Firestore, projectId: string, uid: string): Promise<AthleteTeams> {
   const col = teamsCol(db, projectId);
   const [byPlayer1, byPlayer2] = await Promise.all([
     getDocs(query(col, where('player1Id', '==', uid))),
@@ -101,8 +124,12 @@ export async function fetchTeamsForAthlete(db: Firestore, projectId: string, uid
   for (const d of [...byPlayer1.docs, ...byPlayer2.docs]) {
     byId.set(d.id, teamFromDoc(d.id, d.data() as Record<string, unknown>));
   }
-  // Fora da listagem: equipe sem inscrição paga (nunca jogou) e dupla ainda sem parceiro.
-  return [...byId.values()].filter((t) => t.registrationPaid && !teamIsLookingForPartner(t));
+  return splitAthleteTeams([...byId.values()]);
+}
+
+/** Só as equipes listáveis ("Minhas equipes" e o vínculo com a liga). */
+export async function fetchTeamsForAthlete(db: Firestore, projectId: string, uid: string): Promise<ArenaTeam[]> {
+  return (await fetchAthleteTeams(db, projectId, uid)).listed;
 }
 
 export async function fetchTeamsByIds(db: Firestore, projectId: string, ids: readonly string[]): Promise<Map<string, ArenaTeam>> {
@@ -144,6 +171,8 @@ export interface ArenaMatch {
   scheduleTime: Date | null;
   matchEndedAt: Date | null;
   courtName: string | null;
+  /** Só no Rei/Rainha da Praia: ali `teamAId`/`teamBId` são chaves de lado, e quem joga está aqui. */
+  kob?: KobMatchState | null;
 }
 
 function toDate(v: unknown): Date | null {
@@ -191,12 +220,13 @@ export function completedMatchSetWins(m: Pick<ArenaMatch, 'sets' | 'resultA' | '
   return [sets.filter((s) => s.a > s.b).length, sets.filter((s) => s.b > s.a).length];
 }
 
-function matchFromDoc(id: string, data: Record<string, unknown>): ArenaMatch {
+export function arenaMatchFromDoc(id: string, data: Record<string, unknown>): ArenaMatch {
+  const matchType = typeof data['matchType'] === 'string' ? data['matchType'] : '';
   return {
     id,
     tournamentId: typeof data['tournamentId'] === 'string' ? data['tournamentId'] : '',
     categoryId: typeof data['categoryId'] === 'string' ? data['categoryId'] : '',
-    matchType: typeof data['matchType'] === 'string' ? data['matchType'] : '',
+    matchType,
     round: typeof data['round'] === 'number' ? data['round'] : 0,
     status: typeof data['status'] === 'string' ? data['status'] : '',
     winnerId: optionalStr(data['winnerId']),
@@ -210,6 +240,7 @@ function matchFromDoc(id: string, data: Record<string, unknown>): ArenaMatch {
     scheduleTime: toDate(data['scheduleTime']),
     matchEndedAt: toDate(data['matchEndedAt']),
     courtName: optionalStr(data['courtName']),
+    kob: kobStateFrom(matchType, data),
   };
 }
 
@@ -217,15 +248,26 @@ export function matchIsCompleted(match: Pick<ArenaMatch, 'status'>): boolean {
   return match.status.trim().toLowerCase() === 'completed';
 }
 
+function matchesCol(db: Firestore, projectId: string) {
+  return collection(db, 'artifacts', projectId, 'public', 'data', 'matches');
+}
+
 /** Histórico de partidas de um time — 2 queries paralelas (`teamAId`/`teamBId`), mescladas. */
 export async function fetchMatchesForTeam(db: Firestore, projectId: string, teamId: string): Promise<ArenaMatch[]> {
-  const col = collection(db, 'artifacts', projectId, 'public', 'data', 'matches');
+  const col = matchesCol(db, projectId);
   const [byA, byB] = await Promise.all([getDocs(query(col, where('teamAId', '==', teamId))), getDocs(query(col, where('teamBId', '==', teamId)))]);
   const byId = new Map<string, ArenaMatch>();
   for (const d of [...byA.docs, ...byB.docs]) {
-    byId.set(d.id, matchFromDoc(d.id, d.data() as Record<string, unknown>));
+    byId.set(d.id, arenaMatchFromDoc(d.id, d.data() as Record<string, unknown>));
   }
   return [...byId.values()].sort((a, b) => (b.matchEndedAt?.getTime() ?? 0) - (a.matchEndedAt?.getTime() ?? 0));
+}
+
+/** Os jogos de uma inscrição individual no Rei/Rainha da Praia. Lá a dupla muda a cada rodada, então
+ *  a inscrição nunca está em `teamAId`/`teamBId`: quem diz que ela joga é `kobTeamIds`. */
+export async function fetchKobMatchesForSoloTeam(db: Firestore, projectId: string, soloTeamId: string): Promise<ArenaMatch[]> {
+  const snap = await getDocs(query(matchesCol(db, projectId), where('kobTeamIds', 'array-contains', soloTeamId)));
+  return snap.docs.map((d) => arenaMatchFromDoc(d.id, d.data() as Record<string, unknown>));
 }
 
 interface RoundLabel {

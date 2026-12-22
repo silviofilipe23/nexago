@@ -9,11 +9,13 @@ import { fetchLeague } from '../data/leagues-repository';
 import { fetchMyBookings, bookingIsActive, type MyBooking } from '../data/my-bookings-repository';
 import { bookingIsReviewCandidate, type ReviewableBooking } from '../data/pending-arena-review';
 import { PendingArenaReviewService } from '../data/pending-arena-review.service';
-import { fetchMatchesForTeam, fetchTeamsForAthlete, matchIsCompleted, roundFullLabel, type ArenaMatch } from '../data/teams-repository';
-import { fetchTournamentSummariesByIds, type TournamentSummary } from '../data/tournaments-repository';
+import { fetchAthleteMatches } from '../data/athlete-matches';
+import { fetchKobAthleteNames } from '../tournaments/kob/kob-athlete-names';
+import { fetchTournamentSummariesByIds } from '../data/tournaments-repository';
 import { ArenaReviewDialogComponent } from '../agenda/review/arena-review-dialog.component';
 import { AtPanelShellComponent } from '../painel/at-panel-shell.component';
 import { NxPageLoadingComponent } from '../shared/loading/nx-page-loading.component';
+import { historyMatchRowsOf, isHistoryMatch } from './history-match-rows';
 
 export type HistoryRowKind = 'aluguel' | 'torneio' | 'liga' | 'pagamento';
 export type HistoryRowTone = 'neutral' | 'paid' | 'win' | 'loss' | 'pending' | 'canceled';
@@ -259,7 +261,7 @@ export class AthleteHistoryComponent {
 
     this.loading.set(true);
     try {
-      const [bookings, teams] = await Promise.all([fetchMyBookings(db, uid), fetchTeamsForAthlete(db, projectId, uid)]);
+      const [bookings, played] = await Promise.all([fetchMyBookings(db, uid), fetchAthleteMatches(db, projectId, uid)]);
 
       const bookingDocs = await Promise.all(bookings.map((b) => fetchArenaBooking(db, b.id)));
       const bookingDocById = new Map<string, ArenaBookingDoc>();
@@ -267,16 +269,13 @@ export class AthleteHistoryComponent {
         if (doc) bookingDocById.set(bookings[i]!.id, doc);
       });
 
-      const matchesByTeam = await Promise.all(teams.map((t) => fetchMatchesForTeam(db, projectId, t.id)));
-      const teamIds = new Set(teams.map((t) => t.id));
-      const matchById = new Map<string, ArenaMatch>();
-      for (const match of matchesByTeam.flat()) {
-        if (matchIsCompleted(match) && match.winnerId != null) matchById.set(match.id, match);
-      }
-      const matches = [...matchById.values()];
+      const matches = played.matches.filter(isHistoryMatch);
 
       const tournamentIds = [...new Set(matches.map((m) => m.tournamentId).filter((id) => id))];
-      const tournaments = await fetchTournamentSummariesByIds(db, tournamentIds);
+      const [tournaments, athleteNameOf] = await Promise.all([
+        fetchTournamentSummariesByIds(db, tournamentIds),
+        fetchKobAthleteNames(db, projectId, matches),
+      ]);
 
       const leagueIds = [...new Set([...tournaments.values()].map((t) => t.leagueId).filter((id): id is string => id != null))];
       const leagueEntries = await Promise.all(leagueIds.map(async (id) => [id, await fetchLeague(db, id)] as const));
@@ -284,7 +283,7 @@ export class AthleteHistoryComponent {
 
       const rentalRows = this.buildRentalRows(bookings, bookingDocById);
       const paymentRows = this.buildPaymentRows(bookings, bookingDocById);
-      const matchRows = this.buildMatchRows(matches, teamIds, tournaments, leagueNameById);
+      const matchRows = historyMatchRowsOf({ matches, myTeamIds: played.myTeamIds, tournaments, leagueNameById, athleteNameOf });
 
       this.rows.set([...rentalRows, ...matchRows]);
       this.allPaymentRows.set(paymentRows);
@@ -349,45 +348,6 @@ export class AthleteHistoryComponent {
         booking: null,
       };
     });
-  }
-
-  private buildMatchRows(
-    matches: readonly ArenaMatch[],
-    teamIds: ReadonlySet<string>,
-    tournaments: ReadonlyMap<string, TournamentSummary>,
-    leagueNameById: ReadonlyMap<string, string>,
-  ): HistoryRow[] {
-    const rows: HistoryRow[] = [];
-    for (const m of matches) {
-      const athleteTeamId = teamIds.has(m.teamAId) ? m.teamAId : teamIds.has(m.teamBId) ? m.teamBId : null;
-      if (!athleteTeamId) continue;
-      const date = m.matchEndedAt ?? m.scheduleTime;
-      if (!date) continue;
-      const tournament = tournaments.get(m.tournamentId);
-      const isLeague = tournament?.leagueId != null;
-      const leagueName = tournament?.leagueId ? leagueNameById.get(tournament.leagueId) : null;
-      const categoryName = tournament?.categories.find((c) => c.id === m.categoryId)?.categoryName ?? '';
-      const venue = tournament?.location || tournament?.city || 'Arena';
-      const win = m.winnerId === athleteTeamId;
-
-      rows.push({
-        id: `match-${m.id}`,
-        date,
-        kind: isLeague ? 'liga' : 'torneio',
-        kindLabel: isLeague ? 'LIGA' : 'TORNEIO',
-        title: isLeague
-          ? `${leagueName ?? tournament?.name ?? 'Liga'} · ${tournament?.leagueStageName ?? tournament?.name ?? ''}`
-          : `${tournament?.name ?? 'Torneio'} · ${roundFullLabel(m.matchType)}`,
-        subtitle: [venue, categoryName].filter((v) => v).join(' · '),
-        badgeLabel: win ? 'VITÓRIA' : 'DERROTA',
-        badgeTone: win ? 'win' : 'loss',
-        amountReais: null,
-        amountLabel: null,
-        link: tournament ? ['/torneios', tournament.id] : null,
-        booking: null,
-      });
-    }
-    return rows;
   }
 
   protected exportCsv(): void {

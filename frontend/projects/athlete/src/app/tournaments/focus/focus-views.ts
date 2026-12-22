@@ -1,6 +1,6 @@
-import { kobSideIds } from '@nexago/king-of-beach';
 import { matchIsCompleted, matchIsLive, type GroupStanding, type TournamentMatch } from '../../data/matches-repository';
 import type { TournamentCategoryOffer } from '../../data/tournaments-repository';
+import { kobPartnerIdOf } from '../kob/kob-category';
 import {
   bestOfLabelOf,
   closedPartialsLabelOf,
@@ -177,9 +177,8 @@ function partnerLabelOf(ctx: FocusViewContext, m: TournamentMatch, side: MatchSi
 /** Rei/Rainha da Praia: com quem o atleta joga ESTA partida. `null` fora do formato, ou quando
  *  a partida não é dele. */
 export function kobPartnerNameOf(ctx: FocusViewContext, m: TournamentMatch, side: MatchSide | null): string | null {
-  if (!m.kob || side === null || !ctx.athleteNameOf) return null;
-  const partnerId = kobSideIds(m.kob, side).find((id) => !ctx.myTeamIds.has(id));
-  return partnerId ? ctx.athleteNameOf(partnerId) : null;
+  const partnerId = side === null ? null : kobPartnerIdOf(m, ctx.myTeamIds);
+  return partnerId ? (ctx.athleteNameOf?.(partnerId) ?? null) : null;
 }
 
 /** Na pílula de meta da próxima partida o número aparece sozinho, então vai por extenso

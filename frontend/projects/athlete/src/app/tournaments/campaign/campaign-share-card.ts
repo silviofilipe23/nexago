@@ -321,10 +321,11 @@ function drawHero(ctx: CanvasRenderingContext2D, data: CampaignShareData, photos
 
   // Título: o maior elemento do card. `fitFont` encolhe, `truncate` garante o encaixe — sozinho
   // o `fitFont` para no piso e devolve o texto inteiro, vazando a margem.
-  fitFont(ctx, TITLES[data.placement], W - M * 2, 168, 96, (s) => sora(800, s), 4);
+  const title = data.placement === 'champion' && data.championTitle ? data.championTitle : TITLES[data.placement];
+  fitFont(ctx, title, W - M * 2, 168, 96, (s) => sora(800, s), 4);
   ctx.fillStyle = skin.title;
   ctx.textAlign = 'left';
-  ctx.fillText(truncate(ctx, TITLES[data.placement], W - M * 2), M, 334);
+  ctx.fillText(truncate(ctx, title, W - M * 2), M, 334);
 
   // Nome da dupla
   fitFont(ctx, data.teamName, W - M * 2, 58, 34, (s) => sora(800, s), 2);
@@ -346,7 +347,9 @@ function drawHero(ctx: CanvasRenderingContext2D, data: CampaignShareData, photos
   ctx.fillStyle = skin.mute;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`${data.wins}V · ${data.losses}D`, cx2 + r + 44, cy + 2);
+  // Com um atleta só, o cartel encosta na foto dele, sem o vão da segunda.
+  const lastCx = data.players.length > 1 ? cx2 : cx1;
+  ctx.fillText(`${data.wins}V · ${data.losses}D`, lastCx + r + 44, cy + 2);
   ctx.textBaseline = 'alphabetic';
 }
 

@@ -1,6 +1,8 @@
 import {
   buildKobPhasesView,
   isKingOfBeachFormat,
+  kobSideIds,
+  kobSideOfAthlete,
   kobWords,
   type KobMatchState,
   type KobPhaseMatch,
@@ -78,6 +80,13 @@ export function kobPhasesOf(
     builtStages: plan.builtStages,
     finalSnapshot: plan.final,
   });
+}
+
+/** Com quem o atleta joga ESTA partida. `null` fora do formato ou quando ela não é dele. */
+export function kobPartnerIdOf(m: { kob?: KobMatchState | null }, myAthleteIds: ReadonlySet<string>): string | null {
+  const side = m.kob ? kobSideOfAthlete(m.kob, myAthleteIds) : null;
+  if (!m.kob || !side) return null;
+  return kobSideIds(m.kob, side).find((id) => !myAthleteIds.has(id)) ?? null;
 }
 
 function athletesOf(kob: KobMatchState): string[] {

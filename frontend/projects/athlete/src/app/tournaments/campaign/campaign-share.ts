@@ -1,5 +1,6 @@
 import { matchClosedSets, matchIsCompleted, matchSetWins, setTextForSide, type TournamentMatch } from '../../data/matches-repository';
 import { isFinalMatchTypeOf, knockoutRounds, tournamentNumbersOf } from '../focus/focus-journey';
+import { kobPlacementOf, type KobCampaign } from '../kob/kob-campaign';
 import { byScheduleTime, groupLabelOf, knockoutLabelOf, outcomeOf, roundDisplayNumberOf, sideOf } from '../tournament-live.selectors';
 
 /**
@@ -17,7 +18,7 @@ export type CampaignPlacement = 'champion' | 'runner-up' | 'third' | 'none';
  * nem `bestOf`. Nada aqui depende desses campos ausentes, e é justamente por decidir SÓ pelo
  * `matchType` que essa economia é possível.
  */
-export type PlacementMatch = Pick<TournamentMatch, 'categoryId' | 'matchType' | 'status' | 'winnerId' | 'teamAId' | 'teamBId'>;
+export type PlacementMatch = Pick<TournamentMatch, 'categoryId' | 'matchType' | 'status' | 'winnerId' | 'teamAId' | 'teamBId' | 'kob'>;
 
 /** A disputa de 3º lugar, com a grafia exata dos dois geradores
  *  (`functions/src/category-bracket-builders.ts`). */
@@ -50,12 +51,17 @@ function isThirdPlaceMatchTypeOf(m: Pick<TournamentMatch, 'matchType'>): boolean
  * conservadora de propósito (devolve 4º pra quem VENCEU a disputa de 3º). Aqui a campanha acabou e
  * o resultado é conhecido — encadear as duas traria a conservação pra um lugar onde ela estaria
  * simplesmente errada.
+ *
+ * No Rei/Rainha da Praia (`kob` preenchido) a regra é outra, porque quem vence a final é uma dupla e
+ * o título é de um atleta: ver `kobPlacementOf`.
  */
 export function campaignPlacementOf(
   matches: readonly PlacementMatch[],
   categoryId: string,
   myTeamIds: ReadonlySet<string>,
+  kob: Pick<KobCampaign, 'third'> | null = null,
 ): CampaignPlacement {
+  if (kob) return kobPlacementOf(matches.filter((m) => m.categoryId === categoryId), myTeamIds, kob.third);
   const mine = matches.filter((m) => m.categoryId === categoryId && sideOf(m, myTeamIds) !== null);
 
   const finals = mine.filter(isFinalMatchTypeOf);
@@ -239,10 +245,13 @@ export interface CampaignPlayer {
 
 export interface CampaignShareData {
   placement: CampaignPlacement;
+  /** Título próprio do formato para quem venceu ("RAINHA"); ausente = o da colocação. */
+  championTitle?: string;
   /** "Masculino B · Duplas". */
   categoryLine: string;
   teamName: string;
-  players: [CampaignPlayer, CampaignPlayer];
+  /** A dupla, ou um atleta só na inscrição individual do Rei/Rainha da Praia. */
+  players: [CampaignPlayer, CampaignPlayer] | [CampaignPlayer];
   wins: number;
   losses: number;
   setsWon: number;
@@ -267,6 +276,8 @@ export interface CampaignShareInput {
   categoryName: string;
   /** `null` = dupla clássica. Categoria de equipe não recebe o botão nesta entrega. */
   teamSize: number | null;
+  /** Só no Rei/Rainha da Praia (`kobCampaignOf`). */
+  kob?: KobCampaign | null;
   tournamentName: string;
   locationName: string | null;
   startAt: Date | null;
@@ -330,10 +341,11 @@ export function campaignShareDataOf(input: CampaignShareInput): CampaignShareDat
   const numbers = tournamentNumbersOf(categoryMatches, input.myTeamIds);
 
   return {
-    placement: campaignPlacementOf(input.matches, input.categoryId, input.myTeamIds),
-    categoryLine: `${input.categoryName} · ${input.teamSize == null ? 'Duplas' : 'Equipes'}`,
+    placement: campaignPlacementOf(input.matches, input.categoryId, input.myTeamIds, input.kob),
+    ...(input.kob ? { championTitle: input.kob.championTitle } : {}),
+    categoryLine: `${input.categoryName} · ${input.kob?.formatLabel ?? (input.teamSize == null ? 'Duplas' : 'Equipes')}`,
     teamName: input.teamName,
-    players: input.players,
+    players: input.kob ? [input.players[0]] : input.players,
     wins,
     losses,
     setsWon: numbers.setsWon,

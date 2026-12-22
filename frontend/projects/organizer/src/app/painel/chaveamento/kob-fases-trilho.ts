@@ -2,6 +2,7 @@ import { kobWords, type KobWordGender } from '../data/kob-words';
 import type { TournamentMatch } from '../data/matches-repository';
 import { kobChampion, kobMatchStarted, type KobCategoryView, type KobGameCount, type KobPhaseView } from './kob-fases';
 import { FALLBACK_NAME, firstScheduled, joinNames, nameIn, numberWord, pick, placeAndTime, plural, tiedGroups, whenText, type KobNames } from './kob-fases-format';
+import type { OgIconName } from '../ui/icon.component';
 import { kobSideLabel } from './kob-match-view';
 
 /** O trilho das três fases do Rei/Rainha da Praia e a próxima ação do organizador. Puro. */
@@ -105,7 +106,7 @@ export interface KobFooter {
   text: string;
   action: KobFooterAction;
   label: string;
-  icon: string;
+  icon: OgIconName;
 }
 
 const OPEN_GAMES = { action: 'open_games', label: 'Abrir jogos e placares', icon: 'whistle' } as const;

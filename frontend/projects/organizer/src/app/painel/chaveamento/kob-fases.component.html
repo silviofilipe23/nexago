@@ -1,0 +1,177 @@
+<og-kob-trilho
+  [phases]="trail()"
+  [footer]="footer()"
+  [gamesLink]="gamesLink()"
+  [busyLabel]="busy() === 'stage2' ? 'Gerando…' : busy() === 'final' ? 'Montando…' : null"
+  (act)="act($event)"
+/>
+
+@if (error() && !tieRequest() && !finalRequest()) {
+  <p class="notice" role="alert"><og-icon name="alert" [size]="18" />{{ error() }}</p>
+}
+@if (done(); as message) {
+  <p class="notice ok" role="status"><og-icon name="check" [size]="18" />{{ message }}</p>
+}
+
+@if (stage2Drift(); as drift) {
+  <og-kob-mudanca-alerta
+    warning="kob-stage2-drift"
+    title="A classificatória mudou depois que a segunda fase foi gerada"
+    [text]="stage2DriftText()"
+    [added]="drift.added"
+    [removed]="drift.removed"
+    [photos]="photos()"
+    [actionLabel]="view().stage2?.started ? null : 'Regerar segunda fase'"
+    [busyLabel]="busy() === 'stage2' ? 'Gerando…' : null"
+    (act)="buildStage2()"
+  />
+}
+@if (finalDrift(); as drift) {
+  <og-kob-mudanca-alerta
+    warning="kob-final-drift"
+    [title]="(view().stage2 ? 'A segunda fase' : 'A classificatória') + ' mudou depois que a final foi montada'"
+    [text]="isFinalStarted() ? 'A final já começou, então as duplas ficam como estão.' : 'Dá para montar a final de novo até ela começar. O horário e a quadra ficam.'"
+    [added]="drift.added"
+    [removed]="drift.removed"
+    [photos]="photos()"
+    [actionLabel]="isFinalStarted() ? null : 'Montar a final de novo'"
+    (act)="openFinal()"
+  />
+}
+
+@if (isFinalBuilt()) {
+  <og-kob-final-card
+    [sides]="finalSides()"
+    [meta]="finalMeta()"
+    [isLive]="view().final?.status === 'in_progress'"
+    [isDone]="isDone()"
+    [isWalkover]="isDone() && view().final?.sets?.length === 0"
+    [photos]="photos()"
+  />
+}
+@if (isDone()) {
+  <og-kob-podio id="kob-podio" [matches]="matches()" [category]="category()" />
+}
+
+@if (currentStage(); as stage) {
+  <section class="section" [attr.aria-label]="phaseTitle(stage)">
+    @if (qualified().length > 0) {
+      <og-kob-classificados-card [rows]="qualified()" [lead]="qualifiedLead()" [photos]="photos()" />
+    }
+    <header>
+      <h2>{{ phaseTitle(stage) }}</h2>
+      <p class="sub">{{ phaseLead(stage) }}</p>
+    </header>
+    <div class="grid">
+      @for (table of phase(stage).tables; track table.groupId) {
+        <og-kob-grupo-card
+          [title]="title(table, stage)"
+          [table]="table"
+          [notes]="notes(table, stage)"
+          [games]="games(phase(stage), table.groupId)"
+          [categoryLink]="categoryLink()"
+          [cutLabel]="cutLabel(stage)"
+          [wide]="phase(stage).tables.length === 1"
+        />
+      }
+      @if (stage === 1) {
+        @if (bestPlace(); as card) {
+          <og-kob-vaga-card [card]="card" [photos]="photos()" />
+        }
+        @if (view().stage2; as next) {
+          <section class="card slots" aria-label="Segunda fase">
+            <div class="intro">
+              <h3>Segunda fase</h3>
+              <p class="sub">Ainda sem atletas. Os jogos já têm lugar na agenda.</p>
+            </div>
+            <og-kob-jogos-lista [games]="games(next)" [categoryLink]="categoryLink()" />
+          </section>
+        }
+      }
+      @if (!isFinalBuilt()) {
+        <section class="card slots" aria-label="Final">
+          <div class="intro">
+            <h3>Final</h3>
+            <p class="sub">{{ finalSlotText() }}</p>
+          </div>
+          <og-kob-jogos-lista [games]="finalSlot()" [categoryLink]="categoryLink()" />
+        </section>
+      }
+    </div>
+  </section>
+}
+
+@if (pastStages().length > 0) {
+  <section class="section" aria-label="Fases anteriores">
+    <header>
+      <h2>Fases anteriores</h2>
+      <p class="sub">Tabelas fechadas, para conferência.</p>
+    </header>
+    <ul class="card">
+      @for (stage of pastStages(); track stage) {
+        <li class="past">
+          <span><span class="person-name">{{ phaseTitle(stage) }}</span><span class="meta">{{ collapsedLine(stage) }}</span></span>
+          <button type="button" class="toggle" [attr.aria-expanded]="opened().has(stage)" [attr.aria-label]="(opened().has(stage) ? 'Ocultar tabela: ' : 'Ver tabela: ') + phaseTitle(stage)" (click)="toggle(stage)">
+            {{ opened().has(stage) ? 'Ocultar tabela' : 'Ver tabela' }}
+            <og-icon [name]="opened().has(stage) ? 'chevronUp' : 'chevronDown'" [size]="15" />
+          </button>
+        </li>
+      }
+    </ul>
+    @for (stage of pastStages(); track stage) {
+      @if (opened().has(stage)) {
+        <div class="grid">
+          @for (table of phase(stage).tables; track table.groupId) {
+            <og-kob-grupo-card
+              [title]="stage === 2 ? 'Segunda fase' : title(table, stage)"
+              [table]="table"
+              [notes]="notes(table, stage)"
+              [games]="games(phase(stage), table.groupId)"
+              [categoryLink]="categoryLink()"
+              [cutLabel]="cutLabel(stage)"
+              [wide]="phase(stage).tables.length === 1"
+            />
+          }
+        </div>
+      }
+    }
+  </section>
+}
+
+@if (tieRequest(); as request) {
+  <og-kob-corte-dialog
+    [view]="view()"
+    [target]="request.target"
+    [ties]="request.ties"
+    [proposed]="request.proposed"
+    [names]="names()"
+    [photos]="photos()"
+    [gender]="gender()"
+    [busy]="busy() !== null"
+    [error]="error()"
+    (confirmed)="onTieConfirmed($event)"
+    (closed)="closeDialogs()"
+  />
+}
+@if (finalRequest(); as request) {
+  <og-kob-final-dialog
+    [finalists]="request.finalists"
+    [initialPartners]="request.initialPartners"
+    [athleteIds]="athleteIds()"
+    [placements]="placements()"
+    [hasSecondStage]="view().stage2 !== null"
+    [hasGroups]="hasGroups()"
+    [names]="names()"
+    [photos]="photos()"
+    [gender]="gender()"
+    [schedule]="finalSchedule()"
+    [isSwap]="isFinalBuilt()"
+    [loading]="athletes() === null && !athletesFailed()"
+    [failed]="athletesFailed()"
+    [busy]="busy() !== null"
+    [error]="error()"
+    (confirmed)="buildFinal(request.finalists, $event, request.confirmedOrder)"
+    (closed)="closeDialogs()"
+    (retry)="loadAthletes()"
+  />
+}

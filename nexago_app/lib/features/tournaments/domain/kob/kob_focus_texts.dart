@@ -193,7 +193,13 @@ KobFocusMessage? kobFocusMessage(
       ),
     KobCampaignStatus.out => KobFocusMessage(
         title: 'Sua campanha terminou',
-        body: join([place, cut]),
+        body: join([
+          place,
+          cut,
+          if (focus.isPartnerChoiceOpen)
+            '${f ? 'Uma' : 'Um'} finalista ainda pode escolher você para a '
+                'final.',
+        ]),
       ),
     KobCampaignStatus.finalPartner => KobFocusMessage(
         title: 'Você jogou a final',

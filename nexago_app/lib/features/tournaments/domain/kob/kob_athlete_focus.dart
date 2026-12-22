@@ -80,6 +80,7 @@ class KobAthleteFocus {
     this.standing,
     this.podium,
     this.finalPartnerId,
+    this.isPartnerChoiceOpen = false,
   });
 
   final KobCampaignStatus status;
@@ -91,6 +92,9 @@ class KobAthleteFocus {
 
   /// Com quem ele jogou (ou joga) a final; `null` fora dela.
   final String? finalPartnerId;
+
+  /// A final ainda não tem elenco: quem parou antes pode ser escolhido parceiro.
+  final bool isPartnerChoiceOpen;
 }
 
 /// A situação do atleta, lida da mesma visão de fases que desenha as tabelas.
@@ -122,6 +126,7 @@ KobAthleteFocus kobAthleteFocusOf({
     standing: standing,
     podium: view.podium,
     finalPartnerId: teamId == null ? null : finalMatch?.kob?.partnerOf(teamId),
+    isPartnerChoiceOpen: !(view.finalView?.built ?? false),
   );
 }
 

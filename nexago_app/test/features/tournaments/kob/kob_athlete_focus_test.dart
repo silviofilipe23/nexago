@@ -245,6 +245,26 @@ void main() {
       );
     });
 
+    test('fora do corte ainda pode ser parceira, até a final ter elenco', () {
+      String bodyOf(KobCategoryState state, List<TournamentMatch> matches) =>
+          kobFocusMessage(
+            _focus('s25', state, matches),
+            _athletes,
+            KobWords.female,
+          )!
+              .body;
+      const chance = 'Uma finalista ainda pode escolher você para a final.';
+
+      expect(bodyOf(_state(), first), endsWith(chance));
+      expect(
+        bodyOf(
+          _state(second: true, third: true, finalSnapshot: _finalSnapshot),
+          [...first, ...second, ...third, _final()],
+        ),
+        isNot(contains(chance)),
+      );
+    });
+
     test('folgas', () {
       expect(kobRestSentence(const []), isNull);
       expect(kobRestSentence(const [3]), 'Você folga na rodada 3.');

@@ -156,39 +156,47 @@ void main() {
     expect(find.text('MEUS TORNEIOS'), findsOneWidget);
   });
 
-  for (final width in [320.0, 375.0]) {
-    testWidgets('com a Sora em ${width.toInt()}px nenhum rótulo é cortado',
-        (tester) async {
+  // A fonte é carregada fora do teste (`setUpAll`): carregada dentro dele, o
+  // aviso de fonte nova chega com a árvore montada e deixa um callback de
+  // quadro pendente, que o Flutter acusa como animação ainda rodando.
+  group('com a Sora', () {
+    setUpAll(() async {
       final sora = FontLoader('Sora')
         ..addFont(rootBundle.load('assets/fonts/Sora/Sora-Variable.ttf'));
       await sora.load();
-      tester.view.physicalSize = Size(width, 640);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      // Pior caso de largura: cinco tiles (com o Squad).
-      await tester.pumpWidget(
-        _harness(trainingBadge: 2, squad: memberSquad()),
-      );
-
-      for (final label in [
-        'Reservar',
-        'Ranking',
-        'Treinos',
-        'Meus torneios',
-        'Squad',
-      ]) {
-        final text = tester.widget<Text>(find.text(label));
-        final box = tester.renderObject<RenderParagraph>(find.text(label));
-        expect(
-          box.didExceedMaxLines,
-          isFalse,
-          reason: '"$label" não pode ficar com reticências',
-        );
-        expect(text.maxLines, 2);
-      }
-      expect(tester.takeException(), isNull);
     });
-  }
+
+    for (final width in [320.0, 375.0]) {
+      testWidgets('em ${width.toInt()}px nenhum rótulo é cortado',
+          (tester) async {
+        tester.view.physicalSize = Size(width, 640);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        // Pior caso de largura: cinco tiles (com o Squad).
+        await tester.pumpWidget(
+          _harness(trainingBadge: 2, squad: memberSquad()),
+        );
+
+        for (final label in [
+          'Reservar',
+          'Ranking',
+          'Treinos',
+          'Meus torneios',
+          'Squad',
+        ]) {
+          final text = tester.widget<Text>(find.text(label));
+          final box = tester.renderObject<RenderParagraph>(find.text(label));
+          expect(
+            box.didExceedMaxLines,
+            isFalse,
+            reason: '"$label" não pode ficar com reticências',
+          );
+          expect(text.maxLines, 2);
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
 
   testWidgets('cabe em tela estreita (320px) sem overflow', (tester) async {
     tester.view.physicalSize = const Size(320, 640);

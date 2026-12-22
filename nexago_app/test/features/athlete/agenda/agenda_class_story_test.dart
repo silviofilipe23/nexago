@@ -154,29 +154,37 @@ void main() {
   });
 
   // Com a Sora real: nenhuma frase pode depender do FittedBox para caber.
-  testWidgets('toda frase cabe nos 312 px da arte sem encolher', (
-    tester,
-  ) async {
-    final sora = FontLoader('Sora')
-      ..addFont(rootBundle.load('assets/fonts/Sora/Sora-Variable.ttf'));
-    await sora.load();
-    for (final h in kClassStoryHeadlines) {
-      final painter = TextPainter(
-        text: TextSpan(
-          text: h,
-          style: AppTypography.soraRegular(
-            fontSize: 54,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -2.16,
-            height: 0.92,
+  // A fonte é carregada no `setUpAll` do grupo: carregada dentro do teste, o
+  // aviso de fonte nova deixa um callback de quadro pendente, que o Flutter
+  // acusa como animação ainda rodando.
+  group('com a Sora', () {
+    setUpAll(() async {
+      final sora = FontLoader('Sora')
+        ..addFont(rootBundle.load('assets/fonts/Sora/Sora-Variable.ttf'));
+      await sora.load();
+    });
+
+    testWidgets('toda frase cabe nos 312 px da arte sem encolher', (
+      tester,
+    ) async {
+      for (final h in kClassStoryHeadlines) {
+        final painter = TextPainter(
+          text: TextSpan(
+            text: h,
+            style: AppTypography.soraRegular(
+              fontSize: 54,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -2.16,
+              height: 0.92,
+            ),
           ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      expect(painter.width, lessThanOrEqualTo(312), reason: h);
-      expect(h.split('\n'), hasLength(2), reason: h);
-      painter.dispose();
-    }
+          textDirection: TextDirection.ltr,
+        )..layout();
+        expect(painter.width, lessThanOrEqualTo(312), reason: h);
+        expect(h.split('\n'), hasLength(2), reason: h);
+        painter.dispose();
+      }
+    });
   });
 
   testWidgets('desligar "Números" e "Coach e turma" tira os dois da arte', (

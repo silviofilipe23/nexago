@@ -156,7 +156,9 @@ export interface ScheduleShift {
  * núcleo guloso de `autoScheduleTournamentDay` (`allocateCourtSlots`), mas só
  * sobre as partidas daquela quadra/dia que ainda não começaram. O descanso
  * mínimo (`minRestMin`) continua respeitado mesmo contra partidas em OUTRAS
- * quadras: `teamBusyUntil` é semeado com o dia inteiro, não só a quadra.
+ * quadras: `teamBusyUntil` é semeado com o dia inteiro, não só a quadra. Os
+ * jogos de Rei/Rainha da Praia entram como intervalos (`seedKobSchedule`): só
+ * empurra a fila quem se sobrepõe, não o jogo que o atleta fará mais tarde.
  */
 export async function recalculateCourtSchedule(
   db: Firestore,

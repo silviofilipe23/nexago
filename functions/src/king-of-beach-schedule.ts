@@ -18,11 +18,17 @@ import {
 type MatchData = Record<string, unknown>;
 
 const FINAL_PHASE = 3;
+const MINUTE_MS = 60 * 1000;
+
+export interface KobInterval {
+  start: Date;
+  end: Date;
+}
 
 /** Acumulador da alocação, como `courtBusyUntil`: é MUTADO a cada jogo registrado. */
 export interface KobScheduleState {
-  /** Atleta (ou vaga) → categoria → fim do último jogo de Rei, sem descanso. */
-  busy: Map<string, Map<string, Date>>;
+  /** Atleta (ou vaga) → categoria → jogos de Rei marcados, sem descanso. */
+  busy: Map<string, Map<string, KobInterval[]>>;
   /** Categoria → fase → fim do último jogo agendado. */
   phaseEnds: Map<string, Map<number, Date>>;
 }
@@ -74,24 +80,52 @@ export function recordKobGame(
   state: KobScheduleState,
   data: MatchData,
   ids: readonly string[],
-  end: Date,
+  game: KobInterval,
 ): void {
   const category = categoryOf(data);
-  for (const id of ids) keepLatest(innerMap(state.busy, id), category, end);
-  keepLatest(innerMap(state.phaseEnds, category), kobPhase(data), end);
+  for (const id of ids) {
+    const games = innerMap(state.busy, id);
+    games.set(category, [...(games.get(category) ?? []), game]);
+  }
+  keepLatest(innerMap(state.phaseEnds, category), kobPhase(data), game.end);
 }
 
-/** Quando `id` fica livre dos jogos de Rei para jogar `data`; `null` se não tem nenhum. */
+/**
+ * Primeiro horário a partir de `from` em que ninguém de `ids` está em jogo de Rei.
+ *
+ * Partida de Rei compara INTERVALOS: um jogo posterior do atleta em outra quadra
+ * só atrapalha se os dois se sobrepõem. Contar "ocupado até o último jogo"
+ * empurrava a fila em horas na cascata, que recalcula uma quadra só. Contra outra
+ * categoria, o descanso mínimo vale antes e depois.
+ *
+ * As demais modalidades seguem na regra de `teamBusyUntil`: depois do último jogo.
+ */
 export function kobFreeAt(
   state: KobScheduleState,
-  id: string,
+  ids: readonly string[],
   data: MatchData,
-  minRestMin: number,
-): Date | null {
-  const ownCategory = isKingOfBeachMatch(data.matchType) ? categoryOf(data) : null;
-  const free = [...(state.busy.get(id) ?? [])].map(([category, end]) =>
-    category === ownCategory ? end.getTime() : end.getTime() + minRestMin * 60 * 1000);
-  return free.length > 0 ? new Date(Math.max(...free)) : null;
+  from: Date,
+  options: {durationMin: number; minRestMin: number},
+): Date {
+  const isKob = isKingOfBeachMatch(data.matchType);
+  const restMs = options.minRestMin * MINUTE_MS;
+  const durationMs = options.durationMin * MINUTE_MS;
+  // Início proibido no intervalo aberto (after, until).
+  const blocked = ids.flatMap((id) => [...(state.busy.get(id) ?? [])].flatMap(([category, games]) => {
+    const rest = isKob && category === categoryOf(data) ? 0 : restMs;
+    return games.map(({start, end}) => ({
+      after: isKob ? start.getTime() - rest - durationMs : -Infinity,
+      until: end.getTime() + rest,
+    }));
+  })).sort((a, b) => a.after - b.after);
+
+  // Em ordem de `after`, uma passada basta: o início só avança, então quem já
+  // ficou para trás (`until` <= início) não volta a conflitar.
+  const start = blocked.reduce(
+    (current, {after, until}) => (current > after && current < until ? until : current),
+    from.getTime(),
+  );
+  return new Date(start);
 }
 
 /** Fim do último jogo das fases anteriores da categoria; `null` se não há piso. */

@@ -257,3 +257,111 @@ describe("cascata de horários", () => {
     assert.ok(shifts.every((s) => s.teamIds.length === 0));
   });
 });
+
+/** A grade inteira como está gravada, em ordem de número do jogo. */
+function storedGrid(category = "rei"): Slot[] {
+  const minutes = (value: unknown): number => ((value as Timestamp).toMillis() - DAY_START.getTime()) / MINUTE;
+  return [...fake.store.entries()]
+    .filter(([path, d]) => path.startsWith(`${MATCHES}/`) && d.categoryId === category)
+    .map(([path, d]) => ({
+      id: path.slice(MATCHES.length + 1), courtId: String(d.courtId),
+      start: minutes(d.scheduleTime), end: minutes(d.scheduleEndTime), data: d,
+    }))
+    .sort((a, b) => Number(a.data.matchNumber) - Number(b.data.matchNumber));
+}
+const times = (slots: Slot[]): string[] => slots.map((s) => `${s.id} ${s.courtId} ${s.start}-${s.end}`);
+
+/** Encerra a partida em `endMin` e roda a cascata da quadra dela; devolve só quem mudou de horário. */
+async function finishAndCascade(id: string, endMin: number): Promise<string[]> {
+  patchMatch(id, {status: "Completed", matchEndedAt: Timestamp.fromDate(at(endMin))});
+  const match = fake.store.get(`${MATCHES}/${id}`)!;
+  const shifts = await recalculateCourtSchedule(fake as unknown as Firestore, PROJECT_ID, {
+    tournamentId: "t1", dayKey: DAY, courtId: String(match.courtId), anchor: at(endMin),
+    triggerMatchId: id, matchNumber: Number(match.matchNumber),
+  }, {durationMin: 30, minRestMin: 30, now: at(endMin)});
+  return shifts.filter((s) => s.oldStart?.getTime() !== s.newStart.getTime()).map((s) => s.matchId);
+}
+
+describe("cascata com atletas alternando entre quadras", () => {
+  for (const athletes of [12, 15]) {
+    it(`3 grupos de ${athletes / 3}: o dia inteiro no horário não muda nenhuma partida`, async () => {
+      seedCategory({groupCount: 3, qualifiers: 4, athletes});
+      await autoSchedule();
+      const published = storedGrid();
+      assert.deepEqual(new Set(published.map((s) => s.courtId)), new Set(["Q1", "Q2"]));
+
+      const inOrder = [...published].sort((a, b) => a.end - b.end || a.courtId.localeCompare(b.courtId));
+      for (const game of inOrder) {
+        assert.deepEqual(await finishAndCascade(game.id, game.end), [], `ao encerrar ${game.id}`);
+        assert.deepEqual(times(storedGrid()), times(published), `ao encerrar ${game.id}`);
+      }
+    });
+  }
+
+  for (const athletes of [12, 15]) {
+    it(`3 grupos de ${athletes / 3}, jogo 1 atrasa 20 min: só anda o necessário, sem choque`, async () => {
+      seedCategory({groupCount: 3, qualifiers: 4, athletes});
+      await autoSchedule();
+      const published = storedGrid();
+      const court = published[0]!.courtId;
+      await finishAndCascade("rei-1", 50);
+      const grid = storedGrid();
+
+      assertNoClash(grid);
+      const others = (slots: Slot[]) => times(slots.filter((s) => s.courtId !== court || s.id === "rei-1"));
+      assert.deepEqual(others(grid), others(published));
+
+      let courtFree = 50;
+      for (const [i, game] of grid.entries()) {
+        if (game.courtId !== court || game.id === "rei-1") continue;
+        assert.ok(game.start >= published[i]!.start, `${game.id} adiantou`);
+        const earlierPhases = grid.filter((g) => phaseOf(g) < phaseOf(game));
+        const floor = Math.max(courtFree, published[i]!.start, ...earlierPhases.map((g) => g.end));
+        assert.ok(game.start >= floor, `${game.id} antes do possível`);
+        // Todo início mais cedo que o escolhido bateria com um atleta em outra quadra.
+        for (let start = floor; start < game.start; start += 5) {
+          const blocked = grid.some((g) => g.courtId !== court && g.start < start + 30 && start < g.end &&
+            peopleOf(g.data).some((p) => peopleOf(game.data).includes(p)));
+          assert.ok(blocked, `${game.id} foi para ${game.start} e cabia em ${start}`);
+        }
+        courtFree = game.end;
+      }
+    });
+  }
+
+  it("jogo de Rei de outra categoria exige descanso antes e depois", async () => {
+    const other = {
+      tournamentId: "t1", categoryId: "rainha", matchType: "kob_round", kobStage: 1, status: "Scheduled",
+      kobTeamIds: ["s1", "w", "y", "z"], matchNumber: 1,
+    };
+    seedCategory({groupCount: 1, qualifiers: 0, athletes: 4});
+    fake.seedDoc(`${MATCHES}/outra`, {...other, ...scheduled(75, "Q2")});
+    const {slots} = await autoSchedule({courtIds: ["Q1"], categoryId: "rei"});
+    // 0–30 termina 45 min antes do outro jogo; o seguinte só cabe em 105 + 30.
+    assert.deepEqual(slots.map((s) => s.start), [0, 135, 165, 195]);
+  });
+});
+
+describe("partidas que não são de Rei", () => {
+  /**
+   * Valores medidos no código anterior aos intervalos. O salto do duelo-3 é o
+   * defeito antigo de `teamBusyUntil`, conhecido e fora deste ajuste.
+   */
+  it("mantêm os mesmos horários no auto-agendamento e na cascata", async () => {
+    const pairs = [["a", "b"], ["c", "d"], ["a", "c"], ["b", "d"], ["a", "d"], ["b", "c"]];
+    pairs.forEach(([teamAId, teamBId], i) => fake.seedDoc(`${MATCHES}/duelo-${i + 1}`, {
+      tournamentId: "t1", categoryId: "duplas", matchType: "Group", status: "Scheduled",
+      teamAId, teamBId, matchNumber: i + 1,
+    }));
+    await autoSchedule();
+    assert.deepEqual(times(storedGrid("duplas")), [
+      "duelo-1 Q1 0-30", "duelo-2 Q2 0-30", "duelo-3 Q1 60-90",
+      "duelo-4 Q2 60-90", "duelo-5 Q1 120-150", "duelo-6 Q2 120-150",
+    ]);
+    await finishAndCascade("duelo-1", 30);
+    assert.deepEqual(times(storedGrid("duplas")), [
+      "duelo-1 Q1 0-30", "duelo-2 Q2 0-30", "duelo-3 Q1 180-210",
+      "duelo-4 Q2 60-90", "duelo-5 Q1 240-270", "duelo-6 Q2 120-150",
+    ]);
+  });
+});

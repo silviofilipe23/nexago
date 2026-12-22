@@ -126,7 +126,7 @@ export function seedKobSchedule(
   for (const data of matches) {
     if (!isKingOfBeachMatch(data.matchType)) continue;
     const window = courtOccupancyWindow(data, fallbackMin);
-    if (window) recordKobGame(state, data, matchTeamIds(data), window.end);
+    if (window) recordKobGame(state, data, matchTeamIds(data), window);
   }
   return state;
 }
@@ -238,6 +238,7 @@ export function allocateCourtSlots(params: {
     const pinned = courts.filter((court) => court.id === pinnedCourtId);
     const pool = pinned.length > 0 ? pinned : courts;
 
+    const gameMin = matchDurationMin(data, durationMin);
     const candidates = pool.map((court) => {
       let start = courtBusyUntil[court.id] ?? dayStart;
       if (start < dayStart) start = new Date(dayStart);
@@ -246,8 +247,6 @@ export function allocateCourtSlots(params: {
         for (const tid of matchTeamIds(data)) {
           const busy = teamBusyUntil[tid];
           if (busy && busy > start) start = busy;
-          const kobFree = kobFreeAt(kobSchedule, tid, data, minRestMin);
-          if (kobFree && kobFree > start) start = kobFree;
         }
       }
 
@@ -259,6 +258,15 @@ export function allocateCourtSlots(params: {
       const floor = minStartById?.[doc.id];
       if (floor && floor > start) start = new Date(floor);
 
+      // Por último: os pisos acima podem cair dentro de um jogo do atleta, e o
+      // horário que se compara com os intervalos é o definitivo.
+      if (avoidAthleteConflict) {
+        start = kobFreeAt(kobSchedule, matchTeamIds(data), data, start, {
+          durationMin: gameMin,
+          minRestMin,
+        });
+      }
+
       return {courtId: court.id, start};
     });
     // `courts` nunca é vazio (ambos os chamadores garantem isso), então
@@ -268,7 +276,7 @@ export function allocateCourtSlots(params: {
     const chosenStart = chosen.start;
 
     const end = new Date(
-      chosenStart.getTime() + matchDurationMin(data, durationMin) * 60 * 1000,
+      chosenStart.getTime() + gameMin * 60 * 1000,
     );
     slots.push({matchId: doc.id, courtId: chosenCourt, start: chosenStart, end});
     courtBusyUntil[chosenCourt] = end;
@@ -276,7 +284,7 @@ export function allocateCourtSlots(params: {
     if (Number.isFinite(number)) endByMatchNumber[number] = end;
 
     if (isKingOfBeachMatch(data.matchType)) {
-      recordKobGame(kobSchedule, data, matchTeamIds(data), end);
+      recordKobGame(kobSchedule, data, matchTeamIds(data), {start: chosenStart, end});
     } else if (avoidAthleteConflict) {
       const teamRestUntil = new Date(end.getTime() + minRestMin * 60 * 1000);
       for (const tid of matchTeamIds(data)) {

@@ -22,10 +22,12 @@ class KobMatchInfo {
     this.finalistB = '',
   });
 
-  /// 1 = classificatória, 2 = segunda fase, `null` = final.
+  /// 1 = classificatória, 2 = segunda fase, e assim por diante; `null` = final.
   final int? stage;
 
-  /// "A".."Z" na classificatória, "2" na segunda fase, "F" na final.
+  /// "A".."Z" quando a fase tem letras, o número da fase ("2", "3") quando ela é
+  /// um grupo só, "F" na final. A mesma letra existe em fases diferentes:
+  /// grupo se identifica por fase + letra.
   final String groupId;
   final bool isFinal;
 
@@ -94,7 +96,7 @@ class KobMatchInfo {
     final finalists = data['kobFinalists'];
     final stage = data['kobStage'];
     return KobMatchInfo(
-      stage: stage == 1 || stage == 2 ? (stage as num).toInt() : null,
+      stage: stage is num && stage >= 1 ? stage.toInt() : null,
       groupId: _text(data['kobGroupId']),
       isFinal: TournamentMatchType.isKingOfBeachFinal(matchType),
       sideA: _ids(data['kobSideA']),

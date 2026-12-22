@@ -25,6 +25,7 @@ class KobFinalCard extends StatelessWidget {
     required this.podium,
     required this.athletes,
     required this.words,
+    required this.decisiveGroups,
     required this.myTeamIds,
     required this.onOpenMatch,
   });
@@ -33,6 +34,9 @@ class KobFinalCard extends StatelessWidget {
   final KobPodiumView? podium;
   final KobAthletes athletes;
   final KobWords words;
+
+  /// Em quantos grupos se joga a fase que leva à final.
+  final int decisiveGroups;
   final Set<String> myTeamIds;
   final ValueChanged<String> onOpenMatch;
 
@@ -48,6 +52,10 @@ class KobFinalCard extends StatelessWidget {
     final colors = context.themeColors;
     final view = finalView;
     final result = podium;
+    final finalists = words.finalistsSentence(decisiveGroups: decisiveGroups);
+    final partnerRule = words.isFemale
+        ? 'Cada uma escolhe a parceira; o título é só da finalista que vencer.'
+        : 'Cada um escolhe o parceiro; o título é só do finalista que vencer.';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -58,11 +66,7 @@ class KobFinalCard extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.xs),
         Text(
-          words.isFemale
-              ? 'As 2 primeiras fazem a final. Cada uma escolhe a parceira; '
-                  'o título é só da finalista que vencer.'
-              : 'Os 2 primeiros fazem a final. Cada um escolhe o parceiro; '
-                  'o título é só do finalista que vencer.',
+          '$finalists. $partnerRule',
           style: AppTypography.bodyM.copyWith(color: colors.onSurfaceMuted),
         ),
         const SizedBox(height: AppSpacing.md),

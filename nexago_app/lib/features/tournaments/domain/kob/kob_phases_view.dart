@@ -2,16 +2,14 @@ import '../tournament_match.dart';
 import 'kob_category.dart';
 import 'kob_standings.dart';
 
-/// As três fases do Rei/Rainha da Praia como o ATLETA as vê: tabelas
-/// individuais com a linha de corte, os jogos de cada rodada e a final.
+/// As fases do Rei/Rainha da Praia como o ATLETA as vê: a classificatória, as
+/// fases de grupos seguintes (quantas o organizador escolheu) e a final, com
+/// tabelas individuais, a linha de corte e os jogos de cada rodada.
 ///
 /// Só leitura. Quem decide de verdade quem passa é o servidor
 /// (`functions/src/king-of-beach-stages.ts`); enquanto a fase seguinte não foi
 /// montada, o corte aqui é a projeção da tabela atual. Depois de montada, vale
 /// o elenco que o organizador confirmou.
-
-const kobSecondStageGroupId = '2';
-const _finalistCount = 2;
 
 class KobTableRowView {
   const KobTableRowView({
@@ -71,6 +69,7 @@ class KobRoundView {
 
 class KobStageView {
   const KobStageView({
+    required this.stage,
     required this.tables,
     required this.rounds,
     required this.total,
@@ -78,6 +77,9 @@ class KobStageView {
     required this.complete,
     required this.built,
   });
+
+  /// 1 = classificatória, 2 = segunda fase, e assim por diante.
+  final int stage;
 
   /// Vazio enquanto a fase são só vagas.
   final List<KobTableView> tables;
@@ -88,6 +90,9 @@ class KobStageView {
 
   /// A fase já tem atletas (deixou de ser só vagas).
   final bool built;
+
+  /// Vale também para a fase ainda em vagas: os jogos já têm grupo.
+  bool get hasManyGroups => {for (final r in rounds) r.groupId}.length > 1;
 }
 
 class KobFinalView {
@@ -105,7 +110,7 @@ class KobFinalView {
   /// O parceiro escolhido por cada finalista, na mesma ordem.
   final List<String> partners;
 
-  bool get built => finalists.length == _finalistCount;
+  bool get built => finalists.length == kobFinalistCount;
 }
 
 /// Quem leva o título é a finalista do lado vencedor, nunca a parceira.
@@ -123,23 +128,38 @@ class KobPodiumView {
   final String? third;
 }
 
-enum KobPhaseKey { stage1, stage2, finalMatch }
+/// Uma fase da categoria: uma de grupos, pelo número, ou a final.
+class KobPhaseKey {
+  const KobPhaseKey.stage(int this.stage);
+  const KobPhaseKey._final() : stage = null;
+
+  static const finalMatch = KobPhaseKey._final();
+
+  /// 1 = classificatória; `null` = final.
+  final int? stage;
+
+  @override
+  bool operator ==(Object other) =>
+      other is KobPhaseKey && other.stage == stage;
+
+  @override
+  int get hashCode => stage.hashCode;
+}
 
 class KobPhasesView {
   const KobPhasesView({
     required this.config,
-    required this.stage1,
-    required this.stage2,
+    required this.stages,
     required this.finalView,
     required this.podium,
     required this.current,
   });
 
   final KobConfig config;
-  final KobStageView stage1;
 
-  /// `null` quando o plano não tem segunda fase.
-  final KobStageView? stage2;
+  /// As fases de grupos do plano, na ordem de disputa; a primeira é a
+  /// classificatória.
+  final List<KobStageView> stages;
 
   /// `null` enquanto a partida da final não existe.
   final KobFinalView? finalView;
@@ -148,7 +168,7 @@ class KobPhasesView {
   /// A fase que está valendo agora: é por ela que a tela abre.
   final KobPhaseKey current;
 
-  bool get hasMatches => stage1.total > 0;
+  bool get hasMatches => stages.first.total > 0;
 }
 
 /// Só jogo concluído e com elenco entra na tabela. W.O. sem sets vale a
@@ -192,8 +212,11 @@ List<String> _rosterFromGames(List<TournamentMatch> games) {
 
 /// Grupos da classificatória lidos dos jogos, para quando `categoryOps` ainda
 /// não chegou (ou veio sem os grupos).
-List<KobGroupRoster> kobGroupsFromMatches(List<TournamentMatch> matches) {
-  final games = _stageMatches(matches, 1);
+List<KobGroupRoster> kobGroupsFromMatches(List<TournamentMatch> matches) =>
+    _groupsFromGames(_stageMatches(matches, 1));
+
+/// Os grupos de UMA fase, lidos dos jogos dela: a letra se repete entre fases.
+List<KobGroupRoster> _groupsFromGames(List<TournamentMatch> games) {
   final ids = {for (final m in games) m.kob!.groupId}.toList()..sort();
   return [
     for (final id in ids)
@@ -264,9 +287,17 @@ List<KobRoundView> _roundsOf(
   ];
 }
 
-typedef _StageResult = ({KobStageView view, List<String> qualified});
+/// Todos os atletas da fase na ordem do corte: os 1ºs, depois os 2ºs…
+List<String> _cutOrder(List<KobGroupTable> tables) => kobQualifiers(
+      tables,
+      tables.fold(0, (total, table) => total + table.order.length),
+    ).qualified;
+
+/// `order` = todos os atletas da fase na ordem do corte; vazio antes de montada.
+typedef _StageResult = ({KobStageView view, List<String> order});
 
 _StageResult _resolveStage({
+  required int stage,
   required List<TournamentMatch> matches,
   required List<KobGroupRoster> groups,
   required int count,
@@ -298,8 +329,8 @@ _StageResult _resolveStage({
       }(),
   ];
   final complete = results.isNotEmpty && results.every((r) => r.complete);
-  final cut = kobQualifiers([for (final r in results) r.table], count);
-  final qualified = snapshot ?? cut.qualified;
+  final groupTables = [for (final r in results) r.table];
+  final qualified = snapshot ?? kobQualifiers(groupTables, count).qualified;
   final directPerGroup = groups.isEmpty ? 0 : count ~/ groups.length;
 
   final tables = [
@@ -336,6 +367,7 @@ _StageResult _resolveStage({
 
   return (
     view: KobStageView(
+      stage: stage,
       tables: built ? tables : const [],
       rounds: _roundsOf(matches, myTeamIds),
       total: matches.length,
@@ -343,7 +375,7 @@ _StageResult _resolveStage({
       complete: complete,
       built: built,
     ),
-    qualified: qualified,
+    order: built ? _cutOrder(groupTables) : const [],
   );
 }
 
@@ -395,18 +427,29 @@ KobPodiumView? kobPodiumOf(
 TournamentMatch? _finalMatchOf(Iterable<TournamentMatch> matches) =>
     matches.where((m) => m.kob?.isFinal ?? false).firstOrNull;
 
-/// Elenco com que a segunda fase foi montada. As partidas mandam: elas chegam
-/// ao vivo, o documento do torneio pode estar um passo atrás.
-List<String>? _secondStageRoster(
+/// Os grupos com que uma fase depois da classificatória foi montada; vazio
+/// enquanto ela é só vagas. As partidas mandam: elas chegam ao vivo, o documento
+/// do torneio pode estar um passo atrás.
+List<KobGroupRoster> _laterStageGroups(
   List<TournamentMatch> games,
-  List<String>? snapshot,
+  KobStageSnapshot? snapshot,
 ) {
-  if (games.isEmpty || games.any((m) => m.kob!.isVacant)) return null;
-  final playing = _rosterFromGames(games);
-  if (snapshot == null) return playing;
-  // O retrato guarda a ordem de classificação, que é a semeadura da fase.
-  final inSnapshot = snapshot.where(playing.contains).toList();
-  return inSnapshot.length == playing.length ? inSnapshot : playing;
+  if (games.isEmpty || games.any((m) => m.kob!.isVacant)) return const [];
+  return [
+    for (final playing in _groupsFromGames(games))
+      () {
+        // O retrato guarda a ordem de entrada no grupo, que é a semeadura.
+        final seeded = snapshot?.groups
+            .where((group) => group.id == playing.id)
+            .firstOrNull
+            ?.teamIds
+            .where(playing.teamIds.contains)
+            .toList();
+        return seeded != null && seeded.length == playing.teamIds.length
+            ? KobGroupRoster(id: playing.id, teamIds: seeded)
+            : playing;
+      }(),
+  ];
 }
 
 KobPhasesView buildKobPhasesView({
@@ -423,60 +466,51 @@ KobPhasesView buildKobPhasesView({
   final finalists =
       finalView != null && finalView.built ? finalView.finalists : null;
 
-  final games1 = _stageMatches(matches, 1);
-  final games2 = _stageMatches(matches, 2);
-  final stage2Roster = config.hasSecondStage
-      ? _secondStageRoster(games2, state.stage2Qualified)
-      : null;
-  final groups =
-      state.groups.isNotEmpty ? state.groups : kobGroupsFromMatches(matches);
+  final numbers = [for (var n = 1; n <= config.decisiveStage; n++) n];
+  final games = {for (final n in numbers) n: _stageMatches(matches, n)};
+  final groups = {
+    for (final n in numbers)
+      n: n > 1
+          ? _laterStageGroups(games[n]!, state.builtStages[n])
+          : state.groups.isNotEmpty
+              ? state.groups
+              : kobGroupsFromMatches(matches),
+  };
 
-  final first = _resolveStage(
-    matches: games1,
-    groups: groups,
-    count: config.hasSecondStage ? config.qualifiers : _finalistCount,
-    pointsPerWin: config.pointsPerWin,
-    snapshot: config.hasSecondStage ? stage2Roster : finalists,
-    myTeamIds: myTeamIds,
-  );
-  final second = config.hasSecondStage
-      ? _resolveStage(
-          matches: games2,
-          groups: stage2Roster == null
-              ? const []
-              : [
-                  KobGroupRoster(
-                    id: kobSecondStageGroupId,
-                    teamIds: stage2Roster,
-                  ),
-                ],
-          count: _finalistCount,
-          pointsPerWin: config.pointsPerWin,
-          snapshot: finalists,
-          myTeamIds: myTeamIds,
-        )
-      : null;
+  // Quem passou da fase, segundo o elenco da seguinte já montada.
+  List<String>? confirmedFrom(int stage) {
+    if (stage == config.decisiveStage) return finalists;
+    final next = [for (final group in groups[stage + 1]!) ...group.teamIds];
+    return next.isEmpty ? null : next;
+  }
 
-  final current = finalView != null && finalView.built
-      ? KobPhaseKey.finalMatch
-      : (second != null && second.view.built
-          ? KobPhaseKey.stage2
-          : KobPhaseKey.stage1);
+  final results = [
+    for (final n in numbers)
+      _resolveStage(
+        stage: n,
+        matches: games[n]!,
+        groups: groups[n]!,
+        count: config.qualifiersOf(n),
+        pointsPerWin: config.pointsPerWin,
+        snapshot: confirmedFrom(n),
+        myTeamIds: myTeamIds,
+      ),
+  ];
+  final stages = [for (final result in results) result.view];
 
   return KobPhasesView(
     config: config,
-    stage1: first.view,
-    stage2: second?.view,
+    stages: stages,
     finalView: finalView,
     podium: kobPodiumOf(
       matches,
       third: state.finalSnapshot?.third,
-      decisiveOrder: [
-        for (final row in (second ?? first).view.tables.firstOrNull?.rows ??
-            const <KobTableRowView>[])
-          row.teamId,
-      ],
+      decisiveOrder: results.last.order,
     ),
-    current: current,
+    current: finalists != null
+        ? KobPhaseKey.finalMatch
+        : KobPhaseKey.stage(
+            stages.lastWhere((s) => s.built, orElse: () => stages.first).stage,
+          ),
   );
 }

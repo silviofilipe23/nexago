@@ -6,6 +6,7 @@ import 'package:nexago_app/features/tournaments/domain/tournament_match.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/kob/kob_phases_panel.dart';
 
 import 'kob_fixtures.dart';
+import 'kob_stage_fixtures.dart';
 
 const _names = {'a': 'Ana', 'b': 'Bia', 'c': 'Carla', 'd': 'Duda'};
 
@@ -293,5 +294,114 @@ void main() {
       expect(text.toLowerCase(), isNot(contains('kob')));
       expect(text.toLowerCase(), isNot(contains('king')));
     }
+  });
+
+  group('fases variáveis', () {
+    TournamentCategoryOffer offerWith(KobCategoryState state) =>
+        TournamentCategoryOffer(
+          id: kobCategoryId,
+          name: 'Open',
+          entryFee: 80,
+          genderType: 'female',
+          bracketFormat: 'king_of_beach',
+          teamSize: 1,
+          kob: state,
+        );
+
+    testWidgets('fase com dois grupos mostra uma tabela para cada um', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        offer: offerWith(
+          KobCategoryState(config: kobConfigOf25, groups: kobFirstGroupsOf25),
+        ),
+        matches: [
+          ...kobStageOf(1, kobFirstGroupsOf25),
+          ...kobStageOf(2, kobSecondGroupsOf25, played: false),
+          ...kobVacantStageOf(3, ['3']),
+        ],
+      );
+
+      // Abre na segunda fase, que é a que está valendo.
+      expect(find.text('SEGUNDA FASE · 0 DE 10 JOGOS'), findsOneWidget);
+      expect(find.text('Passam 4 para a terceira fase.'), findsOneWidget);
+      expect(find.text('Grupo A'), findsOneWidget);
+      expect(find.text('Grupo B'), findsOneWidget);
+      expect(find.text('GRUPO B · RODADA 5'), findsOneWidget);
+
+      await tester.tap(find.text('3ª fase'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'A terceira fase é montada quando a segunda fase termina. '
+          'Quem passa joga um novo rodízio, todos contra todos.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('RODADA 1'), findsOneWidget);
+      expect(find.textContaining('As 2 primeiras fazem a final'), findsOne);
+      expect(find.text('1ª do Grupo A / 2ª do Grupo B'), findsWidgets);
+    });
+
+    testWidgets('fase de vários grupos ainda em vagas já separa os jogos', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        offer: offerWith(
+          KobCategoryState(config: kobConfigOf25, groups: kobFirstGroupsOf25),
+        ),
+        matches: [
+          ...kobStageOf(1, kobFirstGroupsOf25),
+          ...kobVacantStageOf(2, ['A', 'B']),
+        ],
+      );
+      await tester.tap(find.text('2ª fase'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('entra num novo grupo'), findsOneWidget);
+      expect(find.text('GRUPO A · RODADA 1'), findsOneWidget);
+      expect(find.text('GRUPO B · RODADA 1'), findsOneWidget);
+    });
+
+    testWidgets('o máximo de fases cabe num celular de 320 px', (tester) async {
+      const config = KobConfig(
+        groupCount: 8,
+        qualifiers: 32,
+        stages: [
+          KobStagePlan(groupCount: 8, qualifiers: 16),
+          KobStagePlan(groupCount: 4, qualifiers: 8),
+          KobStagePlan(groupCount: 2, qualifiers: 4),
+          KobStagePlan(groupCount: 1, qualifiers: 2),
+        ],
+      );
+      await _pump(
+        tester,
+        width: 320,
+        offer: offerWith(const KobCategoryState(config: config)),
+        matches: [
+          ...kobStageOf(1, kobFirstGroupsOf25),
+          ...kobVacantStageOf(2, ['A', 'B']),
+          ...kobVacantStageOf(3, ['A', 'B']),
+          ...kobVacantStageOf(4, ['A', 'B']),
+          ...kobVacantStageOf(5, ['5']),
+        ],
+      );
+
+      for (final (label, title) in [
+        ('2ª', 'SEGUNDA FASE'),
+        ('3ª', 'TERCEIRA FASE'),
+        ('4ª', 'QUARTA FASE'),
+        ('5ª', 'QUINTA FASE'),
+        ('Final', 'FINAL'),
+        ('1ª', 'CLASSIFICATÓRIA'),
+      ]) {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: label);
+        expect(find.textContaining(title), findsWidgets);
+      }
+    });
   });
 }

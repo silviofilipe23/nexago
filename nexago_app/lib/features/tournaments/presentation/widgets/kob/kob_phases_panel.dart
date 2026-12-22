@@ -7,6 +7,7 @@ import 'package:nexago_app/core/ui/nexa_segmented_control.dart';
 
 import '../../../domain/kob/kob_athletes.dart';
 import '../../../domain/kob/kob_category.dart';
+import '../../../domain/kob/kob_labels.dart';
 import '../../../domain/kob/kob_phases_view.dart';
 import '../../../domain/kob/kob_words.dart';
 import '../../../domain/tournament_detail_logic.dart';
@@ -16,8 +17,12 @@ import 'kob_final_card.dart';
 import 'kob_round_card.dart';
 import 'kob_table_card.dart';
 
-/// As fases do Rei/Rainha da Praia para o atleta: classificatória, segunda fase
-/// e final, cada uma com a tabela individual e os jogos de cada rodada.
+/// Até aqui cada segmento ainda comporta "2ª fase" num celular estreito; acima
+/// disso fica só o ordinal.
+const _maxPhasesWithFullLabel = 4;
+
+/// As fases do Rei/Rainha da Praia para o atleta: as de grupos e a final, cada
+/// uma com a tabela individual e os jogos de cada rodada.
 ///
 /// Usado na visão da categoria e no Modo Focus: o desenho é um só para as duas
 /// telas não discordarem.
@@ -72,8 +77,7 @@ class _KobPhasesPanelState extends State<KobPhasesPanel> {
 
     final athletes = KobAthletes.fromCards(widget.categoryCards);
     final phases = [
-      KobPhaseKey.stage1,
-      if (view.stage2 != null) KobPhaseKey.stage2,
+      for (final stage in view.stages) KobPhaseKey.stage(stage.stage),
       KobPhaseKey.finalMatch,
     ];
     final picked = _picked;
@@ -93,49 +97,31 @@ class _KobPhasesPanelState extends State<KobPhasesPanel> {
             for (final phase in phases)
               NexaSegment(
                 value: phase,
-                label: _phaseLabel(phase, compact: phases.length > 2),
+                label: _phaseLabel(phase, phaseCount: phases.length),
               ),
           ],
           selected: selected,
           onChanged: (phase) => setState(() => _picked = phase),
         ),
         const SizedBox(height: AppSpacing.lg),
-        ...switch (selected) {
-          KobPhaseKey.stage1 => _stage(
-              context,
-              stage: view.stage1,
-              athletes: athletes,
-              words: words,
-              title: 'Classificatória',
-              rule: view.config.hasSecondStage
-                  ? 'Passam ${view.config.qualifiers} para a segunda fase.'
-                  : _finalRule(words),
-              waiting: '',
-              showGroupNames: true,
-            ),
-          KobPhaseKey.stage2 => _stage(
-              context,
-              stage: view.stage2!,
-              athletes: athletes,
-              words: words,
-              title: 'Segunda fase',
-              rule: _finalRule(words),
-              waiting:
-                  'A segunda fase é montada quando a classificatória termina. '
-                  'Quem passa joga um novo rodízio, todos contra todos.',
-              showGroupNames: false,
-            ),
-          KobPhaseKey.finalMatch => [
-              KobFinalCard(
-                finalView: view.finalView,
-                podium: view.podium,
-                athletes: athletes,
-                words: words,
-                myTeamIds: widget.athleteTeamIds,
-                onOpenMatch: widget.onOpenMatch,
-              ),
-            ],
-        },
+        if (selected.stage case final number?)
+          ..._stage(
+            context,
+            config: view.config,
+            stage: view.stages[number - 1],
+            athletes: athletes,
+            words: words,
+          )
+        else
+          KobFinalCard(
+            finalView: view.finalView,
+            podium: view.podium,
+            athletes: athletes,
+            words: words,
+            decisiveGroups: view.config.decisiveGroupCount,
+            myTeamIds: widget.athleteTeamIds,
+            onOpenMatch: widget.onOpenMatch,
+          ),
       ],
     );
   }
@@ -143,28 +129,48 @@ class _KobPhasesPanelState extends State<KobPhasesPanel> {
   /// Com três fases cada segmento tem ~90 px num celular estreito, e
   /// "Classificatória" não cabe: os rótulos encurtam. O nome inteiro da fase
   /// segue no título logo abaixo.
-  String _phaseLabel(KobPhaseKey phase, {required bool compact}) =>
-      switch (phase) {
-        KobPhaseKey.stage1 => compact ? '1ª fase' : 'Classificatória',
-        KobPhaseKey.stage2 => '2ª fase',
-        KobPhaseKey.finalMatch => 'Final',
-      };
+  String _phaseLabel(KobPhaseKey phase, {required int phaseCount}) {
+    final number = phase.stage;
+    if (number == null) return 'Final';
+    if (phaseCount <= 2) return kobStageName(number);
+    return phaseCount <= _maxPhasesWithFullLabel ? '$numberª fase' : '$numberª';
+  }
 
-  String _finalRule(KobWords words) => words.isFemale
-      ? 'As 2 primeiras fazem a final, cada uma com a parceira que escolher.'
-      : 'Os 2 primeiros fazem a final, cada um com o parceiro que escolher.';
+  /// O que é preciso para seguir adiante a partir de uma fase.
+  String _ruleOf(KobConfig config, int stage, KobWords words) {
+    if (stage < config.decisiveStage) {
+      return 'Passam ${config.qualifiersOf(stage)} para a '
+          '${kobStageName(stage + 1).toLowerCase()}.';
+    }
+    final finalists = words.finalistsSentence(
+      decisiveGroups: config.decisiveGroupCount,
+    );
+    return words.isFemale
+        ? '$finalists, cada uma com a parceira que escolher.'
+        : '$finalists, cada um com o parceiro que escolher.';
+  }
+
+  /// O aviso de uma fase que ainda é só vagas. A classificatória nunca é.
+  String _waitingOf(KobStageView stage) {
+    final name = kobStageName(stage.stage).toLowerCase();
+    final previous = kobStageName(stage.stage - 1).toLowerCase();
+    final next = stage.hasManyGroups
+        ? 'Quem passa entra num novo grupo e joga outro rodízio, todos contra '
+            'todos.'
+        : 'Quem passa joga um novo rodízio, todos contra todos.';
+    return 'A $name é montada quando a $previous termina. $next';
+  }
 
   List<Widget> _stage(
     BuildContext context, {
+    required KobConfig config,
     required KobStageView stage,
     required KobAthletes athletes,
     required KobWords words,
-    required String title,
-    required String rule,
-    required String waiting,
-    required bool showGroupNames,
   }) {
     final colors = context.themeColors;
+    final title = kobStageName(stage.stage);
+    final isFirst = stage.stage == 1;
     final progress =
         stage.complete ? 'ENCERRADA' : '${stage.done} DE ${stage.total} JOGOS';
 
@@ -175,14 +181,14 @@ class _KobPhasesPanelState extends State<KobPhasesPanel> {
       ),
       const SizedBox(height: AppSpacing.xs),
       Text(
-        rule,
+        _ruleOf(config, stage.stage, words),
         style: AppTypography.bodyM.copyWith(color: colors.onSurfaceMuted),
       ),
-      if (!stage.built && waiting.isNotEmpty) ...[
+      if (!stage.built && !isFirst) ...[
         const SizedBox(height: AppSpacing.md),
         NexaCard(
           child: Text(
-            waiting,
+            _waitingOf(stage),
             style: AppTypography.bodyM.copyWith(color: colors.onSurface),
           ),
         ),
@@ -191,7 +197,8 @@ class _KobPhasesPanelState extends State<KobPhasesPanel> {
         const SizedBox(height: AppSpacing.md),
         KobTableCard(
           table: table,
-          title: showGroupNames ? 'Grupo ${table.groupId}' : title,
+          title:
+              isFirst || stage.hasManyGroups ? 'Grupo ${table.groupId}' : title,
           athletes: athletes,
           words: words,
         ),
@@ -206,7 +213,7 @@ class _KobPhasesPanelState extends State<KobPhasesPanel> {
           const SizedBox(height: AppSpacing.sm),
           KobRoundCard(
             round: round,
-            title: showGroupNames && stage.tables.length > 1
+            title: stage.hasManyGroups
                 ? 'Grupo ${round.groupId} · Rodada ${round.round}'
                 : 'Rodada ${round.round}',
             athletes: athletes,

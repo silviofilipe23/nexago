@@ -418,10 +418,11 @@ class FocusAgoraSection extends ConsumerWidget {
     final kob = m.kob;
     if (kob != null) {
       if (kob.isFinal) return ('Fase', 'Final');
-      final group = kob.stage != 2 && kob.groupId.isNotEmpty
-          ? 'Grupo ${kob.groupId} · '
-          : '';
-      return (kobPhaseLabel(kob), '${group}Rodada ${m.round}');
+      final group = kobGroupLabel(kob);
+      return (
+        kobPhaseLabel(kob),
+        [if (group != null) group, 'Rodada ${m.round}'].join(' · '),
+      );
     }
     if (m.poolId.trim().isNotEmpty) {
       return ('Fase de Grupos', poolLabelForId(m.poolId));

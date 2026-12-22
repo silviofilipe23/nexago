@@ -118,7 +118,7 @@ void main() {
       expect(state.config.hasSecondStage, isFalse);
       expect(state.config.pointsPerWin, 2);
       expect(state.groups.single.teamIds, ['a', 'b', 'c', 'd', 'e']);
-      expect(state.stage2Qualified, isNull);
+      expect(state.builtStages, isEmpty);
       expect(state.finalSnapshot, isNull);
     });
 
@@ -151,7 +151,7 @@ void main() {
         },
       );
 
-      expect(state.stage2Qualified, ['a', 'd', 'b', 'c']);
+      expect(state.builtStages[2]!.qualified, ['a', 'd', 'b', 'c']);
       expect(state.finalSnapshot!.finalists, ['a', 'd']);
       expect(state.finalSnapshot!.partners, ['c', 'b']);
       expect(state.finalSnapshot!.third, 'b');

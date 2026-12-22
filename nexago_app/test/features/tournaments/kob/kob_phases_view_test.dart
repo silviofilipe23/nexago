@@ -14,7 +14,7 @@ KobCategoryState _state({
   List<KobGroupRoster> groups = const [
     KobGroupRoster(id: 'A', teamIds: ['a', 'b', 'c', 'd']),
   ],
-  List<String>? stage2Qualified,
+  Map<int, KobStageSnapshot> builtStages = const {},
   KobFinalSnapshot? finalSnapshot,
 }) {
   return KobCategoryState(
@@ -24,7 +24,7 @@ KobCategoryState _state({
       qualifiers: qualifiers,
     ),
     groups: groups,
-    stage2Qualified: stage2Qualified,
+    builtStages: builtStages,
     finalSnapshot: finalSnapshot,
   );
 }
@@ -38,14 +38,14 @@ void main() {
         myTeamIds: {'d'},
       );
 
-      final table = view.stage1.tables.single;
+      final table = view.stages.first.tables.single;
       expect(table.groupId, 'A');
       expect([for (final row in table.rows) row.teamId], ['a', 'd', 'b', 'c']);
       expect([for (final row in table.rows) row.place], [1, 2, 3, 4]);
       expect(table.rows.first.row.points, 9);
       expect(table.rows.first.row.balance, 20);
       expect(table.complete, isTrue);
-      expect(view.stage1.complete, isTrue);
+      expect(view.stages.first.complete, isTrue);
     });
 
     test('destaca a linha do atleta', () {
@@ -55,7 +55,8 @@ void main() {
         myTeamIds: {'d'},
       );
 
-      final mine = view.stage1.tables.single.rows.where((row) => row.isMine);
+      final mine =
+          view.stages.first.tables.single.rows.where((row) => row.isMine);
       expect(mine.single.teamId, 'd');
     });
 
@@ -65,8 +66,8 @@ void main() {
         categoryMatches: kobGroupOfFour(),
       );
 
-      final table = view.stage1.tables.single;
-      expect(view.stage2, isNull);
+      final table = view.stages.first.tables.single;
+      expect(view.stages, hasLength(1));
       expect(table.cutAfter, 2);
       expect(
         [for (final row in table.rows) row.qualifying],
@@ -86,12 +87,12 @@ void main() {
         categoryMatches: pending,
       );
 
-      final table = view.stage1.tables.single;
+      final table = view.stages.first.tables.single;
       expect(table.cutAfter, 2);
       expect(table.rows.any((row) => row.qualifying), isFalse);
-      expect(view.stage1.complete, isFalse);
-      expect(view.stage1.done, 0);
-      expect(view.stage1.total, 2);
+      expect(view.stages.first.complete, isFalse);
+      expect(view.stages.first.done, 0);
+      expect(view.stages.first.total, 2);
     });
 
     test('com dois grupos, passam por colocação: 1ºs antes dos 2ºs', () {
@@ -109,12 +110,12 @@ void main() {
         categoryMatches: matches,
       );
 
-      expect([for (final t in view.stage1.tables) t.groupId], ['A', 'B']);
-      for (final table in view.stage1.tables) {
+      expect([for (final t in view.stages.first.tables) t.groupId], ['A', 'B']);
+      for (final table in view.stages.first.tables) {
         expect(table.cutAfter, 2);
       }
       expect(
-        [for (final row in view.stage1.tables.last.rows) row.qualifying],
+        [for (final row in view.stages.first.tables.last.rows) row.qualifying],
         [true, true, false, false],
       );
     });
@@ -126,7 +127,7 @@ void main() {
       );
 
       final ids = {
-        for (final row in view.stage1.tables.single.rows) row.teamId
+        for (final row in view.stages.first.tables.single.rows) row.teamId
       };
       expect(ids, {'a', 'b', 'c', 'd'});
     });
@@ -139,7 +140,7 @@ void main() {
         ],
       );
 
-      final winner = view.stage1.tables.single.rows.firstWhere(
+      final winner = view.stages.first.tables.single.rows.firstWhere(
         (row) => row.teamId == 'a',
       );
       expect(winner.row.wins, 1);
@@ -183,7 +184,7 @@ void main() {
         categoryMatches: [...matches, finalMatch],
       );
 
-      final table = view.stage1.tables.single;
+      final table = view.stages.first.tables.single;
       expect([for (final row in table.rows) row.teamId], ['c', 'd', 'a', 'b']);
       expect(table.cutAfter, 2);
     });
@@ -220,7 +221,7 @@ void main() {
         myTeamIds: {'e'},
       );
 
-      final rounds = view.stage1.rounds;
+      final rounds = view.stages.first.rounds;
       expect([for (final r in rounds) r.round], [1, 2]);
       expect(rounds.first.sitsOut, ['e']);
       expect(rounds.first.mySitsOut, isTrue);
@@ -243,11 +244,11 @@ void main() {
         ],
       );
 
-      expect(view.stage2, isNotNull);
-      expect(view.stage2!.built, isFalse);
-      expect(view.stage2!.tables, isEmpty);
-      expect(view.stage2!.rounds.single.matches.single.id, 'v1');
-      expect(view.current, KobPhaseKey.stage1);
+      expect(view.stages, hasLength(2));
+      expect(view.stages[1].built, isFalse);
+      expect(view.stages[1].tables, isEmpty);
+      expect(view.stages[1].rounds.single.matches.single.id, 'v1');
+      expect(view.current, const KobPhaseKey.stage(1));
     });
 
     test('montada, vira um grupo único com tabela própria', () {
@@ -269,17 +270,26 @@ void main() {
           ));
 
       final view = buildKobPhasesView(
-        state: _state(stage2Qualified: ['a', 'd', 'b', 'c']),
+        state: _state(
+          builtStages: const {
+            2: KobStageSnapshot(
+              qualified: ['a', 'd', 'b', 'c'],
+              groups: [
+                KobGroupRoster(id: '2', teamIds: ['a', 'd', 'b', 'c']),
+              ],
+            ),
+          },
+        ),
         categoryMatches: [...kobGroupOfFour(), ...stage2],
       );
 
-      expect(view.current, KobPhaseKey.stage2);
-      expect(view.stage2!.built, isTrue);
-      expect(view.stage2!.tables.single.groupId, kobSecondStageGroupId);
-      expect(view.stage2!.tables.single.rows, hasLength(4));
+      expect(view.current, const KobPhaseKey.stage(2));
+      expect(view.stages[1].built, isTrue);
+      expect(view.stages[1].tables.single.groupId, '2');
+      expect(view.stages[1].tables.single.rows, hasLength(4));
       // Quem passou fica marcado na classificatória pelo elenco confirmado.
       expect(
-        view.stage1.tables.single.rows.every((row) => row.qualifying),
+        view.stages.first.tables.single.rows.every((row) => row.qualifying),
         isTrue,
       );
     });
@@ -369,7 +379,7 @@ void main() {
       expect(view.finalView, isNotNull);
       expect(view.finalView!.built, isFalse);
       expect(view.podium, isNull);
-      expect(view.current, KobPhaseKey.stage1);
+      expect(view.current, const KobPhaseKey.stage(1));
     });
   });
 

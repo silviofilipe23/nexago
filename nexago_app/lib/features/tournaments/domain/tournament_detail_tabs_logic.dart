@@ -58,8 +58,8 @@ enum TournamentCategoryView {
   grupos('Grupos'),
   chave('Chave'),
 
-  /// Rei/Rainha da Praia: classificatória, segunda fase e final, cada uma com
-  /// a tabela individual. Toma o lugar de "Grupos" e "Chave", que esse formato
+  /// Rei/Rainha da Praia: as fases de grupos e a final, cada uma com a
+  /// tabela individual. Toma o lugar de "Grupos" e "Chave", que esse formato
   /// não tem.
   fases('Fases');
 

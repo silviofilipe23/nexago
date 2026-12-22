@@ -1,3 +1,5 @@
+import 'kob_category.dart';
+
 /// Rei/Rainha da Praia: as palavras da tela concordam com o gênero da
 /// categoria. O servidor grava os rótulos de vaga no masculino
 /// ("1º classificado / parceiro"); aqui eles são reescritos para a categoria
@@ -58,19 +60,41 @@ class KobWords {
 
   bool get isFemale => identical(this, KobWords.female);
 
-  static final _leadingOrdinal = RegExp(r'^(\d+)º ');
+  static final _placeLabel = RegExp(r'^\d+º ');
+  static final _ordinal = RegExp(r'(\d+)º(?=\s|$)');
   static final _qualifiedWord = RegExp(r'classificado\b');
   static final _partnerWord = RegExp(r'\bparceiro\b');
   static final _qualifiedSlot = RegExp(r'^(\d+)º classificado$');
 
-  /// Rótulo de vaga do servidor ("1º classificado", "2º da 2ª fase",
-  /// "parceiro") no gênero da categoria.
+  /// Rótulo de vaga do servidor ("1º classificado", "1º do Grupo A",
+  /// "2º melhor 3º", "2º da 2ª fase", "parceiro") no gênero da categoria.
   String slotText(String label) {
     if (!isFemale) return label;
-    return label
-        .replaceFirstMapped(_leadingOrdinal, (m) => '${m.group(1)}ª ')
+    final places = _placeLabel.hasMatch(label)
+        ? label.replaceAllMapped(_ordinal, (m) => '${m.group(1)}ª')
+        : label;
+    return places
         .replaceFirst(_qualifiedWord, 'classificada')
         .replaceFirst(_partnerWord, 'parceira');
+  }
+
+  /// Quem faz a final, conforme o número de grupos da fase que leva a ela.
+  String finalistsSentence({required int decisiveGroups}) {
+    if (decisiveGroups <= 1) {
+      return isFemale
+          ? 'As 2 primeiras fazem a final'
+          : 'Os 2 primeiros fazem a final';
+    }
+    if (decisiveGroups == kobFinalistCount) {
+      return isFemale
+          ? 'As primeiras colocadas dos dois grupos fazem a final'
+          : 'Os primeiros colocados dos dois grupos fazem a final';
+    }
+    return isFemale
+        ? 'As duas melhores entre as primeiras colocadas dos grupos fazem a '
+            'final'
+        : 'Os dois melhores entre os primeiros colocados dos grupos fazem a '
+            'final';
   }
 
   /// Lado inteiro de uma vaga, curto o bastante para a linha de um jogo:

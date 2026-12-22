@@ -15,12 +15,32 @@ bool isKingOfBeachBracketFormat(String? raw) {
   return normalized == kingOfBeachBracketFormat;
 }
 
+/// Quantos passam da última fase de grupos: os que fazem a final.
+const kobFinalistCount = 2;
+
+/// Fases de grupos que a categoria pode ter, contando a classificatória.
+const kobMaxGroupStages = 5;
+
+/// Uma fase de grupos depois da classificatória.
+class KobStagePlan {
+  const KobStagePlan({
+    this.groupCount = 1,
+    this.qualifiers = kobFinalistCount,
+  });
+
+  final int groupCount;
+
+  /// Quantos passam desta fase; na última são os 2 finalistas.
+  final int qualifiers;
+}
+
 class KobConfig {
   const KobConfig({
     this.groupCount = 2,
     this.groupSize = 4,
     this.qualifiers = 4,
     this.pointsPerWin = 3,
+    this.stages = const [],
   });
 
   final int groupCount;
@@ -31,24 +51,60 @@ class KobConfig {
   final int qualifiers;
   final int pointsPerWin;
 
+  /// As fases entre a classificatória e a final como gravadas. Vazio não quer
+  /// dizer "nenhuma": quem lê o plano usa [laterStages].
+  final List<KobStagePlan> stages;
+
   bool get hasSecondStage => qualifiers > 0;
+
+  /// As fases entre a classificatória e a final, na ordem de disputa. Categoria
+  /// anterior às fases variáveis não grava `stages`: é uma fase de um grupo só.
+  List<KobStagePlan> get laterStages {
+    if (!hasSecondStage) return const [];
+    return stages.isEmpty ? const [KobStagePlan()] : stages;
+  }
+
+  /// A última fase de grupos, de onde saem os finalistas: 1 = classificatória.
+  int get decisiveStage => 1 + laterStages.length;
+
+  /// Quantos passam da fase [stage] (1 = classificatória).
+  int qualifiersOf(int stage) {
+    if (stage >= decisiveStage) return kobFinalistCount;
+    return stage == 1 ? qualifiers : laterStages[stage - 2].qualifiers;
+  }
+
+  /// Em quantos grupos se joga a fase que leva à final. Só um grupo único pula
+  /// direto da classificatória para ela.
+  int get decisiveGroupCount =>
+      laterStages.isEmpty ? 1 : laterStages.last.groupCount;
 
   static const fallback = KobConfig();
 
   /// `null` sem config gravada; campo que falta cai no padrão do formato.
   static KobConfig? fromRaw(dynamic raw) {
     if (raw is! Map) return null;
-    int read(String key, int fallbackValue) {
-      final value = raw[key];
-      return value is num && value.isFinite ? value.toInt() : fallbackValue;
-    }
-
     return KobConfig(
-      groupCount: read('groupCount', fallback.groupCount),
-      groupSize: read('groupSize', fallback.groupSize),
-      qualifiers: read('qualifiers', fallback.qualifiers),
-      pointsPerWin: read('pointsPerWin', fallback.pointsPerWin),
+      groupCount: _int(raw['groupCount'], fallback.groupCount),
+      groupSize: _int(raw['groupSize'], fallback.groupSize),
+      qualifiers: _int(raw['qualifiers'], fallback.qualifiers),
+      pointsPerWin: _int(raw['pointsPerWin'], fallback.pointsPerWin),
+      stages: _stages(raw['stages']),
     );
+  }
+
+  static int _int(dynamic value, int fallbackValue) =>
+      value is num && value.isFinite ? value.toInt() : fallbackValue;
+
+  static List<KobStagePlan> _stages(dynamic raw) {
+    if (raw is! List) return const [];
+    return [
+      for (final item in raw)
+        if (item is Map)
+          KobStagePlan(
+            groupCount: _int(item['groupCount'], 1),
+            qualifiers: _int(item['qualifiers'], kobFinalistCount),
+          ),
+    ];
   }
 }
 
@@ -58,6 +114,17 @@ class KobGroupRoster {
 
   final String id;
   final List<String> teamIds;
+}
+
+/// Retrato de uma fase montada (`categoryOps[cat].kobStage{N}`).
+class KobStageSnapshot {
+  const KobStageSnapshot({required this.qualified, required this.groups});
+
+  /// Quem entrou na fase, na ordem do corte da anterior.
+  final List<String> qualified;
+
+  /// Os grupos em que caíram, cada um na ordem de semeadura.
+  final List<KobGroupRoster> groups;
 }
 
 /// Retrato da final montada (`categoryOps[cat].kobFinal`).
@@ -83,7 +150,7 @@ class KobCategoryState {
   const KobCategoryState({
     required this.config,
     this.groups = const [],
-    this.stage2Qualified,
+    this.builtStages = const {},
     this.finalSnapshot,
   });
 
@@ -91,9 +158,8 @@ class KobCategoryState {
   final KobConfig config;
   final List<KobGroupRoster> groups;
 
-  /// Classificados para a segunda fase, em ordem; `null` enquanto ela não foi
-  /// montada.
-  final List<String>? stage2Qualified;
+  /// As fases já montadas depois da classificatória, pelo número (2 em diante).
+  final Map<int, KobStageSnapshot> builtStages;
   final KobFinalSnapshot? finalSnapshot;
 
   /// [categoryRaw] é o item de `categories[]`; [opsRaw] é
@@ -105,15 +171,16 @@ class KobCategoryState {
     final ops = opsRaw is Map ? opsRaw : const <dynamic, dynamic>{};
     final planned =
         categoryRaw is Map ? KobConfig.fromRaw(categoryRaw['kobConfig']) : null;
-    final stage2 = ops['kobStage2'];
-    final qualified =
-        stage2 is Map ? _ids(stage2['qualified']) : const <String>[];
     return KobCategoryState(
       config: KobConfig.fromRaw(ops['bracketConfig']) ??
           planned ??
           KobConfig.fallback,
       groups: _groups(ops['groupsPreview']),
-      stage2Qualified: qualified.isEmpty ? null : qualified,
+      builtStages: {
+        for (var stage = 2; stage <= kobMaxGroupStages; stage++)
+          if (_stageSnapshot(ops['kobStage$stage'], stage) case final built?)
+            stage: built,
+      },
       finalSnapshot: _finalSnapshot(ops['kobFinal']),
     );
   }
@@ -134,6 +201,21 @@ class KobCategoryState {
             _ids(item['teamIds']).isNotEmpty)
           KobGroupRoster(id: _id(item['id']), teamIds: _ids(item['teamIds'])),
     ];
+  }
+
+  static KobStageSnapshot? _stageSnapshot(dynamic raw, int stage) {
+    if (raw is! Map) return null;
+    final qualified = _ids(raw['qualified']);
+    if (qualified.isEmpty) return null;
+    final groups = _groups(raw['groups']);
+    return KobStageSnapshot(
+      qualified: qualified,
+      // O retrato anterior às fases variáveis não traz os grupos: era sempre um
+      // só, com o número da fase.
+      groups: groups.isEmpty
+          ? [KobGroupRoster(id: '$stage', teamIds: qualified)]
+          : groups,
+    );
   }
 
   static KobFinalSnapshot? _finalSnapshot(dynamic raw) {

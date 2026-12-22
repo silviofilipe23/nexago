@@ -12,10 +12,11 @@ import {
   kobPartnerChoices,
   kobPartnerOptions,
   kobPlacements,
-  kobRespectsTies,
+  kobReviewableTie,
   kobTieOrders,
   type KobCategoryView,
 } from './kob-fases';
+import { kobRespectsTies } from './kob-cut-order';
 
 // Rodízio de 4: (1,4)×(2,3) · (1,2)×(3,4) · (1,3)×(2,4). A 1ª vence tudo; as outras vencem uma cada.
 const FIRST_WINS: KobResult[] = [[21, 10], [21, 12], [21, 14]];
@@ -178,6 +179,31 @@ describe('buildKobCategoryView · retrato da segunda fase', () => {
   it('classificatória reaberta não acusa divergência', () => {
     const reopened = stage1Done.map((m, i) => (i === 0 ? { ...m, status: 'scheduled' as const, winnerSide: null, sets: [] } : m));
     expect(withSnapshot(reopened, ['a2', 'a3', 'b2', 'b3']).stage2Drift).toBeNull();
+  });
+
+  it('retrato que respeita o empate mas o corte por nível não alcança é divergência', () => {
+    const bothDead = [...kobStageMatches(1, A, DEAD_GROUP), ...kobStageMatches(1, B, DEAD_GROUP, 10)];
+    expect(withSnapshot(bothDead, ['b2', 'a3', 'a1', 'b1']).stage2Drift).toBeNull();
+    expect(withSnapshot(bothDead, ['a1', 'a2', 'b1', 'b2']).stage2Drift).toEqual({ added: [], removed: [], reordered: true });
+  });
+
+  it('dá para rever o desempate só enquanto a fase montada não começou e se houve empate', () => {
+    const roster = ['a1', 'b3', 'b1', 'a4'];
+    expect(kobReviewableTie(withSnapshot(dead, roster))).toBe('stage2');
+    expect(withSnapshot(dead, roster).stage2Cut!.ties).toEqual([['b1', 'b2', 'b3']]);
+    expect(kobReviewableTie(withSnapshot(dead, roster, ['live']))).toBeNull();
+    expect(kobReviewableTie(view({ matches: [...dead, ...kobSlotMatches(4)] }))).toBeNull();
+    const { qualified } = view({ matches: [...stage1Done, ...kobSlotMatches(4)] });
+    expect(kobReviewableTie(withSnapshot(stage1Done, qualified))).toBeNull();
+  });
+
+  it('grupos ou plano dos jogos diferentes dos do torneio pedem para reler o torneio', () => {
+    const matches = [...stage1Done, ...kobSlotMatches(4)];
+    expect(view({ matches }).staleSnapshotKey).toBeNull();
+    expect(view({ matches, groups: [] }).staleSnapshotKey).not.toBeNull();
+    expect(view({ matches, groups: [{ ...A, teamIds: ['a1', 'a2', 'a3', 'x'] }, B] }).staleSnapshotKey).not.toBeNull();
+    expect(view({ matches, groups: [B, A] }).staleSnapshotKey).toBeNull();
+    expect(view({ matches: [...stage1Done, ...kobSlotMatches(6)] }).staleSnapshotKey).not.toBeNull();
   });
 
   it('segunda fase já nos jogos e ausente no torneio pede para reler o torneio', () => {

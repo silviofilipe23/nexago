@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { OgIconComponent } from '../ui/icon.component';
-import type { KobFooter, KobFooterAction, KobTrailPhase } from './kob-fases-trilho';
+import type { KobFooter, KobFooterAction, KobFooterSecondary, KobTrailPhase } from './kob-fases-trilho';
 import { KOB_BUTTON_STYLES, KOB_CARD_STYLES } from './kob-fases.styles';
 
 /** O caminho da categoria em duas ou três fases e, embaixo, a próxima ação do organizador. */
@@ -37,11 +37,23 @@ import { KOB_BUTTON_STYLES, KOB_CARD_STYLES } from './kob-fases.styles';
         }
       </ol>
       @if (footer(); as f) {
-        <div class="footer">
+        <div class="footer" [class.warning]="f.isWarning">
+          @if (f.isWarning) {
+            <og-icon class="warning-icon" name="alert" [size]="18" />
+          }
           <div class="footer-text">
             <p class="footer-title">{{ f.title }}</p>
             <p class="sub">{{ f.text }}</p>
           </div>
+          @if (f.secondary; as extra) {
+            @if (extra.action === 'redo_groups') {
+              <a class="btn quiet" [routerLink]="groupsLink()"><og-icon [name]="extra.icon" [size]="16" />{{ extra.label }}</a>
+            } @else {
+              <button type="button" class="btn quiet" [attr.aria-disabled]="busyLabel() !== null ? true : null" (click)="busyLabel() === null && act.emit(extra.action)">
+                <og-icon [name]="extra.icon" [size]="16" />{{ extra.label }}
+              </button>
+            }
+          }
           @if (f.action === 'open_games') {
             <a class="btn primary" [routerLink]="gamesLink()"><og-icon [name]="f.icon" [size]="16" />{{ f.label }}</a>
           } @else {
@@ -73,6 +85,10 @@ import { KOB_BUTTON_STYLES, KOB_CARD_STYLES } from './kob-fases.styles';
       .dashes i.live { background: var(--nx-live); }
       .line { margin: 9px 0 0; font-family: var(--nx-font-ui); font-size: 12.5px; line-height: 1.4; color: var(--nx-text-mute); }
       .footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 14px 20px 14px 30px; border-top: 1px solid var(--nx-line); }
+      .footer.warning { border-top-color: color-mix(in srgb, var(--nx-pending) 40%, transparent); }
+      .warning-icon { color: var(--nx-pending); }
+      .btn.quiet { border-color: transparent; background: transparent; color: var(--nx-text-mute); }
+      .btn.quiet:hover { background: var(--nx-surface-1); color: var(--nx-text); }
       .footer-text { flex: 1 1 280px; min-width: 0; }
       .footer-title { margin: 0; font-family: var(--nx-font-display); font-weight: 600; font-size: 14.5px; line-height: 1.4; color: var(--nx-text); }
       @media (max-width: 760px) { li.arrow { display: none; } .footer { padding-left: 20px; } .footer .btn { flex: 1 1 100%; } }
@@ -83,7 +99,9 @@ export class KobTrilhoComponent {
   readonly phases = input.required<readonly KobTrailPhase[]>();
   readonly footer = input<KobFooter | null>(null);
   readonly gamesLink = input.required<readonly string[]>();
+  /** Tela Gerar grupos da categoria. */
+  readonly groupsLink = input.required<readonly string[]>();
   /** Texto do botão enquanto a ação roda; `null` = livre. */
   readonly busyLabel = input<string | null>(null);
-  readonly act = output<KobFooterAction>();
+  readonly act = output<KobFooterAction | KobFooterSecondary['action']>();
 }

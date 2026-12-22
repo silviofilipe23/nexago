@@ -9,7 +9,7 @@ import { OgKobPodioComponent } from '../podio/kob-podio.component';
 import { OgIconComponent } from '../ui/icon.component';
 import { ChaveamentoContextService } from './chaveamento-context.service';
 import { KobCorteDialogComponent } from './kob-corte-dialog.component';
-import { buildKobCategoryView, kobFinalOrderToSend, kobMatchStarted, kobPlacements, type KobPhaseView, type KobTableView } from './kob-fases';
+import { buildKobCategoryView, kobFinalOrderToSend, kobMatchStarted, kobPlacements, kobReviewableTie, type KobPhaseView, type KobTableView } from './kob-fases';
 import {
   KobClassificadosCardComponent,
   KobFinalCardComponent,
@@ -17,7 +17,7 @@ import {
   KobVagaCardComponent,
   type KobFinalSide,
 } from './kob-fases-cards.component';
-import { kobShortNames, nameIn, pick, placeAndTime } from './kob-fases-format';
+import { kobGroupName, kobShortNames, nameIn, pick, placeAndTime } from './kob-fases-format';
 import {
   kobBestPlaceCard,
   kobBuildErrorMessage,
@@ -34,7 +34,7 @@ import {
   type KobGameRow,
   type KobNote,
 } from './kob-fases-text';
-import { kobFooter, kobTrail, type KobFooterAction } from './kob-fases-trilho';
+import { kobFooter, kobTrail, type KobFooter, type KobFooterAction } from './kob-fases-trilho';
 import { KOB_BUTTON_STYLES, KOB_CARD_STYLES } from './kob-fases.styles';
 import { KobFasesGateway, type KobAthlete } from './kob-fases.gateway';
 import { KobFinalDialogComponent, type KobPartners } from './kob-final-dialog.component';
@@ -49,6 +49,8 @@ interface TieRequest {
   target: 'stage2' | 'final';
   ties: string[][];
   proposed: string[];
+  /** Quem passa na ordem que o organizador já montou; `null` = começa pela sugerida. */
+  current: readonly string[] | null;
   /** Parceiro já escolhido por cada finalista, para reenviar sem perguntar de novo. */
   chosen: ReadonlyMap<string, string>;
 }
@@ -57,6 +59,16 @@ interface FinalRequest {
   finalists: [string, string];
   initialPartners: KobPartners;
   confirmedOrder: [string, string] | undefined;
+}
+
+/** O que foi mandado ao servidor, para a recusa voltar ao ponto certo sem perder escolhas. */
+type BuildAttempt =
+  | { target: 'stage2'; confirmedOrder: string[] | undefined }
+  | { target: 'final'; finalists: [string, string]; partners: [string, string]; confirmedOrder: [string, string] | undefined };
+
+function partnersOf(attempt: BuildAttempt): ReadonlyMap<string, string> {
+  if (attempt.target === 'stage2') return new Map();
+  return new Map(attempt.finalists.map((id, i) => [id, attempt.partners[i]!] as const));
 }
 
 /** Rei/Rainha da Praia na aba Chave: o caminho em fases, as tabelas individuais, a geração da
@@ -144,6 +156,8 @@ export class KobFasesComponent {
 
   protected readonly categoryLink = computed(() => ['/painel/eventos', this.tournamentId(), 'categorias', this.category().id]);
   protected readonly gamesLink = computed(() => [...this.categoryLink(), 'jogos']);
+  /** Gerar grupos: a mesma tela que publicou, com as duas confirmações dela. */
+  protected readonly groupsLink = computed(() => [...this.categoryLink(), 'seeds']);
   protected readonly trail = computed(() => kobTrail(this.view(), this.gender()));
   protected readonly footer = computed(() => kobFooter(this.view(), this.gender(), this.names()));
   protected readonly athleteIds = computed(() => (this.athletes() ?? []).map((a) => a.id));
@@ -202,7 +216,7 @@ export class KobFasesComponent {
   }
 
   protected title(table: KobTableView, stage: Stage): string {
-    return stage === 2 || !this.hasGroups() ? 'Grupo único' : `Grupo ${table.groupId}`;
+    return kobGroupName(table.groupId, this.phase(stage).tables.length);
   }
 
   protected phase(stage: Stage): KobPhaseView {
@@ -254,7 +268,8 @@ export class KobFasesComponent {
     this.opened.update((current) => new Set(current.has(stage) ? [...current].filter((s) => s !== stage) : [...current, stage]));
   }
 
-  protected act(action: KobFooterAction): void {
+  protected act(action: KobFooterAction | NonNullable<KobFooter['secondary']>['action']): void {
+    if (action === 'review_tie') this.reviewTie();
     if (action === 'build_stage2') void this.buildStage2();
     if (action === 'build_final' || action === 'swap_partners') this.openFinal();
     if (action === 'podium') document.getElementById('kob-podio')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -268,7 +283,7 @@ export class KobFasesComponent {
       this.tieRequest.set(null);
       this.done.set('Segunda fase gerada. Os horários da agenda ficaram.');
     } catch (error) {
-      this.handleRefusal(error, 'stage2', confirmedOrder !== undefined, new Map());
+      this.handleRefusal(error, { target: 'stage2', confirmedOrder });
     } finally {
       this.busy.set(null);
     }
@@ -282,10 +297,29 @@ export class KobFasesComponent {
     // Quem pagou depois de a tela abrir também pode ser escolhido.
     void this.loadAthletes();
     if (view.finalTie) {
-      this.tieRequest.set({ target: 'final', ties: view.finalTies, proposed: view.finalists, chosen: new Map() });
+      this.tieRequest.set({ target: 'final', ties: view.finalCut.ties, proposed: view.finalists, current: null, chosen: new Map() });
       return;
     }
-    this.showFinalDialog(view.finalists, kobFinalOrderToSend(view.finalists, view.finalTies), this.savedPartners());
+    this.showFinalDialog(view.finalists, kobFinalOrderToSend(view.finalists, view.finalCut.ties), this.savedPartners());
+  }
+
+  /** Reabre o desempate já confirmado, na ordem em que ele está valendo. */
+  private reviewTie(): void {
+    const view = this.view();
+    const target = kobReviewableTie(view);
+    const cut = target === 'final' ? view.finalCut : view.stage2Cut;
+    if (!target || !cut) return;
+    this.error.set(null);
+    this.done.set(null);
+    const isFinal = target === 'final';
+    if (isFinal) void this.loadAthletes();
+    this.tieRequest.set({
+      target,
+      ties: cut.ties,
+      proposed: cut.proposed,
+      current: isFinal ? view.finalists : view.stage2Qualified,
+      chosen: isFinal ? this.savedPartners() : new Map(),
+    });
   }
 
   protected onTieConfirmed(order: string[]): void {
@@ -318,7 +352,7 @@ export class KobFasesComponent {
       this.closeDialogs();
       this.done.set('Final montada.');
     } catch (error) {
-      this.handleRefusal(error, 'final', confirmedOrder !== undefined, new Map(finalists.map((id, i) => [id, partners[i]!])));
+      this.handleRefusal(error, { target: 'final', finalists, partners, confirmedOrder });
     } finally {
       this.busy.set(null);
     }
@@ -353,14 +387,23 @@ export class KobFasesComponent {
   }
 
   /** Empate no corte vira pergunta; qualquer outra recusa vira frase. */
-  private handleRefusal(error: unknown, target: TieRequest['target'], wasConfirmed: boolean, chosen: ReadonlyMap<string, string>): void {
-    const details = kobErrorDetails(error);
-    const isTie = details.reason === 'kob_cut_tie' && details.ties.length > 0 && details.proposed.length > 0;
-    if (isTie) {
-      this.finalRequest.set(null);
-      this.tieRequest.set({ target, ties: details.ties, proposed: details.proposed, chosen });
+  private handleRefusal(error: unknown, attempt: BuildAttempt): void {
+    const { reason, ties, proposed } = kobErrorDetails(error);
+    if (reason === 'kob_cut_tie') {
+      // Sem empate a resolver, a tabela mudou no meio do caminho: a ordem do diálogo não vale mais.
+      if (ties.length === 0 || proposed.length === 0) this.closeDialogs();
+      else {
+        this.finalRequest.set(null);
+        this.tieRequest.set({ target: attempt.target, ties, proposed, current: attempt.confirmedOrder ?? null, chosen: partnersOf(attempt) });
+        if (!attempt.confirmedOrder) return;
+      }
+    } else if (reason === 'kob_invalid_partner' && attempt.target === 'final' && this.tieRequest()) {
+      // O diálogo de ordem não escolhe parceiro: volta ao da final, com a ordem confirmada.
+      this.tieRequest.set(null);
+      void this.loadAthletes();
+      this.showFinalDialog(attempt.finalists, attempt.confirmedOrder, partnersOf(attempt));
     }
-    if (!isTie || wasConfirmed) this.error.set(kobBuildErrorMessage(error, this.gender()));
+    this.error.set(kobBuildErrorMessage(error, this.gender()));
   }
 
   private showFinalDialog(finalists: [string, string], confirmedOrder: [string, string] | undefined, chosen: ReadonlyMap<string, string>): void {

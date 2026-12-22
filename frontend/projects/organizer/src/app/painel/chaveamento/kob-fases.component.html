@@ -2,6 +2,7 @@
   [phases]="trail()"
   [footer]="footer()"
   [gamesLink]="gamesLink()"
+  [groupsLink]="groupsLink()"
   [busyLabel]="busy() === 'stage2' ? 'Gerando…' : busy() === 'final' ? 'Montando…' : null"
   (act)="act($event)"
 />
@@ -144,6 +145,7 @@
     [target]="request.target"
     [ties]="request.ties"
     [proposed]="request.proposed"
+    [current]="request.current"
     [names]="names()"
     [photos]="photos()"
     [gender]="gender()"

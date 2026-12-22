@@ -1,6 +1,6 @@
 import { kobWords, type KobWordGender } from '../data/kob-words';
 import type { KobCategoryView } from './kob-fases';
-import { bestPlaceText, cutShape, joinNames, nameIn, numberWord, pick, plural, signedText, type KobNames } from './kob-fases-format';
+import { bestPlaceText, cutShape, joinNames, kobGroupName, nameIn, numberWord, pick, plural, signedText, type KobNames } from './kob-fases-format';
 import { rowsOf } from './kob-fases-text';
 
 /** O empate na linha de corte como o diálogo de ordem mostra. Puro. */
@@ -52,7 +52,7 @@ export function kobTieView(input: {
   const everyone = joinNames(order.map((id) => nameIn(names, id)));
   const each = pick(gender, 'cada uma', 'cada um');
   const campaign = isOneGroup && sample ? `: ${sample.wins} ${plural(sample.wins, 'vitória', 'vitórias')} e saldo ${sample.balance === 0 ? 'zero' : signedText(sample.balance)} ${each}` : '';
-  const stageTitle = isOneGroup ? `Confirme a ordem do Grupo ${groups[0]}` : 'Confirme a ordem de quem disputa a última vaga';
+  const stageTitle = isOneGroup ? `Confirme a ordem do ${kobGroupName(groups[0]!, view.stage1.tables.length)}` : 'Confirme a ordem de quem disputa a última vaga';
   return {
     title: target === 'final' ? 'Confirme quem vai à final' : stageTitle,
     description: `${everyone} empataram em todos os critérios${campaign}.`,
@@ -65,4 +65,9 @@ export function kobTieView(input: {
     }),
     cutAfter,
   };
+}
+
+/** Por que esta ordem não pode ser confirmada. `position` é a da lista que a pessoa ocupa. */
+export function kobImpossibleOrderText(name: string, position: number, gender: KobWordGender): string {
+  return `${name} não pode ficar na posição ${position}. Cada posição só pode ser trocada entre atletas ${pick(gender, 'empatadas', 'empatados')} na mesma colocação.`;
 }

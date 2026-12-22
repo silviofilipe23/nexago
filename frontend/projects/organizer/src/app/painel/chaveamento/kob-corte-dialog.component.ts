@@ -6,9 +6,16 @@ import { OgIconComponent } from '../ui/icon.component';
 import { applyKobTieOrder, kobTieOrders, type KobCategoryView } from './kob-fases';
 import { joinNames, nameIn, type KobNames } from './kob-fases-format';
 import type { KobPhotos } from './kob-fases-cards.component';
-import { kobTieView } from './kob-corte-text';
+import { kobImpossibleOrderText, kobTieView } from './kob-corte-text';
+import { kobMisplacedAthlete, type KobCut } from './kob-cut-order';
 import { KobDialogFocusDirective } from './kob-dialog-focus.directive';
 import { KOB_BUTTON_STYLES, KOB_DIALOG_STYLES } from './kob-fases.styles';
+
+const hasSameAthletes = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((id) => b.includes(id));
+
+function isSameCut(cut: KobCut, proposed: readonly string[], ties: readonly string[][]): boolean {
+  return cut.proposed.join() === proposed.join() && cut.ties.length === ties.length && cut.ties.every((tie, i) => hasSameAthletes(tie, ties[i]!));
+}
 
 /** O empate que atravessa a linha de corte: o organizador ordena só quem está empatado e vê na
  *  hora quem entra. Devolve a lista inteira de quem passa, na ordem escolhida. */
@@ -56,6 +63,11 @@ import { KOB_BUTTON_STYLES, KOB_DIALOG_STYLES } from './kob-fases.styles';
         </section>
       }
       <p class="tip">A lista começa pela ordem de semeadura. Se preferir, decida por sorteio na quadra e registre aqui.</p>
+      <div role="status">
+        @if (impossible(); as reason) {
+          <p class="impossible" id="kob-corte-impossible"><og-icon name="alert" [size]="16" />{{ reason }}</p>
+        }
+      </div>
       @if (error(); as message) {
         <p class="error" role="alert"><og-icon name="alert" [size]="16" />{{ message }}</p>
       }
@@ -63,7 +75,7 @@ import { KOB_BUTTON_STYLES, KOB_DIALOG_STYLES } from './kob-fases.styles';
         <p aria-live="polite" data-summary>{{ summary() }}</p>
         <div class="actions">
           <button type="button" class="btn" [disabled]="busy()" (click)="close()">Voltar</button>
-          <button type="button" class="btn primary" data-confirm [attr.aria-disabled]="busy() ? true : null" (click)="!busy() && confirmed.emit(result())">
+          <button type="button" class="btn primary" data-confirm [attr.aria-disabled]="busy() || impossible() ? true : null" [attr.aria-describedby]="impossible() ? 'kob-corte-impossible' : null" (click)="confirm()">
             <og-icon name="check" [size]="16" />{{ busy() ? 'Gerando…' : target() === 'final' ? 'Confirmar ordem' : 'Confirmar ordem e gerar' }}
           </button>
         </div>
@@ -88,6 +100,8 @@ import { KOB_BUTTON_STYLES, KOB_DIALOG_STYLES } from './kob-fases.styles';
       .row button[aria-disabled='true'] { opacity: 0.35; cursor: default; }
       .cut { display: flex; align-items: center; gap: 10px; height: 30px; margin-top: 6px; font-family: var(--nx-font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--nx-text-mute); }
       .cut i { flex: 1; border-top: 1px dashed var(--nx-text-dim); }
+      .impossible { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; color: var(--nx-text); }
+      .impossible og-icon { color: var(--nx-pending); }
       .tip { margin-top: 12px; font-size: 12.5px; }
     `,
   ],
@@ -98,6 +112,8 @@ export class KobCorteDialogComponent {
   readonly ties = input.required<readonly string[][]>();
   /** Quem passa segundo a tabela, em ordem: a lista que a confirmação devolve reordenada. */
   readonly proposed = input.required<readonly string[]>();
+  /** Quem passa na ordem que o organizador já tinha montado; `null` = começa pela proposta. */
+  readonly current = input<readonly string[] | null>(null);
   readonly names = input.required<KobNames>();
   readonly photos = input.required<KobPhotos>();
   readonly gender = input<KobWordGender>(null);
@@ -111,13 +127,26 @@ export class KobCorteDialogComponent {
   private readonly injector = inject(Injector);
   protected readonly initialsOf = initialsOf;
 
-  private readonly orders = linkedSignal(() => kobTieOrders(this.proposed(), this.ties()));
+  /** A ordem montada sobrevive a uma recusa: só recomeça o empate que mudou de atletas. */
+  private readonly orders = linkedSignal<{ start: string[][] }, string[][]>({
+    source: () => ({ start: kobTieOrders(this.current() ?? this.proposed(), this.ties()) }),
+    computation: ({ start }, previous) => start.map((order) => previous?.value.find((kept) => hasSameAthletes(kept, order)) ?? order),
+  });
   protected readonly result = computed(() => applyKobTieOrder(this.proposed(), this.orders()));
   protected readonly views = computed(() =>
     this.orders().map((order) =>
       kobTieView({ view: this.view(), order, proposed: this.proposed(), target: this.target(), gender: this.gender(), names: this.names() }),
     ),
   );
+  /** Por que o servidor recusaria esta ordem. Sem as mesmas tabelas que ele, quem julga é ele. */
+  protected readonly impossible = computed(() => {
+    const cut = this.target() === 'final' ? this.view().finalCut : this.view().stage2Cut;
+    if (!cut || !isSameCut(cut, this.proposed(), this.ties())) return null;
+    const id = kobMisplacedAthlete(this.result(), this.proposed(), cut.tables);
+    if (!id) return null;
+    const position = (this.orders().find((order) => order.includes(id)) ?? this.result()).indexOf(id) + 1;
+    return kobImpossibleOrderText(nameIn(this.names(), id), position, this.gender());
+  });
   protected readonly summary = computed(() => {
     const names = joinNames(this.result().map((id) => nameIn(this.names(), id)));
     return `${this.target() === 'final' ? 'Final' : 'Segunda fase'} com ${names}.`;
@@ -133,6 +162,10 @@ export class KobCorteDialogComponent {
     // Mover a linha no DOM derruba o foco; ele volta para o mesmo botão da mesma pessoa.
     const selector = `[data-athlete="${CSS.escape(moved)}"] [data-move="${step < 0 ? 'up' : 'down'}"]`;
     afterNextRender(() => this.host.querySelector<HTMLElement>(selector)?.focus(), { injector: this.injector });
+  }
+
+  protected confirm(): void {
+    if (!this.busy() && !this.impossible()) this.confirmed.emit(this.result());
   }
 
   protected close(): void {

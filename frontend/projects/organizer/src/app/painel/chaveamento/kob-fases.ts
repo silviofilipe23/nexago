@@ -12,6 +12,7 @@ import {
 import type { KobFinalSnapshot, KobGroupRoster } from '../data/kob-category';
 import type { TournamentMatch } from '../data/matches-repository';
 import type { KobDraftConfig } from '../data/tournament-create.model';
+import { kobIsAllowedOrder, type KobCut } from './kob-cut-order';
 
 /** As três fases do Rei/Rainha da Praia a partir das partidas: tabelas, corte, empates e a
  *  próxima ação do organizador. Puro. Repete a leitura de `functions/src/king-of-beach-stages.ts`,
@@ -73,13 +74,16 @@ export interface KobCategoryView {
   finalists: [string, string] | null;
   /** Empate que atravessa a vaga na final, ainda sem ordem confirmada. */
   finalTie: string[] | null;
-  /** Empates da fase decisiva, confirmados ou não: o servidor pede a ordem sempre que existem. */
-  finalTies: string[][];
+  /** O corte da classificatória, com ou sem confirmação; `null` sem segunda fase. */
+  stage2Cut: KobCut | null;
+  /** O corte da fase decisiva: o servidor pede a ordem sempre que há empate nele. */
+  finalCut: KobCut;
   finalDrift: KobDrift;
   final: TournamentMatch | null;
   /** Parceiros gravados na final, na ordem dos finalistas dela. */
   finalPartners: [string, string] | null;
-  /** Não nulo quando as partidas estão à frente do torneio em memória (outra aba gerou a fase). */
+  /** Não nulo quando as partidas estão à frente do torneio em memória (outra aba gerou os grupos
+   *  ou uma fase). */
   staleSnapshotKey: string | null;
   nextAction: KobNextAction;
 }
@@ -112,15 +116,6 @@ export function kobGameFromMatch(match: TournamentMatch): KobGame | null {
 export function kobMatchStarted(match: TournamentMatch): boolean {
   if (!match.kob || match.kob.isPlaceholder) return false;
   return match.status === 'in_progress' || match.status === 'completed' || match.winnerSide !== null || match.sets.length > 0;
-}
-
-/** A ordem só difere da proposta por trocas dentro de um empate da linha de corte. */
-export function kobRespectsTies(order: readonly string[], proposed: readonly string[], ties: readonly string[][]): boolean {
-  return (
-    order.length === proposed.length &&
-    new Set(order).size === order.length &&
-    order.every((id, i) => id === proposed[i] || ties.some((tie) => tie.includes(id) && tie.includes(proposed[i]!)))
-  );
 }
 
 /** Cada empate como o organizador vai ordenar: quem está dentro primeiro, na ordem da lista. */
@@ -189,7 +184,7 @@ interface StageInput {
 interface StageResult {
   phase: KobPhaseView;
   qualified: string[];
-  ties: string[][];
+  cut: KobCut;
   openTies: string[][];
   drift: KobDrift;
 }
@@ -213,9 +208,10 @@ function resolveStage({ matches, groups, count, pointsPerWin, names, snapshot }:
     return { table, decided, complete: expected > 0 && decided === expected };
   });
   const complete = results.length > 0 && results.every((result) => result.complete);
-  const cut = kobQualifiers(results.map((result) => result.table), count);
+  const groupTables = results.map((result) => result.table);
+  const cut = kobQualifiers(groupTables, count);
   const ties = complete ? cut.cutTies : [];
-  const isConfirmed = complete && snapshot !== null && kobRespectsTies(snapshot, cut.qualified, ties);
+  const isConfirmed = complete && snapshot !== null && kobIsAllowedOrder(snapshot, groupTables, cut);
   const qualified = isConfirmed ? [...snapshot] : cut.qualified;
   const tieOrders = isConfirmed ? kobTieOrders(snapshot, ties) : [];
   const openTies = isConfirmed ? [] : ties;
@@ -237,13 +233,24 @@ function resolveStage({ matches, groups, count, pointsPerWin, names, snapshot }:
   return {
     phase: { tables, matches: [...matches], count: countGames(matches), complete, started: matches.some(kobMatchStarted) },
     qualified,
-    ties,
+    cut: { tables: groupTables, proposed: cut.qualified, ties },
     openTies,
     drift: complete && snapshot && !isConfirmed ? kobDivergence(snapshot, cut.qualified) : null,
   };
 }
 
 const sameIds = (a: readonly string[] | null, b: readonly string[] | null): boolean => (a ?? []).join('|') === (b ?? []).join('|');
+
+const groupsKey = (groups: readonly KobGroupRoster[]): string =>
+  groups.map(({ id, teamIds }) => `${id}:${teamIds.join('|')}`).sort().join('/');
+
+/** Os grupos (ou o tamanho da segunda fase) dos jogos não são os do torneio em memória. */
+function isPlanStale(input: KobCategoryInput, games2: readonly TournamentMatch[]): boolean {
+  const played = kobGroupsFromMatches(input.matches);
+  if (played.length === 0) return false;
+  const expectedGames = input.config.qualifiers > 0 ? rotationOf(input.config.qualifiers).length : 0;
+  return groupsKey(played) !== groupsKey(input.groups) || games2.length !== expectedGames;
+}
 
 /** As partidas mandam: elas chegam ao vivo, o documento do torneio não. */
 function rosterOfSecondStage(games: readonly TournamentMatch[], snapshot: readonly string[] | null): string[] | null {
@@ -301,7 +308,7 @@ export function buildKobCategoryView(input: KobCategoryInput): KobCategoryView {
     : null;
   const decisive = second ?? first;
 
-  const isStale = !sameIds(stage2Qualified, hasSecondStage ? input.stage2Snapshot : null) || !sameIds(finalistsSnapshot, input.finalSnapshot?.finalists ?? null);
+  const isStale = isPlanStale(input, games2) || !sameIds(stage2Qualified, hasSecondStage ? input.stage2Snapshot : null) || !sameIds(finalistsSnapshot, input.finalSnapshot?.finalists ?? null);
   const base = { stage1: first.phase, stage2: second?.phase ?? null, stage2Qualified, final };
   return {
     ...base,
@@ -311,12 +318,28 @@ export function buildKobCategoryView(input: KobCategoryInput): KobCategoryView {
     stage2Drift: hasSecondStage ? first.drift : null,
     finalists: decisive.phase.complete ? pairOf(decisive.qualified) : null,
     finalTie: decisive.openTies[0] ?? null,
-    finalTies: decisive.ties,
+    stage2Cut: hasSecondStage ? first.cut : null,
+    finalCut: decisive.cut,
     finalDrift: decisive.drift,
     finalPartners: lineup?.partners ?? null,
-    staleSnapshotKey: isStale ? `${(stage2Qualified ?? []).join('|')}#${(finalistsSnapshot ?? []).join('|')}` : null,
+    staleSnapshotKey: isStale ? [(stage2Qualified ?? []).join('|'), (finalistsSnapshot ?? []).join('|'), groupsKey(kobGroupsFromMatches(matches)), games2.length].join('#') : null,
     nextAction: nextActionOf(base, lineup !== null),
   };
+}
+
+/** A fase montada com um empate resolvido que ainda dá para rever: até ela começar, e só se a
+ *  tabela continua permitindo o que foi confirmado (fora disso, o aviso de mudança cuida). */
+export function kobReviewableTie(view: KobCategoryView): 'stage2' | 'final' | null {
+  if (view.finalPartners && view.final) {
+    return view.finalCut.ties.length > 0 && !view.finalDrift && !kobMatchStarted(view.final) ? 'final' : null;
+  }
+  const isStage2Waiting = view.stage2Qualified !== null && !view.stage2?.started;
+  return isStage2Waiting && !view.stage2Drift && (view.stage2Cut?.ties.length ?? 0) > 0 ? 'stage2' : null;
+}
+
+/** Nenhum jogo da categoria começou: ainda dá para refazer os grupos sem perder resultado. */
+export function kobCanRedoGroups(view: KobCategoryView): boolean {
+  return !view.stage1.started && !view.stage2?.started && !(view.final && kobMatchStarted(view.final));
 }
 
 /** Quem leva o título é a finalista do lado vencedor, nunca a parceira. */

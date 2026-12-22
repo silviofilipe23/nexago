@@ -8,6 +8,7 @@ export {
 export type { DoublesGame, KobGroup } from './rotation';
 
 export {
+  compareAcrossGroups,
   kobDivergence,
   kobQualifiers,
   kobTiedClusters,

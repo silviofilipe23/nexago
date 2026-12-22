@@ -1,7 +1,7 @@
 import { kobWords, type KobWordGender } from '../data/kob-words';
 import type { TournamentMatch } from '../data/matches-repository';
-import { kobChampion, kobMatchStarted, type KobCategoryView, type KobGameCount, type KobPhaseView } from './kob-fases';
-import { FALLBACK_NAME, firstScheduled, joinNames, nameIn, numberWord, pick, placeAndTime, plural, tiedGroups, whenText, type KobNames } from './kob-fases-format';
+import { kobCanRedoGroups, kobChampion, kobMatchStarted, kobReviewableTie, type KobCategoryView, type KobGameCount, type KobPhaseView } from './kob-fases';
+import { FALLBACK_NAME, firstScheduled, joinNames, kobGroupName, nameIn, numberWord, pick, placeAndTime, plural, tiedGroups, whenText, type KobNames } from './kob-fases-format';
 import type { OgIconName } from '../ui/icon.component';
 import { kobSideLabel } from './kob-match-view';
 
@@ -101,12 +101,22 @@ export function kobTrail(view: KobCategoryView, gender: KobWordGender): KobTrail
   return [first, ...second, finalPhase(view, gender)];
 }
 
+/** A ação discreta ao lado da principal. */
+export interface KobFooterSecondary {
+  action: 'redo_groups' | 'review_tie';
+  label: string;
+  icon: OgIconName;
+}
+
 export interface KobFooter {
   title: string;
   text: string;
   action: KobFooterAction;
   label: string;
   icon: OgIconName;
+  /** Algo ficou para trás e precisa de atenção antes de seguir. */
+  isWarning?: true;
+  secondary?: KobFooterSecondary;
 }
 
 const OPEN_GAMES = { action: 'open_games', label: 'Abrir jogos e placares', icon: 'whistle' } as const;
@@ -124,7 +134,7 @@ function buildStage2Footer(view: KobCategoryView, gender: KobWordGender): KobFoo
   const count = view.config.qualifiers;
   const groups = tiedGroups(view);
   const tieText = groups?.length === 1
-    ? `Antes de gerar, confirme a ordem do Grupo ${groups[0]}, que terminou empatado.`
+    ? `Antes de gerar, confirme a ordem do ${kobGroupName(groups[0]!, view.stage1.tables.length)}, que terminou empatado.`
     : 'Antes de gerar, confirme a ordem de quem empatou na linha de corte.';
   return {
     title: `A classificatória acabou. ${numberWord(count, gender)} atletas passam.`,
@@ -157,7 +167,33 @@ export function kobFinalLine(final: TournamentMatch, gender: KobWordGender): str
   return `${kobSideLabel(final, 'A', gender)} × ${kobSideLabel(final, 'B', gender)}${placeAndTime(final)}.`;
 }
 
+/** Final montada e jogo reaberto na fase que a define: antes de mexer nas duplas, falta encerrar. */
+function reopenedFooter(view: KobCategoryView, final: TournamentMatch, gender: KobWordGender): KobFooter {
+  const phase = view.stage2 ?? view.stage1;
+  const open = Math.max(1, phase.matches.filter((m) => m.status !== 'completed' || m.winnerSide === null).length);
+  const same = pick(gender, 'as finalistas continuam as mesmas', 'os finalistas continuam os mesmos');
+  return {
+    title: `Há ${open} ${plural(open, 'jogo', 'jogos')} em aberto na ${view.stage2 ? 'segunda fase' : 'classificatória'}`,
+    text: kobMatchStarted(final)
+      ? 'A final já começou, então as duplas ficam como estão.'
+      : `A final já está montada. Encerre ${plural(open, 'o jogo', 'os jogos')} para conferir se ${same}.`,
+    isWarning: true,
+    ...OPEN_GAMES,
+  };
+}
+
+function secondaryAction(view: KobCategoryView): KobFooterSecondary | null {
+  if (kobCanRedoGroups(view)) return { action: 'redo_groups', label: 'Refazer grupos', icon: 'shuffle' };
+  return kobReviewableTie(view) ? { action: 'review_tie', label: 'Rever desempate', icon: 'review' } : null;
+}
+
 export function kobFooter(view: KobCategoryView, gender: KobWordGender, names: KobNames): KobFooter | null {
+  const footer = primaryFooter(view, gender, names);
+  const secondary = secondaryAction(view);
+  return footer && secondary ? { ...footer, secondary } : footer;
+}
+
+function primaryFooter(view: KobCategoryView, gender: KobWordGender, names: KobNames): KobFooter | null {
   const { stage1, stage2, final } = view;
   switch (view.nextAction) {
     case 'wait_stage1':
@@ -170,6 +206,7 @@ export function kobFooter(view: KobCategoryView, gender: KobWordGender, names: K
       return buildFinalFooter(view, gender, names);
     case 'wait_final': {
       if (!final) return null;
+      if (!(stage2 ?? stage1).complete) return reopenedFooter(view, final, gender);
       if (kobMatchStarted(final)) return { title: 'A final está em andamento', text: kobFinalLine(final, gender), ...OPEN_GAMES };
       return { title: 'A final está montada', text: kobFinalLine(final, gender), action: 'swap_partners', label: 'Trocar duplas da final', icon: 'users' };
     }

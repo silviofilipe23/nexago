@@ -52,6 +52,20 @@ describe('trilho das fases', () => {
     });
   });
 
+  it('refazer os grupos só enquanto nenhum jogo começou', () => {
+    const fresh = [...kobStageMatches(1, A, []), ...kobStageMatches(1, B, [], 10), ...kobSlotMatches(4), kobFinalMatch(null)];
+    expect(kobFooter(view(fresh), 'female', KOB_NAMES)!.secondary).toEqual({ action: 'redo_groups', label: 'Refazer grupos', icon: 'shuffle' });
+    const live = [...kobStageMatches(1, A, ['live']), ...fresh.slice(3)];
+    expect(kobFooter(view(live), 'female', KOB_NAMES)!.secondary).toBeUndefined();
+  });
+
+  it('empate resolvido pode ser revisto até a fase começar', () => {
+    const roster = { id: '2', teamIds: ['a1', 'b3', 'b1', 'a4'] };
+    const built = (results: KobResult[]) => view([...dead, ...kobStageMatches(2, roster, results, 50)], { stage2: roster.teamIds });
+    expect(kobFooter(built([]), 'female', KOB_NAMES)!.secondary).toEqual({ action: 'review_tie', label: 'Rever desempate', icon: 'review' });
+    expect(kobFooter(built(['live']), 'female', KOB_NAMES)!.secondary).toBeUndefined();
+  });
+
   it('sem segunda fase são dois passos, e o que falta é a final', () => {
     const v = view([...kobStageMatches(1, A, [[21, 10]]), kobFinalMatch(null)], { qualifiers: 0, groups: [A] });
     expect(kobTrail(v, 'male').map((p) => p.title)).toEqual(['Classificatória', 'Final']);
@@ -82,6 +96,12 @@ describe('trilho das fases', () => {
     expect(kobFooter(view([...played, built], { stage2: roster.teamIds }), 'female', KOB_NAMES)).toEqual(jasmine.objectContaining({
       text: 'Ana Lima / Iara Nunes × Hilda Sá / Jô Prado, às 16:00 na Quadra 1.', action: 'swap_partners', label: 'Trocar duplas da final',
     }));
+    const reopened = played.map((m) => (m.id === 's2-2-1' ? { ...m, status: 'scheduled' as const, winnerSide: null, sets: [] } : m));
+    expect(kobFooter(view([...reopened, built], { stage2: roster.teamIds }), 'female', KOB_NAMES)).toEqual({
+      title: 'Há 1 jogo em aberto na segunda fase',
+      text: 'A final já está montada. Encerre o jogo para conferir se as finalistas continuam as mesmas.',
+      isWarning: true, action: 'open_games', label: 'Abrir jogos e placares', icon: 'whistle',
+    });
     const over = view([...played, kobFinalMatch(lineup, [21, 19])], { stage2: roster.teamIds });
     expect(kobTrail(over, 'female')[2]).toEqual(jasmine.objectContaining({ number: 1, caption: 'Rainha da Praia', line: '1 jogo encerrado' }));
     expect(kobFooter(over, 'male', KOB_NAMES)).toEqual(jasmine.objectContaining({ title: 'Ana Lima é o Rei da Praia', action: 'podium' }));
@@ -146,6 +166,27 @@ describe('empate no corte', () => {
   });
 });
 
+describe('grupo único', () => {
+  it('tem o mesmo rótulo em todos os textos', () => {
+    const roster = { id: '2', teamIds: ['a1', 'a2', 'a3', 'a4'] };
+    const five = kobGroup('A', 5);
+    const results: KobResult[] = [[21, 10], [21, 12], [21, 14], [21, 9], [21, 8]];
+    const v = view([...kobStageMatches(1, five, results), ...kobStageMatches(2, roster, [], 50)], { groups: [five], stage2: roster.teamIds });
+    const texts = [
+      kobRowNote(v, 2, v.stage2!.tables[0]!.rows[0]!, 'female')!.text,
+      kobCollapsedLine(v, 1, KOB_NAMES),
+      ...kobQualifiedList(v, 'female', KOB_NAMES).map((r) => r.reason),
+      ...kobDriftSide(['a1'], v, 1, 'female', KOB_NAMES).map((r) => r.where),
+      kobPlacementText({ stage: 1, groupId: 'A', place: 2 }, 'female', false),
+    ];
+    for (const text of texts) expect(text).toContain('Grupo único');
+    const tied = view([...kobStageMatches(1, A, DEAD_GROUP), kobFinalMatch(null)], { groups: [A], qualifiers: 2 });
+    const tie = kobTieView({ view: tied, order: ['a1', 'a2', 'a3'], proposed: ['a1', 'a2'], target: 'stage2', gender: 'female', names: KOB_NAMES });
+    expect(tie.title).toBe('Confirme a ordem do Grupo único');
+    expect(kobFooter(tied, 'female', KOB_NAMES)!.text).toContain('Grupo único');
+  });
+});
+
 describe('mudança depois de gerada', () => {
   it('mostra de quem é a vaga com a campanha atual', () => {
     const v = view(done);
@@ -182,6 +223,7 @@ describe('kobBuildErrorMessage', () => {
   const error = (reason: string) => ({ code: 'functions/failed-precondition', message: 'raw', details: { reason } });
   it('traduz a recusa pelo motivo, no gênero da categoria, e nunca mostra o erro cru', () => {
     expect(kobBuildErrorMessage(error('kob_stage_incomplete'), 'female')).toBe('Ainda há jogos em aberto nesta fase.');
+    expect(kobBuildErrorMessage(error('kob_cut_tie'), 'female')).toBe('A classificação mudou enquanto você confirmava. Confira quem passa agora e tente de novo.');
     expect(kobBuildErrorMessage(error('kob_next_stage_started'), 'female')).toBe('A fase seguinte já começou; não dá mais para regerar.');
     expect(kobBuildErrorMessage(error('kob_invalid_partner'), 'female')).toBe('Escolha uma atleta da categoria que não seja finalista nem a parceira da outra.');
     const vacant = { ...error('kob_match_vacant'), message: 'Esta partida ainda não tem atletas definidos.' };

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output, signal } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, ElementRef, inject, Injector, input, linkedSignal, output, signal } from '@angular/core';
 import { kobWords, type KobWordGender } from '../data/kob-words';
 import { initialsOf } from '../data/mock-data';
 import { normalizeSearch } from '../inscricoes/inscricoes.model';
@@ -7,7 +7,7 @@ import { OgIconComponent } from '../ui/icon.component';
 import { KobDialogFocusDirective } from './kob-dialog-focus.directive';
 import { kobPartnerChoices, type KobPartnerChoice, type KobPlacement } from './kob-fases';
 import type { KobPhotos } from './kob-fases-cards.component';
-import { nameIn, pick, type KobNames } from './kob-fases-format';
+import { kobGroupName, nameIn, pick, type KobNames } from './kob-fases-format';
 import { kobPlacementText } from './kob-fases-text';
 import { KOB_BUTTON_STYLES, KOB_DIALOG_STYLES } from './kob-fases.styles';
 
@@ -162,6 +162,8 @@ export class KobFinalDialogComponent {
   readonly closed = output<void>();
   readonly retry = output<void>();
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly injector = inject(Injector);
   protected readonly initialsOf = initialsOf;
   protected readonly query = signal('');
   protected readonly partners = linkedSignal<KobPartners>(() => this.initialPartners());
@@ -175,7 +177,7 @@ export class KobFinalDialogComponent {
     this.finalists().map((id, index) => {
       const isCurrent = this.chooser() === index;
       const partnerId = this.partners()[index] ?? null;
-      const origin = `${this.words().ordinal(index + 1)} ${this.hasSecondStage() ? 'da segunda fase' : 'do grupo'}`;
+      const origin = `${this.words().ordinal(index + 1)} ${this.hasSecondStage() ? 'da segunda fase' : `do ${kobGroupName('', 1)}`}`;
       return { id, name: this.name(id), partnerId, isCurrent, origin, status: partnerId ? 'Já escolheu' : isCurrent ? 'Escolhendo agora' : 'Escolhe depois' };
     }),
   );
@@ -224,6 +226,14 @@ export class KobFinalDialogComponent {
 
   protected choose(index: number): void {
     this.chooser.set(index === 0 ? 0 : 1);
+    this.query.set('');
+    // O "Trocar" some ao ser clicado; o foco segue para a lista, em quem está escolhido agora.
+    afterNextRender(() => this.focusChoice(), { injector: this.injector });
+  }
+
+  private focusChoice(): void {
+    const find = (selector: string) => this.host.querySelector<HTMLElement>(selector);
+    (find('.option.selected') ?? find(".option:not([aria-disabled='true'])") ?? find('input[type="search"]'))?.focus();
   }
 
   protected select(option: KobPartnerChoice): void {

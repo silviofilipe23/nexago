@@ -5,7 +5,7 @@ import type { TournamentMatch } from '../data/matches-repository';
 import { friendlyPrizeDrawError } from '../data/prize-draw-errors';
 import { formatCourtLabel, spDayLabel } from '../data/schedule-format';
 import { kobLevelRanking, kobMatchStarted, type KobCategoryView, type KobPhaseView, type KobPlacement, type KobTableRowView } from './kob-fases';
-import { balancePerGame, bestPlaceText, cutShape, joinNames, nameIn, numberWord, percentText, pick, plural, recordText, tiedGroups, whenText, type KobNames } from './kob-fases-format';
+import { balancePerGame, bestPlaceText, cutShape, joinNames, kobGroupName, nameIn, numberWord, percentText, pick, plural, recordText, tiedGroups, whenText, type KobNames } from './kob-fases-format';
 import { kobSideLabel } from './kob-match-view';
 
 /** Os textos das tabelas e dos jogos do Rei/Rainha da Praia, no gênero da categoria. Puro. */
@@ -30,7 +30,7 @@ export function kobRowNote(view: KobCategoryView, stage: 1 | 2, row: KobTableRow
   if (row.tied) return { text: pick(gender, 'Empatada em tudo', 'Empatado em tudo'), tone: 'warn' };
   if (stage === 2 && !phase.tables[0]?.rows.some((r) => r.played > 0)) {
     const origin = view.stage1.tables.flatMap((t) => t.rows.filter((r) => r.teamId === row.teamId).map((r) => ({ groupId: t.groupId, place: r.place })))[0];
-    return origin ? { text: `${kobWords(gender).ordinal(origin.place)} do Grupo ${origin.groupId}`, tone: 'muted' } : null;
+    return origin ? { text: `${kobWords(gender).ordinal(origin.place)} do ${kobGroupName(origin.groupId, view.stage1.tables.length)}`, tone: 'muted' } : null;
   }
   if (stage === 2 || !view.stage2) return decisiveNote(row, phase, gender);
 
@@ -150,7 +150,7 @@ export function kobQualifiedList(view: KobCategoryView, gender: KobWordGender, n
     if (!entry) return [];
     const { row, groupId } = entry;
     const tie = view.cutTies.find((ids) => ids.includes(id)) ?? null;
-    const where = `${kobWords(gender).ordinal(row.place)} do Grupo ${groupId}`;
+    const where = `${kobWords(gender).ordinal(row.place)} do ${kobGroupName(groupId, view.stage1.tables.length)}`;
     const reason = tie
       ? `${where}, ${pick(gender, 'empatada', 'empatado')} em tudo com ${joinNames(tie.filter((other) => other !== id).map((other) => nameIn(names, other)))}`
       : row.place > direct ? bestPlaceReason(view, row, extra, gender) : `${where}, ${campaignText(row)}`;
@@ -183,7 +183,7 @@ export function kobDriftSide(ids: readonly string[], view: KobCategoryView, stag
     const entry = rowsOf(view, stage).find(({ row }) => row.teamId === id);
     if (!entry) return [];
     const placement = { stage, groupId: entry.groupId, place: entry.row.place };
-    return [{ id, name: nameIn(names, id), where: kobPlacementText(placement, gender, true), percent: percentText(entry.row), balance: `saldo ${balancePerGame(entry.row)} por jogo` }];
+    return [{ id, name: nameIn(names, id), where: kobPlacementText(placement, gender, view.stage1.tables.length > 1), percent: percentText(entry.row), balance: `saldo ${balancePerGame(entry.row)} por jogo` }];
   });
 }
 
@@ -194,19 +194,19 @@ export function kobStage2DriftText(view: KobCategoryView): string {
   const tie = view.cutTies.length === 0
     ? ''
     : groups?.length === 1
-      ? ` O Grupo ${groups[0]} está empatado, então vamos pedir a ordem dele de novo.`
+      ? ` O ${kobGroupName(groups[0]!, view.stage1.tables.length)} está empatado, então vamos pedir a ordem dele de novo.`
       : ' Há empate na linha de corte, então vamos pedir a ordem de novo.';
   return `Dá para regerar até o primeiro jogo da segunda fase começar.${tie} Os horários da agenda ficam.`;
 }
 
 // Colocações, jogos e fases encerradas
 
-/** "3ª da segunda fase", "2ª do Grupo A"; `hasGroups` falso = grupo único. */
+/** "3ª da segunda fase", "2ª do Grupo A" ou, com `hasGroups` falso, "2ª do Grupo único". */
 export function kobPlacementText(placement: KobPlacement | undefined, gender: KobWordGender, hasGroups: boolean): string {
   if (!placement) return 'Fora dos grupos';
   const ordinal = kobWords(gender).ordinal(placement.place);
   if (placement.stage === 2) return `${ordinal} da segunda fase`;
-  return hasGroups ? `${ordinal} do Grupo ${placement.groupId}` : `${ordinal} do grupo`;
+  return `${ordinal} do ${kobGroupName(placement.groupId, hasGroups ? 2 : 1)}`;
 }
 
 export interface KobGameRow {
@@ -267,12 +267,14 @@ export function kobCollapsedLine(view: KobCategoryView, stage: 1 | 2, short: Kob
   if (stage === 2) return (view.stage2Qualified ?? []).map((id) => nameIn(short, id)).join(', ');
   const ids = view.stage1.tables.map((t) => t.groupId);
   const total = view.stage1.count.total;
-  return `${ids.length === 1 ? 'Grupo' : 'Grupos'} ${joinNames(ids)} · ${total} ${plural(total, 'jogo', 'jogos')}`;
+  const groups = ids.length > 1 ? `Grupos ${joinNames(ids)}` : kobGroupName(ids[0] ?? '', 1);
+  return `${groups} · ${total} ${plural(total, 'jogo', 'jogos')}`;
 }
 
 /** Recusa das callables das fases em português de gente; o erro cru nunca aparece. */
 export function kobBuildErrorMessage(error: unknown, gender: KobWordGender): string {
-  switch (kobErrorDetails(error).reason) {
+  const { reason, ties } = kobErrorDetails(error);
+  switch (reason) {
     case 'kob_stage_incomplete':
       return 'Ainda há jogos em aberto nesta fase.';
     case 'kob_next_stage_started':
@@ -284,6 +286,7 @@ export function kobBuildErrorMessage(error: unknown, gender: KobWordGender): str
         'Escolha um atleta da categoria que não seja finalista nem o parceiro do outro.',
       );
     case 'kob_cut_tie':
+      if (ties.length === 0) return 'A classificação mudou enquanto você confirmava. Confira quem passa agora e tente de novo.';
       return friendlyPrizeDrawError(error, 'A classificação mudou desde a confirmação. Confira a ordem e tente de novo.');
     default:
       return friendlyPrizeDrawError(error);

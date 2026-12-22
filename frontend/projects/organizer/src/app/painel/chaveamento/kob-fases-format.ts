@@ -82,6 +82,11 @@ export function placeAndTime(match: TournamentMatch): string {
   return `${when ? `, às ${when}` : ''}${court ? `${when ? '' : ','} na ${court}` : ''}`;
 }
 
+// Grupos
+
+/** O nome do grupo na tela; com um grupo só, a letra não diz nada. */
+export const kobGroupName = (groupId: string, groupCount: number): string => (groupCount > 1 ? `Grupo ${groupId}` : 'Grupo único');
+
 // Corte
 
 /** Os grupos onde existe empate na linha de corte; `null` se algum empate mistura grupos. */

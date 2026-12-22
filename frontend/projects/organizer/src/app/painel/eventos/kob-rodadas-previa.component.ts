@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import type { KobGroup } from '@nexago/king-of-beach';
+import { joinNames } from '../chaveamento/kob-fases-format';
 import { kobRoundsPreview } from '../data/kob-generation';
 import { kobWords, type KobWordGender } from '../data/kob-words';
 
@@ -28,7 +29,7 @@ import { kobWords, type KobWordGender } from '../data/kob-words';
             <li>
               <span class="og-krp-round">Rodada {{ r.round }}</span>
               <span class="og-krp-game">{{ r.sideA }}<span class="og-krp-x"> × </span>{{ r.sideB }}</span>
-              <span class="og-krp-off">{{ r.sitsOut.length > 0 ? 'folga: ' + r.sitsOut.join(', ') : 'ninguém folga' }}</span>
+              <span class="og-krp-off">{{ r.sitsOut.length > 0 ? 'folga: ' + joinNames(r.sitsOut) : 'ninguém folga' }}</span>
             </li>
           }
         </ol>
@@ -132,6 +133,7 @@ export class KobRodadasPreviaComponent {
   readonly names = input.required<ReadonlyMap<string, string>>();
   readonly gender = input<KobWordGender>(null);
 
+  protected readonly joinNames = joinNames;
   protected readonly viewId = signal<string | null>(null);
   /** Grupo que sumiu (menos grupos) devolve a prévia ao primeiro. */
   protected readonly current = computed(() => this.groups().find((g) => g.id === this.viewId()) ?? this.groups()[0] ?? null);

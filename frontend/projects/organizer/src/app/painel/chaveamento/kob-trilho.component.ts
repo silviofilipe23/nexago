@@ -10,7 +10,7 @@ import { KOB_BUTTON_STYLES, KOB_CARD_STYLES } from './kob-fases.styles';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, OgIconComponent],
   template: `
-    <section class="card trail" aria-label="Fases da categoria">
+    <section class="card trail" [class.three]="phases().length > 2" aria-label="Fases da categoria">
       <ol>
         @for (phase of phases(); track phase.key; let last = $last) {
           <li [class.current]="phase.isCurrent" [class.waiting]="phase.status.tone === 'waiting'" [attr.aria-current]="phase.isCurrent ? 'step' : null">
@@ -45,22 +45,24 @@ import { KOB_BUTTON_STYLES, KOB_CARD_STYLES } from './kob-fases.styles';
             <p class="footer-title">{{ f.title }}</p>
             <p class="sub">{{ f.text }}</p>
           </div>
-          @if (f.secondary; as extra) {
-            @if (extra.action === 'redo_groups') {
-              <a class="btn quiet" [routerLink]="groupsLink()"><og-icon [name]="extra.icon" [size]="16" />{{ extra.label }}</a>
+          <div class="footer-actions">
+            @if (f.secondary; as extra) {
+              @if (extra.action === 'redo_groups') {
+                <a class="btn quiet" [routerLink]="groupsLink()"><og-icon [name]="extra.icon" [size]="16" />{{ extra.label }}</a>
+              } @else {
+                <button type="button" class="btn quiet" [attr.aria-disabled]="busyLabel() !== null ? true : null" (click)="busyLabel() === null && act.emit(extra.action)">
+                  <og-icon [name]="extra.icon" [size]="16" />{{ extra.label }}
+                </button>
+              }
+            }
+            @if (f.action === 'open_games') {
+              <a class="btn primary" [routerLink]="gamesLink()"><og-icon [name]="f.icon" [size]="16" />{{ f.label }}</a>
             } @else {
-              <button type="button" class="btn quiet" [attr.aria-disabled]="busyLabel() !== null ? true : null" (click)="busyLabel() === null && act.emit(extra.action)">
-                <og-icon [name]="extra.icon" [size]="16" />{{ extra.label }}
+              <button type="button" class="btn" [class.primary]="f.action !== 'swap_partners'" [attr.aria-disabled]="busyLabel() !== null ? true : null" (click)="busyLabel() === null && act.emit(f.action)">
+                <og-icon [name]="f.icon" [size]="16" />{{ busyLabel() ?? f.label }}
               </button>
             }
-          }
-          @if (f.action === 'open_games') {
-            <a class="btn primary" [routerLink]="gamesLink()"><og-icon [name]="f.icon" [size]="16" />{{ f.label }}</a>
-          } @else {
-            <button type="button" class="btn" [class.primary]="f.action !== 'swap_partners'" [attr.aria-disabled]="busyLabel() !== null ? true : null" (click)="busyLabel() === null && act.emit(f.action)">
-              <og-icon [name]="f.icon" [size]="16" />{{ busyLabel() ?? f.label }}
-            </button>
-          }
+          </div>
         </div>
       }
     </section>
@@ -69,9 +71,9 @@ import { KOB_BUTTON_STYLES, KOB_CARD_STYLES } from './kob-fases.styles';
     KOB_CARD_STYLES,
     KOB_BUTTON_STYLES,
     `
-      .trail { border-radius: var(--nx-r-5); }
+      .trail { container-type: inline-size; border-radius: var(--nx-r-5); }
       ol { display: flex; flex-wrap: wrap; align-items: stretch; gap: 4px; padding: 10px; }
-      li { flex: 1 1 260px; box-sizing: border-box; min-width: 0; padding: 18px 20px; border: 1px solid transparent; border-radius: var(--nx-r-3); }
+      li { flex: 1 1 200px; box-sizing: border-box; min-width: 0; padding: 18px clamp(14px, 2cqi, 20px); border: 1px solid transparent; border-radius: var(--nx-r-3); }
       li.current { background: var(--nx-surface-1); border-color: color-mix(in srgb, var(--nx-orange-500) 50%, transparent); }
       li.arrow { flex: none; display: grid; place-items: center; padding: 0; color: var(--nx-text-dim); }
       .title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
@@ -89,9 +91,14 @@ import { KOB_BUTTON_STYLES, KOB_CARD_STYLES } from './kob-fases.styles';
       .warning-icon { color: var(--nx-pending); }
       .btn.quiet { border-color: transparent; background: transparent; color: var(--nx-text-mute); }
       .btn.quiet:hover { background: var(--nx-surface-1); color: var(--nx-text); }
+      .footer-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin-left: auto; }
       .footer-text { flex: 1 1 280px; min-width: 0; }
       .footer-title { margin: 0; font-family: var(--nx-font-display); font-weight: 600; font-size: 14.5px; line-height: 1.4; color: var(--nx-text); }
-      @media (max-width: 760px) { li.arrow { display: none; } .footer { padding-left: 20px; } .footer .btn { flex: 1 1 100%; } }
+      /* Três fases apertadas: o selo desce em todas, para os números continuarem no mesmo prumo. */
+      @container (max-width: 900px) { .three .title { flex-direction: column; align-items: flex-start; } .three .count { flex-wrap: nowrap; } }
+      /* Sem largura para as fases lado a lado, a seta apontaria para o vazio. */
+      @container (max-width: 690px) { li.arrow { display: none; } }
+      @media (max-width: 760px) { .footer { padding-left: 20px; } .footer-actions, .footer .btn { flex: 1 1 100%; } }
     `,
   ],
 })

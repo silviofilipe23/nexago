@@ -98,7 +98,7 @@ describe('KobFasesComponent', () => {
     expect(link.getAttribute('href')).toBe('/painel/eventos/t1/categorias/c1/jogos');
     expect(text()).not.toContain('Gerar segunda fase');
     expect(text()).toContain('Passaria como 1ª');
-    expect(text()).toContain('1ª classificada / 4ª classificada');
+    expect(text()).toContain('1ª e 4ª classificadas');
     expect(ctx.watchMatchesLive).toHaveBeenCalledOnceWith('t1');
   });
 

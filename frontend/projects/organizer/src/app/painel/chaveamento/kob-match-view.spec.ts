@@ -4,13 +4,15 @@ import type { BracketFace } from './bracket-faces';
 import {
   isKobSlot,
   kobAriaNames,
-  kobAthleteNames,
   kobBusyTeamIds,
   kobCanScore,
   kobListOrder,
   kobPointsPerWin,
   kobProfilesFromFaces,
   kobScheduleGroups,
+  kobScoreText,
+  kobShortAthleteNames,
+  kobShortSideLabel,
   kobSideFaces,
   kobSideLabel,
   kobSidePlayers,
@@ -113,21 +115,46 @@ describe('visão da partida do Rei/Rainha da Praia', () => {
     expect(isKobSlot(duelOf('d'))).toBeFalse();
   });
 
-  it('kobSideLabel concorda com o gênero só na vaga, e a final em vaga soma a parceria', () => {
-    expect(kobSideLabel(slotOf('m'), 'A', 'female')).toBe('1ª classificada / 4ª classificada');
-    expect(kobSideLabel(slotOf('m'), 'B', 'male')).toBe('2º classificado / 3º classificado');
+  it('kobSideLabel concorda com o gênero só na vaga, e a final em vaga fala da parceria', () => {
+    expect(kobSideLabel(slotOf('m'), 'A', 'female')).toBe('1ª e 4ª classificadas');
+    expect(kobSideLabel(slotOf('m'), 'B', 'male')).toBe('2º e 3º classificados');
     const final = slotOf('f', { matchType: 'kob_final', kobStage: null, teamADescription: '1º da 2ª fase / parceiro' });
-    expect(kobSideLabel(final, 'A', 'female')).toBe('1ª da 2ª fase + parceira');
+    expect(kobSideLabel(final, 'A', 'female')).toBe('1ª da 2ª fase e parceira');
     expect(kobSideLabel(matchOf('m'), 'A', 'female')).toBe('Ana / Bia');
   });
 
   it('a folga usa os nomes que os outros jogos já trazem', () => {
     const other = matchOf('m2', { kobSideA: ['e', 'c'], teamADescription: 'Eva Maria Dias / Carla' });
-    const names = kobAthleteNames([matchOf('m1'), other, slotOf('s')]);
-    expect(kobSitsOutText(matchOf('m1'), names)).toBe('folga: Eva Maria');
-    expect(kobSitsOutText(matchOf('m1', { kobSitsOut: ['e', 'd'] }), names)).toBe('folga: Eva Maria e Duda');
+    const names = kobShortAthleteNames([matchOf('m1'), other, slotOf('s')]);
+    expect(kobSitsOutText(matchOf('m1'), names)).toBe('folga: Eva');
+    expect(kobSitsOutText(matchOf('m1', { kobSitsOut: ['e', 'd'] }), names)).toBe('folga: Eva e Duda');
     expect(kobSitsOutText(matchOf('m1', { kobSitsOut: [] }), names)).toBe('');
     expect(kobSitsOutText(duelOf('d'), names)).toBe('');
+  });
+
+  it('lado com nome curto: o repetido na categoria leva a inicial, e a vaga diz de onde vem', () => {
+    const long = matchOf('m1', { teamADescription: 'Maria Fernanda Cavalcanti / Bia Lima', teamBDescription: 'Maria Clara Fontes / Duda Reis' });
+    const names = kobShortAthleteNames([long, slotOf('s'), duelOf('d')]);
+    expect(kobShortSideLabel(long, 'A', 'female', names)).toBe('Maria C. / Bia');
+    expect(kobShortSideLabel(long, 'B', 'female', names)).toBe('Maria F. / Duda');
+    expect(kobShortSideLabel(slotOf('s'), 'A', 'female', names)).toBe('1ª e 4ª classificadas');
+    expect(kobShortSideLabel(long, 'A', 'female', new Map())).toBe('Maria Fernanda Cavalcanti / Bia Lima');
+  });
+
+  it('a mesma pessoa em duas categorias não disputa o nome curto com ela mesma', () => {
+    const first = matchOf('m1', { teamADescription: 'Ana Lima / Bia Reis' });
+    const second = matchOf('m2', { categoryId: 'mista', kobSideA: ['a2', 'b2'], teamADescription: 'Ana Lima / Bia Reis' });
+    expect(kobShortAthleteNames([first, second]).get('a')).toBe('Ana');
+    expect(kobShortAthleteNames([first, second]).get('a2')).toBe('Ana');
+  });
+
+  it('W.O. não vira placar "W.O.-0" no formato; nos outros o texto segue como vem', () => {
+    const walkover = { status: 'Completed', winnerId: 'kobside_a_b', resultA: 'W.O.', resultB: '0' };
+    expect(kobScoreText(matchOf('m', walkover))).toBe('W.O.');
+    expect(kobScoreText(matchOf('m', { status: 'Completed', sets: [{ a: 21, b: 18 }] }))).toBe(matchOf('m', { status: 'Completed', sets: [{ a: 21, b: 18 }] }).score);
+    expect(kobScoreText(matchOf('m'))).toBeNull();
+    const duel = duelOf('d', { ...walkover, winnerId: 'x' });
+    expect(kobScoreText(duel)).toBe(duel.score);
   });
 
   it('nomes para leitor de tela', () => {

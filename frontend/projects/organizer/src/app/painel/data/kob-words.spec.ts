@@ -19,6 +19,12 @@ describe('kob-words', () => {
 
   it('não mexe em nome de atleta', () => {
     expect(kobSideText('Marina Alves / Nanda Reis', 'female')).toBe('Marina Alves / Nanda Reis');
-    expect(kobSideText('1º classificado / 4º classificado', 'female')).toBe('1ª classificada / 4ª classificada');
+    expect(kobSideText('1º classificado / 4º classificado', 'female')).toBe('1ª e 4ª classificadas');
+    expect(kobSideText('2º classificado / 3º classificado', 'male')).toBe('2º e 3º classificados');
+  });
+
+  it('na final, a segunda pessoa é a parceria de quem chegou, não outra colocação', () => {
+    expect(kobSideText('1º da 2ª fase / parceiro', 'female')).toBe('1ª da 2ª fase e parceira');
+    expect(kobSideText('2º do grupo / parceiro', 'male')).toBe('2º do grupo e parceiro');
   });
 });

@@ -240,14 +240,22 @@ export function kobFieldNotice(
 ): { title: string; text: string } | null {
   const spots = planned.groupCount * planned.groupSize;
   if (athletes === spots) return null;
-  const sizes = kobGroupSizes(athletes, draft.groups.length);
   return {
     title: `Pagaram ${athletesLabel(athletes)}. O planejado eram ${spots}.`,
-    text: sizes
-      ? `Refizemos a divisão da forma mais parelha: ${sizes.join(' · ')}. ` +
-        `${gamesPerAthleteText(sizes)}${averageCutText(sizes, draft.qualifiers, gender)}`
-      : 'Escolha outra quantidade de grupos para a divisão fechar.',
+    text: divisionText(athletes, draft, gender),
   };
+}
+
+/** A divisão que está na tela: a automática, ou a que os movimentos do organizador deixaram. */
+function divisionText(athletes: number, draft: KobGenerationDraft, gender: KobWordGender): string {
+  const automatic = kobGroupSizes(athletes, draft.groups.length);
+  if (!automatic) return 'Escolha outra quantidade de grupos para a divisão fechar.';
+  const { sizes } = draft;
+  const isAutomatic = sizes.every((size, index) => size === automatic[index]);
+  const division = `${isAutomatic ? 'Refizemos a divisão da forma mais parelha' : 'Com as suas mudanças, a divisão está assim'}: ${sizes.join(' · ')}.`;
+  // Grupo fora do tamanho não tem rodízio: quantos jogos cada um faz só existe quando fechar.
+  if (!sizes.every(isKobGroupSize)) return division;
+  return `${division} ${gamesPerAthleteText(sizes)}${averageCutText(sizes, draft.qualifiers, gender)}`;
 }
 
 // ── Erros da callable ─────────────────────────────────────────────────────────

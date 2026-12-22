@@ -6,7 +6,7 @@ import { friendlyPrizeDrawError } from '../data/prize-draw-errors';
 import { formatCourtLabel, spDayLabel } from '../data/schedule-format';
 import { kobLevelRanking, kobMatchStarted, type KobCategoryView, type KobPhaseView, type KobPlacement, type KobTableRowView } from './kob-fases';
 import { balancePerGame, bestPlaceText, cutShape, joinNames, kobGroupName, nameIn, numberWord, percentText, pick, plural, recordText, tiedGroups, whenText, type KobNames } from './kob-fases-format';
-import { kobSideLabel } from './kob-match-view';
+import { kobShortSideLabel } from './kob-match-view';
 
 /** Os textos das tabelas e dos jogos do Rei/Rainha da Praia, no gênero da categoria. Puro. */
 
@@ -233,12 +233,7 @@ function gameScore(match: TournamentMatch): string {
 export function kobGameRow(match: TournamentMatch, short: KobNames, gender: KobWordGender, withDay = false): KobGameRow {
   const kob = match.kob!;
   const started = kobMatchStarted(match);
-  const sideOf = (side: 'A' | 'B'): string => {
-    const ids = side === 'A' ? kob.sideA : kob.sideB;
-    const isNamed = ids.length > 0 && ids.every((id) => short.has(id));
-    return isNamed ? ids.map((id) => short.get(id)!).join(' / ') : kobSideLabel(match, side, gender);
-  };
-  const [sideA, sideB] = [sideOf('A'), sideOf('B')];
+  const [sideA, sideB] = [kobShortSideLabel(match, 'A', gender, short), kobShortSideLabel(match, 'B', gender, short)];
   const winner = !started ? null : match.winnerSide === 1 ? 'A' : match.winnerSide === 2 ? 'B' : null;
   const resting = joinNames(kob.sitsOut.flatMap((id) => short.get(id) ?? []));
   const court = formatCourtLabel(match.court);

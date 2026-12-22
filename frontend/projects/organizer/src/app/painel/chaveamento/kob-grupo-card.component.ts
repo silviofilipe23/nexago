@@ -7,16 +7,16 @@ import { KOB_CARD_STYLES } from './kob-fases.styles';
 import { KobJogosListaComponent } from './kob-jogos-lista.component';
 
 const COLUMNS = [
-  { label: '#', title: 'Posição' },
-  { label: 'Atleta', title: 'Atleta' },
-  { label: 'J', title: 'Jogos' },
-  { label: 'V', title: 'Vitórias' },
-  { label: 'D', title: 'Derrotas' },
-  { label: 'Pts', title: 'Pontos de classificação' },
-  { label: 'PM', title: 'Pontos marcados' },
-  { label: 'PS', title: 'Pontos sofridos' },
-  { label: 'Saldo', title: 'Saldo de pontos' },
-  { label: 'Aprov.', title: 'Aproveitamento' },
+  { label: '#', title: 'Posição', css: 'col-place' },
+  { label: 'Atleta', title: 'Atleta', css: 'col-name' },
+  { label: 'J', title: 'Jogos', css: 'col-count' },
+  { label: 'V', title: 'Vitórias', css: 'col-count' },
+  { label: 'D', title: 'Derrotas', css: 'col-count' },
+  { label: 'Pts', title: 'Pontos de classificação', css: 'col-points' },
+  { label: 'PM', title: 'Pontos marcados', css: 'col-scored' },
+  { label: 'PS', title: 'Pontos sofridos', css: 'col-conceded' },
+  { label: 'Saldo', title: 'Saldo de pontos', css: 'col-balance' },
+  { label: 'Aprov.', title: 'Aproveitamento', css: 'col-percent' },
 ] as const;
 
 /** Tabela individual de um grupo, com a linha de corte no lugar, e os jogos dele. */
@@ -46,7 +46,7 @@ const COLUMNS = [
             <thead>
               <tr>
                 @for (column of columns; track column.label) {
-                  <th scope="col" [title]="column.title"><span aria-hidden="true">{{ column.label }}</span><span class="sr">{{ column.title }}</span></th>
+                  <th scope="col" [class]="column.css" [title]="column.title"><span aria-hidden="true">{{ column.label }}</span><span class="sr">{{ column.title }}</span></th>
                 }
               </tr>
             </thead>
@@ -55,7 +55,7 @@ const COLUMNS = [
                 <tr [class.in]="row.qualifying && !row.tied" [attr.data-athlete]="row.teamId">
                   <td><span class="place">{{ row.place }}</span></td>
                   <th scope="row">
-                    {{ row.name }}
+                    <span class="name" [title]="row.name">{{ row.name }}</span>
                     @if (notes().get(row.teamId); as note) {
                       <span class="note" [class.win]="note.tone === 'win'" [class.warn]="note.tone === 'warn'">
                         @if (note.tone === 'win') { <og-icon name="check" [size]="12" /> }
@@ -68,13 +68,13 @@ const COLUMNS = [
                   <td class="strong">{{ row.wins }}</td>
                   <td>{{ row.losses }}</td>
                   <td class="strong">{{ row.points }}</td>
-                  <td>{{ row.scored }}</td>
-                  <td>{{ row.conceded }}</td>
-                  <td [class.strong]="row.balance >= 0">{{ signed(row.balance) }}</td>
-                  <td class="strong">{{ percent(row) }}</td>
+                  <td class="col-scored">{{ row.scored }}</td>
+                  <td class="col-conceded">{{ row.conceded }}</td>
+                  <td class="col-balance" [class.strong]="row.balance >= 0">{{ signed(row.balance) }}</td>
+                  <td class="strong col-percent">{{ percent(row) }}</td>
                 </tr>
                 @if (table().cutAfter === row.place) {
-                  <tr class="cut"><td colspan="10"><span><i aria-hidden="true"></i>{{ cutLabel() }}<i aria-hidden="true"></i></span></td></tr>
+                  <tr class="cut"><td colspan="7"><span><i aria-hidden="true"></i>{{ cutLabel() }}<i aria-hidden="true"></i></span></td></tr>
                 }
               }
             </tbody>
@@ -91,18 +91,26 @@ const COLUMNS = [
     KOB_CARD_STYLES,
     `
       .body.wide { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); align-items: start; }
-      .scroll { position: relative; overflow-x: auto; min-width: 0; }
+      .scroll { position: relative; container-type: inline-size; overflow-x: auto; min-width: 0; }
       .scroll:focus-visible { outline-offset: -2px; }
       .games { min-width: 0; }
-      table { width: 100%; min-width: 500px; border-collapse: collapse; font-size: 13px; }
+      /* Largura fixa nas colunas de número: elas ficam sempre à vista e no prumo, e quem cede é o nome. */
+      table { width: 100%; min-width: 300px; table-layout: fixed; border-collapse: collapse; font-size: 13px; }
+      .col-place { width: 56px; }
+      .col-count { width: 26px; }
+      .col-points, .col-scored, .col-conceded { width: 38px; }
+      .col-balance { width: 54px; }
+      .col-percent { width: 76px; }
       thead th { padding: 10px 6px; text-align: right; font-family: var(--nx-font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--nx-text-dim); border-bottom: 1px solid var(--nx-line); }
       thead th:nth-child(-n + 2) { text-align: left; }
-      tr > :first-child { padding-left: 20px; width: 34px; }
+      th, td { box-sizing: border-box; }
+      tr > :first-child { padding-left: 20px; }
       tr > :last-child { padding-right: 20px; }
       tbody td { padding: 9px 6px; text-align: right; font-family: var(--nx-font-mono); font-weight: 500; font-variant-numeric: tabular-nums; color: var(--nx-text-mute); }
       tbody td:first-child { text-align: left; }
       tbody td.strong { font-weight: 600; color: var(--nx-text); }
-      tbody th { padding: 9px 6px; text-align: left; font-family: var(--nx-font-display); font-weight: 600; font-size: 13.5px; color: var(--nx-text); white-space: nowrap; }
+      tbody th { padding: 9px 6px; text-align: left; font-family: var(--nx-font-display); font-weight: 600; font-size: 13.5px; color: var(--nx-text); }
+      .name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       tbody tr + tr:not(.cut) > * { border-top: 1px solid var(--nx-line); }
       tbody tr.cut + tr:not(.cut) > * { border-top: 0; }
       tr.in { background: color-mix(in srgb, var(--nx-win) 5%, transparent); }
@@ -112,8 +120,13 @@ const COLUMNS = [
       .note.win { color: var(--nx-win); }
       .note.warn { color: var(--nx-pending); }
       tr.cut td { padding: 0 20px; }
-      tr.cut span { display: flex; align-items: center; gap: 10px; height: 26px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; white-space: nowrap; }
+      /* A célula cobre só as colunas que nunca somem; o traço vai até a borda da tabela. */
+      tr.cut span { display: flex; width: calc(100cqw - 40px); min-width: 260px; align-items: center; gap: 10px; height: 26px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; white-space: nowrap; }
       tr.cut i { flex: 1; border-top: 1px dashed var(--nx-text-dim); }
+      /* Não cabe tudo: sai primeiro o que menos decide a posição, e a coluna sai inteira. */
+      @container (max-width: 540px) { .col-conceded { display: none; } }
+      @container (max-width: 510px) { .col-scored { display: none; } }
+      @container (max-width: 430px) { .col-percent { display: none; } tr > .col-balance { width: 68px; padding-right: 20px; } }
       .band { margin: 0; padding: 9px 20px; background: var(--nx-surface-1); border-top: 1px solid var(--nx-line); border-bottom: 1px solid var(--nx-line); font-family: var(--nx-font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--nx-text-dim); }
       .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     `,

@@ -56,7 +56,7 @@ import { OgAgendaMatchDetailComponent, type AgendaRelatedView, type AgendaSide }
 import { OgAgendaTeamComponent } from './agenda-team.component';
 import { facesForTeam } from './bracket-faces';
 import { ChaveamentoContextService } from './chaveamento-context.service';
-import { isKobSlot, kobAthleteNames, kobScheduleGroups, kobSideFaces, kobSideLabel, kobSitsOutText } from './kob-match-view';
+import { isKobSlot, kobScheduleGroups, kobScoreText, kobShortAthleteNames, kobShortSideLabel, kobSideFaces, kobSideLabel, kobSitsOutText } from './kob-match-view';
 import { TeamFacesService } from './team-faces.service';
 
 const SLOT_MIN = AGENDA_SLOT_MIN;
@@ -329,7 +329,7 @@ const PLANNED_DRIFT_MIN = 5;
                             @if (isSlot(b.match)) {
                               <strong class="vaga">· Vaga</strong>
                             }
-                            @if (b.match.score; as score) {
+                            @if (scoreText(b.match); as score) {
                               <span>· {{ score }}</span>
                             }
                             @if (b.plannedStartMin !== null) {
@@ -1636,7 +1636,9 @@ export class AgendamentoComponent {
   // ── Rei/Rainha da Praia ─────────────────────────────────────────────────────
   private readonly genderByCategory = computed(() => new Map((this.ctx.tournament()?.categories ?? []).map((c) => [c.id, c.gender])));
 
-  private readonly kobNames = computed(() => kobAthleteNames(this.ctx.matches()));
+  private readonly kobNames = computed(() => kobShortAthleteNames(this.ctx.matches()));
+
+  protected readonly scoreText = kobScoreText;
 
   /** Só jogos do formato à vista: as palavras da tela falam de atleta, não de equipe. */
   protected readonly onlyKobInScope = computed(() => {
@@ -1664,7 +1666,7 @@ export class AgendamentoComponent {
     const faces = this.teamFaces.facesByTeam();
     return (['A', 'B'] as const).map((side) => ({
       teamId: '',
-      label: this.sideLabel(match, side),
+      label: kobShortSideLabel(match, side, this.genderByCategory().get(match.categoryId ?? ''), this.kobNames()),
       faces: kobSideFaces(match, side, faces),
       pending: isKobSlot(match),
     }));

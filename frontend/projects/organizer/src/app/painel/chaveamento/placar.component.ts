@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { compactTeamLabel, truncateName } from '../data/mock-data';
+import { truncateName } from '../data/mock-data';
 import { courtChangeBlockReason, courtChangePayload } from '../data/match-court-change';
 import { type ScoreSet } from '@nexago/live-scoring';
 import {
@@ -30,7 +30,7 @@ import {
   type BracketFace,
 } from './bracket-faces';
 import { ChaveamentoContextService } from './chaveamento-context.service';
-import { isKobSlot, kobBusyTeamIds, kobCanScore, kobPointsPerWin, kobSideFaces, kobSideLabel, kobWinText } from './kob-match-view';
+import { isKobSlot, kobBusyTeamIds, kobCanScore, kobPointsPerWin, kobShortAthleteNames, kobShortSideLabel, kobSideFaces, kobSideLabel, kobWinText } from './kob-match-view';
 import { OgReverterWoDialogComponent } from './reverter-wo-dialog.component';
 
 const DATE_TIME = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -95,7 +95,7 @@ export function placarPayload(profile: ScoringProfile, sets: readonly ScoreSet[]
             <button type="button" class="og-mini-btn" style="margin-top:12px" (click)="cancel()">Voltar</button>
           </og-card>
         } @else {
-          <og-card kicker="Partida" [title]="short(match()!.team1Label, 20) + ' vs ' + short(match()!.team2Label, 20)">
+          <og-card kicker="Partida" [title]="short('A', 20) + ' vs ' + short('B', 20)">
             <div class="og-placar-header">
               <div class="og-placar-side">
                 <span class="og-placar-avatar-stack">
@@ -112,7 +112,7 @@ export function placarPayload(profile: ScoringProfile, sets: readonly ScoreSet[]
                     />
                   }
                 </span>
-                <span class="og-placar-name" [title]="match()!.team1Label">{{ short(match()!.team1Label) }}</span>
+                <span class="og-placar-name" [title]="match()!.team1Label">{{ short('A') }}</span>
               </div>
               <div class="og-placar-score">
                 <span class="a">{{ wins().a }}</span>
@@ -120,7 +120,7 @@ export function placarPayload(profile: ScoringProfile, sets: readonly ScoreSet[]
                 <span class="b">{{ wins().b }}</span>
               </div>
               <div class="og-placar-side reverse">
-                <span class="og-placar-name" [title]="match()!.team2Label">{{ short(match()!.team2Label) }}</span>
+                <span class="og-placar-name" [title]="match()!.team2Label">{{ short('B') }}</span>
                 <span class="og-placar-avatar-stack">
                   @for (face of facesFor('B'); track $index; let i = $index; let n = $count) {
                     <og-avatar
@@ -239,13 +239,13 @@ export function placarPayload(profile: ScoringProfile, sets: readonly ScoreSet[]
                   @if (busyKey() === 'wo:' + match()!.teamAId) {
                     <app-nx-spinner [size]="12" />
                   }
-                  Vitória de {{ short(match()!.team1Label, 20) }}
+                  Vitória de {{ short('A', 20) }}
                 </button>
                 <button type="button" class="og-mini-btn" [disabled]="saving()" [title]="match()!.team2Label" (click)="askWalkover(match()!.teamBId, match()!.team2Label)">
                   @if (busyKey() === 'wo:' + match()!.teamBId) {
                     <app-nx-spinner [size]="12" />
                   }
-                  Vitória de {{ short(match()!.team2Label, 20) }}
+                  Vitória de {{ short('B', 20) }}
                 </button>
               </div>
             </og-card>
@@ -543,9 +543,14 @@ export class PlacarComponent {
     return `${kobSideLabel(m, 'A', gender)} × ${kobSideLabel(m, 'B', gender)}`;
   });
 
+  private readonly kobNames = computed(() => kobShortAthleteNames(this.ctx.matches()));
+
   /** Nome curto do lado. No Rei/Rainha encurta cada atleta, nunca corta o segundo nome fora. */
-  protected short(label: string, max?: number): string {
-    return this.isKob() ? compactTeamLabel(label) : truncateName(label, max);
+  protected short(side: 'A' | 'B', max?: number): string {
+    const m = this.match();
+    if (!m) return '';
+    if (m.kob) return kobShortSideLabel(m, side, this.category()?.gender, this.kobNames());
+    return truncateName(side === 'A' ? m.team1Label : m.team2Label, max);
   }
 
   /** O que a vitória deste lado vale na classificação do formato. */

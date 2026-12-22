@@ -86,6 +86,8 @@ import {
   kobBusyTeamIds,
   kobPointsPerWin,
   kobProfilesFromFaces,
+  kobShortAthleteNames,
+  kobShortSideLabel,
   kobSideLabel,
   kobSidePlayers,
   kobWinText,
@@ -1487,8 +1489,12 @@ export class MesaAoVivoComponent {
     return `Saque de ${this.playerName(side, slot).split(/\s+/)[0]}. ${change}`;
   }
 
+  private readonly kobNames = computed(() => kobShortAthleteNames(this.ctx.matches()));
+
   /** Nome curto do lado: no Rei/Rainha encurta cada atleta, sem cortar o segundo fora. */
   protected short(side: MatchSide, max: number): string {
+    const row = this.cachedRow();
+    if (row?.kob) return kobShortSideLabel(row, side, this.kobCategory()?.gender, this.kobNames());
     const label = this.sideLabel(side);
     return this.isKob() ? compactTeamLabel(label) : truncateName(label, max);
   }

@@ -1,4 +1,4 @@
-import { afterNextRender, ChangeDetectionStrategy, Component, computed, ElementRef, inject, Injector, input, linkedSignal, output, signal } from '@angular/core';
+import { afterNextRender, afterRenderEffect, ChangeDetectionStrategy, Component, computed, ElementRef, inject, Injector, input, linkedSignal, output, signal, viewChild } from '@angular/core';
 import { kobWords, type KobWordGender } from '../data/kob-words';
 import { initialsOf } from '../data/mock-data';
 import { normalizeSearch } from '../inscricoes/inscricoes.model';
@@ -13,12 +13,15 @@ import { KOB_BUTTON_STYLES, KOB_DIALOG_STYLES } from './kob-fases.styles';
 
 export type KobPartners = readonly [string | null, string | null];
 
+/** Folga para arredondamento de pixel no fim da rolagem. */
+const SCROLL_END_TOLERANCE = 4;
+
 /** Quem joga a final com cada finalista. O 1º escolhe antes; trocar a escolha dele limpa a do 2º. */
 @Component({
   selector: 'og-kob-final-dialog',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [OgAvatarComponent, OgIconComponent, KobDialogFocusDirective],
-  host: { '(document:keydown.escape)': 'close()' },
+  host: { '(document:keydown.escape)': 'close()', '(window:resize)': 'measureOptions()' },
   template: `
     <div class="dialog" ogKobDialogFocus role="dialog" aria-modal="true" aria-labelledby="kob-final-title">
       <div class="top">
@@ -65,27 +68,29 @@ export type KobPartners = readonly [string | null, string | null];
       } @else if (failed()) {
         <div class="state" role="alert"><p>Não foi possível carregar os atletas da categoria.</p><button type="button" class="btn" (click)="retry.emit()">Tentar de novo</button></div>
       } @else {
-        <ul class="options" aria-labelledby="kob-final-pick">
-          @for (option of options(); track option.id) {
-            <li>
-              <button
-                type="button"
-                class="option"
-                [attr.data-option]="option.id"
-                [class.selected]="option.id === partners()[chooser()]"
-                [attr.aria-pressed]="option.id === partners()[chooser()]"
-                [attr.aria-disabled]="option.blocked !== null || busy()"
-                (click)="select(option)"
-              >
-                <og-avatar [initials]="initialsOf(name(option.id))" [photoUrl]="photos().get(option.id) ?? null" [size]="34" />
-                <span class="who"><span class="name">{{ name(option.id) }}</span><span class="note">{{ optionNote(option) }}</span></span>
-                @if (option.id === partners()[chooser()]) { <og-icon name="check" [size]="18" /> }
-              </button>
-            </li>
-          } @empty {
-            <li class="state"><p>{{ word('Nenhuma atleta', 'Nenhum atleta') }} desta categoria com esse nome.</p></li>
-          }
-        </ul>
+        <div class="options-area" [class.more]="hasMore()">
+          <ul #optionsList class="options" aria-labelledby="kob-final-pick" (scroll)="measureOptions()">
+            @for (option of options(); track option.id) {
+              <li>
+                <button
+                  type="button"
+                  class="option"
+                  [attr.data-option]="option.id"
+                  [class.selected]="option.id === partners()[chooser()]"
+                  [attr.aria-pressed]="option.id === partners()[chooser()]"
+                  [attr.aria-disabled]="option.blocked !== null || busy()"
+                  (click)="select(option)"
+                >
+                  <og-avatar [initials]="initialsOf(name(option.id))" [photoUrl]="photos().get(option.id) ?? null" [size]="34" />
+                  <span class="who"><span class="name">{{ name(option.id) }}</span><span class="note">{{ optionNote(option) }}</span></span>
+                  @if (option.id === partners()[chooser()]) { <og-icon name="check" [size]="18" /> }
+                </button>
+              </li>
+            } @empty {
+              <li class="state"><p>{{ word('Nenhuma atleta', 'Nenhum atleta') }} desta categoria com esse nome.</p></li>
+            }
+          </ul>
+        </div>
       }
 
       @if (error(); as message) {
@@ -126,7 +131,11 @@ export type KobPartners = readonly [string | null, string | null];
       .search { flex: 0 1 280px; display: flex; align-items: center; gap: 8px; height: 44px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--nx-line-strong); border-radius: var(--nx-r-2); background: var(--nx-surface-1); color: var(--nx-text-mute); }
       .search:focus-within { outline: 2px solid var(--nx-orange-500); outline-offset: 2px; }
       .search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--nx-text); font: inherit; font-size: 14px; }
-      .options { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 6px; max-height: min(320px, 40vh); margin-top: 12px; padding: 3px; overflow-y: auto; }
+      .options { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 6px; max-height: min(320px, 40vh); padding: 3px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--nx-line-strong) transparent; }
+      .options-area { position: relative; margin-top: 12px; }
+      /* Há mais gente embaixo: a última linha some aos poucos, em vez de parecer cortada. */
+      .options-area::after { content: ''; position: absolute; inset: auto 0 0; height: 56px; background: linear-gradient(to bottom, transparent, var(--nx-surface-0)); opacity: 0; pointer-events: none; transition: opacity var(--nx-d-fast) var(--nx-ease-out); }
+      .options-area.more::after { opacity: 1; }
       .option { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 54px; box-sizing: border-box; padding: 7px 12px; border: 1px solid var(--nx-line); border-radius: var(--nx-r-3); background: var(--nx-surface-1); color: var(--nx-text); font-family: inherit; cursor: pointer; }
       .option:hover:not([aria-disabled='true']) { background: var(--nx-surface-2); }
       .option.selected { border-color: var(--nx-orange-500); background: var(--nx-orange-tint); }
@@ -164,6 +173,8 @@ export class KobFinalDialogComponent {
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly injector = inject(Injector);
+  private readonly optionsList = viewChild<ElementRef<HTMLElement>>('optionsList');
+  protected readonly hasMore = signal(false);
   protected readonly initialsOf = initialsOf;
   protected readonly query = signal('');
   protected readonly partners = linkedSignal<KobPartners>(() => this.initialPartners());
@@ -201,6 +212,22 @@ export class KobFinalDialogComponent {
     if (!secondPartner) return `${missing} ${this.name(second)}.`;
     return `${this.name(first)} / ${this.name(firstPartner)} × ${this.name(second)} / ${this.name(secondPartner)}${this.schedule()}.`;
   });
+
+  constructor() {
+    // A lista muda com a busca e com a vez de quem escolhe: remede depois de cada desenho dela.
+    afterRenderEffect(() => {
+      this.options();
+      this.loading();
+      this.failed();
+      this.measureOptions();
+    });
+  }
+
+  /** Sobra lista para baixo do que está à vista? */
+  protected measureOptions(): void {
+    const list = this.optionsList()?.nativeElement;
+    this.hasMore.set(list ? list.scrollHeight - list.clientHeight - list.scrollTop > SCROLL_END_TOLERANCE : false);
+  }
 
   protected word(female: string, male: string): string {
     return pick(this.gender(), female, male);

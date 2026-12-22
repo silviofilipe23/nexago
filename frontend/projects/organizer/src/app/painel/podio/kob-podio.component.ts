@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, effect, input, signal, untracked } from '@angular/core';
 import type { TournamentMatch } from '../data/matches-repository';
 import type { OrganizerTournamentCategory } from '../data/tournament.model';
-import { firstAndLastName, storyInitials } from '../inscricoes/inscricoes-story';
+import { initialsOf } from '../data/mock-data';
+import { firstAndLastName } from '../inscricoes/inscricoes-story';
 import { OgAvatarComponent } from '../ui/avatar.component';
 import { buildKobPodioView, kobGenderOf, type KobPodioView } from './kob-podio-view';
 import { matchLabelsByTeam, type PodioPlaceNumber, type PodioTeamSource } from './podio';
@@ -63,8 +64,9 @@ export class OgKobPodioComponent {
     return place === 1 ? CHAMPION_AVATAR : PLACE_AVATAR;
   }
 
-  protected initials(name: string): string {
-    return storyInitials(name);
+  /** As mesmas do resto da aba Chave: saem do nome inteiro, não do encurtado que está na tela. */
+  protected initials(athleteId: string): string {
+    return initialsOf(this.fullNameOf(athleteId));
   }
 
   protected photoOf(athleteId: string): string | null {
@@ -76,9 +78,13 @@ export class OgKobPodioComponent {
     void this.loadThird(this.category());
   }
 
-  private nameOf(athleteId: string): string {
+  private fullNameOf(athleteId: string): string {
     const profile = this.sources().get(athleteId)?.members[0]?.name.trim();
-    return firstAndLastName(profile || this.labels().get(athleteId) || '');
+    return profile || this.labels().get(athleteId) || '';
+  }
+
+  private nameOf(athleteId: string): string {
+    return firstAndLastName(this.fullNameOf(athleteId));
   }
 
   /** O torneio em memória pode ser de antes da final: relê a categoria para ter o 3º lugar. */

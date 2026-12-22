@@ -9,7 +9,7 @@ import { OgIconComponent } from '../ui/icon.component';
 import { OgPageHeaderComponent } from '../ui/page-header.component';
 import { OgPillComponent } from '../ui/pill.component';
 import { ChaveamentoContextService } from './chaveamento-context.service';
-import { isKobSlot, kobAthleteNames, kobCanScore, kobListOrder, kobSideLabel, kobSitsOutText } from './kob-match-view';
+import { isKobSlot, kobCanScore, kobListOrder, kobScoreText, kobShortAthleteNames, kobShortSideLabel, kobSideLabel, kobSitsOutText } from './kob-match-view';
 import { OgReverterWoDialogComponent } from './reverter-wo-dialog.component';
 
 const JOGO_TONE: Record<MatchDisplayStatus, PillTone> = { scheduled: 'orange', in_progress: 'red', completed: 'dim', canceled: 'dim' };
@@ -88,7 +88,7 @@ const FILTERS: { id: JogoFilter; label: string; empty: string }[] = [
                   }
                 </span>
                 <span class="og-jogos-match" [title]="j.info">
-                  <span class="og-jogos-teams">
+                  <span class="og-jogos-teams" [class.solo]="j.match.kob">
                     @if (j.match.koc; as round) {
                       <!-- Rodada King of the Court: não há confronto. Mostrar
                            "A definir vs A definir" seria mentira — a rodada tem
@@ -96,9 +96,9 @@ const FILTERS: { id: JogoFilter; label: string; empty: string }[] = [
                       <span class="og-jogos-team">{{ kocRosterLabel(round) }}</span>
                     } @else if (j.match.kob) {
                       <!-- Lados montados só para este jogo: os dois nomes, ou de onde vêm. -->
-                      <span class="og-jogos-team" [class.slot]="j.slot" [title]="j.sideA">{{ j.slot ? j.sideA : compact(j.sideA) }}</span>
+                      <span class="og-jogos-team" [class.slot]="j.slot" [title]="j.sideA">{{ j.shortA }}</span>
                       <span class="og-jogos-vs">×</span>
-                      <span class="og-jogos-team" [class.slot]="j.slot" [title]="j.sideB">{{ j.slot ? j.sideB : compact(j.sideB) }}</span>
+                      <span class="og-jogos-team" [class.slot]="j.slot" [title]="j.sideB">{{ j.shortB }}</span>
                     } @else {
                       <span class="og-jogos-team" [title]="j.match.team1Label">{{ compact(j.match.team1Label) }}</span>
                       <span class="og-jogos-vs">vs</span>
@@ -118,7 +118,7 @@ const FILTERS: { id: JogoFilter; label: string; empty: string }[] = [
                     <span class="og-dot og-dot-red og-dot-pulse only-tight score-dot"></span>
                   }
                   <span class="only-wide">{{ j.score }}</span>
-                  @if (j.match.score) {
+                  @if (j.hasScore) {
                     <span class="only-tight">{{ j.scoreTight }}</span>
                   } @else {
                     <!-- Sem placar, a coluna diz POR QUE não tem: é o selo de status, que na
@@ -264,6 +264,13 @@ const FILTERS: { id: JogoFilter; label: string; empty: string }[] = [
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+
+    /* Rei/Rainha da Praia: quem joga muda a cada rodada, então os dois lados têm de ser lidos
+       inteiros. Se não couberem na linha, o segundo desce em vez de virar reticências. */
+    .og-jogos-teams.solo {
+      flex-wrap: wrap;
+      row-gap: 0;
     }
 
     .og-jogos-status {
@@ -763,7 +770,7 @@ export class JogosComponent {
     const showCategory = this.ctx.selectedCategoryId() === null;
 
     const rows = this.ctx.matchesFiltered();
-    const athleteNames = kobAthleteNames(rows);
+    const shortNames = kobShortAthleteNames(rows);
     // Categoria do Rei/Rainha: a lista é a ordem do dia. As demais seguem pela numeração.
     const allKob = rows.length > 0 && rows.every((m) => m.kob);
     const ordered = allKob ? kobListOrder(rows) : [...rows].sort((a, b) => a.matchNumber - b.matchNumber);
@@ -774,8 +781,9 @@ export class JogosComponent {
       const catLabel = showCategory ? (categoryNameOf.get(match.categoryId ?? '') ?? 'Sem categoria') : null;
       const slot = isKobSlot(match) && status === 'scheduled';
       const gender = genderOf.get(match.categoryId ?? '');
-      const meta = [roundLabel, kobSitsOutText(match, athleteNames), catLabel].filter(Boolean).join(' · ');
-      const score = match.score ?? (slot ? '' : 'Não jogado');
+      const meta = [roundLabel, kobSitsOutText(match, shortNames), catLabel].filter(Boolean).join(' · ');
+      const played = kobScoreText(match);
+      const score = played ?? (slot ? '' : 'Não jogado');
       const court = formatCourtLabel(match.court) || 'Sem quadra';
       return {
         match,
@@ -788,8 +796,11 @@ export class JogosComponent {
         statusLabel: slot ? 'Vaga' : JOGO_LABEL[status],
         sideA: kobSideLabel(match, 'A', gender),
         sideB: kobSideLabel(match, 'B', gender),
+        shortA: kobShortSideLabel(match, 'A', gender, shortNames),
+        shortB: kobShortSideLabel(match, 'B', gender, shortNames),
         meta,
         score,
+        hasScore: Boolean(played),
         // Placar do tablet sem a vírgula entre sets: são ~15px por set que voltam pro
         // confronto, e o hífen já separa os games.
         scoreTight: score.replace(/,\s*/g, ' '),

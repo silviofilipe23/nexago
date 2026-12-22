@@ -4,6 +4,7 @@ import type { TournamentMatch } from '../data/matches-repository';
 import { initialsOf } from '../data/mock-data';
 import type { OrganizerTournamentCategory } from '../data/tournament.model';
 import type { BracketFace } from './bracket-faces';
+import { joinNames, kobShortNames, type KobNames } from './kob-fases-format';
 
 /** Rei/Rainha da Praia nas telas de operação (jogos, agenda, placar e mesa).
  *
@@ -25,8 +26,6 @@ export interface KobSidePlayer extends KobProfile {
 const NAME_SEPARATOR = ' / ';
 /** Nome que `facesFromMemberIds` põe em perfil sem nome: a descrição da partida é melhor. */
 const UNNAMED_ATHLETE = 'Atleta';
-/** Mesmo corte de `compactTeamLabel`: a linha da lista mostra até dois nomes por atleta. */
-const SHORT_NAME_WORDS = 2;
 /** Usado só em doc sem o valor gravado; é o mesmo padrão do servidor. */
 const DEFAULT_POINTS_PER_WIN = 3;
 
@@ -87,10 +86,15 @@ export function kobSideFaces(match: TournamentMatch, side: KobSide, faces: Reado
 /** "Ana / Bia", ou de onde vem quem vai jogar enquanto a partida é vaga. */
 export function kobSideLabel(match: TournamentMatch, side: KobSide, gender: KobWordGender): string {
   const label = rawSideLabel(match, side);
-  if (!isKobSlot(match)) return label;
-  const text = kobSideText(label, gender);
-  // Na final a segunda pessoa é escolhida pela finalista: não é outra colocação.
-  return match.kob?.isFinal ? text.split(NAME_SEPARATOR).join(' + ') : text;
+  return isKobSlot(match) ? kobSideText(label, gender) : label;
+}
+
+/** O lado com os nomes curtos da categoria ("Maria C. / Bia"), para célula estreita. Quem não
+ *  está no mapa derruba para o rótulo cheio, e a vaga diz de onde vem quem vai jogar. */
+export function kobShortSideLabel(match: TournamentMatch, side: KobSide, gender: KobWordGender, short: KobNames): string {
+  const names = sideIds(match, side).map((id) => short.get(id));
+  const isNamed = names.length > 0 && names.every(Boolean);
+  return isNamed ? names.join(NAME_SEPARATOR) : kobSideLabel(match, side, gender);
 }
 
 /** "Ana e Bia" para leitor de tela. */
@@ -110,15 +114,21 @@ export function kobAthleteNames(matches: readonly TournamentMatch[]): ReadonlyMa
   );
 }
 
+/** Nome curto por id solo, resolvido dentro de cada categoria: homônima de outra não conta. */
+export function kobShortAthleteNames(matches: readonly TournamentMatch[]): KobNames {
+  const categoryIds = [...new Set(matches.filter((match) => match.kob).map((match) => match.categoryId))];
+  return new Map(categoryIds.flatMap((id) => [...kobShortNames(kobAthleteNames(matches.filter((match) => match.categoryId === id)))]));
+}
+
 /** "folga: Bia" ou "folga: Bia e Eva"; vazio quando ninguém folga. */
-export function kobSitsOutText(match: TournamentMatch, names: ReadonlyMap<string, string>): string {
-  const resting = (match.kob?.sitsOut ?? []).flatMap((id) => {
-    const name = names.get(id);
-    return name ? [name.split(/\s+/).slice(0, SHORT_NAME_WORDS).join(' ')] : [];
-  });
-  if (resting.length === 0) return '';
-  const last = resting[resting.length - 1]!;
-  return `folga: ${resting.length === 1 ? last : `${resting.slice(0, -1).join(', ')} e ${last}`}`;
+export function kobSitsOutText(match: TournamentMatch, short: KobNames): string {
+  const resting = joinNames((match.kob?.sitsOut ?? []).flatMap((id) => short.get(id) ?? []));
+  return resting ? `folga: ${resting}` : '';
+}
+
+/** Placar em texto. O W.O. grava "W.O." de um lado e "0" do outro; no formato ele é uma palavra só. */
+export function kobScoreText(match: TournamentMatch): string | null {
+  return match.kob && match.walkover ? 'W.O.' : match.score;
 }
 
 /** Pontos por vitória em vigor: os da geração, senão os do cadastro. */

@@ -6,7 +6,7 @@
         <li [class.champion]="step.place === 1">
           <og-avatar
             [class.champion-avatar]="step.place === 1"
-            [initials]="initials(step.name)"
+            [initials]="initials(step.athleteId)"
             [photoUrl]="photoOf(step.athleteId)"
             [size]="avatarSize(step.place)"
           />
@@ -65,7 +65,7 @@
         <ul class="partners">
           @for (row of v.partners.rows; track row.athleteId) {
             <li>
-              <og-avatar [initials]="initials(row.name)" [photoUrl]="photoOf(row.athleteId)" [size]="34" />
+              <og-avatar [initials]="initials(row.athleteId)" [photoUrl]="photoOf(row.athleteId)" [size]="34" />
               <span class="who">
                 <span class="partner-name">{{ row.name }}</span>
                 <span class="sub">{{ row.note }}</span>

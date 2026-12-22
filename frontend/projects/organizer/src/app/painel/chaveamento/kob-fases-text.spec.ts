@@ -203,12 +203,17 @@ describe('jogos e nomes', () => {
     expect(kobGameRow(wo!, short, 'female').score).toBe('W.O.');
     const slot = { ...kobSlotMatches(4)[0]!, scheduledAt: at('13:00'), court: '1' };
     expect(kobGameRow({ ...slot, status: 'in_progress', sets: [{ a: 1, b: 0 }] }, short, 'female')).toEqual(jasmine.objectContaining({ isLive: false, score: '', when: '13:00 · Quadra 1' }));
-    expect(kobGameRow(slot, short, 'female')).toEqual(jasmine.objectContaining({ sideA: '1ª classificada / 4ª classificada', when: '13:00 · Quadra 1' }));
+    expect(kobGameRow(slot, short, 'female')).toEqual(jasmine.objectContaining({ sideA: '1ª e 4ª classificadas', when: '13:00 · Quadra 1' }));
   });
 
   it('primeiro nome repetido ganha a inicial do sobrenome', () => {
     const short = kobShortNames(new Map([['1', 'Ana Lima'], ['2', 'Ana Souza'], ['3', 'Bia Reis']]));
     expect([...short.values()]).toEqual(['Ana L.', 'Ana S.', 'Bia']);
+  });
+
+  it('se a inicial também repete, o sobrenome vai inteiro; nunca dois nomes curtos iguais', () => {
+    const short = kobShortNames(new Map([['1', 'Maria Clara Castro'], ['2', 'Maria Fernanda Cavalcanti'], ['3', 'Maria Fontes'], ['4', 'Maria Rita Castro']]));
+    expect([...short.values()]).toEqual(['Maria Clara Castro', 'Maria Cavalcanti', 'Maria F.', 'Maria Rita Castro']);
   });
 
   it('junta nomes, colocações e a linha da fase encerrada', () => {

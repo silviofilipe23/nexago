@@ -196,6 +196,16 @@ describe('textos da geração', () => {
     });
   });
 
+  it('depois de mover atleta, o aviso descreve a divisão que está na tela', () => {
+    const start = redistributeKobGroups(ids(13), 3, 4);
+    const uneven = moveKobAthlete(start, start.groups[1]!.teamIds.at(-1)!, 'A');
+    expect(kobFieldNotice(13, planned(), uneven, 'female')?.text).toBe('Com as suas mudanças, a divisão está assim: 6 · 3 · 4.');
+    const swapped = moveKobAthlete(start, start.groups[0]!.teamIds.at(-1)!, 'C');
+    expect(kobFieldNotice(13, planned(), swapped, 'female')?.text).toBe(
+      'Com as suas mudanças, a divisão está assim: 4 · 4 · 5. No grupo de 5 cada atleta joga 4 vezes; nos de 4, joga 3. Por isso a melhor 2ª sai da média por jogo.',
+    );
+  });
+
   it('sem diferença de jogos por atleta, o aviso não fala em média', () => {
     expect(kobFieldNotice(11, planned({ groupCount: 2 }), redistributeKobGroups(ids(11), 2, 5), 'male')?.text).toBe(
       'Refizemos a divisão da forma mais parelha: 6 · 5. Cada atleta joga 4 vezes.',

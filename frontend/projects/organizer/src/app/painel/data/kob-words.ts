@@ -59,10 +59,16 @@ export function kobSlotText(label: string, gender: KobWordGender): string {
     .replace(/\bparceiro\b/, 'parceira');
 }
 
-/** Lado inteiro de uma vaga ("1º classificado / 4º classificado") no gênero da categoria. */
+/** Lado inteiro de uma vaga no gênero da categoria, curto o bastante para a linha de um jogo:
+ *  "1ª e 4ª classificadas", "1ª da 2ª fase e parceira". Nome de atleta passa intacto. */
 export function kobSideText(description: string, gender: KobWordGender): string {
-  return description
-    .split(' / ')
-    .map((part) => kobSlotText(part, gender))
-    .join(' / ');
+  const words = kobWords(gender);
+  const parts = description.split(' / ');
+  const places = parts.flatMap((part) => part.match(/^(\d+)º classificado$/)?.[1] ?? []);
+  if (parts.length > 1 && places.length === parts.length) {
+    return `${places.map((place) => words.ordinal(Number(place))).join(' e ')} ${words.qualifiedPlural}`;
+  }
+  // Na final a segunda pessoa é escolhida pela finalista: não é outra colocação.
+  const separator = parts.at(-1) === 'parceiro' ? ' e ' : ' / ';
+  return parts.map((part) => kobSlotText(part, gender)).join(separator);
 }

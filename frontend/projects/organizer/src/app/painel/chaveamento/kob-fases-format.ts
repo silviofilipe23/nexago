@@ -26,18 +26,21 @@ export function joinNames(names: readonly string[]): string {
   return `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`;
 }
 
-/** Primeiro nome; quem divide o primeiro nome com alguém da categoria leva a inicial do sobrenome. */
+/** Do mais curto ao nome inteiro: "Maria", "Maria C.", "Maria Castro", "Maria Clara Castro". */
+function shortNameOptions(name: string): readonly string[] {
+  const parts = name.trim().split(/\s+/);
+  const first = parts[0] ?? '';
+  if (parts.length < 2) return [first];
+  const last = parts[parts.length - 1]!;
+  return [first, `${first} ${last.charAt(0)}.`, `${first} ${last}`, parts.join(' ')];
+}
+
+/** Primeiro nome; quem divide o primeiro nome com alguém da categoria leva a inicial do
+ *  sobrenome, e o sobrenome inteiro se a inicial também repetir. */
 export function kobShortNames(names: KobNames): Map<string, string> {
-  const firstOf = (name: string): string => name.trim().split(/\s+/)[0] ?? '';
-  const firsts = [...names.values()].map(firstOf);
-  return new Map(
-    [...names].map(([id, name]) => {
-      const parts = name.trim().split(/\s+/);
-      const first = parts[0] ?? '';
-      const isShared = firsts.filter((other) => other === first).length > 1;
-      return [id, isShared && parts.length > 1 ? `${first} ${parts[parts.length - 1]!.charAt(0)}.` : first];
-    }),
-  );
+  const entries = [...names].map(([id, name]) => ({ id, options: shortNameOptions(name) }));
+  const isUnique = (option: string, level: number): boolean => entries.filter(({ options }) => (options[level] ?? options.at(-1)) === option).length === 1;
+  return new Map(entries.map(({ id, options }) => [id, options.find(isUnique) ?? options.at(-1)!]));
 }
 
 // Campanha

@@ -20,7 +20,7 @@ const FINAL: KobMatchState = {
 function finalMatch(status: TournamentMatch['status']): TournamentMatch {
   return {
     id: 'f', tournamentId: 't1', categoryId: 'cat', status, winnerSide: status === 'completed' ? 1 : null,
-    team1Label: 'Marina Costa / Nanda Reis', team2Label: 'Bia Lopes / Lu Prado',
+    team1Label: 'Marina Costa / Nanda Maria Reis', team2Label: 'Bia Lopes / Lu Prado',
     teamAId: 'x', teamBId: 'y', sets: [{ a: 21, b: 19 }], matchType: 'kob_final', bestOf: 1,
     roundNumber: 1, matchNumber: 1, matchEndedAt: null, scheduledAt: null, kob: FINAL,
   } as unknown as TournamentMatch;
@@ -56,6 +56,12 @@ describe('OgKobPodioComponent', () => {
     expect(host.querySelector('.champion .role')!.textContent).toBe('Rainha da Praia');
     expect(host.textContent).toContain('Campanha da Rainha');
     expect(host.textContent).toContain('Quem entrou só como parceira');
+  });
+
+  it('as iniciais são as do nome inteiro, iguais às do resto da aba', async () => {
+    const host = await mount(finalMatch('completed'));
+    expect(host.querySelector('.steps li:last-child og-avatar')!.textContent).toContain('NM');
+    expect(host.querySelector('.partners og-avatar')!.textContent).toContain('NM');
   });
 
   it('final por jogar: diz quando o pódio aparece', async () => {

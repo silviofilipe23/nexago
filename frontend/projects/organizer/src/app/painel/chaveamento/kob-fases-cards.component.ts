@@ -191,7 +191,7 @@ export interface KobFinalSide {
               @for (player of side.players; track player.id) {
                 <div class="player">
                   <og-avatar [initials]="initialsOf(player.name)" [photoUrl]="photos().get(player.id) ?? null" [size]="42" />
-                  <span class="person-text"><span class="person-name">{{ player.name }}</span><span class="person-note">{{ player.role }}</span></span>
+                  <span class="person-text"><span class="person-name" [title]="player.name">{{ player.name }}</span><span class="person-note">{{ player.role }}</span></span>
                 </div>
               }
             </div>
@@ -209,7 +209,7 @@ export interface KobFinalSide {
   styles: [
     KOB_CARD_STYLES,
     `
-      .card { padding: 24px 28px; border-radius: var(--nx-r-5); }
+      .card { container-type: inline-size; padding: 24px 28px; border-radius: var(--nx-r-5); }
       .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
       .match { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; margin-top: 18px; }
       .side { flex: 1 1 300px; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-width: 0; }
@@ -219,8 +219,10 @@ export interface KobFinalSide {
       .result { flex: none; text-align: right; }
       .score { display: block; font-family: var(--nx-font-mono); font-weight: 600; font-size: 60px; line-height: 1; letter-spacing: -0.04em; color: var(--nx-text); font-variant-numeric: tabular-nums; }
       .score.many { font-size: 30px; }
+      .player .person-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
       .won { font-family: var(--nx-font-ui); font-size: 13px; font-weight: 600; color: var(--nx-win); }
       .lost .person-name, .lost .score { color: var(--nx-text-mute); }
+      @container (max-width: 860px) { .match { column-gap: 18px; } .score { font-size: 44px; } }
       @media (max-width: 560px) { .card { padding: 18px; } .x { display: none; } .score { font-size: 40px; } }
     `,
   ],

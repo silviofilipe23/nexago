@@ -123,7 +123,7 @@ describe('Rei/Rainha da Praia · Jogos e placares', () => {
   it('vaga mostra quem vem no gênero da categoria e só oferece mudar o horário', () => {
     const { host } = mount(JogosComponent, { id: 't1', catId: 'rainha' });
     const row = rowWith(host, '#12');
-    expect(textOf(row)).toContain('1ª classificada / 4ª classificada');
+    expect(textOf(row)).toContain('1ª e 4ª classificadas');
     expect(textOf(row)).toContain('Vaga');
     const actions = [...row.querySelectorAll('.og-jogos-actions a, .og-jogos-actions button')];
     expect(actions.map(textOf)).toEqual(['Mudar horário']);
@@ -138,6 +138,19 @@ describe('Rei/Rainha da Praia · Jogos e placares', () => {
       '/painel/eventos/t1/categorias/rainha/ao-vivo/m1',
       '/painel/eventos/t1/categorias/rainha/placar/m1',
     ]);
+  });
+
+  it('nome comprido encurta, com o inteiro no title, e o W.O. aparece como uma palavra', () => {
+    const { fixture, host, ctx } = mount(JogosComponent, { id: 't1', catId: 'rainha' });
+    const names = { teamADescription: 'Maria Fernanda Cavalcanti / Bia Lima', teamBDescription: 'Maria Clara Fontes / Duda Reis' };
+    ctx.matches.set([kobMatch('m1', { ...names, status: 'Completed', winnerId: 'side_a_b', resultA: 'W.O.', resultB: '0' })]);
+    fixture.detectChanges();
+    const row = rowWith(host, '#3');
+    const teams = [...row.querySelectorAll('.og-jogos-team')];
+    expect(teams.map(textOf)).toEqual(['Maria C. / Bia', 'Maria F. / Duda']);
+    expect(teams.map((team) => team.getAttribute('title'))).toEqual([names.teamADescription, names.teamBDescription]);
+    expect(textOf(row.querySelector('.og-jogos-score .only-wide'))).toBe('W.O.');
+    expect(textOf(row)).not.toContain('W.O.-0');
   });
 
   it('o filtro "Vagas" separa as vagas dos agendados', () => {
@@ -168,7 +181,7 @@ describe('Rei/Rainha da Praia · Agendamento', () => {
     const items = [...host.querySelectorAll('.og-agenda-fila-item')].map(textOf);
     expect(items[1]).toContain('folga: Eva');
     expect(items[2]).toContain('Vaga');
-    expect(items[2]).toContain('1ª classificada / 4ª classificada');
+    expect(items[2]).toContain('1ª e 4ª classificadas');
   });
 
   it('pede o elenco pelos atletas, nunca pela chave do lado', () => {
@@ -189,7 +202,7 @@ describe('Rei/Rainha da Praia · Placar', () => {
   it('vaga não mostra placar nem W.O.', () => {
     const { host } = mount(PlacarComponent, { matchId: 'v1' });
     expect(host.querySelector('.og-placar-header')).toBeNull();
-    expect(textOf(host)).toContain('1ª classificada / 4ª classificada × 2ª classificada / 3ª classificada');
+    expect(textOf(host)).toContain('1ª e 4ª classificadas × 2ª e 3ª classificadas');
     expect(textOf(host)).not.toContain('W.O.');
     expect(textOf(host)).not.toContain('equipe');
   });

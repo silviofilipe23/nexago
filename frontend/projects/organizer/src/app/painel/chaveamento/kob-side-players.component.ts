@@ -13,10 +13,12 @@ import type { KobSidePlayer } from './kob-match-view';
     @for (player of players(); track player.teamId; let i = $index) {
       <span class="linha" [class.sacando]="servingSlot() === i + 1">
         <og-avatar [initials]="initialsOf(player.name)" [photoUrl]="player.photoUrl" [size]="42" />
-        <span class="nome">{{ player.name }}</span>
-        @if (servingSlot() === i + 1) {
-          <span class="saque"><i aria-hidden="true"></i>Sacando</span>
-        }
+        <span class="quem">
+          <span class="nome" [title]="player.name">{{ player.name }}</span>
+          @if (servingSlot() === i + 1) {
+            <span class="saque"><i aria-hidden="true"></i>Sacando</span>
+          }
+        </span>
       </span>
     }
   `,
@@ -28,9 +30,8 @@ import type { KobSidePlayer } from './kob-match-view';
     }
     .linha {
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
-      gap: 4px 12px;
+      gap: 12px;
       min-height: 54px;
       box-sizing: border-box;
       padding: 6px 12px 6px 8px;
@@ -42,9 +43,19 @@ import type { KobSidePlayer } from './kob-match-view';
     og-avatar {
       flex: none;
     }
-    .nome {
+    .quem {
       flex: 1;
+      display: grid;
+      justify-items: start;
+      gap: 2px;
       min-width: 0;
+    }
+    /* Duas linhas no máximo: na mesa a altura não pode crescer com o nome. O inteiro fica no title. */
+    .nome {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
       overflow-wrap: anywhere;
       font-family: var(--nx-font-display);
       font-weight: 600;

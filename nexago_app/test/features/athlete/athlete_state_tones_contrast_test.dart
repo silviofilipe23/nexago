@@ -858,7 +858,7 @@ final _screens = <_Screen>[
       ],
     ),
     find.byType(AthleteProfileMainView),
-    ['CONFIRMADA', 'marca'],
+    ['CONFIRMADA', Icons.check_rounded],
   ),
   _Screen(
     'Missões: missão concluída',

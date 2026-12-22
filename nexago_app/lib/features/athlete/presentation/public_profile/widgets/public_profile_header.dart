@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../../core/media/profile_image_crop_config.dart';
@@ -11,12 +10,12 @@ import '../../../../../core/theme/app_typography.dart';
 import '../../../domain/athlete_display_name.dart';
 import '../../../domain/athlete_profile.dart';
 import '../../../domain/athlete_public_profile_models.dart';
-import '../../../domain/sport_art_catalog.dart';
 import '../../../domain/sand_rank/sand_rank_catalog.dart';
 import '../../../domain/sand_rank/sand_rank_models.dart';
 import '../../sand_rank/widgets/sand_rank_avatar_frame.dart';
 import '../../sand_rank/widgets/sand_rank_emblem.dart';
 import '../../widgets/athlete_profile_avatar.dart';
+import '../../widgets/athlete_profile_cover_image.dart';
 import 'profile_photo_viewer.dart';
 import '../../../../../core/layout/nexa_breakpoints.dart';
 
@@ -61,13 +60,6 @@ class PublicProfileHeader extends StatelessWidget {
     final hasCoverPhoto = coverUrl.isNotEmpty;
     final avatarUrl = profile.avatarUrl?.trim() ?? '';
     final hasAvatarPhoto = avatarUrl.isNotEmpty;
-    // Sem capa própria, a arte do esporte PRINCIPAL entra no lugar: é mais
-    // pessoal que uma genérica igual para todo mundo e não custa asset novo.
-    // Quem não tem esporte reconhecido (ou joga `OUTROS`) cai no fundo
-    // pintado, que continua sendo o último recurso.
-    final fallbackArt = SportArtCatalog.assetFor(
-      profile.primarySportFirestoreId,
-    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -86,18 +78,10 @@ class PublicProfileHeader extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (hasCoverPhoto)
-                      CachedNetworkImage(
-                        imageUrl: coverUrl,
-                        fit: BoxFit.cover,
-                        fadeInDuration: const Duration(milliseconds: 280),
-                        placeholder: (_, __) => const _CoverPhotoSkeleton(),
-                        // Falha de rede também cai no esporte, não no pintado.
-                        errorWidget: (_, __, ___) =>
-                            _CoverFallback(art: fallbackArt),
-                      )
-                    else
-                      _CoverFallback(art: fallbackArt),
+                    AthleteProfileCoverImage(
+                      coverPhotoUrl: profile.coverPhotoUrl,
+                      sportFirestoreId: profile.primarySportFirestoreId,
+                    ),
                     // O véu escurece o PÉ da capa, que agora é a cama do nome.
                     // Sem ele o texto cairia sobre a foto crua.
                     //
@@ -503,130 +487,6 @@ class _IconButton extends StatelessWidget {
       ),
     );
   }
-}
-
-class _CoverPhotoSkeleton extends StatefulWidget {
-  const _CoverPhotoSkeleton();
-
-  @override
-  State<_CoverPhotoSkeleton> createState() => _CoverPhotoSkeletonState();
-}
-
-class _CoverPhotoSkeletonState extends State<_CoverPhotoSkeleton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse;
-
-  @override
-  void initState() {
-    super.initState();
-    _pulse = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1100),
-    )..repeat(reverse: true);
-  }
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _pulse,
-      builder: (context, _) {
-        final t = Curves.easeInOut.transform(_pulse.value);
-        return ColoredBox(
-          color: Color.lerp(
-            context.themeColors.surfaceCard,
-            context.themeColors.onSurfaceMuted.withValues(alpha: 0.22),
-            t,
-          )!,
-        );
-      },
-    );
-  }
-}
-
-/// Capa de quem não enviou a sua: a arte do esporte principal, ou o fundo
-/// pintado quando nem isso existe.
-class _CoverFallback extends StatelessWidget {
-  const _CoverFallback({required this.art});
-
-  final String? art;
-
-  @override
-  Widget build(BuildContext context) {
-    final asset = art;
-    if (asset == null) return const _DefaultCoverBackground();
-
-    return Image.asset(
-      asset,
-      fit: BoxFit.cover,
-      // Decorativa: quem carrega o significado é o nome, logo abaixo.
-      excludeFromSemantics: true,
-      // Se o asset sumir do bundle, o fundo pintado assume em vez de a tela
-      // quebrar com o ícone de imagem quebrada.
-      errorBuilder: (_, __, ___) => const _DefaultCoverBackground(),
-    );
-  }
-}
-
-/// Escuro nos dois temas, como a arte do esporte que ele substitui: o véu e a
-/// identidade branca por cima contam com isso.
-class _DefaultCoverBackground extends StatelessWidget {
-  const _DefaultCoverBackground();
-
-  @override
-  Widget build(BuildContext context) {
-    // O canvas por baixo: o brand translúcido do canto pousava na página, que
-    // no claro é creme.
-    return ColoredBox(
-      color: AppColors.canvas,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              AppColors.brand.withValues(alpha: 0.14),
-              AppColors.canvas,
-              AppColors.canvas,
-            ],
-          ),
-        ),
-        child: CustomPaint(
-          painter: _CoverLinesPainter(
-            color: AppColors.brand.withValues(alpha: 0.07),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CoverLinesPainter extends CustomPainter {
-  _CoverLinesPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 1;
-    for (var i = -3; i < 10; i++) {
-      canvas.drawLine(
-        Offset(size.width * 0.08 * i, 0),
-        Offset(size.width * 0.18 + size.width * 0.08 * i, size.height),
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// Caixa da capa: 4:3 da largura da tela, mas a altura para de crescer na

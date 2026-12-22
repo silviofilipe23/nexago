@@ -120,6 +120,7 @@ class MatchHistoryMatchCard extends StatelessWidget {
                                   ],
                                 ),
                               ),
+                              SizedBox(width: 12),
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [

@@ -3,68 +3,37 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
-import '../../../../core/theme/app_colors.dart';
+import 'package:nexago_app/core/router/routes.dart';
+import 'package:nexago_app/core/theme/app_spacing.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
-import '../../../../core/text/safe_display_text.dart';
-import '../../../../core/theme/app_spacing.dart';
-import '../../../../core/theme/app_typography.dart';
-import '../../../../core/router/routes.dart';
-import '../../../arena/presentation/widgets/arena_dashboard_tokens.dart';
-import '../../../arenas/domain/my_booking_item.dart';
-import '../../../ranking/domain/ranking_display_helpers.dart';
-import '../../domain/achievements/achievement_catalog.dart';
+import 'package:nexago_app/features/arenas/domain/my_booking_item.dart';
+
 import '../../domain/achievements/achievement_status.dart';
-import '../../domain/athlete_display_name.dart';
 import '../../domain/athlete_profile.dart';
-import '../../domain/athlete_profile_stats_logic.dart';
 import '../../domain/athlete_profile_stats_providers.dart';
 import '../../domain/gamification_models.dart';
 import '../../domain/profile_completion_models.dart';
-import '../../domain/sand_rank/sand_rank_catalog.dart';
-import '../../domain/sand_rank/sand_rank_providers.dart';
-import '../sand_rank/widgets/sand_rank_avatar_frame.dart';
-import '../sand_rank/widgets/sand_rank_emblem.dart';
-import 'athlete_profile_avatar.dart';
-import '../../../squad/presentation/widgets/squad_entry_card.dart';
-import 'athlete_profile_ranking_section.dart';
 import 'athlete_profile_section_header.dart';
-import 'athlete_profile_skeleton.dart';
 import 'match_history/athlete_profile_history_section.dart';
-import '../../../../core/sports/sport_catalog.dart';
+import 'private_profile/athlete_profile_complete_row.dart';
+import 'private_profile/athlete_profile_hero.dart';
+import 'private_profile/athlete_profile_highlight_tiles.dart';
+import 'private_profile/athlete_profile_more_group.dart';
+import 'private_profile/athlete_profile_next_booking_card.dart';
+import 'private_profile/athlete_profile_partners_strip.dart';
+import 'private_profile/athlete_profile_pinned_bar.dart';
+import 'private_profile/athlete_profile_stats_strip.dart';
 
-const _locationFallback = 'Aparecida de Goiânia · GO';
+const double _contentMaxWidth = 420;
+const double _statsGap = 26;
+const _sidePadding = EdgeInsets.symmetric(horizontal: AppSpacing.screenH);
+const _sectionGap = EdgeInsets.only(top: AppSpacing.sectionGap);
 
-class _PlayPartner {
-  const _PlayPartner({
-    required this.userId,
-    required this.initials,
-    required this.name,
-    required this.games,
-    required this.color,
-  });
-
-  final String userId;
-  final String initials;
-  final String name;
-  final String games;
-  final Color color;
-}
-
-class _AchievementItem {
-  const _AchievementItem({
-    required this.title,
-    required this.icon,
-    required this.unlocked,
-  });
-
-  final String title;
-  final IconData icon;
-  final bool unlocked;
-}
-
-/// Layout principal do perfil do atleta (design 01 — Perfil principal).
+/// Perfil privado do atleta: capa e identidade no topo, seções embaixo.
+///
+/// A capa passa por baixo da barra de status, então o pai não pode pôr
+/// `SafeArea` em cima desta view.
 class AthleteProfileMainView extends StatelessWidget {
   const AthleteProfileMainView({
     super.key,
@@ -87,6 +56,9 @@ class AthleteProfileMainView extends StatelessWidget {
     required this.onOpenAchievements,
     this.onOpenMatchHistory,
     required this.onOpenPartner,
+    this.onOpenLevels,
+    this.onInvite,
+    this.onOpenRanking,
   });
 
   final AthleteProfile profile;
@@ -108,1530 +80,179 @@ class AthleteProfileMainView extends StatelessWidget {
   final VoidCallback onOpenAchievements;
   final VoidCallback? onOpenMatchHistory;
   final ValueChanged<String> onOpenPartner;
+  final VoidCallback? onOpenLevels;
+  final VoidCallback? onInvite;
+  final VoidCallback? onOpenRanking;
 
   @override
   Widget build(BuildContext context) {
-    final name = athleteDisplayName(profile);
-    final secondaryName = athleteSecondaryLine(profile);
-    final initials = athleteInitials(profile);
-    final location = profile.locationLabel.trim().isNotEmpty
-        ? profile.locationLabel.trim()
-        : _locationFallback;
-    final sport = profile.sport.trim().isNotEmpty
-        ? profile.sport.trim()
-        : kSportUnknownLabel;
-    final levelLabel = profile.level.trim().isNotEmpty
-        ? profile.level.trim().toUpperCase()
-        : 'INICIANTE';
-
-    final completion = profileCompletion;
-    final showCompleteCard =
-        !readOnly && completion != null && !completion.allComplete;
+    final openHistory = readOnly ? null : onOpenMatchHistory;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return ColoredBox(
       color: context.themeColors.canvas,
-      child: CustomScrollView(
-        physics: const BouncingScrollPhysics(
-          parent: AlwaysScrollableScrollPhysics(),
-        ),
-        slivers: [
-          SliverToBoxAdapter(
-            child: _ProfileHeaderSection(
-              embedded: embedded,
-              readOnly: readOnly,
-              showSettingsBadge: showSettingsBadge,
-              onBack: onBack,
-              onShare: onShare,
-              onOpenSettings: onOpenSettings,
-              onEdit: onEdit,
-              avatarUrl: profile.avatarUrl,
-              initials: initials,
-              name: name,
-              secondaryName: secondaryName,
-              location: location,
-              sport: sport,
-              levelLabel: levelLabel,
-            ),
+      child: AthleteProfilePinnedBarHost(
+        profile: profile,
+        onBack: embedded ? null : onBack,
+        child: CustomScrollView(
+          physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics(),
           ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                ArenaDashboardTokens.horizontalPadding,
-                0,
-                ArenaDashboardTokens.horizontalPadding,
-                28,
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (showCompleteCard) ...[
-                        SizedBox(height: AppSpacing.lg),
-                        _CompleteProfileCard(
-                          percent: completion.percent,
-                          stepsDone: completion.completedCount,
-                          stepsTotal: ProfileCompletionState.totalSteps,
-                          xpBonus: completion.remainingXp,
-                          onTap: onCompleteProfile,
-                        ),
-                      ],
-                      SizedBox(height: AppSpacing.lg),
-                      _EloXpSection(
-                        xp: gamificationSummary.xp,
-                        onTap: readOnly
-                            ? null
-                            : () => context.pushNamed(
-                                AppRouteNames.athleteHowItWorks,
-                                queryParameters: const {'aba': 'elo'},
-                              ),
-                      ),
-                      if (!readOnly) ...[
-                        SizedBox(height: AppSpacing.md),
-                        const AthleteProfileRankingSection(),
-                        // NexaSquad: embaixador ou convite em aberto (flag ligada).
-                        const SquadEntryCard(
-                          padding: EdgeInsets.only(top: AppSpacing.md),
-                        ),
-                      ],
-                      SizedBox(height: AppSpacing.md),
-                      const _AthleteProfileStatsSection(),
-                      SizedBox(height: AppSpacing.md),
-                      if (nextBooking != null)
-                        _NextBookingCard(
-                          booking: nextBooking!,
-                          onTap: onOpenAgenda,
-                        )
-                      else
-                        _NextBookingEmptyCard(
-                          readOnly: readOnly,
-                          onTap: onOpenAgenda,
-                        ),
-                      SizedBox(height: AppSpacing.sectionGap),
-                      AthleteProfileSectionHeader(
-                        title: 'Conquistas',
-                        trailing:
-                            '${achievementsState?.unlockedCount ?? badges.length} DE ${achievementsState?.totalCount ?? AchievementCatalog.totalCount}',
-                        onTrailingTap: onOpenAchievements,
-                        trailingBrand: true,
-                      ),
-                      SizedBox(height: AppSpacing.sm),
-                      _AchievementsStrip(
-                        items: _achievementStripItems(
-                          achievementsState,
-                          badges,
-                        ),
-                        onTap: onOpenAchievements,
-                      ),
-                      if (!readOnly && onOpenMatchHistory != null) ...[
-                        SizedBox(height: AppSpacing.sectionGap),
-                        AthleteProfileHistorySection(
-                          onViewAll: onOpenMatchHistory!,
-                        ),
-                      ],
-                      SizedBox(height: AppSpacing.sectionGap),
-                      const AthleteProfileSectionHeader(title: 'Joga com'),
-                      SizedBox(height: AppSpacing.sm),
-                      _AthleteProfilePlaysWithSection(
-                        onOpenPartner: onOpenPartner,
-                      ),
-                      SizedBox(height: AppSpacing.sm),
-                    ],
+          slivers: [
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _hero(context),
+                  ..._summary(),
+                  ..._booking(),
+                  _Section(
+                    top: AppSpacing.md,
+                    child: AthleteProfileHighlightTiles(
+                      achievementsState: achievementsState,
+                      badges: badges,
+                      readOnly: readOnly,
+                      onOpenAchievements: onOpenAchievements,
+                      onOpenRanking: onOpenRanking,
+                    ),
                   ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  static List<_AchievementItem> _achievementStripItems(
-    AchievementsScreenState? state,
-    List<UserBadgeProgress> badges,
-  ) {
-    if (state != null && state.items.isNotEmpty) {
-      final sorted = [...state.items]
-        ..sort((a, b) {
-          if (a.isUnlocked != b.isUnlocked) {
-            return a.isUnlocked ? -1 : 1;
-          }
-          if (a.isInProgress != b.isInProgress) {
-            return a.isInProgress ? -1 : 1;
-          }
-          return a.definition.sortOrder.compareTo(b.definition.sortOrder);
-        });
-      return sorted.take(4).map((vm) {
-        return _AchievementItem(
-          title: vm.definition.title,
-          icon: vm.definition.icon,
-          unlocked: vm.isUnlocked,
-        );
-      }).toList();
-    }
-    if (badges.isEmpty) return const [];
-    return badges.take(4).map((b) {
-      return _AchievementItem(
-        title: b.title,
-        icon: Icons.military_tech_outlined,
-        unlocked: true,
-      );
-    }).toList();
-  }
-}
-
-/// Topo do perfil: gradiente laranja (pêssego no claro), ondas e barra de ações.
-class _ProfileHeaderSection extends StatelessWidget {
-  const _ProfileHeaderSection({
-    required this.embedded,
-    required this.readOnly,
-    required this.showSettingsBadge,
-    required this.onBack,
-    required this.onShare,
-    required this.onOpenSettings,
-    required this.onEdit,
-    required this.avatarUrl,
-    required this.initials,
-    required this.name,
-    required this.location,
-    required this.sport,
-    required this.levelLabel,
-    this.secondaryName,
-  });
-
-  final bool embedded;
-  final bool readOnly;
-  final bool showSettingsBadge;
-  final VoidCallback? onBack;
-  final VoidCallback onShare;
-  final VoidCallback? onOpenSettings;
-  final VoidCallback onEdit;
-  final String? avatarUrl;
-  final String initials;
-  final String name;
-  final String? secondaryName;
-  final String location;
-  final String sport;
-  final String levelLabel;
-
-  static const _headerOrangeTop = Color(0xFF4A2410);
-  static const _headerOrangeMid = Color(0xFF2A1408);
-
-  // No claro a capa marrom deixava o nome a 1,3:1 e a cidade a 2,5:1. Lá ela
-  // vira pêssego claro (como no CompeteHubRankingCard): com as duas pontas
-  // claras, o texto do tema fica legível em qualquer altura da capa.
-  static const _headerPeachTop = Color(0xFFFFEFE4);
-  static const _headerPeachMid = Color(0xFFFFF5ED);
-
-  @override
-  Widget build(BuildContext context) {
-    final hPad = ArenaDashboardTokens.horizontalPadding;
-    final isDark = context.themeColors.isDark;
-
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        // A capa acaba com o topo. O 1º sliver é pintado por cima dos
-        // seguintes: uma capa mais alta (eram 300 px) cobria a faixa de XP com
-        // o fim do degradê e desbotava o "NÍVEL" e o XP.
-        Positioned.fill(
-          child: CustomPaint(
-            painter: _ProfileHeaderWavesPainter(),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    isDark ? _headerOrangeTop : _headerPeachTop,
-                    isDark ? _headerOrangeMid : _headerPeachMid,
-                    context.themeColors.canvas.withValues(alpha: 0),
-                  ],
-                  // No escuro o marrom vai até 70% do topo: com a capa mais
-                  // curta, os 55% de antes apagavam o marrom cedo demais.
-                  stops: isDark
-                      ? const [0.0, 0.7, 1.0]
-                      : const [0.0, 0.55, 1.0],
-                ),
-              ),
-            ),
-          ),
-        ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(embedded ? hPad : 12, 8, hPad, 12),
-                child: Row(
-                  children: [
-                    if (!embedded)
-                      _HeaderActionButton(
-                        icon: Icons.arrow_back_ios_new_rounded,
-                        onPressed: onBack,
-                      )
-                    else
-                      SizedBox(width: 40),
-                    Spacer(),
-                    // _HeaderActionButton(
-                    //   icon: Icons.share_outlined,
-                    //   onPressed: onShare,
-                    // ),
-                    if (!readOnly && onOpenSettings != null) ...[
-                      SizedBox(width: 8),
-                      _HeaderActionButton(
-                        icon: Icons.settings_outlined,
-                        onPressed: onOpenSettings,
-                        showBadge: showSettingsBadge,
+                  if (openHistory != null)
+                    _Section(
+                      child: AthleteProfileHistorySection(
+                        onViewAll: openHistory,
+                        padding: _sectionGap,
                       ),
-                    ],
-                    // if (!readOnly) ...[
-                    //   SizedBox(width: 8),
-                    //   _HeaderActionButton(
-                    //     icon: Icons.edit_outlined,
-                    //     onPressed: onEdit,
-                    //   ),
-                    // ],
-                  ],
-                ),
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 24),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 420),
-                  child: _ProfileIdentityRow(
-                    avatarUrl: avatarUrl,
-                    initials: initials,
-                    name: name,
-                    secondaryName: secondaryName,
-                    location: location,
-                    sport: sport,
-                    levelLabel: levelLabel,
-                  ),
-                ),
+                    ),
+                  _PartnersSection(onOpenPartner: onOpenPartner),
+                  if (!readOnly)
+                    _Section(
+                      top: AppSpacing.sectionGap,
+                      child: AthleteProfileMoreGroup(
+                        onOpenSettings: onOpenSettings,
+                      ),
+                    ),
+                  // Folga da barra de gestos ou, em aba, da barra de abas.
+                  SizedBox(height: AppSpacing.xxl + bottomInset),
+                ],
               ),
             ),
           ],
         ),
-      ],
+      ),
     );
   }
+
+  Widget _hero(BuildContext context) => AthleteProfileHero(
+    profile: profile,
+    xp: gamificationSummary.xp,
+    embedded: embedded,
+    readOnly: readOnly,
+    showSettingsBadge: showSettingsBadge,
+    onShare: onShare,
+    onEdit: onEdit,
+    onBack: onBack,
+    onOpenSettings: onOpenSettings,
+    onOpenLevels: onOpenLevels,
+    onInvite: onInvite,
+    onOpenElo: readOnly
+        ? null
+        : () => context.pushNamed(
+            AppRouteNames.athleteHowItWorks,
+            queryParameters: const {'aba': 'elo'},
+          ),
+  );
+
+  List<Widget> _summary() {
+    final completion = profileCompletion;
+    return [
+      const _Section(top: _statsGap, child: AthleteProfileStatsStrip()),
+      if (!readOnly && completion != null && !completion.allComplete)
+        _Section(
+          top: AppSpacing.lg,
+          child: AthleteProfileCompleteRow(
+            stepsDone: completion.completedCount,
+            stepsTotal: ProfileCompletionState.totalSteps,
+            xpBonus: completion.remainingXp,
+            onTap: onCompleteProfile,
+          ),
+        ),
+    ];
+  }
+
+  List<Widget> _booking() => [
+    _Section(
+      top: AppSpacing.xl,
+      child: AthleteProfileSectionHeader(
+        title: 'Próxima reserva',
+        trailing: 'AGENDA',
+        onTrailingTap: readOnly ? null : onOpenAgenda,
+        trailingBrand: true,
+      ),
+    ),
+    _Section(
+      child: AthleteProfileNextBookingCard(
+        booking: nextBooking,
+        readOnly: readOnly,
+        onTap: onOpenAgenda,
+      ),
+    ),
+  ];
 }
 
-class _HeaderActionButton extends StatelessWidget {
-  const _HeaderActionButton({
-    required this.icon,
-    required this.onPressed,
-    this.showBadge = false,
-  });
+/// Coluna central: margem lateral da tela e largura máxima de leitura.
+class _Section extends StatelessWidget {
+  const _Section({required this.child, this.top = 0});
 
-  final IconData icon;
-  final VoidCallback? onPressed;
-  final bool showBadge;
+  final Widget child;
+  final double top;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 40,
-      height: 40,
-      child: Material(
-        color: context.themeColors.surfaceRaised.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(12),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(12),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: context.themeColors.onSurface.withValues(alpha: 0.1),
-              ),
-            ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Icon(
-                  icon,
-                  size: 20,
-                  color: context.themeColors.onSurface.withValues(alpha: 0.92),
-                ),
-                if (showBadge)
-                  Positioned(
-                    top: 9,
-                    right: 9,
-                    child: Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        color: context.themeColors.brandText,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+    return Padding(
+      padding: EdgeInsets.only(top: top) + _sidePadding,
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: _contentMaxWidth),
+          child: SizedBox(width: double.infinity, child: child),
         ),
       ),
     );
   }
 }
 
-class _ProfileHeaderWavesPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final wavePaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.1;
+/// "Joga com": só existe com parceiro carregado. Um esqueleto que some para
+/// quem não tem parceiros faria o grupo final pular sob o dedo.
+class _PartnersSection extends ConsumerWidget {
+  const _PartnersSection({required this.onOpenPartner});
 
-    for (var i = 0; i < 6; i++) {
-      wavePaint.color = AppColors.brand.withValues(alpha: 0.06 + (i * 0.012));
-      final path = Path();
-      final yBase = size.height * (0.12 + i * 0.1);
-      path.moveTo(0, yBase);
-      for (var x = 0.0; x <= size.width; x += 6) {
-        final y =
-            yBase +
-            math.sin((x / size.width) * math.pi * 2.4 + i * 0.9) * (6 + i);
-        path.lineTo(x, y);
-      }
-      canvas.drawPath(path, wavePaint);
-    }
-  }
+  final ValueChanged<String> onOpenPartner;
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _ProfileIdentityRow extends StatelessWidget {
-  const _ProfileIdentityRow({
-    required this.avatarUrl,
-    required this.initials,
-    required this.name,
-    required this.location,
-    required this.sport,
-    required this.levelLabel,
-    this.secondaryName,
-  });
-
-  final String? avatarUrl;
-  final String initials;
-  final String name;
-  final String? secondaryName;
-  final String location;
-  final String sport;
-  final String levelLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    const avatarSize = 72.0;
-
-    /// Espaço extra para o emblema de elo no canto do avatar.
-    const avatarSlotSize = 88.0;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final partners = ref.watch(currentAthletePlayPartnersProvider);
+    final isEmpty = partners.valueOrNull?.isEmpty ?? true;
+    if (partners.hasError || isEmpty) return const SizedBox.shrink();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: avatarSlotSize,
-              height: avatarSlotSize,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Positioned(
-                    left: 0,
-                    top: 0,
-                    child: Consumer(
-                      builder: (context, ref, _) {
-                        final enabled =
-                            ref.watch(sandRankEnabledProvider).valueOrNull ??
-                            false;
-                        final frameId = enabled
-                            ? ref
-                                  .watch(sandRankCosmeticsProvider)
-                                  .valueOrNull
-                                  ?.frameId
-                            : null;
-                        return SandRankAvatarFrame(
-                          frameId: frameId,
-                          size: avatarSize,
-                          child: AthleteProfileAvatar(
-                            size: avatarSize,
-                            imageUrl: avatarUrl,
-                            initials: initials,
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  Positioned(
-                    right: 10,
-                    bottom: -2,
-                    child: Consumer(
-                      builder: (context, ref, _) {
-                        final enabled =
-                            ref.watch(sandRankEnabledProvider).valueOrNull ??
-                            false;
-                        if (!enabled) return const SizedBox.shrink();
-
-                        final progress = ref.watch(sandRankProgressProvider);
-                        return SandRankStepEmblem(
-                          step: progress.current,
-                          size: SandRankEmblemSize.badge,
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: context.themeColors.onSurface,
-                      letterSpacing: -0.4,
-                      height: 1.15,
-                    ),
-                  ),
-                  if (secondaryName != null) ...[
-                    SizedBox(height: 2),
-                    Text(
-                      secondaryName!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: context.themeColors.onSurfaceMuted,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                  SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.location_on_outlined,
-                        size: 14,
-                        color: context.themeColors.onSurfaceMuted.withValues(
-                          alpha: 0.9,
-                        ),
-                      ),
-                      SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          location,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: context.themeColors.onSurfaceMuted,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
+        const _Section(
+          top: AppSpacing.sectionGap,
+          child: AthleteProfileSectionHeader(title: 'Joga com'),
         ),
-        SizedBox(height: 10),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              _SportTag(label: sport),
-              SizedBox(width: 8),
-              _MutedTag(label: levelLabel),
-            ],
+        LayoutBuilder(
+          // A rolagem vai até a borda da tela; o recuo alinha o começo dela
+          // com a coluna central, que em tela larga não encosta na margem.
+          builder: (context, constraints) => AthleteProfilePartnersStrip(
+            onOpenPartner: onOpenPartner,
+            edgePadding: math.max(
+              AppSpacing.screenH,
+              (constraints.maxWidth - _contentMaxWidth) / 2,
+            ),
           ),
         ),
       ],
     );
   }
 }
-
-class _SportTag extends StatelessWidget {
-  const _SportTag({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    // A pílula marrom é da capa escura; na capa clara vira chip claro, par do
-    // de nível, com o laranja profundo.
-    final isDark = context.themeColors.isDark;
-    final accent = context.themeColors.brandText;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: isDark
-            ? const Color(0xFF2E1A0C)
-            : context.themeColors.surfaceCard,
-        borderRadius: BorderRadius.circular(20),
-        border: isDark
-            ? null
-            : Border.all(color: AppColors.brand.withValues(alpha: 0.35)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.hexagon, size: 10, color: accent),
-          SizedBox(width: 6),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: accent,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MutedTag extends StatelessWidget {
-  const _MutedTag({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: context.themeColors.surfaceCard,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: context.themeColors.onSurfaceMuted.withValues(alpha: 0.28),
-        ),
-      ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          fontWeight: FontWeight.w700,
-          color: context.themeColors.onSurfaceMuted,
-          letterSpacing: 0.6,
-          fontFamily: 'monospace',
-        ),
-      ),
-    );
-  }
-}
-
-class _CompleteProfileCard extends StatelessWidget {
-  const _CompleteProfileCard({
-    required this.percent,
-    required this.stepsDone,
-    required this.stepsTotal,
-    required this.xpBonus,
-    required this.onTap,
-  });
-
-  final int percent;
-  final int stepsDone;
-  final int stepsTotal;
-  final int xpBonus;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Ink(
-          decoration: BoxDecoration(
-            color: context.themeColors.surfaceRaised.withValues(alpha: 0.85),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: AppColors.brand.withValues(alpha: 0.55),
-              width: 1.5,
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      CircularProgressIndicator(
-                        value: percent / 100,
-                        strokeWidth: 4,
-                        backgroundColor: context.themeColors.onSurfaceMuted
-                            .withValues(alpha: 0.15),
-                        color: AppColors.brand,
-                      ),
-                      Text(
-                        '$percent%',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          fontWeight: FontWeight.w900,
-                          color: context.themeColors.onSurface,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Complete seu perfil',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: context.themeColors.onSurface,
-                        ),
-                      ),
-                      SizedBox(height: 4),
-                      Text.rich(
-                        TextSpan(
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: context.themeColors.onSurfaceMuted,
-                            height: 1.35,
-                          ),
-                          children: [
-                            TextSpan(
-                              text: '$stepsDone de $stepsTotal passos. Ganhe ',
-                            ),
-                            TextSpan(
-                              text: '+$xpBonus XP',
-                              style: TextStyle(
-                                color: context.themeColors.brandText,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const TextSpan(text: ' e desbloqueie torneios.'),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: AppColors.brand,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(
-                    Icons.arrow_forward_rounded,
-                    color: AppColors.black,
-                    size: 20,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Barra de XP com preenchimento laranja totalmente arredondado (formato cápsula).
-class _RoundedXpProgressBar extends StatelessWidget {
-  const _RoundedXpProgressBar({required this.progress, this.height = 6});
-
-  final double progress;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(height / 2);
-    final trackColor = context.themeColors.onSurfaceMuted.withValues(
-      alpha: 0.15,
-    );
-    final clamped = progress.clamp(0.0, 1.0);
-
-    return SizedBox(
-      height: height,
-      width: double.infinity,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final fillWidth = constraints.maxWidth * clamped;
-
-          return Stack(
-            alignment: Alignment.centerLeft,
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: trackColor,
-                  borderRadius: radius,
-                ),
-                child: const SizedBox.expand(),
-              ),
-              if (fillWidth > 0)
-                SizedBox(
-                  width: fillWidth,
-                  height: height,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: AppColors.brand,
-                      borderRadius: radius,
-                    ),
-                  ),
-                ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
-
-/// Elo e XP do atleta — o XP move só o elo; o nível (habilidade) é outra
-/// medida, explicada na tela "Como funciona", que o toque abre. Com a flag do
-/// elo desligada, mostra só o total de XP.
-class _EloXpSection extends ConsumerWidget {
-  const _EloXpSection({required this.xp, this.onTap});
-
-  final int xp;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final eloEnabled = ref.watch(sandRankEnabledProvider).valueOrNull ?? false;
-    final progress = sandRankProgressFromXp(xp);
-    final next = progress.next;
-    // Texto pequeno fica no laranja legível do tema: as cores dos elos (azul,
-    // roxo, turquesa) não passam 4,5:1 nesse tamanho. O elo já tem cor no
-    // emblema do avatar.
-    final accent = context.themeColors.brandText;
-    final muted = theme.textTheme.labelSmall?.copyWith(
-      color: context.themeColors.onSurfaceMuted,
-      fontWeight: FontWeight.w700,
-    );
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.bolt_rounded, size: 16, color: accent),
-                SizedBox(width: 4),
-                Text(
-                  eloEnabled
-                      ? sandRankLabel(progress.current).toUpperCase()
-                      : 'SEU XP',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: accent,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 0.6,
-                  ),
-                ),
-                Spacer(),
-                Text(
-                  !eloEnabled
-                      ? '${NumberFormat.decimalPattern('pt_BR').format(xp)} XP'
-                      : next == null
-                      ? 'Topo da trilha'
-                      : '${progress.xpToNext} XP pra ${sandRankLabel(next)}',
-                  style: muted,
-                ),
-                if (onTap != null) ...[
-                  SizedBox(width: 4),
-                  Icon(
-                    Icons.help_outline_rounded,
-                    size: 14,
-                    color: context.themeColors.onSurfaceMuted,
-                  ),
-                ],
-              ],
-            ),
-            if (eloEnabled) ...[
-              SizedBox(height: 8),
-              _RoundedXpProgressBar(progress: progress.progress, height: 6),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _AthleteProfileStatsSection extends ConsumerWidget {
-  const _AthleteProfileStatsSection();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final statsAsync = ref.watch(athleteProfileStatsProvider);
-
-    return statsAsync.when(
-      loading: () => const AthleteProfileStatsGridSkeleton(),
-      error: (_, __) => const _StatsGrid(stats: AthleteProfileStats.empty),
-      data: (stats) => _StatsGrid(stats: stats),
-    );
-  }
-}
-
-class _AthleteProfilePlaysWithSection extends ConsumerWidget {
-  const _AthleteProfilePlaysWithSection({required this.onOpenPartner});
-
-  final ValueChanged<String> onOpenPartner;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final partnersAsync = ref.watch(currentAthletePlayPartnersProvider);
-    final matchCounts =
-        ref.watch(athleteProfilePartnerMatchCountsProvider).valueOrNull ??
-        const <String, int>{};
-
-    return partnersAsync.when(
-      loading: () => const AthleteProfilePlaysWithSkeleton(),
-      error: (_, __) =>
-          _PlaysWithStrip(partners: const [], onOpenPartner: onOpenPartner),
-      data: (partners) {
-        final tiles = partners
-            .map(
-              (partner) => _PlayPartner(
-                userId: partner.userId,
-                initials: partner.initials,
-                name: _shortPartnerName(partner.name),
-                games: formatPartnerGamesLabel(
-                  matchCounts[partner.userId] ?? 0,
-                ),
-                color: rankingAvatarColor(partner.userId),
-              ),
-            )
-            .toList(growable: false);
-        return _PlaysWithStrip(partners: tiles, onOpenPartner: onOpenPartner);
-      },
-    );
-  }
-}
-
-String _shortPartnerName(String fullName) {
-  return shortPersonLabel(fullName);
-}
-
-class _StatsGrid extends StatelessWidget {
-  const _StatsGrid({required this.stats});
-
-  final AthleteProfileStats stats;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _StatCard(
-            value: '${stats.games}',
-            label: 'JOGOS',
-            icon: Icons.sports_volleyball_outlined,
-            iconColor: context.themeColors.onSurfaceMuted,
-          ),
-        ),
-        SizedBox(width: 8),
-        Expanded(
-          child: _StatCard(
-            value: '${stats.wins}',
-            label: 'VITÓRIAS',
-            icon: Icons.emoji_events_outlined,
-            iconColor: context.themeColors.onSurfaceMuted,
-          ),
-        ),
-        SizedBox(width: 8),
-        Expanded(
-          child: _StatCard(
-            value: '${stats.streak}',
-            label: 'SEQUÊNCIA',
-            icon: Icons.local_fire_department_rounded,
-            iconColor: context.themeColors.brandText,
-          ),
-        ),
-        SizedBox(width: 8),
-        Expanded(
-          child: _StatCard(
-            value: stats.rankingLabel,
-            label: 'RANKING',
-            icon: Icons.star_outline_rounded,
-            iconColor: context.themeColors.onSurfaceMuted,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _StatCard extends StatelessWidget {
-  const _StatCard({
-    required this.value,
-    required this.label,
-    required this.icon,
-    required this.iconColor,
-  });
-
-  final String value;
-  final String label;
-  final IconData icon;
-  final Color iconColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return DecoratedBox(
-      decoration: ArenaDashboardTokens.cardDecoration(
-        context,
-        color: context.themeColors.surfaceRaised.withValues(alpha: 0.75),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-        child: Column(
-          children: [
-            Icon(icon, size: 18, color: iconColor),
-            SizedBox(height: 6),
-            Text(
-              value,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w900,
-                color: context.themeColors.onSurface,
-                letterSpacing: -0.3,
-              ),
-            ),
-            SizedBox(height: 2),
-            Text(
-              label,
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: context.themeColors.onSurfaceMuted,
-                fontSize: 10,
-                letterSpacing: 0.4,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _NextBookingEmptyCard extends StatelessWidget {
-  const _NextBookingEmptyCard({required this.readOnly, required this.onTap});
-
-  final bool readOnly;
-  final VoidCallback onTap;
-
-  static const _cardRadius = 14.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final card = Ink(
-      decoration: BoxDecoration(
-        color: context.themeColors.surfaceRaised.withValues(alpha: 0.75),
-        borderRadius: BorderRadius.circular(_cardRadius),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 52,
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              decoration: BoxDecoration(
-                color: context.themeColors.surfaceCard,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                Icons.calendar_today_outlined,
-                size: 22,
-                color: context.themeColors.onSurface,
-              ),
-            ),
-            SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'PRÓXIMA RESERVA',
-                    style: AppTypography.soraRegular(
-                      fontSize: 10,
-                      color: context.themeColors.brandText,
-                      letterSpacing: 0.6,
-                    ),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    'Nenhuma reserva próxima',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: context.themeColors.onSurface,
-                    ),
-                  ),
-                  SizedBox(height: 4),
-                  Text(
-                    'Reserve uma quadra e ela aparece aqui.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: context.themeColors.onSurfaceMuted,
-                      fontWeight: FontWeight.w500,
-                      height: 1.35,
-                    ),
-                  ),
-                  if (!readOnly) ...[
-                    SizedBox(height: 10),
-                    Text(
-                      'Reserve uma quadra agora',
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: context.themeColors.brandText,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (readOnly) {
-      return Material(color: Colors.transparent, child: card);
-    }
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(_cardRadius),
-        child: card,
-      ),
-    );
-  }
-}
-
-class _NextBookingCard extends StatelessWidget {
-  const _NextBookingCard({required this.booking, required this.onTap});
-
-  final MyBookingItem booking;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final item = booking;
-    final dateBlock = _formatDateBlock(item.dateRaw);
-    final courtSuffix = item.courtName != null && item.courtName!.isNotEmpty
-        ? ' · ${item.courtName}'
-        : '';
-    final arena = '${item.arenaName}$courtSuffix';
-    final timeLine = '${item.startTime} – ${item.endTime}';
-    final amount = item.amountReais != null
-        ? 'R\$ ${item.amountReais!.toStringAsFixed(0)}'
-        : '';
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Ink(
-          decoration: ArenaDashboardTokens.cardDecoration(
-            context,
-            color: context.themeColors.surfaceRaised.withValues(alpha: 0.75),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 52,
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  decoration: BoxDecoration(
-                    color: context.themeColors.surfaceCard,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Column(
-                    children: [
-                      Text(
-                        dateBlock.weekday,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: context.themeColors.onSurfaceMuted,
-                          fontSize: 10,
-                        ),
-                      ),
-                      Text(
-                        dateBlock.day,
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w900,
-                          color: context.themeColors.onSurface,
-                          height: 1,
-                        ),
-                      ),
-                      Text(
-                        dateBlock.month,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: context.themeColors.onSurfaceMuted,
-                          fontSize: 10,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'PRÓXIMA RESERVA',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: context.themeColors.brandText,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 0.8,
-                          fontSize: 10,
-                        ),
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        arena,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: context.themeColors.onSurface,
-                        ),
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        timeLine,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: context.themeColors.onSurfaceMuted,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          _StatusPill(
-                            label: 'CONFIRMADA',
-                            color: AppColors.win,
-                            dot: true,
-                          ),
-                          if (amount.isNotEmpty)
-                            _StatusPill(
-                              label: amount,
-                              color: context.themeColors.onSurfaceMuted,
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-const _invalidDateBlock = _DateBlock(weekday: '—', day: '?', month: '—');
-
-class _DateBlock {
-  const _DateBlock({
-    required this.weekday,
-    required this.day,
-    required this.month,
-  });
-
-  final String weekday;
-  final String day;
-  final String month;
-}
-
-_DateBlock _formatDateBlock(String dateRaw) {
-  final parsed = DateTime.tryParse(
-    dateRaw.length >= 10 ? dateRaw.substring(0, 10) : dateRaw,
-  );
-  if (parsed == null) return _invalidDateBlock;
-  const weekdays = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SAB'];
-  const months = [
-    'JAN',
-    'FEV',
-    'MAR',
-    'ABR',
-    'MAI',
-    'JUN',
-    'JUL',
-    'AGO',
-    'SET',
-    'OUT',
-    'NOV',
-    'DEZ',
-  ];
-  return _DateBlock(
-    weekday: weekdays[parsed.weekday % 7],
-    day: parsed.day.toString().padLeft(2, '0'),
-    month: months[parsed.month - 1],
-  );
-}
-
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({
-    required this.label,
-    required this.color,
-    this.dot = false,
-  });
-
-  final String label;
-  final Color color;
-  final bool dot;
-
-  @override
-  Widget build(BuildContext context) {
-    final tone = context.themeColors.readableTone(color);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: dot ? 0.15 : 0.08),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (dot) ...[
-            Container(
-              width: 5,
-              height: 5,
-              decoration: BoxDecoration(color: tone, shape: BoxShape.circle),
-            ),
-            SizedBox(width: 4),
-          ],
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: dot ? tone : context.themeColors.onSurface,
-              fontSize: 10,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AchievementsStrip extends StatelessWidget {
-  const _AchievementsStrip({required this.items, required this.onTap});
-
-  final List<_AchievementItem> items;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 108,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: items.length,
-        separatorBuilder: (_, __) => SizedBox(width: 10),
-        itemBuilder: (context, index) {
-          final item = items[index];
-          return _AchievementTile(item: item, onTap: onTap);
-        },
-      ),
-    );
-  }
-}
-
-class _AchievementTile extends StatelessWidget {
-  const _AchievementTile({required this.item, required this.onTap});
-
-  final _AchievementItem item;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final unlocked = item.unlocked;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Ink(
-          width: 100,
-          decoration: BoxDecoration(
-            color: context.themeColors.surfaceRaised.withValues(alpha: 0.75),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: unlocked
-                  ? AppColors.brand.withValues(alpha: 0.35)
-                  : context.themeColors.onSurfaceMuted.withValues(alpha: 0.15),
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Icon(
-                      item.icon,
-                      size: 28,
-                      color: unlocked
-                          ? context.themeColors.brandText
-                          : context.themeColors.onSurfaceMuted.withValues(
-                              alpha: 0.35,
-                            ),
-                    ),
-                    if (!unlocked)
-                      Icon(
-                        Icons.lock_outline_rounded,
-                        size: 14,
-                        color: context.themeColors.onSurfaceMuted.withValues(
-                          alpha: 0.5,
-                        ),
-                      ),
-                  ],
-                ),
-                SizedBox(height: 8),
-                Text(
-                  item.title,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: unlocked
-                        ? context.themeColors.onSurface
-                        : context.themeColors.onSurfaceMuted,
-                    height: 1.15,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PlaysWithStrip extends StatelessWidget {
-  const _PlaysWithStrip({required this.partners, required this.onOpenPartner});
-
-  final List<_PlayPartner> partners;
-  final ValueChanged<String> onOpenPartner;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 100,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: partners.length,
-        separatorBuilder: (_, __) => SizedBox(width: 14),
-        itemBuilder: (context, index) {
-          final p = partners[index];
-          return _PartnerTile(partner: p, onTap: () => onOpenPartner(p.userId));
-        },
-      ),
-    );
-  }
-}
-
-class _PartnerTile extends StatelessWidget {
-  const _PartnerTile({required this.partner, required this.onTap});
-
-  final _PlayPartner partner;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: SizedBox(
-        width: 64,
-        child: Column(
-          children: [
-            CircleAvatar(
-              radius: 28,
-              backgroundColor: partner.color.withValues(alpha: 0.25),
-              child: Text(
-                partner.initials,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w900,
-                  color: partner.color,
-                ),
-              ),
-            ),
-            SizedBox(height: 6),
-            Text(
-              partner.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: context.themeColors.onSurface,
-              ),
-            ),
-            Text(
-              partner.games,
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontSize: 11,
-                color: context.themeColors.onSurfaceMuted,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// "Joga com": tocar num parceiro abre o perfil público dele. O tile de
-// "+Convidar" foi removido (a ação era "Em breve").

@@ -167,12 +167,25 @@ MyBookingItem _booking(String status, {String? recurring}) => MyBookingItem(
 final _profileOverrides = <Override>[
   sandRankEnabledProvider.overrideWith((ref) => Stream.value(false)),
   athleteProfileStatsProvider.overrideWith(
-    (ref) async => AthleteProfileStats.empty,
+    (ref) async => const AthleteProfileStats(
+      games: 12,
+      wins: 8,
+      streak: 4,
+      rankingLabel: '#7',
+    ),
   ),
   athleteProfilePartnerMatchCountsProvider
       .overrideWith((ref) async => const {}),
   currentAthletePlayPartnersProvider.overrideWith((ref) async => const []),
-  competeHubUserRankingProvider.overrideWith((ref) async => null),
+  competeHubUserRankingProvider.overrideWith(
+    (ref) async => const CompeteHubUserRanking(
+      rank: 9,
+      seasonLabel: 'TEMPORADA 2026',
+      subtitle: 'Vôlei de praia · Intermediário',
+      points: 420,
+      tournamentsCount: 5,
+    ),
+  ),
   squadEntryProvider.overrideWithValue(MySquad.none),
   currentAthleteMatchHistoryBundleProvider.overrideWith(
     (ref) async => const AthleteMatchHistoryBundle(
@@ -222,6 +235,9 @@ Future<void> _pumpProfile(
           onEdit: () {},
           onShare: () {},
           onOpenSettings: () {},
+          // O ponto do botão de ajustes fica sobre a capa, que aqui não conta
+          // como fundo: quem confere é athlete_profile_hero_contrast_test.
+          showSettingsBadge: false,
           onCompleteProfile: () {},
           onOpenAgenda: () {},
           onOpenAchievements: () {},
@@ -314,17 +330,14 @@ final _screens = <_Screen>[
     (tester, theme) => _pumpProfile(tester, theme),
     find.byType(AthleteProfileMainView),
     [
-      '+30 XP',
-      'PRÓXIMA RESERVA',
+      // Iniciais, sequência na faixa de números e posição no bloco de ranking.
+      'MA',
+      '4',
+      '#9',
+      'AGENDA',
       'Reserve uma quadra agora',
-      'SEU XP',
-      'Vôlei de praia',
-      Icons.bolt_rounded,
-      Icons.hexagon,
       Icons.chevron_right_rounded,
-      Icons.local_fire_department_rounded,
       Icons.military_tech_outlined,
-      'marca',
     ],
   ),
   _Screen(
@@ -335,7 +348,7 @@ final _screens = <_Screen>[
       nextBooking: _booking('confirmed'),
     ),
     find.byType(AthleteProfileMainView),
-    ['PRÓXIMA RESERVA'],
+    ['AGENDA', 'QUA'],
   ),
   // Home
   _Screen(

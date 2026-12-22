@@ -214,7 +214,7 @@ void main() {
         await _pump(tester, theme);
 
         expect(find.text('Histórico'), findsNothing);
-        expect(find.text('VER TUDO '), findsNothing);
+        expect(find.text('VER TUDO'), findsNothing);
       });
     });
   }
@@ -265,7 +265,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    await tester.tap(find.text('VER TUDO '));
+    await tester.tap(find.text('VER TUDO'));
     expect(viewAll, 1);
 
     await tester.tap(find.byKey(const Key('pelada-row-p4')));

@@ -13,7 +13,9 @@ import {
   GROUPS,
   INVITES,
   LADDERS,
+  SCHEDULER_REMINDER_COOLDOWN_MS,
   displayNameOf,
+  hasResult,
   nextSweepAtMs,
   parseGroup,
   parseLadder,
@@ -26,7 +28,8 @@ import {
   type StoredGame,
 } from "./ladder-model";
 import type {LadderNotification} from "./ladder-notify";
-import {closeRoundCore, commitWrites, loadEntries, publishFirstRoundCore, windowOf} from "./ladder-round";
+import {closeRoundCore, commitWrites, loadEntries, proposalDayLabel, publishFirstRoundCore, windowOf} from "./ladder-round";
+import {responsibleOf} from "./ladder-schedule";
 import {validateLadderGame} from "./ladder-standings";
 import {parseGameInputs} from "./ladder-athlete";
 
@@ -377,4 +380,39 @@ export async function organizerFixDateCore(db: Firestore, uid: string, claims: C
     return {fixed: {proposalId: proposal.id, by: "organizer"}};
   });
   return {result: {ok: true}, notifications: []};
+}
+
+/**
+ * Cobra a data do jogo de quem marca, enquanto o grupo não tem proposta e o
+ * prazo não venceu. No máximo um lembrete a cada 24h por grupo, contando o
+ * automático do dia 3; a transação impede dois cliques de avisarem duas vezes.
+ */
+export async function remindSchedulerCore(db: Firestore, uid: string, claims: Claims, input: Data, nowMs: number): Promise<OrganizerResult> {
+  let notification: LadderNotification | null = null;
+  await mutateOpenGroup(db, uid, claims, input, (group, ladder) => {
+    if (Object.keys(group.walkovers).length > 0) {
+      throw new HttpsError("failed-precondition", "O grupo teve W.O. e não joga nesta rodada.");
+    }
+    if (hasResult(group)) throw new HttpsError("failed-precondition", "O placar deste grupo já foi lançado.");
+    if (group.proposals.length > 0) {
+      throw new HttpsError("failed-precondition", "Este grupo já tem data proposta. Atualize a tela.");
+    }
+    if (nowMs >= windowOf(ladder, group.round).proposalDeadlineMs) {
+      throw new HttpsError("failed-precondition", "O prazo para propor a data já passou.");
+    }
+    const lastMs = group.schedulerRemindedAt?.toMillis() ?? null;
+    if (lastMs != null && nowMs < lastMs + SCHEDULER_REMINDER_COOLDOWN_MS) {
+      throw new HttpsError("failed-precondition", "Este grupo recebeu um lembrete há menos de 24 horas.");
+    }
+    notification = {
+      userId: responsibleOf(group.athleteIds),
+      type: "ladder_schedule_reminder",
+      title: ladder.name,
+      body: `O organizador está cobrando a data do jogo do Grupo ${group.index}. ` +
+        `Proponha até ${proposalDayLabel(ladder, group.round)} para não levar W.O.`,
+      data: {ladderId: String(input.ladderId), groupId: String(input.groupId)},
+    };
+    return {schedulerRemindedAt: Timestamp.fromMillis(nowMs)};
+  });
+  return {result: {remindedAtMs: nowMs}, notifications: notification ? [notification] : []};
 }

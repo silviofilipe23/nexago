@@ -175,6 +175,55 @@ describe("ladder · fluxo de ponta a ponta (fake)", () => {
     assert.match(bodyFor(closed, responsible) ?? "", /Proponha a data até sex, 26\/02\.$/);
   });
 
+  it("cobrar data: avisa só quem marca o jogo, com o prazo, e no máximo uma vez a cada 24h", async () => {
+    const {fake, ladderId} = await setup();
+    await organizer(fake, "publishFirstRound", {ladderId}, BEFORE_START);
+    const input = {ladderId, groupId: "1_masculino_1"};
+    const path = `ladders/${ladderId}/ladderGroups/1_masculino_1`;
+    const sweepBefore = doc(fake, path).nextSweepAt;
+    const at = W1.startsAtMs + HOUR;
+
+    const sent = await organizer(fake, "remindScheduler", input, at);
+    assert.deepEqual(sent.notifications.map((n) => ({userId: n.userId, type: n.type, body: n.body, data: n.data})), [{
+      userId: "a4",
+      type: "ladder_schedule_reminder",
+      body: "O organizador está cobrando a data do jogo do Grupo 1. Proponha até sex, 05/02 para não levar W.O.",
+      data: {ladderId, groupId: "1_masculino_1"},
+    }]);
+    assert.deepEqual(sent.result, {remindedAtMs: at});
+    assert.deepEqual(doc(fake, path).nextSweepAt, sweepBefore);
+
+    await assert.rejects(organizer(fake, "remindScheduler", input, at + 24 * HOUR - 1), /menos de 24 horas/);
+    // O limite é por grupo: o outro grupo pode ser cobrado.
+    assert.equal((await organizer(fake, "remindScheduler", {ladderId, groupId: "1_masculino_2"}, at + HOUR)).notifications[0]?.userId, "a8");
+    assert.equal((await organizer(fake, "remindScheduler", input, at + 24 * HOUR)).notifications.length, 1);
+  });
+
+  it("cobrar data: o lembrete automático do dia 3 conta no limite", async () => {
+    const {fake, ladderId} = await setup();
+    await organizer(fake, "publishFirstRound", {ladderId}, BEFORE_START);
+    const swept = await sweepLadder(db(fake), ladderId, W1.reminderAtMs);
+    assert.ok(swept.some((n) => n.userId === "a4" && n.type === "ladder_schedule_reminder"));
+    await assert.rejects(
+      organizer(fake, "remindScheduler", {ladderId, groupId: "1_masculino_1"}, W1.reminderAtMs + HOUR), /menos de 24 horas/);
+  });
+
+  it("cobrar data: recusa grupo com data proposta, prazo vencido e quem não é o organizador", async () => {
+    const {fake, ladderId} = await setup();
+    await organizer(fake, "publishFirstRound", {ladderId}, BEFORE_START);
+    const g1 = {ladderId, groupId: "1_masculino_1"};
+    const g2 = {ladderId, groupId: "1_masculino_2"};
+    await assert.rejects(
+      dispatchLadderAction(ORGANIZER_ACTIONS, db(fake), "outro", ORGANIZER, {action: "remindScheduler", ...g1}, W1.startsAtMs),
+      /Só o organizador/);
+    await athlete(fake, "a4", "proposeDate", {...g1, startsAtMs: W1.startsAtMs + 90 * HOUR, place: "Arena"}, W1.startsAtMs);
+    await assert.rejects(organizer(fake, "remindScheduler", g1, W1.startsAtMs + HOUR), /já tem data proposta/);
+    await assert.rejects(organizer(fake, "remindScheduler", g2, W1.proposalDeadlineMs), /prazo para propor/);
+    await organizer(fake, "setWalkover", {...g2, athleteId: "a5", walkover: true}, W1.startsAtMs);
+    await assert.rejects(organizer(fake, "remindScheduler", g2, W1.startsAtMs + HOUR), /teve W\.O\./);
+    assert.equal(doc(fake, `ladders/${ladderId}/ladderGroups/1_masculino_2`).schedulerRemindedAt, null);
+  });
+
   it("contatos do grupo só para quem é do grupo e para o organizador", async () => {
     const {fake, ladderId} = await setup();
     await organizer(fake, "publishFirstRound", {ladderId}, W1.startsAtMs - HOUR);

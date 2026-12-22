@@ -32,6 +32,7 @@ import {
   organizerFixDateCore,
   organizerSetResultCore,
   publishFirstRoundAction,
+  remindSchedulerCore,
   removeEntryCore,
   setCategoryCore,
   setManualOrderCore,
@@ -63,6 +64,7 @@ export const ORGANIZER_ACTIONS: Readonly<Record<string, OrganizerHandler>> = {
   setManualOrder: (db, uid, claims, input) => setManualOrderCore(db, uid, claims, input),
   setWalkover: (db, uid, claims, input) => setWalkoverCore(db, uid, claims, input),
   fixDate: (db, uid, claims, input) => organizerFixDateCore(db, uid, claims, input),
+  remindScheduler: remindSchedulerCore,
 };
 
 export const ATHLETE_ACTIONS: Readonly<Record<string, AthleteHandler>> = {

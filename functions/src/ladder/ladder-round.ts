@@ -51,6 +51,11 @@ export function windowOf(ladder: LadderDoc, round: number): RoundWindow {
   return roundWindow(start, ladder.roundDurationDays, ladder.timezone);
 }
 
+/** "sex, 08/01": último dia para propor. O prazo é a virada do dia 5 para o 6. */
+export function proposalDayLabel(ladder: LadderDoc, round: number): string {
+  return shortDayLabel(localDateKey(windowOf(ladder, round).proposalDeadlineMs - 1, ladder.timezone));
+}
+
 export interface EntrySnapshot {
   readonly id: string;
   readonly data: Data;
@@ -93,8 +98,7 @@ export function roundPublication(params: {
 }): {writes: Write[]; notifications: LadderNotification[]} {
   const {ladderId, ladder, round, lineups, athletes, nowMs} = params;
   const window = windowOf(ladder, round);
-  // O prazo é a virada do dia 5 para o 6; o último dia para propor é o anterior.
-  const proposalDay = shortDayLabel(localDateKey(window.proposalDeadlineMs - 1, ladder.timezone));
+  const proposalDay = proposalDayLabel(ladder, round);
   const writes: Write[] = [];
   const notifications: LadderNotification[] = [];
   const orderSnapshot: Record<string, string[]> = {};
@@ -110,7 +114,7 @@ export function roundPublication(params: {
         ladderId, round, divisionId: lineup.divisionId, index,
         athleteIds: [...athleteIds],
         games: gamesFor(athleteIds),
-        proposals: [], fixed: null, walkovers: {}, deadlines: {},
+        proposals: [], fixed: null, walkovers: {}, deadlines: {}, schedulerRemindedAt: null,
         resultStatus: "none", reportedBy: null, reportedAt: null, contestedBy: null,
         tiebreak: [], manualOrder: null, status: "open",
       };

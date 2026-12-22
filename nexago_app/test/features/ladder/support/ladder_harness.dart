@@ -112,6 +112,13 @@ class FakeLadderService implements LadderService {
   }
 
   @override
+  Future<void> join({
+    required String ladderId,
+    required String divisionId,
+  }) =>
+      _record('join', {'ladderId': ladderId, 'divisionId': divisionId});
+
+  @override
   Future<void> proposeDate({
     required String ladderId,
     required String groupId,

@@ -286,6 +286,11 @@ class _TournamentDiscoveryListPageState
             final leagues = visibleLeaguesForTournaments(
               leagues: leagueSource,
               filteredTournaments: sortedTournaments,
+              ladderFilter: LadderLeagueFilter(
+                category: _category,
+                openOnly: _openOnly,
+                dateFrom: _dateFrom,
+              ),
             );
             final leaguesByQuery = sortDiscoveryLeaguesByDateProximity(
               useKeywordLeagueResults
@@ -709,6 +714,7 @@ bool leagueHasOpenTournaments({
   required DiscoveryLeague league,
   required List<DiscoveryTournament> tournaments,
 }) {
+  if (league.isLadder) return isLadderLeagueOpen(league);
   final inLeague = <String>{};
   for (final stage in league.stages) {
     inLeague.addAll(stage.tournamentIds);

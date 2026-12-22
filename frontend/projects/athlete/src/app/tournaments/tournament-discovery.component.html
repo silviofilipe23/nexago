@@ -202,7 +202,7 @@
           } @else {
             <div class="cp-grid">
               @for (card of visibleLeagueCards(); track card.league.id) {
-                <a class="cp-card cp-card--league" [routerLink]="['/ligas', card.league.id]">
+                <a class="cp-card cp-card--league" [routerLink]="leagueLink(card.league)">
                   <div class="cp-card-hero" [style.background]="card.league.coverUrl ? null : heroGradient(card.league.id)">
                     @if (card.league.coverUrl; as cover) {
                       <img class="cp-card-hero-img" [src]="cover" alt="" loading="lazy" />
@@ -211,7 +211,7 @@
                       <span class="cp-card-hero-ring" aria-hidden="true"></span>
                     }
                     <span class="cp-card-badge" [attr.data-tone]="card.badge.tone">{{ card.badge.label }}</span>
-                    <span class="cp-league-tag">LIGA · {{ card.completedCount }}/{{ card.stageViews.length }} ETAPAS</span>
+                    <span class="cp-league-tag">{{ card.league.ladder ? 'LIGA EM ESCADA' : 'LIGA' }} · {{ card.completedCount }}/{{ card.stageViews.length }} ETAPAS</span>
                   </div>
                   <div class="cp-card-body">
                     <h3 class="cp-card-title">{{ card.league.name }}</h3>

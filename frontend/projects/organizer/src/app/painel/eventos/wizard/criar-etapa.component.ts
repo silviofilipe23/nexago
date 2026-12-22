@@ -313,7 +313,8 @@ export class CriarEtapaComponent {
     void listMyLeagues(uid)
       .then((leagues) => {
         // Só liga publicada recebe etapa (`saveStage` e as rules exigem `listingStatus == 'open'`).
-        this.leagues.set(leagues.filter((l) => l.listingStatus === 'open'));
+        // Liga em escada fica de fora: as etapas dela são as rodadas, publicadas pelo servidor.
+        this.leagues.set(leagues.filter((l) => l.listingStatus === 'open' && !l.ladderId));
         // Entrando por `/painel/ligas/:leagueId/nova-etapa`, o circuito já vem escolhido.
         const fromRoute = this.ctx.leagueId();
         if (fromRoute && this.leagues().some((l) => l.id === fromRoute)) this.selectLeague(fromRoute, uid);

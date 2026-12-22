@@ -53,6 +53,9 @@ class LadderContact {
 
 /// Ações do atleta na callable `ladderAthleteAction`.
 abstract interface class LadderService {
+  /// Entra no ranking, no fim da lista da divisão.
+  Future<void> join({required String ladderId, required String divisionId});
+
   Future<void> proposeDate({
     required String ladderId,
     required String groupId,

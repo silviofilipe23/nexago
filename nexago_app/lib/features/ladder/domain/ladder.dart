@@ -47,6 +47,10 @@ class Ladder {
     this.seasonYear,
     this.finalRound,
     this.scoringProfile,
+    this.acceptsNewcomers = false,
+    this.city,
+    this.organizationName,
+    this.description,
   });
 
   final String id;
@@ -67,6 +71,12 @@ class Ladder {
   /// Perfil do esporte com set único, gravado na criação. `null` = doc antigo
   /// ou corrompido: o app não deixa lançar placar.
   final ScoringProfile? scoringProfile;
+
+  /// Quem tem conta pode entrar sozinho (vai para o fim da lista).
+  final bool acceptsNewcomers;
+  final String? city;
+  final String? organizationName;
+  final String? description;
 
   bool get isRunning => status == LadderStatus.running;
 
@@ -93,6 +103,10 @@ class Ladder {
         currentRound: readInt(map['currentRound']),
         finalRound: readOptionalInt(map['finalRound']),
         scoringProfile: ScoringRules.profileFromRaw(map['scoringProfile']),
+        acceptsNewcomers: map['acceptsNewcomers'] == true,
+        city: readOptionalString(map['city']),
+        organizationName: readOptionalString(map['organizationName']),
+        description: readOptionalString(map['description']),
       );
 }
 

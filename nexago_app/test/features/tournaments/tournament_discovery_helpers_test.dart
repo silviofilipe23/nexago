@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nexago_app/features/tournaments/domain/league_ranking_models.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_helpers.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_models.dart';
 
@@ -52,8 +53,107 @@ DiscoveryLeague _league({
   );
 }
 
+DiscoveryLeague _ladderLeague({
+  bool acceptsNewcomers = true,
+  String listingStatus = 'open',
+}) =>
+    DiscoveryLeague(
+      id: 'esc',
+      name: 'Liga Padel',
+      ladderId: 'esc',
+      acceptsNewcomers: acceptsNewcomers,
+      listingStatus: listingStatus,
+      seasonStartAt: DateTime(2026, 5, 4),
+      seasonEndAt: DateTime(2026, 7, 5),
+      categories: const [
+        DiscoveryLeagueCategory(id: 'm', name: 'Masculino', genderType: 'male'),
+      ],
+      stages: [
+        DiscoveryLeagueStage(
+          id: 'round-1',
+          name: 'Rodada 1',
+          order: 1,
+          tournamentIds: const [],
+          state: LeagueStageState.done,
+          startAt: DateTime(2026, 5, 4),
+          endAt: DateTime(2026, 5, 24),
+        ),
+        DiscoveryLeagueStage(
+          id: 'round-2',
+          name: 'Rodada 2',
+          order: 2,
+          tournamentIds: const [],
+          state: LeagueStageState.current,
+          startAt: DateTime(2026, 5, 25),
+          endAt: DateTime(2026, 6, 14),
+        ),
+      ],
+    );
+
 void main() {
   final now = DateTime(2026, 6, 10, 12);
+
+  group('liga em escada (cada rodada é uma etapa, sem torneio)', () {
+    List<String> visible(DiscoveryLeague league, LadderLeagueFilter filter) => [
+          for (final l in visibleLeaguesForTournaments(
+            leagues: [league],
+            filteredTournaments: const [],
+            ladderFilter: filter,
+          ))
+            l.id,
+        ];
+
+    test('aparece sem nenhum torneio; a de circuito continua exigindo', () {
+      expect(visible(_ladderLeague(), const LadderLeagueFilter()), ['esc']);
+      expect(
+        visible(
+          _league(id: 'c', name: 'Circuito', tournamentIds: ['x']),
+          const LadderLeagueFilter(),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('respeita categoria, "só abertos" e data', () {
+      expect(
+        visible(
+          _ladderLeague(),
+          const LadderLeagueFilter(
+            category: TournamentDiscoveryCategoryFilter.f,
+          ),
+        ),
+        isEmpty,
+      );
+      expect(
+        visible(
+          _ladderLeague(acceptsNewcomers: false),
+          const LadderLeagueFilter(openOnly: true),
+        ),
+        isEmpty,
+      );
+      expect(
+        visible(
+          _ladderLeague(),
+          LadderLeagueFilter(dateFrom: DateTime(2026, 7)),
+        ),
+        ['esc'],
+      );
+      expect(
+        visible(
+          _ladderLeague(),
+          LadderLeagueFilter(dateFrom: DateTime(2026, 8)),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('ordena pela etapa em andamento, não pelo começo da temporada', () {
+      expect(
+        discoveryLeagueNearestStartDate(_ladderLeague(), const {}),
+        DateTime(2026, 6, 14),
+      );
+    });
+  });
 
   group('sortDiscoveryTournamentsByDateProximity', () {
     test('lists upcoming tournaments by nearest start date first', () {

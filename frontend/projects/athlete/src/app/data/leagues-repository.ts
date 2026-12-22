@@ -21,12 +21,16 @@ function genderCatOf(raw: unknown): TournamentGenderCat {
   return 'M';
 }
 
+export type LeagueStageState = 'done' | 'current' | 'upcoming';
+
 export interface LeagueStage {
   id: string;
   name: string;
   order: number;
   dateLabel: string | null;
   tournamentIds: string[];
+  /** Só na liga em escada: a rodada não tem torneio, então a situação vem gravada. */
+  state: LeagueStageState | null;
 }
 
 export interface LeagueCategory {
@@ -58,6 +62,10 @@ export interface League {
   grandFinalEnabled: boolean;
   grandFinalSpots: number;
   countingStagesMode: LeagueCountingStagesMode;
+  /** Liga em escada: o Ranking Escada espelhado (cada etapa é uma rodada). `null` no circuito. */
+  ladderId: string | null;
+  /** Liga em escada que aceita quem quiser entrar pela página do ranking. */
+  acceptsNewcomers: boolean;
   stages: LeagueStage[];
   categories: LeagueCategory[];
 }
@@ -73,6 +81,7 @@ function stageFromRaw(raw: unknown): LeagueStage | null {
     order: typeof o['order'] === 'number' ? o['order'] : 0,
     dateLabel: optionalStr(o['dateLabel']),
     tournamentIds: Array.isArray(o['tournamentIds']) ? o['tournamentIds'].filter((x): x is string => typeof x === 'string') : [],
+    state: o['state'] === 'done' || o['state'] === 'current' || o['state'] === 'upcoming' ? o['state'] : null,
   };
 }
 
@@ -106,6 +115,8 @@ function leagueFromDoc(id: string, data: Record<string, unknown>): League {
     grandFinalEnabled: data['grandFinalEnabled'] === true,
     grandFinalSpots: typeof data['grandFinalSpots'] === 'number' ? data['grandFinalSpots'] : 16,
     countingStagesMode: countingMode === 'best_3_of_5' || countingMode === 'all_stages' ? countingMode : 'best_4_of_6',
+    ladderId: data['format'] === 'ladder' ? (optionalStr(data['ladderId']) ?? id) : null,
+    acceptsNewcomers: data['acceptsNewcomers'] === true,
     stages: Array.isArray(data['stages']) ? data['stages'].map(stageFromRaw).filter((s): s is LeagueStage => s != null) : [],
     categories: Array.isArray(data['categories']) ? data['categories'].map(categoryFromRaw).filter((c): c is LeagueCategory => c != null) : [],
   };

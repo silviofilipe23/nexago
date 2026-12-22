@@ -37,6 +37,13 @@ List<String?> _ids(List<Map<String, dynamic>> events) =>
     events.map((e) => e['id'] as String?).toList();
 
 void main() {
+  test('liga em escada nunca é rascunho editável no app', () {
+    final event = {'format': 'ladder', 'listingStatus': 'draft'};
+    expect(isLadderLeagueEvent(event), isTrue);
+    expect(isOrganizerEventDraft(event), isFalse);
+    expect(isOrganizerEventDraft({'listingStatus': 'draft'}), isTrue);
+  });
+
   group('filterOrganizerEvents', () {
     test('Tudo mantém todos os eventos na ordem recebida', () {
       final result = filterOrganizerEvents(_events, OrganizerEventFilter.all);

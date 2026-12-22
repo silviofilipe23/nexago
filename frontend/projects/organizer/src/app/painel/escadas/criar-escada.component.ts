@@ -10,6 +10,7 @@ import { OgSelectChipsComponent } from '../ui/select-chips.component';
 import { OgToggleRowComponent } from '../ui/toggle-row.component';
 import { OgWizardShellComponent } from '../ui/wizard-shell.component';
 import { friendlyLadderError } from './escada-errors';
+import { EscadaVitrineCamposComponent } from './escada-vitrine-campos.component';
 import {
   LADDER_SPORTS,
   MAX_DIVISIONS,
@@ -31,10 +32,10 @@ import {
 
 type Step = 1 | 2 | 3 | 4;
 
-const STEP_LABELS = ['Ranking', 'Divisões', 'Calendário', 'Revisão'] as const;
+const STEP_LABELS = ['Liga', 'Divisões', 'Calendário', 'Revisão'] as const;
 const MONDAY_OPTIONS = 16;
 
-/** Wizard curto do Ranking Escada (spec: nome, esporte, divisões, categorias, data da 1ª
+/** Wizard curto da liga em escada, o Ranking Escada em que cada rodada é uma etapa (nome, esporte, divisões, categorias, data da 1ª
  *  rodada, duração). Cria o ranking em rascunho; a lista e a publicação vêm depois, na tela
  *  do ranking, porque é lá que o organizador volta várias vezes até os convites fecharem. */
 @Component({
@@ -48,20 +49,21 @@ const MONDAY_OPTIONS = 16;
     OgToggleRowComponent,
     OgReviewRowComponent,
     OgIconComponent,
+    EscadaVitrineCamposComponent,
   ],
   template: `
     <og-wizard-shell
-      flow="Ranking Escada"
+      flow="Liga em escada"
       [steps]="stepLabels"
       [step]="step()"
       [unlockedUpTo]="unlockedUpTo()"
       [title]="titles[step() - 1]!"
       [subtitle]="subtitles[step() - 1]!"
-      [ctaLabel]="step() === 4 ? 'Criar ranking' : 'Continuar'"
+      [ctaLabel]="step() === 4 ? 'Criar liga' : 'Continuar'"
       [ctaDisabled]="stepErrors().length > 0"
       [ctaBusy]="saving()"
       ctaBusyLabel="Criando…"
-      busyTitle="Criando o ranking…"
+      busyTitle="Criando a liga…"
       busyDescription="Gravando o rascunho. A lista de atletas vem no próximo passo."
       [showDraft]="false"
       (cta)="onCta()"
@@ -71,14 +73,14 @@ const MONDAY_OPTIONS = 16;
       @switch (step()) {
         @case (1) {
           <og-card title="Identidade">
-            <og-form-field label="Nome do ranking" forId="og-escada-name">
+            <og-form-field label="Nome da liga" forId="og-escada-name">
               <input
                 id="og-escada-name"
                 class="og-input-el"
                 maxlength="80"
                 [value]="draft().name"
                 (input)="patch({ name: $any($event.target).value })"
-                placeholder="Ex.: Ranking Padel PVA do Leste 2027"
+                placeholder="Ex.: Liga Padel PVA do Leste 2027"
               />
             </og-form-field>
             <div style="margin-top:16px">
@@ -87,8 +89,11 @@ const MONDAY_OPTIONS = 16;
               </og-form-field>
             </div>
           </og-card>
+          <og-card title="Na lista de ligas do atleta">
+            <og-escada-vitrine-campos [value]="draft()" (changed)="patch($event)" />
+          </og-card>
           <p class="og-escada-note">
-            Cada rodada forma grupos de 4 pela posição na lista. O grupo joga 3 jogos de duplas com o parceiro girando, e no
+            Cada rodada é uma etapa da liga e forma grupos de 4 pela posição na lista. O grupo joga 3 jogos de duplas com o parceiro girando, e no
             fim da rodada cada um sobe ou desce até 2 grupos.
           </p>
         }
@@ -181,14 +186,16 @@ const MONDAY_OPTIONS = 16;
           <og-card title="Revisão">
             <og-review-row label="Nome" [value]="draft().name.trim()" (edit)="goToStep(1)" />
             <og-review-row label="Esporte" [value]="sportLabel()" (edit)="goToStep(1)" />
+            <og-review-row label="Cidade" [value]="placeSummary()" (edit)="goToStep(1)" />
+            <og-review-row label="Para os atletas" [value]="draft().listed ? 'Aparece na lista de ligas' : 'Só por link'" (edit)="goToStep(1)" />
             <og-review-row label="Divisões" [value]="divisionsSummary()" (edit)="goToStep(2)" />
             <og-review-row label="1ª rodada" [value]="formatDay(draft().firstRoundStartsOn)" (edit)="goToStep(3)" />
             <og-review-row label="Cada rodada" [value]="weekLabel(draft().roundWeeks)" (edit)="goToStep(3)" />
-            <og-review-row label="Rodadas" [value]="finalRoundSummary()" (edit)="goToStep(3)" />
+            <og-review-row label="Etapas (rodadas)" [value]="finalRoundSummary()" (edit)="goToStep(3)" />
             <og-review-row label="Novatos" [value]="draft().acceptsNewcomers ? 'Aceita durante a temporada' : 'Só a lista inicial'" (edit)="goToStep(3)" />
           </og-card>
           <p class="og-escada-note">
-            O ranking nasce como rascunho e nenhum atleta é avisado ainda. Depois de criar, você importa a lista e publica a 1ª rodada.
+            {{ listedNote() }} Nenhum atleta é avisado ainda: depois de criar, você importa a lista e publica a 1ª rodada.
           </p>
         }
       }
@@ -234,9 +241,9 @@ export class CriarEscadaComponent {
   private readonly router = inject(Router);
 
   protected readonly stepLabels = STEP_LABELS;
-  protected readonly titles = ['Novo Ranking Escada', 'Divisões e categorias', 'Calendário', 'Revisar e criar'];
+  protected readonly titles = ['Nova liga em escada', 'Divisões e categorias', 'Calendário', 'Revisar e criar'];
   protected readonly subtitles = [
-    'Lista única, grupos de 4 e sobe e desce a cada rodada.',
+    'Ranking Escada: lista única, grupos de 4 e sobe e desce a cada rodada, que é uma etapa da liga.',
     'Ex.: Masculino com categorias A, B e C.',
     'Rodadas começam na segunda às 00h, no horário de Brasília.',
     'Confira antes de criar. A data da 1ª rodada ainda pode mudar enquanto for rascunho.',
@@ -283,6 +290,19 @@ export class CriarEscadaComponent {
   protected readonly finalRoundSummary = computed(() => {
     const n = parseFinalRound(this.draft().finalRoundText);
     return typeof n === 'number' ? `${n} rodadas` : 'Sem fim definido';
+  });
+
+  protected readonly placeSummary = computed(() => {
+    const { city, state } = this.draft();
+    return [city, state].filter(Boolean).join(' · ') || 'Não informada';
+  });
+  /** Aberta a novatos e visível, a liga já recebe quem quiser entrar antes da 1ª rodada. */
+  protected readonly listedNote = computed(() => {
+    const d = this.draft();
+    if (!d.listed) return 'A liga nasce escondida dos atletas.';
+    return d.acceptsNewcomers
+      ? 'A liga já aparece para os atletas, e quem tem conta pode entrar pela página dela.'
+      : 'A liga já aparece para os atletas.';
   });
 
   protected formatDay(key: string): string {
@@ -349,7 +369,7 @@ export class CriarEscadaComponent {
       const { ladderId } = await createLadder(createPayload(this.draft()));
       await this.router.navigate(['/painel/escadas', ladderId]);
     } catch (e) {
-      this.error.set(friendlyLadderError(e, 'Não foi possível criar o ranking. Tente de novo em instantes.'));
+      this.error.set(friendlyLadderError(e, 'Não foi possível criar a liga. Tente de novo em instantes.'));
     } finally {
       this.saving.set(false);
     }

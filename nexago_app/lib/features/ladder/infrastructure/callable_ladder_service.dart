@@ -32,6 +32,19 @@ class CallableLadderService implements LadderService {
   }
 
   @override
+  Future<void> join({
+    required String ladderId,
+    required String divisionId,
+  }) =>
+      _functions.httpsCallable('ladderAthleteAction').call<Object?>(
+        <String, Object?>{
+          'action': 'join',
+          'ladderId': ladderId,
+          'divisionId': divisionId,
+        },
+      );
+
+  @override
   Future<void> proposeDate({
     required String ladderId,
     required String groupId,

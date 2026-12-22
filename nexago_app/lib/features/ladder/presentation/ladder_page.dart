@@ -14,6 +14,7 @@ import '../domain/ladder.dart';
 import '../domain/ladder_calendar.dart';
 import '../domain/ladder_labels.dart';
 import '../domain/ladder_ranking.dart';
+import 'widgets/ladder_league_cards.dart';
 import 'widgets/ladder_my_group_card.dart';
 import 'widgets/ladder_ranking_section.dart';
 import 'widgets/ladder_ui.dart';
@@ -64,7 +65,8 @@ class LadderPage extends ConsumerWidget {
     if (ladder == null) return '';
     final round =
         ladder.currentRound > 0 ? 'Rodada ${ladder.currentRound} · ' : '';
-    return '${ladderSportLabel(ladder.sport)} · $round'
+    final city = ladder.city == null ? '' : '${ladder.city} · ';
+    return '${ladderSportLabel(ladder.sport)} · $city$round'
         '${ladderStatusLabel(ladder.status)}';
   }
 }
@@ -87,7 +89,14 @@ class _LadderBodyState extends ConsumerState<_LadderBody> {
     final ladder = widget.ladder;
     final uid = ref.watch(ladderUidProvider);
     final now = ref.watch(ladderClockProvider)();
-    final entry = ref.watch(myLadderEntryProvider(ladder.id)).valueOrNull;
+    final entryAsync = ref.watch(myLadderEntryProvider(ladder.id));
+    final entry = entryAsync.valueOrNull;
+    // Só oferece a entrada com a ficha já lida: nunca pisca para quem joga.
+    final canJoin = uid.isNotEmpty &&
+        entryAsync.hasValue &&
+        entry == null &&
+        ladder.acceptsNewcomers &&
+        (ladder.isRunning || ladder.status == LadderStatus.draft);
     final myGroups =
         ref.watch(myLadderGroupsProvider(ladder.id)).valueOrNull ?? const [];
     final current =
@@ -116,14 +125,17 @@ class _LadderBodyState extends ConsumerState<_LadderBody> {
       builder: (context, inset) => ListView(
         padding: EdgeInsets.fromLTRB(20 + inset, 4, 20 + inset, 40),
         children: [
-          LadderMyGroupCard(
-            ladder: ladder,
-            entry: entry,
-            group: current,
-            window: window,
-            uid: uid,
-            now: now,
-          ),
+          if (canJoin)
+            LadderJoinCard(ladder: ladder)
+          else
+            LadderMyGroupCard(
+              ladder: ladder,
+              entry: entry,
+              group: current,
+              window: window,
+              uid: uid,
+              now: now,
+            ),
           if (window != null && ladder.isRunning) ...[
             const SizedBox(height: AppSpacing.md),
             _DeadlinesCard(round: ladder.currentRound, window: window),
@@ -132,6 +144,8 @@ class _LadderBodyState extends ConsumerState<_LadderBody> {
             const SizedBox(height: AppSpacing.md),
             _CampaignCard(entry: entry),
           ],
+          LadderStagesCard(ladder: ladder),
+          LadderAboutCard(ladder: ladder),
           const SizedBox(height: AppSpacing.md),
           LadderSectionCard(
             eyebrow: division?.label,

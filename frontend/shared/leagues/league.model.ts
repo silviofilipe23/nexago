@@ -11,6 +11,8 @@ import { sportLabel } from '@nexago/sports';
 
 export type LeagueListingStatus = 'draft' | 'open' | 'closed' | 'cancelled';
 
+export type LeagueLadderStatus = 'draft' | 'running' | 'closed' | 'cancelled';
+
 export type LeagueCountingStagesMode = 'best_4_of_6' | 'best_3_of_5' | 'all_stages';
 
 /** Gênero da categoria normalizado (`genderType` grava 'male' | 'female' | 'mixed'). */
@@ -59,6 +61,11 @@ export interface League {
   grandFinalEnabled: boolean;
   grandFinalSpots: number;
   countingStagesMode: LeagueCountingStagesMode;
+  /** Liga em escada: o Ranking Escada que ela espelha (`format: 'ladder'`, gravado pelo servidor).
+   *  As etapas são as rodadas e não têm torneio. `null` na liga de circuito. */
+  ladderId: string | null;
+  /** Situação do ranking espelhado; `listingStatus` só diz se o atleta vê a liga. */
+  ladderStatus: LeagueLadderStatus | null;
   stages: LeagueStage[];
   categories: LeagueCategory[];
   updatedAt: Date | null;
@@ -149,13 +156,20 @@ function categoryFromRaw(raw: unknown): LeagueCategory | null {
   };
 }
 
+function ladderStatusOf(raw: unknown): LeagueLadderStatus {
+  return raw === 'running' || raw === 'closed' || raw === 'cancelled' ? raw : 'draft';
+}
+
 export function leagueFromDoc(id: string, data: Record<string, unknown>): League {
   const countingMode = optionalStr(data['countingStagesMode']);
   const stages = Array.isArray(data['stages'])
     ? data['stages'].map(stageFromRaw).filter((s): s is LeagueStage => s != null)
     : [];
+  const isLadder = data['format'] === 'ladder';
   return {
     id,
+    ladderId: isLadder ? (optionalStr(data['ladderId']) ?? id) : null,
+    ladderStatus: isLadder ? ladderStatusOf(data['ladderStatus']) : null,
     name: optionalStr(data['name']) ?? 'Liga',
     managerId: optionalStr(data['managerId']),
     sport: optionalStr(data['sport']),

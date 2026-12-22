@@ -1268,3 +1268,5 @@ export {
   ladderDeadlineSweeper,
   ladderOrganizerAction,
 } from "./ladder/ladder-callables";
+// Liga em escada: cada ranking aparece em `leagues/{ladderId}`, com uma etapa por rodada.
+export {onLadderLeagueSync} from "./ladder/ladder-league";

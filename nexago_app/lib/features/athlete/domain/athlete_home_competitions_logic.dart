@@ -114,11 +114,12 @@ final class AthleteHomeLeagueItem extends AthleteHomeCompetitionItem {
 
   @override
   String get subtitle {
+    final kind = league.isLadder ? 'Liga em escada' : 'Liga';
     final city = league.city?.trim();
-    if (city != null && city.isNotEmpty) return 'Liga · $city';
+    if (city != null && city.isNotEmpty) return '$kind · $city';
     final season = league.seasonLabel?.trim();
-    if (season != null && season.isNotEmpty) return 'Liga · $season';
-    return 'Liga · Circuito';
+    if (season != null && season.isNotEmpty) return '$kind · $season';
+    return league.isLadder ? kind : 'Liga · Circuito';
   }
 
   @override

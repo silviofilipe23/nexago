@@ -1,8 +1,30 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexago_app/features/tournaments/data/league_document_mapper.dart';
 import 'package:nexago_app/features/tournaments/domain/league_ranking_models.dart';
+import 'package:nexago_app/features/tournaments/domain/tournament_discovery_models.dart';
 
 void main() {
+  test('liga em escada: o ranking e a situação de cada rodada', () {
+    final league = LeagueDocumentMapper.fromMap('esc', {
+      'name': 'Liga Padel',
+      'format': 'ladder',
+      'ladderId': 'esc',
+      'acceptsNewcomers': true,
+      'stages': [
+        {'id': 'round-1', 'name': 'Rodada 1', 'order': 1, 'state': 'done'},
+        {'id': 'round-2', 'name': 'Rodada 2', 'order': 2, 'state': 'current'},
+      ],
+    });
+    expect(league.ladderId, 'esc');
+    expect(league.isLadder, isTrue);
+    expect(league.acceptsNewcomers, isTrue);
+    expect(
+      league.stages.map((s) => s.state),
+      [LeagueStageState.done, LeagueStageState.current],
+    );
+    expect(LeagueDocumentMapper.fromMap('c', {'name': 'C'}).isLadder, isFalse);
+  });
+
   test('maps categoryName as canonical label and id fallback', () {
     final league = LeagueDocumentMapper.fromMap('liga-1', {
       'name': 'Circuito Teste',

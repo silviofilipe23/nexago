@@ -69,6 +69,8 @@ export interface LeagueSummary {
   /** `leagues/{id}.sport` — mesmo vocabulário do torneio. Escolhe a capa padrão. */
   sport: string | null;
   stages: LeagueStage[];
+  /** Liga em escada: o ranking espelhado (cada etapa é uma rodada). `null` no circuito. */
+  ladderId: string | null;
 }
 
 export interface ArenaSummary {

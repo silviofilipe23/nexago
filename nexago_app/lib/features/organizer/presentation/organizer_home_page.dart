@@ -171,6 +171,10 @@ class _OrganizerHomePageState extends ConsumerState<OrganizerHomePage> {
   void _openEventMenu(Map<String, dynamic> event) {
     final id = _eventId(event);
     if (id == null) return;
+    if (isLadderLeagueEvent(event)) {
+      _openEvent(event);
+      return;
+    }
     if (event['_kind'] == 'league') {
       showOrganizerLeagueActionsSheet(context, leagueId: id, league: event);
       return;
@@ -185,6 +189,7 @@ class _OrganizerHomePageState extends ConsumerState<OrganizerHomePage> {
   VoidCallback? _addStageAction(Map<String, dynamic> event) {
     final id = _eventId(event);
     final isOpenLeague = event['_kind'] == 'league' &&
+        !isLadderLeagueEvent(event) &&
         (event['listingStatus'] as String?) == 'open';
     if (!isOpenLeague || id == null) return null;
     return () => startLeagueStageWizard(context, ref, id);

@@ -103,10 +103,24 @@ describe('EscadaPageComponent', () => {
   const button = (host: HTMLElement, label: string) =>
     Array.from(host.querySelectorAll('button')).find((b) => b.textContent!.includes(label));
 
+  it('mostra uma etapa por rodada, com o período e a situação, e a descrição da liga', async () => {
+    const { host } = await render({
+      doc: ladder({ firstRoundStartsOn: '2027-02-01', finalRound: 3, city: 'Goiânia', description: 'Jogos no clube.' }),
+      uid: null,
+    });
+    const stages = [...host.querySelectorAll('.ld-stages li')].map((li) => li.textContent!.replace(/\s+/g, ' ').trim());
+    expect(stages.length).toBe(3);
+    expect(stages[0]).toContain('01/02 – 21/02');
+    expect(stages[0]).toContain('Concluída');
+    expect(stages[1]).toContain('Em andamento');
+    expect(text(host)).toContain('Jogos no clube.');
+    expect(text(host)).toContain('Goiânia');
+  });
+
   it('visitante vê a lista da divisão com o grupo da rodada e a seta', async () => {
     const { host } = await render({ doc: ladder(), uid: null });
     expect(text(host)).toContain('Escada de Padel do Clube');
-    expect(text(host)).toContain('Ranking Escada · Padel · 2027');
+    expect(text(host)).toContain('Liga em escada · Padel · 2027');
     expect(text(host)).toContain('Bruno Lima');
     expect(text(host)).toContain('Cat. B · Grupo 1');
     expect(text(host)).toContain('▲ 2');

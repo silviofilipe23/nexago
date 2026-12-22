@@ -196,6 +196,8 @@ describe('capa padrão da liga — listagem do atleta', () => {
       grandFinalEnabled: false,
       grandFinalSpots: 16,
       countingStagesMode: 'best_4_of_6',
+      ladderId: null,
+      acceptsNewcomers: false,
       stages: [],
       categories: [],
       ...over,

@@ -8,7 +8,12 @@ enum OrganizerEventFilter { all, leagues, tournaments }
 
 /// Evento ainda em rascunho no Firestore (torneio ou liga).
 bool isOrganizerEventDraft(Map<String, dynamic> event) =>
-    isFirestoreDraftData(event);
+    !isLadderLeagueEvent(event) && isFirestoreDraftData(event);
+
+/// Liga em escada: espelho do ranking, escrito só pelo servidor. No app ela
+/// abre a página do ranking; editar e publicar etapa é pelo painel web.
+bool isLadderLeagueEvent(Map<String, dynamic> event) =>
+    event['format'] == 'ladder';
 
 /// Status de listagem normalizado do evento; sem nenhum, é rascunho.
 String organizerEventListingStatus(Map<String, dynamic> event) {

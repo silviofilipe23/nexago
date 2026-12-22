@@ -37,6 +37,8 @@ class DiscoveryLeague {
     this.plannedStagesCount,
     this.grandFinalEnabled = false,
     this.grandFinalSpots = 16,
+    this.ladderId,
+    this.acceptsNewcomers = false,
   });
 
   final String id;
@@ -62,6 +64,15 @@ class DiscoveryLeague {
   final bool grandFinalEnabled;
   final int grandFinalSpots;
 
+  /// Liga em escada: o Ranking Escada que ela espelha (cada etapa é uma
+  /// rodada, sem torneio). `null` = liga de circuito.
+  final String? ladderId;
+
+  /// Liga em escada que aceita quem quiser entrar pela página do ranking.
+  final bool acceptsNewcomers;
+
+  bool get isLadder => ladderId != null;
+
   int get totalStagesCount => plannedStagesCount ?? stages.length;
 }
 
@@ -72,6 +83,9 @@ class DiscoveryLeagueStage {
     required this.order,
     required this.tournamentIds,
     this.dateLabel,
+    this.state,
+    this.startAt,
+    this.endAt,
   });
 
   final String id;
@@ -79,7 +93,15 @@ class DiscoveryLeagueStage {
   final int order;
   final String? dateLabel;
   final List<String> tournamentIds;
+
+  /// Só na liga em escada: a rodada não tem torneio, então a situação e o
+  /// período vêm gravados pelo servidor.
+  final LeagueStageState? state;
+  final DateTime? startAt;
+  final DateTime? endAt;
 }
+
+enum LeagueStageState { done, current, upcoming }
 
 class DiscoveryTournament {
   const DiscoveryTournament({

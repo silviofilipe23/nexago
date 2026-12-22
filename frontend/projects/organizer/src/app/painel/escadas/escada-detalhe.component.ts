@@ -21,6 +21,7 @@ import { friendlyLadderError } from './escada-errors';
 import { EscadaConvitesComponent } from './escada-convites.component';
 import { EscadaHistoricoComponent } from './escada-historico.component';
 import { EscadaImportarComponent } from './escada-importar.component';
+import { EscadaLigaComponent } from './escada-liga.component';
 import { EscadaRodadaComponent } from './escada-rodada.component';
 import { deltaLabel, deltaTone } from './escada-rodada.model';
 import {
@@ -45,7 +46,7 @@ import {
  *
  *  Lê o Firestore direto (leitura pública) e recarrega depois de cada ação, em vez de
  *  escutar: as mudanças aqui são sempre do próprio organizador, por callable. */
-type LadderView = 'rodada' | 'lista' | 'historico';
+type LadderView = 'rodada' | 'lista' | 'historico' | 'liga';
 
 @Component({
   selector: 'og-escada-detalhe',
@@ -61,6 +62,7 @@ type LadderView = 'rodada' | 'lista' | 'historico';
     EscadaConvitesComponent,
     EscadaRodadaComponent,
     EscadaHistoricoComponent,
+    EscadaLigaComponent,
   ],
   template: `
     <og-page-header [title]="ladder()?.name ?? 'Ranking Escada'" [subtitle]="subtitle()">
@@ -175,6 +177,8 @@ type LadderView = 'rodada' | 'lista' | 'historico';
               <og-escada-rodada [ladder]="l" [divisionId]="d.id" [entries]="entries()" (closed)="onRoundClosed($event)" />
             } @else if (view() === 'historico') {
               <og-escada-historico [ladder]="l" [divisionId]="d.id" />
+            } @else if (view() === 'liga') {
+              <og-escada-liga [ladder]="l" (saved)="onLeagueSaved()" />
             }
           }
         }
@@ -226,6 +230,10 @@ type LadderView = 'rodada' | 'lista' | 'historico';
             }
           </div>
         </og-card>
+        }
+
+        @if (l.status === 'draft') {
+          <og-escada-liga [ladder]="l" (saved)="onLeagueSaved()" />
         }
 
         @if ((l.status === 'draft' || l.status === 'running') && invites().length > 0) {
@@ -357,7 +365,7 @@ export class EscadaDetalheComponent {
     const l = this.ladder();
     const list: { key: LadderView; label: string }[] = [];
     if (l?.status === 'running') list.push({ key: 'rodada', label: `Rodada ${l.currentRound}` });
-    list.push({ key: 'lista', label: 'Lista' }, { key: 'historico', label: 'Histórico' });
+    list.push({ key: 'lista', label: 'Lista' }, { key: 'historico', label: 'Histórico' }, { key: 'liga', label: 'Liga e etapas' });
     return list;
   });
   protected readonly busyEntry = signal<string | null>(null);
@@ -451,6 +459,14 @@ export class EscadaDetalheComponent {
         : `Rodada ${out.closedRound} fechada. A rodada ${out.nextRound} foi publicada e os atletas foram avisados.`,
     );
     await this.reload(this.ladderId()).catch(() => undefined);
+  }
+
+  protected async onLeagueSaved(): Promise<void> {
+    this.actionError.set(null);
+    await this.reload(this.ladderId()).catch(() => undefined);
+    this.notice.set(
+      this.ladder()?.listed ? 'Salvo. A liga aparece para os atletas em instantes.' : 'Salvo. A liga saiu da lista dos atletas.',
+    );
   }
 
   protected statusName(status: LadderSummary['status']): string {

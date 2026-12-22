@@ -33,7 +33,8 @@ import { PendingTournamentReviewsService } from './data/pending-tournament-revie
 import { StoreFlagService } from './data/store-flag.service';
 import { reviewCardItems } from './data/tournament-reviews';
 import { fetchAthleteRankingPosition } from './data/rankings-repository';
-import { fetchMatchesForTeam, fetchTeamsForAthlete, matchIsCompleted, type ArenaMatch } from './data/teams-repository';
+import { fetchAthleteMatches } from './data/athlete-matches';
+import { fetchTeamsByIds, matchIsCompleted, type ArenaMatch } from './data/teams-repository';
 import {
   acceptPartnerInvite,
   cancelMyRegistration,
@@ -45,11 +46,13 @@ import {
 import { athleteFunctions } from './data/functions';
 import { fetchTournament, fetchTournamentSummariesByIds, type TournamentSummary } from './data/tournaments-repository';
 import { fetchMatchesForTournament } from './data/matches-repository';
-import { fetchTeamsByIds } from './data/teams-repository';
 import { campaignShareDataOf, type CampaignShareData } from './tournaments/campaign/campaign-share';
 import { CampaignShareDialogComponent } from './tournaments/campaign/campaign-share-dialog.component';
 import { recentCampaignsOf, type RecentCampaign } from './tournaments/campaign/recent-campaigns';
 import { duoNameOf, duoPlayersOf } from './tournaments/duo-identity';
+import { kobCampaignOf } from './tournaments/kob/kob-campaign';
+import { teamIdsToHydrateOf } from './tournaments/kob/kob-category';
+import { outcomeOf } from './tournaments/tournament-live.selectors';
 import { AthleteGamificationService } from './profile/athlete-gamification.service';
 import { CashbackPainelCardComponent } from './cashback/cashback-painel-card.component';
 import { FocusAutoOpenService } from './tournaments/focus/focus-auto-open.service';
@@ -469,6 +472,7 @@ export class AthletePainelComponent {
       tournamentsById: summaries,
       categoryNameOf: (tournamentId, categoryId) =>
         summaries.get(tournamentId)?.categories.find((c) => c.id === categoryId)?.categoryName ?? null,
+      kobOf: (tournamentId, categoryId) => kobCampaignOf(summaries.get(tournamentId)?.categories.find((c) => c.id === categoryId)),
       matches: this.completedMatchesState(),
       myTeamIds: this.myTeamIdsState(),
       now: this.now(),
@@ -481,9 +485,9 @@ export class AthletePainelComponent {
   protected campaignLabelOf(campaign: RecentCampaign): string {
     switch (campaign.placement) {
       case 'champion':
-        return 'Campeão';
+        return campaign.kob?.formatLabel ?? 'Campeão';
       case 'runner-up':
-        return 'Vice-campeão';
+        return campaign.kob ? 'Vice' : 'Vice-campeão';
       case 'third':
         return 'Terceiro lugar';
       default:
@@ -513,8 +517,7 @@ export class AthletePainelComponent {
         return;
       }
 
-      const teamIds = [...new Set(matches.flatMap((m) => [m.teamAId, m.teamBId]).filter((id) => id.length > 0))];
-      const teams = await fetchTeamsByIds(db, projectId, teamIds);
+      const teams = await fetchTeamsByIds(db, projectId, teamIdsToHydrateOf(matches));
       const profiles = await fetchPublicProfilesByIds(
         db,
         [...teams.values()].flatMap((t) => [t.player1Id, t.player2Id]).filter((id) => id.length > 0),
@@ -531,6 +534,7 @@ export class AthletePainelComponent {
           players: duoPlayersOf(teams, profiles, campaign.teamId),
           categoryName: category?.categoryName ?? campaign.categoryName ?? 'Categoria',
           teamSize: category?.teamSize ?? null,
+          kob: kobCampaignOf(category, matches.filter((m) => m.categoryId === campaign.categoryId)),
           tournamentName: tournament.name,
           locationName: tournament.location || null,
           startAt: tournament.startAt,
@@ -633,7 +637,7 @@ export class AthletePainelComponent {
     const gamesThisMonth = inMonth(currentKey);
     const monthDiff = gamesThisMonth - inMonth(currentKey - 1);
 
-    const wins = completed.filter((m) => m.winnerId != null && myTeams.has(m.winnerId)).length;
+    const wins = completed.filter((m) => outcomeOf(m, myTeams) === 'win').length;
     const losses = completed.length - wins;
     const winPct = completed.length > 0 ? Math.round((wins / completed.length) * 100) : null;
 
@@ -753,7 +757,7 @@ export class AthletePainelComponent {
       const bucket = buckets.get(monthKeyOf(date));
       if (!bucket) continue;
       bucket.games++;
-      if (match.winnerId != null && myTeams.has(match.winnerId)) bucket.wins++;
+      if (outcomeOf(match, myTeams) === 'win') bucket.wins++;
     }
     const rows = this.chartMonthsKeys().map((key) => buckets.get(key)!);
     if (this.activeChartTab() === 'Jogos') {
@@ -891,16 +895,10 @@ export class AthletePainelComponent {
     const projectId = environment.firebase.projectId;
     if (!db || !projectId) return;
     try {
-      const teams = (await fetchTeamsForAthlete(db, projectId, uid)).slice(0, MAX_TEAMS_FETCH);
+      const played = await fetchAthleteMatches(db, projectId, uid, MAX_TEAMS_FETCH);
       if (this.auth.user()?.uid !== uid) return;
-      const lists = await Promise.all(teams.map((t) => fetchMatchesForTeam(db, projectId, t.id)));
-      if (this.auth.user()?.uid !== uid) return;
-      const byId = new Map<string, ArenaMatch>();
-      for (const match of lists.flat()) {
-        if (matchIsCompleted(match)) byId.set(match.id, match);
-      }
-      this.myTeamIdsState.set(new Set(teams.map((t) => t.id)));
-      this.completedMatchesState.set([...byId.values()]);
+      this.myTeamIdsState.set(played.myTeamIds);
+      this.completedMatchesState.set(played.matches.filter(matchIsCompleted));
     } catch {
       this.syncError.set('Nao foi possivel carregar seu historico de partidas agora.');
     }

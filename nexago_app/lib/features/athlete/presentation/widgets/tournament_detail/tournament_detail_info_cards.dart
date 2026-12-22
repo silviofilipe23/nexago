@@ -21,7 +21,16 @@ class TournamentDetailInfoCards extends StatelessWidget {
           ),
         ),
         SizedBox(width: 10),
-        Expanded(child: _PartnerCard(partner: detail.partner)),
+        Expanded(
+          child: switch (detail.formatInfo) {
+            final format? => _InfoCard(
+                label: 'FORMATO',
+                title: format.name,
+                subtitle: format.note,
+              ),
+            null => _PartnerCard(partner: detail.partner),
+          },
+        ),
       ],
     );
   }

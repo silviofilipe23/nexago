@@ -21,7 +21,7 @@ List<bool> recentFormResultsForTeam({
     if (playedAtForMatch(match) == null) return false;
     final winner = match.winnerId?.trim() ?? '';
     if (winner.isEmpty) return false;
-    return match.teamAId == id || match.teamBId == id;
+    return match.sideOfTeam(id) != null;
   }).toList()
     ..sort(compareMatchesChronologicallyDesc);
 
@@ -30,6 +30,38 @@ List<bool> recentFormResultsForTeam({
       recent.map((match) => match.athleteTeamWon(id)).toList(growable: false);
 
   return results.reversed.toList(growable: false);
+}
+
+/// Forma no Rei/Rainha da Praia: as duplas mudam a cada rodada, então cada
+/// linha é de um atleta do jogo, com você primeiro. [names] mapeia a equipe solo
+/// para o nome de exibição.
+List<MatchDetailFormRow> buildKobFormRows({
+  required TournamentMatch match,
+  required String myTeamId,
+  required List<TournamentMatch> athletesMatches,
+  required Map<String, String> names,
+}) {
+  final info = match.kob;
+  if (info == null) return const [];
+  final others = [
+    if (info.partnerOf(myTeamId) case final partner?) partner,
+    ...info.opponentsOf(myTeamId),
+  ];
+
+  MatchDetailFormRow rowOf(String teamId, String label) => MatchDetailFormRow(
+        label: label,
+        results: recentFormResultsForTeam(
+          matches: athletesMatches,
+          teamId: teamId,
+          excludeMatchId: match.id,
+        ),
+      );
+
+  return [
+    rowOf(myTeamId, 'Você'),
+    for (final id in others)
+      if (names[id] case final name?) rowOf(id, name),
+  ].where((row) => row.results.isNotEmpty).toList();
 }
 
 List<MatchDetailFormRow> buildMatchDetailFormRows({

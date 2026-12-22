@@ -27,13 +27,16 @@ MatchDetailMomentumInfo? buildMatchDetailMomentumInfo({
 
   final ourIsSideA = _ourIsSideA(match, perspectiveTeamId);
   final actions = _pointActionsForSet(match.lastActions, focusSetIndex);
+  // Rei/Rainha da Praia: a dupla é só deste jogo, então o ponto leva os nomes
+  // em vez de "sua dupla".
+  final namesFixedPair = isParticipantView && !match.isKingOfBeach;
   final setItems = _focusSetPlayByPlayItems(
     match: match,
     focusSetIndex: focusSetIndex,
     perspectiveTeamId: perspectiveTeamId,
     ourTeamLabel: ourTeamLabel,
     opponentTeamLabel: opponentTeamLabel,
-    isParticipantView: isParticipantView,
+    isParticipantView: namesFixedPair,
     pointEvents: pointEvents,
   );
 
@@ -48,7 +51,7 @@ MatchDetailMomentumInfo? buildMatchDetailMomentumInfo({
           ourIsSideA: ourIsSideA,
           ourTeamLabel: ourTeamLabel,
           opponentTeamLabel: opponentTeamLabel,
-          isParticipantView: isParticipantView,
+          isParticipantView: namesFixedPair,
         );
   if (chartPoints.length < 2) return null;
 

@@ -1,6 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { matchIsLive, type TournamentMatch } from '../../../data/matches-repository';
+import { KobJourneyCardComponent } from '../../kob/kob-journey-card.component';
+import { kobJourneyComputed } from '../../kob/kob-journey-source';
 import { MatchShareDialogComponent } from '../../match/match-share-dialog.component';
 import { eliminatedFromKnockout, hasPendingKnockout, isPending } from '../../tournament-live.selectors';
 import { focusViewContextOf, nextMatchViewOf, timelineOf } from '../focus-views';
@@ -44,7 +46,7 @@ export function nowStateOf(
  */
 @Component({
   selector: 'app-focus-now',
-  imports: [RouterLink, MatchShareDialogComponent],
+  imports: [RouterLink, MatchShareDialogComponent, KobJourneyCardComponent],
   templateUrl: './focus-now.component.html',
   styleUrl: './focus-now.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -85,13 +87,15 @@ export class FocusNowComponent {
    *  o comentário lá sobre por que ele precisa sobreviver à troca de seção dentro do Focus. Não
    *  existe callable pra avisar a mesa — o botão só recolhe o alerta, e o rótulo ("Ok, estou
    *  indo") diz exatamente isso. */
-  /** Rei/Rainha da Praia: a categoria ainda tem jogo em vaga (fase seguinte ou final por montar).
-   *  Como `pendingKnockout`, é um fato da CATEGORIA — quem não passou do corte também o lê, e por
-   *  isso o texto não promete jogo a ninguém. Sem isto o atleta classificado leria "você não tem
-   *  mais partidas" entre uma fase e a outra. */
+  private readonly kobJourney = kobJourneyComputed(this.store, () => this.store.focusCategoryId());
+
+  /** Rei/Rainha da Praia: a categoria ainda tem jogo em vaga (fase seguinte ou final por montar), e
+   *  a campanha do atleta não acabou. O texto fala da CATEGORIA e não promete jogo a ninguém; o que
+   *  vale para ele está no card da campanha logo abaixo. Sem isto o atleta classificado leria "você
+   *  não tem mais partidas" entre uma fase e a outra. */
   protected readonly pendingKingOfBeachPhase = computed(() => {
     const categoryId = this.store.focusCategoryId();
-    if (categoryId == null) return false;
+    if (categoryId == null || this.kobJourney()?.isOver) return false;
     return this.store.matchesOfCategory(categoryId).some((m) => m.kob?.isPlaceholder === true && isPending(m));
   });
 

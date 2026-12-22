@@ -35,6 +35,7 @@ import {
   type RegistrationShareData,
 } from '../registration/registration-share';
 import { campaignShareDataOf, type CampaignShareData } from '../campaign/campaign-share';
+import { kobCampaignOf } from '../kob/kob-campaign';
 import { CampaignShareDialogComponent } from '../campaign/campaign-share-dialog.component';
 import { RegistrationShareDialogComponent } from '../registration/registration-share-dialog.component';
 import { CashbackEarnedNoteComponent } from '../../cashback/cashback-earned-note.component';
@@ -459,6 +460,7 @@ export class RegistrationTabComponent {
       players: this.store.duoPlayersOf(teamId),
       categoryName: category.categoryName,
       teamSize: category.teamSize,
+      kob: kobCampaignOf(category, this.store.matchesOfCategory(categoryId)),
       tournamentName: tournament.name,
       locationName: tournament.location || null,
       startAt: tournament.startAt,

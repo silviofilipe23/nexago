@@ -30,6 +30,15 @@ import {
   normalizeMatchStatusKey,
   normalizeMatchType,
 } from "./match-status";
+import {
+  isMySideId,
+  kobPhaseLabelOf,
+  kobSlotCouldBeMine,
+  mySideOf,
+  nextMatchKobFromData,
+  nextMatchParticipantIds,
+  type NextMatchKob,
+} from "./next-match-live-activity-kob";
 
 export const NEXT_MATCH_ACTIVITIES_COLLECTION = "nextMatchActivities";
 
@@ -92,6 +101,8 @@ export interface NextMatchLite {
   liveGameB: string | null;
   liveTiebreak: "tb" | "super" | null;
   servingTeamId: string;
+  /** Só no Rei/Rainha da Praia, em que os lados são duplas de um jogo só. */
+  kob?: NextMatchKob;
 }
 
 /**
@@ -230,6 +241,7 @@ export function nextMatchLiteFromData(
     liveGameB: live.gameB,
     liveTiebreak: live.tiebreak,
     servingTeamId: str(data.servingTeamId),
+    kob: nextMatchKobFromData(data),
   };
 }
 
@@ -251,7 +263,7 @@ export function matchOnEventDay(m: NextMatchLite, dayKey: string): boolean {
 }
 
 function isMine(m: NextMatchLite, teamIds: ReadonlySet<string>): boolean {
-  return teamIds.has(m.teamAId) || teamIds.has(m.teamBId);
+  return mySideOf(m, teamIds) !== null;
 }
 
 /** Chamada de quadra > ao vivo > agendada > fila (`athleteMatchPriority`). */
@@ -405,7 +417,7 @@ function opponentOf(
   teamIds: ReadonlySet<string>,
   names: ReadonlyMap<string, string>,
 ): string {
-  const iAmA = teamIds.has(m.teamAId);
+  const iAmA = mySideOf(m, teamIds) === "A";
   const id = iAmA ? m.teamBId : m.teamAId;
   const description = iAmA ? m.teamBDescription : m.teamADescription;
   return (id && names.get(id)) || safeDescription(description) || "A definir";
@@ -423,10 +435,10 @@ function phaseOf(next: NextMatchLite): NextMatchPhase {
 
 /** O placar do card sob a ótica do atleta (também o atalho do gatilho por ponto). */
 export function nextMatchScoreOf(m: NextMatchLite, teamIds: ReadonlySet<string>): NextMatchScore {
-  const iAmA = teamIds.has(m.teamAId);
+  const iAmA = mySideOf(m, teamIds) === "A";
   const opponentId = iAmA ? m.teamBId : m.teamAId;
   const serving = !m.servingTeamId ? null :
-    teamIds.has(m.servingTeamId) ? "me" :
+    isMySideId(m, m.servingTeamId, teamIds) ? "me" :
       m.servingTeamId === opponentId ? "them" : null;
   return {
     mySets: iAmA ? m.liveSetsA : m.liveSetsB,
@@ -444,12 +456,12 @@ export function nextMatchScoreOf(m: NextMatchLite, teamIds: ReadonlySet<string>)
 }
 
 function doneItemOf(m: NextMatchLite, teamIds: ReadonlySet<string>): NextMatchDayItem {
-  const iAmA = teamIds.has(m.teamAId);
+  const iAmA = mySideOf(m, teamIds) === "A";
   const mine = iAmA ? m.setsWonA : m.setsWonB;
   const theirs = iAmA ? m.setsWonB : m.setsWonA;
   const score = `${mine}–${theirs}`;
   if (!m.winnerId) return {kind: "done", label: "Fim"};
-  return teamIds.has(m.winnerId) ?
+  return isMySideId(m, m.winnerId, teamIds) ?
     {kind: "win", label: `V ${score}`} :
     {kind: "loss", label: `D ${score}`};
 }
@@ -550,7 +562,9 @@ function awaitingBracket(
       !isMatchCompleted(m.status) &&
       !isMatchCanceled(m.status) &&
       matchOnEventDay(m, dayKey) &&
-      slotCouldBeMine(m, mine, teamIds),
+      (m.kob ?
+        kobSlotCouldBeMine(m, m.kob, mine, categoryMatches) :
+        slotCouldBeMine(m, mine, teamIds)),
   );
 }
 
@@ -596,7 +610,9 @@ export function buildNextMatchState(input: BuildNextMatchStateInput): NextMatchC
     courtLabel: courtLabelOf(next),
     courtShort: courtShortOf(next),
     opponent: opponentOf(next, teamIds, teamNames),
-    phaseLabel: phaseLabelOf(next, categoryMatches),
+    phaseLabel: next.kob ?
+      kobPhaseLabelOf(next, next.kob, teamIds, phaseOf(next) === "playing") :
+      phaseLabelOf(next, categoryMatches),
     scheduleTimeMs: next.scheduleTime ? next.scheduleTime.getTime() : null,
     day,
     summary: null,
@@ -684,6 +700,7 @@ const WATCHED_FIELDS = [
   "teamBDescription",
   "winnerId",
   "dayKey",
+  "kobTeamIds",
 ] as const;
 
 function comparable(field: string, value: unknown): string {
@@ -706,14 +723,7 @@ export function nextMatchChangeTeamIds(
     (f) => comparable(f, before[f]) !== comparable(f, after[f]),
   );
   if (!changed) return [];
-  const ids = new Set<string>();
-  for (const doc of [before, after]) {
-    for (const key of ["teamAId", "teamBId"]) {
-      const id = str(doc[key]);
-      if (id) ids.add(id);
-    }
-  }
-  return [...ids];
+  return [...new Set([before, after].flatMap(nextMatchParticipantIds))];
 }
 
 /**
@@ -746,7 +756,7 @@ export function nextMatchScoreChanged(
       liveScoreSignature(snapshotFromMatchData(after)) ||
     str(before.servingTeamId) !== str(after.servingTeamId);
   if (!moved) return [];
-  return [str(after.teamAId), str(after.teamBId)].filter(Boolean);
+  return nextMatchParticipantIds(after);
 }
 
 /**

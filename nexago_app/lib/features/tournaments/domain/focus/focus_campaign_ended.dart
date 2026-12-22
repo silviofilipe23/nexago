@@ -1,4 +1,6 @@
 import '../extra_qualifiers_logic.dart';
+import '../kob/kob_athlete_focus.dart';
+import '../kob/kob_category.dart';
 import '../overall_qualifiers_logic.dart';
 import '../tournament_group_standings_logic.dart';
 import '../tournament_match.dart';
@@ -178,6 +180,9 @@ bool eliminatedFromGroupPhase({
 
 /// A campanha do atleta nesta categoria acabou sem caminho (eliminado no
 /// mata-mata ou sem chance matemática de classificar no grupo).
+///
+/// [kob] é o estado do Rei/Rainha da Praia, que não tem grupo (`poolId`) nem
+/// mata-mata: lá a campanha acaba na linha de corte da tabela individual.
 bool athleteFocusCampaignEnded({
   required List<TournamentMatch> matches,
   required String categoryId,
@@ -186,10 +191,19 @@ bool athleteFocusCampaignEnded({
   int qualifiersPerGroup = 2,
   int overallQualifiers = 0,
   int extraQualifiers = 0,
+  KobCategoryState? kob,
 }) {
   if (categoryId.isEmpty || myTeamIds.isEmpty) return false;
 
   final category = matches.where((m) => m.categoryId == categoryId).toList();
+
+  if (kob != null) {
+    return kobCampaignEnded(
+      state: kob,
+      categoryMatches: category,
+      myTeamIds: myTeamIds,
+    );
+  }
 
   if (isDoubleElimination) {
     final standing = focusDoubleEliminationStandingOf(

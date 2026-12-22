@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -14,6 +13,7 @@ import '../../../domain/focus/focus_now_state.dart';
 import '../../../domain/focus/focus_views_logic.dart';
 import '../../../domain/tournament_match_card_view_model.dart';
 import '../../widgets/nexa_duo_avatars.dart';
+import 'focus_hero_glass.dart';
 import '../../../../athlete/presentation/public_profile/widgets/profile_photo_viewer.dart';
 
 /// Arte de fundo do Agora (protótipo Focus) — full-bleed atrás da lista.
@@ -179,6 +179,7 @@ class FocusNowHero extends StatelessWidget {
     required this.onOpenMaps,
     required this.onShare,
     this.leadIn,
+    this.partnerName,
     this.phaseEyebrow,
     this.phaseValue,
     this.timeEyebrow,
@@ -202,6 +203,10 @@ class FocusNowHero extends StatelessWidget {
   /// "Como chegar" some: ele já está na arena.
   final bool firstMatchStarted;
   final String? leadIn;
+
+  /// Rei/Rainha da Praia: quem joga ao lado NESTE jogo. Na dupla fixa fica
+  /// `null`, porque o atleta já sabe quem é.
+  final String? partnerName;
 
   /// "Fase de Grupos" / "Mata-mata" — coluna da direita na faixa glass.
   final String? phaseEyebrow;
@@ -236,9 +241,10 @@ class FocusNowHero extends StatelessWidget {
         AppSpacing.lg,
       ),
       child: switch (state) {
-        FocusNowState.called => _Shell(
+        FocusNowState.called => FocusGlassShell(
           child: _CalledBody(
             view: view,
+            partnerName: partnerName,
             calledAt: calledAt,
             walkAwayLabel: walkAwayLabel,
             onAcknowledge: onAcknowledge,
@@ -246,13 +252,14 @@ class FocusNowHero extends StatelessWidget {
             onOpenMaps: onOpenMaps,
           ),
         ),
-        FocusNowState.live || FocusNowState.next => _Shell(
+        FocusNowState.live || FocusNowState.next => FocusGlassShell(
           child: _MatchBody(
             view: view,
             card: card,
             contextTag: contextTag,
             accent: accent,
             leadIn: leadIn,
+            partnerName: partnerName,
             phaseEyebrow: phaseEyebrow,
             phaseValue: phaseValue,
             timeEyebrow: timeEyebrow,
@@ -268,7 +275,7 @@ class FocusNowHero extends StatelessWidget {
               const FocusCampaignSummary(wins: 0, losses: 0),
           onShareCampaign: onShareCampaign,
         ),
-        FocusNowState.idle => _Shell(
+        FocusNowState.idle => FocusGlassShell(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -288,35 +295,6 @@ class FocusNowHero extends StatelessWidget {
   }
 }
 
-/// Casca glass do herói — mesma linguagem dos cards Arena / Grupo / rail.
-class _Shell extends StatelessWidget {
-  const _Shell({required this.child});
-
-  final Widget child;
-
-  static const _radius = 20.0;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(_radius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(_radius),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-          ),
-          child: child,
-        ),
-      ),
-    );
-  }
-}
-
 class _MatchBody extends StatelessWidget {
   const _MatchBody({
     required this.view,
@@ -324,6 +302,7 @@ class _MatchBody extends StatelessWidget {
     required this.contextTag,
     required this.accent,
     required this.leadIn,
+    required this.partnerName,
     required this.phaseEyebrow,
     required this.phaseValue,
     required this.timeEyebrow,
@@ -338,6 +317,7 @@ class _MatchBody extends StatelessWidget {
   final String contextTag;
   final Color accent;
   final String? leadIn;
+  final String? partnerName;
   final String? phaseEyebrow;
   final String? phaseValue;
   final String? timeEyebrow;
@@ -399,6 +379,7 @@ class _MatchBody extends StatelessWidget {
             Expanded(
               child: _Side(
                 duo: v.sideA,
+                partnerName: partnerName,
                 players: card?.teamA.players ?? const [],
               ),
             ),
@@ -417,6 +398,7 @@ class _MatchBody extends StatelessWidget {
             Expanded(
               child: _Side(
                 duo: v.sideB,
+                partnerName: partnerName,
                 players: card?.teamB.players ?? const [],
               ),
             ),
@@ -716,7 +698,7 @@ class _InfoStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Painel interno translúcido — o blur fica só no `_Shell` (evita double blur).
+    // Painel interno translúcido — o blur fica só no `FocusGlassShell` (evita double blur).
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
       decoration: BoxDecoration(
@@ -819,11 +801,18 @@ class _InfoCell extends StatelessWidget {
 }
 
 class _Side extends StatelessWidget {
-  const _Side({required this.duo, required this.players});
+  const _Side({
+    required this.duo,
+    required this.players,
+    required this.partnerName,
+  });
 
   static const _avatarSize = _kFocusHeroAvatarSize;
 
   final DuoView? duo;
+
+  /// Só aparece no lado do atleta.
+  final String? partnerName;
   final List<TournamentMatchCardPlayerViewModel> players;
 
   @override
@@ -859,7 +848,7 @@ class _Side extends StatelessWidget {
               : null,
         ),
         const SizedBox(height: AppSpacing.sm),
-        if (isMe)
+        if (isMe) ...[
           Text(
             'Você',
             textAlign: TextAlign.center,
@@ -869,8 +858,22 @@ class _Side extends StatelessWidget {
               color: colors.onSurface,
               fontWeight: FontWeight.w800,
             ),
-          )
-        else if (nameList.isNotEmpty)
+          ),
+          if (partnerName case final partner?) ...[
+            const SizedBox(height: 2),
+            Text(
+              'com $partner',
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.titleS.copyWith(
+                color: colors.onSurface,
+                fontWeight: FontWeight.w800,
+                fontSize: 12,
+              ),
+            ),
+          ],
+        ] else if (nameList.isNotEmpty)
           Column(
             children: [
               for (var i = 0; i < nameList.length; i++) ...[
@@ -972,6 +975,7 @@ Color _onAccent(Color accent) =>
 class _CalledBody extends StatelessWidget {
   const _CalledBody({
     required this.view,
+    required this.partnerName,
     required this.calledAt,
     required this.walkAwayLabel,
     required this.onAcknowledge,
@@ -980,6 +984,7 @@ class _CalledBody extends StatelessWidget {
   });
 
   final NextMatchView? view;
+  final String? partnerName;
   final String? calledAt;
   final String? walkAwayLabel;
   final VoidCallback onAcknowledge;
@@ -1029,7 +1034,9 @@ class _CalledBody extends StatelessWidget {
             [
               if (view?.numberLabel != null) view!.numberLabel!,
               if (opponent?.name != null)
-                'Sua partida é contra ${opponent!.name}.',
+                partnerName == null
+                    ? 'Sua partida é contra ${opponent!.name}.'
+                    : 'Você joga com $partnerName contra ${opponent!.name}.',
               if (calledAt != null) 'A mesa chamou às $calledAt.',
             ].join(' '),
             textAlign: TextAlign.center,
@@ -1267,7 +1274,7 @@ class _EliminatedBody extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.xxl),
-        _CampaignGlassCard(campaign: campaign),
+        FocusCampaignGlassCard(campaign: campaign),
         if (onShareCampaign != null) ...[
           const SizedBox(height: AppSpacing.lg),
           _ShareCampaignButton(onPressed: onShareCampaign!),
@@ -1296,131 +1303,6 @@ class _ShareCampaignButton extends StatelessWidget {
       ),
       icon: const Icon(Icons.auto_awesome_rounded, size: 18),
       label: const Text('Postar campanha no story'),
-    );
-  }
-}
-
-class _CampaignGlassCard extends StatelessWidget {
-  const _CampaignGlassCard({required this.campaign});
-
-  final FocusCampaignSummary campaign;
-
-  @override
-  Widget build(BuildContext context) {
-    const radius = 20.0;
-    final rank = campaign.groupRank;
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(radius),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'NOSSA CAMPANHA',
-                style: AppTypography.eyebrow.copyWith(
-                  color: Colors.white.withValues(alpha: 0.55),
-                  letterSpacing: 1.1,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Row(
-                children: [
-                  Expanded(
-                    child: _CampaignStat(
-                      icon: Icons.emoji_events_outlined,
-                      iconColor: AppColors.win,
-                      value: '${campaign.wins}',
-                      label: campaign.wins == 1 ? 'VITÓRIA' : 'VITÓRIAS',
-                    ),
-                  ),
-                  _CampaignDivider(),
-                  Expanded(
-                    child: _CampaignStat(
-                      icon: Icons.close_rounded,
-                      iconColor: AppColors.live,
-                      value: '${campaign.losses}',
-                      label: campaign.losses == 1 ? 'DERROTA' : 'DERROTAS',
-                    ),
-                  ),
-                  if (rank != null) ...[
-                    _CampaignDivider(),
-                    Expanded(
-                      child: _CampaignStat(
-                        icon: Icons.bar_chart_rounded,
-                        iconColor: Colors.white.withValues(alpha: 0.85),
-                        value: focusCampaignRankLabel(rank),
-                        label: 'NO GRUPO',
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CampaignDivider extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 1,
-      height: 44,
-      color: Colors.white.withValues(alpha: 0.10),
-    );
-  }
-}
-
-class _CampaignStat extends StatelessWidget {
-  const _CampaignStat({
-    required this.icon,
-    required this.iconColor,
-    required this.value,
-    required this.label,
-  });
-
-  final IconData icon;
-  final Color iconColor;
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Icon(icon, size: 18, color: iconColor),
-        const SizedBox(height: 6),
-        Text(
-          value,
-          style: AppTypography.monoStat.copyWith(
-            color: Colors.white,
-            fontSize: 28,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: AppTypography.eyebrow.copyWith(
-            color: Colors.white.withValues(alpha: 0.7),
-            fontSize: 10,
-            letterSpacing: 0.6,
-          ),
-        ),
-      ],
     );
   }
 }

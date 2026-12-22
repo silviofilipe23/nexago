@@ -76,7 +76,7 @@ void main() {
       summary: summary,
       tournamentDoc: doc,
       tournamentMatches: const [],
-      athleteTeamId: 'team-a',
+      athleteTeamIds: const {'team-a'},
       opponentNames: const {},
     );
 

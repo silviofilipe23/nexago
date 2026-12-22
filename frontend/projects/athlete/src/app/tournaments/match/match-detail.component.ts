@@ -9,6 +9,9 @@ import { AtPanelShellComponent } from '../../painel/at-panel-shell.component';
 import { NxPageLoadingComponent } from '../../shared/loading/nx-page-loading.component';
 import { isKingOfBeachMatch, matchIsCompleted, matchIsLive, matchSetWins, type TournamentMatch } from '../../data/matches-repository';
 import { knockoutRounds } from '../focus/focus-journey';
+import { kobPartnerIdOf, kobPhasesOf } from '../kob/kob-category';
+import { kobAthleteStandingLineOf } from '../kob/kob-journey';
+import { KobJourneyCardComponent } from '../kob/kob-journey-card.component';
 import { bestOfLabelOf, courtLabelOf, currentSetNumberOf, elapsedLabelOf, inProgressCaptionOf, matchNumberLabelOf, ordinalOf, timeLabelOf } from '../tournament-format';
 import {
   campaignOf,
@@ -46,7 +49,8 @@ export interface MatchSideView {
   name: string;
   isMe: boolean;
   players: [DuoPlayer, DuoPlayer];
-  /** "1º do Grupo B" — só existe se a dupla passou por fase de grupos. */
+  /** "1º do Grupo B" — só existe se a dupla passou por fase de grupos. No Rei/Rainha da Praia, no
+   *  lado do atleta, com quem ele joga: "com Bia". */
   seedLine: string | null;
   campaign: CampaignEntry[];
   winner: boolean;
@@ -80,7 +84,7 @@ export interface SetRowView {
  */
 @Component({
   selector: 'app-match-detail',
-  imports: [RouterLink, AtPanelShellComponent, NxPageLoadingComponent, MatchShareDialogComponent, MatchPointByPointComponent, LiveStreamPlayerComponent],
+  imports: [RouterLink, AtPanelShellComponent, NxPageLoadingComponent, MatchShareDialogComponent, MatchPointByPointComponent, LiveStreamPlayerComponent, KobJourneyCardComponent],
   templateUrl: './match-detail.component.html',
   styleUrl: './match-detail.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -232,10 +236,16 @@ export class MatchDetailComponent {
       name: identity.name,
       isMe: identity.mine,
       players: identity.players,
-      seedLine: this.seedLineOf(teamId, categoryMatches),
+      seedLine: m.kob ? this.partnerLineOf(m, side) : this.seedLineOf(teamId, categoryMatches),
       campaign: campaignOf(categoryMatches, teamId, (opponentId) => this.store.duoNameOf(opponentId), knockoutRounds(categoryMatches, m.categoryId)),
       winner: matchIsCompleted(m) && m.winnerId === teamId,
     };
+  }
+
+  private partnerLineOf(m: TournamentMatch, side: 'A' | 'B'): string | null {
+    const myTeamIds = this.store.myTeamIds();
+    const partnerId = sideOf(m, myTeamIds) === side ? kobPartnerIdOf(m, myTeamIds) : null;
+    return partnerId ? `com ${this.store.athleteNameOf(partnerId)}` : null;
   }
 
   /** "1º do Grupo B" — posição final/parcial da dupla no grupo por onde ela passou. */
@@ -346,11 +356,31 @@ export class MatchDetailComponent {
     return Boolean(m && (m.poolId || isKingOfBeachMatch(m)));
   }
 
-  /** Rei/Rainha da Praia: cada lado é uma dupla que só existe nesta rodada, então "como cada
-   *  dupla chegou até aqui" não tem o que contar — a campanha é individual e vive em "Fases". */
+  /** Rei/Rainha da Praia: cada lado é uma dupla que só existe nesta rodada, então a campanha é de
+   *  cada atleta (`athleteCampaigns`), nunca da dupla. */
   protected readonly isKingOfBeach = computed(() => {
     const m = this.match();
     return m ? isKingOfBeachMatch(m) : false;
+  });
+
+  /** O atleta logado está em quadra nesta partida: vê a própria campanha, não a tela de quem assiste. */
+  protected readonly isMyMatch = computed(() => {
+    const m = this.match();
+    return m != null && this.store.mySideOf(m) != null;
+  });
+
+  /** Como cada um dos quatro atletas chegou até este jogo; vazio fora do Rei/Rainha da Praia. */
+  protected readonly athleteCampaigns = computed(() => {
+    const m = this.match();
+    const phases = m?.kob ? kobPhasesOf(this.store.categoryById(m.categoryId), this.store.matchesOfCategory(m.categoryId)) : null;
+    if (!m?.kob || !phases) return [];
+    const { sideA, sideB, isFinal, stage } = m.kob;
+    return [...sideA, ...sideB].map((id) => ({
+      id,
+      name: this.store.athleteNameOf(id),
+      isMe: this.store.myTeamIds().has(id),
+      line: kobAthleteStandingLineOf(phases, id, isFinal ? null : stage) ?? 'Entrou direto na final.',
+    }));
   });
 
   /** "Folga nesta rodada: Ana, Bia" — quem do grupo não joga este jogo. */

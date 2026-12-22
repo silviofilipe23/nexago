@@ -5,6 +5,9 @@ import { categoryUnitLabel, categoryUnitSingular, type TournamentPrize } from '.
 import { isDoubleElimination } from '../../bracket-tree';
 import { campaignShareDataOf, type CampaignShareData } from '../../campaign/campaign-share';
 import { CampaignShareDialogComponent } from '../../campaign/campaign-share-dialog.component';
+import { kobCampaignOf } from '../../kob/kob-campaign';
+import { KobJourneyCardComponent } from '../../kob/kob-journey-card.component';
+import { kobJourneyComputed } from '../../kob/kob-journey-source';
 import { shortCourtLabelOf, timeLabelOf } from '../../tournament-format';
 import {
   byScheduleTime,
@@ -474,7 +477,7 @@ function formatBRL(value: number): string {
  */
 @Component({
   selector: 'app-focus-journey',
-  imports: [RouterLink, CampaignShareDialogComponent],
+  imports: [RouterLink, CampaignShareDialogComponent, KobJourneyCardComponent],
   templateUrl: './focus-journey.component.html',
   styleUrl: './focus-journey.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -508,6 +511,7 @@ export class FocusJourneyComponent {
       players: this.store.duoPlayersOf(teamId),
       categoryName: category.categoryName,
       teamSize: category.teamSize,
+      kob: kobCampaignOf(category, this.store.matchesOfCategory(categoryId)),
       tournamentName: tournament.name,
       locationName: tournament.location || null,
       startAt: tournament.startAt,
@@ -519,17 +523,22 @@ export class FocusJourneyComponent {
    * O card só é oferecido com pelo menos uma partida ENCERRADA na categoria — antes disso não há
    * campanha nenhuma para contar — e nunca em categoria de EQUIPE (trio+): o desenho tem lugar
    * para dois atletas, e `duoPlayersOf` devolve exatamente dois. Melhor não oferecer do que sair
-   * com o elenco pela metade.
+   * com o elenco pela metade. No Rei/Rainha da Praia a campanha é de um atleta só, e o card também.
    */
   protected readonly canShareCampaign = computed(() => {
     const category = this.store.focusCategory();
-    if (!category || category.teamSize != null) return false;
+    if (!category || (category.teamSize != null && !category.kob)) return false;
     return (this.campaignData()?.trajectory.rows.length ?? 0) > 0;
   });
 
+  protected readonly isKingOfBeach = computed(() => this.store.isKingOfBeachCategory(this.store.focusCategoryId()));
+
+  /** A campanha individual no Rei/Rainha da Praia; `null` nos outros formatos. */
+  private readonly kobJourney = kobJourneyComputed(this.store, () => this.store.focusCategoryId());
+
   /** No Rei/Rainha da Praia não há chave para sortear: o que falta são os grupos. */
   protected readonly emptyStepsText = computed(() =>
-    this.store.isKingOfBeachCategory(this.store.focusCategoryId())
+    this.isKingOfBeach()
       ? 'Seus jogos aparecem assim que o organizador sorteia os grupos.'
       : 'Sua chave ainda não foi sorteada.',
   );
@@ -580,6 +589,8 @@ export class FocusJourneyComponent {
    *  dinheiro: pontos por colocação não existem em `tournamentPrizes` (`{position, value,
    *  label}`), e esta tela não inventa número nenhum. */
   private readonly finalPrizeLabel = computed<string | null>(() => {
+    // O prêmio de quem vence é do finalista, não do parceiro que ele escolheu para a final.
+    if (this.isKingOfBeach() && !this.kobJourney()?.isFinalist) return null;
     const champion = this.prizes().find((p) => p.position === 1);
     return champion && champion.value > 0 ? formatBRL(champion.value) : null;
   });
@@ -630,6 +641,10 @@ export class FocusJourneyComponent {
    * nesse momento — ver a doc de `bracketWorstPlaceOf` pro porquê.
    */
   protected readonly guaranteedPrize = computed<TournamentPrize | null>(() => {
+    if (this.isKingOfBeach()) {
+      const place = this.kobJourney()?.guaranteedPlace ?? null;
+      return place == null ? null : guaranteedPrizeOf(this.prizes(), place);
+    }
     if (!this.inKnockout()) return null;
     const worstPlace = bracketWorstPlaceOf(this.store.matches(), this.store.focusCategoryId() ?? '', this.store.myTeamIds());
     if (worstPlace == null) return null;

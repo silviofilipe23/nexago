@@ -365,6 +365,39 @@ categoria **sem chave publicada** cujo `kobConfig` o app antigo também apagou.
 - Encerrar a final conclui a categoria e fecha a votação do destaque. O torneio conclui quando
   todas as categorias têm a final concluída.
 
+## O que o atleta vê
+Uma partida é do atleta quando a **equipe solo** dele está em `kobSideA` ou `kobSideB`. O lado
+dele sai do elenco, e a vitória é `winnerId` igual à chave desse lado. Comparar `teamAId` com a
+equipe do atleta nunca funciona aqui. Vale igual para portal, app e servidor.
+
+- **Partida.** Quem está no elenco não é espectador: vê o jogo pelo próprio lado, com o parceiro
+  daquela rodada. Confronto direto entre equipes, link de equipe e XP não existem no formato.
+- **Pôster.** Fotos e nomes dos dois atletas de cada lado, pelos perfis das equipes solo.
+- **Histórico e estatísticas.** Os jogos contam em jogos, vitórias, aproveitamento e sequência. A
+  linha mostra a dupla adversária, "com" quem o atleta jogou e a fase pelo nome do formato. A
+  dupla de um jogo não aparece em "minhas duplas".
+- **Título.** Só o finalista do lado vencedor. Para o parceiro escolhido, a final conta como
+  vitória, não como título.
+- **Como achar os jogos.** `kobTeamIds array-contains <equipe solo>`, somado às consultas por
+  `teamAId` e `teamBId`, sem repetir partida.
+
+- **Modo Focus.** Fala da campanha individual: posição no grupo, quem passa, folga, próximo jogo
+  com o parceiro e desfecho. Um empate na linha de corte é o organizador quem confirma, então a
+  tela não dá a vaga por certa: o portal diz "Pela tabela, você..." até a fase seguinte ser
+  montada, e o app avisa do empate. Quem ficou de fora lê que ainda pode ser escolhido para a final, até ela ter elenco.
+- **Prêmio garantido** da final só aparece para o finalista, nunca para o parceiro escolhido.
+
+### Tela bloqueada do iPhone
+O card da próxima partida usa o mesmo estado dos outros formatos, então não depende de mudança
+na extensão do iPhone (`next-match-live-activity-kob.ts`).
+
+- Diz com quem o atleta joga: "Com Fabi · Grupo A · Rodada 2". Com dois primeiros nomes iguais no
+  jogo, vai o nome todo. Em jogo o parceiro sai da linha, que divide espaço com o set.
+- Acabados os jogos do atleta, o card **espera** só enquanto a fase seguinte à última que ele
+  jogou está em aberto. Se ela foi montada sem ele, o dia terminou.
+- Ser escolhido como parceiro da final não segura o card de ninguém: qualquer inscrito pode ser.
+  Se for escolhido, o card volta quando ele abrir o Modo Focus.
+
 ## Rules e índices
 **Nenhuma rule nova e nenhum índice novo.**
 
@@ -392,4 +425,8 @@ categoria **sem chave publicada** cujo `kobConfig` o app antigo também apagou.
 - Grupos acima de 8, mais de quatro fases entre a classificatória e a final e critérios de
   desempate configuráveis não existem.
 - O parceiro campeão não recebe título próprio.
-- **No app do atleta**, as fases só aparecem a partir do build da loja que levar esta mudança.
+- **A retrospectiva do ano não conta estes jogos.** `year-recap-callable.ts` ainda lê a partida
+  por equipe.
+- O story de campanha não existe no app para este formato, só o card de campanha do portal.
+- **No app do atleta**, as fases e as telas de "O que o atleta vê" só aparecem a partir do build
+  da loja que levar estas mudanças.

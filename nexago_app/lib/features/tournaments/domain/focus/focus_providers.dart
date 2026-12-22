@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/tournament_inscriptions_repository.dart';
 import '../athlete_tournament_day_providers.dart';
+import '../kob/kob_category.dart';
 import '../tournament_detail_logic.dart';
 import '../tournament_discovery_models.dart';
 import '../tournament_discovery_providers.dart';
@@ -163,6 +164,7 @@ final focusAgoraEliminatedProvider =
   var qualifiers = 2;
   var overallQualifiers = 0;
   var extraQualifiers = 0;
+  KobCategoryState? kob;
   if (detail != null) {
     for (final o in detail.categoryOffers) {
       if (o.id == categoryId) {
@@ -170,6 +172,7 @@ final focusAgoraEliminatedProvider =
         qualifiers = o.qualifiersPerGroup;
         overallQualifiers = o.overallQualifiers;
         extraQualifiers = o.extraQualifiers;
+        kob = o.kob;
         break;
       }
     }
@@ -185,6 +188,7 @@ final focusAgoraEliminatedProvider =
     qualifiersPerGroup: qualifiers,
     overallQualifiers: overallQualifiers,
     extraQualifiers: extraQualifiers,
+    kob: kob,
   );
 });
 

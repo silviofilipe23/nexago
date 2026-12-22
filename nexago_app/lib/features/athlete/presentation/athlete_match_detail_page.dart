@@ -290,12 +290,11 @@ class _MatchDetailTabbedBodyState extends ConsumerState<_MatchDetailTabbedBody> 
   }
 
   List<Widget> _statsSections() {
-    final ourHeader = detail.isParticipantView
-        ? 'Sua dupla'
-        : detail.ourTeam.label;
-    final oppHeader = detail.isParticipantView
-        ? 'Adversário'
-        : detail.opponentTeam.label;
+    // Rei/Rainha da Praia: a dupla é só deste jogo, então vão os nomes.
+    final namesFixedPair = detail.isParticipantView && !detail.isKingOfBeach;
+    final ourHeader = namesFixedPair ? 'Sua dupla' : detail.ourTeam.label;
+    final oppHeader =
+        namesFixedPair ? 'Adversário' : detail.opponentTeam.label;
     final sections = <Widget>[];
 
     if (detail.phase == MatchDetailPhase.scheduled) {

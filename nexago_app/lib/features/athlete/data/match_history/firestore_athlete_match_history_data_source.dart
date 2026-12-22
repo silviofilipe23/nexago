@@ -2,9 +2,10 @@ import '../../../tournaments/data/tournament_match_enrichment_service.dart';
 import '../../../tournaments/data/tournament_matches_repository.dart';
 import '../../../tournaments/data/tournament_teams_repository.dart';
 import '../../../tournaments/data/tournaments_repository.dart';
-import '../../../tournaments/domain/tournament_match.dart';
+import '../../../tournaments/domain/kob/kob_athlete_history.dart';
 import '../../../tournaments/domain/tournament_match_display.dart';
 import '../../../tournaments/domain/tournament_match_status.dart';
+import '../../../tournaments/domain/tournament_matches_logic.dart';
 import '../../domain/match_history/athlete_match_history_logic.dart';
 import '../../domain/match_history/athlete_match_history_mapper.dart';
 import '../../domain/match_history/athlete_match_history_models.dart';
@@ -34,12 +35,13 @@ class FirestoreAthleteMatchHistoryDataSource
       return _emptyBundle(DateTime.now().year);
     }
 
-    final teamIds = await _teamsRepository.teamIdsForAthlete(athleteId);
+    final teams = await _teamsRepository.teamsForAthlete(athleteId);
+    final teamIds = {for (final team in teams) team.id};
     if (teamIds.isEmpty) {
       return _emptyBundle(DateTime.now().year);
     }
 
-    final rawMatches = await _matchesRepository.getByTeamIds(teamIds);
+    final rawMatches = await _matchesRepository.getByAthleteTeams(teams);
     final completed = rawMatches
         .where((m) => TournamentMatchStatus.isCompleted(m.status))
         .toList()
@@ -63,8 +65,8 @@ class FirestoreAthleteMatchHistoryDataSource
 
     final opponentTeamIds = <String>{};
     for (final match in completed) {
-      final athleteTeamId = _athleteTeamId(match, teamIds);
-      if (athleteTeamId == null) continue;
+      final athleteTeamId = athleteTeamIdInMatch(match, teamIds);
+      if (athleteTeamId == null || match.isKingOfBeach) continue;
       final opponentId = match.opponentTeamIdFor(athleteTeamId);
       if (opponentId != null && opponentId.isNotEmpty) {
         opponentTeamIds.add(opponentId);
@@ -78,11 +80,21 @@ class FirestoreAthleteMatchHistoryDataSource
       );
     }
 
+    final kobCards = await _enrichmentService.enrichMatches([
+      for (final match in completed)
+        if (match.isKingOfBeach) match,
+    ]);
+
     final context = AthleteMatchHistoryMapperContext(
       athleteTeamIds: teamIds,
       tournamentNames: tournamentNames,
       teamDisplayNames: teamDisplayNames,
       tournamentDetails: tournamentDetails,
+      kobNames: {
+        for (final card in kobCards)
+          if (kobMatchNamesFor(card, teamIds) case final names?)
+            card.match.id: names,
+      },
     );
 
     final historyItems = completed
@@ -111,12 +123,6 @@ class FirestoreAthleteMatchHistoryDataSource
       tournaments: tournaments,
       seasonSummary: seasonSummary,
     );
-  }
-
-  String? _athleteTeamId(TournamentMatch match, Set<String> teamIds) {
-    if (teamIds.contains(match.teamAId)) return match.teamAId;
-    if (teamIds.contains(match.teamBId)) return match.teamBId;
-    return null;
   }
 
   AthleteMatchHistoryBundle _emptyBundle(int year) {

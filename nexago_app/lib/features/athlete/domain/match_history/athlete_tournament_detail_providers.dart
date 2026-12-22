@@ -2,8 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/auth/auth_providers.dart';
 import '../../data/match_history/athlete_match_history_repository.dart';
+import '../../../tournaments/domain/kob/kob_athlete_history.dart';
 import '../../../tournaments/domain/tournament_discovery_providers.dart';
 import '../../../tournaments/domain/tournament_match_status.dart';
+import '../../../tournaments/domain/tournament_matches_logic.dart';
 import 'athlete_tournament_detail_mapper.dart';
 import 'athlete_tournament_detail_models.dart';
 
@@ -27,10 +29,12 @@ final athleteTournamentDetailProvider = FutureProvider.autoDispose
       .watchTournamentDetail(id)
       .first;
 
-  final teamIds =
-      await ref.read(tournamentTeamsRepositoryProvider).teamIdsForAthlete(uid);
-  final rawMatches =
-      await ref.read(tournamentMatchesRepositoryProvider).getByTeamIds(teamIds);
+  final teams =
+      await ref.read(tournamentTeamsRepositoryProvider).teamsForAthlete(uid);
+  final teamIds = {for (final team in teams) team.id};
+  final rawMatches = await ref
+      .read(tournamentMatchesRepositoryProvider)
+      .getByAthleteTeams(teams);
   final tournamentMatches = rawMatches
       .where(
         (m) =>
@@ -38,21 +42,18 @@ final athleteTournamentDetailProvider = FutureProvider.autoDispose
       )
       .toList();
 
-  String? athleteTeamId;
-  final opponentIds = <String>{};
-  for (final match in tournamentMatches) {
-    if (teamIds.contains(match.teamAId)) {
-      athleteTeamId ??= match.teamAId;
-      final opponent = match.opponentTeamIdFor(match.teamAId);
-      if (opponent != null) opponentIds.add(opponent);
-    }
-    if (teamIds.contains(match.teamBId)) {
-      athleteTeamId ??= match.teamBId;
-      final opponent = match.opponentTeamIdFor(match.teamBId);
-      if (opponent != null) opponentIds.add(opponent);
-    }
-  }
-  if (athleteTeamId == null) return null;
+  final myMatches = [
+    for (final match in tournamentMatches)
+      if (matchSideOfAnyTeam(match, teamIds) != null) match,
+  ];
+  if (myMatches.isEmpty) return null;
+  final opponentIds = {
+    for (final match in myMatches)
+      if (!match.isKingOfBeach)
+        if (match.opponentTeamIdFor(athleteTeamIdInMatch(match, teamIds)!)
+            case final opponent?)
+          opponent,
+  };
 
   final enrichment = ref.read(tournamentMatchEnrichmentServiceProvider);
   final opponentNames = <String, String>{};
@@ -62,12 +63,22 @@ final athleteTournamentDetailProvider = FutureProvider.autoDispose
     );
   }
 
+  final kobCards = await enrichment.enrichMatches([
+    for (final match in myMatches)
+      if (match.isKingOfBeach) match,
+  ]);
+
   return buildAthleteTournamentDetail(
     tournamentId: id,
     summary: summary,
     tournamentDoc: tournamentDoc,
     tournamentMatches: tournamentMatches,
-    athleteTeamId: athleteTeamId,
+    athleteTeamIds: teamIds,
     opponentNames: opponentNames,
+    kobNames: {
+      for (final card in kobCards)
+        if (kobMatchNamesFor(card, teamIds) case final names?)
+          card.match.id: names,
+    },
   );
 });

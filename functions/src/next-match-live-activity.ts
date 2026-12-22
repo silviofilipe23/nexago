@@ -67,12 +67,13 @@ async function loadTeamMatches(
   teamIds: string[],
 ): Promise<NextMatchLite[]> {
   const col = db.collection(artifactsMatchesPath(projectId));
-  const [asA, asB] = await Promise.all([
+  const [asA, asB, asKobRoster] = await Promise.all([
     col.where("teamAId", "in", teamIds).get(),
     col.where("teamBId", "in", teamIds).get(),
+    col.where("kobTeamIds", "array-contains-any", teamIds).get(),
   ]);
   const byId = new Map<string, NextMatchLite>();
-  for (const doc of [...asA.docs, ...asB.docs]) {
+  for (const doc of [...asA.docs, ...asB.docs, ...asKobRoster.docs]) {
     const lite = nextMatchLiteFromData(doc.id, doc.data());
     if (lite.tournamentId === tournamentId) byId.set(doc.id, lite);
   }
@@ -141,7 +142,8 @@ async function computeState(
   const categoryId = next?.categoryId ?? categoryIds[0] ?? "";
 
   const teamNames = new Map<string, string>();
-  if (next) {
+  // No Rei/Rainha da Praia o adversário não é equipe: o nome já vem na partida.
+  if (next && !next.kob) {
     const opponentId = ids.has(next.teamAId) ? next.teamBId : next.teamAId;
     const label = await loadTeamLabel(db, projectId, opponentId);
     if (label) teamNames.set(opponentId, label);

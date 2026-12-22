@@ -93,12 +93,13 @@ class TournamentDetailSummaryCard extends StatelessWidget {
                 valueColor: AppColors.win,
               ),
               _StatCell(label: 'D', value: '${detail.losses}'),
-              _StatCell(
-                label: 'XP',
-                value: '+${detail.xpEarned}',
-                valueColor: AppColors.brand,
-                prefix: '',
-              ),
+              if (detail.xpEarned case final xp?)
+                _StatCell(
+                  label: 'XP',
+                  value: '+$xp',
+                  valueColor: AppColors.brand,
+                  prefix: '',
+                ),
             ],
           ),
         ],

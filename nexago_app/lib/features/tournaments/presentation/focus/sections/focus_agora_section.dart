@@ -37,11 +37,16 @@ import '../focus_rosters.dart';
 import '../focus_section_header.dart';
 import '../../../domain/tournament_detail_logic.dart';
 import '../widgets/focus_day_rail.dart';
+import '../widgets/focus_kob_cards.dart';
 import '../widgets/focus_koc_round_card.dart';
 import '../widgets/focus_lives_card.dart';
 import '../widgets/focus_now_hero.dart';
 import '../widgets/focus_share_match_sheet.dart';
+import '../../../domain/kob/kob_athlete_focus.dart';
+import '../../../domain/kob/kob_athletes.dart';
+import '../../../domain/kob/kob_focus_texts.dart';
 import '../../../domain/kob/kob_labels.dart';
+import '../../../domain/kob/kob_words.dart';
 import '../../../domain/tournament_matches_logic.dart';
 
 /// Seção "Agora": o que o atleta precisa saber nos próximos minutos, seguido da
@@ -156,6 +161,7 @@ class FocusAgoraSection extends ConsumerWidget {
           qualifiersPerGroup: qualifiers,
           overallQualifiers: offer?.overallQualifiers ?? 0,
           extraQualifiers: offer?.extraQualifiers ?? 0,
+          kob: offer?.kob,
         );
     final state = focusNowStateWithCampaignOf(
       next,
@@ -207,9 +213,35 @@ class FocusAgoraSection extends ConsumerWidget {
         ? ref.watch(kocRosterNamesProvider(next.id)).valueOrNull
         : null;
 
+    // Rei/Rainha da Praia: a dupla muda a cada rodada, então o "Agora" fala do
+    // atleta (com quem joga, em que lugar está, quando folga).
+    final kobState = offer?.kob;
+    final kobFocus = kobState == null
+        ? null
+        : kobAthleteFocusOf(
+            state: kobState,
+            categoryMatches: categoryMatches,
+            myTeamIds: athleteTeamIds,
+          );
+    final kobAthletes = KobAthletes.fromCards(cards);
+    final kobWords = _kobWordsOf(next?.categoryId ?? categoryId);
+    final nextKob = next?.kob;
+    final nextPartnerId = nextKob?.partnerOf(
+      athleteTeamIdInMatch(next!, athleteTeamIds) ?? '',
+    );
+    final standingLines =
+        kobFocus == null ||
+                nextKob == null ||
+                nextKob.isFinal ||
+                next?.categoryId != categoryId
+            ? const <String>[]
+            : kobStandingLines(kobFocus, kobWords);
+
     final phaseMeta = _phaseMetaOf(next);
     final dayItems = _dayRailItems(entries, byId);
-    final campaign = state == FocusNowState.eliminated && categoryId != null
+    final showsKobHero = next == null && kobFocus != null;
+    final campaign = (state == FocusNowState.eliminated || showsKobHero) &&
+            categoryId != null
         ? focusCampaignSummaryOf(
             matches: categoryMatches,
             categoryId: categoryId!,
@@ -239,6 +271,13 @@ class FocusAgoraSection extends ConsumerWidget {
             phaseLabel: kingOfCourtPhaseLabel(next).toUpperCase(),
             onOpenMaps: athleteFirstMatchStarted(day) ? null : _openMaps,
           )
+        else if (showsKobHero)
+          FocusKobHero(
+            focus: kobFocus,
+            athletes: kobAthletes,
+            words: kobWords,
+            campaign: campaign ?? const FocusCampaignSummary(wins: 0, losses: 0),
+          )
         else
           FocusNowHero(
             state: state,
@@ -256,7 +295,17 @@ class FocusAgoraSection extends ConsumerWidget {
                 ? 'Você perdeu ${standing!.lastLossPhase != null ? 'em ${standing.lastLossPhase!.toLowerCase()}' : 'na chave dos vencedores'}. '
                       'Ainda dá título — pela repescagem o caminho passa pela '
                       'final dos perdedores.'
-                : null,
+                : nextKob == null
+                ? null
+                : kobNextMatchSentence(
+                    nextKob,
+                    athleteTeamIds,
+                    kobAthletes,
+                    kobWords,
+                  ),
+            partnerName: nextPartnerId == null
+                ? null
+                : kobAthletes.nameOf(nextPartnerId),
             phaseEyebrow: phaseMeta.$1,
             phaseValue: phaseMeta.$2,
             timeEyebrow: _timeEyebrowOf(next, now),
@@ -287,6 +336,10 @@ class FocusAgoraSection extends ConsumerWidget {
               FocusBracketSide.eliminated => 'Eliminado desta chave',
             },
           ),
+        ],
+        if (standingLines.isNotEmpty) ...[
+          const FocusSectionHeader(label: 'ONDE VOCÊ ESTÁ'),
+          FocusKobStandingCard(lines: standingLines),
         ],
         FocusDayRail(
           items: dayItems,
@@ -376,6 +429,14 @@ class FocusAgoraSection extends ConsumerWidget {
     );
   }
 
+  /// As palavras no gênero da categoria do jogo, que pode não ser a que está em
+  /// foco.
+  KobWords _kobWordsOf(String? id) {
+    final offer =
+        tournament.categoryOffers.where((o) => o.id == id).firstOrNull;
+    return offer == null ? KobWords.male : kobWordsForCategory(offer);
+  }
+
   TournamentCategoryOffer? _offerOf() {
     for (final offer in tournament.categoryOffers) {
       if (offer.id == categoryId) return offer;
@@ -418,10 +479,10 @@ class FocusAgoraSection extends ConsumerWidget {
     final kob = m.kob;
     if (kob != null) {
       if (kob.isFinal) return ('Fase', 'Final');
-      final group = kobGroupLabel(kob);
+      // A célula é estreita: o nome da fase por extenso já está no topo.
       return (
-        kobPhaseLabel(kob),
-        [if (group != null) group, 'Rodada ${m.round}'].join(' · '),
+        kobGroupLabel(kob) ?? '${kob.stage ?? 1}ª fase',
+        'Rodada ${m.round}',
       );
     }
     if (m.poolId.trim().isNotEmpty) {

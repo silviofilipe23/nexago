@@ -86,6 +86,10 @@ class TournamentTeam {
   /// Equipe nomeada (trio pra cima), não dupla.
   bool get isLargeRoster => (teamSize ?? 0) > 2 || memberIds.length > 2;
 
+  /// Inscrição de um atleta só: sem segundo jogador e fora das equipes grandes.
+  /// É a equipe com que se joga o Rei/Rainha da Praia.
+  bool get isSolo => memberIds.length == 1 && !isLargeRoster;
+
   bool containsPlayer(String uid) {
     final id = uid.trim();
     if (id.isEmpty) return false;

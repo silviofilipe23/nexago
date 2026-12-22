@@ -180,6 +180,30 @@ String? matchSideOfAnyTeam(TournamentMatch match, Set<String> teamIds) {
   return null;
 }
 
+/// A equipe do atleta que joga este DUELO, ou `null`. No Rei/Rainha da Praia é a
+/// equipe solo dele, que está no elenco do lado.
+String? athleteTeamIdInMatch(TournamentMatch match, Set<String> teamIds) =>
+    teamIds.where((id) => match.sideOfTeam(id) != null).firstOrNull;
+
+/// A chave do lado do atleta (`teamAId`/`teamBId`), que é o que `winnerId` e o
+/// placar usam. Na dupla fixa é o próprio id da equipe.
+String? athleteSideKey(TournamentMatch match, Set<String> teamIds) =>
+    switch (matchSideOfAnyTeam(match, teamIds)) {
+      'A' => match.teamAId.trim(),
+      'B' => match.teamBId.trim(),
+      _ => null,
+    };
+
+/// Junta listas de partidas sem repetir: o mesmo jogo chega por mais de uma
+/// consulta (as duas equipes do atleta, ou dois atletas do elenco).
+List<TournamentMatch> dedupeMatchesById(
+  Iterable<List<TournamentMatch>> lists,
+) =>
+    {
+      for (final list in lists)
+        for (final match in list) match.id: match,
+    }.values.toList();
+
 /// Alguma das equipes do atleta venceu a partida. No Rei/Rainha da Praia o
 /// `winnerId` é a chave de lado da dupla daquele jogo, nunca o id do atleta:
 /// comparar os dois na mão daria derrota em toda vitória.

@@ -1,4 +1,5 @@
 import { matchIsCompleted } from '../../data/matches-repository';
+import type { KobCampaign } from '../kob/kob-campaign';
 import { outcomeOf, sideOf } from '../tournament-live.selectors';
 import { campaignPlacementOf, type CampaignPlacement, type PlacementMatch } from './campaign-share';
 
@@ -21,7 +22,8 @@ export interface CampaignRegistrationLike {
   tournamentId: string;
   categoryId: string;
   teamId: string | null;
-  /** `null` = dupla clássica; 3–5 = categoria de equipe, que não recebe card. */
+  /** `null` = dupla clássica; 3–5 = categoria de equipe, que não recebe card; 1 = individual, que só
+   *  recebe no Rei/Rainha da Praia. */
   teamSize: number | null;
 }
 
@@ -50,6 +52,8 @@ export interface RecentCampaign {
   tournamentName: string;
   /** `null` enquanto o doc do torneio (que carrega as categorias) ainda não chegou. */
   categoryName: string | null;
+  /** Preenchido só no Rei/Rainha da Praia. */
+  kob: KobCampaign | null;
   placement: CampaignPlacement;
   wins: number;
   losses: number;
@@ -61,6 +65,8 @@ export interface RecentCampaignSource {
   registrations: readonly CampaignRegistrationLike[];
   tournamentsById: ReadonlyMap<string, CampaignTournamentLike>;
   categoryNameOf: (tournamentId: string, categoryId: string) => string | null;
+  /** Rei/Rainha da Praia: a categoria no formato; ausente ou `null` = outro formato. */
+  kobOf?: (tournamentId: string, categoryId: string) => KobCampaign | null;
   matches: readonly RecentCampaignMatch[];
   myTeamIds: ReadonlySet<string>;
   now: Date;
@@ -93,7 +99,8 @@ export function recentCampaignsOf(source: RecentCampaignSource): RecentCampaign[
 
   for (const registration of source.registrations) {
     // Equipe (trio+) não recebe card: a arte desenha dois atletas. Mesmo portão das outras entradas.
-    if (registration.teamSize != null || !registration.teamId) continue;
+    const kob = source.kobOf?.(registration.tournamentId, registration.categoryId) ?? null;
+    if ((registration.teamSize != null && !kob) || !registration.teamId) continue;
 
     const tournament = source.tournamentsById.get(registration.tournamentId);
     if (!tournament || tournament.isCancelled) continue;
@@ -119,7 +126,8 @@ export function recentCampaignsOf(source: RecentCampaignSource): RecentCampaign[
       teamId: registration.teamId,
       tournamentName: tournament.name,
       categoryName: source.categoryNameOf(registration.tournamentId, registration.categoryId),
-      placement: campaignPlacementOf(mine, registration.categoryId, source.myTeamIds),
+      kob,
+      placement: campaignPlacementOf(mine, registration.categoryId, source.myTeamIds, kob),
       wins,
       losses: decided.length - wins,
       referenceAt,

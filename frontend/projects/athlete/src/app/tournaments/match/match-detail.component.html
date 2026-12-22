@@ -157,6 +157,26 @@
             <p class="md-sits-out">{{ sitsOut }}</p>
           }
 
+          @if (athleteCampaigns().length > 0) {
+            <section class="md-card">
+              <span class="md-kicker">Como cada atleta chegou até aqui</span>
+              <h2 class="md-card-title">Campanha no torneio</h2>
+              <div class="md-campaigns">
+                @for (athlete of athleteCampaigns(); track athlete.id) {
+                  <div class="md-campaign">
+                    <h3 class="md-campaign-name">
+                      {{ athlete.name }}
+                      @if (athlete.isMe) {
+                        <span class="md-you">· você</span>
+                      }
+                    </h3>
+                    <p class="md-campaign-empty">{{ athlete.line }}</p>
+                  </div>
+                }
+              </div>
+            </section>
+          }
+
           @if (!isKingOfBeach()) {
           <section class="md-card">
             <span class="md-kicker">Como cada dupla chegou até aqui</span>
@@ -192,6 +212,9 @@
         </div>
 
         <div class="md-col md-col--side">
+          @if (isMyMatch()) {
+            <app-kob-journey-card [categoryId]="m.categoryId" />
+          }
           @if (nextRound(); as next) {
             <div class="md-next">
               <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v3a5 5 0 0 1-10 0z" /><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" /><path d="M12 12v4M9 20h6M10 16h4" /></svg>

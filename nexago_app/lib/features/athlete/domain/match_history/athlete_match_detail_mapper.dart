@@ -3,6 +3,8 @@ import 'package:intl/intl.dart';
 import '../../../ranking/domain/ranking_display_helpers.dart';
 import 'package:nexago_app/core/profiles/app_user_profile.dart';
 import 'package:nexago_app/core/time/nexago_event_timezone.dart';
+import '../../../tournaments/domain/kob/kob_side_teams.dart';
+import '../../../tournaments/domain/kob/kob_words.dart';
 import '../../../tournaments/domain/tournament_match.dart';
 import '../../../tournaments/domain/tournament_match_point_event.dart';
 import '../../../tournaments/domain/tournament_match_display.dart';
@@ -26,11 +28,12 @@ class AthleteMatchDetailMapperContext {
     this.displayNameOverrides = const {},
     this.categoryLabelOverride,
     this.pointEvents = const [],
+    this.kobWords = KobWords.male,
   });
 
   final String athleteUid;
 
-  /// Dupla do atleta logado; `null` = modo espectador (A vs B).
+  /// Lado do atleta logado (`athleteSideKey`); `null` = modo espectador (A vs B).
   final String? perspectiveTeamId;
   final String tournamentName;
   final String venueLabel;
@@ -39,28 +42,51 @@ class AthleteMatchDetailMapperContext {
   final Map<String, String> displayNameOverrides;
   final String? categoryLabelOverride;
   final List<TournamentMatchPointEvent> pointEvents;
+
+  /// Rei/Rainha da Praia: as palavras no gênero da categoria.
+  final KobWords kobWords;
+
+  /// No Rei/Rainha da Praia [teams] traz as equipes solo; aqui elas viram as
+  /// duas duplas deste jogo.
+  AthleteMatchDetailMapperContext _withSidesOf(TournamentMatch match) =>
+      AthleteMatchDetailMapperContext(
+        athleteUid: athleteUid,
+        perspectiveTeamId: perspectiveTeamId,
+        tournamentName: tournamentName,
+        venueLabel: venueLabel,
+        teams: {...teams, ...kobSideTeams(match, teams)},
+        profiles: profiles,
+        displayNameOverrides: displayNameOverrides,
+        categoryLabelOverride: categoryLabelOverride,
+        pointEvents: pointEvents,
+        kobWords: kobWords,
+      );
 }
 
 AthleteMatchDetail? mapMatchToDetail({
   required TournamentMatch match,
   required AthleteMatchDetailMapperContext context,
 }) {
-  final perspective = context.perspectiveTeamId?.trim();
+  final resolved =
+      match.isKingOfBeach ? context._withSidesOf(match) : context;
+  final perspective = resolved.perspectiveTeamId?.trim();
   if (perspective != null && perspective.isNotEmpty) {
-    return _mapParticipantDetail(match: match, context: context);
+    return _mapParticipantDetail(match: match, context: resolved);
   }
-  return _mapSpectatorDetail(match: match, context: context);
+  return _mapSpectatorDetail(match: match, context: resolved);
 }
 
 AthleteMatchDetail? _mapParticipantDetail({
   required TournamentMatch match,
   required AthleteMatchDetailMapperContext context,
 }) {
+  // A chave do lado: na dupla fixa é o id da equipe, no Rei/Rainha da Praia é
+  // a dupla daquele jogo.
   final athleteTeamId = context.perspectiveTeamId!.trim();
-  final opponentTeamId = match.opponentTeamIdFor(athleteTeamId);
+  final opponentTeamId = _otherSideKey(match, athleteTeamId);
   if (opponentTeamId == null) return null;
 
-  final isWin = match.athleteTeamWon(athleteTeamId);
+  final isWin = match.winnerId?.trim() == athleteTeamId;
   final perspectiveTeamId = athleteTeamId;
 
   return _buildDetail(
@@ -69,6 +95,7 @@ AthleteMatchDetail? _mapParticipantDetail({
     isParticipantView: true,
     result: isWin ? AthleteMatchResult.win : AthleteMatchResult.loss,
     ourTeam: _teamSide(
+      match: match,
       teamId: athleteTeamId,
       description: safeMatchTeamDescription(
         match.teamAId == athleteTeamId
@@ -83,6 +110,7 @@ AthleteMatchDetail? _mapParticipantDetail({
       isCurrentUser: true,
     ),
     opponentTeam: _teamSide(
+      match: match,
       teamId: opponentTeamId,
       description: safeMatchTeamDescription(
         match.teamAId == opponentTeamId
@@ -100,6 +128,15 @@ AthleteMatchDetail? _mapParticipantDetail({
   );
 }
 
+String? _otherSideKey(TournamentMatch match, String sideKey) {
+  final other = switch (sideKey) {
+    _ when sideKey == match.teamAId.trim() => match.teamBId,
+    _ when sideKey == match.teamBId.trim() => match.teamAId,
+    _ => '',
+  };
+  return other.isEmpty ? null : other;
+}
+
 AthleteMatchDetail _mapSpectatorDetail({
   required TournamentMatch match,
   required AthleteMatchDetailMapperContext context,
@@ -114,8 +151,9 @@ AthleteMatchDetail _mapSpectatorDetail({
     isParticipantView: false,
     result: AthleteMatchResult.loss,
     ourTeam: _teamSide(
+      match: match,
       teamId: teamAId.isNotEmpty ? teamAId : 'team_a',
-      description: safeMatchTeamDescription(match.teamADescription),
+      description: _spectatorDescription(match, 'A', context.kobWords),
       roleLabel: 'DUPLA A',
       athleteUid: context.athleteUid,
       teams: context.teams,
@@ -123,8 +161,9 @@ AthleteMatchDetail _mapSpectatorDetail({
       displayNameOverrides: context.displayNameOverrides,
     ),
     opponentTeam: _teamSide(
+      match: match,
       teamId: teamBId.isNotEmpty ? teamBId : 'team_b',
-      description: safeMatchTeamDescription(match.teamBDescription),
+      description: _spectatorDescription(match, 'B', context.kobWords),
       roleLabel: 'DUPLA B',
       athleteUid: context.athleteUid,
       teams: context.teams,
@@ -134,6 +173,20 @@ AthleteMatchDetail _mapSpectatorDetail({
     perspectiveTeamId: perspectiveTeamId,
     participantWin: false,
   );
+}
+
+/// A vaga do Rei/Rainha da Praia só tem o rótulo da colocação, gravado no
+/// masculino.
+String? _spectatorDescription(
+  TournamentMatch match,
+  String side,
+  KobWords words,
+) {
+  final label = safeMatchTeamDescription(
+    side == 'A' ? match.teamADescription : match.teamBDescription,
+  );
+  if (label == null || !match.isVacantKingOfBeach) return label;
+  return words.sideText(label);
 }
 
 AthleteMatchDetail _buildDetail({
@@ -247,6 +300,7 @@ AthleteMatchDetail _buildDetail({
         ? match.winnerId!.trim()
         : null,
     isMatchLive: phase == MatchDetailPhase.live,
+    isKingOfBeach: match.isKingOfBeach,
   );
 }
 
@@ -404,6 +458,7 @@ String _spectatorResultBadge({
       fallbackDescription: winner == match.teamAId.trim()
           ? match.teamADescription
           : match.teamBDescription,
+      isKingOfBeach: match.isKingOfBeach,
     );
     if (label.isNotEmpty) return '$label VENCEU';
   }
@@ -417,6 +472,7 @@ String _teamDisplayLabel({
   required Map<String, AppUserProfile> profiles,
   required String? fallbackDescription,
   Map<String, String> displayNameOverrides = const {},
+  bool isKingOfBeach = false,
 }) {
   final team = teams[teamId];
   if (team != null) {
@@ -429,7 +485,7 @@ String _teamDisplayLabel({
   }
   final desc = fallbackDescription?.trim() ?? '';
   if (desc.isNotEmpty) return desc;
-  return teamId;
+  return isKingOfBeach ? '' : teamId;
 }
 
 String _dateTimeLabel(DateTime? at) {
@@ -449,6 +505,7 @@ String _venueLabel(TournamentMatch match, String contextVenue) {
 }
 
 MatchTeamSide _teamSide({
+  required TournamentMatch match,
   required String teamId,
   required String? description,
   required String roleLabel,
@@ -489,6 +546,10 @@ MatchTeamSide _teamSide({
       : '';
   var label = pairLabel;
   if (label.isEmpty) label = description?.trim() ?? '';
+  // Rei/Rainha da Praia: a dupla é só deste jogo. Sem página de equipe e sem a
+  // chave de lado na tela.
+  final isOneGamePair = match.isKingOfBeach;
+  if (label.isEmpty && isOneGamePair) label = 'A definir';
   if (label.isEmpty && isCurrentUser) label = 'Minha dupla';
   if (label.isEmpty && teamId.isNotEmpty) label = teamId;
 
@@ -497,7 +558,7 @@ MatchTeamSide _teamSide({
     label: label,
     roleLabel: roleLabel,
     isCurrentUser: isCurrentUser || team?.containsPlayer(athleteUid) == true,
-    teamId: teamId.isNotEmpty ? teamId : null,
+    teamId: teamId.isNotEmpty && !isOneGamePair ? teamId : null,
   );
 }
 
@@ -576,7 +637,7 @@ List<MatchDetailPlayByPlayGroup> _playByPlayGroups({
     perspectiveTeamId: perspectiveTeamId,
     ourTeamLabel: ourTeam.label,
     opponentTeamLabel: opponentTeam.label,
-    isParticipantView: isParticipantView,
+    isParticipantView: isParticipantView && !match.isKingOfBeach,
     pointEvents: pointEvents,
   );
 }

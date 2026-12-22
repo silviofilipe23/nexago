@@ -1,5 +1,6 @@
 import type { ArenaMatch, ArenaTeam } from '../data/teams-repository';
 import type { AthletePublicProfile } from '../data/public-profiles-repository';
+import { kobGame } from '../tournaments/kob/kob-testing';
 import {
   buildMatchRow,
   duoNameOf,
@@ -55,6 +56,23 @@ function makeRow(overrides: Partial<PublicProfileMatchRow> = {}): PublicProfileM
     ...overrides,
   };
 }
+
+describe('buildMatchRow no Rei/Rainha da Praia', () => {
+  const NAMES: Record<string, string> = { b: 'Bia', c: 'Cida', d: 'Duda' };
+  const kobMatch: ArenaMatch = { ...kobGame({ id: 'k1', matchNumber: 1, round: 2, sideA: ['b', 'c'], sideB: ['solo', 'd'], score: '15-21' }), matchEndedAt: new Date(2026, 9, 24) };
+  const rowOf = (match: ArenaMatch) => buildMatchRow(match, new Set(['duo', 'solo']), new Map([['t1', 'Open']]), () => 'Rivais', (id) => NAMES[id] ?? null);
+
+  it('mostra a dupla adversária, com quem jogou e a fase, e soma como vitória', () => {
+    const row = rowOf(kobMatch)!;
+    expect([row.result, row.opponent, row.contextLabel, row.score]).toEqual(['W', 'Bia / Cida', 'Open · Classificatória · com Duda', '1–0']);
+  });
+
+  it('conta na sequência junto com a dupla fixa', () => {
+    const duo = rowOf(makeMatch({ teamAId: 'duo', winnerId: 'duo' }))!;
+    expect(winStreakOf([rowOf(kobMatch)!, duo])).toBe(2);
+    expect(duo.contextLabel).toBe('Open · Final');
+  });
+});
 
 describe('public-profile-activity', () => {
   describe('teamDisplayName', () => {

@@ -1,17 +1,19 @@
 import type { Firestore } from 'firebase/firestore';
+import { fetchAthleteMatches } from '../data/athlete-matches';
 import { fetchPublicProfilesByIds, type AthletePublicProfile } from '../data/public-profiles-repository';
 import { fetchTeamRankingGeneral } from '../data/rankings-repository';
 import {
   completedMatchSetWins,
-  fetchMatchesForTeam,
   fetchTeamsByIds,
-  fetchTeamsForAthlete,
   matchIsCompleted,
   roundFullLabel,
   type ArenaMatch,
   type ArenaTeam,
 } from '../data/teams-repository';
 import { fetchTournamentNamesByIds } from '../data/tournaments-repository';
+import { kobHistoryTextOf, matchRosterTeamIds } from '../tournaments/kob/kob-history';
+import { kobAthleteNameOf } from '../tournaments/kob/kob-identity';
+import { outcomeOf, sideOf } from '../tournaments/tournament-live.selectors';
 import { initialsOf } from './profile-format';
 
 /**
@@ -120,29 +122,35 @@ export function matchScoreLabel(match: ArenaMatch, athleteIsTeamA: boolean): str
   return `${mine}–${theirs}`;
 }
 
-/** Linha do histórico. Devolve null quando a partida não é do atleta ou não tem data/vencedor. */
+/** Linha do histórico. Devolve null quando a partida não é do atleta ou não tem data/vencedor.
+ *  `athleteNameOf` dá nome às inscrições individuais, no formato em que a dupla só vale para o jogo. */
 export function buildMatchRow(
   match: ArenaMatch,
   athleteTeamIds: ReadonlySet<string>,
   tournamentNames: ReadonlyMap<string, string>,
   resolveOpponentName: (teamId: string, fallback: string | null) => string,
+  athleteNameOf: (soloTeamId: string) => string | null = () => null,
 ): PublicProfileMatchRow | null {
-  const athleteIsTeamA = athleteTeamIds.has(match.teamAId);
-  const athleteTeamId = athleteIsTeamA ? match.teamAId : athleteTeamIds.has(match.teamBId) ? match.teamBId : null;
-  if (!athleteTeamId || !match.winnerId) return null;
+  const outcome = outcomeOf(match, athleteTeamIds);
+  if (!outcome) return null;
+  const athleteIsTeamA = sideOf(match, athleteTeamIds) === 'A';
   const date = match.matchEndedAt ?? match.scheduleTime;
   if (!date) return null;
 
-  const opponent = athleteIsTeamA
-    ? resolveOpponentName(match.teamBId, match.teamBDescription)
-    : resolveOpponentName(match.teamAId, match.teamADescription);
+  const kob = kobHistoryTextOf(match, athleteTeamIds, athleteNameOf);
+  const opponent = kob
+    ? kob.opponentName
+    : athleteIsTeamA
+      ? resolveOpponentName(match.teamBId, match.teamBDescription)
+      : resolveOpponentName(match.teamAId, match.teamADescription);
+  const phase = kob ? [kob.phaseLabel, kob.partnerLabel] : [roundFullLabel(match.matchType)];
   const tournamentName = tournamentNames.get(match.tournamentId);
   return {
     id: match.id,
     date,
-    result: match.winnerId === athleteTeamId ? 'W' : 'L',
+    result: outcome === 'win' ? 'W' : 'L',
     opponent,
-    contextLabel: [tournamentName, roundFullLabel(match.matchType)].filter((part) => part).join(' · '),
+    contextLabel: [tournamentName, ...phase].filter((part) => part).join(' · '),
     score: matchScoreLabel(match, athleteIsTeamA),
     dateLabel: DATE_FMT.format(date),
     tournamentId: match.tournamentId,
@@ -174,37 +182,29 @@ export async function loadPublicProfileActivity(db: Firestore, projectId: string
   if (!projectId || !uid) return EMPTY_PUBLIC_PROFILE_ACTIVITY;
 
   try {
-    const teams = await fetchTeamsForAthlete(db, projectId, uid);
-    if (teams.length === 0) return EMPTY_PUBLIC_PROFILE_ACTIVITY;
+    const { teams, myTeamIds, matches: played } = await fetchAthleteMatches(db, projectId, uid);
+    const completed = played.filter(matchIsCompleted);
+    if (teams.length === 0 && completed.length === 0) return EMPTY_PUBLIC_PROFILE_ACTIVITY;
 
-    const [matchesByTeam, teamRanking] = await Promise.all([
-      Promise.all(teams.map((team) => fetchMatchesForTeam(db, projectId, team.id))),
-      fetchTeamRankingGeneral(db, projectId),
-    ]);
-
-    const rankByTeamId = new Map(teamRanking.map((row, index) => [row.id, index + 1]));
-    const teamIds = new Set(teams.map((team) => team.id));
-
-    // Um mesmo jogo aparece nas duas queries (teamA/teamB) quando as duas duplas são do atleta.
-    const completedById = new Map<string, ArenaMatch>();
-    for (const match of matchesByTeam.flat()) {
-      if (matchIsCompleted(match)) completedById.set(match.id, match);
-    }
-    const completed = [...completedById.values()];
-
-    // As duplas adversárias precisam ser resolvidas por id: o `teamDescription` da partida é a
-    // origem da vaga na planta ("2º Grupo C"), não o nome de quem jogou.
-    const opponentIds = [...new Set(completed.flatMap((m) => [m.teamAId, m.teamBId]).filter((id) => id && !teamIds.has(id)))];
-    const [opponentTeams, tournamentNames] = await Promise.all([
-      fetchTeamsByIds(db, projectId, opponentIds),
+    // Quem jogou precisa ser resolvido por id: o `teamDescription` da partida é a origem da vaga na
+    // planta ("2º Grupo C"), não o nome de quem jogou.
+    const listedIds = new Set(teams.map((team) => team.id));
+    const otherIds = [...new Set(completed.flatMap(matchRosterTeamIds).filter((id) => !listedIds.has(id)))];
+    const [teamRanking, otherTeams, tournamentNames] = await Promise.all([
+      // O ranking só entra na linha de cada equipe: quem jogou apenas sozinho não precisa dele.
+      teams.length > 0 ? fetchTeamRankingGeneral(db, projectId) : [],
+      fetchTeamsByIds(db, projectId, otherIds),
       fetchTournamentNamesByIds(db, completed.map((m) => m.tournamentId)),
     ]);
+    const rankByTeamId = new Map(teamRanking.map((row, index) => [row.id, index + 1]));
 
-    const allTeams = new Map<string, ArenaTeam>([...opponentTeams, ...teams.map((team) => [team.id, team] as const)]);
+    const allTeams = new Map<string, ArenaTeam>([...otherTeams, ...teams.map((team) => [team.id, team] as const)]);
     const profiles = await fetchPublicProfilesByIds(db, [...allTeams.values()].flatMap((team) => [team.player1Id, team.player2Id]));
+    const nameOf = (id: string, fallback: string | null): string => duoNameOf(id, allTeams, profiles, fallback);
+    const athleteNameOf = (id: string): string | null => kobAthleteNameOf(allTeams, profiles, id);
 
     const matches = completed
-      .map((match) => buildMatchRow(match, teamIds, tournamentNames, (id, fallback) => duoNameOf(id, allTeams, profiles, fallback)))
+      .map((match) => buildMatchRow(match, myTeamIds, tournamentNames, nameOf, athleteNameOf))
       .filter((row): row is PublicProfileMatchRow => row != null)
       .sort((a, b) => b.date.getTime() - a.date.getTime());
 

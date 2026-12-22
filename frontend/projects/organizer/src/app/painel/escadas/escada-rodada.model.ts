@@ -370,6 +370,12 @@ export function filterGroups(groups: readonly LadderGroup[], filter: GroupFilter
   });
 }
 
+/** Quantos grupos cada filtro mostra. */
+export function filterCounts(groups: readonly LadderGroup[]): Record<GroupFilter, number> {
+  const count = (filter: GroupFilter) => filterGroups(groups, filter).length;
+  return { all: count('all'), pending: count('pending'), contested: count('contested'), walkover: count('walkover') };
+}
+
 /** O que acontece ao fechar a rodada agora, para a confirmação. */
 export function closeRoundMessage(groups: readonly LadderGroup[], isFinal: boolean): string {
   const open = groups.filter((g) => g.status === 'open');

@@ -2,6 +2,7 @@ import { type ScoringProfile } from '@nexago/sports';
 import {
   closeRoundMessage,
   draftFromGame,
+  filterCounts,
   filterGroups,
   formatDateTime,
   groupSituation,
@@ -132,6 +133,17 @@ describe('escada-rodada.model · situação do grupo', () => {
     );
     expect(filterGroups(groups, 'pending').length).toBe(2);
     expect(filterGroups(groups, 'walkover').length).toBe(1);
+  });
+
+  it('a contagem de cada filtro bate com o que ele mostra', () => {
+    const groups = [
+      group(),
+      group({ resultStatus: 'contested' }),
+      group({ walkovers: [{ uid: 'p4', reason: 'no_proposal' }] }),
+      withScores([[6, 4], [6, 3], [6, 2]]),
+    ];
+    expect(filterCounts(groups)).toEqual({ all: 4, pending: 2, contested: 1, walkover: 1 });
+    expect(filterCounts([])).toEqual({ all: 0, pending: 0, contested: 0, walkover: 0 });
   });
 
   it('a confirmação do fechamento conta o que muda', () => {

@@ -24,7 +24,7 @@ class AthleteHomeShortcutsGrid extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final trainingBadge = ref.watch(athleteTrainingNewFeedbackCountProvider);
-    // Mesma regra do card do Squad: só com o recurso ligado e para quem é
+    // Atalho do Squad: só com o recurso ligado e para quem é
     // embaixador (abre o Squad) ou tem convite em aberto (abre o convite).
     final squad = ref.watch(squadEntryProvider);
     final squadInvite = squad.member == null ? squad.invite : null;

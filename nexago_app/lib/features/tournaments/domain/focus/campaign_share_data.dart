@@ -2,6 +2,7 @@ import '../tournament_match.dart';
 import '../tournament_match_display.dart';
 import '../tournament_match_status.dart';
 import 'focus_journey_logic.dart';
+import '../tournament_matches_logic.dart';
 
 /// Onde a campanha terminou. Decidido SÓ pelo `matchType`, nunca por rodada: a
 /// disputa de 3º lugar recebe o mesmo `round` da final, e decidir por rodada
@@ -22,14 +23,14 @@ CampaignPlacement campaignPlacementOf(
   final mine = matches
       .where((m) =>
           m.categoryId == categoryId &&
-          (myTeamIds.contains(m.teamAId) || myTeamIds.contains(m.teamBId)))
+          matchSideOfAnyTeam(m, myTeamIds) != null)
       .toList();
 
   String? outcome(TournamentMatch m) {
     if (!TournamentMatchStatus.isCompleted(m.status)) return null;
     final winner = m.winnerId?.trim() ?? '';
     if (winner.isEmpty) return null;
-    return myTeamIds.contains(winner) ? 'win' : 'loss';
+    return matchWonByAnyTeam(m, myTeamIds) ? 'win' : 'loss';
   }
 
   final finals = mine.where(isFinalMatchTypeOf).toList();
@@ -155,7 +156,7 @@ CampaignShareData buildCampaignShareData({
       matches.where((m) => m.categoryId == categoryId).toList();
   final mine = categoryMatches
       .where((m) =>
-          (myTeamIds.contains(m.teamAId) || myTeamIds.contains(m.teamBId)) &&
+          matchSideOfAnyTeam(m, myTeamIds) != null &&
           TournamentMatchStatus.isCompleted(m.status))
       .toList()
     ..sort((a, b) => a.matchNumber.compareTo(b.matchNumber));
@@ -167,9 +168,9 @@ CampaignShareData buildCampaignShareData({
   final matchRows = <CampaignMatchRow>[];
 
   for (final m in mine) {
-    final iAmA = myTeamIds.contains(m.teamAId);
+    final iAmA = matchSideOfAnyTeam(m, myTeamIds) == 'A';
     final winner = m.winnerId?.trim() ?? '';
-    final won = winner.isNotEmpty && myTeamIds.contains(winner);
+    final won = winner.isNotEmpty && matchWonByAnyTeam(m, myTeamIds);
     won ? wins++ : losses++;
 
     var mySets = 0;

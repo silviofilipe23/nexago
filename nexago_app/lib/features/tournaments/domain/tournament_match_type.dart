@@ -22,6 +22,10 @@ abstract final class TournamentMatchType {
   static const kocSemifinal = 'koc_semifinal';
   static const kocFinal = 'koc_final';
 
+  /// Rei/Rainha da Praia: jogos do rodízio (fases 1 e 2) e a final.
+  static const kobRound = 'kob_round';
+  static const kobFinal = 'kob_final';
+
   /// Caixa baixa com `_` virando espaço — mesma normalização do backend.
   static String canonicalKey(String matchType) =>
       matchType.trim().toLowerCase().replaceAll('_', ' ');
@@ -32,6 +36,20 @@ abstract final class TournamentMatchType {
   /// nasça blindado em vez de vazar até alguém lembrar de atualizar esta linha.
   static bool isKingOfCourt(String matchType) =>
       canonicalKey(matchType).startsWith('koc ');
+
+  /// Partida do Rei/Rainha da Praia (`docs/business-rules/king-of-beach.md`).
+  ///
+  /// É um duelo (dois lados e um vencedor), mas cada lado é uma dupla montada
+  /// só para aquele jogo: `teamAId`/`teamBId` guardam uma chave sintética
+  /// (`kobside_…`) SEM doc em `teams`, e as pessoas estão no elenco da partida.
+  /// Testa o prefixo pelo mesmo motivo de [isKingOfCourt].
+  static bool isKingOfBeach(String matchType) =>
+      canonicalKey(matchType).startsWith('kob ');
+
+  /// A final do Rei/Rainha da Praia. O grupo "F" também existe na
+  /// classificatória (6+ grupos), então só o tipo identifica a final.
+  static bool isKingOfBeachFinal(String matchType) =>
+      canonicalKey(matchType) == 'kob final';
 
   /// Partida de duelo: dois lados e um vencedor.
   static bool isDuel(String matchType) => !isKingOfCourt(matchType);

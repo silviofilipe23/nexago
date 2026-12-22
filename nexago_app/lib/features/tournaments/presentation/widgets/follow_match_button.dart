@@ -35,6 +35,9 @@ class FollowMatchButton extends ConsumerWidget {
   final bool compact;
 
   bool get _isFollowable {
+    // Rei/Rainha da Praia fica de fora: o placar da tela bloqueada nomeia os
+    // lados pela equipe, e aqui cada lado é uma dupla de um jogo só.
+    if (match.isKingOfBeach) return false;
     return TournamentMatchStatus.isScheduled(match.status) ||
         TournamentMatchStatus.isInProgress(match.status);
   }

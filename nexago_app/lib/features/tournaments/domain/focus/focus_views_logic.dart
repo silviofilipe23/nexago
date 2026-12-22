@@ -4,6 +4,7 @@ import '../tournament_group_standings_logic.dart';
 import '../tournament_match.dart';
 import '../tournament_match_display.dart';
 import '../tournament_match_status.dart';
+import '../tournament_matches_logic.dart';
 
 /// Views puras da experiência "acompanhar o dia": linha do tempo do atleta e a
 /// leitura do grupo. Porte de `focus/focus-views.ts` do portal do atleta.
@@ -212,18 +213,15 @@ class FocusViewContext {
   final TournamentMatch? nextMatch;
 }
 
-String? _sideOf(TournamentMatch m, Set<String> myTeamIds) {
-  if (myTeamIds.contains(m.teamAId)) return 'A';
-  if (myTeamIds.contains(m.teamBId)) return 'B';
-  return null;
-}
+String? _sideOf(TournamentMatch m, Set<String> myTeamIds) =>
+    matchSideOfAnyTeam(m, myTeamIds);
 
 TimelineOutcome? _outcomeOf(TournamentMatch m, Set<String> myTeamIds) {
   if (_sideOf(m, myTeamIds) == null) return null;
   if (!TournamentMatchStatus.isCompleted(m.status)) return null;
   final winner = m.winnerId?.trim() ?? '';
   if (winner.isEmpty) return null;
-  return myTeamIds.contains(winner)
+  return matchWonByAnyTeam(m, myTeamIds)
       ? TimelineOutcome.win
       : TimelineOutcome.loss;
 }
@@ -347,12 +345,13 @@ DuoView _duoViewOf(
   FocusViewContext ctx,
   String teamId,
   String? description,
-  String poolId,
-) {
+  String poolId, {
+  required bool isMe,
+}) {
   return DuoView(
     teamId: teamId,
     name: ctx.duoNameOf(teamId, description),
-    isMe: ctx.myTeamIds.contains(teamId),
+    isMe: isMe,
     standingLine: standingLineOf(ctx, teamId, poolId),
   );
 }
@@ -366,7 +365,10 @@ NextMatchView? nextMatchViewOf(FocusViewContext ctx, DateTime now) {
   if (m == null) return null;
 
   final live = TournamentMatchStatus.isInProgress(m.status);
-  final iAmA = ctx.myTeamIds.contains(m.teamAId);
+  // Pelo LADO, não pelo id: no Rei/Rainha da Praia o id do lado é a chave da
+  // dupla daquele jogo, que nunca é igual à equipe do atleta.
+  final mySide = _sideOf(m, ctx.myTeamIds);
+  final iAmA = mySide == 'A';
   final checkIn = iAmA ? m.checkInTeamAStatus : m.checkInTeamBStatus;
   final number = matchNumberLabelForCard(m);
 
@@ -387,8 +389,20 @@ NextMatchView? nextMatchViewOf(FocusViewContext ctx, DateTime now) {
     checkedIn: checkIn.trim().toLowerCase() == 'present',
     live: live,
     liveScoreLine: liveScoreLineOf(m),
-    sideA: _duoViewOf(ctx, m.teamAId, m.teamADescription, m.poolId),
-    sideB: _duoViewOf(ctx, m.teamBId, m.teamBDescription, m.poolId),
+    sideA: _duoViewOf(
+      ctx,
+      m.teamAId,
+      m.teamADescription,
+      m.poolId,
+      isMe: mySide == 'A',
+    ),
+    sideB: _duoViewOf(
+      ctx,
+      m.teamBId,
+      m.teamBDescription,
+      m.poolId,
+      isMe: mySide == 'B',
+    ),
   );
 }
 
@@ -396,6 +410,10 @@ NextMatchView? nextMatchViewOf(FocusViewContext ctx, DateTime now) {
 /// cru do Firestore, que em muitos torneios começa em zero), "Quartas" no
 /// mata-mata.
 String _compactPhaseOf(FocusViewContext ctx, TournamentMatch m) {
+  // Rei/Rainha da Praia: a coluna é estreita, e o rótulo inteiro
+  // ("Classificatória · Grupo A · Rodada 2") não cabe nela.
+  final kob = m.kob;
+  if (kob != null) return kob.isFinal ? 'Final' : 'R${m.round}';
   if (m.poolId.isNotEmpty) {
     final pool = ctx.matches.where((o) => o.poolId == m.poolId).toList();
     return 'R${poolRoundDisplayNumberOf(pool, m)}';
@@ -439,7 +457,7 @@ List<TimelineEntry> timelineOf(
 
   for (final m in dayTimeline) {
     final outcome = _outcomeOf(m, myTeamIds);
-    final iAmA = myTeamIds.contains(m.teamAId);
+    final iAmA = _sideOf(m, myTeamIds) == 'A';
     final opponentId = iAmA ? m.teamBId : m.teamAId;
     final opponentDescription = iAmA ? m.teamBDescription : m.teamADescription;
     final live = TournamentMatchStatus.isInProgress(m.status);

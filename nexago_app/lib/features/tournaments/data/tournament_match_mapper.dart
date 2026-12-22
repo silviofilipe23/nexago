@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../domain/kob/kob_match_info.dart';
 import '../domain/tournament_match.dart';
 import '../domain/tournament_match_live_score.dart';
 import '../domain/tournament_match_medical_timeout.dart';
@@ -85,6 +86,7 @@ abstract final class TournamentMatchMapper {
       liveScore: _liveScore(data['liveScore']),
       scoringProfile: ScoringRules.profileFromRaw(data['scoringProfile']),
       currentGame: _gamePoints(data['currentGame']),
+      kob: KobMatchInfo.fromMatchData(_str(data['matchType']) ?? '', data),
     );
   }
 

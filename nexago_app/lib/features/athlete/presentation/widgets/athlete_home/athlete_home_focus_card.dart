@@ -21,6 +21,7 @@ import 'athlete_home_hero.dart' show athleteHomeHeroAssetFor;
 import 'athlete_home_now_hero.dart'
     show AthleteHomeNowTopRow, kAthleteHomeNowHeroHeight;
 import 'athlete_home_tour.dart';
+import '../../../../tournaments/domain/tournament_matches_logic.dart';
 
 /// Card do Modo Focus na Início, no dia do evento: o "Agora" do protótipo.
 ///
@@ -122,7 +123,7 @@ TournamentMatchCardTeamViewModel? _opponentOf(
 ) {
   // King of the Court não tem lado: "vs" uma dupla só seria mentira.
   if (!match.isDuel) return null;
-  final iAmA = myTeamIds.contains(match.teamAId.trim());
+  final iAmA = matchSideOfAnyTeam(match, myTeamIds) == 'A';
   if (card != null) return iAmA ? card.teamB : card.teamA;
   final description =
       (iAmA ? match.teamBDescription : match.teamADescription)?.trim() ?? '';

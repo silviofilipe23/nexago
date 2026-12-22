@@ -72,6 +72,9 @@ bool hasPendingKnockoutInCategory(
 ) {
   return matches.any((m) =>
       m.categoryId == categoryId &&
+      // O rodízio do Rei/Rainha da Praia não é mata-mata: sem isto o atleta
+      // leria "aguardando definição da chave" o torneio inteiro.
+      !m.isKingOfBeach &&
       !m.isGroupMatch &&
       m.poolId.isEmpty &&
       !TournamentMatchStatus.isCompleted(m.status) &&
@@ -96,6 +99,9 @@ bool eliminatedFromKnockout(
     // um rally — deixa de classificar pela TABELA. O `poolId` da rodada já
     // bloquearia aqui, mas depender disso é frágil: a intenção fica explícita.
     if (m.isKingOfCourt) return false;
+    // No Rei/Rainha da Praia perder um jogo do rodízio não elimina ninguém, e
+    // o `winnerId` é uma chave de lado: toda vitória pareceria derrota aqui.
+    if (m.isKingOfBeach) return false;
     if (m.categoryId != categoryId || m.isGroupMatch || m.poolId.isNotEmpty) {
       return false;
     }

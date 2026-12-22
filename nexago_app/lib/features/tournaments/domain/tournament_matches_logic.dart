@@ -155,8 +155,10 @@ String matchStatusLabel(String status) {
 /// A dupla está NESTA partida.
 ///
 /// Numa rodada King of the Court não há dois lados: a dupla está no ELENCO.
+/// No Rei/Rainha da Praia há dois lados, mas eles são duplas de um jogo só: o
+/// atleta (equipe solo) está no elenco da partida, nunca em `teamAId`/`teamBId`.
 /// Este é o único ponto do app que decide "esta partida é minha", então tratar
-/// os dois formatos aqui é o que faz a rodada aparecer no Focus, na agenda e na
+/// os formatos aqui é o que faz a rodada aparecer no Focus, na agenda e na
 /// convocação sem espalhar o formato por todas as telas.
 bool matchInvolvesTeam(TournamentMatch match, String teamId) {
   final id = teamId.trim();
@@ -164,8 +166,25 @@ bool matchInvolvesTeam(TournamentMatch match, String teamId) {
   if (match.isKingOfCourt) {
     return match.kocTeamIds.any((rosterId) => rosterId.trim() == id);
   }
-  return match.teamAId.trim() == id || match.teamBId.trim() == id;
+  return match.sideOfTeam(id) != null;
 }
+
+/// Lado (`'A'`/`'B'`) em que joga alguma das equipes do atleta num DUELO, ou
+/// `null`. Cobre o Rei/Rainha da Praia pelo elenco; a rodada King of the Court
+/// não tem lado e devolve sempre `null`.
+String? matchSideOfAnyTeam(TournamentMatch match, Set<String> teamIds) {
+  for (final teamId in teamIds) {
+    final side = match.sideOfTeam(teamId);
+    if (side != null) return side;
+  }
+  return null;
+}
+
+/// Alguma das equipes do atleta venceu a partida. No Rei/Rainha da Praia o
+/// `winnerId` é a chave de lado da dupla daquele jogo, nunca o id do atleta:
+/// comparar os dois na mão daria derrota em toda vitória.
+bool matchWonByAnyTeam(TournamentMatch match, Set<String> teamIds) =>
+    teamIds.any(match.athleteTeamWon);
 
 bool matchInvolvesAnyTeam(TournamentMatch match, Set<String> teamIds) {
   if (teamIds.isEmpty) return false;

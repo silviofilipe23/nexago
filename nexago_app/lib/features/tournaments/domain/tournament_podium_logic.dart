@@ -1,3 +1,6 @@
+import 'kob/kob_athletes.dart';
+import 'kob/kob_category.dart';
+import 'kob/kob_phases_view.dart';
 import 'tournament_discovery_models.dart';
 import 'tournament_listing_status.dart';
 import 'tournament_match.dart';
@@ -202,10 +205,50 @@ List<TournamentCategoryPodium> tournamentPodiumsByCategory({
   ];
 }
 
+/// Pódio do Rei/Rainha da Praia: três ATLETAS, não três duplas. Quem leva o
+/// título é a finalista do lado vencedor; a parceira que ela escolheu para a
+/// final não sobe ao pódio por isso.
+TournamentCategoryPodium _kingOfBeachPodiumForCategory(
+  TournamentCategoryOffer category,
+  List<TournamentMatchCardViewModel> categoryCards,
+) {
+  final podium = buildKobPhasesView(
+    state: category.kob ?? const KobCategoryState(config: KobConfig.fallback),
+    categoryMatches: [for (final card in categoryCards) card.match],
+  ).podium;
+  final athletes = KobAthletes.fromCards(categoryCards);
+  final byPlace = <int, String?>{
+    1: podium?.champion,
+    2: podium?.runnerUp,
+    3: podium?.third,
+  };
+
+  return TournamentCategoryPodium(
+    categoryId: category.id,
+    categoryName: category.name,
+    places: [
+      for (final entry in byPlace.entries)
+        if ((entry.value ?? '').isNotEmpty)
+          TournamentPodiumPlace(
+            place: entry.key,
+            teamId: entry.value!,
+            teamName: athletes.nameOf(entry.value!),
+            prizeValue: _prizeValueFor(category.prizes, entry.key),
+            players: [
+              if (athletes.playerOf(entry.value!) case final player?) player,
+            ],
+          ),
+    ],
+  );
+}
+
 TournamentCategoryPodium _podiumForCategory(
   TournamentCategoryOffer category,
   List<TournamentMatchCardViewModel> categoryCards,
 ) {
+  if (category.isKingOfBeach) {
+    return _kingOfBeachPodiumForCategory(category, categoryCards);
+  }
   final podium = computeCategoryPodiumFromMatches(
     categoryCards.map((c) => c.match),
   );

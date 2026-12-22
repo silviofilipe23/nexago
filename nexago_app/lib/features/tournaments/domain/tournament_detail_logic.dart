@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../../../core/formatting/app_currency_format.dart';
 import '../../../core/theme/app_colors.dart';
+import 'kob/kob_words.dart';
 import 'tournament_detail_model.dart';
 import 'tournament_category_spots.dart';
 import 'tournament_discovery_labels.dart';
@@ -76,7 +77,7 @@ String tournamentDetailAboutText(TournamentDetail detail) {
 
 String tournamentDetailFormatSummary(TournamentDetail detail) {
   final formats = detail.categoryOffers
-      .map((o) => bracketFormatLabel(o.bracketFormat))
+      .map(tournamentCategoryFormatName)
       .where((s) => s.isNotEmpty)
       .toSet()
       .toList();
@@ -282,12 +283,26 @@ String bracketFormatLabel(String raw) {
     'groups knockout' => 'Fase de Grupos + Mata-mata',
     'groups repechage' => 'Grupos + repescagem',
     'round robin' => 'Todos contra todos',
+    // Sem a categoria na mão não dá para concordar o gênero: quem tem a oferta
+    // usa [tournamentCategoryFormatName].
+    'king of beach' => 'Rei/Rainha da Praia',
     _ when n.contains('pool') && n.contains('se') =>
       'Fase de Grupos + Mata-mata',
     _ when n.contains('grupos') || n.contains('grupo') =>
       'Fase de Grupos + Mata-mata',
     _ => raw,
   };
+}
+
+/// Palavras do Rei/Rainha da Praia no gênero da categoria.
+KobWords kobWordsForCategory(TournamentCategoryOffer offer) =>
+    KobWords.of(female: tournamentCategoryGenderTag(offer) == 'FEMININO');
+
+/// Nome do formato da categoria como o atleta lê. No Rei/Rainha da Praia o
+/// nome concorda com o gênero: "Rainha da Praia" na feminina.
+String tournamentCategoryFormatName(TournamentCategoryOffer offer) {
+  if (offer.isKingOfBeach) return kobWordsForCategory(offer).fullTitle;
+  return bracketFormatLabel(offer.bracketFormat);
 }
 
 /// O formato que VALE para a categoria.
@@ -365,7 +380,7 @@ String tournamentCategorySubtitle(TournamentCategoryOffer offer) {
   final feeLabel = fee > 0
       ? 'R\$ ${fee.toStringAsFixed(fee.truncateToDouble() == fee ? 0 : 2)}'
       : 'Grátis';
-  final format = bracketFormatLabel(offer.bracketFormat);
+  final format = tournamentCategoryFormatName(offer);
   if (format.isEmpty) return feeLabel;
   return '$feeLabel · $format';
 }
@@ -434,7 +449,7 @@ String tournamentCategoryPrizeSubtitle(TournamentCategoryOffer offer) {
       parts.add(_titleCaseWords(tag));
     }
   }
-  final format = bracketFormatLabel(offer.bracketFormat);
+  final format = tournamentCategoryFormatName(offer);
   if (format.isNotEmpty) parts.add(format);
   return parts.join(' · ');
 }
@@ -572,7 +587,7 @@ String tournamentCategoryGenderTag(TournamentCategoryOffer offer) {
 }
 
 String tournamentCategoryFormatTag(TournamentCategoryOffer offer) {
-  final label = bracketFormatLabel(offer.bracketFormat);
+  final label = tournamentCategoryFormatName(offer);
   return label.isEmpty ? 'FORMATO A CONFIRMAR' : label.toUpperCase();
 }
 
@@ -586,7 +601,7 @@ String tournamentCategoryShortFormatTag(TournamentCategoryOffer offer) {
     return 'Dupla eliminatória';
   }
   if (categoryHasGroupsPhase(offer)) return 'Grupos';
-  final label = bracketFormatLabel(offer.bracketFormat);
+  final label = tournamentCategoryFormatName(offer);
   if (label.isEmpty) return 'A confirmar';
   final lower = label.toLowerCase();
   if (lower.contains('eliminat')) return 'Eliminatórias';

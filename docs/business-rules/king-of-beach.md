@@ -392,5 +392,4 @@ categoria **sem chave publicada** cujo `kobConfig` o app antigo também apagou.
 - Grupos acima de 8, mais de quatro fases entre a classificatória e a final e critérios de
   desempate configuráveis não existem.
 - O parceiro campeão não recebe título próprio.
-- **App da loja sem suporte a fases variáveis** mostra só o que conhece (classificatória,
-  segunda fase de grupo único e final). Categoria com mais fases pede o app atualizado.
+- **No app do atleta**, as fases só aparecem a partir do build da loja que levar esta mudança.

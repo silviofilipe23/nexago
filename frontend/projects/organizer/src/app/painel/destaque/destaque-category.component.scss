@@ -229,6 +229,81 @@ og-card.ct-card-box {
   }
 }
 
+// ── Ao vivo ─────────────────────────────────────────────────────────────────
+
+.ct-live-kick {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--nx-win);
+}
+
+.ct-pulse {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--nx-win);
+  box-shadow: 0 0 0 0 rgb(43 209 126 / 50%);
+  animation: ct-pulse 1.8s var(--nx-ease-out) infinite;
+}
+
+@keyframes ct-pulse {
+  70% {
+    box-shadow: 0 0 0 7px rgb(43 209 126 / 0%);
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 rgb(43 209 126 / 0%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ct-pulse {
+    animation: none;
+  }
+}
+
+.ct-linkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--nx-line);
+  border-radius: var(--nx-r-2);
+  background: var(--nx-surface-0);
+  color: var(--nx-text-dim);
+
+  og-icon {
+    flex: none;
+  }
+}
+
+.ct-linkbox-text {
+  overflow: hidden;
+  font-family: var(--nx-font-mono);
+  font-size: 12px;
+  color: var(--nx-text-mute);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ct-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.ct-ok {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--nx-win);
+}
+
 // ── Totais ──────────────────────────────────────────────────────────────────
 
 .ct-kpis {
@@ -361,7 +436,8 @@ td.ct-empty {
 }
 
 @media (max-width: 640px) {
-  .ct-kpis {
+  .ct-kpis,
+  .ct-actions {
     grid-template-columns: 1fr;
   }
 }

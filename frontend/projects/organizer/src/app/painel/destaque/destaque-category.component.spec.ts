@@ -148,11 +148,58 @@ describe('DestaqueCategoryComponent (O3)', () => {
     expect(el.querySelector('.ct-count')!.textContent!.trim()).toBe('0 votos');
   });
 
-  it('ainda aberta: parcial ao vivo, sem anunciar', async () => {
-    await mount(standingFixture('c3', 'final_stretch'), closedTally({ winnerUids: [], closedBy: null, closedAtMs: null }));
-    expect(el.textContent).toContain('PLACAR ESCONDIDO');
-    expect(el.textContent).toContain('Helena Prates');
+  const liveTally = (extra: Partial<VotingTally> = {}): VotingTally =>
+    closedTally({ winnerUids: [], closedBy: null, closedAtMs: null, updatedAtMs: Date.UTC(2026, 11, 20, 18, 42), ...extra });
+
+  it('reta final: parcial ao vivo, placar escondido para o público, sem anunciar', async () => {
+    await mount(standingFixture('c3', 'final_stretch'), liveTally());
+    expect(el.querySelector('.ct-head-tag')!.textContent).toContain('Placar escondido para o público');
+    expect(el.querySelector('.ct-closes')!.textContent).toContain('Reta final: só você vê quem está na frente');
     expect(el.textContent).toContain('36%');
     expect(buttonByText('Marcar como anunciado')).toBeUndefined();
+  });
+
+  it('aberta: mostra quem está na frente, a hora da recontagem e quando fecha', async () => {
+    await mount(standingFixture('c3', 'open'), liveTally());
+    const hero = el.querySelector('.ct-hero')!.textContent!;
+    expect(hero).toContain('Na frente agora');
+    expect(hero).toContain('Helena Prates');
+    expect(hero).toContain('36% dos pontos · dupla com Bia Rocha');
+    expect(el.querySelector('.ct-rank-head')!.textContent).toContain('Apuração parcial · atualizada às 15:42');
+    expect(el.querySelector('.ct-closes')!.textContent).toContain('Fecha quando você lançar o placar da final');
+  });
+
+  it('aberta com empate no topo: mostra as duas e "Empate na frente"', async () => {
+    await mount(standingFixture('c3', 'open'), liveTally({ rows: [tallyRow('h', 'Helena Prates', 40, 45), tallyRow('l', 'Lívia Antunes', 40, 45), tallyRow('s', 'Sofia Camargo', 9, 10)] }));
+    const hero = el.querySelector('.ct-hero')!.textContent!;
+    expect(hero).toContain('Empate na frente');
+    expect(hero).toContain('Lívia Antunes');
+    expect(hero).toContain('45% dos pontos cada');
+  });
+
+  it('aberta sem votos: ninguém na frente e o ranking avisa que os votos aparecem ao chegar', async () => {
+    await mount(standingFixture('c3', 'open'), liveTally({ rows: [], totalPoints: 0, athleteVoters: 0, publicVoters: 0 }));
+    expect(el.querySelector('.ct-hero')!.textContent).toContain('Ninguém votou ainda');
+    expect(el.querySelector('.ct-live-kick')!.textContent!.trim()).toBe('Ao vivo');
+    expect(el.querySelector('.ct-empty')!.textContent).toContain('Os votos aparecem aqui assim que chegarem.');
+  });
+
+  it('copiar link põe o endereço da votação da categoria na área de transferência', async () => {
+    const writeText = jasmine.createSpy('writeText').and.resolveTo();
+    spyOnProperty(navigator, 'clipboard', 'get').and.returnValue({ writeText } as unknown as Clipboard);
+    await mount(standingFixture('c3', 'open'), liveTally());
+    expect(el.querySelector('.ct-linkbox')!.textContent).toContain('/votacao/t1/c3');
+    buttonByText('Copiar link')!.click();
+    await fixture.whenStable();
+    expect(writeText).toHaveBeenCalledWith(jasmine.stringMatching(/^https:\/\/.+\/votacao\/t1\/c3$/));
+    expect(el.querySelector('.ct-ok')!.textContent).toContain('Link copiado.');
+  });
+
+  it('navegador que não deixa copiar mostra o endereço para copiar à mão', async () => {
+    spyOnProperty(navigator, 'clipboard', 'get').and.returnValue({ writeText: () => Promise.reject(new Error('denied')) } as unknown as Clipboard);
+    await mount(standingFixture('c3', 'open'), liveTally());
+    buttonByText('Copiar link')!.click();
+    await fixture.whenStable();
+    expect(el.querySelector('.ct-error')!.textContent).toContain('/votacao/t1/c3');
   });
 });

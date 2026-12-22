@@ -1,6 +1,6 @@
 import { friendlyPrizeDrawError } from '../data/prize-draw-errors';
 import { spTimeLabel } from '../data/schedule-format';
-import type { VotingConfig, VotingPhase, VotingStandings, VotingTally } from '../data/tournament-voting';
+import type { VotingConfig, VotingPhase, VotingStandings, VotingTally, VotingTallyRow } from '../data/tournament-voting';
 
 /** Regras de exibição do Destaque no painel (O2 acompanhar, O3 categoria). Puras: os
  *  componentes só desenham o que sai daqui. Números de voto vêm SEMPRE do `votingTallies`
@@ -182,6 +182,17 @@ export function winnersOf(tally: VotingTally | null, standing: VotingStandings |
   return (standing?.winners ?? []).map((w) => ({ uid: w.uid, name: w.name, teamLabel: w.teamLabel, photoUrl: w.photoUrl ?? photos.get(w.uid) ?? null }));
 }
 
+/** Quem está na frente agora: todos os empatados com mais pontos; sem voto, ninguém. */
+export function liveLeaders(tally: VotingTally | null): VotingTallyRow[] {
+  const top = tally?.rows.reduce((max, r) => Math.max(max, r.points), 0) ?? 0;
+  return top > 0 ? tally!.rows.filter((r) => r.points === top) : [];
+}
+
+/** "Apuração parcial · atualizada às 15:42" (a recontagem roda a cada minuto). */
+export function partialTallyLabel(updatedAtMs: number | null): string {
+  return updatedAtMs == null ? 'Apuração parcial' : `Apuração parcial · atualizada às ${spTimeLabel(new Date(updatedAtMs))}`;
+}
+
 export function announcedAtLabel(ms: number): string {
   return `Anunciado às ${spTimeLabel(new Date(ms))}`;
 }
@@ -235,8 +246,11 @@ export function categoryTitle(phase: VotingPhase): string {
   return CATEGORY_TITLES[phase];
 }
 
-/** Selo do cabeçalho do O3: encerrada ainda não é pública (laranja); anunciada mostra a hora (verde, já é pública). */
+/** Selo do cabeçalho do O3: aberta (verde); reta final esconde o placar do público (laranja);
+ *  encerrada ainda não é pública (laranja); anunciada mostra a hora (verde, já é pública). */
 export function categoryHeaderTag(standing: Pick<VotingStandings, 'phase' | 'announcedAtMs'>): Situation {
+  if (standing.phase === 'open') return { text: 'Aberta', tone: 'open' };
+  if (standing.phase === 'final_stretch') return { text: 'Placar escondido para o público', tone: 'hidden' };
   if (standing.phase === 'closed') return { text: 'Resultado ainda não é público', tone: 'hidden' };
   if (standing.phase === 'announced' && standing.announcedAtMs != null) return { text: announcedAtLabel(standing.announcedAtMs), tone: 'open' };
   return situationLabel(standing.phase);

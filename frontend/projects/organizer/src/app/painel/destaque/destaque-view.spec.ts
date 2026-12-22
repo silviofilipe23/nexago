@@ -10,6 +10,8 @@ import {
   closedNote,
   friendlyAnnounceError,
   isVotingOff,
+  liveLeaders,
+  partialTallyLabel,
   overviewKpis,
   overviewRows,
   placementLabel,
@@ -229,7 +231,20 @@ describe('cabeçalho e card do O3', () => {
   it('selo: encerrada não é pública; anunciada mostra a hora', () => {
     expect(categoryHeaderTag({ phase: 'closed', announcedAtMs: null })).toEqual({ text: 'Resultado ainda não é público', tone: 'hidden' });
     expect(categoryHeaderTag({ phase: 'announced', announcedAtMs: Date.UTC(2026, 11, 20, 21, 50) })).toEqual({ text: 'Anunciado às 18:50', tone: 'open' });
-    expect(categoryHeaderTag({ phase: 'open', announcedAtMs: null }).text).toBe('ABERTA');
+    expect(categoryHeaderTag({ phase: 'open', announcedAtMs: null })).toEqual({ text: 'Aberta', tone: 'open' });
+    expect(categoryHeaderTag({ phase: 'final_stretch', announcedAtMs: null })).toEqual({ text: 'Placar escondido para o público', tone: 'hidden' });
+  });
+
+  it('na frente agora: todos os empatados no topo; sem voto, ninguém', () => {
+    const tie = tallyFixture({ rows: [tallyRow('a', 'Ana', 30, 40), tallyRow('b', 'Bia', 30, 40), tallyRow('c', 'Cris', 15, 20)] });
+    expect(liveLeaders(tie).map((r) => r.uid)).toEqual(['a', 'b']);
+    expect(liveLeaders(tallyFixture({ rows: [tallyRow('a', 'Ana', 0, 0)] }))).toEqual([]);
+    expect(liveLeaders(null)).toEqual([]);
+  });
+
+  it('apuração parcial mostra a hora da última recontagem quando existe', () => {
+    expect(partialTallyLabel(Date.UTC(2026, 11, 20, 18, 42))).toBe('Apuração parcial · atualizada às 15:42');
+    expect(partialTallyLabel(null)).toBe('Apuração parcial');
   });
 
   it('ano do evento na parede de São Paulo e nome de arquivo sem acento', () => {

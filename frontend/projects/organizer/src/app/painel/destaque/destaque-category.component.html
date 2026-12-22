@@ -92,10 +92,65 @@
       </div>
     </div>
   } @else if (isLive()) {
-    <div class="ct-col">
-      <ng-container *ngTemplateOutlet="tallyKpis" />
-      <ng-container *ngTemplateOutlet="tallyTable" />
-      <ng-container *ngTemplateOutlet="privacyCard" />
+    <div class="ct-grid">
+      <div class="ct-col">
+        <div class="ct-hero">
+          <div class="ct-star" aria-hidden="true"><og-icon name="trendingUp" [size]="24" /></div>
+          <div class="ct-hero-text">
+            <div class="ct-kick ct-accent">{{ standing()!.awardLabel }}</div>
+            <div class="ct-live-kick"><span class="ct-pulse" aria-hidden="true"></span>{{ leaderKick() }}</div>
+            @for (l of leaders(); track l.uid) {
+              <div class="ct-winner">{{ l.name }}</div>
+            } @empty {
+              <div class="ct-winner ct-winner-none">Ninguém votou ainda</div>
+            }
+            <div class="ct-winner-line">{{ leaderLine() }}</div>
+          </div>
+          @if (standing()!.prizeText) {
+            <div class="ct-hero-tags"><span class="ct-prize">{{ standing()!.prizeText }}</span></div>
+          }
+        </div>
+
+        <og-card class="ct-card-box ct-share">
+          <div class="ct-note-head">
+            <og-icon class="ct-accent" name="megaphone" [size]="18" />
+            <h3 class="ct-h3">Divulgue a votação</h3>
+          </div>
+          <p class="ct-mute ct-flush">Mande o link no grupo do torneio ou mostre o QR code na arena. Quanto mais gente votar, mais o destaque vale.</p>
+          <div class="ct-linkbox">
+            <og-icon name="link" [size]="15" />
+            <span class="ct-linkbox-text">{{ voteLinkLabel() }}</span>
+          </div>
+          <div class="ct-actions">
+            <button type="button" class="og-mini-btn og-mini-btn-primary ct-btn" (click)="copyLink()">
+              <og-icon name="copy" [size]="15" />
+              Copiar link
+            </button>
+            <button type="button" class="og-mini-btn ct-btn" [disabled]="qrBusy()" (click)="downloadQr()">
+              <og-icon name="download" [size]="15" />
+              {{ qrBusy() ? 'Gerando…' : 'Baixar QR code' }}
+            </button>
+          </div>
+          @if (shareFeedback(); as fb) {
+            <p [class]="fb.error ? 'ct-error' : 'ct-ok'" role="status">{{ fb.text }}</p>
+          }
+        </og-card>
+      </div>
+
+      <div class="ct-col">
+        <ng-container *ngTemplateOutlet="tallyKpis" />
+        <ng-container *ngTemplateOutlet="tallyTable" />
+        <div class="ct-notes">
+          <og-card class="ct-closes">
+            <div class="ct-note-head">
+              <og-icon class="ct-accent" name="clock" [size]="18" />
+              <h3 class="ct-h3">{{ closesTitle() }}</h3>
+            </div>
+            <p class="ct-mute">{{ closesText() }}</p>
+          </og-card>
+          <ng-container *ngTemplateOutlet="privacyCard" />
+        </div>
+      </div>
     </div>
   } @else if (phase() === 'waiting') {
     <og-card><p class="ct-mute ct-flush">Abre quando a chave for publicada</p></og-card>
@@ -108,7 +163,7 @@
   <og-card pad="0" class="ct-rank">
     <div class="ct-rank-head">
       <div>
-        <div class="ct-kick">{{ isResult() ? 'Apuração final' : 'Apuração parcial' }}</div>
+        <div class="ct-kick">{{ rankKicker() }}</div>
         <h2 class="ct-h2">Ranking de votos</h2>
       </div>
       @if (tally()) {

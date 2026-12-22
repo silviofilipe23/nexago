@@ -5,7 +5,7 @@ import {SPORT_CATALOG} from "../sports/catalog";
 import {cutIntoGroups, groupLayout, rotationFor} from "./ladder-groups";
 import {gameWinner, rankGroup, tallyGroup, validateLadderGame, type LadderGame} from "./ladder-standings";
 import {closeDivision, MAX_CONSECUTIVE_WALKOVERS, type ClosingEntry, type ClosingGroup} from "./ladder-close";
-import {addDays, isMonday, localDateKey, roundWindow, zonedTimeMs} from "./ladder-calendar";
+import {addDays, isMonday, localDateKey, roundWindow, shortDayLabel, zonedTimeMs} from "./ladder-calendar";
 import {evaluateDeadlines, serverPick, type GroupScheduleState} from "./ladder-schedule";
 
 const padel = SPORT_CATALOG.find((s) => s.code === "padel")!.scoringProfile!;
@@ -229,6 +229,12 @@ describe("ladder · calendário no fuso", () => {
     assert.throws(() => roundWindow("2027-02-02", 21, "America/Sao_Paulo"));
     assert.equal(addDays("2027-02-22", 21), "2027-03-15");
     assert.equal(localDateKey(zonedTimeMs("2027-03-15", 0, "America/Sao_Paulo"), "America/Sao_Paulo"), "2027-03-15");
+  });
+
+  it("rótulo curto do dia em português", () => {
+    assert.equal(shortDayLabel("2027-01-08"), "sex, 08/01");
+    assert.equal(shortDayLabel("2027-02-28"), "dom, 28/02");
+    assert.throws(() => shortDayLabel("2027-02-30"), /Data inválida/);
   });
 });
 

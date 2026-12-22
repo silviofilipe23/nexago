@@ -37,6 +37,16 @@ export function isMonday(key: string): boolean {
   return p != null && new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay() === 1;
 }
 
+const WEEKDAY_SHORT_PT = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+
+/** "sex, 08/01": dia para o texto dos avisos. */
+export function shortDayLabel(key: string): string {
+  const p = parseDateKey(key);
+  if (!p) throw new Error(`Data inválida: ${key}`);
+  const weekday = WEEKDAY_SHORT_PT[new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay()];
+  return `${weekday}, ${key.slice(8, 10)}/${key.slice(5, 7)}`;
+}
+
 /** Diferença (ms) entre o relógio local do fuso e o UTC no instante dado. */
 function offsetMs(utcMs: number, timeZone: string): number {
   const parts = new Intl.DateTimeFormat("en-US", {

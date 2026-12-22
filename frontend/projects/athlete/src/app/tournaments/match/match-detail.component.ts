@@ -7,7 +7,7 @@ import { LiveStreamPlayerComponent, liveStreamShowsCourt } from '@nexago/live-st
 import { AuthService } from '../../auth/auth.service';
 import { AtPanelShellComponent } from '../../painel/at-panel-shell.component';
 import { NxPageLoadingComponent } from '../../shared/loading/nx-page-loading.component';
-import { matchIsCompleted, matchIsLive, matchSetWins, type TournamentMatch } from '../../data/matches-repository';
+import { isKingOfBeachMatch, matchIsCompleted, matchIsLive, matchSetWins, type TournamentMatch } from '../../data/matches-repository';
 import { knockoutRounds } from '../focus/focus-journey';
 import { bestOfLabelOf, courtLabelOf, currentSetNumberOf, elapsedLabelOf, inProgressCaptionOf, matchNumberLabelOf, ordinalOf, timeLabelOf } from '../tournament-format';
 import {
@@ -225,13 +225,13 @@ export class MatchDetailComponent {
     const m = this.match();
     if (!m) return null;
     const teamId = side === 'A' ? m.teamAId : m.teamBId;
-    const description = side === 'A' ? m.teamADescription : m.teamBDescription;
+    const identity = this.store.matchSideOf(m, side);
     const categoryMatches = this.store.matches().filter((k) => k.categoryId === m.categoryId);
     return {
       teamId,
-      name: this.store.duoNameOf(teamId, description),
-      isMe: this.store.isMyTeam(teamId),
-      players: this.store.duoPlayersOf(teamId),
+      name: identity.name,
+      isMe: identity.mine,
+      players: identity.players,
       seedLine: this.seedLineOf(teamId, categoryMatches),
       campaign: campaignOf(categoryMatches, teamId, (opponentId) => this.store.duoNameOf(opponentId), knockoutRounds(categoryMatches, m.categoryId)),
       winner: matchIsCompleted(m) && m.winnerId === teamId,
@@ -260,7 +260,7 @@ export class MatchDetailComponent {
     const aWon = s.a > s.b;
     const myTeamIds = this.store.myTeamIds();
     const mySide = sideOf(m, myTeamIds);
-    const winnerName = aWon ? this.store.duoNameOf(m.teamAId, m.teamADescription) : this.store.duoNameOf(m.teamBId, m.teamBDescription);
+    const winnerName = this.store.matchSideOf(m, aWon ? 'A' : 'B').name;
     const iWon = mySide != null && ((aWon && mySide === 'A') || (!aWon && mySide === 'B'));
     return {
       index: s.index,
@@ -303,9 +303,11 @@ export class MatchDetailComponent {
   protected readonly pointByPointColumns = computed<PointByPointColumns | null>(() => {
     const m = this.match();
     if (!m) return null;
-    const a: PointByPointColumn = { name: this.store.duoNameOf(m.teamAId, m.teamADescription), isMe: this.store.isMyTeam(m.teamAId) };
-    const b: PointByPointColumn = { name: this.store.duoNameOf(m.teamBId, m.teamBDescription), isMe: this.store.isMyTeam(m.teamBId) };
-    return sideOf(m, this.store.myTeamIds()) === 'B' ? { left: b, right: a } : { left: a, right: b };
+    const sideA = this.store.matchSideOf(m, 'A');
+    const sideB = this.store.matchSideOf(m, 'B');
+    const a: PointByPointColumn = { name: sideA.name, isMe: sideA.mine };
+    const b: PointByPointColumn = { name: sideB.name, isMe: sideB.mine };
+    return sideB.mine ? { left: b, right: a } : { left: a, right: b };
   });
 
   protected selectSet(setIndex: number): void {
@@ -333,8 +335,28 @@ export class MatchDetailComponent {
     const m = this.match();
     const tournamentId = this.store.tournamentId() || this.tournamentIdParam();
     if (!m?.categoryId) return ['/torneios', tournamentId, 'categorias'];
-    return ['/torneios', tournamentId, 'categorias', m.categoryId, m.poolId ? 'partidas' : 'chave'];
+    return ['/torneios', tournamentId, 'categorias', m.categoryId, this.comesFromMatchList() ? 'partidas' : 'chave'];
   });
 
-  protected readonly backLabel = computed(() => (this.match()?.poolId ? 'Voltar às partidas' : 'Voltar à chave'));
+  protected readonly backLabel = computed(() => (this.comesFromMatchList() ? 'Voltar às partidas' : 'Voltar à chave'));
+
+  /** Fase de grupos e Rei/Rainha da Praia (que não tem chave) voltam para a lista de jogos. */
+  private comesFromMatchList(): boolean {
+    const m = this.match();
+    return Boolean(m && (m.poolId || isKingOfBeachMatch(m)));
+  }
+
+  /** Rei/Rainha da Praia: cada lado é uma dupla que só existe nesta rodada, então "como cada
+   *  dupla chegou até aqui" não tem o que contar — a campanha é individual e vive em "Fases". */
+  protected readonly isKingOfBeach = computed(() => {
+    const m = this.match();
+    return m ? isKingOfBeachMatch(m) : false;
+  });
+
+  /** "Folga nesta rodada: Ana, Bia" — quem do grupo não joga este jogo. */
+  protected readonly sitsOutLine = computed<string | null>(() => {
+    const ids = this.match()?.kob?.sitsOut ?? [];
+    if (ids.length === 0) return null;
+    return `Folga nesta rodada: ${ids.map((id) => this.store.athleteNameOf(id)).join(', ')}`;
+  });
 }

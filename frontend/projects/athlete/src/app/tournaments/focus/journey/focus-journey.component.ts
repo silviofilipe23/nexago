@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { matchClosedSets, matchIsLive, matchSetWins, type TournamentMatch } from '../../../data/matches-repository';
-import type { TournamentPrize } from '../../../data/tournaments-repository';
+import { categoryUnitLabel, categoryUnitSingular, type TournamentPrize } from '../../../data/tournaments-repository';
 import { isDoubleElimination } from '../../bracket-tree';
 import { campaignShareDataOf, type CampaignShareData } from '../../campaign/campaign-share';
 import { CampaignShareDialogComponent } from '../../campaign/campaign-share-dialog.component';
@@ -11,6 +11,7 @@ import {
   campaignOf,
   groupLabelOf,
   isDecidingRound,
+  isKnockoutMatch,
   isPending,
   knockoutLabelOf,
   outcomeOf,
@@ -23,7 +24,7 @@ import {
 } from '../../tournament-live.selectors';
 import { TournamentLiveStore, type DuoPlayer } from '../../tournament-live.store';
 import { guaranteedPrizeOf, happyPathOf, knockoutRounds, pendingKnockoutsOf, tournamentNumbersOf, winsToTitleOf } from '../focus-journey';
-import { focusViewContextOf, type FocusViewContext } from '../focus-views';
+import { focusViewContextOf, kobPartnerNameOf, matchSideIdentityOf, type FocusViewContext } from '../focus-views';
 
 /**
  * `winsToTitleOf` (Task 5) devolve três respostas — ver a doc dela em `focus-journey.ts` — e cada
@@ -125,7 +126,7 @@ export function bracketWorstPlaceOf(matches: readonly TournamentMatch[], categor
   if (isDoubleElimination(categoryMatches)) return null;
 
   const rounds = knockoutRounds(matches, categoryId);
-  const myKnockouts = categoryMatches.filter((m) => !m.poolId && !m.isGroupMatch && sideOf(m, myTeamIds) !== null);
+  const myKnockouts = categoryMatches.filter((m) => isKnockoutMatch(m) && sideOf(m, myTeamIds) !== null);
   if (myKnockouts.length === 0) return null;
 
   const losses = myKnockouts.filter((m) => outcomeOf(m, myTeamIds) === 'loss');
@@ -166,7 +167,7 @@ export interface JourneyPath {
 export function journeyPathOf(matches: readonly TournamentMatch[], categoryId: string, myTeamIds: ReadonlySet<string>): JourneyPath {
   const mine = matches.filter((m) => m.categoryId === categoryId && sideOf(m, myTeamIds) !== null).sort(byScheduleTime);
   const future = matches
-    .filter((m) => m.categoryId === categoryId && !m.poolId && !m.isGroupMatch && sideOf(m, myTeamIds) === null && isPending(m))
+    .filter((m) => m.categoryId === categoryId && isKnockoutMatch(m) && sideOf(m, myTeamIds) === null && isPending(m))
     .sort((a, b) => a.round - b.round);
   return { mine, future };
 }
@@ -225,7 +226,7 @@ export function possibleOpponentsOf(
   duoPlayersOf: (teamId: string) => [DuoPlayer, DuoPlayer],
 ): PossibleOpponent[] {
   return matches
-    .filter((m) => m.categoryId === categoryId && !m.poolId && !m.isGroupMatch && sideOf(m, myTeamIds) === null && isPending(m))
+    .filter((m) => m.categoryId === categoryId && isKnockoutMatch(m) && sideOf(m, myTeamIds) === null && isPending(m))
     .flatMap((m) => [m.teamAId, m.teamBId])
     .filter((id) => id.length > 0 && !myTeamIds.has(id))
     .filter((id, i, all) => all.indexOf(id) === i)
@@ -344,6 +345,14 @@ function detailLabelOf(
   return null;
 }
 
+/** Contra quem — e, no Rei/Rainha da Praia, COM quem: a dupla muda a cada rodada, então a linha
+ *  diz as duas coisas ("Você e Carla × Ana / Bia"). */
+function opponentLineOf(ctx: FocusViewContext, m: TournamentMatch, side: 'A' | 'B'): string {
+  const opponent = matchSideIdentityOf(ctx, m, side === 'A' ? 'B' : 'A').name;
+  const partner = kobPartnerNameOf(ctx, m, side);
+  return partner ? `Você e ${partner} × ${opponent}` : opponent;
+}
+
 function journeyStepOfMatch(
   ctx: FocusViewContext,
   m: TournamentMatch,
@@ -354,8 +363,6 @@ function journeyStepOfMatch(
   // `m` vem de `journeyPathOf(...).mine`, que já filtrou por `sideOf(...) !== null` — a asserção
   // só documenta essa garantia, não introduz um caso novo.
   const side = sideOf(m, ctx.myTeamIds)!;
-  const opponentId = side === 'A' ? m.teamBId : m.teamAId;
-  const opponentDescription = side === 'A' ? m.teamBDescription : m.teamADescription;
   const outcome: MatchOutcome = outcomeOf(m, ctx.myTeamIds);
   const live = matchIsLive(m);
   const phaseLabel = phaseLabelOf(ctx.matches, m);
@@ -367,7 +374,7 @@ function journeyStepOfMatch(
     status: outcome ?? (live ? 'live' : m.id === nextMatchId ? 'next' : 'upcoming'),
     phaseLabel,
     metaLabel: metaLabelOf(m),
-    opponentName: ctx.duoNameOf(opponentId, opponentDescription),
+    opponentName: opponentLineOf(ctx, m, side),
     detailLabel: detailLabelOf(ctx, m, side, phaseLabel, finalPrizeLabel, hasPendingGroupMatches),
     // O placar em SETS fica na coluna da direita e o detalhe dos games na linha de baixo — a
     // leitura do protótipo. `matchSetWins` já conta o set em andamento, então vale pro ao vivo.
@@ -520,6 +527,13 @@ export class FocusJourneyComponent {
     return (this.campaignData()?.trajectory.rows.length ?? 0) > 0;
   });
 
+  /** No Rei/Rainha da Praia não há chave para sortear: o que falta são os grupos. */
+  protected readonly emptyStepsText = computed(() =>
+    this.store.isKingOfBeachCategory(this.store.focusCategoryId())
+      ? 'Seus jogos aparecem assim que o organizador sorteia os grupos.'
+      : 'Sua chave ainda não foi sorteada.',
+  );
+
   protected readonly winsToTitle = computed(() =>
     winsToTitleOf(this.store.matches(), this.store.focusCategoryId() ?? '', this.store.myTeamIds()),
   );
@@ -530,7 +544,9 @@ export class FocusJourneyComponent {
     const categoryId = this.store.focusCategoryId();
     const count = categoryId ? (this.store.enrolledByCategory().get(categoryId) ?? null) : null;
     if (count == null) return null;
-    return count === 1 ? '1 dupla' : `${count} duplas`;
+    // "8 atletas" na categoria individual (Rei/Rainha da Praia incluso), "8 equipes" no trio+.
+    const category = this.store.focusCategory() ?? { teamSize: null };
+    return count === 1 ? `1 ${categoryUnitSingular(category)}` : `${count} ${categoryUnitLabel(category)}`;
   });
 
   /** "Classificado" só quando o grupo já encerrou E o atleta avançou — nunca durante o grupo,
@@ -590,7 +606,7 @@ export class FocusJourneyComponent {
 
   /** Já tem assento confirmado no mata-mata (não só nos grupos) — ver o gate em `guaranteedPrize`
    *  logo abaixo sobre por que isso importa. */
-  private readonly inKnockout = computed(() => this.path().mine.some((m) => !m.poolId && !m.isGroupMatch));
+  private readonly inKnockout = computed(() => this.path().mine.some((m) => isKnockoutMatch(m)));
 
   protected readonly numbers = computed(() => tournamentNumbersOf(this.store.matches(), this.store.myTeamIds()));
 

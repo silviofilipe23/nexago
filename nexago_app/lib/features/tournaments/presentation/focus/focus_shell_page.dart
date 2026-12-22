@@ -32,6 +32,7 @@ import 'focus_section.dart';
 import 'sections/focus_agora_section.dart';
 import 'sections/focus_arena_section.dart';
 import 'sections/focus_chave_section.dart';
+import 'sections/focus_fases_section.dart';
 import 'sections/focus_grupo_section.dart';
 import 'widgets/focus_boot_loader.dart';
 import 'widgets/focus_now_hero.dart';
@@ -247,6 +248,7 @@ class _FocusShellPageState extends ConsumerState<FocusShellPage> {
       isDoubleElimination: isDouble,
       groupsComplete: groupsComplete,
       hasKnockoutBracket: hasKnockout,
+      isKingOfBeach: offer?.isKingOfBeach ?? false,
     );
 
     // A seção corrente pode sair da lista quando o formato resolve (ex.: entrou
@@ -348,6 +350,7 @@ class _FocusShellPageState extends ConsumerState<FocusShellPage> {
     FocusSection.agora => Icons.local_fire_department_outlined,
     FocusSection.grupo => Icons.table_rows_outlined,
     FocusSection.chave => Icons.account_tree_outlined,
+    FocusSection.fases => Icons.format_list_numbered_rounded,
     FocusSection.arena => Icons.place_outlined,
     FocusSection.palpites => Icons.casino_outlined,
   };
@@ -356,6 +359,7 @@ class _FocusShellPageState extends ConsumerState<FocusShellPage> {
     FocusSection.agora => Icons.local_fire_department_rounded,
     FocusSection.grupo => Icons.table_rows_rounded,
     FocusSection.chave => Icons.account_tree_rounded,
+    FocusSection.fases => Icons.format_list_numbered_rounded,
     FocusSection.arena => Icons.place_rounded,
     FocusSection.palpites => Icons.casino_rounded,
   };
@@ -364,6 +368,7 @@ class _FocusShellPageState extends ConsumerState<FocusShellPage> {
     FocusSection.agora => 'flame',
     FocusSection.grupo => 'tablecells',
     FocusSection.chave => 'arrow.triangle.branch',
+    FocusSection.fases => 'list.number',
     FocusSection.arena => 'mappin.and.ellipse',
     FocusSection.palpites => 'die.face.5',
   };
@@ -374,6 +379,8 @@ class _FocusShellPageState extends ConsumerState<FocusShellPage> {
     // Sem variante preenchida no SF; repete a de contorno em vez de cair
     // no `iconData`, que é o caminho que quebra a escala.
     FocusSection.chave => 'arrow.triangle.branch',
+    // Também sem variante preenchida no SF.
+    FocusSection.fases => 'list.number',
     FocusSection.arena => 'mappin.and.ellipse',
     FocusSection.palpites => 'die.face.5.fill',
   };
@@ -402,6 +409,14 @@ class _FocusShellPageState extends ConsumerState<FocusShellPage> {
         categoryId == null
             ? const _NoCategory()
             : FocusChaveSection(tournament: tournament, categoryId: categoryId),
+      FocusSection.fases =>
+        categoryId == null
+            ? const _NoCategory()
+            : FocusFasesSection(
+                tournament: tournament,
+                categoryId: categoryId,
+                athleteTeamIds: athleteTeamIds,
+              ),
       // Sem guarda de categoria: a Arena olha o torneio inteiro, e é o que
       // sobra para quem foi eliminado ou ainda não entrou em quadra.
       FocusSection.arena => FocusArenaSection(

@@ -41,6 +41,8 @@ import '../widgets/focus_koc_round_card.dart';
 import '../widgets/focus_lives_card.dart';
 import '../widgets/focus_now_hero.dart';
 import '../widgets/focus_share_match_sheet.dart';
+import '../../../domain/kob/kob_labels.dart';
+import '../../../domain/tournament_matches_logic.dart';
 
 /// Seção "Agora": o que o atleta precisa saber nos próximos minutos, seguido da
 /// ordem do dia, dos avisos do organizador e do que está em quadra na categoria
@@ -329,10 +331,12 @@ class FocusAgoraSection extends ConsumerWidget {
   ) {
     final id = categoryId;
     if (id == null) return null;
+    // O story de campanha conta a história de UMA dupla. No Rei/Rainha da
+    // Praia a dupla muda a cada rodada: sem story até ele ter arte própria.
+    if (offer?.isKingOfBeach ?? false) return null;
     TournamentMatch? played;
     for (final m in categoryMatches) {
-      if ((athleteTeamIds.contains(m.teamAId) ||
-              athleteTeamIds.contains(m.teamBId)) &&
+      if (matchSideOfAnyTeam(m, athleteTeamIds) != null &&
           TournamentMatchStatus.isCompleted(m.status)) {
         played = m;
         break;
@@ -340,7 +344,7 @@ class FocusAgoraSection extends ConsumerWidget {
     }
     if (played == null) return null;
 
-    final myTeamId = athleteTeamIds.contains(played.teamAId)
+    final myTeamId = matchSideOfAnyTeam(played, athleteTeamIds) == 'A'
         ? played.teamAId
         : played.teamBId;
     final players = rosters.playersOf(myTeamId);
@@ -410,6 +414,15 @@ class FocusAgoraSection extends ConsumerWidget {
   /// Coluna da faixa glass: eyebrow + valor.
   static (String, String) _phaseMetaOf(TournamentMatch? m) {
     if (m == null) return ('Fase', '—');
+    // Rei/Rainha da Praia: sem isto o rodízio sairia sob o rótulo "Chave".
+    final kob = m.kob;
+    if (kob != null) {
+      if (kob.isFinal) return ('Fase', 'Final');
+      final group = kob.stage != 2 && kob.groupId.isNotEmpty
+          ? 'Grupo ${kob.groupId} · '
+          : '';
+      return (kobPhaseLabel(kob), '${group}Rodada ${m.round}');
+    }
     if (m.poolId.trim().isNotEmpty) {
       return ('Fase de Grupos', poolLabelForId(m.poolId));
     }

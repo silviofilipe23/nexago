@@ -3,7 +3,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { distinctPoolIds } from '../../data/matches-repository';
-import type { TournamentCategoryOffer } from '../../data/tournaments-repository';
+import { categoryUnitLabel, categoryUnitSingular, type TournamentCategoryOffer } from '../../data/tournaments-repository';
+import { isKingOfBeachCategory, kobAthleteIdsOf } from '../kob/kob-category';
 import { bracketFormatLabelOf } from '../tournament-format';
 import { categoryViewsOf, defaultCategoryViewOf, extraQualifiersRuleOf, type CategoryViewId } from '../tournament-live.selectors';
 import { TournamentLiveStore } from '../tournament-live.store';
@@ -12,6 +13,7 @@ const VIEW_LABEL: Record<CategoryViewId, string> = {
   partidas: 'Partidas',
   grupos: 'Grupos',
   chave: 'Chave',
+  fases: 'Fases',
 };
 
 /**
@@ -55,7 +57,11 @@ export class CategoryShellComponent {
   private readonly poolIds = computed(() => distinctPoolIds(this.categoryMatches()));
 
   protected readonly views = computed(() =>
-    categoryViewsOf({ hasMatches: this.categoryMatches().length > 0, hasGroups: this.poolIds().length > 0 }).map((id) => ({
+    categoryViewsOf({
+      hasMatches: this.categoryMatches().length > 0,
+      hasGroups: this.poolIds().length > 0,
+      isKingOfBeach: isKingOfBeachCategory(this.category()),
+    }).map((id) => ({
       id,
       label: VIEW_LABEL[id],
     })),
@@ -72,19 +78,24 @@ export class CategoryShellComponent {
     const parts: string[] = [];
     const groups = this.poolIds().length;
     if (groups > 0) parts.push(groups === 1 ? 'grupo único' : `${groups} grupos`);
-    else parts.push(bracketFormatLabelOf(category.bracketFormat));
-    const duos = this.duoCount();
-    if (duos > 0) parts.push(duos === 1 ? '1 dupla' : `${duos} duplas`);
+    else parts.push(bracketFormatLabelOf(category.bracketFormat, category.genderType));
+    const competitors = this.competitorCount(category);
+    if (competitors > 0) parts.push(competitors === 1 ? `1 ${categoryUnitSingular(category)}` : `${competitors} ${categoryUnitLabel(category)}`);
     const overall = category.overallQualifiers ?? 0;
     const extra = category.extraQualifiers ?? 0;
     if (groups > 0) parts.push(advancingLabelOf(category.qualifiersPerGroup, overall, extra));
     return parts.join(' · ');
   });
 
-  /** Duplas na disputa: as que já entraram na chave; antes do sorteio, as inscrições pagas. */
-  private duoCount(): number {
-    const inBracket = new Set(this.categoryMatches().flatMap((m) => [m.teamAId, m.teamBId]).filter((id) => id.length > 0));
-    return inBracket.size > 0 ? inBracket.size : (this.store.enrolledByCategory().get(this.categoryId()) ?? 0);
+  /** Quem está na disputa: os que já entraram na chave; antes do sorteio, as inscrições pagas.
+   *  No Rei/Rainha da Praia conta ATLETAS pelo elenco das rodadas — o `teamId` de cada lado é uma
+   *  chave que muda a cada jogo, e contá-la daria dezenas de "duplas" num grupo de quatro. */
+  private competitorCount(category: TournamentCategoryOffer): number {
+    const matches = this.categoryMatches();
+    const drawn = isKingOfBeachCategory(category)
+      ? kobAthleteIdsOf(matches).length
+      : new Set(matches.flatMap((m) => [m.teamAId, m.teamBId]).filter((id) => id.length > 0)).size;
+    return drawn > 0 ? drawn : (this.store.enrolledByCategory().get(this.categoryId()) ?? 0);
   }
 
   constructor() {

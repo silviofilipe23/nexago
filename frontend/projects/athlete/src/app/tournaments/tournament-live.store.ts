@@ -29,8 +29,32 @@ import {
   duoPlayersOf,
   type DuoPlayer as DuoPlayerType,
 } from './duo-identity';
+import { isKingOfBeachCategory, kobGenderOf, teamIdsToHydrateOf } from './kob/kob-category';
+import { kobAthleteNameOf, kobAthletePlayerOf, kobSideIdentityOf } from './kob/kob-identity';
 import { eventDayOf } from './tournament-days';
-import { defaultTabOf, liveMatchesOf, myDayTimeline, myMatches, nextMatchOf, visibleTabsOf, type TournamentTabId } from './tournament-live.selectors';
+import {
+  defaultTabOf,
+  hasPredictableMatchup,
+  isMyMatch,
+  liveMatchesOf,
+  myDayTimeline,
+  myMatches,
+  nextMatchOf,
+  sideOf,
+  visibleTabsOf,
+  type MatchSide,
+  type TournamentTabId,
+} from './tournament-live.selectors';
+
+/** Um lado da partida pronto para a tela, em qualquer formato. */
+export interface MatchSideIdentity {
+  name: string;
+  players: [DuoPlayerType, DuoPlayerType];
+  /** O atleta logado joga deste lado. */
+  mine: boolean;
+  /** Lado ainda sem ninguém ("Vencedor do jogo 3", "1º e 4º classificados"). */
+  tbd: boolean;
+}
 
 function createFirestore(): Firestore | null {
   const cfg = environment.firebase;
@@ -74,6 +98,8 @@ export class TournamentLiveStore {
   private liveSubscribers = 0;
   private tickHandle: ReturnType<typeof setInterval> | undefined;
   private loadToken = 0;
+  /** Ids de `teams` já pedidos na última hidratação que deu certo — ver `openLiveListener`. */
+  private hydratedTeamIds: ReadonlySet<string> = new Set();
 
   readonly tournamentId = signal('');
   readonly loading = signal(true);
@@ -179,15 +205,17 @@ export class TournamentLiveStore {
   readonly focusPoolId = computed<string | null>(() => {
     const teamIds = this.myTeamIds();
     const categoryId = this.focusCategoryId();
-    const mine = this.matches().find((m) => m.categoryId === categoryId && m.poolId && (teamIds.has(m.teamAId) || teamIds.has(m.teamBId)));
+    const mine = this.matches().find((m) => m.categoryId === categoryId && m.poolId && isMyMatch(m, teamIds));
     return mine?.poolId ?? null;
   });
 
   readonly myTeamIdInFocus = computed<string | null>(() => {
     const teamIds = this.myTeamIds();
     const categoryId = this.focusCategoryId();
-    const mine = this.matches().find((m) => m.categoryId === categoryId && (teamIds.has(m.teamAId) || teamIds.has(m.teamBId)));
+    const mine = this.matches().find((m) => m.categoryId === categoryId && isMyMatch(m, teamIds));
     if (!mine) return null;
+    // Rei/Rainha da Praia: "meu time" é a inscrição solo, não a chave do lado desta rodada.
+    if (mine.kob) return [...mine.kob.sideA, ...mine.kob.sideB].find((id) => teamIds.has(id)) ?? null;
     return teamIds.has(mine.teamAId) ? mine.teamAId : mine.teamBId;
   });
 
@@ -195,8 +223,9 @@ export class TournamentLiveStore {
 
   readonly hasMyMatchToday = computed(() => this.dayTimeline().length > 0);
 
-  /** Há confronto definido em algum lugar da chave — o que destrava a aba de palpites. */
-  readonly hasDefinedMatchups = computed(() => this.matches().some((m) => m.teamAId.length > 0 && m.teamBId.length > 0));
+  /** Há confronto definido em algum lugar da chave — o que destrava a aba de palpites. Torneio
+   *  só de Rei/Rainha da Praia não a acende: o formato não recebe palpite. */
+  readonly hasDefinedMatchups = computed(() => hasPredictableMatchup(this.matches()));
 
   readonly visibleTabs = computed<TournamentTabId[]>(() =>
     visibleTabsOf({
@@ -388,6 +417,7 @@ export class TournamentLiveStore {
       this.enrolledByCategory.set(enrolled);
       this.announcements.set(announcements);
 
+      this.hydratedTeamIds = new Set();
       await this.hydrateNames(matches);
       if (this.liveSubscribers > 0) this.openLiveListener();
     } finally {
@@ -400,7 +430,7 @@ export class TournamentLiveStore {
   private async hydrateNames(matches: readonly TournamentMatch[]): Promise<void> {
     const db = this.db;
     if (!db || !this.projectId) return;
-    const teamIds = [...new Set(matches.flatMap((m) => [m.teamAId, m.teamBId]).filter((id) => id.length > 0))];
+    const teamIds = this.teamIdsToHydrate(matches);
     if (teamIds.length === 0) return;
     try {
       const teams = await fetchTeamsByIds(db, this.projectId, teamIds);
@@ -408,6 +438,7 @@ export class TournamentLiveStore {
       const profiles = await fetchPublicProfilesByIds(db, profileIds);
       this.teams.set(teams);
       this.profiles.set(profiles);
+      this.hydratedTeamIds = new Set(teamIds);
     } catch {
       // Sem os nomes, `duoNameOf` cai no `teamDescription` do próprio doc da partida.
     }
@@ -445,10 +476,10 @@ export class TournamentLiveStore {
       (matches) => {
         this.matches.set(matches);
         this.isLiveConnected.set(true);
-        // Duplas novas entram na chave conforme o mata-mata avança.
-        const known = this.teams();
-        const unknown = matches.some((m) => (m.teamAId && !known.has(m.teamAId)) || (m.teamBId && !known.has(m.teamBId)));
-        if (unknown) void this.hydrateNames(matches);
+        // Duplas novas entram na chave conforme o mata-mata avança. Compara com o que já foi
+        // PEDIDO, não com o que voltou: equipe sem doc não pode refazer a leitura a cada snapshot.
+        const requested = this.hydratedTeamIds;
+        if (this.teamIdsToHydrate(matches).some((id) => !requested.has(id))) void this.hydrateNames(matches);
       },
       () => this.isLiveConnected.set(false),
     );
@@ -485,6 +516,46 @@ export class TournamentLiveStore {
 
   isMyTeam(teamId: string): boolean {
     return teamId.length > 0 && this.myTeamIds().has(teamId);
+  }
+
+  /** De que lado da partida o atleta logado joga (`null` = a partida não é dele). */
+  mySideOf(m: TournamentMatch): MatchSide | null {
+    return sideOf(m, this.myTeamIds());
+  }
+
+  /**
+   * Nome e retratos de um lado da partida — a porta única das telas, em qualquer formato.
+   *
+   * Dupla/equipe: o doc de `teams` do lado. Rei/Rainha da Praia: os dois atletas do elenco da
+   * rodada (o `teamId` do lado é uma chave sem doc), ou o rótulo da vaga no gênero da categoria.
+   */
+  matchSideOf(m: TournamentMatch, side: MatchSide): MatchSideIdentity {
+    const teamId = side === 'A' ? m.teamAId : m.teamBId;
+    const description = side === 'A' ? m.teamADescription : m.teamBDescription;
+    const mine = this.mySideOf(m) === side;
+    if (m.kob) {
+      const athleteIds = side === 'A' ? m.kob.sideA : m.kob.sideB;
+      const gender = kobGenderOf(this.categoryById(m.categoryId));
+      return { ...kobSideIdentityOf(this.teams(), this.profiles(), athleteIds, description, gender), mine };
+    }
+    return { name: this.duoNameOf(teamId, description), players: this.duoPlayersOf(teamId), mine, tbd: !teamId };
+  }
+
+  /** Rei/Rainha da Praia: nome do atleta de uma inscrição solo. */
+  athleteNameOf(soloTeamId: string, fallback = 'Atleta'): string {
+    return kobAthleteNameOf(this.teams(), this.profiles(), soloTeamId) ?? fallback;
+  }
+
+  athletePlayerOf(soloTeamId: string): DuoPlayerType {
+    return kobAthletePlayerOf(this.teams(), this.profiles(), soloTeamId);
+  }
+
+  isKingOfBeachCategory(categoryId: string | null): boolean {
+    return categoryId != null && isKingOfBeachCategory(this.categoryById(categoryId));
+  }
+
+  private teamIdsToHydrate(matches: readonly TournamentMatch[]): string[] {
+    return teamIdsToHydrateOf(matches, this.tournament()?.categories ?? []);
   }
 
   categoryById(categoryId: string): TournamentCategoryOffer | null {

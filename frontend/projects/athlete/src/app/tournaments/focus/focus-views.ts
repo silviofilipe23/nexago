@@ -1,3 +1,4 @@
+import { kobSideIds } from '@nexago/king-of-beach';
 import { matchIsCompleted, matchIsLive, type GroupStanding, type TournamentMatch } from '../../data/matches-repository';
 import type { TournamentCategoryOffer } from '../../data/tournaments-repository';
 import {
@@ -23,8 +24,9 @@ import {
   roundGroupsOf,
   sideOf,
   tableQualifierOf,
+  type MatchSide,
 } from '../tournament-live.selectors';
-import type { DuoPlayer, TournamentLiveStore } from '../tournament-live.store';
+import type { DuoPlayer, MatchSideIdentity, TournamentLiveStore } from '../tournament-live.store';
 import { knockoutRounds } from './focus-journey';
 
 /** Views puras da experiência "acompanhar o dia": próxima partida, linha do tempo, classificação
@@ -128,6 +130,15 @@ export interface FocusViewContext {
   isMyTeam(teamId: string): boolean;
   standingsOf(poolId: string): readonly GroupStanding[];
   nextMatch: TournamentMatch | null;
+  /**
+   * Nome e retratos de um lado em QUALQUER formato (`TournamentLiveStore.matchSideOf`). No
+   * Rei/Rainha da Praia o `teamId` do lado é uma chave sem doc, e só este caminho devolve os dois
+   * atletas da rodada. Opcional para os literais de teste: sem ele vale a dupla do `teamId`, que
+   * basta em todo o resto.
+   */
+  matchSideOf?(m: TournamentMatch, side: MatchSide): MatchSideIdentity;
+  /** Rei/Rainha da Praia: nome do atleta de uma inscrição solo — o "com quem" de cada rodada. */
+  athleteNameOf?(soloTeamId: string): string;
 }
 
 /** Fotografia do store para as funções de view. `import type` de propósito: nada aqui depende
@@ -142,7 +153,33 @@ export function focusViewContextOf(store: TournamentLiveStore): FocusViewContext
     isMyTeam: (teamId) => store.isMyTeam(teamId),
     standingsOf: (poolId) => store.standingsOf(categoryId, poolId),
     nextMatch: store.nextMatch(),
+    matchSideOf: (m, side) => store.matchSideOf(m, side),
+    athleteNameOf: (soloTeamId) => store.athleteNameOf(soloTeamId),
   };
+}
+
+/** Um lado da partida como a tela o mostra — ver `FocusViewContext.matchSideOf`. */
+export function matchSideIdentityOf(ctx: FocusViewContext, m: TournamentMatch, side: MatchSide): MatchSideIdentity {
+  const identity = ctx.matchSideOf?.(m, side);
+  if (identity) return identity;
+  const teamId = side === 'A' ? m.teamAId : m.teamBId;
+  const description = side === 'A' ? m.teamADescription : m.teamBDescription;
+  return { name: ctx.duoNameOf(teamId, description), players: ctx.duoPlayersOf(teamId), mine: ctx.isMyTeam(teamId), tbd: !teamId };
+}
+
+/** "com Carla" — o parceiro do atleta NESTA rodada do Rei/Rainha da Praia, que muda a cada jogo.
+ *  `null` em qualquer outro formato, ou quando a partida não é dele. */
+function partnerLabelOf(ctx: FocusViewContext, m: TournamentMatch, side: MatchSide | null): string | null {
+  const partner = kobPartnerNameOf(ctx, m, side);
+  return partner ? `com ${partner}` : null;
+}
+
+/** Rei/Rainha da Praia: com quem o atleta joga ESTA partida. `null` fora do formato, ou quando
+ *  a partida não é dele. */
+export function kobPartnerNameOf(ctx: FocusViewContext, m: TournamentMatch, side: MatchSide | null): string | null {
+  if (!m.kob || side === null || !ctx.athleteNameOf) return null;
+  const partnerId = kobSideIds(m.kob, side).find((id) => !ctx.myTeamIds.has(id));
+  return partnerId ? ctx.athleteNameOf(partnerId) : null;
 }
 
 /** Na pílula de meta da próxima partida o número aparece sozinho, então vai por extenso
@@ -198,13 +235,15 @@ export function lossesOf(ctx: FocusViewContext, poolId: string, teamId: string):
   ).length;
 }
 
-function duoViewOf(ctx: FocusViewContext, teamId: string, description: string | null, poolId: string): DuoView {
+function duoViewOf(ctx: FocusViewContext, m: TournamentMatch, side: MatchSide): DuoView {
+  const teamId = side === 'A' ? m.teamAId : m.teamBId;
+  const identity = matchSideIdentityOf(ctx, m, side);
   return {
     teamId,
-    name: ctx.duoNameOf(teamId, description),
-    isMe: ctx.isMyTeam(teamId),
-    players: ctx.duoPlayersOf(teamId),
-    standingLine: standingLineOf(ctx, teamId, poolId),
+    name: identity.name,
+    isMe: identity.mine,
+    players: identity.players,
+    standingLine: standingLineOf(ctx, teamId, m.poolId),
   };
 }
 
@@ -225,8 +264,8 @@ export function nextMatchViewOf(ctx: FocusViewContext, now: Date): NextMatchView
     checkedIn: checkIn === 'present',
     live,
     liveScoreLine: liveScoreLineOf(m),
-    sideA: duoViewOf(ctx, m.teamAId, m.teamADescription, m.poolId),
-    sideB: duoViewOf(ctx, m.teamBId, m.teamBDescription, m.poolId),
+    sideA: duoViewOf(ctx, m, 'A'),
+    sideB: duoViewOf(ctx, m, 'B'),
   };
 }
 
@@ -236,14 +275,13 @@ export function timelineOf(ctx: FocusViewContext, dayTimeline: readonly Tourname
   return dayTimeline.map((m) => {
     const outcome = outcomeOf(m, myTeamIds);
     const side = sideOf(m, myTeamIds);
-    const opponentId = side === 'A' ? m.teamBId : m.teamAId;
-    const opponentDescription = side === 'A' ? m.teamBDescription : m.teamADescription;
+    const opponent = matchSideIdentityOf(ctx, m, side === 'A' ? 'B' : 'A');
     const live = matchIsLive(m);
     const done = matchIsCompleted(m);
     return {
       matchId: m.id,
       time: m.scheduleTime != null ? timeLabelOf(m.scheduleTime) : null,
-      title: [matchNumberLabelOf(m), phaseLabelOf(ctx, m), `vs ${ctx.duoNameOf(opponentId, opponentDescription)}`, courtLabelOf(m.courtName)]
+      title: [matchNumberLabelOf(m), phaseLabelOf(ctx, m), partnerLabelOf(ctx, m, side), `vs ${opponent.name}`, courtLabelOf(m.courtName)]
         .filter((p): p is string => p != null)
         .join(' · '),
       detail: done ? closedPartialsLabelOf(m) : live ? liveScoreLineOf(m) : null,
@@ -251,7 +289,7 @@ export function timelineOf(ctx: FocusViewContext, dayTimeline: readonly Tourname
       outcome,
       state: done ? 'done' : live ? 'live' : m.id === nextId ? 'next' : 'upcoming',
       note: noteOf(ctx, m),
-      clickable: Boolean(m.teamAId && m.teamBId),
+      clickable: m.kob ? !m.kob.isPlaceholder : Boolean(m.teamAId && m.teamBId),
     } satisfies TimelineEntry;
   });
 }
@@ -259,8 +297,8 @@ export function timelineOf(ctx: FocusViewContext, dayTimeline: readonly Tourname
 export function liveRowsOf(ctx: FocusViewContext, categoryId: string | null): LiveRowView[] {
   return liveMatchesOf(ctx.matches, categoryId ?? undefined).map((m) => ({
     matchId: m.id,
-    nameA: ctx.duoNameOf(m.teamAId, m.teamADescription),
-    nameB: ctx.duoNameOf(m.teamBId, m.teamBDescription),
+    nameA: matchSideIdentityOf(ctx, m, 'A').name,
+    nameB: matchSideIdentityOf(ctx, m, 'B').name,
     context: [m.poolId ? groupLabelOf(m.poolId, ctx.matches) : phaseLabelOf(ctx, m), courtLabelOf(m.courtName)]
       .filter((p): p is string => p != null)
       .join(' · '),

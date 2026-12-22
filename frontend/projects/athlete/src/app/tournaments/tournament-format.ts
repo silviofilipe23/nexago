@@ -7,6 +7,9 @@ import {
   type MatchSet,
   type TournamentMatch,
 } from '../data/matches-repository';
+import { isKingOfBeachFormat } from '@nexago/king-of-beach';
+import type { TournamentCategoryOffer } from '../data/tournaments-repository';
+import { kingOfBeachFormatLabelOf } from './kob/kob-category';
 import { displaySetsOf, type DisplaySet } from './tournament-live.selectors';
 
 /** Formatação compartilhada pela aba Hoje, pela aba Partidas e pela tela de Partida. Tudo em
@@ -146,8 +149,12 @@ function titleCase(input: string): string {
 
 /** O `bracketFormat` chega tanto como `"Groups Knockout"` quanto como `"groupsKnockout"`,
  *  dependendo de onde a categoria foi criada — sem normalizar o camelCase, a segunda forma
- *  escapava do mapa e vazava em inglês para a tela. */
-export function bracketFormatLabelOf(bracketFormat: string): string {
+ *  escapava do mapa e vazava em inglês para a tela.
+ *
+ *  `genderType` só importa no Rei/Rainha da Praia, cujo nome concorda com o gênero da categoria
+ *  ("Rei da Praia" / "Rainha da Praia"); sem ele, o rótulo neutro. */
+export function bracketFormatLabelOf(bracketFormat: string, genderType: TournamentCategoryOffer['genderType'] | null = null): string {
+  if (isKingOfBeachFormat(bracketFormat)) return kingOfBeachFormatLabelOf(genderType);
   const normalized = bracketFormat
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .replace(/[_-]+/g, ' ')

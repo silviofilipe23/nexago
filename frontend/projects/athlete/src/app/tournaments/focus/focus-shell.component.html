@@ -28,7 +28,7 @@
   </header>
 
   <nav class="focus__nav" aria-label="Seções do Focus">
-    @for (section of sections; track section.id) {
+    @for (section of sections(); track section.id) {
       <a
         [routerLink]="['./', section.id]"
         class="focus__tab"

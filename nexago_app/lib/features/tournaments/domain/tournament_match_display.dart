@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import '../../../core/time/nexago_event_timezone.dart';
+import 'kob/kob_labels.dart';
 import 'tournament_match.dart';
 import 'tournament_match_set.dart';
 import 'tournament_match_status.dart';
@@ -350,7 +351,7 @@ String scoreDisplayForAthleteTeam({
     return '—';
   }
 
-  final isTeamA = match.teamAId.trim() == athleteTeamId.trim();
+  final isTeamA = match.sideOfTeam(athleteTeamId) == 'A';
   return sets
       .map((s) => isTeamA ? '${s.a}-${s.b}' : '${s.b}-${s.a}')
       .join(', ');
@@ -397,7 +398,7 @@ String setsSummaryForAthleteTeam({
   if (sets.length <= 1) return '';
   return sets.asMap().entries.map((e) {
     final s = e.value;
-    final isTeamA = match.teamAId.trim() == athleteTeamId.trim();
+    final isTeamA = match.sideOfTeam(athleteTeamId) == 'A';
     final ours = isTeamA ? s.a : s.b;
     final theirs = isTeamA ? s.b : s.a;
     return 'Set ${e.key + 1}: $ours-$theirs';
@@ -507,6 +508,10 @@ String matchTypeLabelPt(String? matchType) {
 /// Fase/rodada exibida a partir dos campos da partida (`matchType`, `description`, `round`).
 String matchRoundLabel(TournamentMatch match) {
   final type = match.matchType.trim();
+
+  // Rei/Rainha da Praia: sem isto o tipo cru ("kob_round") ia para a tela.
+  final kob = match.kob;
+  if (kob != null) return kobRoundLabel(kob, match.round);
 
   if (type == 'WB') {
     return match.round > 0 ? 'WB${match.round}' : matchTypeLabelPt(type);
@@ -668,6 +673,9 @@ String matchPhaseDisplayLabel(
   if (match.isKingOfCourt) {
     return kingOfCourtPhaseLabel(match).toUpperCase();
   }
+  // Rei/Rainha da Praia também não: a fase é a rodada do rodízio.
+  final kob = match.kob;
+  if (kob != null) return kobRoundLabel(kob, match.round).toUpperCase();
   if (match.isPoolMatch) {
     final pool = _poolLabelForId(match.poolId);
     label = pool == 'Geral' ? 'Fase de grupos' : 'Fase de grupos · $pool';

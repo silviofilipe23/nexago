@@ -1,3 +1,12 @@
+import {
+  DEFAULT_KOB_CONFIG,
+  isKingOfBeachFormat,
+  kobCategoryOpsFrom,
+  kobConfigFromRaw,
+  type KobConfig,
+  type KobFinalSnapshot,
+  type KobGroupRoster,
+} from '@nexago/king-of-beach';
 import { parseTeamSizeField } from './team-size';
 import { collection, doc, documentId, getDoc, getDocs, query, where, type Firestore } from 'firebase/firestore';
 
@@ -60,6 +69,28 @@ function genderCatOf(raw: unknown): TournamentGenderCat {
   return 'M';
 }
 
+/** Rei/Rainha da Praia na categoria. Lido do doc do torneio, que NÃO é tempo real: serve de
+ *  apoio às partidas (que são), nunca como a verdade sobre em que fase a categoria está. */
+export interface KobCategoryPlan {
+  /** Config efetiva da geração (`categoryOps[cat].bracketConfig`); antes dela, o plano do cadastro. */
+  config: KobConfig;
+  /** Grupos sorteados, na ordem de semeadura; vazio antes do sorteio. */
+  groups: KobGroupRoster[];
+  /** Quem a segunda fase recebeu, em ordem; `null` enquanto ela não foi montada. */
+  stage2Qualified: string[] | null;
+  final: KobFinalSnapshot | null;
+}
+
+function kobPlanOf(rawConfig: unknown, categoryOps: unknown, categoryId: string): KobCategoryPlan {
+  const ops = kobCategoryOpsFrom(categoryOps, categoryId);
+  return {
+    config: ops?.config ?? kobConfigFromRaw(rawConfig) ?? { ...DEFAULT_KOB_CONFIG },
+    groups: ops?.groups ?? [],
+    stage2Qualified: ops?.stage2Qualified ?? null,
+    final: ops?.final ?? null,
+  };
+}
+
 export interface TournamentCategoryOffer {
   id: string;
   categoryName: string;
@@ -103,6 +134,9 @@ export interface TournamentCategoryOffer {
   /** Início da categoria (`startsAt`) definido pelo organizador, dentro do período do torneio.
    *  `null` = sem horário próprio (segue a agenda geral). */
   startsAt?: Date | null;
+  /** Rei/Rainha da Praia: o plano e o que o servidor gravou ao montar cada fase. `null`/ausente
+   *  em qualquer outro formato. */
+  kob?: KobCategoryPlan | null;
 }
 
 function stringListOf(v: unknown): string[] {
@@ -165,6 +199,7 @@ function categoryOfferFromRaw(raw: unknown, rootUniform: RootUniformFlags, categ
 
   // Individual (1) ou equipe (trio/quarteto/quinteto) — gravados pelo portal do organizador.
   const teamSize = parseTeamSizeField(o['teamSize']);
+  const bracketFormat = optionalStr(o['bracketFormat']) ?? 'single elimination';
   const compositionRaw = o['genderComposition'] && typeof o['genderComposition'] === 'object' ? (o['genderComposition'] as Record<string, unknown>) : null;
   const men = numberOf(compositionRaw?.['men']);
   const women = numberOf(compositionRaw?.['women']);
@@ -185,7 +220,7 @@ function categoryOfferFromRaw(raw: unknown, rootUniform: RootUniformFlags, categ
     teamSize,
     genderFree,
     genderComposition,
-    bracketFormat: optionalStr(o['bracketFormat']) ?? 'single elimination',
+    bracketFormat,
     registrationClosed: o['registrationClosed'] === true,
     isCompleted: o['isCompleted'] === true,
     prizes: prizesOf(o['prizes']),
@@ -203,6 +238,7 @@ function categoryOfferFromRaw(raw: unknown, rootUniform: RootUniformFlags, categ
     ageMaxYears: numberOf(ageRestriction?.['maxAge']),
     ageReference: optionalStr(ageRestriction?.['reference']),
     startsAt: toDate(o['startsAt']),
+    kob: isKingOfBeachFormat(bracketFormat) ? kobPlanOf(o['kobConfig'], categoryOps, id) : null,
   };
 }
 
@@ -242,6 +278,16 @@ export function categoryUnitLabel(category: Pick<TournamentCategoryOffer, 'teamS
 export function categoryUnitSingular(category: Pick<TournamentCategoryOffer, 'teamSize'>): string {
   if (category.teamSize === 1) return 'atleta';
   return isTeamCategoryOffer(category) ? 'equipe' : 'dupla';
+}
+
+/** Chamada do botão de inscrição do torneio. Só fala em "dupla" (ou "equipe") quando TODAS as
+ *  categorias abertas são disso; com categoria individual no meio (Rei/Rainha da Praia incluso),
+ *  o texto fica neutro — o atleta dali não tem dupla nenhuma para inscrever. */
+export function registrationCtaLabelOf(openCategories: readonly Pick<TournamentCategoryOffer, 'teamSize'>[]): string {
+  const units = new Set(openCategories.map(categoryUnitSingular));
+  if (units.size === 1 && units.has('dupla')) return 'Inscrever minha dupla';
+  if (units.size === 1 && units.has('equipe')) return 'Inscrever minha equipe';
+  return 'Fazer minha inscrição';
 }
 
 /** Detalhe de gênero da equipe: "Livre" (sem restrição) ou "2H + 2M" (composição mista). */

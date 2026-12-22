@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { RouterLink } from '@angular/router';
 import { matchIsLive, type TournamentMatch } from '../../../data/matches-repository';
 import { MatchShareDialogComponent } from '../../match/match-share-dialog.component';
-import { eliminatedFromKnockout, hasPendingKnockout } from '../../tournament-live.selectors';
+import { eliminatedFromKnockout, hasPendingKnockout, isPending } from '../../tournament-live.selectors';
 import { focusViewContextOf, nextMatchViewOf, timelineOf } from '../focus-views';
 import { TournamentLiveStore } from '../../tournament-live.store';
 
@@ -85,8 +85,18 @@ export class FocusNowComponent {
    *  o comentário lá sobre por que ele precisa sobreviver à troca de seção dentro do Focus. Não
    *  existe callable pra avisar a mesa — o botão só recolhe o alerta, e o rótulo ("Ok, estou
    *  indo") diz exatamente isso. */
+  /** Rei/Rainha da Praia: a categoria ainda tem jogo em vaga (segunda fase ou final por montar).
+   *  Como `pendingKnockout`, é um fato da CATEGORIA — quem não passou do corte também o lê, e por
+   *  isso o texto não promete jogo a ninguém. Sem isto o atleta classificado leria "você não tem
+   *  mais partidas" entre uma fase e a outra. */
+  protected readonly pendingKingOfBeachPhase = computed(() => {
+    const categoryId = this.store.focusCategoryId();
+    if (categoryId == null) return false;
+    return this.store.matchesOfCategory(categoryId).some((m) => m.kob?.isPlaceholder === true && isPending(m));
+  });
+
   protected readonly state = computed<NowState>(() =>
-    nowStateOf(this.store.nextMatch(), this.store.acknowledgedCall, this.pendingKnockout()),
+    nowStateOf(this.store.nextMatch(), this.store.acknowledgedCall, this.pendingKnockout() || this.pendingKingOfBeachPhase()),
   );
 
   protected readonly calledAt = computed(() => {

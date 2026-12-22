@@ -1,4 +1,5 @@
 /// Modelos de descoberta de ligas e torneios (paridade com athlete web).
+import 'kob/kob_category.dart';
 import 'league_ranking_models.dart';
 import 'tournament_payment_mode.dart';
 import 'tournament_uniform_selection.dart';
@@ -218,6 +219,7 @@ class TournamentCategoryOffer {
     this.genderCompositionWomen,
     this.bracketPublished = false,
     this.startsAt,
+    this.kob,
   });
 
   /// Id da categoria no Firestore (`categories[].id`); legado usa `categoryName`.
@@ -299,6 +301,13 @@ class TournamentCategoryOffer {
 
   /// Categoria individual (`teamSize: 1`): inscrição só do atleta.
   bool get isIndividualCategory => teamSize == 1;
+
+  /// Plano e fases do Rei/Rainha da Praia; `null` em qualquer outro formato.
+  final KobCategoryState? kob;
+
+  /// Categoria Rei/Rainha da Praia: inscrição individual, duplas que mudam a
+  /// cada rodada e tabela por atleta.
+  bool get isKingOfBeach => isKingOfBeachBracketFormat(bracketFormat);
 
   /// Elenco por inscrição: 1 na individual, 2 na dupla, 3–5 na equipe.
   int get rosterSize => teamSize ?? 2;

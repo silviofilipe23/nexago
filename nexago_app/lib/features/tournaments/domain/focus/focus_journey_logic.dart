@@ -4,6 +4,7 @@ import '../tournament_match.dart';
 import '../tournament_match_display.dart';
 import '../tournament_match_status.dart';
 import '../../../../core/sports/sport_catalog.dart' show SetsGamesProfile;
+import '../tournament_matches_logic.dart';
 
 /// A Trajetória do Focus: quanto falta pro título, por onde passa o caminho, e
 /// os números da campanha. Porte de `focus/focus-journey.ts` do portal do
@@ -52,11 +53,8 @@ class TournamentNumbers {
 const int _maxHappyPath = 32;
 
 /// `'A'`, `'B'` ou `null` — o lado do atleta na partida.
-String? _sideOf(TournamentMatch m, Set<String> myTeamIds) {
-  if (myTeamIds.contains(m.teamAId)) return 'A';
-  if (myTeamIds.contains(m.teamBId)) return 'B';
-  return null;
-}
+String? _sideOf(TournamentMatch m, Set<String> myTeamIds) =>
+    matchSideOfAnyTeam(m, myTeamIds);
 
 /// `'win'`, `'loss'` ou `null` (não é dele, ou ainda não terminou).
 String? _outcomeOf(TournamentMatch m, Set<String> myTeamIds) {
@@ -64,7 +62,7 @@ String? _outcomeOf(TournamentMatch m, Set<String> myTeamIds) {
   if (!TournamentMatchStatus.isCompleted(m.status)) return null;
   final winner = m.winnerId?.trim() ?? '';
   if (winner.isEmpty) return null;
-  return myTeamIds.contains(winner) ? 'win' : 'loss';
+  return matchWonByAnyTeam(m, myTeamIds) ? 'win' : 'loss';
 }
 
 /// Ainda por jogar: nem encerrada, nem cancelada.

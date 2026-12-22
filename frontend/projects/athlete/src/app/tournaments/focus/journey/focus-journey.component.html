@@ -33,7 +33,7 @@
       }
     </header>
     @if (steps().length === 0) {
-      <p class="jr-empty">Sua chave ainda não foi sorteada.</p>
+      <p class="jr-empty">{{ emptyStepsText() }}</p>
     } @else {
       <ol class="jr-path">
         @for (step of steps(); track step.id) {

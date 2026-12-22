@@ -7,6 +7,10 @@ enum FocusSection {
   agora('Agora', 'agora'),
   grupo('Grupo', 'grupo'),
   chave('Chave', 'chave'),
+
+  /// Rei/Rainha da Praia: tabela individual e rodadas de cada fase, no lugar
+  /// de grupo e chave.
+  fases('Fases', 'fases'),
   arena('Arena', 'arena'),
   palpites('Palpites', 'palpites');
 
@@ -18,6 +22,8 @@ enum FocusSection {
 
 /// As abas visíveis, na ordem da nav.
 ///
+/// - Rei/Rainha da Praia: `FASES` no lugar de grupo e chave (o formato não
+///   tem nenhum dos dois).
 /// - Dupla eliminação: `CHAVE` no lugar do grupo (não há fase de grupos).
 /// - Com fase de grupos: `GRUPO` sempre; `CHAVE` entra depois que a fase
 ///   fecha ou o mata-mata já existe — o atleta precisa ver o bracket assim
@@ -31,7 +37,16 @@ List<FocusSection> visibleFocusSections({
   required bool isDoubleElimination,
   bool groupsComplete = false,
   bool hasKnockoutBracket = false,
+  bool isKingOfBeach = false,
 }) {
+  if (isKingOfBeach) {
+    return const [
+      FocusSection.agora,
+      FocusSection.fases,
+      FocusSection.arena,
+      FocusSection.palpites,
+    ];
+  }
   if (isDoubleElimination) {
     return const [
       FocusSection.agora,

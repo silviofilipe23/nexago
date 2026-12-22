@@ -1,6 +1,7 @@
 import 'package:nexago_app/core/profiles/app_user_profile.dart';
 import 'package:nexago_app/core/profiles/users_repository.dart';
 
+import '../domain/kob/kob_match_card_side.dart';
 import '../domain/tournament_match.dart';
 import '../domain/tournament_match_card_players.dart';
 import '../domain/tournament_match_card_view_model.dart';
@@ -25,6 +26,13 @@ class TournamentMatchEnrichmentService {
 
     final teamIds = <String>{};
     for (final match in matches) {
+      final kob = match.kob;
+      if (kob != null) {
+        // Rei/Rainha da Praia: a chave de lado não tem doc em `teams`; quem
+        // existe são as equipes solo dos quatro atletas.
+        teamIds.addAll(kob.teamIds);
+        continue;
+      }
       if (match.teamAId.trim().isNotEmpty) teamIds.add(match.teamAId);
       if (match.teamBId.trim().isNotEmpty) teamIds.add(match.teamBId);
     }
@@ -40,27 +48,45 @@ class TournamentMatchEnrichmentService {
 
     final profiles = await _usersRepository.getUsersByIds(userIds);
 
-    return matches
-        .map(
-          (match) => TournamentMatchCardViewModel(
-            match: match,
-            teamA: _teamViewModel(
-              teamId: match.teamAId,
-              description: match.teamADescription,
-              fallback: 'Equipe A',
-              teams: teams,
-              profiles: profiles,
-            ),
-            teamB: _teamViewModel(
-              teamId: match.teamBId,
-              description: match.teamBDescription,
-              fallback: 'Equipe B',
-              teams: teams,
-              profiles: profiles,
-            ),
+    return matches.map((match) {
+      final kob = match.kob;
+      if (kob != null) {
+        return TournamentMatchCardViewModel(
+          match: match,
+          teamA: kobSideViewModel(
+            soloTeamIds: kob.sideA,
+            description: match.teamADescription,
+            fallback: 'A definir',
+            teams: teams,
+            profiles: profiles,
           ),
-        )
-        .toList();
+          teamB: kobSideViewModel(
+            soloTeamIds: kob.sideB,
+            description: match.teamBDescription,
+            fallback: 'A definir',
+            teams: teams,
+            profiles: profiles,
+          ),
+        );
+      }
+      return TournamentMatchCardViewModel(
+        match: match,
+        teamA: _teamViewModel(
+          teamId: match.teamAId,
+          description: match.teamADescription,
+          fallback: 'Equipe A',
+          teams: teams,
+          profiles: profiles,
+        ),
+        teamB: _teamViewModel(
+          teamId: match.teamBId,
+          description: match.teamBDescription,
+          fallback: 'Equipe B',
+          teams: teams,
+          profiles: profiles,
+        ),
+      );
+    }).toList();
   }
 
   Future<String> teamDisplayName({

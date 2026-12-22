@@ -6,6 +6,7 @@ import '../tournament_match_status.dart';
 import 'focus_double_elimination.dart';
 import 'focus_now_state.dart';
 import 'focus_views_logic.dart';
+import '../tournament_matches_logic.dart';
 
 /// Resumo da campanha no herói "eliminada": V / D / posição no grupo.
 class FocusCampaignSummary {
@@ -28,11 +29,11 @@ bool _isPending(TournamentMatch m) =>
     !TournamentMatchStatus.isCanceled(m.status);
 
 bool _isMine(TournamentMatch m, Set<String> myTeamIds) =>
-    myTeamIds.contains(m.teamAId) || myTeamIds.contains(m.teamBId);
+    matchSideOfAnyTeam(m, myTeamIds) != null;
 
 bool _isWin(TournamentMatch m, Set<String> myTeamIds) {
   final winner = m.winnerId?.trim() ?? '';
-  return winner.isNotEmpty && myTeamIds.contains(winner);
+  return winner.isNotEmpty && matchWonByAnyTeam(m, myTeamIds);
 }
 
 String? _myPoolId(List<TournamentMatch> matches, Set<String> myTeamIds) {

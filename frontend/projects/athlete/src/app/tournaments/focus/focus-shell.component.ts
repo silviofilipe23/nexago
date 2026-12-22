@@ -22,6 +22,17 @@ const SECTIONS: readonly { id: FocusSectionId; label: string }[] = [
   { id: 'chave', label: 'Chave' },
 ];
 
+/**
+ * As seções do Focus para a categoria em foco. No Rei/Rainha da Praia não existe chave nem grupo
+ * de duplas: "Chave" vira "Fases" (a MESMA rota `chave`, que lá desenha as fases do formato) e
+ * "Grupo" sai — a tabela individual do atleta mora dentro de "Fases". Função pura pra ser
+ * testável sem `TestBed`.
+ */
+export function focusSectionsOf(isKingOfBeach: boolean): readonly { id: FocusSectionId; label: string }[] {
+  if (!isKingOfBeach) return SECTIONS;
+  return SECTIONS.filter((section) => section.id !== 'grupo').map((section) => (section.id === 'chave' ? { ...section, label: 'Fases' } : section));
+}
+
 const CLOCK = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' });
 
 /**
@@ -46,7 +57,7 @@ export class FocusShellComponent {
   private readonly router = inject(Router);
   protected readonly store = inject(TournamentLiveStore);
 
-  protected readonly sections = SECTIONS;
+  protected readonly sections = computed(() => focusSectionsOf(this.store.isKingOfBeachCategory(this.store.focusCategoryId())));
 
   private readonly id = toSignal(this.route.paramMap.pipe(map((p) => p.get('id') ?? '')), { initialValue: '' });
 

@@ -6,6 +6,7 @@ import '../../../../../core/router/routes.dart';
 import '../../../../../core/ui/rebuild_at.dart';
 import '../../../data/tournament_inscriptions_repository.dart';
 import '../../../domain/category_filter.dart';
+import '../../../domain/tournament_category_key.dart';
 import '../../../domain/tournament_category_spots.dart';
 import '../../../domain/tournament_detail_logic.dart';
 import '../../../domain/tournament_detail_model.dart';
@@ -135,8 +136,18 @@ class _TournamentDetailCategoriesTabState
             offer,
             countsResolved: widget.enrollmentCountsResolved,
           ),
-          registration: widget.registrationsByCategoryId[offer.id],
-          isOnWaitlist: widget.waitlistByCategoryId[offer.id] == true,
+          registration: valueForCategory(
+            byCategoryKey: widget.registrationsByCategoryId,
+            offers: widget.tournament.categoryOffers,
+            categoryId: offer.id,
+          ),
+          isOnWaitlist:
+              valueForCategory(
+                byCategoryKey: widget.waitlistByCategoryId,
+                offers: widget.tournament.categoryOffers,
+                categoryId: offer.id,
+              ) ==
+              true,
           hasLiveMatch: categoryHasInProgressMatch(matches, offer),
           onRegister: () {
             if (!widget.canAccessTournaments) {

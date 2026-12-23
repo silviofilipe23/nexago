@@ -1,4 +1,3 @@
-import '../data/tournament_inscriptions_repository.dart';
 import 'tournament_discovery_models.dart';
 
 /// Oferta apontada por [key]: `categories[].id` primeiro; na falta, o nome,
@@ -18,18 +17,19 @@ TournamentCategoryOffer? offerForCategoryKey(
   return null;
 }
 
-/// Inscrição do atleta na categoria [categoryId], gravada pelo id ou pelo nome.
+/// Valor da categoria [categoryId] num mapa do atleta (inscrição, fila) cuja
+/// chave é o `categoryId` gravado na inscrição: id ou, no legado, nome.
 ///
 /// A chave legada passa por [offerForCategoryKey] em vez de comparar o nome
 /// direto: com duas categorias de mesmo nome, a inscrição conta em uma só.
-UserCategoryRegistration? registrationForCategory({
-  required TournamentUserRegistrationsByCategory registrations,
+T? valueForCategory<T extends Object>({
+  required Map<String, T> byCategoryKey,
   required List<TournamentCategoryOffer> offers,
   required String categoryId,
 }) {
-  final byId = registrations[categoryId];
+  final byId = byCategoryKey[categoryId];
   if (byId != null) return byId;
-  for (final MapEntry(:key, :value) in registrations.entries) {
+  for (final MapEntry(:key, :value) in byCategoryKey.entries) {
     if (offerForCategoryKey(offers, key)?.id == categoryId) return value;
   }
   return null;

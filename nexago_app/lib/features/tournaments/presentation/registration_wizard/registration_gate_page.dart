@@ -350,8 +350,8 @@ class _RegistrationGatePageState extends ConsumerState<RegistrationGatePage> {
     // `true` e o atleta cairia no consentimento. A tela única sobrevivia por
     // ser tela viva e se corrigir no snapshot seguinte; o porteiro decide uma
     // vez só.
-    final mapped = registrationForCategory(
-      registrations: registrations,
+    final mapped = valueForCategory(
+      byCategoryKey: registrations,
       offers: tournament.categoryOffers,
       categoryId: categoryId,
     );

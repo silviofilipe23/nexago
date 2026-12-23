@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nexago_app/features/tournaments/data/tournament_inscriptions_repository.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_detail_model.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_models.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_detail/tournament_categories_hero.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_detail/tournament_detail_categories_tab.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_detail/tournament_detail_category_card.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_detail/tournament_detail_category_chips.dart';
 
 const _masculina = TournamentCategoryOffer(
@@ -50,6 +52,8 @@ Future<void> pumpTab(
   WidgetTester tester,
   List<TournamentCategoryOffer> offers, {
   VoidCallback? onBack,
+  TournamentUserRegistrationsByCategory registrations = const {},
+  Map<String, bool> waitlist = const {},
 }) async {
   // Os cards de categoria cresceram (capa por esporte). Na superfície padrão
   // de 800x600 o segundo fica fora da tela e o sliver preguiçoso nem chega a
@@ -66,6 +70,8 @@ Future<void> pumpTab(
           body: TournamentDetailCategoriesTab(
             tournament: buildDetail(offers),
             onBack: onBack ?? () {},
+            registrationsByCategoryId: registrations,
+            waitlistByCategoryId: waitlist,
           ),
         ),
       ),
@@ -79,6 +85,11 @@ Future<void> pumpTab(
 Finder _chipDoFiltro(String label) => find.descendant(
   of: find.byType(TournamentDetailCategoryChips),
   matching: find.text(label),
+);
+
+Finder _noCard(String categoria, String texto) => find.descendant(
+  of: find.widgetWithText(TournamentDetailCategoryCard, categoria),
+  matching: find.text(texto),
 );
 
 void main() {
@@ -167,6 +178,46 @@ void main() {
     // O próprio card exibe um chip de gênero ('Masculino'), então procurar
     // esse texto não distingue mais "sem barra de filtros" de "com barra".
     expect(find.byType(TournamentDetailCategoryChips), findsNothing);
+  });
+
+  // Torneio legado grava o NOME da categoria no `categoryId` da inscrição.
+  testWidgets('inscrição paga gravada com o nome marca só a categoria certa', (
+    tester,
+  ) async {
+    await pumpTab(
+      tester,
+      const [_masculina, _feminina],
+      registrations: const {
+        'Open Feminino': UserCategoryRegistration(
+          registrationId: 'reg-1',
+          isPaid: true,
+        ),
+      },
+    );
+
+    expect(find.text('INSCRITO'), findsOneWidget);
+    expect(_noCard('Open Feminino', 'INSCRITO'), findsOneWidget);
+    expect(_noCard('Open Feminino', 'Ver inscrição'), findsOneWidget);
+  });
+
+  testWidgets('fila de espera gravada com o nome mostra NA FILA', (
+    tester,
+  ) async {
+    await pumpTab(
+      tester,
+      const [_masculina, _feminina],
+      registrations: const {
+        'Open Feminino': UserCategoryRegistration(
+          registrationId: 'reg-1',
+          isPaid: false,
+        ),
+      },
+      waitlist: const {'Open Feminino': true},
+    );
+
+    expect(find.text('NA FILA'), findsOneWidget);
+    expect(_noCard('Open Feminino', 'NA FILA'), findsOneWidget);
+    expect(find.text('INSCRITO'), findsNothing);
   });
 
   // O organizador pode publicar um torneio sem nenhuma categoria ainda.

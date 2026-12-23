@@ -32,8 +32,8 @@ void main() {
   });
 
   test('inscrição pelo id vence a gravada pelo nome', () {
-    final registration = registrationForCategory(
-      registrations: {
+    final registration = valueForCategory(
+      byCategoryKey: {
         'Open': inscricao('reg-nome'),
         'a': inscricao('reg-id'),
       },
@@ -48,8 +48,8 @@ void main() {
     final offers = [oferta('a', 'Open'), oferta('b', 'Open')];
     final registrations = {'Open': inscricao('reg-1')};
 
-    UserCategoryRegistration? em(String categoryId) => registrationForCategory(
-      registrations: registrations,
+    UserCategoryRegistration? em(String categoryId) => valueForCategory(
+      byCategoryKey: registrations,
       offers: offers,
       categoryId: categoryId,
     );

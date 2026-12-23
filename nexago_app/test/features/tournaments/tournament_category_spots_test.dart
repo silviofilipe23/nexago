@@ -50,6 +50,19 @@ void main() {
       );
     });
 
+    test('soma as chaves do id e do nome, cada uma uma vez', () {
+      int? countOf(Map<String, int> counts, {String id = 'masc-c'}) =>
+          resolveInscriptionCountForOffer(
+            counts,
+            TournamentCategoryOffer(id: id, name: 'Masculino C', entryFee: 90),
+            countsResolved: true,
+          );
+
+      expect(countOf({'masc-c': 1, 'Masculino C': 3, 'Misto': 5}), 4);
+      expect(countOf({'MASC-C': 1, 'masculino c': 2, 'Masculino C': 3}), 6);
+      expect(countOf({'Masculino C': 3}, id: 'Masculino C'), 3);
+    });
+
     test('returns zero when resolved and category has no paid inscriptions', () {
       expect(
         resolveInscriptionCountForOffer(

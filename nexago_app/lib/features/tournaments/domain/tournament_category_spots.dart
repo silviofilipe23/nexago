@@ -10,6 +10,9 @@ const double categorySpotsAlmostFullThreshold = 0.75;
 
 /// Contagem live de inscrições pagas para a categoria.
 ///
+/// Inscrição legada guarda o NOME da categoria no `categoryId`: soma tudo o que
+/// casa com o id ou com o nome, sem olhar caixa.
+///
 /// Retorna `null` enquanto o stream não resolve; `0` quando resolvido sem inscritos.
 int? resolveInscriptionCountForOffer(
   Map<String, int> counts,
@@ -18,27 +21,14 @@ int? resolveInscriptionCountForOffer(
 }) {
   if (!countsResolved) return null;
 
-  final id = offer.id.trim();
-  final name = offer.name.trim();
-
-  if (id.isNotEmpty && counts.containsKey(id)) {
-    return counts[id] ?? 0;
-  }
-  if (name.isNotEmpty && name != id && counts.containsKey(name)) {
-    return counts[name] ?? 0;
-  }
-
-  final idLower = id.toLowerCase();
-  final nameLower = name.toLowerCase();
-  for (final entry in counts.entries) {
-    final keyLower = entry.key.toLowerCase();
-    if ((id.isNotEmpty && keyLower == idLower) ||
-        (name.isNotEmpty && keyLower == nameLower)) {
-      return entry.value;
-    }
-  }
-
-  return 0;
+  final keys = {
+    offer.id.trim().toLowerCase(),
+    offer.name.trim().toLowerCase(),
+  }..remove('');
+  return [
+    for (final MapEntry(:key, :value) in counts.entries)
+      if (keys.contains(key.toLowerCase())) value,
+  ].fold<int>(0, (total, count) => total + count);
 }
 
 /// Capacidade da categoria: `maxTeams` do Firestore, ou `spotsTotal` legado.

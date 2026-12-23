@@ -7,14 +7,12 @@ import 'package:go_router/go_router.dart';
 import '../../../core/auth/auth_providers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_theme_colors.dart';
-import '../../../core/ui/app_snackbar.dart';
 import '../../../core/ui/app_status_views.dart';
 import '../../../core/ui/nexa_async_view.dart';
 import '../../../core/ui/nexa_share.dart';
 import '../../../core/ui/rebuild_at.dart';
 import '../../athlete/domain/athlete_profile_providers.dart';
 import '../../athlete/domain/daily_mission_sync_provider.dart';
-import '../../athlete/domain/tournament_access_providers.dart';
 import '../../organizer/domain/tournament_reviews/organizer_tournament_review_providers.dart';
 import '../../organizer_public_profile/domain/organizer_public_profile_logic.dart';
 import '../../organizer_public_profile/domain/organizer_public_profile_providers.dart';
@@ -35,6 +33,7 @@ import 'widgets/tournament_poster/poster_skeleton.dart';
 import 'widgets/tournament_poster/poster_top_bar.dart';
 import 'widgets/tournament_poster/tournament_poster_body.dart';
 import 'widgets/tournament_poster/tournament_poster_navigation.dart';
+import 'widgets/tournament_poster/tournament_registration_gate.dart';
 
 /// De quanto em quanto tempo a contagem ("em 30 min") anda no dia do evento.
 const Duration _eventTick = Duration(seconds: 30);
@@ -367,20 +366,12 @@ class _TournamentPosterContentState
     unawaited(_pickCategory(view, title: 'Em qual categoria?'));
   }
 
-  void _register({String? categoryId}) {
-    final access = ref.read(tournamentAccessStateProvider);
-    if (access.canAccess) {
-      _navigation.openRegistration(categoryId: categoryId);
-      return;
-    }
-    final message = access.snackbarMessage;
-    if (message != null) showAppSnackBar(context, message, isError: true);
-    if (!access.onboardingCompleted) {
-      context.go(AppRoutes.athleteOnboardingWelcome);
-    } else {
-      context.pushNamed(AppRouteNames.athleteCompleteProfile);
-    }
-  }
+  void _register({String? categoryId}) => openTournamentRegistration(
+    context,
+    ref,
+    tournamentId: _id,
+    categoryId: categoryId,
+  );
 }
 
 typedef _ReviewInvite = ({TournamentReviewCtaState state, String? closesLabel});

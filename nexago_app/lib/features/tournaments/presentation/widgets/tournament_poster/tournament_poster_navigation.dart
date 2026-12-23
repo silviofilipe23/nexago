@@ -7,7 +7,7 @@ import '../../../../arenas/domain/arena_booking_success_actions.dart';
 import '../../../domain/tournament_poster_models.dart';
 
 /// Para onde o detalhe do torneio leva. Todas as rotas saem de um lugar só; a
-/// barreira de acesso da inscrição fica com a página.
+/// barreira de acesso da inscrição é de `openTournamentRegistration`.
 class TournamentPosterNavigation {
   const TournamentPosterNavigation(this._context, this._tournamentId);
 

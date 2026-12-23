@@ -2,6 +2,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexago_app/core/profiles/app_user_profile.dart';
 
 void main() {
+  test('perfil privado só quando o atleta escolheu; sem o campo é público', () {
+    bool isPrivate(Object? preferences) => AppUserProfile.fromMap('u', {
+      'fullName': 'Ana Sá',
+      if (preferences != null) 'privacyPreferences': preferences,
+    }).isProfilePrivate;
+
+    expect(isPrivate({'profileVisibility': 'private'}), isTrue);
+    expect(isPrivate({'profileVisibility': 'friends'}), isFalse);
+    expect(isPrivate({'profileVisibility': 'public'}), isFalse);
+    expect(isPrivate({'showOthers': <String, bool>{}}), isFalse);
+    expect(isPrivate({'profileVisibility': 1}), isFalse);
+    expect(isPrivate('private'), isFalse);
+    expect(isPrivate(null), isFalse);
+  });
+
   test('looksLikeFirestoreUid detects auth-style ids', () {
     expect(
       looksLikeFirestoreUid('PtxdjGtgbJbTxjV11uweMwfOq3U2'),

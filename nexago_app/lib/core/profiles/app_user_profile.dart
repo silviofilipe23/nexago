@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../features/athlete/domain/athlete_privacy_preferences.dart';
 import '../auth/user_roles.dart';
 import '../text/safe_display_text.dart';
 
@@ -24,6 +25,7 @@ class AppUserProfile {
     this.levelsBySportFirestore = const {},
     this.level,
     this.sandRankTrackIndex,
+    this.isProfilePrivate = false,
   });
 
   final String uid;
@@ -51,6 +53,10 @@ class AppUserProfile {
 
   /// Degrau do elo de gamificação (`sandRank.trackIndex`, escrito por CF).
   final int? sandRankTrackIndex;
+
+  /// O atleta fechou o perfil (`privacyPreferences.profileVisibility`): nome e
+  /// foto seguem públicos, o resto não. Documento sem o campo é público.
+  final bool isProfilePrivate;
 
   factory AppUserProfile.fromFirestore(
     DocumentSnapshot<Map<String, dynamic>> doc,
@@ -97,8 +103,17 @@ class AppUserProfile {
       sandRankTrackIndex: data['sandRank'] is Map
           ? ((data['sandRank'] as Map)['trackIndex'] as num?)?.toInt()
           : null,
+      isProfilePrivate: _isPrivate(data['privacyPreferences']),
     );
   }
+
+  /// A leitura é em lote: um documento malformado não pode derrubar os outros.
+  static bool _isPrivate(dynamic preferences) =>
+      preferences is Map &&
+      AthleteProfileVisibility.fromFirestore(
+            _str(preferences['profileVisibility']),
+          ) ==
+          AthleteProfileVisibility.private;
 
   static List<String> _stringList(dynamic v) {
     if (v is! List) return const [];

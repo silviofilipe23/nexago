@@ -1,6 +1,13 @@
+import '../../../core/location/br_locations_data.dart';
 import '../../../core/profiles/app_user_profile.dart';
+import '../../../core/text/safe_display_text.dart';
+import '../../athlete/domain/athlete_profile_options.dart';
 import '../data/tournament_inscriptions_repository.dart';
+import 'category_level_eligibility.dart';
 import 'tournament_discovery_models.dart';
+
+/// Nome de quem ainda não tem perfil carregado (ou não tem nome no perfil).
+const String kUnnamedEnrolledAthlete = 'Atleta';
 
 /// Inscrição confirmada pro roster público: paga, fora da fila e com elenco
 /// fechado. É a mesma regra que o painel usa pra “confirmada” e que a chave
@@ -53,12 +60,25 @@ class TournamentEnrolledTeamMember {
     required this.name,
     required this.initials,
     this.photoUrl,
+    this.fullName,
+    this.levelLabel,
+    this.city,
   });
 
   final String uid;
+
+  /// Até duas palavras ([enrolledAthleteDisplayName]).
   final String name;
   final String initials;
   final String? photoUrl;
+
+  /// O nome sem corte; nulo sem perfil carregado ou sem nome no perfil.
+  final String? fullName;
+
+  /// Nível no esporte do torneio ("Intermediário 1"); nulo sem nível declarado
+  /// e, como [city], em perfil privado.
+  final String? levelLabel;
+  final String? city;
 }
 
 /// Equipe (dupla/trio/…) com inscrição confirmada em uma categoria.
@@ -70,6 +90,7 @@ class TournamentEnrolledTeam {
     required this.members,
     required this.categoryId,
     required this.categoryName,
+    this.ownName,
   });
 
   final String registrationId;
@@ -78,26 +99,69 @@ class TournamentEnrolledTeam {
   final List<TournamentEnrolledTeamMember> members;
   final String categoryId;
   final String categoryName;
+
+  /// O nome que a equipe se deu; nulo quando [displayName] é só a junção dos
+  /// atletas.
+  final String? ownName;
 }
 
 TournamentEnrolledTeamMember _memberFromProfile(
   String uid,
-  AppUserProfile? profile,
-) {
+  AppUserProfile? profile, {
+  required String sport,
+}) {
   if (profile == null) {
     return TournamentEnrolledTeamMember(
       uid: uid,
-      name: 'Atleta',
+      name: kUnnamedEnrolledAthlete,
       initials: '?',
     );
   }
   final label = appUserDisplayName(profile).trim();
   return TournamentEnrolledTeamMember(
     uid: uid,
-    name: label.isEmpty ? 'Atleta' : enrolledAthleteDisplayName(label),
+    name: label.isEmpty
+        ? kUnnamedEnrolledAthlete
+        : enrolledAthleteDisplayName(label),
     initials: appUserInitials(profile),
     photoUrl: appUserProfilePhotoUrl(profile),
+    fullName: _fullNameOf(profile),
+    levelLabel: profile.isProfilePrivate
+        ? null
+        : enrolledAthleteLevelLabel(profile, sport: sport),
+    city: profile.isProfilePrivate ? null : _cityOf(profile),
   );
+}
+
+/// Apelido, senão o nome, como no resto do app. O e-mail, último recurso de
+/// [appUserDisplayName], fica de fora: nesta lista ele seria público.
+String? _fullNameOf(AppUserProfile profile) {
+  final name =
+      readableNicknameCandidate(profile.nickname) ??
+      readableNameCandidate(profile.fullName);
+  return name == null ? null : sanitizeUtf16(name);
+}
+
+/// Só a cidade: perfil antigo guarda "Goiânia · GO" ou "Goiânia - GO" num
+/// campo só.
+String? _cityOf(AppUserProfile profile) {
+  final city = BrLocationsData.parseLegacyLocation(
+    profile.city ?? '',
+  ).city.replaceFirst(RegExp(r'[\s,/-]+$'), '');
+  return city.isEmpty ? null : city;
+}
+
+/// Nível no [sport] do torneio, senão o global: a mesma ordem de
+/// `CategoryLevelEligibility.declaredAthleteLevelRank`.
+String? enrolledAthleteLevelLabel(
+  AppUserProfile profile, {
+  required String sport,
+}) {
+  final code = CategoryLevelEligibility.tournamentSportToLevelSportCode(sport);
+  final rank =
+      AthleteProfileOptions.levelRank(profile.levelsBySportFirestore[code]) ??
+      AthleteProfileOptions.levelRank(profile.level);
+  return rank == null ? null : AthleteProfileOptions.labelForRank(rank);
 }
 
 /// Até duas palavras do nome — "Ana Paula Silva" → "Ana Paula".
@@ -115,20 +179,45 @@ String enrolledAthleteDisplayName(String fullName) {
   return '${parts[0]} ${parts[1]}';
 }
 
-/// Nome da equipe: custom/teamName do doc, senão "Nome1 / Nome2 / …".
-String enrolledTeamDisplayName({
+String? _storedTeamName({
   required Map<String, dynamic> inscription,
   Map<String, dynamic>? team,
-  required List<TournamentEnrolledTeamMember> members,
 }) {
   for (final key in const ['customTeamName', 'teamName', 'name']) {
     final raw = (inscription[key] as String?)?.trim() ??
         (team?[key] as String?)?.trim();
     if (raw != null && raw.isNotEmpty) return raw;
   }
+  return null;
+}
+
+/// O nome que a equipe se deu; nulo sem nome.
+///
+/// Equipe criada pelo organizador sem nome recebe um padrão do servidor
+/// (`defaultOrganizerTeamName`: "Ana / Bia / Caio" ou "Equipe"), que não é
+/// nome de ninguém.
+String? enrolledTeamOwnName({
+  required Map<String, dynamic> inscription,
+  Map<String, dynamic>? team,
+}) {
+  final stored = _storedTeamName(inscription: inscription, team: team);
+  if (stored == null || stored == 'Equipe' || stored.contains(' / ')) {
+    return null;
+  }
+  return stored;
+}
+
+/// Nome da equipe: custom/teamName do doc, senão "Nome1 / Nome2 / …".
+String enrolledTeamDisplayName({
+  required Map<String, dynamic> inscription,
+  Map<String, dynamic>? team,
+  required List<TournamentEnrolledTeamMember> members,
+}) {
+  final stored = _storedTeamName(inscription: inscription, team: team);
+  if (stored != null) return stored;
   final names = members
       .map((m) => m.name.trim())
-      .where((n) => n.isNotEmpty && n != 'Atleta')
+      .where((n) => n.isNotEmpty && n != kUnnamedEnrolledAthlete)
       .toList(growable: false);
   if (names.isEmpty) return 'Equipe';
   return names.join(' / ');
@@ -139,6 +228,7 @@ List<TournamentEnrolledTeam> buildTournamentEnrolledTeams({
   required List<OrganizerInscriptionWithTeam> rows,
   required Map<String, AppUserProfile> profiles,
   required List<TournamentCategoryOffer> categories,
+  String sport = '',
 }) {
   final categoryNameById = <String, String>{
     for (final c in categories)
@@ -160,7 +250,8 @@ List<TournamentEnrolledTeam> buildTournamentEnrolledTeams({
     if (memberUids.isEmpty) continue;
 
     final members = [
-      for (final uid in memberUids) _memberFromProfile(uid, profiles[uid]),
+      for (final uid in memberUids)
+        _memberFromProfile(uid, profiles[uid], sport: sport),
     ];
     final teamId = (row.inscription['teamId'] as String?)?.trim() ??
         (row.team?['id'] as String?)?.trim() ??
@@ -178,6 +269,10 @@ List<TournamentEnrolledTeam> buildTournamentEnrolledTeams({
         members: members,
         categoryId: categoryId,
         categoryName: categoryNameById[categoryId] ?? categoryId,
+        ownName: enrolledTeamOwnName(
+          inscription: row.inscription,
+          team: row.team,
+        ),
       ),
     );
   }
@@ -189,33 +284,4 @@ List<TournamentEnrolledTeam> buildTournamentEnrolledTeams({
     return a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase());
   });
   return teams;
-}
-
-/// Filtra equipes pela categoria (`null` / vazio = todas).
-List<TournamentEnrolledTeam> filterEnrolledTeamsByCategory(
-  List<TournamentEnrolledTeam> teams,
-  String? categoryId,
-) {
-  final id = categoryId?.trim() ?? '';
-  if (id.isEmpty) return teams;
-  return teams.where((t) => t.categoryId == id).toList(growable: false);
-}
-
-/// Agrupa equipes por categoria, na ordem já ordenada da lista.
-List<({String categoryId, String categoryName, List<TournamentEnrolledTeam> teams})>
-    groupEnrolledTeamsByCategory(List<TournamentEnrolledTeam> teams) {
-  final groups =
-      <({String categoryId, String categoryName, List<TournamentEnrolledTeam> teams})>[];
-  for (final team in teams) {
-    if (groups.isNotEmpty && groups.last.categoryId == team.categoryId) {
-      groups.last.teams.add(team);
-    } else {
-      groups.add((
-        categoryId: team.categoryId,
-        categoryName: team.categoryName,
-        teams: <TournamentEnrolledTeam>[team],
-      ));
-    }
-  }
-  return groups;
 }

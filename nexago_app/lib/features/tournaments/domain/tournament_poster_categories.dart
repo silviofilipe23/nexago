@@ -45,6 +45,13 @@ List<PosterCategory> buildPosterCategories(PosterContext context) {
       : categories;
 }
 
+/// Uma categoria só, sem procurar qual é a do nível do atleta: o selo "Do seu
+/// nível" depende de todas e só sai em [buildPosterCategories].
+PosterCategory buildPosterCategoryOf(
+  PosterContext context,
+  TournamentCategoryOffer offer,
+) => _buildCategory(_CategoryFacts(context, offer), isMyLevel: false);
+
 /// Aceita a inscrição dele agora, sem precisar de vaga liberada.
 bool _isOpenToAthlete(_CategoryFacts facts) =>
     !facts.hasUsablePass &&

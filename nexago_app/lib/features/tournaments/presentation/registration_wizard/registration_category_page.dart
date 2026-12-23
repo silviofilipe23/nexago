@@ -218,8 +218,8 @@ class _RegistrationCategoryPageState
                 )
                 .valueOrNull ??
             const <String, UserCategoryRegistration>{};
-        final registration = registrationForCategory(
-          registrations: registrations,
+        final registration = valueForCategory(
+          byCategoryKey: registrations,
           offers: tournament.categoryOffers,
           categoryId: category.id,
         );

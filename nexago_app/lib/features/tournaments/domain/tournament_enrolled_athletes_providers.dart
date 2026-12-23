@@ -39,6 +39,7 @@ final tournamentEnrolledTeamsProvider = StreamProvider.autoDispose
       rows: confirmed,
       profiles: profiles,
       categories: categories,
+      sport: tournament?.sport ?? '',
     );
   });
 });

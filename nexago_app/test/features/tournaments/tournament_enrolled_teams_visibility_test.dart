@@ -6,75 +6,71 @@
 // (esconder só a entrada deixaria a rota aberta). A faixa e a linha do detalhe
 // estão em `poster/tournament_detail_page_test.dart`.
 
-import 'package:flutter/material.dart';
+import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nexago_app/core/auth/auth_providers.dart';
+import 'package:nexago_app/features/athlete/domain/athlete_profile_providers.dart';
 import 'package:nexago_app/features/tournaments/data/tournament_document_mapper.dart';
-import 'package:nexago_app/features/tournaments/domain/tournament_detail_model.dart';
-import 'package:nexago_app/features/tournaments/domain/tournament_discovery_models.dart';
+import 'package:nexago_app/features/tournaments/data/tournament_inscriptions_repository.dart';
+import 'package:nexago_app/features/tournaments/data/tournament_spot_pass_repository.dart';
+import 'package:nexago_app/features/tournaments/domain/enrolled_album/enrolled_album_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_providers.dart';
-import 'package:nexago_app/features/tournaments/domain/tournament_enrolled_athletes_logic.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_enrolled_athletes_providers.dart';
-import 'package:nexago_app/features/tournaments/presentation/tournament_enrolled_athletes_page.dart';
 
-TournamentDetail _tournament({bool enrolledTeamsVisible = true}) {
-  final today = DateTime.now();
-  return TournamentDetail(
-    id: 't1',
-    name: 'Copa Teste',
-    location: 'Arena X',
-    city: 'Goiânia',
-    dateLabel: '',
-    startDate: today,
-    endDate: today,
-    categories: const [TournamentGenderCat.m],
-    format: TournamentFormat.dupla,
-    priceLabel: r'R$ 90',
-    priceValue: 90,
-    spotsLeft: 4,
-    spotsTotal: 16,
-    status: TournamentListingStatus.open,
-    featured: false,
-    enrolledCount: 12,
-    liveMatchesNow: 0,
-    categoryOffers: const [
-      TournamentCategoryOffer(id: 'c1', name: 'Masculino B', entryFee: 90),
-    ],
-    enrolledTeamsVisible: enrolledTeamsVisible,
-  );
-}
+import 'enrolled_album/album_chrome_test_support.dart'
+    show loadAlbumFonts, useScreen;
+import 'enrolled_album/enrolled_album_fixtures.dart';
+import 'enrolled_album/enrolled_album_page_test_support.dart';
 
-Widget _enrolledPage({required bool enrolledTeamsVisible}) {
-  const team = TournamentEnrolledTeam(
-    registrationId: 'r1',
-    teamId: 'team-1',
-    displayName: 'Dupla Fantasma',
-    members: [
-      TournamentEnrolledTeamMember(uid: 'u1', name: 'Ana', initials: 'A'),
-      TournamentEnrolledTeamMember(uid: 'u2', name: 'Bia', initials: 'B'),
-    ],
-    categoryId: 'c1',
-    categoryName: 'Masculino B',
-  );
-
-  return ProviderScope(
+/// A página lendo os providers de verdade, com as fontes trocadas pela fixture.
+Future<void> _openByLink(
+  WidgetTester tester, {
+  required bool enrolledTeamsVisible,
+}) async {
+  final input = albumFixtureInput();
+  final poster = input.poster;
+  useScreen(tester);
+  await pumpAlbumPage(
+    tester,
+    const AsyncLoading(),
+    pushed: false,
+    readsRealView: true,
     overrides: [
-      tournamentDetailProvider('t1').overrideWith(
-        (ref) => Stream.value(
-          _tournament(enrolledTeamsVisible: enrolledTeamsVisible),
+      enrolledAlbumClockProvider.overrideWithValue(() => albumNow),
+      authProvider.overrideWith(
+        (ref) => Stream.value(MockUser(uid: input.viewerUid)),
+      ),
+      athleteProfileProvider.overrideWith(
+        (ref) => Stream.value(poster.profile),
+      ),
+      tournamentDetailProvider.overrideWith(
+        (ref, id) => Stream.value(
+          albumTournament(enrolledTeamsVisible: enrolledTeamsVisible),
         ),
       ),
-      tournamentEnrolledTeamsProvider(
-        't1',
-      ).overrideWith((ref) => Stream.value(const [team])),
+      tournamentEnrolledTeamsProvider.overrideWith(
+        (ref, id) => Stream.value(input.teams),
+      ),
+      tournamentCategoryEnrollmentCountsProvider.overrideWith(
+        (ref, id) => Stream.value(poster.enrollmentByCategoryId),
+      ),
+      tournamentUserRegistrationsByCategoryProvider.overrideWith(
+        (ref, id) => Stream.value(poster.registrationsByCategoryId),
+      ),
+      tournamentUserWaitlistByCategoryProvider.overrideWith(
+        (ref, id) => Stream.value(const {}),
+      ),
+      tournamentSpotPassCategoryIdsProvider.overrideWith(
+        (ref, id) => Stream.value(const {}),
+      ),
     ],
-    child: const MaterialApp(
-      home: TournamentEnrolledAthletesPage(tournamentId: 't1'),
-    ),
   );
 }
 
 void main() {
+  setUpAll(loadAlbumFonts);
+
   group('mapper', () {
     test('torneio sem o campo continua exibindo as equipes inscritas', () {
       final t = TournamentDocumentMapper.detailFromMap('t1', {
@@ -102,21 +98,20 @@ void main() {
     testWidgets('flag desligada recusa o acesso mesmo com equipes carregadas', (
       tester,
     ) async {
-      await tester.pumpWidget(_enrolledPage(enrolledTeamsVisible: false));
-      await tester.pumpAndSettle();
+      await _openByLink(tester, enrolledTeamsVisible: false);
 
-      expect(find.text('Dupla Fantasma'), findsNothing);
+      expect(find.text('Carol Nunes'), findsNothing);
+      expect(find.text('Feminino Iniciante'), findsNothing);
       expect(
-        find.textContaining('não está exibindo as equipes inscritas'),
+        find.text('O organizador ainda não abriu a lista'),
         findsOneWidget,
       );
     });
 
     testWidgets('flag ligada mostra a equipe', (tester) async {
-      await tester.pumpWidget(_enrolledPage(enrolledTeamsVisible: true));
-      await tester.pumpAndSettle();
+      await _openByLink(tester, enrolledTeamsVisible: true);
 
-      expect(find.text('Dupla Fantasma'), findsOneWidget);
+      expect(find.text('Carol Nunes'), findsOneWidget);
     });
   });
 }

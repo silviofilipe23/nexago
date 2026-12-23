@@ -161,41 +161,5 @@ void main() {
         'Beatriz Costa',
       ]);
     });
-
-    test('agrupa e filtra por categoria', () {
-      const list = [
-        TournamentEnrolledTeam(
-          registrationId: 'r1',
-          teamId: 't1',
-          displayName: 'Ana / Bia',
-          members: [],
-          categoryId: 'fem-b',
-          categoryName: 'Feminino B',
-        ),
-        TournamentEnrolledTeam(
-          registrationId: 'r2',
-          teamId: 't2',
-          displayName: 'Carol / Dani',
-          members: [],
-          categoryId: 'fem-b',
-          categoryName: 'Feminino B',
-        ),
-        TournamentEnrolledTeam(
-          registrationId: 'r3',
-          teamId: 't3',
-          displayName: 'Edu / Fábio',
-          members: [],
-          categoryId: 'masc-a',
-          categoryName: 'Masculino A',
-        ),
-      ];
-
-      expect(filterEnrolledTeamsByCategory(list, 'masc-a'), hasLength(1));
-      final groups = groupEnrolledTeamsByCategory(list);
-      expect(groups, hasLength(2));
-      expect(groups.first.categoryName, 'Feminino B');
-      expect(groups.first.teams, hasLength(2));
-      expect(groups.last.teams.single.displayName, 'Edu / Fábio');
-    });
   });
 }

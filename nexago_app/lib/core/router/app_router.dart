@@ -355,7 +355,7 @@ import '../../features/tournaments/presentation/tournament_bracket_page.dart';
 import '../../features/tournaments/presentation/tournament_groups_page.dart';
 import '../../features/tournaments/presentation/tournament_podium_page.dart';
 import '../../features/tournaments/presentation/tournament_review_page.dart';
-import '../../features/tournaments/presentation/tournament_enrolled_athletes_page.dart';
+import '../../features/tournaments/presentation/tournament_enrolled_album_page.dart';
 import '../../features/tournaments/presentation/tournament_prizes_page.dart';
 import '../../features/tournaments/presentation/tournament_predictions_page.dart';
 import '../../features/prize_draw/presentation/prize_draw_page.dart';
@@ -2584,7 +2584,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             name: AppRouteNames.tournamentEnrolledAthletes,
             builder: (context, state) {
               final id = state.pathParameters['tournamentId']?.trim() ?? '';
-              return TournamentEnrolledAthletesPage(tournamentId: id);
+              return TournamentEnrolledAlbumPage(tournamentId: id);
             },
           ),
           GoRoute(

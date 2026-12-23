@@ -21,6 +21,7 @@ class TournamentCoverImage extends StatelessWidget {
     required this.sport,
     required this.placeholder,
     this.fit = BoxFit.cover,
+    this.artAlignment = Alignment.center,
     this.memCacheWidth,
     this.memCacheHeight,
   });
@@ -35,6 +36,11 @@ class TournamentCoverImage extends StatelessWidget {
   final WidgetBuilder placeholder;
 
   final BoxFit fit;
+
+  /// Enquadramento da ARTE DO ESPORTE (a foto do organizador fica centrada).
+  /// As artes têm o atleta à direita do centro: recorte em retrato pede puxar
+  /// para lá.
+  final Alignment artAlignment;
 
   /// Decodifica a capa só no tamanho exibido. Sem isso uma foto de câmera é
   /// decodificada em resolução cheia pra caber num tile pequeno, custando
@@ -64,6 +70,7 @@ class TournamentCoverImage extends StatelessWidget {
     return Image.asset(
       asset,
       fit: fit,
+      alignment: artAlignment,
       errorBuilder: (context, _, __) => placeholder(context),
     );
   }

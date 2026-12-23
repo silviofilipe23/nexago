@@ -16,9 +16,8 @@ import '../../../athlete/domain/tournament_access_providers.dart';
 import '../../../athlete/presentation/widgets/tournament_access_banner.dart';
 import '../../data/tournament_inscriptions_repository.dart';
 import '../../data/tournament_spot_pass_repository.dart';
-import '../../domain/category_age_eligibility.dart';
-import '../../domain/category_gender_eligibility.dart';
 import '../../domain/category_level_eligibility.dart';
+import '../../domain/registration_eligibility_logic.dart';
 import '../../domain/registration_shell_logic.dart';
 import '../../domain/tournament_category_spots.dart';
 import '../../domain/tournament_detail_logic.dart';
@@ -221,10 +220,6 @@ class _RegistrationCategoryPageState
         final registration = registrations[category.id];
 
         final profile = ref.watch(athleteProfileProvider).valueOrNull;
-        final levelRank = CategoryLevelEligibility.athleteLevelRank(
-          profile,
-          tournamentSport: tournament.sport,
-        );
         // Vaga liberada nominalmente pelo organizador: é o que faz a categoria lotada
         // continuar clicável para ESTE atleta, e só para ele.
         final spotPassCategoryIds = ref
@@ -242,26 +237,10 @@ class _RegistrationCategoryPageState
           // APLICA é o status — sem ele o CTA seguia "Inscrever-se" depois do
           // prazo e a recusa só vinha da callable, três telas adiante.
           registrationClosesAt: tournament.registrationClosesAt,
-          eligibility: RegistrationEligibilityInput(
-            levelBlocked: !CategoryLevelEligibility.isCategoryEligibleForLevel(
-              category,
-              levelRank,
-            ),
-            belowMinLevel:
-                CategoryLevelEligibility.categoryLevelRank(category) >=
-                        levelRank &&
-                    levelRank <
-                        CategoryLevelEligibility.categoryMinLevelRank(category),
-            ageEligibility: CategoryAgeEligibility.evaluate(
-              category,
-              profile,
-              tournamentStart: tournament.startDate,
-            ),
-            genderBlocked:
-                !CategoryGenderEligibility.isCategoryEligibleForAthlete(
-              category,
-              profile,
-            ),
+          eligibility: registrationEligibilityFor(
+            offer: category,
+            profile: profile,
+            tournament: tournament,
           ),
         );
 

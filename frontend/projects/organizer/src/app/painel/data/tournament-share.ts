@@ -9,7 +9,9 @@
  * - `linkOnly` (ou torneio antigo, sem o campo) → inscrição direta no portal do atleta
  *   (`/torneios/{id}/inscricao`). O site filtra `visibility === 'publicListing'` de forma
  *   estrita, então qualquer outro valor lá é 404 — mandar pra inscrição é o único link que
- *   funciona. Quem não tem conta cai no login e o `redirect` do `authGuard` traz de volta.
+ *   funciona. Com o app instalado, o link abre a inscrição nele (App Link no Android, Universal
+ *   Link no iOS). Sem o app, abre o portal: quem não tem conta cai no login e o `redirect` do
+ *   `authGuard` traz de volta.
  *
  * Módulo puro de propósito: nada de Angular, Firestore ou `Intl` aqui — local e datas chegam
  * já formatados por quem chama.
@@ -112,7 +114,7 @@ export function tournamentQrFileName(name: string, id: string): string {
  * esbarra na categoria lotada. É só um canal de entrega, para quando o push não basta.
  *
  * O caminho é `/vaga/pessoal` e NÃO `/torneios/{id}/inscricao`, que seria o destino óbvio, por
- * causa do app publicado: no Android ele reivindica `/torneios/**` como App Link, então o
+ * causa do app publicado: ele reivindica esse endereço (Android e iOS) como link do app, então o
  * sistema entrega esse endereço ao APP — e o app publicado bloqueia a categoria lotada antes de
  * consultar o servidor, porque não conhece passe de vaga. O atleta cairia num "LOTADO" sem
  * saída. `/vaga/**` não é reivindicado por nenhuma plataforma, então abre no navegador, onde o

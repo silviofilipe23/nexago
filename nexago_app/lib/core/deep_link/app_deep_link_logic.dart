@@ -6,8 +6,9 @@ import 'app_domains.dart';
 /// `assetlinks.json` — sem esses arquivos o sistema operacional nunca entrega
 /// o link pro app. Hoje isso é o portal do atleta, que também é quem serve o
 /// convite de dupla por link (prefixo `/convite-dupla`), a página de reserva
-/// da arena (`/reservar/:arenaId`) e o sorteio nexaGO (`/sorteios/:id`, só no
-/// Android por enquanto) — ver [resolveAppDeepLinkPath] e o
+/// da arena (`/reservar/:arenaId`), a página e a inscrição do torneio
+/// (`/torneios/:id` e `/torneios/:id/inscricao`) e o sorteio nexaGO
+/// (`/sorteios/:id`, só no Android por enquanto) — ver [resolveAppDeepLinkPath] e o
 /// `AndroidManifest`; o resto do portal continua abrindo no navegador.
 const kAppDeepLinkHosts = {AppDomains.athletePortalHost};
 

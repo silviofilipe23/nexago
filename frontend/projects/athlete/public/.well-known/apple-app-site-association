@@ -21,6 +21,25 @@
           {
             "/": "/reservar/?*",
             "comment": "Página de reserva da arena (/reservar/:arenaId e subcaminhos): abre o app nexaGO quando instalado. /reservar sozinho fica no portal."
+          },
+          {
+            "/": "/torneios/*",
+            "?": { "squad": "*" },
+            "exclude": true,
+            "comment": "Link de embaixador (?squad=): fica no portal, que guarda a indicação. O app no iOS ainda não grava."
+          },
+          {
+            "/": "/torneios/?*/inscricao",
+            "comment": "Link de inscrição do torneio (inclusive torneio 'somente por link'): abre a inscrição no app nexaGO quando instalado."
+          },
+          {
+            "/": "/torneios/?*/*",
+            "exclude": true,
+            "comment": "Demais telas internas do torneio ficam no portal: nem todas têm rota igual no app."
+          },
+          {
+            "/": "/torneios/?*",
+            "comment": "Página do torneio (link compartilhado pelo app): abre o detalhe no app nexaGO quando instalado."
           }
         ]
       }

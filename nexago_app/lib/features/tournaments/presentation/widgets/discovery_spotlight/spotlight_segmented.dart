@@ -14,6 +14,9 @@ import 'spotlight_segment_switcher.dart';
 /// ocupam a pílula inteira. O fundo da seleção desliza de uma parte até a
 /// outra e o texto vira de cor conforme ele passa.
 ///
+/// Além de tocar num item, dá para segurar a seleção e arrastá-la: o fundo
+/// segue o dedo e a escolha só vale ao soltar.
+///
 /// Quando o maior rótulo não cabe num terço (tela de 320, texto grande) as
 /// partes continuam iguais, do tamanho dele, e a pílula rola na horizontal em
 /// vez de cortar o texto ou empurrar os botões da barra.
@@ -34,6 +37,13 @@ class SpotlightSegmented extends StatefulWidget {
   /// pílula por causa de 2 pontos é pior que o rótulo justo.
   static const double _labelInset = 1;
 
+  /// Quanto o fundo encolhe de cada lado enquanto o dedo o segura.
+  static const double _gripInset = 2;
+
+  /// Acima disso, em pontos por segundo, soltar é um peteleco: vale o lado
+  /// para onde o dedo ia, mesmo sem ter passado da metade.
+  static const double _flickVelocity = 300;
+
   final DiscoveryListSegment selected;
   final ValueChanged<DiscoveryListSegment> onChanged;
   final bool onPhoto;
@@ -43,7 +53,7 @@ class SpotlightSegmented extends StatefulWidget {
 }
 
 class _SpotlightSegmentedState extends State<SpotlightSegmented>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   static const _thumbKey = ValueKey('spotlight-segmented-thumb');
   static const _segments = DiscoveryListSegment.values;
 
@@ -54,6 +64,12 @@ class _SpotlightSegmentedState extends State<SpotlightSegmented>
   /// segundo e o terceiro.
   late final AnimationController _position;
 
+  /// 1 enquanto o dedo segura a seleção.
+  late final AnimationController _grip;
+
+  /// Tudo que muda o lugar ou o tamanho do fundo.
+  late final Listenable _thumbMotion;
+
   @override
   void initState() {
     super.initState();
@@ -62,30 +78,75 @@ class _SpotlightSegmentedState extends State<SpotlightSegmented>
       upperBound: (_segments.length - 1).toDouble(),
       value: widget.selected.index.toDouble(),
     );
+    _grip = AnimationController(vsync: this, duration: AppMotion.fast);
+    _thumbMotion = Listenable.merge([_position, _grip]);
   }
 
   @override
   void didUpdateWidget(covariant SpotlightSegmented oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.selected == widget.selected) return;
-    final target = widget.selected.index.toDouble();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _position.value = target;
-    } else {
-      // No mesmo tempo do conteúdo da tela: os dois chegam juntos.
-      _position.animateTo(
-        target,
-        duration: SpotlightSegmentSwitcher.duration,
-        curve: AppMotion.curve,
-      );
-    }
+    _slideTo(widget.selected.index);
     WidgetsBinding.instance.addPostFrameCallback((_) => _revealSelected());
   }
 
   @override
   void dispose() {
     _position.dispose();
+    _grip.dispose();
     super.dispose();
+  }
+
+  void _slideTo(int index) {
+    final target = index.toDouble();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _position.value = target;
+      return;
+    }
+    // No mesmo tempo do conteúdo da tela: os dois chegam juntos.
+    _position.animateTo(
+      target,
+      duration: SpotlightSegmentSwitcher.duration,
+      curve: AppMotion.curve,
+    );
+  }
+
+  // ── Segurar e arrastar ──────────────────────────────────────────────────
+
+  void _setGrip({required bool held}) {
+    final target = held ? 1.0 : 0.0;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _grip.value = target;
+    } else {
+      _grip.animateTo(target);
+    }
+  }
+
+  void _onDragUpdate(DragUpdateDetails details) {
+    final itemWidth = _segmentKeys.first.currentContext?.size?.width;
+    if (itemWidth == null || itemWidth <= 0) return;
+    // O controlador não deixa passar das pontas.
+    _position.value += details.delta.dx / itemWidth;
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    _setGrip(held: false);
+    final velocity = details.velocity.pixelsPerSecond.dx;
+    final value = _position.value;
+    final index = switch (velocity) {
+      > SpotlightSegmented._flickVelocity => value.ceil(),
+      < -SpotlightSegmented._flickVelocity => value.floor(),
+      _ => value.round(),
+    };
+    _slideTo(index);
+    final segment = _segments[index];
+    if (segment != widget.selected) widget.onChanged(segment);
+  }
+
+  /// Também chega aqui o toque simples na seleção, que solta sem arrastar.
+  void _onDragCancel() {
+    _setGrip(held: false);
+    _slideTo(widget.selected.index);
   }
 
   static String _label(DiscoveryListSegment segment) => switch (segment) {
@@ -108,6 +169,20 @@ class _SpotlightSegmentedState extends State<SpotlightSegmented>
     );
   }
 
+  /// Fundo da seleção dentro de [area]: um terço dela, na posição do item,
+  /// um pouco menor enquanto o dedo o segura. O fundo e a tinta dos rótulos
+  /// saem daqui, para a cor do texto virar exatamente na borda dele.
+  Rect _thumbRect(Size area) {
+    const height = SpotlightSegmented._thumbHeight;
+    final width = area.width / _segments.length;
+    return Rect.fromLTWH(
+      width * _position.value,
+      (area.height - height) / 2,
+      width,
+      height,
+    ).deflate(SpotlightSegmented._gripInset * _grip.value);
+  }
+
   /// Tinta dos rótulos: a de selecionado só na faixa que o fundo cobre. O
   /// corte é reto; na altura do texto a ponta redonda do fundo desvia menos
   /// de um ponto.
@@ -116,12 +191,33 @@ class _SpotlightSegmentedState extends State<SpotlightSegmented>
     required Color idle,
     required Color selected,
   }) {
-    final start = _position.value / _segments.length;
-    final end = (_position.value + 1) / _segments.length;
+    if (bounds.width <= 0) {
+      return LinearGradient(colors: [idle, idle]).createShader(bounds);
+    }
+    final thumb = _thumbRect(bounds.size);
+    final start = (thumb.left / bounds.width).clamp(0.0, 1.0);
+    final end = (thumb.right / bounds.width).clamp(start, 1.0);
     return LinearGradient(
       colors: [idle, idle, selected, selected, idle, idle],
       stops: [0, start, start, end, end, 1],
     ).createShader(bounds);
+  }
+
+  /// Só a seleção se deixa arrastar. O gesto nasce dentro da área que rola
+  /// e por isso ganha dela: arrastar em cima da seleção move o fundo, e em
+  /// qualquer outro ponto continua rolando a pílula quando ela não cabe.
+  Widget _draggableWhenSelected({
+    required bool selected,
+    required Widget child,
+  }) {
+    return GestureDetector(
+      onHorizontalDragDown: selected ? (_) => _setGrip(held: true) : null,
+      onHorizontalDragStart: selected ? (_) => _position.stop() : null,
+      onHorizontalDragUpdate: selected ? _onDragUpdate : null,
+      onHorizontalDragEnd: selected ? _onDragEnd : null,
+      onHorizontalDragCancel: selected ? _onDragCancel : null,
+      child: child,
+    );
   }
 
   @override
@@ -136,11 +232,14 @@ class _SpotlightSegmentedState extends State<SpotlightSegmented>
       children: [
         for (final segment in _segments)
           Expanded(
-            child: _Segment(
-              key: _segmentKeys[segment.index],
-              label: _label(segment),
+            child: _draggableWhenSelected(
               selected: segment == widget.selected,
-              onTap: () => widget.onChanged(segment),
+              child: _Segment(
+                key: _segmentKeys[segment.index],
+                label: _label(segment),
+                selected: segment == widget.selected,
+                onTap: () => widget.onChanged(segment),
+              ),
             ),
           ),
       ],
@@ -185,14 +284,14 @@ class _SpotlightSegmentedState extends State<SpotlightSegmented>
                             child: CustomPaint(
                               key: _thumbKey,
                               painter: _ThumbPainter(
-                                position: _position,
-                                count: _segments.length,
+                                rectFor: _thumbRect,
                                 color: thumbFill,
+                                repaint: _thumbMotion,
                               ),
                             ),
                           ),
                           AnimatedBuilder(
-                            animation: _position,
+                            animation: _thumbMotion,
                             // Função nova a cada quadro: é o que faz a
                             // máscara repintar com o fundo no lugar novo.
                             builder: (context, child) => ShaderMask(
@@ -220,39 +319,28 @@ class _SpotlightSegmentedState extends State<SpotlightSegmented>
   }
 }
 
-/// Fundo da seleção: um terço da área, na posição do item escolhido.
 class _ThumbPainter extends CustomPainter {
   _ThumbPainter({
-    required this.position,
-    required this.count,
+    required this.rectFor,
     required this.color,
-  }) : super(repaint: position);
+    required Listenable repaint,
+  }) : super(repaint: repaint);
 
-  final Animation<double> position;
-  final int count;
+  final Rect Function(Size area) rectFor;
   final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const height = SpotlightSegmented._thumbHeight;
-    final width = size.width / count;
-    final rect = Rect.fromLTWH(
-      width * position.value,
-      (size.height - height) / 2,
-      width,
-      height,
-    );
+    final rect = rectFor(size);
     canvas.drawRRect(
-      RRect.fromRectAndRadius(rect, const Radius.circular(height / 2)),
+      RRect.fromRectAndRadius(rect, Radius.circular(rect.height / 2)),
       Paint()..color = color,
     );
   }
 
   @override
   bool shouldRepaint(_ThumbPainter oldDelegate) =>
-      oldDelegate.color != color ||
-      oldDelegate.count != count ||
-      oldDelegate.position != position;
+      oldDelegate.color != color || oldDelegate.rectFor != rectFor;
 }
 
 class _Segment extends StatelessWidget {

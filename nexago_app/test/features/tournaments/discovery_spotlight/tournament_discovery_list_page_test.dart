@@ -282,6 +282,26 @@ void main() {
     expect(bar(tester).solid, isTrue);
   });
 
+  testWidgets('arrastar a seleção da pílula troca o recorte só ao soltar', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.text('Tudo')),
+    );
+    await gesture.moveBy(const Offset(20, 0));
+    await gesture.moveBy(const Offset(45, 0));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(bar(tester).segment, DiscoveryListSegment.all);
+    expect(deck(tester), hasLength(3));
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(bar(tester).segment, DiscoveryListSegment.tournaments);
+    expect(deck(tester), unorderedEquals(['t:t1', 't:t2', 't:t3']));
+  });
+
   testWidgets('trocar o segmento cruza o palco que sai com o que entra', (
     tester,
   ) async {

@@ -25,6 +25,7 @@ void main() {
     DiscoveryListSegment initial = DiscoveryListSegment.all,
     double width = 260,
     bool reduceMotion = false,
+    List<DiscoveryListSegment>? changes,
   }) async {
     var selected = initial;
     await tester.pumpWidget(
@@ -45,7 +46,10 @@ void main() {
                 child: StatefulBuilder(
                   builder: (context, setState) => SpotlightSegmented(
                     selected: selected,
-                    onChanged: (next) => setState(() => selected = next),
+                    onChanged: (next) {
+                      changes?.add(next);
+                      setState(() => selected = next);
+                    },
                   ),
                 ),
               ),
@@ -194,6 +198,214 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  group('segurar e arrastar', () {
+    // Com 260 de largura cada terço tem 84.
+    const item = 84.0;
+    // O arrasto só começa depois desta folga, que não conta no percurso.
+    const slop = Offset(20, 0);
+
+    testWidgets('o fundo acompanha o dedo e nada muda até soltar', (
+      tester,
+    ) async {
+      final changes = <DiscoveryListSegment>[];
+      await pumpSegmented(tester, changes: changes);
+      final start = thumb(tester);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Tudo')),
+      );
+      await gesture.moveBy(slop);
+      await gesture.moveBy(const Offset(30, 0));
+      await tester.pump();
+
+      expect(
+        thumb(tester).center.dx,
+        moreOrLessEquals(start.center.dx + 30),
+      );
+      expect(changes, isEmpty);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('soltar depois da metade escolhe o vizinho', (tester) async {
+      final changes = <DiscoveryListSegment>[];
+      await pumpSegmented(tester, changes: changes);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Tudo')),
+      );
+      await gesture.moveBy(slop);
+      await gesture.moveBy(const Offset(item / 2 + 6, 0));
+      await tester.pump(const Duration(milliseconds: 400));
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(changes, [DiscoveryListSegment.tournaments]);
+      expectThumbUnder(tester, 'Torneios');
+    });
+
+    testWidgets('soltar antes da metade devolve o fundo', (tester) async {
+      final changes = <DiscoveryListSegment>[];
+      await pumpSegmented(tester, changes: changes);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Tudo')),
+      );
+      await gesture.moveBy(slop);
+      await gesture.moveBy(const Offset(item / 2 - 6, 0));
+      await tester.pump(const Duration(milliseconds: 400));
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(changes, isEmpty);
+      expectThumbUnder(tester, 'Tudo');
+    });
+
+    testWidgets('um peteleco curto leva ao vizinho daquele lado', (
+      tester,
+    ) async {
+      final changes = <DiscoveryListSegment>[];
+      await pumpSegmented(
+        tester,
+        initial: DiscoveryListSegment.tournaments,
+        changes: changes,
+      );
+
+      // Menos da metade do terço: sem a velocidade o fundo voltaria.
+      await tester.fling(find.text('Torneios'), const Offset(-48, 0), 900);
+      await tester.pumpAndSettle();
+
+      expect(changes, [DiscoveryListSegment.all]);
+      expectThumbUnder(tester, 'Tudo');
+    });
+
+    testWidgets('o fundo não passa das pontas', (tester) async {
+      final changes = <DiscoveryListSegment>[];
+      await pumpSegmented(tester, changes: changes);
+      final start = thumb(tester);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Tudo')),
+      );
+      // Pelo centro: segurando, o fundo encolhe por igual dos dois lados.
+      await gesture.moveBy(-slop);
+      await gesture.moveBy(const Offset(-60, 0));
+      await tester.pump();
+      expect(thumb(tester).center.dx, moreOrLessEquals(start.center.dx));
+
+      await gesture.moveBy(const Offset(600, 0));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        thumb(tester).center.dx,
+        moreOrLessEquals(start.center.dx + item * 2),
+      );
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(changes, [DiscoveryListSegment.leagues]);
+      expectThumbUnder(tester, 'Ligas');
+    });
+
+    testWidgets('arrastar a partir de outro item não move o fundo', (
+      tester,
+    ) async {
+      final changes = <DiscoveryListSegment>[];
+      await pumpSegmented(tester, changes: changes);
+      final start = thumb(tester);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Ligas')),
+      );
+      await gesture.moveBy(-slop);
+      await gesture.moveBy(const Offset(-60, 0));
+      await tester.pump();
+      expect(thumb(tester), start);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(changes, isEmpty);
+      expectThumbUnder(tester, 'Tudo');
+    });
+
+    testWidgets('segurar encolhe o fundo e soltar devolve o tamanho', (
+      tester,
+    ) async {
+      await pumpSegmented(tester);
+      final rest = thumb(tester);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Tudo')),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      final held = thumb(tester);
+      expect(held.height, lessThan(rest.height));
+      expect(held.width, lessThan(rest.width));
+      expect(held.center.dx, moreOrLessEquals(rest.center.dx));
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(thumb(tester), rest);
+    });
+
+    testWidgets('na pílula que rola, arrastar a seleção move o fundo', (
+      tester,
+    ) async {
+      final changes = <DiscoveryListSegment>[];
+      await pumpSegmented(tester, width: 130, changes: changes);
+      final scroll = tester.state<ScrollableState>(find.byType(Scrollable));
+      final labelBefore = tester.getCenter(find.text('Tudo'));
+      final thumbBefore = thumb(tester);
+
+      final gesture = await tester.startGesture(labelBefore);
+      await gesture.moveBy(slop);
+      await gesture.moveBy(const Offset(20, 0));
+      await tester.pump();
+
+      expect(scroll.position.pixels, 0);
+      expect(tester.getCenter(find.text('Tudo')), labelBefore);
+      expect(
+        thumb(tester).center.dx,
+        moreOrLessEquals(thumbBefore.center.dx + 20),
+      );
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(changes, isEmpty);
+
+      // Fora da seleção o mesmo gesto rola a pílula.
+      await tester.drag(find.text('Torneios'), const Offset(-60, 0));
+      await tester.pumpAndSettle();
+      expect(scroll.position.pixels, greaterThan(0));
+      expect(changes, isEmpty);
+    });
+
+    testWidgets('com movimento reduzido o fundo ainda segue o dedo', (
+      tester,
+    ) async {
+      final changes = <DiscoveryListSegment>[];
+      await pumpSegmented(tester, reduceMotion: true, changes: changes);
+      final start = thumb(tester);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Tudo')),
+      );
+      await gesture.moveBy(slop);
+      await gesture.moveBy(const Offset(item / 2 + 6, 0));
+      await tester.pump();
+      expect(thumb(tester).center.dx, greaterThan(start.center.dx + 40));
+
+      await tester.pump(const Duration(milliseconds: 400));
+      await gesture.up();
+      await tester.pump();
+      await tester.pump();
+
+      expect(changes, [DiscoveryListSegment.tournaments]);
+      expectThumbUnder(tester, 'Torneios');
+    });
+  });
+
   testWidgets('ao trocar, o fundo desliza de um rótulo até o outro', (
     tester,
   ) async {
@@ -302,8 +514,17 @@ void main() {
     await tester.pumpAndSettle();
     expectThumbUnder(tester, 'Torneios');
 
-    await tester.drag(find.byType(SpotlightSegmented), const Offset(-60, 0));
+    // A partir de um item que não é a seleção: em cima dela o arrasto move
+    // o fundo.
+    final scroll = tester.state<ScrollableState>(find.byType(Scrollable));
+    final before = scroll.position.pixels;
+    final pill = tester.getRect(find.byType(SpotlightSegmented));
+    await tester.dragFrom(
+      pill.centerLeft + const Offset(10, 0),
+      const Offset(-40, 0),
+    );
     await tester.pumpAndSettle();
+    expect(scroll.position.pixels, greaterThan(before));
     expectThumbUnder(tester, 'Torneios');
     expect(tester.takeException(), isNull);
   });

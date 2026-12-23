@@ -1,6 +1,7 @@
 import 'kob/kob_athletes.dart';
 import 'kob/kob_category.dart';
 import 'kob/kob_phases_view.dart';
+import 'tournament_category_key.dart';
 import 'tournament_discovery_models.dart';
 import 'tournament_listing_status.dart';
 import 'tournament_match.dart';
@@ -191,7 +192,8 @@ TournamentMatchCardTeamViewModel? _sideFor(
 /// O agrupamento por `categoryId` é o ponto crítico: rodar
 /// [computeCategoryPodium] sobre as partidas do torneio inteiro faria a final
 /// de uma categoria sobrescrever a da outra (ver [computeCategoryPodium], que
-/// guarda só a última partida "Final" que encontra).
+/// guarda só a última partida "Final" que encontra). Partida legada guarda o
+/// NOME da categoria no `categoryId`: [offerForCategoryKey] cobre os dois.
 List<TournamentCategoryPodium> tournamentPodiumsByCategory({
   required List<TournamentCategoryOffer> categories,
   required List<TournamentMatchCardViewModel> cards,
@@ -200,7 +202,14 @@ List<TournamentCategoryPodium> tournamentPodiumsByCategory({
     for (final category in categories)
       _podiumForCategory(
         category,
-        cards.where((c) => c.match.categoryId == category.id).toList(),
+        cards
+            .where(
+              (c) => identical(
+                offerForCategoryKey(categories, c.match.categoryId),
+                category,
+              ),
+            )
+            .toList(),
       ),
   ];
 }

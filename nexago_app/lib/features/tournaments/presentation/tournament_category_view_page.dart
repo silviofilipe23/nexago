@@ -14,6 +14,7 @@ import 'package:nexago_app/core/ui/nexa_segmented_control.dart';
 import '../../../core/ui/app_status_views.dart';
 import '../data/tournament_inscriptions_repository.dart';
 import '../domain/double_elimination_bracket_layout.dart';
+import '../domain/tournament_category_key.dart';
 import '../domain/tournament_detail_model.dart';
 import '../domain/tournament_match.dart';
 import '../domain/tournament_match_card_view_model.dart';
@@ -54,6 +55,10 @@ class _TournamentCategoryViewPageState
   late String _categoryId = widget.categoryId;
   TournamentMatchesFilter _filter = TournamentMatchesFilter.all;
 
+  /// Sem novo filtro por categoria: a lista já vem só com as partidas dela, e
+  /// no torneio legado o `categoryId` gravado é o nome, não o id.
+  static const _anyCategoryKey = '';
+
   /// Fase selecionada nos chips da Chave (`null` = tudo).
   String? _bracketRound;
 
@@ -61,12 +66,12 @@ class _TournamentCategoryViewPageState
   /// chips de fase (Grupos e rodadas do mata-mata).
   Widget _buildMatchesView({
     required List<TournamentMatchCardViewModel> categoryCards,
-    required List<TournamentMatch> allMatches,
+    required List<TournamentMatch> categoryMatches,
     required Set<String> athleteTeamIds,
     required bool isRegistered,
   }) {
-    final pool = poolMatchesForCategory(allMatches, _categoryId);
-    final bracket = bracketMatchesForCategory(allMatches, _categoryId);
+    final pool = poolMatchesForCategory(categoryMatches, _anyCategoryKey);
+    final bracket = bracketMatchesForCategory(categoryMatches, _anyCategoryKey);
     final knockoutGroups = groupBracketMatchesByRound(bracket);
     final roundLabels = [for (final g in knockoutGroups) g.roundLabel];
     final showGroupsChip = pool.isNotEmpty;
@@ -177,9 +182,15 @@ class _TournamentCategoryViewPageState
                       .valueOrNull ??
                   const [];
               final categoryCards = matches
-                  .where((c) => c.match.categoryId == _categoryId)
+                  .where(
+                    (c) =>
+                        offerForCategoryKey(
+                          tournament.categoryOffers,
+                          c.match.categoryId,
+                        )?.id ==
+                        _categoryId,
+                  )
                   .toList();
-              final allMatches = [for (final c in matches) c.match];
               final cardsById = {for (final c in matches) c.match.id: c};
               final teamIdsByCategory = ref
                       .watch(
@@ -199,11 +210,11 @@ class _TournamentCategoryViewPageState
                   const <String, UserCategoryRegistration>{};
               final isRegistered =
                   athleteTeamIds.isNotEmpty || registrations.isNotEmpty;
-              final bracketMatches =
-                  bracketMatchesForCategory(allMatches, _categoryId);
               final categoryMatchList = [
                 for (final c in categoryCards) c.match
               ];
+              final bracketMatches =
+                  bracketMatchesForCategory(categoryMatchList, _anyCategoryKey);
               final hasGroups = categoryCards.any((c) => c.match.isGroupMatch);
               final groupsComplete =
                   categoryGroupStageComplete(categoryMatchList);
@@ -287,7 +298,7 @@ class _TournamentCategoryViewPageState
                     child: switch (selected) {
                       TournamentCategoryView.partidas => _buildMatchesView(
                           categoryCards: categoryCards,
-                          allMatches: allMatches,
+                          categoryMatches: categoryMatchList,
                           athleteTeamIds: athleteTeamIds,
                           isRegistered: isRegistered,
                         ),

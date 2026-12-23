@@ -4,8 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../../core/router/routes.dart';
-import '../../../../../core/sports/sport_catalog.dart';
-import '../../../../arenas/domain/booking_story.dart';
 import '../../../../benefits_club/domain/partner_extras.dart';
 import '../../../../benefits_club/presentation/widgets/benefits_game_moment_card.dart';
 import '../../../../../core/theme/app_colors.dart';
@@ -13,8 +11,8 @@ import '../../../../../core/theme/app_spacing.dart';
 import '../../../../../core/theme/app_typography.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../../data/tournament_announcements_repository.dart';
-import '../../../domain/focus/campaign_share_data.dart';
 import '../../../domain/focus/campaign_story.dart';
+import '../../../domain/focus/campaign_story_builder.dart';
 import '../../../domain/focus/focus_campaign_ended.dart';
 import '../../../domain/focus/focus_double_elimination.dart';
 import '../../../domain/focus/focus_now_state.dart';
@@ -27,7 +25,6 @@ import '../../../domain/tournament_discovery_models.dart';
 import '../../../domain/tournament_discovery_providers.dart';
 import '../../../domain/tournament_match.dart';
 import '../../../domain/tournament_match_card_view_model.dart';
-import '../../../domain/tournament_match_status.dart';
 import '../../../domain/tournament_group_standings_logic.dart';
 import '../../../domain/tournament_match_display.dart';
 import '../../../../../core/time/nexago_event_timezone.dart';
@@ -384,48 +381,14 @@ class FocusAgoraSection extends ConsumerWidget {
   ) {
     final id = categoryId;
     if (id == null) return null;
-    // O story de campanha conta a história de UMA dupla. No Rei/Rainha da
-    // Praia a dupla muda a cada rodada: sem story até ele ter arte própria.
-    if (offer?.isKingOfBeach ?? false) return null;
-    TournamentMatch? played;
-    for (final m in categoryMatches) {
-      if (matchSideOfAnyTeam(m, athleteTeamIds) != null &&
-          TournamentMatchStatus.isCompleted(m.status)) {
-        played = m;
-        break;
-      }
-    }
-    if (played == null) return null;
-
-    final myTeamId = matchSideOfAnyTeam(played, athleteTeamIds) == 'A'
-        ? played.teamAId
-        : played.teamBId;
-    final players = rosters.playersOf(myTeamId);
-    return CampaignStoryData(
-      campaign: buildCampaignShareData(
-        matches: categoryMatches,
-        categoryId: id,
-        myTeamIds: athleteTeamIds,
-        teamName: rosters.nameOf(myTeamId, ''),
-        players: [
-          for (final p in players)
-            CampaignPlayer(initial: p.initials, photo: p.avatarUrl),
-        ],
-        categoryLine: offer?.name ?? '',
-        tournamentName: tournament.name,
-        locationName: tournament.location,
-        dateRangeLabel: tournament.dateLabel,
-        duoNameOf: rosters.nameOf,
-      ),
-      people: [
-        for (final p in players)
-          BookingStoryPerson(
-            firstName: p.name.trim().split(RegExp(r'\s+')).first,
-            initials: p.initials,
-            avatarUrl: p.avatarUrl,
-          ),
-      ],
-      sportLabel: SportCatalog.labelOf(tournament.sport),
+    return buildCampaignStory(
+      tournament: tournament,
+      offer: offer,
+      categoryId: id,
+      categoryMatches: categoryMatches,
+      myTeamIds: athleteTeamIds,
+      nameOf: rosters.nameOf,
+      playersOf: rosters.playersOf,
     );
   }
 

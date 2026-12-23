@@ -282,6 +282,69 @@ void main() {
     expect(bar(tester).solid, isTrue);
   });
 
+  testWidgets('trocar o segmento cruza o palco que sai com o que entra', (
+    tester,
+  ) async {
+    await pumpPage(tester);
+
+    await tester.tap(find.text('Ligas'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    final stages = tester
+        .widgetList<SpotlightStageView>(find.byType(SpotlightStageView))
+        .toList();
+    expect(stages, hasLength(2));
+    expect(stages.first.items, hasLength(3));
+    expect(stages.last.items.single.id, 'l:l1');
+
+    await tester.pumpAndSettle();
+    expect(deck(tester), ['l:l1']);
+  });
+
+  testWidgets(
+    'na lista, trocar o segmento não puxa para o topo a lista que sai',
+    (tester) async {
+      double offsetOf(Finder list) => tester
+          .state<ScrollableState>(
+            find.descendant(of: list, matching: find.byType(Scrollable)).first,
+          )
+          .position
+          .pixels;
+
+      await pumpPage(
+        tester,
+        tournaments: [
+          for (var i = 0; i < 12; i++)
+            _tournament('n$i', 'Copa $i', inDays: i + 5),
+        ],
+      );
+      await tester.tap(find.bySemanticsLabel('Ver em lista'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(SpotlightListView), const Offset(0, -400));
+      await tester.pumpAndSettle();
+      final scrolled = offsetOf(find.byType(SpotlightListView));
+      expect(scrolled, greaterThan(0));
+
+      await tester.tap(find.text('Torneios'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+      final lists = find.byType(SpotlightListView);
+      expect(lists, findsNWidgets(2));
+      expect(offsetOf(lists.first), scrolled);
+      expect(offsetOf(lists.last), 0);
+      expect(bar(tester).solid, isFalse);
+
+      await tester.pumpAndSettle();
+      expect(find.byType(SpotlightListView), findsOneWidget);
+      expect(offsetOf(find.byType(SpotlightListView)), 0);
+
+      // Sozinha de novo, a lista volta a comandar o fundo da barra.
+      await tester.drag(find.byType(SpotlightListView), const Offset(0, -400));
+      await tester.pumpAndSettle();
+      expect(bar(tester).solid, isTrue);
+    },
+  );
+
   testWidgets('filtro aplicado reduz o conjunto e aparece no selo', (
     tester,
   ) async {

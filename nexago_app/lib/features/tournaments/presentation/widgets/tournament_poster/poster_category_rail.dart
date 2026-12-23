@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../../core/theme/app_spacing.dart';
 import '../../../domain/tournament_poster_models.dart';
-import 'poster_atoms.dart';
 import 'poster_category_card.dart';
+import 'poster_category_header.dart';
 
 /// Categorias em cartões que deslizam; tocar em uma prepara a inscrição.
 class PosterCategoryRail extends StatelessWidget {
@@ -15,39 +15,45 @@ class PosterCategoryRail extends StatelessWidget {
     required this.categories,
     required this.onToggle,
     required this.onDetails,
+    this.hint,
     this.onOpenAll,
   });
 
   final List<PosterCategory> categories;
+
+  /// Linha de apoio do título.
+  final String? hint;
 
   /// Marca ou desmarca (só chega categoria `selectable`).
   final ValueChanged<PosterCategory> onToggle;
 
   /// Abre a folha da categoria.
   final ValueChanged<PosterCategory> onDetails;
+
+  /// Abre a folha "Ver todas".
   final VoidCallback? onOpenAll;
 
   @override
   Widget build(BuildContext context) {
     if (categories.isEmpty) return const SizedBox.shrink();
-    final canPick = categories.any((c) => c.selectable);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        PosterSectionHeader(
-          title: 'Categorias',
-          onTap: onOpenAll,
-          semanticLabel: 'Ver todas as categorias',
-          subtitle: canPick ? 'Escolha a sua para se inscrever.' : null,
+        PosterCategoryHeader(
+          count: categories.length,
+          onOpenAll: onOpenAll,
+          hint: hint,
         ),
         const SizedBox(height: 12),
         if (categories.length == 1)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
-            child: PosterCategoryCard(
-              category: categories.single,
-              onToggle: () => onToggle(categories.single),
-              onDetails: () => onDetails(categories.single),
+            child: IntrinsicHeight(
+              child: PosterCategoryCard(
+                category: categories.single,
+                onToggle: () => onToggle(categories.single),
+                onDetails: () => onDetails(categories.single),
+              ),
             ),
           )
         else
@@ -77,7 +83,7 @@ class _SnapRail extends StatefulWidget {
 }
 
 class _SnapRailState extends State<_SnapRail> {
-  static const double _cardWidth = 304;
+  static const double _cardWidth = 232;
   static const double _gap = 12;
 
   /// Quanto do próximo cartão aparece, no mínimo.
@@ -86,6 +92,36 @@ class _SnapRailState extends State<_SnapRail> {
 
   final _controller = ScrollController();
 
+  /// Largura do cartão com o vão; vem da largura disponível.
+  double _extent = _cardWidth + _gap;
+
+  int get _selectedIndex => widget.categories.indexWhere((c) => c.selected);
+
+  @override
+  void initState() {
+    super.initState();
+    // Volta à tela com uma categoria marcada: o trilho já abre nela.
+    if (_selectedIndex > 0) _bringSelectedAfterFrame(animated: false);
+  }
+
+  /// A escolha também vem da folha "Ver todas".
+  @override
+  void didUpdateWidget(_SnapRail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final before = oldWidget.categories.where((c) => c.selected).firstOrNull;
+    final index = _selectedIndex;
+    if (index >= 0 && widget.categories[index].id != before?.id) {
+      _bringSelectedAfterFrame(animated: true);
+    }
+  }
+
+  void _bringSelectedAfterFrame({required bool animated}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final index = _selectedIndex;
+      if (mounted && index >= 0) _bringToStart(index, animated: animated);
+    });
+  }
+
   @override
   void dispose() {
     _controller.dispose();
@@ -93,13 +129,13 @@ class _SnapRailState extends State<_SnapRail> {
   }
 
   /// O cartão tocado encosta na margem, para ser visto inteiro.
-  void _bringToStart(int index, double extent) {
+  void _bringToStart(int index, {bool animated = true}) {
     if (!_controller.hasClients) return;
     final target = math.min(
-      index * extent,
+      index * _extent,
       _controller.position.maxScrollExtent,
     );
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (!animated || MediaQuery.disableAnimationsOf(context)) {
       _controller.jumpTo(target);
       return;
     }
@@ -120,11 +156,11 @@ class _SnapRailState extends State<_SnapRail> {
         final room =
             constraints.maxWidth - AppSpacing.screenH - _gap - _minPeek;
         final width = math.min(_cardWidth, room);
-        final extent = width + _gap;
+        _extent = width + _gap;
         return SingleChildScrollView(
           controller: _controller,
           scrollDirection: Axis.horizontal,
-          physics: _SnapPhysics(itemExtent: extent),
+          physics: _SnapPhysics(itemExtent: _extent),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
           // Todos os cartões com a altura do mais alto, sem número fixo: ela
           // acompanha o texto grande e o nome em duas linhas.
@@ -139,7 +175,7 @@ class _SnapRailState extends State<_SnapRail> {
                     child: PosterCategoryCard(
                       category: category,
                       onToggle: () {
-                        _bringToStart(index, extent);
+                        _bringToStart(index);
                         widget.onToggle(category);
                       },
                       onDetails: () => widget.onDetails(category),

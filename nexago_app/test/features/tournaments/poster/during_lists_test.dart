@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
-import 'package:nexago_app/features/tournaments/domain/discovery_spotlight_models.dart';
+import 'package:nexago_app/features/tournaments/domain/tournament_poster_category_schedule.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_poster_models.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_poster/poster_category_group.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_poster/poster_category_list.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_poster/poster_info_group.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_poster/poster_link_row.dart';
@@ -11,6 +13,7 @@ import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_
 
 import '../../../core/theme/state_tone_contrast.dart';
 import 'during_poster_support.dart';
+import 'tournament_poster_test_support.dart';
 
 PosterLiveMatch _live(
   int i, {
@@ -35,18 +38,35 @@ PosterLiveMatch _live(
 PosterCategory _category(
   String name, {
   String kindLine = 'Dupla feminina · Grupos + mata-mata',
-  String? badge,
-  SpotlightTone tone = SpotlightTone.muted,
+  DateTime? startsAt,
+  int live = 0,
+  bool playsHere = false,
+  bool completed = false,
 }) => PosterCategory(
   id: name,
   name: name,
   kindLine: kindLine,
+  formatLabel: 'Grupos',
   priceLabel: r'R$ 120',
   priceCaption: 'por dupla',
   spotsLabel: 'Lotada',
   action: PosterCategoryAction.none,
-  rowBadge: badge,
-  rowBadgeTone: tone,
+  startsAt: startsAt,
+  liveCount: live,
+  playsHere: playsHere,
+  isMine: playsHere,
+  isCompleted: completed,
+);
+
+Widget _list(
+  List<PosterCategory> categories, {
+  ValueChanged<PosterCategory>? onOpen,
+  VoidCallback? onOpenAll,
+}) => PosterCategoryList(
+  schedule: buildPosterCategorySchedule(categories, now: eventAt(10, 40)),
+  count: categories.length,
+  onOpen: onOpen ?? (_) {},
+  onOpenAll: onOpenAll ?? () {},
 );
 
 PosterPodiumEntry _champion(int i, {String? label, int players = 2}) =>
@@ -82,7 +102,9 @@ Widget _fullInfo({PosterOrganizer? organizer, List<String>? taps}) =>
       onOpenRegulation: () => taps?.add('regulamento'),
     );
 
-void main() {
+void main() async {
+  // As peças abaixo são montadas fora dos testes, já com data escrita.
+  await initializeDateFormatting('pt_BR');
   setUpAll(loadPosterFonts);
 
   group('PosterLiveRail', () {
@@ -164,38 +186,81 @@ void main() {
   });
 
   group('PosterCategoryList', () {
-    testWidgets('encurta a linha longa e abre a categoria', (tester) async {
+    testWidgets('sem horário: linhas simples, encurta e abre a categoria', (
+      tester,
+    ) async {
+      final opened = <String>[];
+      await pumpPiece(
+        tester,
+        _list([
+          _category('Feminino Iniciante'),
+          _category('Misto Livre', kindLine: 'Eliminatória simples'),
+        ], onOpen: (c) => opened.add(c.id)),
+      );
+
+      expect(find.text('Grupos + mata-mata'), findsOneWidget);
+      expect(find.text('Eliminatória simples'), findsOneWidget);
+      expect(find.byType(PosterCategoryGroupTitle), findsNothing);
+      expect(find.text('Ver todas'), findsNothing);
+      await tester.tap(find.text('Misto Livre'));
+      expect(opened, ['Misto Livre']);
+    });
+
+    testWidgets('a dele em destaque, ao vivo, ainda hoje e o resumo', (
+      tester,
+    ) async {
       final opened = <String>[];
       var all = 0;
       await pumpPiece(
         tester,
-        PosterCategoryList(
-          categories: [
+        _list(
+          [
+            _category('Iniciante', startsAt: eventAt(8), live: 2),
+            _category('Tarde', startsAt: eventAt(13)),
+            _category('Logo', startsAt: eventAt(11)),
+            for (final name in ['Dom A', 'Dom B', 'Dom C'])
+              _category(name, startsAt: eventAt(9, 0, 17)),
             _category(
-              'Feminino Iniciante',
-              badge: 'Você joga aqui',
-              tone: SpotlightTone.brand,
+              'Minha',
+              startsAt: eventAt(9, 30),
+              live: 1,
+              playsHere: true,
             ),
-            _category('Misto Livre', kindLine: 'Eliminatória simples'),
           ],
           onOpen: (c) => opened.add(c.id),
           onOpenAll: () => all++,
         ),
       );
 
-      expect(find.text('Grupos + mata-mata'), findsOneWidget);
-      expect(find.text('Eliminatória simples'), findsOneWidget);
-      await tester.tap(find.text('Misto Livre'));
-      await tester.tap(find.text('Categorias'));
-      expect(opened, ['Misto Livre']);
+      final tops = [
+        for (final text in [
+          'Ao vivo agora',
+          'Você joga aqui',
+          'Minha',
+          'Iniciante',
+          'Ainda hoje',
+          'Logo',
+          'Tarde',
+          'Amanhã, a partir das 09:00',
+        ])
+          tester.getTopLeft(find.text(text)).dy,
+      ];
+      expect(tops, [...tops]..sort());
+      expect(find.text('Grupos · desde 09:30'), findsOneWidget);
+      expect(find.text('2 ao vivo'), findsOneWidget);
+      expect(find.text('em 20 min'), findsOneWidget);
+      expect(find.text('em 2h20'), findsOneWidget);
+
+      await tester.tap(find.text('Minha'));
+      expect(opened, ['Minha']);
+      await tester.tap(find.text('Dom A, Dom B, Dom C'));
       expect(all, 1);
+      await tester.tap(find.text('Ver todas'));
+      expect(all, 2);
     });
 
     testWidgets('sem categorias some', (tester) async {
-      await pumpPiece(
-        tester,
-        PosterCategoryList(categories: const [], onOpen: (_) {}),
-      );
+      await pumpPiece(tester, _list(const []));
       expect(find.text('Categorias'), findsNothing);
     });
   });
@@ -307,19 +372,19 @@ void main() {
         subtitle: 'Dê seus palpites e dispute o ranking da torcida',
         onTap: () {},
       ),
-      PosterCategoryList(
-        categories: [
-          _category(
-            longName,
-            badge: 'Você joga aqui',
-            tone: SpotlightTone.brand,
-          ),
-          _category(longName, badge: '1 ao vivo', tone: SpotlightTone.live),
-          _category('Misto Livre', badge: 'Encerrada'),
-        ],
-        onOpen: (_) {},
-        onOpenAll: () {},
-      ),
+      _list([
+        _category(longName, live: 12, playsHere: true, startsAt: eventAt(8)),
+        _category('$longName 2', live: 1, startsAt: eventAt(8)),
+        _category('$longName 3', startsAt: eventAt(13)),
+        for (var i = 4; i < 7; i++)
+          _category('$longName $i', startsAt: eventAt(9, 0, 17)),
+        _category('Misto Livre', completed: true),
+      ]),
+      _list([
+        _category(longName, playsHere: true, startsAt: eventAt(11)),
+        _category('$longName 2', startsAt: eventAt(9, 0, 17)),
+        _category('$longName 3', startsAt: eventAt(9, 0, 18)),
+      ]),
       PosterPodiumSection(
         entries: [
           _champion(1, label: '$longName e $longName'),

@@ -18,7 +18,6 @@ import '../tournament_review/tournament_public_reviews_section.dart';
 import 'poster_action_bar.dart';
 import 'poster_category_list.dart';
 import 'poster_category_rail.dart';
-import 'poster_category_sheet.dart';
 import 'poster_cover.dart';
 import 'poster_facts_block.dart';
 import 'poster_info_group.dart';
@@ -52,7 +51,8 @@ class TournamentPosterBody extends StatelessWidget {
     required this.organizer,
     required this.navigation,
     required this.onToggleCategory,
-    required this.onRegister,
+    required this.onCategoryDetails,
+    required this.onOpenCategories,
     this.teams,
     this.hasRegistration = false,
     this.reviewState = TournamentReviewCtaState.none,
@@ -67,8 +67,11 @@ class TournamentPosterBody extends StatelessWidget {
   /// Marca ou desmarca no carrossel.
   final ValueChanged<PosterCategory> onToggleCategory;
 
-  /// Inscrição numa categoria, a partir da folha dela.
-  final ValueChanged<PosterCategory> onRegister;
+  /// Abre a folha de uma categoria.
+  final ValueChanged<PosterCategory> onCategoryDetails;
+
+  /// Abre a folha "Ver todas".
+  final VoidCallback onOpenCategories;
 
   /// Faixa "Quem já está dentro"; nula enquanto não há o que mostrar.
   final PosterTeamsPreview? teams;
@@ -139,7 +142,7 @@ class TournamentPosterBody extends StatelessWidget {
       ..._myStatus(),
       ..._capacity(),
       _liveStream(),
-      ..._categoryRail(context),
+      ..._categoryRail(),
       ..._teamsStrip(),
       ..._prizes(),
       _prizeDraw(),
@@ -243,40 +246,31 @@ class TournamentPosterBody extends StatelessWidget {
     ),
   );
 
-  List<_Section> _categoryRail(BuildContext context) => [
+  List<_Section> _categoryRail() => [
     if (view.categories.isNotEmpty)
       (
         key: 'category-rail',
         gap: _categoriesGap,
         child: PosterCategoryRail(
           categories: view.categories,
+          hint: view.categoriesHint,
           onToggle: onToggleCategory,
-          onDetails: (category) => _openCategorySheet(context, category),
-          onOpenAll: navigation.openCategories,
+          onDetails: onCategoryDetails,
+          onOpenAll: onOpenCategories,
         ),
       ),
   ];
 
-  void _openCategorySheet(BuildContext context, PosterCategory category) {
-    unawaited(
-      showPosterCategorySheet(
-        context,
-        category: category,
-        onOpenCategory: () => navigation.openCategory(category.id),
-        onRegister: category.selectable ? () => onRegister(category) : null,
-      ),
-    );
-  }
-
   List<_Section> _categoryList() => [
-    if (view.categories.isNotEmpty)
+    if (view.schedule case final schedule? when view.categories.isNotEmpty)
       (
         key: 'category-list',
         gap: _sectionGap,
         child: PosterCategoryList(
-          categories: view.categories,
+          schedule: schedule,
+          count: view.categories.length,
           onOpen: (category) => navigation.openCategory(category.id),
-          onOpenAll: navigation.openCategories,
+          onOpenAll: onOpenCategories,
         ),
       ),
   ];

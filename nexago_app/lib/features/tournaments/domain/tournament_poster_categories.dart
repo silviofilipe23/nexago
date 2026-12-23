@@ -10,6 +10,7 @@ import 'tournament_category_spots.dart';
 import 'tournament_detail_logic.dart';
 import 'tournament_discovery_models.dart';
 import 'tournament_listing_status.dart';
+import 'tournament_poster_category_order.dart';
 import 'tournament_poster_context.dart';
 import 'tournament_poster_format.dart';
 import 'tournament_poster_models.dart';
@@ -18,18 +19,44 @@ typedef _Badge = ({String? label, SpotlightTone tone});
 
 const _Badge _noBadge = (label: null, tone: SpotlightTone.muted);
 
-List<PosterCategory> buildPosterCategories(PosterContext context) => [
-  for (final offer in context.tournament.categoryOffers)
-    _buildCategory(context, offer),
-];
+/// Antes do evento, na ordem do atleta; durante e depois, na do organizador
+/// (quem ordena por horário é `buildPosterCategorySchedule`).
+List<PosterCategory> buildPosterCategories(PosterContext context) {
+  final facts = [
+    for (final offer in context.tournament.categoryOffers)
+      _CategoryFacts(context, offer),
+  ];
+  final myLevel = context.isAthleteKnown
+      ? offerOfAthleteLevel(
+          [
+            for (final fact in facts)
+              if (_isOpenToAthlete(fact)) fact.offer,
+          ],
+          profile: context.input.profile!,
+          sport: context.tournament.sport,
+        )
+      : null;
+  final categories = [
+    for (final fact in facts)
+      _buildCategory(fact, isMyLevel: identical(fact.offer, myLevel)),
+  ];
+  return context.moment == TournamentPosterMoment.upcoming
+      ? inAthleteOrder(categories)
+      : categories;
+}
 
-PosterCategory _buildCategory(
-  PosterContext context,
-  TournamentCategoryOffer offer,
-) {
-  final facts = _CategoryFacts(context, offer);
-  final chip = _chipOf(facts);
-  final row = _rowBadgeOf(facts);
+/// Aceita a inscrição dele agora, sem precisar de vaga liberada.
+bool _isOpenToAthlete(_CategoryFacts facts) =>
+    !facts.hasUsablePass &&
+    facts.blockedMessage == null &&
+    facts.action == PosterCategoryAction.register;
+
+PosterCategory _buildCategory(_CategoryFacts facts, {required bool isMyLevel}) {
+  final offer = facts.offer;
+  final chip = isMyLevel
+      ? (label: 'Do seu nível', tone: SpotlightTone.win)
+      : _chipOf(facts);
+  final standing = _standingOf(facts, isMyLevel: isMyLevel);
   final prizeTotal = tournamentCategoryPrizesTotal(offer);
   final hasFee = offer.entryFee > 0;
   final blockedMessage = facts.blockedMessage;
@@ -48,19 +75,32 @@ PosterCategory _buildCategory(
     total: facts.total,
     spotsLabel: _spotsLabel(facts),
     spotsCounter: facts.total > 0 ? '${facts.enrolled}/${facts.total}' : null,
-    spotsTone: posterFillTone(enrolled: facts.enrolled, total: facts.total),
+    // Lotada com fila ainda pede atenção: o cinza é de quem não tem o que fazer.
+    spotsTone: standing == PosterCategoryStanding.waitlist
+        ? SpotlightTone.pending
+        : posterFillTone(enrolled: facts.enrolled, total: facts.total),
     chipLabel: chip.label,
     chipTone: chip.tone,
     action: action,
     selected:
-        offer.id == context.input.selectedCategoryId &&
+        offer.id == facts.context.input.selectedCategoryId &&
         blockedMessage == null &&
         _isRegistrationAction(action),
     blockedMessage: blockedMessage,
     prizes: _prizeLines(offer),
-    rowBadge: row.label,
-    rowBadgeTone: row.tone,
     isMine: facts.entry != null,
+    standing: standing,
+    formatLabel: posterFormatName(offer).isEmpty
+        ? ''
+        : tournamentCategoryShortFormatTag(offer),
+    spotsShortLabel: _spotsShortLabel(facts),
+    genderTag: tournamentCategoryGenderTag(offer),
+    startsAt: offer.startsAt,
+    liveCount: facts.context.liveMatches
+        .where((match) => categoryHasInProgressMatch([match], offer))
+        .length,
+    isCompleted: offer.isCompleted,
+    playsHere: !(facts.entry?.isWaitlist ?? true),
   );
 }
 
@@ -115,9 +155,8 @@ class _CategoryFacts {
       context.isDeadlineOver ||
       (!context.canRegister && !isOpeningSoon);
 
-  /// Sem perfil resolvido ninguém é dado como apto nem como bloqueado.
-  late final RegistrationEligibilityInput? eligibility =
-      context.input.profileResolved && context.input.profile != null
+  /// Nulo sem perfil resolvido ([PosterContext.isAthleteKnown]).
+  late final RegistrationEligibilityInput? eligibility = context.isAthleteKnown
       ? registrationEligibilityFor(
           offer: offer,
           profile: context.input.profile,
@@ -128,6 +167,34 @@ class _CategoryFacts {
 
   late final PosterCategoryAction action = _actionOf(this);
   late final String? blockedMessage = _blockedMessageOf(this);
+
+  /// Motivo curto do bloqueio de perfil.
+  late final String? profileBlock = switch (eligibility) {
+    final eligibility? => _profileBlock(offer, eligibility),
+    null => null,
+  };
+}
+
+PosterCategoryStanding _standingOf(
+  _CategoryFacts facts, {
+  required bool isMyLevel,
+}) {
+  if (facts.entry != null) return PosterCategoryStanding.mine;
+  if (facts.hasUsablePass) return PosterCategoryStanding.spotPass;
+  if (isMyLevel) return PosterCategoryStanding.myLevel;
+  if (facts.blockedMessage == null) {
+    if (facts.action == PosterCategoryAction.register) {
+      return PosterCategoryStanding.open;
+    }
+    if (facts.action == PosterCategoryAction.waitlist) {
+      return PosterCategoryStanding.waitlist;
+    }
+  }
+  final isPersonal =
+      !facts.isClosed && !facts.isOpeningSoon && facts.profileBlock != null;
+  return isPersonal
+      ? PosterCategoryStanding.blocked
+      : PosterCategoryStanding.unavailable;
 }
 
 PosterCategoryAction _actionOf(_CategoryFacts facts) {
@@ -199,19 +266,17 @@ _Badge _chipOf(_CategoryFacts facts) {
     return (label: 'Vaga liberada para você', tone: SpotlightTone.win);
   }
   if (facts.isClosed) return (label: 'Encerrada', tone: SpotlightTone.muted);
-  if (facts.isOpeningSoon)
+  if (facts.isOpeningSoon) {
     return (label: 'Em breve', tone: SpotlightTone.muted);
-  final eligibility = facts.eligibility;
-  final block = eligibility == null
-      ? null
-      : _profileBlock(facts.offer, eligibility);
+  }
+  final block = facts.profileBlock;
   if (block != null) return (label: block, tone: SpotlightTone.muted);
   if (facts.isFull) {
     return categoryAcceptsWaitlist(facts.offer)
         ? (label: 'Lista de espera', tone: SpotlightTone.pending)
         : (label: 'Lotada', tone: SpotlightTone.muted);
   }
-  if (eligibility == null) return _noBadge;
+  if (facts.eligibility == null) return _noBadge;
   return (label: 'Você pode jogar', tone: SpotlightTone.win);
 }
 
@@ -244,22 +309,6 @@ String _genderBlock(TournamentCategoryOffer offer) {
       : 'Só masculino';
 }
 
-_Badge _rowBadgeOf(_CategoryFacts facts) {
-  final context = facts.context;
-  if (!context.isDuringEvent) return _noBadge;
-  final entry = facts.entry;
-  if (entry != null && !entry.isWaitlist) {
-    return (label: 'Você joga aqui', tone: SpotlightTone.brand);
-  }
-  final live = context.liveMatches
-      .where((match) => categoryHasInProgressMatch([match], facts.offer))
-      .length;
-  if (live > 0) return (label: '$live ao vivo', tone: SpotlightTone.live);
-  return facts.offer.isCompleted
-      ? (label: 'Encerrada', tone: SpotlightTone.muted)
-      : _noBadge;
-}
-
 // ── Textos ──────────────────────────────────────────────────────────────────
 
 /// "Dupla feminina", "Trio misto", "Quarteto livre"; só a composição quando a
@@ -282,6 +331,15 @@ String _spotsLabel(_CategoryFacts facts) {
     <= 0 => 'Lotada',
     1 => 'Última vaga',
     final left => '$left vagas restantes',
+  };
+}
+
+String _spotsShortLabel(_CategoryFacts facts) {
+  if (facts.total <= 0) return 'Vagas a confirmar';
+  return switch (facts.spotsLeft) {
+    <= 0 => 'Lotada',
+    1 => 'Última vaga',
+    final left => '$left vagas',
   };
 }
 

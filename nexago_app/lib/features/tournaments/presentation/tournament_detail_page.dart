@@ -29,6 +29,8 @@ import '../domain/tournament_review_logic.dart';
 import '../domain/tournament_review_providers.dart';
 import '../domain/tournament_review_public_logic.dart';
 import 'widgets/tournament_poster/poster_action_bar.dart';
+import 'widgets/tournament_poster/poster_categories_sheet.dart';
+import 'widgets/tournament_poster/poster_category_sheet.dart';
 import 'widgets/tournament_poster/poster_skeleton.dart';
 import 'widgets/tournament_poster/poster_top_bar.dart';
 import 'widgets/tournament_poster/tournament_poster_body.dart';
@@ -154,7 +156,9 @@ class _TournamentPosterContentState
             reviewState: review.state,
             reviewClosesLabel: review.closesLabel,
             onToggleCategory: _toggleCategory,
-            onRegister: (category) => _register(categoryId: category.id),
+            onCategoryDetails: (category) =>
+                unawaited(_openCategoryDetails(category)),
+            onOpenCategories: () => unawaited(_openAllCategories(view)),
           ),
         ),
         // Fora da rolagem: responde mesmo com a lista deslizando.
@@ -164,7 +168,7 @@ class _TournamentPosterContentState
           bottom: 0,
           child: PosterActionBar(
             action: view.action,
-            onPressed: () => _runAction(view.action),
+            onPressed: () => _runAction(view),
           ),
         ),
       ],
@@ -291,8 +295,49 @@ class _TournamentPosterContentState
         : category.id;
   });
 
-  void _runAction(PosterAction action) {
+  Future<void> _openCategoryDetails(PosterCategory category) async =>
+      _applyChoice(await showPosterCategorySheet(context, category: category));
+
+  /// Durante e depois do evento a folha é por horário; antes, é de escolha.
+  Future<void> _openAllCategories(TournamentPosterView view) async {
+    final schedule = view.schedule;
+    if (schedule == null) return _pickCategory(view);
+    _applyChoice(
+      await showPosterScheduleSheet(
+        context,
+        schedule: schedule,
+        count: view.categories.length,
+        filters: view.categoryFilters,
+      ),
+    );
+  }
+
+  Future<void> _pickCategory(TournamentPosterView view, {String? title}) async {
+    final result = await showPosterPickSheet(
+      context,
+      title: title,
+      categories: view.categories,
+      athleteKnown: view.athleteKnown,
+      filters: view.categoryFilters,
+    );
+    _applyChoice(result);
+  }
+
+  void _applyChoice(PosterCategoryResult? result) {
+    if (result == null || !mounted) return;
+    switch (result.choice) {
+      case PosterCategoryChoice.toggle:
+        _toggleCategory(result.category);
+      case PosterCategoryChoice.open:
+        _navigation.openCategory(result.category.id);
+    }
+  }
+
+  void _runAction(TournamentPosterView view) {
+    final action = view.action;
     switch (action.kind) {
+      case PosterActionKind.register when action.categoryId == null:
+        _registerInSome(view);
       case PosterActionKind.register:
       case PosterActionKind.waitlist:
       case PosterActionKind.continueRegistration:
@@ -304,6 +349,22 @@ class _TournamentPosterContentState
       case PosterActionKind.none:
         break;
     }
+  }
+
+  /// Nada marcado: escolhe primeiro. Com uma só em que dá para entrar não há o
+  /// que escolher, e sem categoria cadastrada quem resolve é o assistente. Se
+  /// essa uma só aceita fila, ele vê isso na folha antes de entrar.
+  void _registerInSome(TournamentPosterView view) {
+    final open = [
+      for (final category in view.categories)
+        if (category.selectable) category,
+    ];
+    if (view.categories.isEmpty) return _register();
+    final only = open.length == 1 ? open.single : null;
+    if (only?.action == PosterCategoryAction.register) {
+      return _register(categoryId: only?.id);
+    }
+    unawaited(_pickCategory(view, title: 'Em qual categoria?'));
   }
 
   void _register({String? categoryId}) {

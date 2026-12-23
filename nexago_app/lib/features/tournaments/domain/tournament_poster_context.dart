@@ -61,6 +61,9 @@ class PosterContext {
     null => false,
   };
 
+  /// Sem perfil resolvido ninguém é dado como apto nem como bloqueado.
+  bool get isAthleteKnown => input.profileResolved && input.profile != null;
+
   late final Set<String> myTeamIds = athleteTeamIdsForHighlight(
     input.teamIdsByCategoryId,
   );

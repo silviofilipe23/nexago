@@ -498,11 +498,14 @@ class PosterPillButton extends StatelessWidget {
 
 /// Folha de baixo da tela: alça, título, fechar e conteúdo rolável.
 ///
-/// [builder] devolve o conteúdo (sem padding lateral: a folha já dá 20).
+/// [builder] devolve o conteúdo (sem padding lateral: a folha já dá 20). Com
+/// [ownsLayout] ele cuida da rolagem e das margens, para fixar algo no topo.
 Future<T?> showPosterSheet<T>(
   BuildContext context, {
   required String title,
   required WidgetBuilder builder,
+  bool ownsLayout = false,
+  double maxHeightFactor = 0.85,
 }) {
   final colors = context.themeColors;
   return showModalBottomSheet<T>(
@@ -516,17 +519,24 @@ Future<T?> showPosterSheet<T>(
     clipBehavior: Clip.antiAlias,
     builder: (sheetContext) => _PosterSheetFrame(
       title: title,
+      ownsLayout: ownsLayout,
+      maxHeightFactor: maxHeightFactor,
       child: Builder(builder: builder),
     ),
   );
 }
 
 class _PosterSheetFrame extends StatelessWidget {
-  const _PosterSheetFrame({required this.title, required this.child});
-
-  static const double _maxHeightFactor = 0.85;
+  const _PosterSheetFrame({
+    required this.title,
+    required this.ownsLayout,
+    required this.maxHeightFactor,
+    required this.child,
+  });
 
   final String title;
+  final bool ownsLayout;
+  final double maxHeightFactor;
   final Widget child;
 
   @override
@@ -536,7 +546,7 @@ class _PosterSheetFrame extends StatelessWidget {
 
     return ConstrainedBox(
       constraints: BoxConstraints(
-        maxHeight: media.size.height * _maxHeightFactor,
+        maxHeight: media.size.height * maxHeightFactor,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -587,15 +597,17 @@ class _PosterSheetFrame extends StatelessWidget {
             ),
           ),
           Flexible(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                4,
-                20,
-                28 + media.viewPadding.bottom,
-              ),
-              child: child,
-            ),
+            child: ownsLayout
+                ? child
+                : SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(
+                      20,
+                      4,
+                      20,
+                      28 + media.viewPadding.bottom,
+                    ),
+                    child: child,
+                  ),
           ),
         ],
       ),

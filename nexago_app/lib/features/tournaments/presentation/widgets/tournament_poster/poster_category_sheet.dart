@@ -6,58 +6,50 @@ import '../../../../../core/theme/app_theme_colors.dart';
 import '../../../../../core/theme/app_typography.dart';
 import '../../../domain/tournament_poster_models.dart';
 import 'poster_atoms.dart';
+import 'poster_category_marks.dart';
 import 'poster_category_spots.dart';
 
+/// O que o atleta decidiu numa folha de categorias. Quem abriu a folha é que
+/// age, depois de ela fechar.
+enum PosterCategoryChoice {
+  /// Marcar, ou desmarcar a já marcada.
+  toggle,
+
+  /// Ver grupos e jogos.
+  open,
+}
+
+typedef PosterCategoryResult = ({
+  PosterCategory category,
+  PosterCategoryChoice choice,
+});
+
 /// Folha da categoria: prêmios em pódio, vagas, o caminho para grupos e jogos
-/// e a inscrição (ou o motivo de não dar).
-///
-/// A folha se fecha antes de chamar [onOpenCategory] ou [onRegister].
-Future<void> showPosterCategorySheet(
+/// e a escolha (ou o motivo de não dar). Inscrever é só na barra de ação.
+Future<PosterCategoryResult?> showPosterCategorySheet(
   BuildContext context, {
   required PosterCategory category,
-  required VoidCallback onOpenCategory,
-  VoidCallback? onRegister,
 }) {
-  return showPosterSheet<void>(
+  return showPosterSheet<PosterCategoryResult>(
     context,
     title: category.name,
-    builder: (sheetContext) {
-      VoidCallback closeThen(VoidCallback action) => () {
-        Navigator.of(sheetContext).pop();
-        action();
-      };
-      return _CategorySheetBody(
-        category: category,
-        onOpenCategory: closeThen(onOpenCategory),
-        onRegister: onRegister == null ? null : closeThen(onRegister),
-      );
-    },
+    builder: (sheetContext) => _CategorySheetBody(
+      category: category,
+      onChoice: (choice) =>
+          Navigator.of(sheetContext).pop((category: category, choice: choice)),
+    ),
   );
 }
 
 class _CategorySheetBody extends StatelessWidget {
-  const _CategorySheetBody({
-    required this.category,
-    required this.onOpenCategory,
-    required this.onRegister,
-  });
+  const _CategorySheetBody({required this.category, required this.onChoice});
 
   final PosterCategory category;
-  final VoidCallback onOpenCategory;
-  final VoidCallback? onRegister;
-
-  String get _registerLabel => switch (category.action) {
-    PosterCategoryAction.waitlist => 'Entrar na fila',
-    PosterCategoryAction.viewRegistration => 'Ver minha inscrição',
-    // Sem legenda o preço não é número ("Gratuita", "A confirmar").
-    _ when category.priceCaption.isEmpty => 'Inscrever',
-    _ => 'Inscrever por ${category.priceLabel}',
-  };
+  final ValueChanged<PosterCategoryChoice> onChoice;
 
   @override
   Widget build(BuildContext context) {
     final blocked = category.blockedMessage?.trim() ?? '';
-    final onRegister = this.onRegister;
     final secondary = AppTypography.soraRegular(
       fontSize: 13,
       fontWeight: FontWeight.w500,
@@ -79,19 +71,52 @@ class _CategorySheetBody extends StatelessWidget {
           ink: context.themeColors.onSurface,
         ),
         const SizedBox(height: 8),
-        _OpenCategoryRow(onTap: onOpenCategory),
+        _OpenCategoryRow(onTap: () => onChoice(PosterCategoryChoice.open)),
         if (blocked.isNotEmpty) ...[
           const SizedBox(height: 8),
           Text(blocked, style: secondary),
-        ] else if (onRegister != null) ...[
+        ] else if (category.selectable) ...[
           const SizedBox(height: 8),
-          PosterPillButton(
-            label: _registerLabel,
-            onTap: onRegister,
-            expand: true,
-          ),
+          if (category.selected)
+            const _ChosenNote()
+          else
+            PosterPillButton(
+              label: 'Escolher esta categoria',
+              onTap: () => onChoice(PosterCategoryChoice.toggle),
+              primary: false,
+              expand: true,
+            ),
         ],
       ],
+    );
+  }
+}
+
+/// No lugar do botão, quando ela já é a marcada.
+class _ChosenNote extends StatelessWidget {
+  const _ChosenNote();
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const PosterPickMark(selected: true, size: 24),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              'Categoria escolhida',
+              style: AppTypography.soraRegular(
+                fontSize: 14,
+                color: context.themeColors.onSurface,
+                height: 20 / 14,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

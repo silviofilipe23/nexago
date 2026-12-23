@@ -29,8 +29,6 @@ class TournamentPosterNavigation {
     );
   }
 
-  void openCategories() => _push(AppRouteNames.tournamentCategories);
-
   void openCategory(String categoryId) =>
       _push(AppRouteNames.tournamentCategoryView, {'categoryId': categoryId});
 

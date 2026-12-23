@@ -105,6 +105,7 @@ class PageData {
     this.signedIn = true,
     this.registrations = const {},
     this.waitlist = const {},
+    this.enrollment = const {},
     this.teamIds = const {},
     this.cards = const [],
     this.profile,
@@ -128,6 +129,9 @@ class PageData {
   final bool signedIn;
   final Map<String, UserCategoryRegistration> registrations;
   final Map<String, bool> waitlist;
+
+  /// Duplas inscritas por categoria.
+  final Map<String, int> enrollment;
   final Map<String, String> teamIds;
   final List<TournamentMatchCardViewModel> cards;
   final AthleteProfile? profile;
@@ -171,7 +175,7 @@ List<Override> _overrides(PageData d) => [
     return d.tournamentStream?.call() ?? Stream.value(d.tournament);
   }),
   tournamentCategoryEnrollmentCountsProvider.overrideWith(
-    (ref, id) => Stream.value(const {}),
+    (ref, id) => Stream.value(d.enrollment),
   ),
   tournamentUserRegistrationsByCategoryProvider.overrideWith(
     (ref, id) => Stream.value(d.registrations),

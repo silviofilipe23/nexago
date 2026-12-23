@@ -25,7 +25,10 @@ class PosterCategorySpots extends StatelessWidget {
 
   Widget _meter(BuildContext context) {
     final total = category.total;
-    final tone = spotlightToneBarColor(context, category.spotsTone);
+    final tone = spotlightToneBarColor(
+      context,
+      category.isDimmed ? SpotlightTone.muted : category.spotsTone,
+    );
     if (total > maxDots) {
       return SpotlightFillBar(fill: category.enrolled / total, color: tone);
     }
@@ -35,7 +38,8 @@ class PosterCategorySpots extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final counter = category.spotsCounter;
-    final isLow = category.spotsTone == SpotlightTone.pending;
+    final isLow =
+        !category.isDimmed && category.spotsTone == SpotlightTone.pending;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -45,7 +49,7 @@ class PosterCategorySpots extends StatelessWidget {
             Expanded(
               child: Text(
                 category.spotsLabel,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: AppTypography.soraRegular(
                   fontSize: 13,
@@ -80,6 +84,9 @@ class _SpotDots extends StatelessWidget {
     required this.color,
   });
 
+  static const double _height = 6;
+  static const double _gap = 3;
+
   final int total;
   final int filled;
   final Color color;
@@ -90,10 +97,10 @@ class _SpotDots extends StatelessWidget {
     return Row(
       children: [
         for (var i = 0; i < total; i++) ...[
-          if (i > 0) const SizedBox(width: 4),
+          if (i > 0) const SizedBox(width: _gap),
           Expanded(
             child: Container(
-              height: 12,
+              height: _height,
               decoration: BoxDecoration(
                 color: i < filled ? color : empty,
                 borderRadius: AppRadii.pillAll,

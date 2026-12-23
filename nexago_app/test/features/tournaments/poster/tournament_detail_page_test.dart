@@ -49,6 +49,9 @@ Finder _inCard(String text) => find.descendant(
   matching: find.text(text),
 );
 
+Finder _inSheet(Finder finder) =>
+    find.descendant(of: find.byType(BottomSheet), matching: finder);
+
 /// Todo o texto na tela, de cima para baixo.
 String _screenText(WidgetTester tester) => [
   for (final text in tester.widgetList<Text>(find.byType(Text)))
@@ -122,10 +125,90 @@ void main() {
       expect(queryOf(page), {'categoryId': 'fem'});
     });
 
-    testWidgets('sem marcar, inscrever abre o fluxo sem categoria', (
+    testWidgets('sem marcar, inscrever pergunta em qual categoria', (
       tester,
     ) async {
       final page = await pumpDetailPage(tester, upcomingPage());
+
+      await tester.tap(_inBar('Inscrever minha dupla'));
+      await settle(tester);
+      expect(locationOf(page), '/torneios/t1');
+      expect(find.text('Em qual categoria?'), findsOneWidget);
+      expect(_inSheet(find.textContaining('Inscrever')), findsNothing);
+
+      await tester.tap(_inSheet(find.text('Misto Livre')));
+      await settle(tester);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(_inBar('Misto Livre'), findsOneWidget);
+
+      await tester.tap(_inBar('Inscrever'));
+      await settle(tester);
+      expect(locationOf(page), '/torneios/t1/inscricao');
+      expect(queryOf(page), {'categoryId': 'mix'});
+    });
+
+    testWidgets('só uma em que dá para entrar: inscreve direto nela', (
+      tester,
+    ) async {
+      final page = await pumpDetailPage(
+        tester,
+        PageData(
+          tournament: pageTournament(
+            posterTournament(
+              offers: [
+                posterOffer(id: 'masc', name: 'Masculino', gender: 'male'),
+                posterOffer(),
+              ],
+            ),
+          ),
+          profile: posterProfile(),
+        ),
+      );
+
+      await tester.tap(_inBar('Inscrever minha dupla'));
+      await settle(tester);
+
+      expect(locationOf(page), '/torneios/t1/inscricao');
+      expect(queryOf(page), {'categoryId': 'fem'});
+    });
+
+    testWidgets('só dá para entrar na fila: mostra a folha antes', (
+      tester,
+    ) async {
+      final page = await pumpDetailPage(
+        tester,
+        PageData(
+          tournament: pageTournament(
+            posterTournament(
+              offers: [
+                posterOffer(id: 'masc', name: 'Masculino', gender: 'male'),
+                posterOffer(),
+              ],
+            ),
+          ),
+          enrollment: const {'fem': 16},
+          profile: posterProfile(),
+        ),
+      );
+
+      await tester.tap(_inBar('Inscrever minha dupla'));
+      await settle(tester);
+
+      expect(locationOf(page), '/torneios/t1');
+      expect(_inSheet(find.text('Fila de espera')), findsOneWidget);
+    });
+
+    testWidgets('sem categoria cadastrada, o assistente resolve', (
+      tester,
+    ) async {
+      final page = await pumpDetailPage(
+        tester,
+        PageData(
+          tournament: pageTournament(
+            posterTournament(offers: const [], spotsTotal: 16, spotsLeft: 8),
+          ),
+        ),
+      );
 
       await tester.tap(_inBar('Inscrever minha dupla'));
       await settle(tester);
@@ -134,16 +217,19 @@ void main() {
       expect(queryOf(page), isEmpty);
     });
 
-    testWidgets('a folha da categoria inscreve naquela categoria', (
+    testWidgets('a folha da categoria escolhe; quem inscreve é a barra', (
       tester,
     ) async {
       final page = await pumpDetailPage(tester, upcomingPage(), size: _tall);
 
       await tapOn(tester, find.text('Prêmios, grupos e jogos').first);
-      await tester.tap(find.text(r'Inscrever por R$ 120'));
+      await tester.tap(find.text('Escolher esta categoria'));
       await settle(tester);
 
-      expect(locationOf(page), '/torneios/t1/inscricao');
+      expect(locationOf(page), '/torneios/t1');
+      expect(_inBar('Feminino Iniciante'), findsOneWidget);
+      await tester.tap(_inBar('Inscrever'));
+      await settle(tester);
       expect(queryOf(page), {'categoryId': 'fem'});
     });
 
@@ -269,7 +355,8 @@ void main() {
           access: access,
         ),
       );
-      await tester.tap(_inBar('Inscrever minha dupla'));
+      await tapOn(tester, _inCard('Feminino Iniciante'));
+      await tester.tap(_inBar('Inscrever'));
       await settle(tester);
       return page;
     }

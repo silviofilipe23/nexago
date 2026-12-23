@@ -5,186 +5,187 @@ import '../../../../../core/theme/app_radii.dart';
 import '../../../../../core/theme/app_spacing.dart';
 import '../../../../../core/theme/app_theme_colors.dart';
 import '../../../../../core/theme/app_typography.dart';
-import '../../../domain/discovery_spotlight_models.dart';
+import '../../../domain/tournament_poster_category_schedule.dart';
 import '../../../domain/tournament_poster_models.dart';
-import '../discovery_spotlight/spotlight_tone.dart';
 import 'poster_atoms.dart';
+import 'poster_category_group.dart';
+import 'poster_category_header.dart';
+import 'poster_schedule_tile.dart';
 
-/// Categorias durante e depois do evento: linhas abertas, sem cartão.
+/// Categorias durante e depois do evento: a do atleta em destaque e as outras
+/// em linhas abertas, por horário.
 class PosterCategoryList extends StatelessWidget {
   const PosterCategoryList({
     super.key,
-    required this.categories,
+    required this.schedule,
+    required this.count,
     required this.onOpen,
-    this.onOpenAll,
+    required this.onOpenAll,
   });
 
-  final List<PosterCategory> categories;
+  final PosterCategorySchedule schedule;
+
+  /// Quantas categorias o torneio tem.
+  final int count;
   final ValueChanged<PosterCategory> onOpen;
-  final VoidCallback? onOpenAll;
+
+  /// Abre a folha "Ver todas" (a pílula e a linha de resumo).
+  final VoidCallback onOpenAll;
 
   @override
   Widget build(BuildContext context) {
-    if (categories.isEmpty) return const SizedBox.shrink();
-    final colors = context.themeColors;
+    if (count == 0) return const SizedBox.shrink();
+    final mine = schedule.mine;
+    // A do atleta em quadra entra sob o título, com as outras ao vivo embaixo.
+    final isMineLive = mine.isNotEmpty && mine.every((row) => row.isLive);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        PosterSectionHeader(
-          title: 'Categorias',
-          onTap: onOpenAll,
-          semanticLabel: 'Ver todas as categorias',
-        ),
-        for (var i = 0; i < categories.length; i++) ...[
-          if (i > 0)
-            Divider(
-              height: 1,
-              thickness: 1,
-              indent: AppSpacing.screenH,
-              endIndent: AppSpacing.screenH,
-              color: AppBorders.baseSide(colors).color,
-            ),
-          _CategoryRow(
-            category: categories[i],
-            onTap: () => onOpen(categories[i]),
-          ),
+        PosterCategoryHeader(count: count, onOpenAll: onOpenAll),
+        if (isMineLive) const PosterCategoryGroupTitle(posterLiveGroupTitle),
+        if (mine.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          _MineSurface(rows: mine, onOpen: onOpen),
+          const SizedBox(height: 4),
         ],
+        for (final group in schedule.groups)
+          if (group.summary case final summary?)
+            _SummaryRow(summary: summary, onTap: onOpenAll)
+          else
+            PosterCategoryGroup(
+              title: isMineLive && group.slot == PosterScheduleSlot.live
+                  ? null
+                  : group.title,
+              rows: [
+                for (final row in group.rows)
+                  PosterScheduleTile(
+                    row: row,
+                    onTap: () => onOpen(row.category),
+                  ),
+              ],
+            ),
       ],
     );
   }
 }
 
-class _CategoryRow extends StatelessWidget {
-  const _CategoryRow({required this.category, required this.onTap});
+/// A única superfície da seção.
+class _MineSurface extends StatelessWidget {
+  const _MineSurface({required this.rows, required this.onOpen});
 
-  /// Acima disto "Dupla feminina · Grupos + mata-mata" vira só o formato: ao
-  /// lado do selo a composição seria cortada.
-  static const int _maxKindLength = 28;
-
-  final PosterCategory category;
-  final VoidCallback onTap;
-
-  String get _kindLine {
-    final line = category.kindLine;
-    final separator = line.indexOf(' · ');
-    if (line.length <= _maxKindLength || separator < 0) return line;
-    return line.substring(separator + 3);
-  }
+  final List<PosterScheduleRow> rows;
+  final ValueChanged<PosterCategory> onOpen;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
-    final badge = category.rowBadge ?? '';
-    final kindLine = _kindLine;
-    return PosterPressable(
-      onTap: onTap,
-      semanticLabel: [
-        category.name,
-        if (category.kindLine.isNotEmpty) category.kindLine,
-        if (badge.isNotEmpty) badge,
-      ].join(', '),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 72),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.screenH,
-            vertical: 12,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.surfaceRaised,
+          borderRadius: AppRadii.xlAll,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (index, row) in rows.indexed) ...[
+              if (index > 0)
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  indent: 16,
+                  endIndent: 16,
+                  color: AppBorders.baseSide(colors).color,
+                ),
+              PosterMyScheduleTile(row: row, onTap: () => onOpen(row.category)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Amanhã, a partir das 09:00", os nomes e quantas são.
+class _SummaryRow extends StatelessWidget {
+  const _SummaryRow({required this.summary, required this.onTap});
+
+  final PosterScheduleSummary summary;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.screenH,
+        8,
+        AppSpacing.screenH,
+        0,
+      ),
+      child: PosterPressable(
+        onTap: onTap,
+        semanticLabel:
+            '${summary.title}, ${summary.names}. Ver todas as categorias',
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 64),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            border: Border(top: AppBorders.baseSide(colors)),
           ),
           child: Row(
             children: [
               Expanded(
-                child: _CategoryNames(name: category.name, kindLine: kindLine),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      summary.title,
+                      style: AppTypography.soraRegular(
+                        fontSize: 14,
+                        color: colors.onSurface,
+                        height: 20 / 14,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      summary.names,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.soraRegular(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w400,
+                        color: colors.onSurfaceMuted,
+                        height: 16 / 12,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              if (badge.isNotEmpty) ...[
-                const SizedBox(width: 12),
-                _ToneBadge(label: badge, tone: category.rowBadgeTone),
-              ],
               const SizedBox(width: 12),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 22,
-                color: colors.onSurfaceMuted,
+              Text(
+                '${summary.count}',
+                style: AppTypography.mono(
+                  fontSize: 13,
+                  color: posterSecondary(context),
+                  height: 20 / 13,
+                ),
+              ),
+              const SizedBox(width: 12),
+              SizedBox(
+                width: 24,
+                child: Icon(
+                  Icons.keyboard_arrow_up_rounded,
+                  size: 22,
+                  color: colors.onSurfaceMuted,
+                ),
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CategoryNames extends StatelessWidget {
-  const _CategoryNames({required this.name, required this.kindLine});
-
-  final String name;
-  final String kindLine;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          name,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: AppTypography.soraRegular(
-            fontSize: 16,
-            color: colors.onSurface,
-            height: 20 / 16,
-          ),
-        ),
-        if (kindLine.isNotEmpty)
-          Text(
-            kindLine,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.soraRegular(
-              fontSize: 12,
-              fontWeight: FontWeight.w400,
-              color: colors.onSurfaceMuted,
-              height: 16 / 12,
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-/// Selo da linha, sem ponto: "Você joga aqui", "1 ao vivo", "Encerrada".
-class _ToneBadge extends StatelessWidget {
-  const _ToneBadge({required this.label, required this.tone});
-
-  final String label;
-  final SpotlightTone tone;
-
-  @override
-  Widget build(BuildContext context) {
-    final isPlain =
-        tone == SpotlightTone.muted || tone == SpotlightTone.neutral;
-    final ink = tone == SpotlightTone.muted
-        ? posterSecondary(context)
-        : spotlightToneColor(context, tone);
-    return Container(
-      constraints: const BoxConstraints(minHeight: 24),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: isPlain
-            ? context.themeColors.onSurface.withValues(alpha: 0.06)
-            : ink.withValues(alpha: 0.12),
-        borderRadius: AppRadii.pillAll,
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        style: AppTypography.soraRegular(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: ink,
-          height: 16 / 11,
         ),
       ),
     );

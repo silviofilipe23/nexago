@@ -14,6 +14,7 @@ import '../../data/tournament_inscriptions_repository.dart';
 import '../../data/tournament_registration_service.dart';
 import '../../domain/category_level_eligibility.dart';
 import '../../domain/registration_wizard_step.dart';
+import '../../domain/tournament_category_key.dart';
 import '../../domain/tournament_detail_model.dart';
 import '../../domain/tournament_discovery_providers.dart';
 import '../../domain/tournament_invite_announcer.dart';
@@ -106,13 +107,16 @@ class _RegistrationGatePageState extends ConsumerState<RegistrationGatePage> {
     required List<TournamentPartnerInvite> sent,
   }) {
     final offers = tournament.categoryOffers;
-    final wanted = widget.categoryId?.trim() ?? '';
-    if (wanted.isNotEmpty && offers.any((c) => c.id == wanted)) return wanted;
+    final wanted = offerForCategoryKey(offers, widget.categoryId ?? '');
+    if (wanted != null) return wanted.id;
 
     final regId = widget.registrationId?.trim() ?? '';
     if (regId.isNotEmpty) {
       for (final entry in registrations.entries) {
-        if (entry.value.registrationId == regId) return entry.key;
+        // A chave da inscrição legada é o NOME; daqui só sai id de oferta.
+        if (entry.value.registrationId == regId) {
+          return offerForCategoryKey(offers, entry.key)?.id;
+        }
       }
     }
 
@@ -346,7 +350,11 @@ class _RegistrationGatePageState extends ConsumerState<RegistrationGatePage> {
     // `true` e o atleta cairia no consentimento. A tela única sobrevivia por
     // ser tela viva e se corrigir no snapshot seguinte; o porteiro decide uma
     // vez só.
-    final mapped = registrations[categoryId];
+    final mapped = registrationForCategory(
+      registrations: registrations,
+      offers: tournament.categoryOffers,
+      categoryId: categoryId,
+    );
     final routeRegId = widget.registrationId?.trim() ?? '';
     final routeRegIsFromAnotherCategory =
         routeRegId.isNotEmpty &&

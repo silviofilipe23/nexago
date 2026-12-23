@@ -20,6 +20,7 @@ import '../../domain/category_age_eligibility.dart';
 import '../../domain/category_gender_eligibility.dart';
 import '../../domain/category_level_eligibility.dart';
 import '../../domain/registration_shell_logic.dart';
+import '../../domain/tournament_category_key.dart';
 import '../../domain/tournament_category_spots.dart';
 import '../../domain/tournament_detail_logic.dart';
 import '../../domain/tournament_detail_model.dart';
@@ -218,7 +219,11 @@ class _RegistrationCategoryPageState
                 )
                 .valueOrNull ??
             const <String, UserCategoryRegistration>{};
-        final registration = registrations[category.id];
+        final registration = registrationForCategory(
+          registrations: registrations,
+          offers: tournament.categoryOffers,
+          categoryId: category.id,
+        );
 
         final profile = ref.watch(athleteProfileProvider).valueOrNull;
         final levelRank = CategoryLevelEligibility.athleteLevelRank(

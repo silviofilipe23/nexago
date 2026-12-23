@@ -265,6 +265,24 @@ void main() {
     },
   );
 
+  testWidgets('inscrição legada, gravada com o nome da categoria, também '
+      'oferece continuar', (tester) async {
+    await abrirTela(
+      tester,
+      tournament: torneio([dupla()]),
+      registrations: const {
+        'Dupla Masculina': UserCategoryRegistration(
+          registrationId: 'reg-1',
+          isPaid: false,
+        ),
+      },
+    );
+
+    expect(find.text('JÁ INSCRITO'), findsOneWidget);
+    expect(find.text('Continuar inscrição'), findsOneWidget);
+    expect(find.text('Inscrever-se'), findsNothing);
+  });
+
   testWidgets(
     'stream com dado carregado e erro depois (assinatura já estabelecida) '
     'sai embrulhado em Scaffold, não pelo ramo interno do NexaAsyncView',

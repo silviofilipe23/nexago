@@ -136,6 +136,64 @@ void main() {
     });
   }
 
+  testWidgets('os três itens têm a mesma largura e ocupam a pílula', (
+    tester,
+  ) async {
+    const width = 260.0;
+    const edge = 4.0;
+    const item = (width - edge * 2) / 3;
+    await pumpSegmented(tester, width: width);
+    final left = tester.getTopLeft(find.byType(SpotlightSegmented)).dx + edge;
+
+    for (final (index, label) in ['Tudo', 'Torneios', 'Ligas'].indexed) {
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+
+      final rect = thumb(tester);
+      expect(rect.left, moreOrLessEquals(left + item * index, epsilon: 0.5));
+      expect(rect.width, moreOrLessEquals(item, epsilon: 0.5));
+      expectThumbUnder(tester, label);
+    }
+  });
+
+  testWidgets('tocar em qualquer ponto do terço escolhe o item', (
+    tester,
+  ) async {
+    await pumpSegmented(tester, width: 260);
+    final pill = tester.getRect(find.byType(SpotlightSegmented));
+
+    // Bem na ponta direita, longe do texto "Ligas".
+    await tester.tapAt(Offset(pill.right - 10, pill.center.dy));
+    await tester.pumpAndSettle();
+    expectThumbUnder(tester, 'Ligas');
+
+    // Logo depois do fim do primeiro terço.
+    await tester.tapAt(Offset(pill.left + 4 + 84 + 3, pill.center.dy));
+    await tester.pumpAndSettle();
+    expectThumbUnder(tester, 'Torneios');
+  });
+
+  testWidgets('sem espaço os itens continuam iguais e a pílula rola', (
+    tester,
+  ) async {
+    await pumpSegmented(tester, width: 130);
+    final widest = tester.getSize(find.text('Torneios')).width;
+
+    final widths = <double>[];
+    for (final label in ['Tudo', 'Torneios', 'Ligas']) {
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      widths.add(thumb(tester).width);
+      expectThumbUnder(tester, label);
+    }
+
+    expect(widths[1], greaterThan(widest));
+    expect(widths[0], moreOrLessEquals(widths[1], epsilon: 0.01));
+    expect(widths[2], moreOrLessEquals(widths[1], epsilon: 0.01));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('ao trocar, o fundo desliza de um rótulo até o outro', (
     tester,
   ) async {

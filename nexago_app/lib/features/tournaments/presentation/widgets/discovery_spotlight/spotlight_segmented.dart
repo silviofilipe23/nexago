@@ -5,17 +5,18 @@ import 'package:flutter/material.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_motion.dart';
 import '../../../../../core/theme/app_radii.dart';
-import '../../../../../core/theme/app_spacing.dart';
 import '../../../../../core/theme/app_theme_colors.dart';
 import '../../../../../core/theme/app_typography.dart';
 import '../../../domain/discovery_spotlight_models.dart';
 import 'spotlight_segment_switcher.dart';
 
-/// Tudo / Torneios / Ligas numa pílula de vidro. O fundo da seleção desliza
-/// de um rótulo até o outro e o texto vira de cor conforme ele passa.
+/// Tudo / Torneios / Ligas numa pílula de vidro, em três partes iguais que
+/// ocupam a pílula inteira. O fundo da seleção desliza de uma parte até a
+/// outra e o texto vira de cor conforme ele passa.
 ///
-/// Quando os rótulos não cabem (tela de 320, texto grande) a pílula rola na
-/// horizontal em vez de cortar o texto ou empurrar os botões da barra.
+/// Quando o maior rótulo não cabe num terço (tela de 320, texto grande) as
+/// partes continuam iguais, do tamanho dele, e a pílula rola na horizontal em
+/// vez de cortar o texto ou empurrar os botões da barra.
 class SpotlightSegmented extends StatefulWidget {
   const SpotlightSegmented({
     super.key,
@@ -25,6 +26,13 @@ class SpotlightSegmented extends StatefulWidget {
   });
 
   static const double height = 48;
+  static const double _thumbHeight = 40;
+
+  /// Folga mínima entre o rótulo e a borda da parte dele. É só o piso: com
+  /// espaço sobrando a parte fica mais larga. Pequena de propósito: em 375
+  /// com o texto em 100% um terço tem 60 e "Torneios" ocupa 56, e rolar a
+  /// pílula por causa de 2 pontos é pior que o rótulo justo.
+  static const double _labelInset = 1;
 
   final DiscoveryListSegment selected;
   final ValueChanged<DiscoveryListSegment> onChanged;
@@ -39,13 +47,12 @@ class _SpotlightSegmentedState extends State<SpotlightSegmented>
   static const _thumbKey = ValueKey('spotlight-segmented-thumb');
   static const _segments = DiscoveryListSegment.values;
 
-  /// Na ordem dos rótulos, como a posição do fundo.
-  final _pillKeys = [for (final _ in _segments) GlobalKey()];
+  /// Só para trazer o item escolhido à vista quando a pílula rola.
+  final _segmentKeys = [for (final _ in _segments) GlobalKey()];
 
-  /// Onde o fundo está, em índice de rótulo: 1,5 é a meio caminho entre o
+  /// Onde o fundo está, em índice de item: 1,5 é a meio caminho entre o
   /// segundo e o terceiro.
   late final AnimationController _position;
-  late final _ThumbGeometry _thumb;
 
   @override
   void initState() {
@@ -54,11 +61,6 @@ class _SpotlightSegmentedState extends State<SpotlightSegmented>
       vsync: this,
       upperBound: (_segments.length - 1).toDouble(),
       value: widget.selected.index.toDouble(),
-    );
-    _thumb = _ThumbGeometry(
-      position: _position,
-      track: GlobalKey(),
-      pills: _pillKeys,
     );
   }
 
@@ -94,7 +96,7 @@ class _SpotlightSegmentedState extends State<SpotlightSegmented>
 
   void _revealSelected() {
     if (!mounted) return;
-    final target = _pillKeys[widget.selected.index].currentContext;
+    final target = _segmentKeys[widget.selected.index].currentContext;
     if (target == null) return;
     Scrollable.ensureVisible(
       target,
@@ -114,12 +116,8 @@ class _SpotlightSegmentedState extends State<SpotlightSegmented>
     required Color idle,
     required Color selected,
   }) {
-    final thumb = _thumb.rect;
-    if (thumb == null || bounds.width <= 0) {
-      return LinearGradient(colors: [idle, idle]).createShader(bounds);
-    }
-    final start = (thumb.left / bounds.width).clamp(0.0, 1.0);
-    final end = (thumb.right / bounds.width).clamp(start, 1.0);
+    final start = _position.value / _segments.length;
+    final end = (_position.value + 1) / _segments.length;
     return LinearGradient(
       colors: [idle, idle, selected, selected, idle, idle],
       stops: [0, start, start, end, end, 1],
@@ -135,14 +133,15 @@ class _SpotlightSegmentedState extends State<SpotlightSegmented>
     final idleInk = onPhoto ? AppColors.white : colors.onSurface;
 
     final labels = Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         for (final segment in _segments)
-          _Segment(
-            pillKey: _pillKeys[segment.index],
-            label: _label(segment),
-            selected: segment == widget.selected,
-            onTap: () => widget.onChanged(segment),
+          Expanded(
+            child: _Segment(
+              key: _segmentKeys[segment.index],
+              label: _label(segment),
+              selected: segment == widget.selected,
+              onTap: () => widget.onChanged(segment),
+            ),
           ),
       ],
     );
@@ -171,40 +170,44 @@ class _SpotlightSegmentedState extends State<SpotlightSegmented>
             child: LayoutBuilder(
               builder: (context, constraints) => SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
+                // Terços iguais: a largura da pílula quando cabe, senão três
+                // vezes o maior rótulo.
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    // Os rótulos dão o tamanho; o fundo ocupa a mesma área,
-                    // por baixo, e rola junto com eles.
-                    child: Stack(
-                      key: _thumb.track,
-                      children: [
-                        Positioned.fill(
-                          child: CustomPaint(
-                            key: _thumbKey,
-                            painter: _ThumbPainter(
-                              thumb: _thumb,
-                              color: thumbFill,
+                  child: IntrinsicWidth(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      // Os rótulos dão o tamanho; o fundo ocupa a mesma área,
+                      // por baixo, e rola junto com eles.
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: CustomPaint(
+                              key: _thumbKey,
+                              painter: _ThumbPainter(
+                                position: _position,
+                                count: _segments.length,
+                                color: thumbFill,
+                              ),
                             ),
                           ),
-                        ),
-                        AnimatedBuilder(
-                          animation: _position,
-                          // Função nova a cada quadro: é o que faz a máscara
-                          // repintar com o fundo no lugar novo.
-                          builder: (context, child) => ShaderMask(
-                            blendMode: BlendMode.srcIn,
-                            shaderCallback: (bounds) => _inkShader(
-                              bounds,
-                              idle: idleInk,
-                              selected: selectedInk,
+                          AnimatedBuilder(
+                            animation: _position,
+                            // Função nova a cada quadro: é o que faz a
+                            // máscara repintar com o fundo no lugar novo.
+                            builder: (context, child) => ShaderMask(
+                              blendMode: BlendMode.srcIn,
+                              shaderCallback: (bounds) => _inkShader(
+                                bounds,
+                                idle: idleInk,
+                                selected: selectedInk,
+                              ),
+                              child: child,
                             ),
-                            child: child,
+                            child: labels,
                           ),
-                          child: labels,
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -217,71 +220,49 @@ class _SpotlightSegmentedState extends State<SpotlightSegmented>
   }
 }
 
-/// Onde o fundo da seleção está agora.
-///
-/// Os rótulos têm larguras diferentes, então o lugar sai da caixa de cada um,
-/// lida na hora de pintar: o layout já acabou e nada fica um quadro atrasado
-/// quando a pílula muda de tamanho.
-class _ThumbGeometry {
-  const _ThumbGeometry({
+/// Fundo da seleção: um terço da área, na posição do item escolhido.
+class _ThumbPainter extends CustomPainter {
+  _ThumbPainter({
     required this.position,
-    required this.track,
-    required this.pills,
-  });
+    required this.count,
+    required this.color,
+  }) : super(repaint: position);
 
   final Animation<double> position;
-
-  /// Área que rola, onde o fundo é pintado.
-  final GlobalKey track;
-  final List<GlobalKey> pills;
-
-  /// Nas coordenadas de [track]. Nulo antes do primeiro layout.
-  Rect? get rect {
-    final value = position.value.clamp(0, pills.length - 1).toDouble();
-    final from = value.floor();
-    return Rect.lerp(_pillRect(from), _pillRect(value.ceil()), value - from);
-  }
-
-  Rect? _pillRect(int index) {
-    final area = track.currentContext?.findRenderObject();
-    final pill = pills[index].currentContext?.findRenderObject();
-    if (area is! RenderBox || pill is! RenderBox || !pill.hasSize) return null;
-    return pill.localToGlobal(Offset.zero, ancestor: area) & pill.size;
-  }
-}
-
-class _ThumbPainter extends CustomPainter {
-  _ThumbPainter({required this.thumb, required this.color})
-      : super(repaint: thumb.position);
-
-  final _ThumbGeometry thumb;
+  final int count;
   final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = thumb.rect;
-    if (rect == null) return;
+    const height = SpotlightSegmented._thumbHeight;
+    final width = size.width / count;
+    final rect = Rect.fromLTWH(
+      width * position.value,
+      (size.height - height) / 2,
+      width,
+      height,
+    );
     canvas.drawRRect(
-      RRect.fromRectAndRadius(rect, Radius.circular(rect.height / 2)),
+      RRect.fromRectAndRadius(rect, const Radius.circular(height / 2)),
       Paint()..color = color,
     );
   }
 
   @override
   bool shouldRepaint(_ThumbPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.thumb != thumb;
+      oldDelegate.color != color ||
+      oldDelegate.count != count ||
+      oldDelegate.position != position;
 }
 
 class _Segment extends StatelessWidget {
   const _Segment({
-    required this.pillKey,
+    super.key,
     required this.label,
     required this.selected,
     required this.onTap,
   });
 
-  /// Marca a caixa que o fundo da seleção ocupa quando chega aqui.
-  final GlobalKey pillKey;
   final String label;
   final bool selected;
   final VoidCallback onTap;
@@ -301,12 +282,10 @@ class _Segment extends StatelessWidget {
         child: SizedBox(
           height: SpotlightSegmented.height,
           child: Center(
-            child: Container(
-              key: pillKey,
-              height: 40,
-              constraints: const BoxConstraints(minWidth: 48),
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-              alignment: Alignment.center,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: SpotlightSegmented._labelInset,
+              ),
               child: Text(
                 label,
                 maxLines: 1,

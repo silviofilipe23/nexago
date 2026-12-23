@@ -166,6 +166,9 @@ const _shortMonths = [
   'dez',
 ];
 
+/// "jan" … "dez" para o mês 1–12.
+String tournamentShortMonth(int month) => _shortMonths[month - 1];
+
 const _shortWeekdays = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 
 /// "qua, 08 jul · 23h59" — parede LOCAL do instante gravado em

@@ -1,3 +1,4 @@
+import '../../../core/sports/sport_catalog.dart';
 import 'tournament_discovery_labels.dart';
 import 'tournament_discovery_models.dart';
 import 'tournament_listing_status.dart';
@@ -41,6 +42,18 @@ String leagueContextLabel(ResolvedLeagueContext ctx) {
   return '${ctx.league.name} · ${ctx.stage.name}';
 }
 
+/// Chave única do esporte para filtrar: código, rótulo e apelidos do mesmo
+/// esporte dão a mesma chave. Desconhecido usa a própria grafia normalizada.
+String discoverySportKey(String raw) =>
+    SportCatalog.normalizeKey(SportCatalog.resolve(raw)?.code ?? raw);
+
+/// [sports] vazio = todos.
+bool matchesDiscoverySports(String sport, Set<String> sports) {
+  if (sports.isEmpty) return true;
+  final key = discoverySportKey(sport);
+  return sports.any((s) => discoverySportKey(s) == key);
+}
+
 List<DiscoveryTournament> filterDiscoveryTournaments({
   required List<DiscoveryTournament> tournaments,
   required TournamentDiscoveryCategoryFilter category,
@@ -48,8 +61,10 @@ List<DiscoveryTournament> filterDiscoveryTournaments({
   TournamentFormat? format,
   DateTime? dateFrom,
   double? priceMax,
+  Set<String> sports = const {},
 }) {
   return tournaments.where((t) {
+    if (!matchesDiscoverySports(t.sport, sports)) return false;
     if (!tournamentMatchesCategoryFilter(t, category)) return false;
     if (!tournamentMatchesOpenFilter(t, openOnly)) return false;
     if (format != null && t.format != format) return false;
@@ -85,13 +100,16 @@ class LadderLeagueFilter {
     this.category = TournamentDiscoveryCategoryFilter.all,
     this.openOnly = false,
     this.dateFrom,
+    this.sports = const {},
   });
 
   final TournamentDiscoveryCategoryFilter category;
   final bool openOnly;
   final DateTime? dateFrom;
+  final Set<String> sports;
 
   bool matches(DiscoveryLeague league) {
+    if (!matchesDiscoverySports(league.sport, sports)) return false;
     if (openOnly && !isLadderLeagueOpen(league)) return false;
     final gender = switch (category) {
       TournamentDiscoveryCategoryFilter.all => null,
@@ -190,7 +208,7 @@ DateTime? discoveryLeagueNearestStartDate(
 /// Torneio que já passou: concluído/encerrado, ou cujo ÚLTIMO dia ficou para
 /// trás. Olhar só o `startDate` mandava para o fim da lista (junto dos
 /// encerrados) o torneio de vários dias já no seu segundo dia.
-bool _isPastDiscoveryTournament(DiscoveryTournament t, DateTime today) {
+bool isPastDiscoveryTournament(DiscoveryTournament t, DateTime today) {
   if (isTournamentTerminal(t.status)) return true;
   final lastDay = tournamentEventDateLocal(t.endDate ?? t.startDate);
   return lastDay.isBefore(today);
@@ -205,8 +223,8 @@ int compareDiscoveryTournamentsByDateProximity(
   final today = _dayStart(clock);
   final aStart = a.startDate;
   final bStart = b.startDate;
-  final aPast = _isPastDiscoveryTournament(a, today);
-  final bPast = _isPastDiscoveryTournament(b, today);
+  final aPast = isPastDiscoveryTournament(a, today);
+  final bPast = isPastDiscoveryTournament(b, today);
 
   if (!aPast && bPast) return -1;
   if (aPast && !bPast) return 1;

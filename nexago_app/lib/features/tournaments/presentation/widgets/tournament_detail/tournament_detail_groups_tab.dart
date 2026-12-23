@@ -7,6 +7,7 @@ import '../../../../../core/router/routes.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../data/tournament_inscriptions_repository.dart';
 import '../../../domain/overall_qualifiers_logic.dart';
+import '../../../domain/tournament_category_key.dart';
 import '../../../domain/tournament_detail_model.dart';
 import '../../../domain/tournament_discovery_models.dart';
 import '../../../domain/tournament_group_standings_logic.dart';
@@ -87,9 +88,16 @@ class TournamentDetailGroupsTab extends ConsumerWidget {
           ).buildSlivers();
         }
 
-        final matches = cards.map((c) => c.match).toList();
+        // Partida de torneio legado guarda o nome da categoria, não o id.
+        final categoryMatches = [
+          for (final c in cards)
+            if (c.match.categoryId == categoryId ||
+                offerForCategoryKey(offers, c.match.categoryId)?.id ==
+                    categoryId)
+              c.match,
+        ];
         final cardsById = {for (final c in cards) c.match.id: c};
-        final pool = poolMatchesForCategory(matches, categoryId);
+        final pool = poolMatchesForCategory(categoryMatches, '');
         final selectedOffer = _selectedOffer(offers);
         final qualifiersPerGroup = selectedOffer?.qualifiersPerGroup ?? 2;
         final overallQualifiers = selectedOffer?.overallQualifiers ?? 0;
@@ -111,9 +119,7 @@ class TournamentDetailGroupsTab extends ConsumerWidget {
           overallQualifiers: overallQualifiers,
           extraQualifiers: extraQualifiers,
           knockoutTeamIds: overallQualifiers > 0 || extraQualifiers > 0
-              ? knockoutTeamIdsOf(
-                  matches.where((m) => m.categoryId == categoryId).toList(),
-                )
+              ? knockoutTeamIdsOf(categoryMatches)
               : const {},
         );
 

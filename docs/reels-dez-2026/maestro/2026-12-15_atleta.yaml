@@ -1,0 +1,57 @@
+# Atleta · Reservar quadra pelo mapa (conta seed de atleta, simulador 1). Começa na aba Jogar.
+# Antes de gravar: abrir a aba Jogar e esperar os cards carregarem.
+# Usa a "Arena Teste" (fictícia). Para na seleção do horário: não cria reserva.
+appId: br.com.nexago.nexagoApp
+---
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: {point: "50%,26%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- swipe: {start: "50%,70%", end: "50%,50%", duration: 900}
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 800
+    optional: true
+- tapOn: "(?s)Arena, bairro ou cidade"
+- waitForAnimationToEnd
+- inputText: "Arena Teste"
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1200
+    optional: true
+- tapOn: "(?s)12 QUADRAS.*Arena Teste.*"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1500
+    optional: true
+- tapOn: "(?s)quinta-feira, 17 de dezembro"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1200
+    optional: true
+- tapOn: "(?s)Beach tennis"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1200
+    optional: true
+- tapOn: "(?s)Vôlei de praia"
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 1000
+    optional: true
+- tapOn: {point: "38%,81%"}
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "__pausa__"
+    timeout: 3000
+    optional: true

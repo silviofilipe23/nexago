@@ -27,6 +27,7 @@ class DiscoveryLeague {
     this.city,
     this.state,
     this.organizationName,
+    this.managerId,
     this.description,
     this.coverUrl,
     this.sport = '',
@@ -48,6 +49,10 @@ class DiscoveryLeague {
   final String? city;
   final String? state;
   final String? organizationName;
+
+  /// Organizador dono da liga (`leagues/{id}.managerId`), para abrir o perfil
+  /// público. Nulo em documento que não traz o campo.
+  final String? managerId;
   final String? description;
   final List<DiscoveryLeagueStage> stages;
   final String? coverUrl;
@@ -87,6 +92,7 @@ class DiscoveryLeagueStage {
     this.state,
     this.startAt,
     this.endAt,
+    this.isGrandFinal = false,
   });
 
   final String id;
@@ -100,6 +106,9 @@ class DiscoveryLeagueStage {
   final LeagueStageState? state;
   final DateTime? startAt;
   final DateTime? endAt;
+
+  /// A Grande Final gravada como etapa: não é uma etapa comum do circuito.
+  final bool isGrandFinal;
 }
 
 enum LeagueStageState { done, current, upcoming }
@@ -227,8 +236,10 @@ class TournamentCategoryOffer {
   final String name;
   final double entryFee;
   final int spotsLeft;
+
   /// Capacidade máxima da categoria (duplas ou vagas individuais).
   final int maxTeams;
+
   /// Legado / agregação; alinhado a [maxTeams] quando o Firestore envia `maxTeams`.
   final int spotsTotal;
   final String level;
@@ -239,7 +250,8 @@ class TournamentCategoryOffer {
 
   /// Restrição etária (espelha `categories[].ageRestriction`/`ageBand`).
   final String ageBand;
-  final String ageRestrictionMode; // 'none'|'min'|'max'|'range' (vazio = derivar)
+  final String
+  ageRestrictionMode; // 'none'|'min'|'max'|'range' (vazio = derivar)
   final int? ageMinYears;
   final int? ageMaxYears;
   final String ageReference; // 'tournamentStart'|'yearEnd'|'registration'
@@ -256,6 +268,7 @@ class TournamentCategoryOffer {
   final bool uniformNumberOnShirt;
   final List<String> uniformSizeOptionsTop;
   final List<String> uniformSizeOptionsShorts;
+
   /// Herdado do torneio (`waitlistEnabled` na raiz do documento).
   final bool waitlistEnabled;
 
@@ -322,8 +335,9 @@ class TournamentCategoryOffer {
   };
 
   /// Unidade das vagas ("duplas"/"equipes").
-  String get unitLabel =>
-      isIndividualCategory ? 'atletas' : (isTeamCategory ? 'equipes' : 'duplas');
+  String get unitLabel => isIndividualCategory
+      ? 'atletas'
+      : (isTeamCategory ? 'equipes' : 'duplas');
   String get unitSingular =>
       isIndividualCategory ? 'atleta' : (isTeamCategory ? 'equipe' : 'dupla');
 

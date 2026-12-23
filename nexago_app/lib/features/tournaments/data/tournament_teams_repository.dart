@@ -12,8 +12,24 @@ class TournamentTeamsRepository {
       _firestore.collection(NexagoArtifactsPaths.teamsCollection());
 
   Future<Set<String>> teamIdsForAthlete(String uid) async => {
-        for (final team in await teamsForAthlete(uid)) team.id,
-      };
+    for (final team in await teamsForAthlete(uid)) team.id,
+  };
+
+  /// Como [teamIdsForAthlete], mais as equipes em que o atleta está no elenco
+  /// (`memberUids`): o 3º integrante em diante de trio, quarteto e quinteto não
+  /// aparece em `player1Id`/`player2Id`, e o ranking da liga pontua o elenco.
+  Future<Set<String>> teamIdsForRosterMember(String uid) async {
+    final id = uid.trim();
+    if (id.isEmpty) return const {};
+    final results = await Future.wait([
+      teamIdsForAthlete(id),
+      _teams
+          .where('memberUids', arrayContains: id)
+          .get()
+          .then((snap) => {for (final doc in snap.docs) doc.id}),
+    ]);
+    return {...results[0], ...results[1]};
+  }
 
   /// As equipes do atleta com o elenco, para quem precisa saber quais são solo
   /// (`TournamentTeam.isSolo`) além dos ids.

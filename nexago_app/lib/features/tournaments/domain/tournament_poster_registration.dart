@@ -13,6 +13,8 @@ import 'tournament_poster_format.dart';
 import 'tournament_poster_models.dart';
 
 const String _closedNote = 'Inscrições encerradas';
+const String _deadlineLead = 'Inscrições ';
+const String _deadlinePrefix = '${_deadlineLead}até ';
 
 TournamentDetailStats posterStats(PosterContext context) =>
     tournamentDetailStats(
@@ -82,7 +84,15 @@ String? _registrationNote(PosterContext context) {
   if (context.isDeadlineOver) return _closedNote;
   final closesAt = tournament.registrationClosesAt;
   if (isScheduled || closesAt == null) return null;
-  return 'Inscrições até ${_deadlineLabel(closesAt)}';
+  return '$_deadlinePrefix${_deadlineLabel(closesAt)}';
+}
+
+/// "até qui 14 jan, 23:59"; nulo quando a nota das vagas não é o prazo
+/// (abertura futura ou inscrições encerradas).
+String? posterRegistrationDeadline(PosterCapacity? capacity) {
+  final note = capacity?.note;
+  if (note == null || !note.startsWith(_deadlinePrefix)) return null;
+  return note.substring(_deadlineLead.length);
 }
 
 /// "qui 14 jan, 23:59" a partir de "qui, 14 jan · 23h59": a mesma hora que a

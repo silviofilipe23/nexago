@@ -8,7 +8,9 @@ import '../domain/tournament_discovery_models.dart';
 abstract final class LeagueDocumentMapper {
   LeagueDocumentMapper._();
 
-  static DiscoveryLeague? fromSnapshot(DocumentSnapshot<Map<String, dynamic>> doc) {
+  static DiscoveryLeague? fromSnapshot(
+    DocumentSnapshot<Map<String, dynamic>> doc,
+  ) {
     if (!doc.exists) return null;
     final data = doc.data();
     if (data == null) return null;
@@ -45,6 +47,7 @@ abstract final class LeagueDocumentMapper {
             },
             startAt: _timestamp(map['startAt']),
             endAt: _timestamp(map['endAt']),
+            isGrandFinal: map['isGrandFinal'] == true,
           ),
         );
       }
@@ -57,13 +60,10 @@ abstract final class LeagueDocumentMapper {
       for (final item in categoriesRaw) {
         if (item is! Map) continue;
         final map = Map<String, dynamic>.from(item);
-        final categoryName =
-            _str(map['categoryName']) ?? _str(map['name']);
+        final categoryName = _str(map['categoryName']) ?? _str(map['name']);
         if (categoryName == null) continue;
-        final categoryId =
-            _str(map['id'] ?? map['categoryId']) ?? categoryName;
-        final genderRaw =
-            _str(map['genderType']) ?? _str(map['gender']);
+        final categoryId = _str(map['id'] ?? map['categoryId']) ?? categoryName;
+        final genderRaw = _str(map['genderType']) ?? _str(map['gender']);
         categories.add(
           DiscoveryLeagueCategory(
             id: categoryId,
@@ -81,6 +81,7 @@ abstract final class LeagueDocumentMapper {
       city: _str(data['city']),
       state: _str(data['state']),
       organizationName: _str(data['organizationName']),
+      managerId: _str(data['managerId']),
       description: _str(data['description']),
       stages: stages,
       coverUrl: _str(data['coverUrl'] ?? data['imageUrl']),
@@ -95,8 +96,9 @@ abstract final class LeagueDocumentMapper {
       plannedStagesCount: _int(data['plannedStagesCount']),
       grandFinalEnabled: data['grandFinalEnabled'] as bool? ?? false,
       grandFinalSpots: _int(data['grandFinalSpots']) ?? 16,
-      ladderId:
-          data['format'] == 'ladder' ? _str(data['ladderId']) ?? id : null,
+      ladderId: data['format'] == 'ladder'
+          ? _str(data['ladderId']) ?? id
+          : null,
       acceptsNewcomers: data['acceptsNewcomers'] == true,
     );
   }

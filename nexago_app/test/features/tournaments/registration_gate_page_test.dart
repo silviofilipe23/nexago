@@ -715,6 +715,95 @@ void main() {
     });
   });
 
+  // ── inscrição legada: chave = NOME da categoria ──────────────────────────
+
+  group('inscrição legada gravada com o nome da categoria', () {
+    TournamentDetail torneioLegado() => torneio([
+      dupla(),
+      dupla(id: 'fem', name: 'Dupla Feminina', genderType: 'female'),
+    ]);
+
+    testWidgets('devendo pagamento retoma no pagamento', (tester) async {
+      await abrirPorteiro(
+        tester,
+        tournament: torneioLegado(),
+        categoryId: 'fem',
+        registrations: const {
+          'Dupla Feminina': UserCategoryRegistration(
+            registrationId: 'reg-1',
+            isPaid: false,
+          ),
+        },
+      );
+      await tester.pumpAndSettle();
+
+      expect(rotasAbertas, ['pagamento']);
+      expect(destinoQueryParams?['categoryId'], 'fem');
+      expect(destinoQueryParams?['registrationId'], 'reg-1');
+    });
+
+    testWidgets('esperando parceiro retoma no parceiro, mesmo com o '
+        'registrationId na rota', (tester) async {
+      await abrirPorteiro(
+        tester,
+        tournament: torneioLegado(),
+        categoryId: 'fem',
+        registrationId: 'reg-1',
+        registrations: const {
+          'Dupla Feminina': UserCategoryRegistration(
+            registrationId: 'reg-1',
+            isPaid: false,
+            partnerPending: true,
+          ),
+        },
+      );
+      await tester.pumpAndSettle();
+
+      expect(rotasAbertas, ['parceiro']);
+      expect(destinoQueryParams?['registrationId'], 'reg-1');
+    });
+
+    testWidgets('nome na rota resolve para o id da categoria', (tester) async {
+      // "Minhas inscrições" manda o `categoryId` cru do documento.
+      await abrirPorteiro(
+        tester,
+        tournament: torneioLegado(),
+        categoryId: 'Dupla Feminina',
+        registrationId: 'reg-1',
+        registrations: const {
+          'Dupla Feminina': UserCategoryRegistration(
+            registrationId: 'reg-1',
+            isPaid: false,
+          ),
+        },
+      );
+      await tester.pumpAndSettle();
+
+      expect(rotasAbertas, ['pagamento']);
+      expect(destinoQueryParams?['categoryId'], 'fem');
+    });
+
+    testWidgets('inscrição de outra categoria não vaza para esta', (
+      tester,
+    ) async {
+      await abrirPorteiro(
+        tester,
+        tournament: torneioLegado(),
+        categoryId: 'masc',
+        registrationId: 'reg-1',
+        registrations: const {
+          'Dupla Feminina': UserCategoryRegistration(
+            registrationId: 'reg-1',
+            isPaid: false,
+          ),
+        },
+      );
+      await tester.pumpAndSettle();
+
+      expect(rotasAbertas, ['consentimento']);
+    });
+  });
+
   // ── uniforme e sucesso ───────────────────────────────────────────────────
 
   group('uniforme e sucesso', () {

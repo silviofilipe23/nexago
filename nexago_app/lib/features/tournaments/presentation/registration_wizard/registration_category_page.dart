@@ -19,6 +19,7 @@ import '../../data/tournament_spot_pass_repository.dart';
 import '../../domain/category_level_eligibility.dart';
 import '../../domain/registration_eligibility_logic.dart';
 import '../../domain/registration_shell_logic.dart';
+import '../../domain/tournament_category_key.dart';
 import '../../domain/tournament_category_spots.dart';
 import '../../domain/tournament_detail_logic.dart';
 import '../../domain/tournament_detail_model.dart';
@@ -217,7 +218,11 @@ class _RegistrationCategoryPageState
                 )
                 .valueOrNull ??
             const <String, UserCategoryRegistration>{};
-        final registration = registrations[category.id];
+        final registration = registrationForCategory(
+          registrations: registrations,
+          offers: tournament.categoryOffers,
+          categoryId: category.id,
+        );
 
         final profile = ref.watch(athleteProfileProvider).valueOrNull;
         // Vaga liberada nominalmente pelo organizador: é o que faz a categoria lotada

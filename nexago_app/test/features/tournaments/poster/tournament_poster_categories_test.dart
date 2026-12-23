@@ -333,7 +333,7 @@ void main() {
     expect(_view(t, selected: 'x').categories.any((c) => c.selected), isFalse);
   });
 
-  test('selo da linha durante o evento', () {
+  test('durante o evento: ordem do organizador, ao vivo e quem joga', () {
     final view = buildTournamentPosterView(
       TournamentPosterInput(
         tournament: posterTournament(
@@ -360,15 +360,29 @@ void main() {
       ),
     );
     expect(
-      [for (final c in view.categories) (c.rowBadge, c.rowBadgeTone)],
       [
-        ('Você joga aqui', SpotlightTone.brand),
-        ('1 ao vivo', SpotlightTone.live),
-        ('Encerrada', SpotlightTone.muted),
-        (null, SpotlightTone.muted),
+        for (final c in view.categories)
+          (c.id, c.playsHere, c.liveCount, c.isCompleted),
+      ],
+      // Na fila de espera do Open: é dele, mas não joga.
+      [
+        ('fem', true, 1, false),
+        ('masc', false, 1, false),
+        ('mix', false, 0, true),
+        ('open', false, 0, false),
       ],
     );
-    expect(_view(posterTournament()).categories.single.rowBadge, isNull);
+    final schedule = view.schedule!;
+    expect(schedule.mine.single.mineLabel, 'Você joga aqui');
+    expect(schedule.mine.single.badge, '1 ao vivo');
+    expect(
+      [
+        for (final group in schedule.groups)
+          for (final row in group.rows) (row.category.id, row.badge),
+      ],
+      [('masc', '1 ao vivo'), ('mix', 'Encerrada'), ('open', null)],
+    );
+    expect(_view(posterTournament()).schedule, isNull);
   });
 
   group('premiação', () {

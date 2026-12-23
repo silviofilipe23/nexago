@@ -54,8 +54,16 @@ abstract final class CategoryLevelEligibility {
   ///
   /// [tournamentSport] é o esporte cru do torneio (`TournamentDetail.sport`);
   /// quando vazio/sem equivalente, usa apenas o nível global.
-  static int athleteLevelRank(AthleteProfile? profile, {String? tournamentSport}) {
-    if (profile == null) return 0;
+  static int athleteLevelRank(AthleteProfile? profile, {String? tournamentSport}) =>
+      declaredAthleteLevelRank(profile, tournamentSport: tournamentSport) ?? 0;
+
+  /// Como [athleteLevelRank], sem o padrão permissivo: `null` quando o atleta
+  /// não tem nível no esporte nem global.
+  static int? declaredAthleteLevelRank(
+    AthleteProfile? profile, {
+    String? tournamentSport,
+  }) {
+    if (profile == null) return null;
 
     final sportCode = tournamentSportToLevelSportCode(tournamentSport);
     if (sportCode != null) {
@@ -63,7 +71,7 @@ abstract final class CategoryLevelEligibility {
       if (perSport != null) return perSport;
     }
 
-    return levelRank(profile.level) ?? 0;
+    return levelRank(profile.level);
   }
 
   /// O atleta (rank) é elegível para a categoria? Precisa estar dentro da

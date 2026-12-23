@@ -4,12 +4,15 @@
 /// irmão `tournament_poster_*.dart`; aqui fica só a montagem.
 library;
 
+import 'category_filter.dart';
 import 'discovery_spotlight_format.dart';
 import 'discovery_spotlight_tournament.dart';
 import 'tournament_detail_tabs_logic.dart';
 import 'tournament_enrolled_athletes_logic.dart';
 import 'tournament_poster_action.dart';
 import 'tournament_poster_categories.dart';
+import 'tournament_poster_category_order.dart';
+import 'tournament_poster_category_schedule.dart';
 import 'tournament_poster_context.dart';
 import 'tournament_poster_format.dart';
 import 'tournament_poster_game_day.dart';
@@ -28,6 +31,7 @@ TournamentPosterView buildTournamentPosterView(TournamentPosterInput input) {
   final context = PosterContext(input);
   final categories = buildPosterCategories(context);
   final hasMatchups = tournamentHasDefinedMatchups(context.matches);
+  final isUpcoming = context.moment == TournamentPosterMoment.upcoming;
   return TournamentPosterView(
     moment: context.moment,
     header: buildPosterHeader(context),
@@ -37,6 +41,20 @@ TournamentPosterView buildTournamentPosterView(TournamentPosterInput input) {
     capacity: buildPosterCapacity(context),
     myStatus: buildPosterMyStatus(context),
     categories: categories,
+    categoriesHint: posterCategoriesHint(
+      categories,
+      athleteKnown: context.isAthleteKnown,
+      isRegistrationOpen: context.canRegister && !context.isDeadlineOver,
+    ),
+    categoryFilters: _genderFilters(context),
+    schedule: isUpcoming
+        ? null
+        : buildPosterCategorySchedule(
+            categories,
+            now: input.now,
+            isOver: context.isOver,
+          ),
+    athleteKnown: context.isAthleteKnown,
     prizes: buildPosterPrizes(context),
     ticket: buildPosterTicket(context),
     liveMatches: buildPosterLiveMatches(context),
@@ -44,10 +62,20 @@ TournamentPosterView buildTournamentPosterView(TournamentPosterInput input) {
     predictionsOpen: hasMatchups && !context.isCancelled,
     showFocusEntry: !context.isOver && context.myDayCards.isNotEmpty,
     regulation: blankToNull(input.tournament.regulationsText),
-    footnote: context.moment == TournamentPosterMoment.upcoming && !hasMatchups
-        ? _beforeDrawFootnote
-        : null,
+    footnote: isUpcoming && !hasMatchups ? _beforeDrawFootnote : null,
   );
+}
+
+/// "Todas" e os gêneros do torneio, pela regra de [categoryFilterOptions];
+/// vazio quando só existe um gênero.
+List<CategoryFilterOption> _genderFilters(PosterContext context) {
+  final options = [
+    for (final option in categoryFilterOptions(
+      context.tournament.categoryOffers,
+    ))
+      if (option.id != categoryFilterGroupsId) option,
+  ];
+  return options.length > 1 ? options : const [];
 }
 
 /// Faixa "Quem já está dentro"; nula sem ninguém confirmado.

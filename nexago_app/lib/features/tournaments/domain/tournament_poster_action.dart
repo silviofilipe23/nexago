@@ -105,12 +105,15 @@ PosterAction _openAction(
   );
 }
 
-/// Menor preço pago entre as categorias que ainda aceitam inscrição: a mais
-/// barata já encerrada anunciaria um valor que ninguém consegue pagar.
+/// Menor preço pago entre as categorias em que ESTE atleta pode se inscrever: a
+/// mais barata, encerrada ou de outro nível, anunciaria um valor que ele não
+/// consegue pagar.
 double _lowestPrice(PosterContext context, List<PosterCategory> categories) {
   final openIds = {
     for (final category in categories)
-      if (category.action == PosterCategoryAction.register) category.id,
+      if (category.selectable &&
+          category.action == PosterCategoryAction.register)
+        category.id,
   };
   final fees = [
     for (final offer in context.tournament.categoryOffers)

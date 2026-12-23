@@ -5,21 +5,17 @@ import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_radii.dart';
 import '../../../../../core/theme/app_theme_colors.dart';
 import '../../../../../core/theme/app_typography.dart';
-import '../../../domain/discovery_spotlight_models.dart';
+import '../../../domain/tournament_poster_category_time.dart';
 import '../../../domain/tournament_poster_models.dart';
-import '../discovery_spotlight/spotlight_tone.dart';
 import 'poster_atoms.dart';
+import 'poster_category_marks.dart';
 import 'poster_category_spots.dart';
-
-const _pickDuration = Duration(milliseconds: 160);
-
-Duration _pickDurationOf(BuildContext context) =>
-    MediaQuery.disableAnimationsOf(context) ? Duration.zero : _pickDuration;
 
 /// Cartão de uma categoria. O corpo marca a categoria (ou abre a folha, quando
 /// não dá para se inscrever nela); o rodapé sempre abre a folha.
 ///
-/// Fica dentro de um `IntrinsicHeight`: nada de `LayoutBuilder` aqui.
+/// Precisa de um `IntrinsicHeight` em volta (o corpo estica para os rodapés se
+/// alinharem): nada de `LayoutBuilder` aqui.
 class PosterCategoryCard extends StatelessWidget {
   const PosterCategoryCard({
     super.key,
@@ -39,6 +35,7 @@ class PosterCategoryCard extends StatelessWidget {
     return [
       category.name,
       if (category.chipLabel != null) category.chipLabel!,
+      if (_whenOf(category) case final start?) start,
       category.kindLine,
       '${category.priceLabel} ${category.priceCaption}'.trim(),
       if (prize != null) '$prize em prêmios',
@@ -50,11 +47,12 @@ class PosterCategoryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final selectable = category.selectable;
+    final surface = context.themeColors.surfaceRaised;
     return AnimatedContainer(
-      duration: _pickDurationOf(context),
+      duration: posterPickDurationOf(context),
       curve: Curves.easeOut,
       decoration: BoxDecoration(
-        color: context.themeColors.surfaceRaised,
+        color: category.isDimmed ? surface.withValues(alpha: 0.5) : surface,
         borderRadius: AppRadii.xlAll,
       ),
       foregroundDecoration: BoxDecoration(
@@ -66,13 +64,14 @@ class PosterCategoryCard extends StatelessWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          PosterPressable(
-            onTap: selectable ? onToggle : onDetails,
-            semanticLabel: _semanticLabel,
-            selected: selectable ? category.selected : null,
-            child: _CardBody(category: category),
+          Expanded(
+            child: PosterPressable(
+              onTap: selectable ? onToggle : onDetails,
+              semanticLabel: _semanticLabel,
+              selected: selectable ? category.selected : null,
+              child: _CardBody(category: category),
+            ),
           ),
           _CardFooter(category: category, onTap: onDetails),
         ],
@@ -80,6 +79,11 @@ class PosterCategoryCard extends StatelessWidget {
     );
   }
 }
+
+String? _whenOf(PosterCategory category) => switch (category.startsAt) {
+  final startsAt? => posterStartOf(startsAt).label,
+  null => null,
+};
 
 class _CardBody extends StatelessWidget {
   const _CardBody({required this.category});
@@ -89,11 +93,10 @@ class _CardBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
-    final ink = category.blockedMessage == null
-        ? colors.onSurface
-        : posterSecondary(context);
+    final ink = category.isDimmed ? colors.onSurfaceMuted : colors.onSurface;
+    final line = _whenOf(category) ?? category.kindLine;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -111,10 +114,10 @@ class _CardBody extends StatelessWidget {
               height: 24 / 18,
             ),
           ),
-          if (category.kindLine.isNotEmpty) ...[
+          if (line.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
-              category.kindLine,
+              line,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: AppTypography.soraRegular(
@@ -125,9 +128,12 @@ class _CardBody extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
+          // Nome de uma linha ao lado de nome de duas: preço e vagas descem
+          // juntos em todos os cartões.
+          const Spacer(),
           _CardAmounts(category: category, ink: ink),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           PosterCategorySpots(category: category, ink: ink),
         ],
       ),
@@ -144,7 +150,7 @@ class _CardTopRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final chip = category.chipLabel?.trim() ?? '';
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: _PickMark.size),
+      constraints: const BoxConstraints(minHeight: 28),
       child: Row(
         children: [
           Expanded(
@@ -152,82 +158,15 @@ class _CardTopRow extends StatelessWidget {
                 ? const SizedBox.shrink()
                 : Align(
                     alignment: Alignment.centerLeft,
-                    child: _ToneChip(label: chip, tone: category.chipTone),
+                    child: PosterToneChip(label: chip, tone: category.chipTone),
                   ),
           ),
           if (category.selectable) ...[
             const SizedBox(width: 12),
-            _PickMark(selected: category.selected),
+            PosterPickMark(selected: category.selected),
           ],
         ],
       ),
-    );
-  }
-}
-
-class _ToneChip extends StatelessWidget {
-  const _ToneChip({required this.label, required this.tone});
-
-  final String label;
-  final SpotlightTone tone;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    final isPlain =
-        tone == SpotlightTone.muted || tone == SpotlightTone.neutral;
-    // No claro o cinza do tema não alcança 4,5:1 sobre o fundo do selo.
-    final plainInk = colors.isDark
-        ? posterSecondary(context)
-        : colors.onSurface;
-    return Container(
-      constraints: const BoxConstraints(minHeight: 24),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: isPlain
-            ? colors.onSurface.withValues(alpha: 0.08)
-            : spotlightToneOnPhoto(tone).withValues(alpha: 0.12),
-        borderRadius: AppRadii.pillAll,
-      ),
-      child: Text(
-        label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AppTypography.soraRegular(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: isPlain ? plainInk : spotlightToneColor(context, tone),
-          height: 14 / 11,
-        ),
-      ),
-    );
-  }
-}
-
-/// Bolinha de seleção.
-class _PickMark extends StatelessWidget {
-  const _PickMark({required this.selected});
-
-  static const double size = 28;
-
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final idle = context.themeColors.onSurface.withValues(alpha: 0.28);
-    return AnimatedContainer(
-      duration: _pickDurationOf(context),
-      curve: Curves.easeOut,
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: AppColors.brand.withValues(alpha: selected ? 1 : 0),
-        border: Border.all(color: selected ? AppColors.brand : idle, width: 2),
-      ),
-      child: selected
-          ? const Icon(Icons.check_rounded, size: 18, color: AppColors.black)
-          : null,
     );
   }
 }
@@ -254,7 +193,12 @@ class _CardAmounts extends StatelessWidget {
         if (prize != null) ...[
           const SizedBox(width: 12),
           Expanded(
-            child: _Amount(value: prize, caption: 'em prêmios', ink: ink),
+            child: _Amount(
+              value: prize,
+              caption: 'em prêmios',
+              ink: ink,
+              isMain: false,
+            ),
           ),
         ],
       ],
@@ -267,14 +211,21 @@ class _Amount extends StatelessWidget {
     required this.value,
     required this.caption,
     required this.ink,
+    this.isMain = true,
   });
+
+  static const double _lineHeight = 28;
 
   final String value;
   final String caption;
   final Color ink;
 
+  /// O preço; o prêmio fica menor, na mesma linha de base.
+  final bool isMain;
+
   @override
   Widget build(BuildContext context) {
+    final fontSize = isMain ? 22.0 : 16.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -285,18 +236,18 @@ class _Amount extends StatelessWidget {
             value,
             maxLines: 1,
             style: AppTypography.soraRegular(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
+              fontSize: fontSize,
+              fontWeight: isMain ? FontWeight.w800 : FontWeight.w700,
               color: ink,
-              letterSpacing: -0.5,
-              height: 28 / 22,
+              letterSpacing: isMain ? -0.5 : -0.3,
+              height: _lineHeight / fontSize,
             ),
           ),
         ),
         if (caption.isNotEmpty)
           Text(
             caption,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: AppTypography.soraRegular(
               fontSize: 12,
@@ -322,7 +273,7 @@ class _CardFooter extends StatelessWidget {
     final hasPrize = category.prizeLabel != null || category.prizes.isNotEmpty;
     final label = hasPrize ? 'Prêmios, grupos e jogos' : 'Grupos e jogos';
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: PosterPressable(
         onTap: onTap,
         semanticLabel: '$label, ${category.name}',
@@ -336,7 +287,7 @@ class _CardFooter extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppTypography.soraRegular(
                     fontSize: 13,

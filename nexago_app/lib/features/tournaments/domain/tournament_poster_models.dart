@@ -7,9 +7,11 @@ library;
 
 import '../data/tournament_inscriptions_repository.dart';
 import '../../athlete/domain/athlete_profile.dart';
+import 'category_filter.dart';
 import 'discovery_spotlight_models.dart';
 import 'tournament_detail_model.dart';
 import 'tournament_match_card_view_model.dart';
+import 'tournament_poster_category_schedule.dart';
 import 'tournament_review_logic.dart';
 
 /// Em que momento do torneio o atleta abriu a tela.
@@ -113,6 +115,10 @@ class TournamentPosterView {
     this.capacity,
     this.myStatus,
     this.categories = const [],
+    this.categoriesHint,
+    this.categoryFilters = const [],
+    this.schedule,
+    this.athleteKnown = false,
     this.prizes,
     this.ticket,
     this.liveMatches = const [],
@@ -138,8 +144,21 @@ class TournamentPosterView {
   /// Situação da inscrição do atleta; nulo para quem não está inscrito.
   final PosterMyStatus? myStatus;
 
-  /// Na ordem do torneio. Vazio = torneio sem categorias cadastradas.
+  /// Antes do evento, na ordem do atleta; durante e depois, na do organizador
+  /// (ver [schedule]). Vazio = torneio sem categorias cadastradas.
   final List<PosterCategory> categories;
+
+  /// "Você pode entrar em 4. A do seu nível vem primeiro."
+  final String? categoriesHint;
+
+  /// Pílulas de gênero da folha "Ver todas"; vazio com um gênero só.
+  final List<CategoryFilterOption> categoryFilters;
+
+  /// As categorias por horário; nulo antes do evento.
+  final PosterCategorySchedule? schedule;
+
+  /// O perfil do atleta já respondeu: dá para dizer o que ele pode jogar.
+  final bool athleteKnown;
 
   /// Nulo sem prêmio em dinheiro.
   final PosterPrizes? prizes;
@@ -284,6 +303,28 @@ class PosterMyStatus {
 /// O que tocar no cartão da categoria prepara.
 enum PosterCategoryAction { register, waitlist, viewRegistration, none }
 
+/// O que a categoria é para este atleta, na ordem em que o trilho mostra.
+enum PosterCategoryStanding {
+  /// Inscrito ou na fila.
+  mine,
+
+  /// O organizador liberou uma vaga para ele.
+  spotPass,
+
+  /// A do nível dele.
+  myLevel,
+  open,
+
+  /// Só aceita fila de espera.
+  waitlist,
+
+  /// Gênero, nível ou idade não deixam.
+  blocked,
+
+  /// Encerrada, lotada sem fila ou em breve.
+  unavailable,
+}
+
 /// Um cartão do carrossel (antes) ou uma linha da lista (durante e depois).
 class PosterCategory {
   const PosterCategory({
@@ -304,9 +345,15 @@ class PosterCategory {
     this.selected = false,
     this.blockedMessage,
     this.prizes = const [],
-    this.rowBadge,
-    this.rowBadgeTone = SpotlightTone.muted,
     this.isMine = false,
+    this.standing = PosterCategoryStanding.open,
+    this.formatLabel = '',
+    this.spotsShortLabel = '',
+    this.genderTag = '',
+    this.startsAt,
+    this.liveCount = 0,
+    this.isCompleted = false,
+    this.playsHere = false,
   });
 
   final String id;
@@ -337,8 +384,8 @@ class PosterCategory {
   final String? spotsCounter;
   final SpotlightTone spotsTone;
 
-  /// Selo do cartão: "Você pode jogar", "Sua categoria", "Na fila de
-  /// espera", "Só masculino", "Abaixo do seu nível", "Lotada", "Encerrada",
+  /// Selo do cartão: "Do seu nível", "Você pode jogar", "Sua categoria", "Na
+  /// fila de espera", "Só masculino", "Abaixo do seu nível", "Lotada", "Encerrada",
   /// "Em breve". Nulo enquanto o perfil não resolve.
   final String? chipLabel;
   final SpotlightTone chipTone;
@@ -363,13 +410,31 @@ class PosterCategory {
   /// 1º, 2º, 3º... na ordem.
   final List<PosterPrizeLine> prizes;
 
-  /// Selo da linha durante o evento: "Você joga aqui", "1 ao vivo",
-  /// "Encerrada".
-  final String? rowBadge;
-  final SpotlightTone rowBadgeTone;
-
   /// O atleta está inscrito (ou na fila) nesta categoria.
   final bool isMine;
+  final PosterCategoryStanding standing;
+
+  /// O formato em uma palavra ("Grupos"); vazio sem formato declarado.
+  final String formatLabel;
+
+  /// [spotsLabel] que cabe na linha da folha: "4 vagas", "Lotada".
+  final String spotsShortLabel;
+
+  /// `tournamentCategoryGenderTag`, para o filtro da folha.
+  final String genderTag;
+
+  /// Quando a categoria começa; nulo sem horário próprio.
+  final DateTime? startsAt;
+
+  /// Partidas em quadra agora.
+  final int liveCount;
+  final bool isCompleted;
+
+  /// Inscrito de verdade: na fila não joga.
+  final bool playsHere;
+
+  /// Não há o que o atleta faça aqui: aparece apagada.
+  bool get isDimmed => !selectable && !isMine;
 }
 
 class PosterPrizeLine {

@@ -428,10 +428,15 @@ class PosterPillButton extends StatelessWidget {
     this.primary = true,
     this.height = 56,
     this.expand = false,
+    this.leading,
   });
 
   final String label;
   final VoidCallback? onTap;
+
+  /// Sinal antes do texto (o ponto do "ao vivo"). Decorativo: o leitor de
+  /// tela ouve só o [label].
+  final Widget? leading;
 
   /// Laranja. Falso = contraste do tema (branco no escuro, preto no claro).
   final bool primary;
@@ -465,14 +470,23 @@ class PosterPillButton extends StatelessWidget {
             padding: EdgeInsets.symmetric(horizontal: height >= 56 ? 24 : 20),
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                maxLines: 1,
-                style: AppTypography.soraRegular(
-                  fontSize: height >= 56 ? 16 : 14,
-                  color: ink,
-                  height: 20 / 16,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (leading case final leading?) ...[
+                    leading,
+                    const SizedBox(width: 8),
+                  ],
+                  Text(
+                    label,
+                    maxLines: 1,
+                    style: AppTypography.soraRegular(
+                      fontSize: height >= 56 ? 16 : 14,
+                      color: ink,
+                      height: 20 / 16,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

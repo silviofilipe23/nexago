@@ -27,6 +27,7 @@ import 'widgets/discovery_spotlight/spotlight_filters_sheet.dart';
 import 'widgets/discovery_spotlight/spotlight_leagues_notice.dart';
 import 'widgets/discovery_spotlight/spotlight_list_view.dart';
 import 'widgets/discovery_spotlight/spotlight_mode_toggle_button.dart';
+import 'widgets/discovery_spotlight/spotlight_segment_switcher.dart';
 import 'widgets/discovery_spotlight/spotlight_skeleton.dart';
 import 'widgets/discovery_spotlight/spotlight_stage_view.dart';
 import 'widgets/discovery_spotlight/spotlight_top_bar.dart';
@@ -113,14 +114,18 @@ class _TournamentDiscoveryListPageState
   }
 
   /// Todo recorte novo recomeça do primeiro pôster e do topo da lista.
-  void _applySelection(VoidCallback change) {
+  ///
+  /// Com [replacesList] a lista que entra é outra e já nasce no topo: mexer
+  /// na rolagem faria a que está saindo pular antes de sumir.
+  void _applySelection(VoidCallback change, {bool replacesList = false}) {
     setState(() {
       change();
       _index = 0;
       _currentItemId = null;
       _listScrolled = false;
     });
-    if (_listController.hasClients) _listController.jumpTo(0);
+    if (replacesList || !_listController.hasClients) return;
+    _listController.jumpTo(0);
   }
 
   void _onSearchChanged() {
@@ -387,7 +392,7 @@ class _TournamentDiscoveryListPageState
             segment: _segment,
             onSegmentChanged: (segment) {
               if (segment == _segment) return;
-              _applySelection(() => _segment = segment);
+              _applySelection(() => _segment = segment, replacesList: true);
             },
             onBack: () => _handleDiscoveryListBack(context),
             searching: _searching,
@@ -434,15 +439,18 @@ class _TournamentDiscoveryListPageState
     } else {
       child = _buildList(spotlight, barInset, leaguesError);
     }
-    return AnimatedSwitcher(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : AppMotion.base,
-      layoutBuilder: (current, previous) => Stack(
-        fit: StackFit.expand,
-        children: [...previous, if (current != null) current],
+    return SpotlightSegmentSwitcher(
+      segment: _segment,
+      child: AnimatedSwitcher(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : AppMotion.base,
+        layoutBuilder: (current, previous) => Stack(
+          fit: StackFit.expand,
+          children: [...previous, if (current != null) current],
+        ),
+        child: child,
       ),
-      child: child,
     );
   }
 

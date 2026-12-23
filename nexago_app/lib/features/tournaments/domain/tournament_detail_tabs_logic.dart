@@ -58,6 +58,9 @@ enum TournamentCategoryView {
   grupos('Grupos'),
   chave('Chave'),
 
+  /// Rei/Rainha da Praia: a pontuação individual, rodada a rodada.
+  tabela('Tabela'),
+
   /// Rei/Rainha da Praia: as fases de grupos e a final, cada uma com a
   /// tabela individual. Toma o lugar de "Grupos" e "Chave", que esse formato
   /// não tem.
@@ -77,7 +80,10 @@ List<TournamentCategoryView> visibleCategoryViews({
 }) {
   if (isKingOfBeach) {
     return [
-      if (hasMatches) TournamentCategoryView.partidas,
+      if (hasMatches) ...[
+        TournamentCategoryView.tabela,
+        TournamentCategoryView.partidas,
+      ],
       TournamentCategoryView.fases,
     ];
   }
@@ -94,9 +100,13 @@ List<TournamentCategoryView> visibleCategoryViews({
 TournamentCategoryView defaultCategoryView(
   List<TournamentCategoryView> views, {
   bool preferBracket = false,
+  bool isKobFinalSet = false,
 }) {
-  // No Rei/Rainha da Praia a tabela individual é a tela: é nela que o atleta
-  // vê onde está e com quem joga a próxima rodada.
+  // No Rei/Rainha da Praia a tabela individual é a tela enquanto ela muda. Com
+  // a final montada, a entrada passa a ser "Fases": a final e o pódio.
+  if (!isKobFinalSet && views.contains(TournamentCategoryView.tabela)) {
+    return TournamentCategoryView.tabela;
+  }
   if (views.contains(TournamentCategoryView.fases)) {
     return TournamentCategoryView.fases;
   }

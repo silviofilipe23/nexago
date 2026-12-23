@@ -14,6 +14,7 @@ import 'package:nexago_app/core/ui/nexa_segmented_control.dart';
 import '../../../core/ui/app_status_views.dart';
 import '../data/tournament_inscriptions_repository.dart';
 import '../domain/double_elimination_bracket_layout.dart';
+import '../domain/kob/kob_phases_view.dart';
 import '../domain/tournament_category_key.dart';
 import '../domain/tournament_detail_model.dart';
 import '../domain/tournament_match.dart';
@@ -28,6 +29,7 @@ import '../domain/tournament_discovery_providers.dart';
 import 'widgets/tournament_detail/tournament_detail_bracket_tab.dart';
 import 'widgets/tournament_detail/tournament_detail_groups_tab.dart';
 import 'widgets/kob/kob_phases_panel.dart';
+import 'widgets/kob/kob_standings_panel.dart';
 import 'widgets/tournament_match_card.dart';
 
 /// Casca da categoria (paridade com o portal web): nome e meta da categoria
@@ -99,8 +101,7 @@ class _TournamentCategoryViewPageState
     if (_filter == TournamentMatchesFilter.mine) {
       cards = [
         for (final c in cards)
-          if (matchSideOfAnyTeam(c.match, athleteTeamIds) != null)
-            c,
+          if (matchSideOfAnyTeam(c.match, athleteTeamIds) != null) c,
       ];
     }
 
@@ -229,7 +230,11 @@ class _TournamentCategoryViewPageState
                   hasGroups && (groupsComplete || bracketMatches.isNotEmpty);
               final selected = _selected != null && views.contains(_selected)
                   ? _selected!
-                  : defaultCategoryView(views, preferBracket: preferBracket);
+                  : defaultCategoryView(
+                      views,
+                      preferBracket: preferBracket,
+                      isKobFinalSet: kobFinalHasLineup(categoryMatchList),
+                    );
 
               final metaParts = [
                 offer.formatLabel,
@@ -311,6 +316,11 @@ class _TournamentCategoryViewPageState
                           onCategorySelected: (id) =>
                               setState(() => _categoryId = id),
                           onFilterChanged: (f) => setState(() => _filter = f),
+                        ),
+                      TournamentCategoryView.tabela => KobStandingsPanel(
+                          offer: offer,
+                          categoryCards: categoryCards,
+                          athleteTeamIds: athleteTeamIds,
                         ),
                       TournamentCategoryView.fases => KobPhasesPanel(
                           offer: offer,

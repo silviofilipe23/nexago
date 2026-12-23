@@ -177,7 +177,7 @@ function stageNoteOf(gender: KobWordGender, view: KobStageView<KobAthleteMatch>,
 }
 
 /** `entrants` é quantos a fase anterior classifica; `null` na classificatória, que nasce do sorteio. */
-function emptyTextOf(gender: KobWordGender, stage: number, entrants: number | null): string {
+export function emptyTextOf(gender: KobWordGender, stage: number, entrants: number | null): string {
   if (entrants === null) return 'Os grupos aparecem assim que o organizador faz o sorteio.';
   return `A ${kobStageName(stage)} é montada quando a ${kobStageName(stage - 1)} termina, com ${entrants} ${kobWords(gender).athletes}.`;
 }

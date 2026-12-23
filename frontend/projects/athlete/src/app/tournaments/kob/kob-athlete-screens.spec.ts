@@ -1,11 +1,15 @@
 import { NO_ERRORS_SCHEMA, provideZonelessChangeDetection, signal, type Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, RouterLink, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, convertToParamMap, provideRouter, type Routes } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { AuthService } from '../../auth/auth.service';
 import { TournamentLiveStreamSource } from '../../data/tournament-live-stream.source';
 import type { TournamentMatch } from '../../data/matches-repository';
 import type { TournamentSummary } from '../../data/tournaments-repository';
+import { CategoryPhasesComponent } from '../category/category-phases.component';
+import { CategoryShellComponent } from '../category/category-shell.component';
+import { CategoryStandingsComponent } from '../category/category-standings.component';
 import { FocusJourneyComponent } from '../focus/journey/focus-journey.component';
 import { FocusNowComponent } from '../focus/now/focus-now.component';
 import { MatchDetailComponent } from '../match/match-detail.component';
@@ -38,17 +42,18 @@ interface StoreInternals {
   profiles: { set(value: ReadonlyMap<string, unknown>): void };
 }
 
-function setup(me: string, matches: readonly TournamentMatch[], matchId = ''): TournamentLiveStore {
-  const params = convertToParamMap({ id: 't1', matchId });
+function setup(me: string, matches: readonly TournamentMatch[], matchId = '', routes: Routes | null = null): TournamentLiveStore {
+  const params = convertToParamMap({ id: 't1', matchId, categoriaId: 'c1' });
   TestBed.configureTestingModule({
     providers: [
       provideZonelessChangeDetection(),
-      provideRouter([]),
+      provideRouter(routes ?? []),
       TournamentLiveStore,
       { provide: AuthService, useValue: { user: signal(null), devEmail: signal(null) } },
       { provide: TournamentLiveStreamSource, useValue: { watch: () => () => undefined } },
       { provide: MatchPointEventsGateway, useValue: { watch: () => () => undefined } },
-      { provide: ActivatedRoute, useValue: { paramMap: of(params), snapshot: { paramMap: params } } },
+      // Com rotas de verdade é o roteador quem entrega os parâmetros.
+      ...(routes ? [] : [{ provide: ActivatedRoute, useValue: { paramMap: of(params), snapshot: { paramMap: params } } }]),
     ],
   });
   for (const screen of [MatchDetailComponent, FocusNowComponent, FocusJourneyComponent] as Type<unknown>[]) {
@@ -172,5 +177,54 @@ describe('Modo Focus no Rei/Rainha da Praia', () => {
     const html = await htmlOf(FocusJourneyComponent);
     expect(html.querySelector('.kj')).toBeNull();
     expect(textOf(html)).toContain('Caminho até a final');
+  });
+});
+
+describe('Aba Tabela no Rei/Rainha da Praia', () => {
+  it('mostra a pontuação por rodada com a linha da atleta em destaque', async () => {
+    setup('a2', groupGames);
+    const html = await htmlOf(CategoryStandingsComponent);
+    const mine = html.querySelector('[data-mine="true"]')!;
+    expect(mine.textContent).toContain('Bia');
+    expect(mine.textContent).toContain('Rodada 1: derrota, 10 pontos');
+    expect(html.querySelectorAll('.st-athlete').length).toBe(4);
+    expect(html.querySelector('.st-final')).toBeNull();
+  });
+
+  it('com a final montada, leva para ela', async () => {
+    setup('a1', [...finishedGroup, final]);
+    const html = await htmlOf(CategoryStandingsComponent);
+    expect(html.querySelector('.st-final a')?.getAttribute('href')).toMatch(/\/categorias\/c1\/fases$/);
+  });
+
+  describe('entrada da categoria', () => {
+    const ROUTES: Routes = [
+      {
+        path: 'torneios/:id/categorias/:categoriaId',
+        component: CategoryShellComponent,
+        children: [
+          { path: 'tabela', component: CategoryStandingsComponent },
+          { path: 'fases', component: CategoryPhasesComponent },
+        ],
+      },
+    ];
+
+    async function entryOf(matches: readonly TournamentMatch[]): Promise<{ url: string; labels: string[] }> {
+      setup('a1', matches, '', ROUTES);
+      const harness = await RouterTestingHarness.create('/torneios/t1/categorias/c1');
+      await harness.fixture.whenStable();
+      const labels = Array.from(harness.routeNativeElement!.querySelectorAll('.cat-seg a')).map((link) => textOf(link));
+      return { url: TestBed.inject(Router).url, labels };
+    }
+
+    it('abre na Tabela enquanto a pontuação muda', async () => {
+      const { url, labels } = await entryOf(groupGames);
+      expect(url).toBe('/torneios/t1/categorias/c1/tabela');
+      expect(labels).toEqual(['Tabela', 'Partidas', 'Fases']);
+    });
+
+    it('abre em Fases quando a final já tem elenco', async () => {
+      expect((await entryOf([...finishedGroup, final])).url).toBe('/torneios/t1/categorias/c1/fases');
+    });
   });
 });

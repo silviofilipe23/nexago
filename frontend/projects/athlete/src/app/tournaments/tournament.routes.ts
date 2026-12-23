@@ -108,9 +108,14 @@ export const tournamentRoutes: Routes = [
                 loadComponent: () => import('./category/category-bracket.component').then((m) => m.CategoryBracketComponent),
               },
               {
-                // Rei/Rainha da Praia não tem chave: a sub-visão dele são as fases (tabelas
+                // Rei/Rainha da Praia: a pontuação individual, rodada a rodada.
+                path: 'tabela',
+                loadComponent: () => import('./category/category-standings.component').then((m) => m.CategoryStandingsComponent),
+              },
+              {
+                // Rei/Rainha da Praia não tem chave: o lugar dela é das fases (tabelas
                 // individuais, jogos por rodada, final e pódio). `categoryViewsOf` é quem decide
-                // qual das duas a casca oferece.
+                // quais delas a casca oferece.
                 path: 'fases',
                 loadComponent: () => import('./category/category-phases.component').then((m) => m.CategoryPhasesComponent),
               },

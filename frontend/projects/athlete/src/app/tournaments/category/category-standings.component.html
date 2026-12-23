@@ -1,0 +1,151 @@
+@if (screen(); as view) {
+  <div class="st">
+    @if (view.stages.length > 1) {
+      <div class="st-phases" role="group" aria-label="Fase da tabela">
+        @for (option of view.stages; track option.stage) {
+          <button type="button" class="st-phase" [attr.aria-pressed]="option.stage === stage()?.stage" (click)="pickStage(option.stage)">
+            {{ option.title }}
+          </button>
+        }
+      </div>
+    }
+
+    @if (view.isFinalSet) {
+      <p class="st-final">
+        A fase de grupos terminou.
+        <a [routerLink]="['/torneios', store.tournamentId(), 'categorias', categoryId(), 'fases']">Ver a final</a>
+      </p>
+    }
+
+    @if (stage(); as current) {
+      <section class="st-stage">
+        <header class="st-stage-head">
+          <h2 class="st-title">{{ current.title }}</h2>
+          <span class="st-status">{{ current.statusLabel }}</span>
+        </header>
+        <p class="st-note">{{ current.note }}</p>
+
+        @if (current.emptyText) {
+          <p class="st-empty">{{ current.emptyText }}</p>
+        }
+        @if (current.hasLive) {
+          <p class="st-live-note"><span class="st-live-dot" aria-hidden="true"></span>Tem jogo ao vivo. O resultado entra na tabela quando ele terminar.</p>
+        }
+
+        <div class="st-grid">
+          @for (group of current.groups; track group.id) {
+            <article class="st-card">
+              <header class="st-card-head">
+                <h3 class="st-card-title">{{ group.title }}</h3>
+                <span class="st-status">{{ group.progressLabel }}</span>
+              </header>
+
+              <table class="st-table">
+                <thead>
+                  <tr>
+                    <th scope="col" class="st-col-rank"><span class="st-sr">Colocação</span></th>
+                    <th scope="col">Atleta</th>
+                    <th scope="col" class="st-num"><abbr title="Jogos">J</abbr></th>
+                    <th scope="col" class="st-num"><abbr title="Vitórias">V</abbr></th>
+                    <th scope="col" class="st-num st-wide"><abbr title="Pontos feitos">PF</abbr></th>
+                    <th scope="col" class="st-num st-wide"><abbr title="Pontos sofridos">PS</abbr></th>
+                    <th scope="col" class="st-num"><abbr title="Saldo de pontos">SP</abbr></th>
+                    <th scope="col" class="st-num"><abbr title="Pontos na classificação">Pts</abbr></th>
+                  </tr>
+                </thead>
+                @for (row of group.rows; track row.id) {
+                  <tbody class="st-athlete" [attr.data-qualifies]="row.qualifying" [attr.data-mine]="row.isMe" [attr.data-cut]="row.isCutLine">
+                    <tr>
+                      <td class="st-rank">{{ row.place }}</td>
+                      <th scope="row" class="st-name-cell">
+                        <span class="st-name-wrap">
+                          <span class="st-avatar" aria-hidden="true">
+                            <span class="duo-avatar">
+                              @if (row.player.photo) {
+                                <img [src]="row.player.photo" alt="" loading="lazy" />
+                              } @else {
+                                {{ row.player.initial }}
+                              }
+                            </span>
+                          </span>
+                          <span class="st-name">{{ row.name }}@if (row.isMe) {<span class="st-you">você</span>}</span>
+                        </span>
+                      </th>
+                      <td class="st-num">{{ row.played }}</td>
+                      <td class="st-num">{{ row.wins }}</td>
+                      <td class="st-num st-wide">{{ row.scored }}</td>
+                      <td class="st-num st-wide">{{ row.conceded }}</td>
+                      <td class="st-num">{{ row.balance }}</td>
+                      <td class="st-num st-pts">{{ row.points }}</td>
+                    </tr>
+                    <tr>
+                      <td></td>
+                      <td class="st-scores-cell" colspan="7">
+                        <ul class="st-scores" [attr.aria-label]="'Pontos de ' + row.name + ' por rodada'">
+                          @for (score of row.scores; track score.round) {
+                            <li class="st-score" [attr.data-state]="score.state">
+                              <span class="st-sr">{{ score.description }}</span>
+                              <span class="st-score-round" aria-hidden="true">R{{ score.round }}</span>
+                              <span aria-hidden="true">{{ score.label }}</span>
+                            </li>
+                          }
+                        </ul>
+                      </td>
+                    </tr>
+                  </tbody>
+                }
+              </table>
+
+              @if (group.hasCutLine) {
+                <p class="st-legend"><span class="st-legend-line" aria-hidden="true"></span>Linha de corte: quem está acima dela passa de fase.</p>
+              }
+            </article>
+          }
+        </div>
+
+        @if (current.overall; as overall) {
+          <article class="st-card">
+            <header class="st-card-head">
+              <h3 class="st-card-title">{{ overall.title }}</h3>
+            </header>
+            <p class="st-note">Primeiro vale a colocação no grupo. Entre atletas na mesma colocação, vale a campanha por jogo.</p>
+            <table class="st-table st-table--overall">
+              <thead>
+                <tr>
+                  <th scope="col" class="st-col-rank"><span class="st-sr">Ordem</span></th>
+                  <th scope="col">Atleta</th>
+                  <th scope="col" class="st-num">Pts/jogo</th>
+                  <th scope="col" class="st-num">Saldo/jogo</th>
+                </tr>
+              </thead>
+              @for (row of overall.rows; track row.id) {
+                <tbody class="st-athlete" [attr.data-qualifies]="row.qualifying" [attr.data-mine]="row.isMe" [attr.data-cut]="row.isCutLine">
+                  <tr>
+                    <td class="st-rank">{{ row.place }}</td>
+                    <th scope="row" class="st-name-cell">
+                      <span class="st-name-stack">
+                        <span class="st-name">{{ row.name }}@if (row.isMe) {<span class="st-you">você</span>}</span>
+                        <span class="st-group-place">{{ row.groupPlace }}</span>
+                      </span>
+                    </th>
+                    <td class="st-num">{{ row.pointsPerGame }}</td>
+                    <td class="st-num">{{ row.balancePerGame }}</td>
+                  </tr>
+                </tbody>
+              }
+            </table>
+          </article>
+        }
+
+        @if (current.groups.length > 0) {
+          <p class="st-key">
+            R1, R2… são os pontos que a dupla do atleta fez em cada rodada.
+            <span class="st-key-item" data-state="won">Vitória</span>
+            <span class="st-key-item" data-state="lost">Derrota</span>
+            J jogos, V vitórias, SP saldo de pontos, Pts pontos na classificação.
+          </p>
+        }
+      </section>
+    }
+  </div>
+}

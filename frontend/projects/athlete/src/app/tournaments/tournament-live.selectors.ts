@@ -652,7 +652,7 @@ export function visibleTabsOf(input: TabVisibilityInput): TournamentTabId[] {
 }
 
 /** Sub-visões da categoria — o segmentado que substituiu as abas Partidas/Chaves. */
-export type CategoryViewId = 'partidas' | 'grupos' | 'chave' | 'fases';
+export type CategoryViewId = 'partidas' | 'grupos' | 'chave' | 'tabela' | 'fases';
 
 export interface CategoryViewInput {
   hasMatches: boolean;
@@ -663,18 +663,22 @@ export interface CategoryViewInput {
 
 /** "Grupos" só existe em categoria com fase de grupos; "Partidas" só depois que o organizador
  *  publica os jogos. "Chave" fica sempre — é onde a mensagem de "ainda não sorteada" aparece.
- *  No Rei/Rainha da Praia o lugar dela é de "Fases" (as fases de grupos e a final). */
+ *  No Rei/Rainha da Praia a pontuação é individual: "Tabela" vem primeiro, e "Fases" (os grupos,
+ *  a final e o pódio) fica no lugar da chave. */
 export function categoryViewsOf(input: CategoryViewInput): CategoryViewId[] {
   const views: CategoryViewId[] = [];
+  if (input.isKingOfBeach) return input.hasMatches ? ['tabela', 'partidas', 'fases'] : ['fases'];
   if (input.hasMatches) views.push('partidas');
-  if (input.isKingOfBeach) return [...views, 'fases'];
   if (input.hasGroups) views.push('grupos');
   views.push('chave');
   return views;
 }
 
-/** Sub-visão de entrada da categoria: os jogos quando existem, senão a chave. */
-export function defaultCategoryViewOf(views: readonly CategoryViewId[]): CategoryViewId {
+/** Sub-visão de entrada da categoria: a primeira, que é a tabela no Rei/Rainha da Praia, os jogos
+ *  quando existem, senão a chave. Com a final do Rei/Rainha já montada a tabela não muda mais: a
+ *  entrada passa a ser "Fases", onde estão a final e o pódio. */
+export function defaultCategoryViewOf(views: readonly CategoryViewId[], isKobFinalSet = false): CategoryViewId {
+  if (isKobFinalSet && views.includes('fases')) return 'fases';
   return views[0] ?? 'chave';
 }
 

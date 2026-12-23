@@ -13,6 +13,7 @@ const VIEW_LABEL: Record<CategoryViewId, string> = {
   partidas: 'Partidas',
   grupos: 'Grupos',
   chave: 'Chave',
+  tabela: 'Tabela',
   fases: 'Fases',
 };
 
@@ -67,6 +68,9 @@ export class CategoryShellComponent {
     })),
   );
 
+  /** A final do Rei/Rainha da Praia já tem elenco. */
+  private readonly isKobFinalSet = computed(() => this.categoryMatches().some((m) => m.kob?.isFinal === true && !m.kob.isPlaceholder));
+
   protected readonly hasOtherCategories = computed(() => (this.store.tournament()?.categories.length ?? 0) > 1);
 
   /** "4 grupos · 11 duplas · top 2 avançam" — a linha de contexto do modelo da Copa VH. No modo
@@ -115,7 +119,7 @@ export class CategoryShellComponent {
       const views = this.views().map((v) => v.id);
       const current = this.activeView();
       if (current && views.includes(current)) return;
-      void this.router.navigate([defaultCategoryViewOf(views)], { relativeTo: this.route, replaceUrl: true });
+      void this.router.navigate([defaultCategoryViewOf(views, this.isKobFinalSet())], { relativeTo: this.route, replaceUrl: true });
     });
   }
 

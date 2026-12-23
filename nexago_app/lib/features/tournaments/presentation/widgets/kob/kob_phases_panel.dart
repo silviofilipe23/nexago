@@ -7,7 +7,7 @@ import 'package:nexago_app/core/ui/nexa_segmented_control.dart';
 
 import '../../../domain/kob/kob_athletes.dart';
 import '../../../domain/kob/kob_category.dart';
-import '../../../domain/kob/kob_labels.dart';
+import '../../../domain/kob/kob_phase_texts.dart';
 import '../../../domain/kob/kob_phases_view.dart';
 import '../../../domain/kob/kob_words.dart';
 import '../../../domain/tournament_detail_logic.dart';
@@ -16,10 +16,6 @@ import '../../../domain/tournament_match_card_view_model.dart';
 import 'kob_final_card.dart';
 import 'kob_round_card.dart';
 import 'kob_table_card.dart';
-
-/// Até aqui cada segmento ainda comporta "2ª fase" num celular estreito; acima
-/// disso fica só o ordinal.
-const _maxPhasesWithFullLabel = 4;
 
 /// As fases do Rei/Rainha da Praia para o atleta: as de grupos e a final, cada
 /// uma com a tabela individual e os jogos de cada rodada.
@@ -67,8 +63,7 @@ class _KobPhasesPanelState extends State<KobPhasesPanel> {
       return Padding(
         padding: const EdgeInsets.all(AppSpacing.xxl),
         child: Text(
-          'Os grupos e os jogos aparecem aqui assim que o organizador fizer '
-          'o sorteio.',
+          kobNoMatchesText,
           textAlign: TextAlign.center,
           style: AppTypography.bodyM.copyWith(color: colors.onSurfaceMuted),
         ),
@@ -97,7 +92,7 @@ class _KobPhasesPanelState extends State<KobPhasesPanel> {
             for (final phase in phases)
               NexaSegment(
                 value: phase,
-                label: _phaseLabel(phase, phaseCount: phases.length),
+                label: kobPhaseSegmentLabel(phase, phaseCount: phases.length),
               ),
           ],
           selected: selected,
@@ -126,41 +121,6 @@ class _KobPhasesPanelState extends State<KobPhasesPanel> {
     );
   }
 
-  /// Com três fases cada segmento tem ~90 px num celular estreito, e
-  /// "Classificatória" não cabe: os rótulos encurtam. O nome inteiro da fase
-  /// segue no título logo abaixo.
-  String _phaseLabel(KobPhaseKey phase, {required int phaseCount}) {
-    final number = phase.stage;
-    if (number == null) return 'Final';
-    if (phaseCount <= 2) return kobStageName(number);
-    return phaseCount <= _maxPhasesWithFullLabel ? '$numberª fase' : '$numberª';
-  }
-
-  /// O que é preciso para seguir adiante a partir de uma fase.
-  String _ruleOf(KobConfig config, int stage, KobWords words) {
-    if (stage < config.decisiveStage) {
-      return 'Passam ${config.qualifiersOf(stage)} para a '
-          '${kobStageName(stage + 1).toLowerCase()}.';
-    }
-    final finalists = words.finalistsSentence(
-      decisiveGroups: config.decisiveGroupCount,
-    );
-    return words.isFemale
-        ? '$finalists, cada uma com a parceira que escolher.'
-        : '$finalists, cada um com o parceiro que escolher.';
-  }
-
-  /// O aviso de uma fase que ainda é só vagas. A classificatória nunca é.
-  String _waitingOf(KobStageView stage) {
-    final name = kobStageName(stage.stage).toLowerCase();
-    final previous = kobStageName(stage.stage - 1).toLowerCase();
-    final next = stage.hasManyGroups
-        ? 'Quem passa entra num novo grupo e joga outro rodízio, todos contra '
-            'todos.'
-        : 'Quem passa joga um novo rodízio, todos contra todos.';
-    return 'A $name é montada quando a $previous termina. $next';
-  }
-
   List<Widget> _stage(
     BuildContext context, {
     required KobConfig config,
@@ -169,26 +129,22 @@ class _KobPhasesPanelState extends State<KobPhasesPanel> {
     required KobWords words,
   }) {
     final colors = context.themeColors;
-    final title = kobStageName(stage.stage);
-    final isFirst = stage.stage == 1;
-    final progress =
-        stage.complete ? 'ENCERRADA' : '${stage.done} DE ${stage.total} JOGOS';
 
     return [
       Text(
-        '${title.toUpperCase()} · $progress',
+        kobStageHeading(stage),
         style: AppTypography.eyebrow.copyWith(color: colors.brandText),
       ),
       const SizedBox(height: AppSpacing.xs),
       Text(
-        _ruleOf(config, stage.stage, words),
+        kobStageRule(config, stage.stage, words),
         style: AppTypography.bodyM.copyWith(color: colors.onSurfaceMuted),
       ),
-      if (!stage.built && !isFirst) ...[
+      if (!stage.built && stage.stage > 1) ...[
         const SizedBox(height: AppSpacing.md),
         NexaCard(
           child: Text(
-            _waitingOf(stage),
+            kobStageWaiting(stage),
             style: AppTypography.bodyM.copyWith(color: colors.onSurface),
           ),
         ),
@@ -197,8 +153,7 @@ class _KobPhasesPanelState extends State<KobPhasesPanel> {
         const SizedBox(height: AppSpacing.md),
         KobTableCard(
           table: table,
-          title:
-              isFirst || stage.hasManyGroups ? 'Grupo ${table.groupId}' : title,
+          title: kobTableTitle(stage, table),
           athletes: athletes,
           words: words,
         ),

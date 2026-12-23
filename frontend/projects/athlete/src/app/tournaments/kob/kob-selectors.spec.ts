@@ -93,10 +93,17 @@ describe('Rei/Rainha da Praia — não é mata-mata', () => {
 });
 
 describe('Rei/Rainha da Praia — vistas da categoria', () => {
-  it('troca "Chave" (e "Grupos") por "Fases"', () => {
-    expect(categoryViewsOf({ hasMatches: true, hasGroups: false, isKingOfBeach: true })).toEqual(['partidas', 'fases']);
+  it('troca "Chave" (e "Grupos") por "Tabela" e "Fases"', () => {
+    expect(categoryViewsOf({ hasMatches: true, hasGroups: false, isKingOfBeach: true })).toEqual(['tabela', 'partidas', 'fases']);
     expect(categoryViewsOf({ hasMatches: false, hasGroups: false, isKingOfBeach: true })).toEqual(['fases']);
     expect(defaultCategoryViewOf(categoryViewsOf({ hasMatches: false, hasGroups: false, isKingOfBeach: true }))).toBe('fases');
+  });
+
+  it('abre na tabela enquanto ela muda, e em "Fases" quando a final já tem elenco', () => {
+    const views = categoryViewsOf({ hasMatches: true, hasGroups: false, isKingOfBeach: true });
+    expect(defaultCategoryViewOf(views)).toBe('tabela');
+    expect(defaultCategoryViewOf(views, true)).toBe('fases');
+    expect(defaultCategoryViewOf(['partidas', 'chave'], true)).toBe('partidas');
   });
 
   it('as outras categorias seguem com Partidas, Grupos e Chave', () => {

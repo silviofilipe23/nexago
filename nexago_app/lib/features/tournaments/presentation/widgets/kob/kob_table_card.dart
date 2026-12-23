@@ -8,8 +8,10 @@ import 'package:nexago_app/core/ui/nexa_card.dart';
 
 import '../../../domain/kob/kob_athletes.dart';
 import '../../../domain/kob/kob_phases_view.dart';
+import '../../../domain/kob/kob_round_scores.dart';
 import '../../../domain/kob/kob_words.dart';
 import '../nexa_duo_avatars.dart';
+import 'kob_round_score_strip.dart';
 
 const _placeWidth = 22.0;
 const _statWidth = 30.0;
@@ -31,12 +33,17 @@ class KobTableCard extends StatelessWidget {
     required this.title,
     required this.athletes,
     required this.words,
+    this.scoresOf,
   });
 
   final KobTableView table;
   final String title;
   final KobAthletes athletes;
   final KobWords words;
+
+  /// Os pontos de cada rodada do atleta, embaixo da linha dele. `null` = só a
+  /// tabela (em "Fases" os jogos já vêm logo depois).
+  final List<KobRoundScore> Function(String teamId)? scoresOf;
 
   @override
   Widget build(BuildContext context) {
@@ -78,9 +85,10 @@ class KobTableCard extends StatelessWidget {
               athletes: athletes,
               showAvatar:
                   MediaQuery.sizeOf(context).width >= _compactBreakpoint,
+              scores: scoresOf?.call(row.teamId) ?? const [],
             ),
             if (cutAfter != null && row.place == cutAfter)
-              _CutLine(label: 'Até aqui: ${words.qualifiedPlural}'),
+              KobCutLine(label: 'Até aqui: ${words.qualifiedPlural}'),
           ],
           Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -139,11 +147,13 @@ class _AthleteRow extends StatelessWidget {
     required this.row,
     required this.athletes,
     required this.showAvatar,
+    required this.scores,
   });
 
   final KobTableRowView row;
   final KobAthletes athletes;
   final bool showAvatar;
+  final List<KobRoundScore> scores;
 
   @override
   Widget build(BuildContext context) {
@@ -179,61 +189,75 @@ class _AthleteRow extends StatelessWidget {
           color: row.isMine ? AppColors.brand.withValues(alpha: 0.12) : null,
           borderRadius: AppRadii.smAll,
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              width: _placeWidth,
-              child: Text(
-                '${row.place}',
-                style: AppTypography.monoMeta.copyWith(
-                  color: row.qualifying
-                      ? colors.readableTone(AppColors.win)
-                      : colors.onSurfaceMuted,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            if (player != null && showAvatar) ...[
-              NexaDuoAvatars(players: [player], size: _avatarSize),
-              const SizedBox(width: AppSpacing.sm),
-            ],
-            Expanded(
-              child: Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.bodyM.copyWith(
-                        color: colors.onSurface,
-                        fontWeight:
-                            row.isMine ? FontWeight.w700 : FontWeight.w500,
-                      ),
+            Row(
+              children: [
+                SizedBox(
+                  width: _placeWidth,
+                  child: Text(
+                    '${row.place}',
+                    style: AppTypography.monoMeta.copyWith(
+                      color: row.qualifying
+                          ? colors.readableTone(AppColors.win)
+                          : colors.onSurfaceMuted,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
-                  // Fora do texto do nome: num nome longo, o que encurta é o
-                  // nome, nunca a marca de que a linha é do atleta.
-                  if (row.isMine) ...[
-                    const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      'VOCÊ',
-                      style: AppTypography.eyebrow.copyWith(
-                        color: colors.brandText,
-                      ),
-                    ),
-                  ],
+                ),
+                if (player != null && showAvatar) ...[
+                  NexaDuoAvatars(players: [player], size: _avatarSize),
+                  const SizedBox(width: AppSpacing.sm),
                 ],
+                Expanded(
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTypography.bodyM.copyWith(
+                            color: colors.onSurface,
+                            fontWeight:
+                                row.isMine ? FontWeight.w700 : FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      // Fora do texto do nome: num nome longo, o que encurta é o
+                      // nome, nunca a marca de que a linha é do atleta.
+                      if (row.isMine) ...[
+                        const SizedBox(width: AppSpacing.xs),
+                        Text(
+                          'VOCÊ',
+                          style: AppTypography.eyebrow.copyWith(
+                            color: colors.brandText,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                stat('${stats.played}'),
+                stat('${stats.wins}'),
+                stat(balance > 0 ? '+$balance' : '$balance',
+                    width: _balanceWidth),
+                stat(
+                  '${stats.points}',
+                  width: _balanceWidth,
+                  style: numberStyle.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ],
+            ),
+            if (scores.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(
+                  left: _placeWidth,
+                  top: AppSpacing.sm,
+                ),
+                child: KobRoundScoreStrip(scores: scores),
               ),
-            ),
-            stat('${stats.played}'),
-            stat('${stats.wins}'),
-            stat(balance > 0 ? '+$balance' : '$balance', width: _balanceWidth),
-            stat(
-              '${stats.points}',
-              width: _balanceWidth,
-              style: numberStyle.copyWith(fontWeight: FontWeight.w800),
-            ),
           ],
         ),
       ),
@@ -241,8 +265,9 @@ class _AthleteRow extends StatelessWidget {
   }
 }
 
-class _CutLine extends StatelessWidget {
-  const _CutLine({required this.label});
+/// A linha de corte: quem está acima dela passa de fase.
+class KobCutLine extends StatelessWidget {
+  const KobCutLine({super.key, required this.label});
 
   final String label;
 
@@ -257,9 +282,11 @@ class _CutLine extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Text(
-            label.toUpperCase(),
-            style: AppTypography.eyebrow.copyWith(color: tone),
+          Flexible(
+            child: Text(
+              label.toUpperCase(),
+              style: AppTypography.eyebrow.copyWith(color: tone),
+            ),
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(child: Container(height: 1, color: tone)),

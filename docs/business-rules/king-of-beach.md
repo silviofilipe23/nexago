@@ -370,6 +370,12 @@ Uma partida é do atleta quando a **equipe solo** dele está em `kobSideA` ou `k
 dele sai do elenco, e a vitória é `winnerId` igual à chave desse lado. Comparar `teamAId` com a
 equipe do atleta nunca funciona aqui. Vale igual para portal, app e servidor.
 
+- **Tabela.** A categoria abre nela, no portal e no app, enquanto a pontuação muda. Em cada grupo,
+  colocação, jogos, vitórias, saldo e pontos, e embaixo de cada atleta o que ele fez rodada a
+  rodada: os pontos da dupla dele no jogo, folga, W.O. ou a jogar. Jogo ao vivo mostra o placar do
+  momento, mas só entra na conta quando termina. Com mais de um grupo há a lista da fase inteira,
+  na ordem do corte e por jogo. Com a final montada, a categoria passa a abrir em "Fases" (jogos,
+  final e pódio). Antes do sorteio só existe "Fases".
 - **Partida.** Quem está no elenco não é espectador: vê o jogo pelo próprio lado, com o parceiro
   daquela rodada. Confronto direto entre equipes, link de equipe e XP não existem no formato.
 - **Pôster.** Fotos e nomes dos dois atletas de cada lado, pelos perfis das equipes solo.
@@ -428,5 +434,5 @@ na extensão do iPhone (`next-match-live-activity-kob.ts`).
 - **A retrospectiva do ano não conta estes jogos.** `year-recap-callable.ts` ainda lê a partida
   por equipe.
 - O story de campanha não existe no app para este formato, só o card de campanha do portal.
-- **No app do atleta**, as fases e as telas de "O que o atleta vê" só aparecem a partir do build
+- **No app do atleta**, a tabela, as fases e as telas de "O que o atleta vê" só aparecem a partir do build
   da loja que levar estas mudanças.

@@ -4,7 +4,7 @@ import 'package:nexago_app/features/tournaments/presentation/focus/focus_section
 
 void main() {
   group('visão da categoria', () {
-    test('troca Grupos e Chave por Fases', () {
+    test('troca Grupos e Chave por Tabela e Fases', () {
       final views = visibleCategoryViews(
         hasMatches: true,
         hasGroups: false,
@@ -12,6 +12,7 @@ void main() {
       );
 
       expect(views, [
+        TournamentCategoryView.tabela,
         TournamentCategoryView.partidas,
         TournamentCategoryView.fases,
       ]);
@@ -27,11 +28,25 @@ void main() {
       expect(views, [TournamentCategoryView.fases]);
     });
 
-    test('abre em Fases: é onde está a tabela individual', () {
+    test('abre na Tabela enquanto a pontuação muda', () {
       final view = defaultCategoryView(const [
+        TournamentCategoryView.tabela,
         TournamentCategoryView.partidas,
         TournamentCategoryView.fases,
       ]);
+
+      expect(view, TournamentCategoryView.tabela);
+    });
+
+    test('abre em Fases quando a final já tem elenco', () {
+      final view = defaultCategoryView(
+        const [
+          TournamentCategoryView.tabela,
+          TournamentCategoryView.partidas,
+          TournamentCategoryView.fases,
+        ],
+        isKobFinalSet: true,
+      );
 
       expect(view, TournamentCategoryView.fases);
     });
@@ -39,6 +54,7 @@ void main() {
     test('os outros formatos não ganham a aba', () {
       final views = visibleCategoryViews(hasMatches: true, hasGroups: true);
 
+      expect(views, isNot(contains(TournamentCategoryView.tabela)));
       expect(views, isNot(contains(TournamentCategoryView.fases)));
     });
   });

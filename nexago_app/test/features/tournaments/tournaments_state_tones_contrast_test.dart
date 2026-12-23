@@ -32,8 +32,8 @@ import 'package:nexago_app/features/tournaments/domain/compete_hub_models.dart';
 import 'package:nexago_app/features/tournaments/domain/compete_hub_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/followed_match.dart';
 import 'package:nexago_app/features/tournaments/domain/followed_matches_providers.dart';
-import 'package:nexago_app/features/tournaments/domain/league_ranking_models.dart';
 import 'package:nexago_app/features/tournaments/domain/league_ranking_providers.dart';
+import 'package:nexago_app/features/tournaments/domain/league_season/league_season_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/match_win_probability_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/my_tournaments_logic.dart';
 import 'package:nexago_app/features/tournaments/domain/my_tournaments_models.dart';
@@ -78,7 +78,6 @@ import 'package:nexago_app/features/tournaments/presentation/widgets/bracket/bra
 import 'package:nexago_app/features/tournaments/presentation/widgets/compete_hub/compete_hub_athletes_section.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/compete_hub/compete_hub_ranking_card.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/follow_match_button.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/league_detail_ranking_section.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/match_card_symmetric_parts.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/my_tournaments/my_tournaments_completed_stats.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/my_tournaments/my_tournaments_empty_suggested_card.dart';
@@ -1549,24 +1548,6 @@ final _screens = <_Screen>[
     ['marca'],
   ),
   _Screen(
-    'Liga: erro ao carregar',
-    (tester, theme) => _pumpPage(
-      tester,
-      theme,
-      const LeagueDetailPage(leagueId: 'l1'),
-      [
-        leagueDetailProvider('l1').overrideWith(
-          (ref) => Stream.error(Exception('falhou')),
-        ),
-        discoveryTournamentsProvider.overrideWith(
-          (ref) => Stream.value(const []),
-        ),
-      ],
-    ),
-    find.byType(LeagueDetailPage),
-    ['Não foi possível carregar a liga.\nException: falhou'],
-  ),
-  _Screen(
     'Liga: circuito cancelado',
     (tester, theme) => _pumpPage(
       tester,
@@ -1587,41 +1568,23 @@ final _screens = <_Screen>[
         discoveryTournamentsProvider.overrideWith(
           (ref) => Stream.value(const []),
         ),
+        leagueTeamRankingsProvider('l1').overrideWith(
+          (ref) => Stream.value(const []),
+        ),
+        leagueAthleteRankingsProvider('l1').overrideWith(
+          (ref) => Stream.value(const []),
+        ),
+        leagueSeasonTeamNamesProvider('l1').overrideWith(
+          (ref) async => const {},
+        ),
+        leagueSeasonAthleteNamesProvider('l1').overrideWith(
+          (ref) async => const {},
+        ),
+        leagueViewerTeamIdsProvider.overrideWith((ref) async => const {}),
       ],
     ),
     find.byType(LeagueDetailPage),
     ['Este circuito foi cancelado.'],
-  ),
-  _Screen(
-    'Liga: ranking com erro',
-    (tester, theme) => _pumpPiece(
-      tester,
-      theme,
-      const LeagueDetailRankingSection(
-        league: DiscoveryLeague(
-          id: 'l1',
-          name: 'Liga Sol',
-          stages: [],
-          categories: [
-            DiscoveryLeagueCategory(
-              id: 'cm',
-              name: 'Masculino',
-              genderType: 'male',
-            ),
-          ],
-        ),
-        tournamentsById: {},
-      ),
-      overrides: [
-        firebaseAuthProvider.overrideWithValue(MockFirebaseAuth()),
-        leagueViewerTeamIdsProvider.overrideWith((ref) async => const {}),
-        leagueCategoryRankingRowsProvider.overrideWith(
-          (ref, key) async => throw Exception('falhou'),
-        ),
-      ],
-    ),
-    find.byType(LeagueDetailRankingSection),
-    ['Não foi possível carregar o ranking.'],
   ),
   _Screen(
     'Equipes: erro na descoberta',

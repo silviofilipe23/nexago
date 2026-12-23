@@ -1,24 +1,32 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:nexago_app/core/ui/nexa_share.dart';
 
-import '../../../core/theme/app_colors.dart';
-import 'package:nexago_app/core/theme/app_theme_colors.dart';
+import '../../../core/errors/friendly_error_message.dart';
+import '../../../core/router/routes.dart';
+import '../../../core/theme/app_theme_colors.dart';
 import '../../../core/ui/app_snackbar.dart';
+import '../../../core/ui/app_status_views.dart';
+import '../../../core/ui/nexa_share.dart';
 import '../../athlete/domain/daily_mission_sync_provider.dart';
+import '../../athlete/domain/tournament_access_providers.dart';
 import '../../ladder/presentation/ladder_page.dart';
-import '../domain/tournament_discovery_models.dart';
+import '../domain/league_ranking_providers.dart';
+import '../domain/league_season/league_season_providers.dart';
+import '../domain/league_season/league_season_view.dart';
 import '../domain/tournament_discovery_providers.dart';
-import '../domain/tournament_listing_status.dart';
-import 'widgets/league_detail/league_detail_hero.dart';
-import 'widgets/league_detail/league_detail_overview_tab.dart';
-import 'widgets/league_detail/league_detail_ranking_tab.dart';
-import 'widgets/league_detail/league_detail_regulations_tab.dart';
-import 'widgets/league_detail/league_detail_stages_tab.dart';
-import 'widgets/league_detail/league_detail_tab_bar.dart';
+import 'widgets/league_season/league_season_body.dart';
+import 'widgets/league_season/season_skeleton.dart';
+import 'widgets/tournament_detail/tournament_detail_subpage_scaffold.dart';
+import 'widgets/tournament_poster/tournament_poster_navigation.dart';
 
+/// Detalhe da liga (visual Temporada): uma página por etapa, a Grande Final no
+/// fim e o ranking na folha presa embaixo.
+///
+/// A página só lê os providers e navega. Liga em escada não passa por aqui: a
+/// tela dela é a do ranking em escada.
 class LeagueDetailPage extends ConsumerStatefulWidget {
   const LeagueDetailPage({super.key, required this.leagueId});
 
@@ -28,166 +36,175 @@ class LeagueDetailPage extends ConsumerStatefulWidget {
   ConsumerState<LeagueDetailPage> createState() => _LeagueDetailPageState();
 }
 
-class _LeagueDetailPageState extends ConsumerState<LeagueDetailPage>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
+class _LeagueDetailPageState extends ConsumerState<LeagueDetailPage> {
+  bool _missionTried = false;
+
+  String get _leagueId => widget.leagueId;
 
   @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: LeagueDetailTabBar.tabs.length, vsync: this);
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _shareLeague(DiscoveryLeague league) async {
-    await nexaShareText(context, 'Confira a liga ${league.name} no NexaGO!');
+  void didUpdateWidget(LeagueDetailPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.leagueId != widget.leagueId) _missionTried = false;
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final leagueAsync = ref.watch(leagueDetailProvider(widget.leagueId));
     // Liga em escada: a página dela é a do ranking (etapas = rodadas).
-    final ladderId = leagueAsync.valueOrNull?.ladderId;
+    final ladderId = ref
+        .watch(leagueDetailProvider(_leagueId))
+        .valueOrNull
+        ?.ladderId;
     if (ladderId != null) return LadderPage(ladderId: ladderId);
 
-    final tournamentsAsync = ref.watch(discoveryTournamentsProvider);
-    final topInset = MediaQuery.paddingOf(context).top;
+    final viewAsync = ref.watch(leagueSeasonViewProvider(_leagueId));
+    void back() => tournamentDetailSubpageBack(context);
 
-    return Scaffold(
-      backgroundColor: context.themeColors.canvas,
-      body: NexaReadableInset(
-        builder: (_, inset) => Padding(
-          padding: EdgeInsets.symmetric(horizontal: inset),
-          child: leagueAsync.when(
-            loading: () => Center(
-              child: CircularProgressIndicator(color: AppColors.brand),
-            ),
-            error: (e, _) => Center(
-              child: Text(
-                'Não foi possível carregar a liga.\n$e',
-                style: theme.textTheme.bodyLarge?.copyWith(color: context.themeColors.live),
-              ),
-            ),
-            data: (league) {
-              if (league == null) {
-                return Center(child: Text('Liga não encontrada.'));
-              }
+    final view = viewAsync.valueOrNull;
+    if (view != null) {
+      _awardExploreMission();
+      return Scaffold(
+        backgroundColor: context.themeColors.canvas,
+        body: LeagueSeasonBody(
+          key: ValueKey(_leagueId),
+          view: view,
+          callbacks: _callbacks(view, back),
+        ),
+      );
+    }
 
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                tryAwardExploreTournamentMission(
-                  ref,
-                  listingId: 'league_${widget.leagueId}',
-                );
-              });
-
-              final tournaments = tournamentsAsync.valueOrNull ?? [];
-              final tournamentsById = {for (final t in tournaments) t.id: t};
-              final listingBanner =
-                  leagueListingBannerMessage(league.listingStatus);
-
-              return NestedScrollView(
-                headerSliverBuilder: (context, innerBoxIsScrolled) => [
-                  SliverToBoxAdapter(
-                    child: LeagueDetailHero(
-                      league: league,
-                      topInset: topInset,
-                      onBack: () => context.pop(),
-                      onBookmark: () {
-                        showAppSnackBar(context, 'Em breve.');
-                      },
-                      onShare: () => _shareLeague(league),
-                    ),
-                  ),
-                  SliverPersistentHeader(
-                    pinned: true,
-                    delegate: _LeagueTabBarHeader(
-                      child: LeagueDetailTabBar(controller: _tabController),
-                    ),
-                  ),
-                ],
-                body: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (listingBanner != null)
-                      Container(
-                        width: double.infinity,
-                        margin: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: AppColors.live.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: AppColors.live.withValues(alpha: 0.35),
-                          ),
-                        ),
-                        child: Text(
-                          listingBanner,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: context.themeColors.live,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    Expanded(
-                      child: TabBarView(
-                        controller: _tabController,
-                        children: [
-                          LeagueDetailOverviewTab(
-                            league: league,
-                            tournamentsById: tournamentsById,
-                            onViewFullRanking: () => _tabController.animateTo(2),
-                          ),
-                          LeagueDetailStagesTab(
-                            league: league,
-                            tournamentsById: tournamentsById,
-                          ),
-                          LeagueDetailRankingTab(
-                            league: league,
-                            tournamentsById: tournamentsById,
-                          ),
-                          LeagueDetailRegulationsTab(league: league),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
+    return viewAsync.when(
+      loading: () => Scaffold(
+        backgroundColor: context.themeColors.canvas,
+        body: const SeasonSkeleton(),
+      ),
+      error: (error, _) => _LeagueMessage(
+        child: AppErrorView(
+          title: 'Algo deu errado',
+          message: friendlyErrorMessage(
+            error,
+            action: 'Não foi possível carregar a liga',
+            logReason: 'liga:detalhe',
           ),
+          retryLabel: 'Tentar de novo',
+          onRetry: _retry,
+        ),
+      ),
+      data: (_) => _LeagueMessage(
+        child: AppEmptyView(
+          icon: Icons.emoji_events_outlined,
+          title: 'Liga não encontrada',
+          subtitle:
+              'A liga pode ter sido removida ou o link está desatualizado.',
+          actionLabel: 'Voltar',
+          onAction: back,
         ),
       ),
     );
   }
+
+  /// O provider da tela só não abre sem estes três.
+  void _retry() {
+    ref.invalidate(leagueDetailProvider(_leagueId));
+    ref.invalidate(discoveryTournamentsProvider);
+    ref.invalidate(leagueTeamRankingsProvider(_leagueId));
+  }
+
+  /// Missão "explorar um torneio": vale uma vez por liga, quando a tela abre.
+  void _awardExploreMission() {
+    if (_missionTried) return;
+    _missionTried = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        tryAwardExploreTournamentMission(ref, listingId: 'league_$_leagueId'),
+      );
+    });
+  }
+
+  LeagueSeasonBodyCallbacks _callbacks(
+    LeagueSeasonView view,
+    VoidCallback back,
+  ) {
+    return LeagueSeasonBodyCallbacks(
+      onBack: back,
+      onShare: () => unawaited(nexaShareText(context, view.shareText)),
+      onStageAction: _onStageAction,
+      onOpenTournament: _openTournament,
+      onOpenPodium: (id) => _tournament(id).openPodium(),
+      onOpenTeam: _openTeam,
+      onOpenProfile: _openProfile,
+      onOpenOrganizer: (id) => _tournament('').openOrganizer(id),
+    );
+  }
+
+  TournamentPosterNavigation _tournament(String tournamentId) =>
+      TournamentPosterNavigation(context, tournamentId);
+
+  void _openTournament(String tournamentId) {
+    context.pushNamed(
+      AppRouteNames.tournamentDetail,
+      pathParameters: {'tournamentId': tournamentId},
+    );
+  }
+
+  void _openTeam(String teamId) {
+    context.pushNamed(
+      AppRouteNames.teamProfile,
+      pathParameters: {'teamId': teamId},
+    );
+  }
+
+  void _openProfile(LeagueSeasonRow row) {
+    switch (row.profileKind) {
+      case LeagueSeasonProfileKind.team:
+        _openTeam(row.id);
+      case LeagueSeasonProfileKind.athlete:
+        context.pushNamed(
+          AppRouteNames.athleteProfile,
+          queryParameters: {'userId': row.id},
+        );
+    }
+  }
+
+  void _onStageAction(LeagueStageOpenPage page, LeagueStageAction action) {
+    final navigation = _tournament(page.tournamentId);
+    switch (action.kind) {
+      case LeagueStageActionKind.register:
+      case LeagueStageActionKind.waitlist:
+      case LeagueStageActionKind.continueRegistration:
+        _register(navigation, categoryId: action.categoryId);
+      case LeagueStageActionKind.viewRegistration:
+        navigation.openMyRegistration();
+      case LeagueStageActionKind.openTournament:
+        _openTournament(page.tournamentId);
+    }
+  }
+
+  /// A mesma barreira do detalhe do torneio: sem perfil completo, a inscrição
+  /// leva primeiro ao cadastro.
+  void _register(TournamentPosterNavigation navigation, {String? categoryId}) {
+    final access = ref.read(tournamentAccessStateProvider);
+    if (access.canAccess) {
+      navigation.openRegistration(categoryId: categoryId);
+      return;
+    }
+    final message = access.snackbarMessage;
+    if (message != null) showAppSnackBar(context, message, isError: true);
+    if (!access.onboardingCompleted) {
+      context.go(AppRoutes.athleteOnboardingWelcome);
+    } else {
+      context.pushNamed(AppRouteNames.athleteCompleteProfile);
+    }
+  }
 }
 
-class _LeagueTabBarHeader extends SliverPersistentHeaderDelegate {
-  _LeagueTabBarHeader({required this.child});
+/// Estados sem liga, com o cabeçalho das subpáginas.
+class _LeagueMessage extends StatelessWidget {
+  const _LeagueMessage({required this.child});
 
   final Widget child;
 
   @override
-  double get minExtent => 56;
-
-  @override
-  double get maxExtent => 56;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
-    return child;
-  }
-
-  @override
-  bool shouldRebuild(covariant _LeagueTabBarHeader oldDelegate) {
-    return oldDelegate.child != child;
-  }
+  Widget build(BuildContext context) =>
+      TournamentDetailSubpageScaffold(title: 'Liga', body: child);
 }

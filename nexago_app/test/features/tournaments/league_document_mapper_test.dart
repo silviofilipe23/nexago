@@ -18,25 +18,37 @@ void main() {
     expect(league.ladderId, 'esc');
     expect(league.isLadder, isTrue);
     expect(league.acceptsNewcomers, isTrue);
-    expect(
-      league.stages.map((s) => s.state),
-      [LeagueStageState.done, LeagueStageState.current],
-    );
+    expect(league.stages.map((s) => s.state), [
+      LeagueStageState.done,
+      LeagueStageState.current,
+    ]);
     expect(LeagueDocumentMapper.fromMap('c', {'name': 'C'}).isLadder, isFalse);
+  });
+
+  test('etapa da Grande Final chega marcada; sem o campo, etapa comum', () {
+    final league = LeagueDocumentMapper.fromMap('l', {
+      'name': 'Circuito',
+      'stages': [
+        {'id': 's1', 'name': 'Etapa 1', 'order': 1},
+        {'id': 's2', 'name': 'Etapa 2', 'order': 2, 'isGrandFinal': false},
+        {
+          'id': 'grand-final',
+          'name': 'Grande Final',
+          'order': 3,
+          'isGrandFinal': true,
+        },
+      ],
+    });
+
+    expect(league.stages.map((s) => s.isGrandFinal), [false, false, true]);
   });
 
   test('maps categoryName as canonical label and id fallback', () {
     final league = LeagueDocumentMapper.fromMap('liga-1', {
       'name': 'Circuito Teste',
       'categories': [
-        {
-          'categoryName': 'Misto C',
-          'id': 'cat-misto',
-          'genderType': 'mixed',
-        },
-        {
-          'name': 'Feminino B',
-        },
+        {'categoryName': 'Misto C', 'id': 'cat-misto', 'genderType': 'mixed'},
+        {'name': 'Feminino B'},
       ],
     });
 
@@ -89,8 +101,20 @@ void main() {
   });
 
   test('liga sem esporte fica com string vazia, não nulo', () {
-    final league = LeagueDocumentMapper.fromMap('liga-legado', {'name': 'Antiga'});
+    final league = LeagueDocumentMapper.fromMap('liga-legado', {
+      'name': 'Antiga',
+    });
 
     expect(league.sport, '');
+  });
+
+  test('o dono da liga chega no modelo; sem o campo, nulo', () {
+    final league = LeagueDocumentMapper.fromMap('liga-1', {
+      'name': 'Liga nexaGO',
+      'managerId': ' org-1 ',
+    });
+
+    expect(league.managerId, 'org-1');
+    expect(LeagueDocumentMapper.fromMap('c', {'name': 'C'}).managerId, isNull);
   });
 }

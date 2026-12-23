@@ -2,22 +2,20 @@
 // equipes inscritas. Ausente = VISÍVEL — a tela já existia antes da flag e
 // torneio antigo não pode perdê-la.
 //
-// Três frentes num arquivo porque o contrato é um só: o mapper traduz o campo,
-// a seção Explorar mostra ou não o card, e a própria tela recusa o acesso por
-// link direto (esconder só o card deixaria a rota aberta).
+// O mapper traduz o campo e a própria tela recusa o acesso por link direto
+// (esconder só a entrada deixaria a rota aberta). A faixa e a linha do detalhe
+// estão em `poster/tournament_detail_page_test.dart`.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexago_app/features/tournaments/data/tournament_document_mapper.dart';
-import 'package:nexago_app/features/tournaments/domain/tournament_detail_logic.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_detail_model.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_models.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_enrolled_athletes_logic.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_enrolled_athletes_providers.dart';
 import 'package:nexago_app/features/tournaments/presentation/tournament_enrolled_athletes_page.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_detail/tournament_detail_explore_section.dart';
 
 TournamentDetail _tournament({bool enrolledTeamsVisible = true}) {
   final today = DateTime.now();
@@ -43,25 +41,6 @@ TournamentDetail _tournament({bool enrolledTeamsVisible = true}) {
       TournamentCategoryOffer(id: 'c1', name: 'Masculino B', entryFee: 90),
     ],
     enrolledTeamsVisible: enrolledTeamsVisible,
-  );
-}
-
-Widget _exploreSection({required bool showEquipesInscritas}) {
-  final tournament = _tournament();
-  return MaterialApp(
-    home: Scaffold(
-      body: TournamentDetailExploreSection(
-        tournament: tournament,
-        stats: tournamentDetailStats(tournament),
-        showEquipesInscritas: showEquipesInscritas,
-        onOpenPodio: () {},
-        onOpenCategorias: () {},
-        onOpenAtletasInscritos: () {},
-        onOpenPalpites: () {},
-        onOpenHoje: () {},
-        onOpenMinhaInscricao: () {},
-      ),
-    ),
   );
 }
 
@@ -116,22 +95,6 @@ void main() {
       });
 
       expect(t.enrolledTeamsVisible, isFalse);
-    });
-  });
-
-  group('seção Explorar', () {
-    testWidgets('sem a flag, o card Equipes inscritas não existe', (
-      tester,
-    ) async {
-      await tester.pumpWidget(_exploreSection(showEquipesInscritas: false));
-
-      expect(find.text('Equipes inscritas'), findsNothing);
-    });
-
-    testWidgets('com a flag, o card Equipes inscritas aparece', (tester) async {
-      await tester.pumpWidget(_exploreSection(showEquipesInscritas: true));
-
-      expect(find.text('Equipes inscritas'), findsOneWidget);
     });
   });
 

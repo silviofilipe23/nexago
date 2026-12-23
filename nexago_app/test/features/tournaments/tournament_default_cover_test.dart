@@ -6,12 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
-import 'package:nexago_app/core/ui/nexa_chips.dart';
 import 'package:nexago_app/features/tournaments/data/tournament_inscriptions_repository.dart';
-import 'package:nexago_app/features/tournaments/domain/tournament_detail_logic.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_detail_model.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_models.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_detail/tournament_detail_hero.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_discovery_card.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_partner_invite/partner_invite_tournament_card.dart';
 
@@ -128,63 +125,6 @@ void main() {
       sport: sport,
     );
   }
-
-  Future<void> pumpHero(WidgetTester tester, TournamentDetail t) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.dark,
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: TournamentDetailHero(
-              tournament: t,
-              stats: const TournamentDetailStats(
-                categoryCount: 3,
-                openCategories: 2,
-                spotsTotal: 80,
-                spotsEnrolled: 60,
-                prizeTotalLabel: r'R$ 13.500',
-              ),
-              topInset: 0,
-              toolbar: const SizedBox.shrink(),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pump();
-  }
-
-  testWidgets('herói do detalhe sem capa usa a arte do esporte', (
-    tester,
-  ) async {
-    await pumpHero(tester, detalhe());
-
-    expect(assetRenderizado(tester), 'assets/images/sports/volei_praia.webp');
-  });
-
-  testWidgets('com a arte de fundo os chips ganham fundo escuro', (
-    tester,
-  ) async {
-    // A arte é foto: o chip da etapa precisa do mesmo tratamento que ganhava
-    // sobre capa enviada, senão o texto some no fundo claro da areia.
-    await pumpHero(tester, detalhe());
-
-    final chips = tester
-        .widgetList<NexaStatusChip>(find.byType(NexaStatusChip))
-        .where((c) => c.label.contains('ETAPA'));
-
-    expect(chips, isNotEmpty, reason: 'chip da etapa não encontrado');
-    expect(chips.every((c) => c.background != null), isTrue);
-  });
-
-  testWidgets('herói de torneio sem esporte segue no gradiente', (
-    tester,
-  ) async {
-    await pumpHero(tester, detalhe(sport: ''));
-
-    expect(tester.takeException(), isNull);
-    expect(assetRenderizado(tester), isNull);
-  });
 
   testWidgets('card do convite de parceiro sem capa usa a arte do esporte', (
     tester,

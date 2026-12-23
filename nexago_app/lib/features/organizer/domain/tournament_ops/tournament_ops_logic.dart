@@ -129,7 +129,7 @@ bool organizerTournamentMatchDayVisible({
 }
 
 String organizerTournamentRegistrationShareLink(String tournamentId) =>
-    'nexago:///torneios/$tournamentId/inscricao';
+    AppShareLinks.tournamentRegistration(tournamentId);
 
 String organizerTournamentRegistrationShareMessage({
   required String tournamentName,

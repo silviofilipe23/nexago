@@ -122,7 +122,7 @@ void main() {
     test('registration link includes inscricao path', () {
       expect(
         organizerTournamentRegistrationShareLink('abc'),
-        'nexago:///torneios/abc/inscricao',
+        'https://atleta.nexago.com.br/torneios/abc/inscricao',
       );
     });
 
@@ -133,7 +133,7 @@ void main() {
           tournamentId: 'abc',
         ),
         'Inscreva-se no Open Goiânia no NexaGO:\n'
-        'nexago:///torneios/abc/inscricao',
+        'https://atleta.nexago.com.br/torneios/abc/inscricao',
       );
     });
   });

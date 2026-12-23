@@ -32,6 +32,12 @@ abstract final class AppShareLinks {
   static String tournament(String tournamentId) =>
       '${AppDomains.athletePortal}/torneios/$tournamentId';
 
+  /// Inscrição do torneio, o mesmo link que o painel web do organizador gera
+  /// para o torneio "por link". Com o app instalado abre a inscrição nele; sem
+  /// o app, o portal atende.
+  static String tournamentRegistration(String tournamentId) =>
+      '${tournament(tournamentId)}/inscricao';
+
   static String league(String leagueId) =>
       '${AppDomains.athletePortal}/ligas/$leagueId';
 

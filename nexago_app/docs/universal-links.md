@@ -18,7 +18,9 @@ portal do atleta abrir no app.
 | `/torneios-convite/:id` | Convite **já criado**, compartilhado para cutucar quem ainda não respondeu. |
 | `/convite/:id` | Convite para jogar numa **reserva de quadra**: `{bookingId}_{uid}` (direto) ou `link_{bookingId}` (link multiuso, até lotar). O Android já reivindicava desde o 1.0.1; o iOS passou a reivindicar em 19/10/2026. |
 | `/reservar/:arenaId` | **Página de reserva da arena** (link gerado por `AppShareLinks.arenaBooking`: "Divulgar" horário livre, convite de professor). Abre o detalhe da arena (`/arena/:arenaId`, query preservada). Subcaminhos do fluxo do portal (`/agendar`, `/pagamento`) recomeçam pela arena; `/clubinho/:sessionId` abre a sessão (`/clubinho/:sessionId`). `/reservar` sozinho (a lista) fica no portal. Também por `nexago://reservar/:arenaId`. Desde 18/11/2026 (#1304). Android: só builds com o #1304 abrem o app; os anteriores seguem no portal (o prefixo mora no `AndroidManifest`). iOS: o AASA é lido do servidor e já vale para os builds instalados; até o build com o #1304 chegar à loja, quem tem a versão atual e toca num link `/reservar/<id>` cai na tela Descobrir do app, não na página da arena. |
-| `/torneios/**` | **Só Android** (manifest com `pathPrefix="/torneios"`); o AASA não reivindica, então no iPhone abre o portal. Ver a armadilha de link novo do portal caindo no app antigo. |
+| `/torneios/:id/inscricao` | **Link de inscrição**, o que o organizador compartilha no torneio "somente por link" (painel web e `AppShareLinks.tournamentRegistration`). Abre a inscrição no app. Android: desde sempre. iOS: a partir do AASA de 23/12/2026; os builds da loja já conhecem a rota, então basta publicar o portal. |
+| `/torneios/:id` | Página do torneio (`AppShareLinks.tournament`). Abre o detalhe no app. Mesma situação por plataforma do link de inscrição. |
+| `/torneios/**` (resto) | **Só Android** (manifest com `pathPrefix="/torneios"`). No iOS o AASA exclui as telas internas (`/equipes`, `/categorias/...`, `/inscricao/pagamento`), porque nem todas têm rota igual no app, e qualquer link com `?squad=`: no iOS o app ainda não grava a indicação do embaixador, e o portal grava. Ver a armadilha de link novo do portal caindo no app antigo. |
 
 O `:id` do `/convite-dupla` é o **token** do convite externo — o id de um doc
 em `tournamentExternalPartnerInvites`, aleatório e não adivinhável. Uso único e
@@ -77,11 +79,19 @@ reassina o app com ela) e o link abre o navegador em vez do app.
 O portal é servido pela Hostinger (upload manual), não pelo Firebase Hosting:
 mudança nestes arquivos só vale depois de subir o build do portal.
 
+A Apple serve o AASA ao iPhone por um CDN próprio, que pode levar algumas horas
+para ver a versão nova; o aparelho relê o arquivo ao instalar ou atualizar o app
+e de tempos em tempos (até cerca de uma semana). Reinstalar o app força a leitura.
+
+O teste `nexago_app/test/core/deep_link/apple_app_site_association_test.dart` lê o
+AASA do repositório e confere quais links abrem o app e quais ficam no portal.
+
 ## Como conferir depois do deploy
 
 ```bash
 curl -sI https://atleta.nexago.com.br/.well-known/apple-app-site-association
 curl -s  https://atleta.nexago.com.br/.well-known/assetlinks.json
+curl -s  https://app-site-association.cdn-apple.com/a/v1/atleta.nexago.com.br  # o que o iPhone lê
 ```
 
 Esperado: HTTP 200, `content-type: application/json`, sem redirect.

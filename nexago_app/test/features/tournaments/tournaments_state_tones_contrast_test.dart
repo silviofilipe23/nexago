@@ -44,7 +44,6 @@ import 'package:nexago_app/features/tournaments/domain/team_profile/team_public_
 import 'package:nexago_app/features/tournaments/domain/team_profile/team_public_profile_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_detail_logic.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_detail_model.dart';
-import 'package:nexago_app/features/tournaments/domain/tournament_discovery_hub_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_models.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_group_standings_logic.dart';
@@ -73,13 +72,13 @@ import 'package:nexago_app/features/tournaments/presentation/tournament_substitu
 import 'package:nexago_app/features/tournaments/presentation/tournament_substitution_status_page.dart';
 import 'package:nexago_app/features/tournaments/presentation/tournament_substitution_success_page.dart';
 import 'package:nexago_app/features/tournaments/presentation/tournament_substitution_wizard_page.dart';
+import 'package:nexago_app/features/tournaments/domain/discovery_spotlight_models.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/discovery_spotlight/spotlight_row_tile.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/bracket/bracket_match_node.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/compete_hub/compete_hub_athletes_section.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/compete_hub/compete_hub_ranking_card.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/discovery_list/discovery_list_stats_row.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/follow_match_button.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/league_detail_ranking_section.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/league_discovery_card.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/match_card_symmetric_parts.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/my_tournaments/my_tournaments_completed_stats.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/my_tournaments/my_tournaments_empty_suggested_card.dart';
@@ -775,35 +774,47 @@ final _screens = <_Screen>[
     ['10/16 DUPLAS', '3 jogos ao vivo agora'],
   ),
   _Screen(
-    'Vitrine: estatísticas da lista',
+    'Vitrine: linhas da lista (abertas e ao vivo)',
     (tester, theme) => _pumpPiece(
       tester,
       theme,
-      const DiscoveryListStatsRow(
-        stats: TournamentHubStats(
-          subscriptions: 2,
-          liveNow: 3,
-          openRegistrations: 5,
-        ),
+      Column(
+        children: [
+          SpotlightRowTile(
+            row: const SpotlightRow(
+              id: 'l:1',
+              kind: SpotlightItemKind.league,
+              sport: 'beachVolleyball',
+              dateBig: '31',
+              dateMonth: 'JAN',
+              statusLabel: 'Inscrições abertas',
+              statusTone: SpotlightTone.win,
+              title: 'Liga Sol',
+              subtitle: 'Próxima: 3ª etapa em 31 jan',
+            ),
+            onTap: () {},
+          ),
+          SpotlightRowTile(
+            row: const SpotlightRow(
+              id: 't:1',
+              kind: SpotlightItemKind.tournament,
+              sport: 'beachTennis',
+              dateBig: '19–22',
+              dateMonth: 'DEZ',
+              statusLabel: 'Em andamento',
+              statusTone: SpotlightTone.live,
+              trailingLabel: '3 jogos ao vivo',
+              trailingTone: SpotlightTone.live,
+              title: 'Copa Sol',
+              subtitle: 'Arena Sol · Goiânia',
+            ),
+            onTap: () {},
+          ),
+        ],
       ),
     ),
-    find.byType(DiscoveryListStatsRow),
-    ['3 ao vivo'],
-  ),
-  _Screen(
-    'Vitrine: card de liga com inscrições abertas',
-    (tester, theme) => _pumpPiece(
-      tester,
-      theme,
-      LeagueDiscoveryCard(
-        league: const DiscoveryLeague(id: 'l1', name: 'Liga Sol', stages: []),
-        tournamentCount: 3,
-        onTap: () {},
-        open: true,
-      ),
-    ),
-    find.byType(LeagueDiscoveryCard),
-    ['Inscrições abertas'],
+    _pieceFinder,
+    ['Inscrições abertas', 'Em andamento', '3 jogos ao vivo'],
   ),
   _Screen(
     'Home: meus torneios (ao vivo e aguardando pagamento)',

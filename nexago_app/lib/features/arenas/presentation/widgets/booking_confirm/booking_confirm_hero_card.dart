@@ -114,7 +114,7 @@ class _Cover extends StatelessWidget {
             fit: BoxFit.cover,
             fadeInDuration: const Duration(milliseconds: 220),
             placeholder: (context, _) => fade,
-            errorWidget: (context, _, __) => fade,
+            errorWidget: (context, _, _) => fade,
           ),
           DecoratedBox(
             decoration: BoxDecoration(

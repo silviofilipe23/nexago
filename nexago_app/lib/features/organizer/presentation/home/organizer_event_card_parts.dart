@@ -54,9 +54,9 @@ class OrganizerEventCover extends StatelessWidget {
       imageUrl: url,
       fit: BoxFit.cover,
       fadeInDuration: const Duration(milliseconds: 220),
-      placeholder: (_, __) =>
+      placeholder: (_, _) =>
           _OrganizerEventCoverPlaceholder(isLeague: isLeague),
-      errorWidget: (_, __, ___) =>
+      errorWidget: (_, _, _) =>
           _OrganizerEventCoverPlaceholder(isLeague: isLeague),
     );
   }

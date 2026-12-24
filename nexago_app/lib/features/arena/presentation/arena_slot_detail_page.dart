@@ -742,7 +742,7 @@ class _BookedDetails extends ConsumerWidget {
               value: nameAsync.when(
                 data: (s) => s,
                 loading: () => 'Carregando…',
-                error: (_, __) => '—',
+                error: (_, _) => '—',
               ),
             ),
             if (professorLabel != null) ...[

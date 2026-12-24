@@ -90,7 +90,7 @@ Widget _body(List<TournamentMatch> matches, {Map<String, String>? names}) {
     selectedDayKey: _day,
     courtColumnWidth: 200,
     onMatchTap: (_) {},
-    onDropMatch: (_, __, ___) async {},
+    onDropMatch: (_, _, _) async {},
   );
 }
 

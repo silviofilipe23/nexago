@@ -32,7 +32,7 @@ class AthleteHomeSlotsSection extends StatelessWidget {
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: slots.length,
-            separatorBuilder: (_, __) => SizedBox(width: 10),
+            separatorBuilder: (_, _) => SizedBox(width: 10),
             itemBuilder: (context, index) {
               return SizedBox(
                 width: 168,

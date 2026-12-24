@@ -248,7 +248,7 @@ class _ProductTileImage extends StatelessWidget {
               CachedNetworkImage(
                 imageUrl: imageUrl!,
                 fit: BoxFit.cover,
-                errorWidget: (_, __, ___) => _EmojiFallback(emoji: emoji),
+                errorWidget: (_, _, _) => _EmojiFallback(emoji: emoji),
               )
             else
               _EmojiFallback(emoji: emoji),

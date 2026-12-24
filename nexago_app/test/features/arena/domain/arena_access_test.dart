@@ -25,7 +25,7 @@ ProviderContainer containerWith(List<ArenaMembership> memberships,
     ),
   ]);
   addTearDown(container.dispose);
-  container.listen(arenaMembershipsProvider, (_, __) {});
+  container.listen(arenaMembershipsProvider, (_, _) {});
   return container;
 }
 
@@ -94,7 +94,7 @@ void main() {
           .overrideWith((ref) => staffController.stream),
     ]);
     addTearDown(container.dispose);
-    container.listen(arenaMembershipsProvider, (_, __) {});
+    container.listen(arenaMembershipsProvider, (_, _) {});
 
     staffController.add([staff('a1', 'Vegeton', ArenaStaffRole.gestor)]);
     await Future<void>.delayed(Duration.zero);

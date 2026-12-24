@@ -46,7 +46,7 @@ Future<SavedPaymentCard?> _open(WidgetTester tester, _FakeRepo repo) async {
     ),
     GoRoute(
       path: '/novo',
-      builder: (_, __) =>
+      builder: (_, _) =>
           PaymentCardFormPage(now: () => DateTime(2026, 11, 10)),
     ),
   ]);

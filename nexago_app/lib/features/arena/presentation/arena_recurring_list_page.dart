@@ -76,7 +76,7 @@ class ArenaRecurringListPage extends ConsumerWidget {
                           ArenaDashboardTokens.horizontalPadding + inset,
                           32),
                       itemCount: series.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
                       itemBuilder: (context, index) => FadeSlideIn(
                         duration: Duration(milliseconds: 320 + index * 40),
                         offsetY: 8,

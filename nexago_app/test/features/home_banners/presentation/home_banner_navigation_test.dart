@@ -18,7 +18,7 @@ Future<void> _pumpAndTap(
     routes: [
       GoRoute(
         path: '/',
-        builder: (_, __) => Scaffold(
+        builder: (_, _) => Scaffold(
           body: Consumer(
             builder: (context, ref, _) => TextButton(
               onPressed: () => onTap(context, ref),

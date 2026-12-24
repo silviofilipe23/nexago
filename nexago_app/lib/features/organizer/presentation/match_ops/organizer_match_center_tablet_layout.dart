@@ -161,7 +161,7 @@ class OrganizerMatchCenterTabletLayout extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: pagePadding),
         sliver: SliverList.separated(
           itemCount: rows.length,
-          separatorBuilder: (_, __) => const SizedBox(height: gap),
+          separatorBuilder: (_, _) => const SizedBox(height: gap),
           itemBuilder: (context, i) => cardBuilder(rows[i], section),
         ),
       ),

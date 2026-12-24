@@ -108,7 +108,7 @@ List<RouteBase> get professorEvaluationRoutes => [
       GoRoute(
         path: AppRoutes.professorEvaluations,
         name: AppRouteNames.professorEvaluations,
-        builder: (_, __) => const ProfessorEvaluationsPage(),
+        builder: (_, _) => const ProfessorEvaluationsPage(),
       ),
       GoRoute(
         path: AppRoutes.professorEvaluate,
@@ -121,7 +121,7 @@ List<RouteBase> get professorEvaluationRoutes => [
       GoRoute(
         path: AppRoutes.athleteEvaluations,
         name: AppRouteNames.athleteEvaluations,
-        builder: (_, __) => const AthleteEvaluationsPage(),
+        builder: (_, _) => const AthleteEvaluationsPage(),
       ),
       GoRoute(
         path: AppRoutes.athleteEvaluation,

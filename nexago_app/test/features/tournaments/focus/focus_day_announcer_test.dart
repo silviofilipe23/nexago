@@ -49,7 +49,7 @@ GoRouter _router() => GoRouter(
       routes: [
         GoRoute(
           path: '/discover',
-          builder: (_, __) => const FocusDayAnnouncer(
+          builder: (_, _) => const FocusDayAnnouncer(
             child: Scaffold(body: Text('casca do atleta')),
           ),
         ),
@@ -62,7 +62,7 @@ GoRouter _router() => GoRouter(
         ),
         GoRoute(
           path: '/convite',
-          builder: (_, __) => const Scaffold(body: Text('convite de dupla')),
+          builder: (_, _) => const Scaffold(body: Text('convite de dupla')),
         ),
       ],
     );

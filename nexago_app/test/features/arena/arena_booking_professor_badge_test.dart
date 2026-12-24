@@ -169,7 +169,7 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (_, __) => ArenaBookingDetailsPage(
+          builder: (_, _) => ArenaBookingDetailsPage(
             bookingId: _professorBooking.id,
             initialBooking: _professorBooking,
           ),
@@ -236,7 +236,7 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (_, __) => ArenaSlotDetailPage(
+          builder: (_, _) => ArenaSlotDetailPage(
             args: ArenaSlotDetailArgs(slot: slot, courtName: 'Quadra 1'),
           ),
         ),

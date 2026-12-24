@@ -105,7 +105,7 @@ class ScheduleGridDayPicker extends StatelessWidget {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: tournamentDays.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (context, index) {
                 final dayKey = tournamentDays[index];
                 final selected = dayKey == selectedDayKey;
@@ -968,7 +968,7 @@ class _ScheduleGridCourtColumn extends StatelessWidget {
           onDragStarted: () => onDragStarted(match),
           onDragUpdate: onDragUpdate,
           onDragEnd: (_) => onDragEnded(),
-          onDraggableCanceled: (_, __) => onDragEnded(),
+          onDraggableCanceled: (_, _) => onDragEnded(),
           child: _decoratedCard(match, card),
         ),
       ),

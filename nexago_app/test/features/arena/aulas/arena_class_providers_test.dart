@@ -39,7 +39,7 @@ void main() {
     ProviderContainer container,
     ProviderListenable<AsyncValue<T>> provider,
   ) async {
-    final sub = container.listen(provider, (_, __) {});
+    final sub = container.listen(provider, (_, _) {});
     addTearDown(sub.close);
     for (var i = 0; i < 20; i++) {
       final value = sub.read();

@@ -166,7 +166,7 @@ class _LeagueStageCreateLocationPageState
           const SizedBox(height: 8),
           arenasAsync.when(
             loading: () => const LinearProgressIndicator(),
-            error: (_, __) => const Text('Erro ao carregar arenas'),
+            error: (_, _) => const Text('Erro ao carregar arenas'),
             data: (arenas) {
               OrganizerArenaOption? selected;
               for (final arena in arenas) {

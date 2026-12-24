@@ -545,7 +545,7 @@ class _WaitingPulseOrbState extends State<_WaitingPulseOrb>
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: _controller,
-      builder: (_, __) {
+      builder: (_, _) {
         return SizedBox(
           width: 160,
           height: 160,

@@ -235,7 +235,7 @@ GoRouter benefitsTestRouter(String initialLocation) => GoRouter(
   routes: [
     GoRoute(
       path: '/',
-      builder: (_, __) => const Scaffold(body: Text('início')),
+      builder: (_, _) => const Scaffold(body: Text('início')),
     ),
     GoRoute(
       path: AppRoutes.benefitsClub,
@@ -245,12 +245,12 @@ GoRouter benefitsTestRouter(String initialLocation) => GoRouter(
     GoRoute(
       path: AppRoutes.benefitsMine,
       name: AppRouteNames.benefitsMine,
-      builder: (_, __) => const MyBenefitsPage(),
+      builder: (_, _) => const MyBenefitsPage(),
     ),
     GoRoute(
       path: AppRoutes.benefitsSearch,
       name: AppRouteNames.benefitsSearch,
-      builder: (_, __) => const BenefitsSearchPage(),
+      builder: (_, _) => const BenefitsSearchPage(),
     ),
     GoRoute(
       path: AppRoutes.benefitsPartner,

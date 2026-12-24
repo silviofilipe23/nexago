@@ -442,7 +442,7 @@ class _AthleteHomeTourOverlayState extends State<AthleteHomeTourOverlay> {
                 tween: RectTween(end: hole),
                 duration: duration,
                 curve: AppMotion.emphasized,
-                builder: (_, rect, __) => CustomPaint(
+                builder: (_, rect, _) => CustomPaint(
                   painter: _ScrimPainter(
                     hole: rect ?? hole,
                     radius: step.holeRadius,

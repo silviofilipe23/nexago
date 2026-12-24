@@ -120,8 +120,8 @@ void main() {
     test('vínculo ativo sem a claim: renova o token e recarrega os papéis',
         () async {
       final c = container();
-      c.listen(availableMobileRolesProvider, (_, __) {});
-      c.listen(centerRoleSyncProvider, (_, __) {});
+      c.listen(availableMobileRolesProvider, (_, _) {});
+      c.listen(centerRoleSyncProvider, (_, _) {});
       await settle();
       expect(roleBuilds, 1);
 
@@ -138,7 +138,7 @@ void main() {
 
     test('sem vínculo ativo não renova nada', () async {
       final c = container();
-      c.listen(centerRoleSyncProvider, (_, __) {});
+      c.listen(centerRoleSyncProvider, (_, _) {});
       memberships.add([_m('c1', 'X', status: 'revoked')]);
       await settle();
       expect(reads, [false]);

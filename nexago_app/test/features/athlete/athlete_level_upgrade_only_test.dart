@@ -37,7 +37,7 @@ ProviderContainer _buildContainer(AthleteProfile profile) {
 Future<AthleteSportsLevelsNotifier> _readyNotifier(
   ProviderContainer container,
 ) async {
-  final sub = container.listen(athleteSportsLevelsProvider, (_, __) {});
+  final sub = container.listen(athleteSportsLevelsProvider, (_, _) {});
   await container.read(athleteProfileProvider.future);
   addTearDown(sub.close);
   return container.read(athleteSportsLevelsProvider.notifier);

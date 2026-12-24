@@ -35,8 +35,8 @@ class PartnerCover extends StatelessWidget {
       imageUrl: url,
       fit: BoxFit.cover,
       memCacheWidth: cacheWidth,
-      placeholder: (_, __) => fallback,
-      errorWidget: (_, __, ___) => fallback,
+      placeholder: (_, _) => fallback,
+      errorWidget: (_, _, _) => fallback,
     );
     if (!muted) return image;
     return ColorFiltered(

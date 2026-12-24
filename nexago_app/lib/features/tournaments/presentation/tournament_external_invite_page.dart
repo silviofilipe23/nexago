@@ -108,7 +108,7 @@ class _TournamentExternalInvitePageState
             loading: () => const Center(
               child: CircularProgressIndicator(color: AppColors.brand),
             ),
-            error: (_, __) => AppEmptyView(
+            error: (_, _) => AppEmptyView(
               icon: Icons.link_off_rounded,
               title: 'Não foi possível abrir o convite',
               subtitle: 'Verifique sua conexão e tente de novo.',

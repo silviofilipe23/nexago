@@ -527,33 +527,33 @@ Future<GoRouter> pumpSquadApp(
       GoRoute(
         path: AppRoutes.home,
         name: AppRouteNames.home,
-        builder: (_, __) =>
+        builder: (_, _) =>
             home ?? const Scaffold(body: Center(child: Text('home'))),
       ),
       GoRoute(
         path: AppRoutes.squad,
         name: AppRouteNames.squad,
-        builder: (_, __) => const SquadPage(),
+        builder: (_, _) => const SquadPage(),
       ),
       GoRoute(
         path: AppRoutes.squadShare,
         name: AppRouteNames.squadShare,
-        builder: (_, __) => const SquadSharePage(),
+        builder: (_, _) => const SquadSharePage(),
       ),
       GoRoute(
         path: AppRoutes.squadEarnings,
         name: AppRouteNames.squadEarnings,
-        builder: (_, __) => const SquadEarningsPage(),
+        builder: (_, _) => const SquadEarningsPage(),
       ),
       GoRoute(
         path: AppRoutes.squadRanking,
         name: AppRouteNames.squadRanking,
-        builder: (_, __) => const SquadRankingPage(),
+        builder: (_, _) => const SquadRankingPage(),
       ),
       GoRoute(
         path: AppRoutes.squadBenefits,
         name: AppRouteNames.squadBenefits,
-        builder: (_, __) => const SquadBenefitsPage(),
+        builder: (_, _) => const SquadBenefitsPage(),
       ),
       GoRoute(
         path: AppRoutes.squadInvite,

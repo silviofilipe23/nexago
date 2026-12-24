@@ -226,8 +226,8 @@ class ArenaSettingsArenaLogo extends StatelessWidget {
                     height: _size,
                     fit: BoxFit.cover,
                     fadeInDuration: const Duration(milliseconds: 220),
-                    placeholder: (_, __) => const _ArenaLogoSkeleton(),
-                    errorWidget: (_, __, ___) => _fallback(),
+                    placeholder: (_, _) => const _ArenaLogoSkeleton(),
+                    errorWidget: (_, _, _) => _fallback(),
                   )
                 : _fallback(),
           ),

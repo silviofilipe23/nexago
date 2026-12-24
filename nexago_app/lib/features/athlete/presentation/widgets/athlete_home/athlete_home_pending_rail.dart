@@ -109,7 +109,7 @@ class _AthleteHomePendingRailState
               padding:
                   const EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
               itemCount: items.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
               itemBuilder: (context, i) => _PendingCard(
                 item: items[i],
                 onTap: () => _open(context, items[i]),

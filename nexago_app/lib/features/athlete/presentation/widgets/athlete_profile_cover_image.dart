@@ -34,9 +34,9 @@ class AthleteProfileCoverImage extends StatelessWidget {
       imageUrl: url,
       fit: BoxFit.cover,
       fadeInDuration: const Duration(milliseconds: 280),
-      placeholder: (_, __) => const _CoverPhotoSkeleton(),
+      placeholder: (_, _) => const _CoverPhotoSkeleton(),
       // Falha de rede também cai no esporte, não no pintado.
-      errorWidget: (_, __, ___) => fallback,
+      errorWidget: (_, _, _) => fallback,
     );
   }
 }
@@ -104,7 +104,7 @@ class _CoverFallback extends StatelessWidget {
       excludeFromSemantics: true,
       // Se o asset sumir do bundle, o fundo pintado assume em vez de a tela
       // quebrar com o ícone de imagem quebrada.
-      errorBuilder: (_, __, ___) => const _DefaultCoverBackground(),
+      errorBuilder: (_, _, _) => const _DefaultCoverBackground(),
     );
   }
 }

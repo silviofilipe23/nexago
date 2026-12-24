@@ -69,7 +69,7 @@ class SlotsFullyBookedBody extends ConsumerWidget {
           ),
         ],
       ),
-      error: (_, __) => _content(
+      error: (_, _) => _content(
         context,
         suggestions: const [],
         alertActive: alertActive,

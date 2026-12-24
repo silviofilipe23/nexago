@@ -92,7 +92,7 @@ class TournamentRegistrationShareCard extends StatelessWidget {
                             kNexagoLogoAsset,
                             height: 40,
                             fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => _LogoFallback(),
+                            errorBuilder: (_, _, _) => _LogoFallback(),
                           ),
                           Spacer(),
                           Container(
@@ -452,12 +452,12 @@ class _PartnerAvatar extends StatelessWidget {
                   width: innerSize,
                   height: innerSize,
                   fit: BoxFit.cover,
-                  placeholder: (_, __) => _InitialsFallback(
+                  placeholder: (_, _) => _InitialsFallback(
                     initials: initials,
                     size: innerSize,
                     backgroundColor: backgroundColor,
                   ),
-                  errorWidget: (_, __, ___) => _InitialsFallback(
+                  errorWidget: (_, _, _) => _InitialsFallback(
                     initials: initials,
                     size: innerSize,
                     backgroundColor: backgroundColor,

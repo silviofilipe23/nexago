@@ -620,12 +620,12 @@ Future<GoRouter> pumpArenaProfessionalsApp(
       GoRoute(
         path: AppRoutes.arenaSettings,
         name: AppRouteNames.arenaSettings,
-        builder: (_, __) => _stub('ajustes'),
+        builder: (_, _) => _stub('ajustes'),
       ),
       GoRoute(
         path: AppRoutes.arenaProfessionals,
         name: AppRouteNames.arenaProfessionals,
-        builder: (_, __) => const ArenaProfessionalsPage(),
+        builder: (_, _) => const ArenaProfessionalsPage(),
         routes: [
           GoRoute(
             path: ':linkId',

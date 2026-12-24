@@ -23,7 +23,7 @@ class PublicProfileTournamentsTab extends ConsumerWidget {
           child: CircularProgressIndicator(color: AppColors.brand),
         ),
       ),
-      error: (_, __) => const PublicProfilePlaceholderTab(
+      error: (_, _) => const PublicProfilePlaceholderTab(
         message: 'Não foi possível carregar os torneios.',
       ),
       data: (bundle) {

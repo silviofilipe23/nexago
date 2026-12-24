@@ -71,7 +71,7 @@ class HomeNewsCarousel extends StatelessWidget {
               padding:
                   const EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
               itemCount: banners.length,
-              separatorBuilder: (_, __) => const SizedBox(width: _gap),
+              separatorBuilder: (_, _) => const SizedBox(width: _gap),
               itemBuilder: (context, i) => _NewsCard(
                 key: ValueKey(banners[i].id),
                 banner: banners[i],

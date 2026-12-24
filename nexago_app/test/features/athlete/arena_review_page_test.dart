@@ -69,7 +69,7 @@ const _target = PendingArenaReview(
 GoRouter _router(Widget review) => GoRouter(
       initialLocation: '/review',
       routes: [
-        GoRoute(path: '/review', builder: (_, __) => review),
+        GoRoute(path: '/review', builder: (_, _) => review),
         GoRoute(
           path: AppRoutes.discover,
           name: AppRouteNames.discover,
@@ -362,7 +362,7 @@ void main() {
     );
 
     // No app o login está sempre escutado (shell, Agenda); aqui, só o cartão.
-    container.listen(authProvider, (_, __) {});
+    container.listen(authProvider, (_, _) {});
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('agenda-review-dismiss')));

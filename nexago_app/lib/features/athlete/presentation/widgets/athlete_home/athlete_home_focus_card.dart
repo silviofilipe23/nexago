@@ -186,7 +186,7 @@ class AthleteHomeFocusCardBody extends StatelessWidget {
                 asset,
                 fit: BoxFit.cover,
                 alignment: const Alignment(0.24, 0),
-                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),
             const DecoratedBox(
               decoration: BoxDecoration(

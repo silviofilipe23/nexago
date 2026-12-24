@@ -207,7 +207,7 @@ class SpotlightTopBar extends StatelessWidget {
                   scrollDirection: Axis.horizontal,
                   padding: EdgeInsets.symmetric(horizontal: margin),
                   itemCount: suggestions.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: _gap),
+                  separatorBuilder: (_, _) => const SizedBox(width: _gap),
                   itemBuilder: (context, index) => _SuggestionChip(
                     label: suggestions[index],
                     selected: value.text.trim() == suggestions[index],

@@ -908,7 +908,7 @@ class _TeamsList extends StatelessWidget {
             buildDefaultDragHandles: false,
             itemCount: result.teams.length,
             onReorderItem: onMove,
-            proxyDecorator: (child, _, __) =>
+            proxyDecorator: (child, _, _) =>
                 Material(color: Colors.transparent, child: child),
             itemBuilder: (context, i) => Padding(
               key: ValueKey('lancar-team-slot-${result.teams[i].id}'),

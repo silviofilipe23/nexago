@@ -99,8 +99,8 @@ class _HeroPhoto extends StatelessWidget {
             : CachedNetworkImage(
                 imageUrl: url,
                 fit: BoxFit.cover,
-                placeholder: (_, __) => ColoredBox(color: colors.surfaceRaised),
-                errorWidget: (_, __, ___) => _initials(colors),
+                placeholder: (_, _) => ColoredBox(color: colors.surfaceRaised),
+                errorWidget: (_, _, _) => _initials(colors),
               ),
       ),
     );

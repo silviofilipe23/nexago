@@ -130,7 +130,7 @@ Future<ui.Image?> loadPartnerLogoImage(String? url) async {
       if (!completer.isCompleted) completer.complete(info.image.clone());
       stream.removeListener(listener);
     },
-    onError: (_, __) {
+    onError: (_, _) {
       if (!completer.isCompleted) completer.complete(null);
       stream.removeListener(listener);
     },

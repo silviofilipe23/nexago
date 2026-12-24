@@ -406,7 +406,7 @@ class _TournamentPartnerInvitePageState
           child: inviteAsync.when(
             loading: () =>
                 Center(child: CircularProgressIndicator(color: AppColors.brand)),
-            error: (_, __) =>
+            error: (_, _) =>
                 const _MessageBody(message: 'Não foi possível carregar o convite.'),
             data: (invite) {
               if (invite == null) {
@@ -461,7 +461,7 @@ class _TournamentPartnerInvitePageState
                 loading: () => Center(
                   child: CircularProgressIndicator(color: AppColors.brand),
                 ),
-                error: (_, __) =>
+                error: (_, _) =>
                     _buildWizard(invite: invite, tournament: null, category: null),
                 data: (tournament) {
                   final category = _categoryForInvite(tournament, invite);

@@ -501,7 +501,7 @@ class _Avatar extends StatelessWidget {
         width: 36,
         height: 36,
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => initials,
+        errorBuilder: (_, _, _) => initials,
       ),
     );
   }

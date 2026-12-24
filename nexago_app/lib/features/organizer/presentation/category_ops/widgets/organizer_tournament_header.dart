@@ -157,7 +157,7 @@ class OrganizerTournamentKpiRow extends StatelessWidget {
           return ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(width: _gap),
+            separatorBuilder: (_, _) => const SizedBox(width: _gap),
             itemBuilder: (context, index) => SizedBox(
               width: _minCardWidth,
               child: _KpiCard(item: items[index]),

@@ -311,7 +311,7 @@ class _TeamCoverBackground extends StatelessWidget {
           excludeFromSemantics: true,
           // Asset fora do bundle cai no fundo pintado em vez de quebrar a tela
           // com o ícone de imagem quebrada.
-          errorBuilder: (_, __, ___) => const _PaintedCover(),
+          errorBuilder: (_, _, _) => const _PaintedCover(),
         ),
         DecoratedBox(
           decoration: BoxDecoration(

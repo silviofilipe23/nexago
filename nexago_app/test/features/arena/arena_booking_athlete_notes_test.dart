@@ -75,7 +75,7 @@ Future<void> _pumpDetails(
     routes: [
       GoRoute(
         path: '/',
-        builder: (_, __) => ArenaBookingDetailsPage(
+        builder: (_, _) => ArenaBookingDetailsPage(
           bookingId: booking.id,
           initialBooking: booking,
         ),
@@ -132,7 +132,7 @@ Future<void> _pumpSlot(WidgetTester tester, Map<String, dynamic> data) async {
     routes: [
       GoRoute(
         path: '/',
-        builder: (_, __) => ArenaSlotDetailPage(
+        builder: (_, _) => ArenaSlotDetailPage(
           args: ArenaSlotDetailArgs(slot: slot, courtName: 'Quadra 1'),
         ),
       ),

@@ -28,7 +28,7 @@ class CompeteHubTeamsSection extends ConsumerWidget {
         SizedBox(height: 10),
         entriesAsync.when(
           loading: () => const _TeamsLoading(),
-          error: (_, __) => const _TeamsMessage(
+          error: (_, _) => const _TeamsMessage(
             'Não foi possível carregar as equipes.',
           ),
           data: (entries) {

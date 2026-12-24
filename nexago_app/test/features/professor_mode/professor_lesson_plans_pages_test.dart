@@ -588,7 +588,7 @@ void main() {
           ...lessonPlanRoutes,
           GoRoute(
             path: '/detalhe',
-            builder: (_, __) => const Scaffold(
+            builder: (_, _) => const Scaffold(
               body: Column(
                 children: [
                   AthleteLessonPlanLink(

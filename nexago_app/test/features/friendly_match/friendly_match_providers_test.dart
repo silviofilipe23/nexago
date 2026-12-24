@@ -121,7 +121,7 @@ void main() {
     );
     addTearDown(container.dispose);
     // O badge lê também os jogos ativos: mantém o stream vivo.
-    container.listen(friendlyMatchActiveProvider, (_, __) {});
+    container.listen(friendlyMatchActiveProvider, (_, _) {});
     return container;
   }
 
@@ -129,7 +129,7 @@ void main() {
     ProviderContainer container,
     ProviderListenable<AsyncValue<List<FriendlyMatch>>> provider,
   ) async {
-    container.listen(provider, (_, __) {});
+    container.listen(provider, (_, _) {});
     await container.read(authProvider.future);
     for (var i = 0; i < 5; i++) {
       await Future<void>.delayed(Duration.zero);

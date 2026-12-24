@@ -22,12 +22,12 @@ void main() {
         GoRoute(
           path: '/',
           // Na casca do app a aba fica dentro do Scaffold do shell.
-          builder: (_, __) => const Scaffold(body: TournamentDiscoveryPage()),
+          builder: (_, _) => const Scaffold(body: TournamentDiscoveryPage()),
         ),
         GoRoute(
           path: AppRoutes.blog,
           name: AppRouteNames.blog,
-          builder: (_, __) => const Scaffold(body: Text('feed do blog')),
+          builder: (_, _) => const Scaffold(body: Text('feed do blog')),
         ),
       ],
     );

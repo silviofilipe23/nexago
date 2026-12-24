@@ -362,7 +362,7 @@ class _Hero extends StatelessWidget {
                 CachedNetworkImage(
                   imageUrl: cover,
                   fit: BoxFit.cover,
-                  errorWidget: (_, __, ___) => fallback,
+                  errorWidget: (_, _, _) => fallback,
                 ),
               // Véu: escurece o topo (botões) e funde o pé no fundo da tela.
               DecoratedBox(
@@ -962,7 +962,7 @@ class _Staff extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         clipBehavior: Clip.none,
         itemCount: people.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        separatorBuilder: (_, _) => const SizedBox(width: 12),
         itemBuilder: (context, i) {
           final p = people[i];
           final uid = p.professorUid;
@@ -1001,7 +1001,7 @@ class _Staff extends StatelessWidget {
                       : CachedNetworkImage(
                           imageUrl: p.photoUrl!,
                           fit: BoxFit.cover,
-                          errorWidget: (_, __, ___) => ArenaClassAvatar(
+                          errorWidget: (_, _, _) => ArenaClassAvatar(
                             initials: arenaClassInitials(p.name),
                           ),
                         ),

@@ -223,7 +223,7 @@ List<RouteBase> get professorNoticeRoutes => [
       GoRoute(
         path: AppRoutes.professorNotices,
         name: AppRouteNames.professorNotices,
-        builder: (_, __) => const ProfessorNoticesPage(),
+        builder: (_, _) => const ProfessorNoticesPage(),
       ),
       GoRoute(
         path: AppRoutes.professorNoticeNew,

@@ -43,10 +43,10 @@ class CompeteHubAthletesSection extends ConsumerWidget {
             height: _hubAthletesRowHeight,
             physics: const NeverScrollableScrollPhysics(),
             itemCount: 5,
-            separatorBuilder: (_, __) => const SizedBox(width: 14),
-            itemBuilder: (_, __) => const _AthleteChipSkeleton(),
+            separatorBuilder: (_, _) => const SizedBox(width: 14),
+            itemBuilder: (_, _) => const _AthleteChipSkeleton(),
           ),
-          error: (_, __) => const _AthletesMessage(
+          error: (_, _) => const _AthletesMessage(
             'Não foi possível carregar os atletas.',
           ),
           data: (athletes) {
@@ -58,7 +58,7 @@ class CompeteHubAthletesSection extends ConsumerWidget {
             return CompetitionCarouselStrip(
               height: _hubAthletesRowHeight,
               itemCount: athletes.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 14),
+              separatorBuilder: (_, _) => const SizedBox(width: 14),
               itemBuilder: (context, index) {
                 return _AthleteChip(athlete: athletes[index]);
               },

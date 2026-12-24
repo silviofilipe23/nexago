@@ -413,7 +413,7 @@ class ScheduleGridQueueItem extends StatelessWidget {
         onDragStarted: onDragStarted,
         onDragUpdate: (details) => onDragUpdate?.call(details.globalPosition),
         onDragEnd: (_) => onDragEnded?.call(),
-        onDraggableCanceled: (_, __) => onDragEnded?.call(),
+        onDraggableCanceled: (_, _) => onDragEnded?.call(),
         child: body,
       ),
     );

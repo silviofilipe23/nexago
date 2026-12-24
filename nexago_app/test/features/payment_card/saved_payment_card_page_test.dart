@@ -27,9 +27,9 @@ class _Repo extends PaymentCardRepository {
 
 Future<void> _pump(WidgetTester tester, _Repo repo) async {
   final router = GoRouter(routes: [
-    GoRoute(path: '/', builder: (_, __) => const SavedPaymentCardPage()),
+    GoRoute(path: '/', builder: (_, _) => const SavedPaymentCardPage()),
     GoRoute(
-        path: AppRoutes.athleteBilling, builder: (_, __) => const Text('B')),
+        path: AppRoutes.athleteBilling, builder: (_, _) => const Text('B')),
   ]);
   await tester.pumpWidget(ProviderScope(
     overrides: [paymentCardRepositoryProvider.overrideWithValue(repo)],

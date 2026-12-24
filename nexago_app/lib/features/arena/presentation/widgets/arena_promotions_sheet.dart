@@ -251,7 +251,7 @@ class _ArenaPromotionsSheetState extends ConsumerState<ArenaPromotionsSheet> {
 
                 return ListView.separated(
                   itemCount: promotions.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {
                     final promotion = promotions[index];
                     return _PromotionTile(

@@ -316,7 +316,7 @@ class ScheduleMatchSheetCourtPicker extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.only(right: 20),
               itemCount: courts.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (context, index) {
                 final court = courts[index];
                 return _ScheduleMatchSheetCourtChip(

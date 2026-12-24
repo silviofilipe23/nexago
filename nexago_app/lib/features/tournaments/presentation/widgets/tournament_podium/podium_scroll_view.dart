@@ -38,7 +38,7 @@ class PodiumScrollView extends StatelessWidget {
       slivers: [
         AnimatedBuilder(
           animation: stageExtent,
-          builder: (_, __) => SliverPersistentHeader(
+          builder: (_, _) => SliverPersistentHeader(
             pinned: true,
             delegate: _StageReserve(
               maxExtent: stageExtent.value + topInset,

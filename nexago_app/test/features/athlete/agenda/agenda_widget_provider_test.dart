@@ -81,7 +81,7 @@ Future<String?> _snapshot({
     ],
   );
   addTearDown(container.dispose);
-  final sub = container.listen(agendaWidgetSnapshotProvider, (_, __) {});
+  final sub = container.listen(agendaWidgetSnapshotProvider, (_, _) {});
   addTearDown(sub.close);
   await container.read(authProvider.future);
   for (var i = 0; i < 3; i++) {

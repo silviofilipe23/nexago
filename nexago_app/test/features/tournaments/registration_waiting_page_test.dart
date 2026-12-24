@@ -155,7 +155,7 @@ void main() {
         GoRoute(
           path: AppRoutes.tournamentRegistrationWaiting,
           name: AppRouteNames.tournamentRegistrationWaiting,
-          builder: (_, __) => MediaQuery(
+          builder: (_, _) => MediaQuery(
             data: const MediaQueryData(disableAnimations: true),
             child: RegistrationWaitingPage(
               tournamentId: 't1',

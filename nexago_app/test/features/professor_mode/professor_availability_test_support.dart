@@ -187,12 +187,12 @@ List<RouteBase> get professorAvailabilityRoutes => [
       GoRoute(
         path: AppRoutes.professorAvailability,
         name: AppRouteNames.professorAvailability,
-        builder: (_, __) => const ProfessorAvailabilityPage(),
+        builder: (_, _) => const ProfessorAvailabilityPage(),
       ),
       GoRoute(
         path: AppRoutes.athletePrivateLessons,
         name: AppRouteNames.athletePrivateLessons,
-        builder: (_, __) => const AthletePrivateLessonsPage(),
+        builder: (_, _) => const AthletePrivateLessonsPage(),
         routes: [
           GoRoute(
             path: 'agendar/:professorUid',

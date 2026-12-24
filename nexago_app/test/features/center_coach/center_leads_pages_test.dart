@@ -244,7 +244,7 @@ Future<void> _pump(
       GoRoute(
         path: AppRoutes.centerCoachAgenda,
         name: AppRouteNames.centerCoachAgenda,
-        builder: (_, __) => const Scaffold(body: Text('agenda')),
+        builder: (_, _) => const Scaffold(body: Text('agenda')),
       ),
       GoRoute(
         path: AppRoutes.centerCoachNewLead,

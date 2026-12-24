@@ -48,11 +48,11 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (_, __) => const Scaffold(body: Text('RESERVAS')),
+          builder: (_, _) => const Scaffold(body: Text('RESERVAS')),
           routes: [
             GoRoute(
               path: 'canceled',
-              builder: (_, __) => ArenaBookingCanceledPage(args: args),
+              builder: (_, _) => ArenaBookingCanceledPage(args: args),
             ),
           ],
         ),

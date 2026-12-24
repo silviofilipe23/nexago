@@ -40,8 +40,8 @@ class _TeamDiscoverListSkeletonState extends State<TeamDiscoverListSkeleton>
           physics: const NeverScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
           itemCount: 7,
-          separatorBuilder: (_, __) => const SizedBox(height: 2),
-          itemBuilder: (_, __) => _RowSkeleton(pulse: pulse),
+          separatorBuilder: (_, _) => const SizedBox(height: 2),
+          itemBuilder: (_, _) => _RowSkeleton(pulse: pulse),
         );
       },
     );

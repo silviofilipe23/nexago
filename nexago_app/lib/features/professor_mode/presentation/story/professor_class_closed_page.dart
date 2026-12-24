@@ -290,7 +290,7 @@ class _ProfessorClassClosedPageState
                       physics: const NeverScrollableScrollPhysics(),
                       buildDefaultDragHandles: false,
                       onReorderItem: _reorder,
-                      proxyDecorator: (child, _, __) => Material(
+                      proxyDecorator: (child, _, _) => Material(
                         color: Colors.transparent,
                         child: child,
                       ),

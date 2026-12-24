@@ -277,7 +277,7 @@ class _TournamentPodiumBodyState extends State<TournamentPodiumBody>
       onSwipe: _swipeCategory,
       child: ListenableBuilder(
         listenable: _stageChanges,
-        builder: (_, __) {
+        builder: (_, _) {
           final offset = _paintedOffset = _offset;
           final range = _collapseRange;
           // Puxar além do topo (iOS) estica o palco: sem fresta até o painel.

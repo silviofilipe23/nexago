@@ -78,7 +78,7 @@ Future<StreamController<DocumentSnapshot<Map<String, dynamic>>?>> _open(
     routes: [
       GoRoute(
         path: '/pix',
-        builder: (_, __) => ArenaBookingPixPage(arenaId: 'a1', args: args),
+        builder: (_, _) => ArenaBookingPixPage(arenaId: 'a1', args: args),
       ),
       GoRoute(
         path: AppRoutes.arenaBookingSuccess,

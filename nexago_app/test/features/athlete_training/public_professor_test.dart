@@ -120,7 +120,7 @@ void main() {
         GoRoute(
           path: AppRoutes.athleteTrainingFindProfessor,
           name: AppRouteNames.athleteTrainingFindProfessor,
-          builder: (_, __) => const AthleteTrainingFindProfessorPage(),
+          builder: (_, _) => const AthleteTrainingFindProfessorPage(),
         ),
         GoRoute(
           path: AppRoutes.athleteTrainingProfessorProfile,

@@ -86,7 +86,7 @@ Future<ArenaNowSnapshot> _snapshotFor(List<Override> role) async {
     ],
   );
   addTearDown(container.dispose);
-  final sub = container.listen(arenaNowSnapshotProvider, (_, __) {});
+  final sub = container.listen(arenaNowSnapshotProvider, (_, _) {});
   addTearDown(sub.close);
   for (var i = 0; i < 20 && !sub.read().hasValue; i++) {
     await Future<void>.delayed(Duration.zero);

@@ -182,7 +182,7 @@ class _ComandasBody extends ConsumerWidget {
                         ),
                         sliver: SliverList.separated(
                           itemCount: filtered.length,
-                          separatorBuilder: (_, __) =>
+                          separatorBuilder: (_, _) =>
                               const SizedBox(height: 10),
                           itemBuilder: (context, index) {
                             final comanda = filtered[index];

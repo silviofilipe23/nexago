@@ -102,7 +102,7 @@ void main() {
       routes: [
         GoRoute(
           path: '/inscricao',
-          builder: (_, __) => RegistrationTermsPage(
+          builder: (_, _) => RegistrationTermsPage(
             tournamentId: 't1',
             categoryId: 'masc',
             lgpdAccepted: lgpdAccepted,
@@ -120,7 +120,7 @@ void main() {
         GoRoute(
           path: '/torneios/:tournamentId/inscricao',
           name: AppRouteNames.tournamentRegistration,
-          builder: (_, __) {
+          builder: (_, _) {
             rotasAbertas.add('inscrição');
             return const Scaffold(body: Text('inscrição'));
           },
@@ -142,7 +142,7 @@ void main() {
           // exercita este caminho (`_goToTournamentDetail`).
           path: '/torneios/:tournamentId',
           name: AppRouteNames.tournamentDetail,
-          builder: (_, __) {
+          builder: (_, _) {
             rotasAbertas.add('detalhe');
             return const Scaffold(body: Text('detalhe'));
           },

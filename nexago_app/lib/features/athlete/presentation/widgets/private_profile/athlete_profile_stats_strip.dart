@@ -27,7 +27,7 @@ class AthleteProfileStatsStrip extends ConsumerWidget {
         .watch(athleteProfileStatsProvider)
         .when(
           loading: () => const _Strip(stats: null),
-          error: (_, __) => const _Strip(stats: AthleteProfileStats.empty),
+          error: (_, _) => const _Strip(stats: AthleteProfileStats.empty),
           data: (stats) => _Strip(stats: stats),
         );
   }

@@ -133,7 +133,7 @@ class _Trophy extends StatelessWidget {
                   alignment: Alignment.topCenter,
                   cacheWidth: (width * MediaQuery.devicePixelRatioOf(context))
                       .round(),
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
                 ),
               ),
             ),

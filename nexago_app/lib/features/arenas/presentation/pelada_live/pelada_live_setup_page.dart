@@ -204,7 +204,7 @@ class _PeladaLiveSetupPageState extends State<PeladaLiveSetupPage> {
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       itemCount: _sportsOrder.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
                       itemBuilder: (context, i) {
                         final code = _sportsOrder[i];
                         final on = code == _sport;

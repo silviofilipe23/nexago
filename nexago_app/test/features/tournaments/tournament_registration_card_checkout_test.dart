@@ -338,11 +338,11 @@ Future<void> _abrir(
     routes: [
       GoRoute(
         path: '/',
-        builder: (_, __) => const Scaffold(body: Text('inscrição')),
+        builder: (_, _) => const Scaffold(body: Text('inscrição')),
         routes: [
           GoRoute(
             path: 'pagar',
-            builder: (_, __) => TournamentRegistrationPixPage(args: args),
+            builder: (_, _) => TournamentRegistrationPixPage(args: args),
           ),
         ],
       ),

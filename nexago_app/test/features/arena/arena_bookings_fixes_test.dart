@@ -164,7 +164,7 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
-      final sub = container.listen(arenaBookingsTabCountsProvider, (_, __) {});
+      final sub = container.listen(arenaBookingsTabCountsProvider, (_, _) {});
       addTearDown(sub.close);
       await container.read(arenaManagerBookingsStreamProvider.future);
       expect(container.read(arenaBookingsTabCountsProvider).past, 1);

@@ -56,11 +56,11 @@ Future<void> _pumpLoading(WidgetTester tester, ProviderContainer container) {
     routes: [
       GoRoute(
         path: AppRoutes.authLoading,
-        builder: (_, __) => const AuthLoadingPage(),
+        builder: (_, _) => const AuthLoadingPage(),
       ),
       GoRoute(
         path: AppRoutes.discover,
-        builder: (_, __) => const Text('home'),
+        builder: (_, _) => const Text('home'),
       ),
     ],
   );

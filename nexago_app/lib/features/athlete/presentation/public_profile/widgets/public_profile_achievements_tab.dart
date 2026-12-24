@@ -51,7 +51,7 @@ class PublicProfileAchievementsTab extends ConsumerWidget {
             child: CircularProgressIndicator(color: AppColors.brand),
           ),
         ),
-        error: (_, __) => const _Aviso(
+        error: (_, _) => const _Aviso(
           texto: 'Não foi possível carregar as conquistas.',
         ),
         data: (podiums) {
@@ -307,7 +307,7 @@ class _PodiumTile extends StatelessWidget {
                     // O atleta mora no terço direito.
                     alignment: Alignment.centerRight,
                     excludeFromSemantics: true,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
                   ),
                 ),
               ],

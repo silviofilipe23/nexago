@@ -138,7 +138,7 @@ final managedArenaDetailProvider =
       return ref.watch(arenasRepositoryProvider).watchArena(id);
     },
     loading: () => Stream<ArenaListItem?>.value(null),
-    error: (_, __) => Stream<ArenaListItem?>.value(null),
+    error: (_, _) => Stream<ArenaListItem?>.value(null),
   );
 });
 
@@ -170,6 +170,6 @@ final arenaScheduleSlotsProvider =
           );
     },
     loading: () => Stream<List<ArenaSlot>>.value(<ArenaSlot>[]),
-    error: (_, __) => Stream<List<ArenaSlot>>.value(<ArenaSlot>[]),
+    error: (_, _) => Stream<List<ArenaSlot>>.value(<ArenaSlot>[]),
   );
 });

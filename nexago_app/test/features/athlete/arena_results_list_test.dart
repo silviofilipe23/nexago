@@ -60,7 +60,7 @@ ArenaResultsCallbacks _callbacks({VoidCallback? onSignupTap}) {
     onSignupTap: onSignupTap ?? () {},
     onToggleFavorite: (_) {},
     onReserve: (_, _) {},
-    onContactUnclaimed: (_, __) {},
+    onContactUnclaimed: (_, _) {},
     onShowAllArenas: () {},
     onOpenFilters: () {},
   );

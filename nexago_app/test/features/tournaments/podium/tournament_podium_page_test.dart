@@ -42,10 +42,10 @@ void main() {
     final router = GoRouter(
       initialLocation: pushed ? '/origem' : _podiumPath,
       routes: [
-        GoRoute(path: '/origem', builder: (_, __) => const Text('origem')),
+        GoRoute(path: '/origem', builder: (_, _) => const Text('origem')),
         GoRoute(
           path: AppRoutes.tournamentDiscoveryList,
-          builder: (_, __) => const Text('vitrine'),
+          builder: (_, _) => const Text('vitrine'),
         ),
         GoRoute(
           path: AppRoutes.tournamentPodium,
@@ -161,7 +161,7 @@ void main() {
     );
     final subscription = container.listen(
       tournamentDetailProvider('t1'),
-      (_, __) {},
+      (_, _) {},
     );
     addTearDown(subscription.close);
 

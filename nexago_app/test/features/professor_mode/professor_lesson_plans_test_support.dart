@@ -392,7 +392,7 @@ List<RouteBase> get lessonPlanRoutes => [
       GoRoute(
         path: AppRoutes.professorLessonPlans,
         name: AppRouteNames.professorLessonPlans,
-        builder: (_, __) => const ProfessorLessonPlansPage(),
+        builder: (_, _) => const ProfessorLessonPlansPage(),
       ),
       GoRoute(
         path: AppRoutes.professorLessonPlanEditor,
@@ -430,7 +430,7 @@ List<RouteBase> get lessonPlanRoutes => [
       GoRoute(
         path: AppRoutes.athleteLessonPlans,
         name: AppRouteNames.athleteLessonPlans,
-        builder: (_, __) => const AthleteLessonPlansPage(),
+        builder: (_, _) => const AthleteLessonPlansPage(),
       ),
       GoRoute(
         path: AppRoutes.athleteLessonPlan,

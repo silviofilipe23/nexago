@@ -20,7 +20,7 @@ void main() {
     final router = GoRouter(routes: [
       GoRoute(
         path: '/',
-        builder: (_, __) => const Scaffold(body: PendingTournamentReviewsSection()),
+        builder: (_, _) => const Scaffold(body: PendingTournamentReviewsSection()),
       ),
       GoRoute(
         path: '/torneios/:tournamentId/avaliar',

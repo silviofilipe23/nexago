@@ -131,7 +131,7 @@ void main() {
     // autoDispose: mantém o provider vivo até o final da leitura.
     container.listen(
       organizerCategoryRegistrationsProvider(key),
-      (_, __) {},
+      (_, _) {},
       fireImmediately: true,
     );
     return container.read(organizerCategoryRegistrationsProvider(key).future);

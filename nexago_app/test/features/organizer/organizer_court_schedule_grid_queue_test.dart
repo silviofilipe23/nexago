@@ -1062,7 +1062,7 @@ void main() {
               relatedMatchIds: related,
               dimmedMatchIds: dimmed,
               onMatchTap: onMatchTap,
-              onDrop: (_, __, ___) async {},
+              onDrop: (_, _, _) async {},
             ),
           ),
         );
@@ -1186,7 +1186,7 @@ void main() {
             },
             dimmedMatchIds: const {'out'},
             onMatchTap: (m) => tapped = m,
-            onDrop: (_, __, ___) async {},
+            onDrop: (_, _, _) async {},
           ),
         ),
       );
@@ -1217,7 +1217,7 @@ void main() {
           child: _body(
             externalDragging: true,
             externalDragPosition: position,
-            onDrop: (_, __, ___) async {},
+            onDrop: (_, _, _) async {},
           ),
         ),
       );
@@ -1244,7 +1244,7 @@ void main() {
           child: _body(
             externalDragging: true,
             externalDragPosition: position,
-            onDrop: (_, __, ___) async {},
+            onDrop: (_, _, _) async {},
           ),
         ),
       );
@@ -1277,7 +1277,7 @@ void main() {
             matchesByCourt: {
               'Q1': [card],
             },
-            onDrop: (_, __, ___) async {},
+            onDrop: (_, _, _) async {},
           ),
         ),
       );
@@ -1300,7 +1300,7 @@ void main() {
     ) async {
       await _pump(
         tester,
-        SizedBox(height: 700, child: _body(onDrop: (_, __, ___) async {})),
+        SizedBox(height: 700, child: _body(onDrop: (_, _, _) async {})),
       );
       expect(find.byKey(const ValueKey('schedule-grid-slot-Q1-07:30')),
           findsNothing);
@@ -1350,7 +1350,7 @@ void main() {
                 height: 700,
                 child: _body(
                   externalDragging: dragging,
-                  onDrop: (_, courtId, __) async => court = courtId,
+                  onDrop: (_, courtId, _) async => court = courtId,
                 ),
               ),
               SizedBox(

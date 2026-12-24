@@ -116,7 +116,7 @@ void main() {
       routes: [
         GoRoute(
           path: '/inscricao',
-          builder: (_, __) => const RegistrationConsentPage(
+          builder: (_, _) => const RegistrationConsentPage(
             tournamentId: 't1',
             categoryId: 'masc',
           ),
@@ -133,7 +133,7 @@ void main() {
         GoRoute(
           path: '/torneio',
           name: AppRouteNames.tournamentDetail,
-          builder: (_, __) => const Scaffold(body: Text('detalhe')),
+          builder: (_, _) => const Scaffold(body: Text('detalhe')),
         ),
       ],
     );

@@ -133,7 +133,7 @@ class _StockBody extends ConsumerWidget {
                   padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
                   sliver: SliverList.separated(
                     itemCount: alerts.out.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (context, index) => _AlertRow(
                       product: alerts.out[index],
                       onRestock: !canWrite
@@ -166,7 +166,7 @@ class _StockBody extends ConsumerWidget {
                   padding: const EdgeInsets.fromLTRB(20, 10, 20, 32),
                   sliver: SliverList.separated(
                     itemCount: alerts.low.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (context, index) => _AlertRow(
                       product: alerts.low[index],
                       onRestock: !canWrite
@@ -295,7 +295,7 @@ class _StockSummaryCard extends StatelessWidget {
     final turnoverLabel = turnoverAsync.when(
       data: (turnover) => '▲ $turnover un',
       loading: () => '...',
-      error: (_, __) => '—',
+      error: (_, _) => '—',
     );
 
     return Container(

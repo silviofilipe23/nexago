@@ -380,7 +380,7 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (_, __) => ArenaBookingDetailsPage(
+          builder: (_, _) => ArenaBookingDetailsPage(
             bookingId: booking.id,
             initialBooking: booking,
           ),

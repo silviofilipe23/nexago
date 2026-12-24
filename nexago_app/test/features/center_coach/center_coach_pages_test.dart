@@ -291,15 +291,15 @@ Future<GoRouter> _pump(
   final router = GoRouter(
     initialLocation: location,
     routes: [
-      GoRoute(path: AppRoutes.home, builder: (_, __) => const Scaffold()),
+      GoRoute(path: AppRoutes.home, builder: (_, _) => const Scaffold()),
       GoRoute(
         path: AppRoutes.centerCoachConversation,
         name: AppRouteNames.centerCoachConversation,
-        builder: (_, __) => const Scaffold(),
+        builder: (_, _) => const Scaffold(),
       ),
       GoRoute(
         path: AppRoutes.centerHome,
-        builder: (_, __) => const CenterModeShellPage(),
+        builder: (_, _) => const CenterModeShellPage(),
       ),
       GoRoute(
         path: AppRoutes.centerCoachAgenda,

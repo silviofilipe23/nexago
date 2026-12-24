@@ -171,7 +171,7 @@ void main() {
         GoRoute(
           path: AppRoutes.tournamentRegistration,
           name: AppRouteNames.tournamentRegistration,
-          builder: (_, __) => RegistrationGatePage(
+          builder: (_, _) => RegistrationGatePage(
             tournamentId: 't1',
             categoryId: categoryId,
             registrationId: registrationId,

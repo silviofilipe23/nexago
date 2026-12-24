@@ -187,7 +187,7 @@ class OrganizerCategoryKpiRow extends StatelessWidget {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: _sidePadding),
             itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(width: _gap),
+            separatorBuilder: (_, _) => const SizedBox(width: _gap),
             itemBuilder: (context, index) => SizedBox(
               width: _minCardWidth,
               child: _CategoryKpiCard(item: items[index]),

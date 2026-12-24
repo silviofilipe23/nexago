@@ -163,12 +163,12 @@ Future<GoRouter> _pump(
       GoRoute(
         path: AppRoutes.athleteTrainings,
         name: AppRouteNames.athleteTrainings,
-        builder: (_, __) => _stub('hub'),
+        builder: (_, _) => _stub('hub'),
         routes: [
           GoRoute(
             path: 'centro/:centerId',
             name: AppRouteNames.athleteTrainingCenter,
-            builder: (_, __) => _stub('centro'),
+            builder: (_, _) => _stub('centro'),
             routes: [
               page(
                 'matricula/:enrollmentId',

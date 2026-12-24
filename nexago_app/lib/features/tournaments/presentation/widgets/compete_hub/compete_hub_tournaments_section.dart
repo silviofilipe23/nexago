@@ -39,7 +39,7 @@ class CompeteHubTournamentsSection extends ConsumerWidget {
         SizedBox(height: 10),
         tournamentsAsync.when(
           loading: () => const _CompeteHubTournamentsSectionSkeleton(),
-          error: (_, __) => Padding(
+          error: (_, _) => Padding(
             padding: const EdgeInsets.symmetric(
               horizontal: competitionCarouselHorizontalPadding,
             ),
@@ -100,7 +100,7 @@ class _CompeteHubTournamentsSectionSkeleton extends StatelessWidget {
     return CompetitionCarouselStrip(
       physics: const NeverScrollableScrollPhysics(),
       itemCount: 3,
-      itemBuilder: (_, __) => const _TournamentTileSkeleton(),
+      itemBuilder: (_, _) => const _TournamentTileSkeleton(),
     );
   }
 }

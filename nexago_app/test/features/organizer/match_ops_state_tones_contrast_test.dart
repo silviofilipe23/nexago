@@ -245,7 +245,7 @@ Widget _quickScoreSheet(List<TournamentMatchSet> sets) => SizedBox(
         match: _match(status: TournamentMatchStatus.inProgress, sets: sets),
         teamA: _teamA,
         teamB: _teamB,
-        onSubmit: (_, __) async {},
+        onSubmit: (_, _) async {},
         onWalkover: (_) async {},
       ),
     );
@@ -370,7 +370,7 @@ Widget _gridBody() {
       defaultDurationMin: 30,
       selectedDayKey: _gridDay,
       onMatchTap: (_) {},
-      onDropMatch: (_, __, ___) async {},
+      onDropMatch: (_, _, _) async {},
     ),
   );
 }

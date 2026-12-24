@@ -264,7 +264,7 @@ class _AthleteRankingPageState extends ConsumerState<AthleteRankingPage> {
       ),
       body: entriesAsync.when(
         loading: () => const _RankingLoadingSection(),
-        error: (_, __) => AppErrorView(
+        error: (_, _) => AppErrorView(
           title: 'Não foi possível carregar',
           message: 'Não foi possível carregar o ranking.',
           onRetry: () => ref.invalidate(rankingListEntriesProvider),

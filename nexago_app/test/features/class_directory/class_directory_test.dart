@@ -313,7 +313,7 @@ void main() {
         GoRoute(
           path: AppRoutes.classDirectory,
           name: AppRouteNames.classDirectory,
-          builder: (_, __) => const ClassDirectoryPage(),
+          builder: (_, _) => const ClassDirectoryPage(),
         ),
         GoRoute(
           path: AppRoutes.classDirectoryArena,

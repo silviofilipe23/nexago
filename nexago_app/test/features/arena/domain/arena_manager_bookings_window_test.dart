@@ -142,7 +142,7 @@ void main() {
 
     test('dia escolhido na grade longe de hoje entra na consulta', () async {
       final c = container();
-      final sub = c.listen(arenaManagerBookingsStreamProvider, (_, __) {});
+      final sub = c.listen(arenaManagerBookingsStreamProvider, (_, _) {});
       addTearDown(sub.close);
       await c.read(arenaManagerBookingsStreamProvider.future);
 

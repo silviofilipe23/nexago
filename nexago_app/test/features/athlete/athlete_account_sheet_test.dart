@@ -23,7 +23,7 @@ Widget _harness({
     routes: [
       GoRoute(
         path: '/',
-        builder: (_, __) => Consumer(
+        builder: (_, _) => Consumer(
           builder: (context, ref, _) => Scaffold(
             body: Center(
               child: TextButton(
@@ -39,22 +39,22 @@ Widget _harness({
       GoRoute(
         path: AppRoutes.athleteProfile,
         name: AppRouteNames.athleteProfile,
-        builder: (_, __) => const Text('PERFIL'),
+        builder: (_, _) => const Text('PERFIL'),
       ),
       GoRoute(
         path: AppRoutes.athleteBilling,
         name: AppRouteNames.athleteBilling,
-        builder: (_, __) => const Text('COBRANCAS'),
+        builder: (_, _) => const Text('COBRANCAS'),
       ),
       GoRoute(
         path: AppRoutes.myArenaContract,
         name: AppRouteNames.myArenaContract,
-        builder: (_, __) => const Text('MEU CONTRATO'),
+        builder: (_, _) => const Text('MEU CONTRATO'),
       ),
       GoRoute(
         path: AppRoutes.athleteSettings,
         name: AppRouteNames.athleteSettings,
-        builder: (_, __) => const Text('AJUSTES'),
+        builder: (_, _) => const Text('AJUSTES'),
       ),
     ],
   );

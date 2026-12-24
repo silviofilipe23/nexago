@@ -302,7 +302,7 @@ Future<GoRouter> pumpProfessorStudentsApp(
       GoRoute(
         path: AppRoutes.professorStudents,
         name: AppRouteNames.professorStudents,
-        builder: (_, __) => const ProfessorStudentsPage(),
+        builder: (_, _) => const ProfessorStudentsPage(),
       ),
       GoRoute(
         path: AppRoutes.professorStudent,
@@ -315,12 +315,12 @@ Future<GoRouter> pumpProfessorStudentsApp(
       GoRoute(
         path: AppRoutes.professorClasses,
         name: AppRouteNames.professorClasses,
-        builder: (_, __) => const ProfessorClassesPage(),
+        builder: (_, _) => const ProfessorClassesPage(),
       ),
       GoRoute(
         path: AppRoutes.professorArenas,
         name: AppRouteNames.professorArenas,
-        builder: (_, __) => _stub('minhas arenas'),
+        builder: (_, _) => _stub('minhas arenas'),
       ),
       ...extraRoutes,
     ],

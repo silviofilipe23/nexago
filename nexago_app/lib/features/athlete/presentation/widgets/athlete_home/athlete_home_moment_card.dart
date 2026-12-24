@@ -130,7 +130,7 @@ class AthleteHomeMomentCard extends ConsumerWidget {
                     art,
                     fit: BoxFit.cover,
                     alignment: const Alignment(0, -0.4),
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
                   ),
                 ),
                 const Positioned.fill(

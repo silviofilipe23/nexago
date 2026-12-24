@@ -52,7 +52,7 @@ class ArenaBookingDetailHistoryFullPage extends ConsumerWidget {
             builder: (_, inset) => ListView.separated(
               padding: EdgeInsets.fromLTRB(20 + inset, 14, 20 + inset, 24),
               itemCount: bookings.length,
-              separatorBuilder: (_, __) => Divider(
+              separatorBuilder: (_, _) => Divider(
                 height: 18,
                 color:
                     context.themeColors.onSurfaceMuted.withValues(alpha: 0.15),

@@ -31,15 +31,15 @@ GoRouter _buildRouter(ProviderContainer container, Listenable refresh) {
       return null;
     },
     routes: [
-      GoRoute(path: AppRoutes.discover, builder: (_, __) => stub('descobrir')),
-      GoRoute(path: AppRoutes.login, builder: (_, __) => stub('login')),
+      GoRoute(path: AppRoutes.discover, builder: (_, _) => stub('descobrir')),
+      GoRoute(path: AppRoutes.login, builder: (_, _) => stub('login')),
       GoRoute(
         path: AppRoutes.authLoading,
-        builder: (_, __) => stub('carregando'),
+        builder: (_, _) => stub('carregando'),
       ),
       GoRoute(
         path: AppRoutes.bookingDetailsById,
-        builder: (_, __) => stub('reserva'),
+        builder: (_, _) => stub('reserva'),
       ),
     ],
   );
@@ -65,7 +65,7 @@ Future<(WidgetRef, GoRouter)> _pumpApp(
   addTearDown(refresh.dispose);
   container.listen<AsyncValue<User?>>(
     authProvider,
-    (_, __) => refresh.bump(),
+    (_, _) => refresh.bump(),
     fireImmediately: true,
   );
 

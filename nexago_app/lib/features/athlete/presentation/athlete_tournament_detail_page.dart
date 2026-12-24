@@ -33,7 +33,7 @@ class AthleteTournamentDetailPage extends ConsumerWidget {
       body: detailAsync.when(
         loading: () =>
             Center(child: CircularProgressIndicator(color: AppColors.brand)),
-        error: (_, __) =>
+        error: (_, _) =>
             _messageBody(theme, 'Não foi possível carregar o torneio.'),
         data: (detail) {
           if (detail == null) {

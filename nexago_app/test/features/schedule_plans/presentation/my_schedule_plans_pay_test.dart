@@ -19,7 +19,7 @@ Future<void> pumpMyPlan(WidgetTester tester, Map<String, dynamic> sub) async {
     routes: [
       GoRoute(
         path: AppRoutes.mySchedulePlans,
-        builder: (_, __) =>
+        builder: (_, _) =>
             MySchedulePlansPage(now: () => DateTime(2026, 11, 3, 10)),
       ),
       GoRoute(
@@ -145,7 +145,7 @@ void main() {
       routes: [
         GoRoute(
           path: AppRoutes.mySchedulePlans,
-          builder: (_, __) =>
+          builder: (_, _) =>
               MySchedulePlansPage(now: () => DateTime(2026, 11, 3, 10)),
         ),
         GoRoute(

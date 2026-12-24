@@ -133,7 +133,7 @@ void main() {
       routes: [
         GoRoute(
           path: '/inscricao',
-          builder: (_, __) => RegistrationUniformPage(
+          builder: (_, _) => RegistrationUniformPage(
             tournamentId: 't1',
             categoryId: categoryId,
             registrationId: registrationIdParam,
@@ -151,7 +151,7 @@ void main() {
         GoRoute(
           path: '/torneios/:tournamentId',
           name: AppRouteNames.tournamentDetail,
-          builder: (_, __) {
+          builder: (_, _) {
             rotasAbertas.add('detalhe');
             return const Scaffold(body: Text('detalhe'));
           },

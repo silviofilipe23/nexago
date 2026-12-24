@@ -379,14 +379,14 @@ void main() {
         routes: [
           GoRoute(
             path: '/',
-            builder: (_, __) => Scaffold(
+            builder: (_, _) => Scaffold(
               body: ArenaBookingCard(booking: aula, now: _now),
             ),
           ),
           GoRoute(
             path: '/arena/classes',
             name: AppRouteNames.arenaClasses,
-            builder: (_, __) => const Scaffold(body: Text('tela de aulas')),
+            builder: (_, _) => const Scaffold(body: Text('tela de aulas')),
           ),
         ],
       );

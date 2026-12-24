@@ -47,7 +47,7 @@ final _routes = <RouteBase>[
   GoRoute(
     path: AppRoutes.professorHome,
     name: AppRouteNames.professorHome,
-    builder: (_, __) => const ProfessorHomePage(),
+    builder: (_, _) => const ProfessorHomePage(),
   ),
   _stubRoute(AppRoutes.professorMessages, AppRouteNames.professorMessages,
       'mensagens'),

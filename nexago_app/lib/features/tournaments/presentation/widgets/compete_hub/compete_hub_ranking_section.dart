@@ -27,7 +27,7 @@ class CompeteHubRankingSection extends ConsumerWidget {
         SizedBox(height: 10),
         entriesAsync.when(
           loading: () => const _RankingLoading(),
-          error: (_, __) => const _RankingMessage(
+          error: (_, _) => const _RankingMessage(
             'Não foi possível carregar o ranking.',
           ),
           data: (entries) {

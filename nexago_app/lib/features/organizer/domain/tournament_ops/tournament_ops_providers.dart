@@ -416,7 +416,7 @@ final organizerCategoryPaymentsProvider = Provider.autoDispose
       );
     },
     loading: () => const OrganizerPaymentsBreakdown(),
-    error: (_, __) => const OrganizerPaymentsBreakdown(),
+    error: (_, _) => const OrganizerPaymentsBreakdown(),
   );
 });
 
@@ -495,6 +495,6 @@ final organizerCategoryFilteredTeamsProvider = Provider.autoDispose
       filterState.sort,
     ),
     loading: () => const [],
-    error: (_, __) => const [],
+    error: (_, _) => const [],
   );
 });

@@ -60,7 +60,7 @@ class ArenaNowCourtsStrip extends StatelessWidget {
             scrollDirection: Axis.horizontal,
             clipBehavior: Clip.none,
             itemCount: courts.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 10),
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
             itemBuilder: (context, i) => SizedBox(
               width: _tileWidth,
               child: _CourtTile(

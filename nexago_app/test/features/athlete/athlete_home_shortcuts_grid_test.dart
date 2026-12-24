@@ -22,7 +22,7 @@ Widget _harness({
     routes: [
       GoRoute(
         path: '/',
-        builder: (_, __) => Scaffold(
+        builder: (_, _) => Scaffold(
           body: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: AthleteHomeShortcutsGrid(
@@ -34,22 +34,22 @@ Widget _harness({
       GoRoute(
         path: AppRoutes.athleteRanking,
         name: AppRouteNames.athleteRanking,
-        builder: (_, __) => const Text('RANKING'),
+        builder: (_, _) => const Text('RANKING'),
       ),
       GoRoute(
         path: AppRoutes.athleteTrainings,
         name: AppRouteNames.athleteTrainings,
-        builder: (_, __) => const Text('TREINOS'),
+        builder: (_, _) => const Text('TREINOS'),
       ),
       GoRoute(
         path: AppRoutes.myTournaments,
         name: AppRouteNames.myTournaments,
-        builder: (_, __) => const Text('MEUS TORNEIOS'),
+        builder: (_, _) => const Text('MEUS TORNEIOS'),
       ),
       GoRoute(
         path: AppRoutes.squad,
         name: AppRouteNames.squad,
-        builder: (_, __) => const Text('SQUAD'),
+        builder: (_, _) => const Text('SQUAD'),
       ),
       GoRoute(
         path: AppRoutes.squadInvite,

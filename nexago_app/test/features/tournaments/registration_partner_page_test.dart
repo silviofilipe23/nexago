@@ -150,8 +150,8 @@ void main() {
           // `TournamentRegistrationPartnerStep._runPartnerSearch` dispara no
           // debounce bate num `AsyncLoading` e o uid sai vazio — mesma
           // armadilha documentada em `tournament_substitution_pick_page_test.dart`.
-          builder: (_, __) => Consumer(
-            builder: (context, ref, __) {
+          builder: (_, _) => Consumer(
+            builder: (context, ref, _) {
               ref.watch(authProvider);
               return RegistrationPartnerPage(
                 tournamentId: 't1',
@@ -201,7 +201,7 @@ void main() {
         GoRoute(
           path: '/torneios/:tournamentId',
           name: AppRouteNames.tournamentDetail,
-          builder: (_, __) {
+          builder: (_, _) {
             rotasAbertas.add('detalhe');
             return const Scaffold(body: Text('detalhe'));
           },

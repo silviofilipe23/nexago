@@ -117,8 +117,8 @@ Future<_Harness> _pumpFilledProfileStep(
   final router = GoRouter(
     initialLocation: '/',
     routes: [
-      GoRoute(path: '/', builder: (_, __) => const AthleteOnboardingProfileStep()),
-      GoRoute(path: '/discover', builder: (_, __) => const Text('DESCOBRIR')),
+      GoRoute(path: '/', builder: (_, _) => const AthleteOnboardingProfileStep()),
+      GoRoute(path: '/discover', builder: (_, _) => const Text('DESCOBRIR')),
     ],
   );
   final container = ProviderContainer(

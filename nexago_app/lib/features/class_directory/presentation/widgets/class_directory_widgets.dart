@@ -90,8 +90,8 @@ class ClassProviderMark extends StatelessWidget {
           : CachedNetworkImage(
               imageUrl: url,
               fit: BoxFit.cover,
-              errorWidget: (_, __, ___) => fallback,
-              placeholder: (_, __) => fallback,
+              errorWidget: (_, _, _) => fallback,
+              placeholder: (_, _) => fallback,
             ),
     );
   }

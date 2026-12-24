@@ -308,7 +308,7 @@ class _ArenaPromotionFormSheetState
                   padding: EdgeInsets.symmetric(vertical: 8),
                   child: LinearProgressIndicator(),
                 ),
-                error: (_, __) => Text('Não foi possível carregar quadras.'),
+                error: (_, _) => Text('Não foi possível carregar quadras.'),
                 data: (courts) {
                   if (courts.isEmpty) {
                     return Text(

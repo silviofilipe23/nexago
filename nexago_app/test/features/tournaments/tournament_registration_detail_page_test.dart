@@ -105,7 +105,7 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (_, __) => TournamentRegistrationDetailPage(
+          builder: (_, _) => TournamentRegistrationDetailPage(
             tournamentId: registration.tournamentId,
             registrationId: registration.registrationId,
           ),
@@ -129,7 +129,7 @@ void main() {
         GoRoute(
           path: AppRoutes.tournamentRegistrationSuccess,
           name: AppRouteNames.tournamentRegistrationSuccess,
-          builder: (_, __) => const Scaffold(body: Text('share-post')),
+          builder: (_, _) => const Scaffold(body: Text('share-post')),
         ),
       ],
     );

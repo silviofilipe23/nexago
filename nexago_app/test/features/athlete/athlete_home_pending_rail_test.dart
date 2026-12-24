@@ -69,7 +69,7 @@ Widget _harness({
     routes: [
       GoRoute(
         path: '/',
-        builder: (_, __) => const Scaffold(body: AthleteHomePendingRail()),
+        builder: (_, _) => const Scaffold(body: AthleteHomePendingRail()),
       ),
       GoRoute(
         path: AppRoutes.bookingInvite,

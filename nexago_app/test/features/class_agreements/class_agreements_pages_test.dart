@@ -304,7 +304,7 @@ void main() {
         classAgreementsUidProvider.overrideWithValue(''),
       ]);
       addTearDown(container.dispose);
-      final sub = container.listen(myClassAgreementsProvider, (_, __) {});
+      final sub = container.listen(myClassAgreementsProvider, (_, _) {});
       addTearDown(sub.close);
       expect(await container.read(myClassAgreementsProvider.future), isEmpty);
       expect(repo.calls, isEmpty);
@@ -324,7 +324,7 @@ void main() {
       ]);
       addTearDown(container.dispose);
       final sub =
-          container.listen(pendingProfessorAgreementsProvider, (_, __) {});
+          container.listen(pendingProfessorAgreementsProvider, (_, _) {});
       addTearDown(sub.close);
       final list =
           await container.read(pendingProfessorAgreementsProvider.future);
@@ -340,7 +340,7 @@ void main() {
       ]);
       addTearDown(container.dispose);
       final sub =
-          container.listen(pendingProfessorAgreementsProvider, (_, __) {});
+          container.listen(pendingProfessorAgreementsProvider, (_, _) {});
       addTearDown(sub.close);
       expect(
         await container.read(pendingProfessorAgreementsProvider.future),
@@ -356,7 +356,7 @@ void main() {
       ]);
       addTearDown(container.dispose);
       final sub =
-          container.listen(arenaClassSignupOpenProvider(''), (_, __) {});
+          container.listen(arenaClassSignupOpenProvider(''), (_, _) {});
       addTearDown(sub.close);
       expect(await container.read(arenaClassSignupOpenProvider('').future),
           isFalse);
@@ -378,7 +378,7 @@ void main() {
         routes: [
           GoRoute(
             path: '/',
-            builder: (_, __) => Scaffold(body: ListView(children: [child])),
+            builder: (_, _) => Scaffold(body: ListView(children: [child])),
           ),
           GoRoute(
             path: AppRoutes.classPlanSignup,

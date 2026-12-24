@@ -14,7 +14,7 @@ ProviderContainer containerWith(List<ArenaMembership> all) {
         .overrideWith((ref) => Stream.value(all.where((m) => !m.isOwner).toList())),
   ]);
   addTearDown(container.dispose);
-  container.listen(arenaMembershipsProvider, (_, __) {});
+  container.listen(arenaMembershipsProvider, (_, _) {});
   return container;
 }
 

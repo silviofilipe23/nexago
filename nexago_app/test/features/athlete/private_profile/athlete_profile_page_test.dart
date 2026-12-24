@@ -97,7 +97,7 @@ Future<void> _pumpPage(
 
   final router = GoRouter(
     routes: [
-      GoRoute(path: '/', builder: (_, __) => const AthleteProfilePage()),
+      GoRoute(path: '/', builder: (_, _) => const AthleteProfilePage()),
       for (final (name, path) in _namedRoutes)
         GoRoute(
           name: name,

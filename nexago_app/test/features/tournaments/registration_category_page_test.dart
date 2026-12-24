@@ -101,7 +101,7 @@ void main() {
       routes: [
         GoRoute(
           path: '/inscricao',
-          builder: (_, __) => const RegistrationCategoryPage(
+          builder: (_, _) => const RegistrationCategoryPage(
             tournamentId: 't1',
             categoryId: 'masc',
           ),
@@ -109,17 +109,17 @@ void main() {
         GoRoute(
           path: '/torneios/:tournamentId/inscricao/consentimento',
           name: AppRouteNames.tournamentRegistrationConsent,
-          builder: (_, __) => const Scaffold(body: Text('consentimento')),
+          builder: (_, _) => const Scaffold(body: Text('consentimento')),
         ),
         GoRoute(
           path: '/torneios/:tournamentId/inscricao',
           name: AppRouteNames.tournamentRegistration,
-          builder: (_, __) => const Scaffold(body: Text('inscrição')),
+          builder: (_, _) => const Scaffold(body: Text('inscrição')),
         ),
         GoRoute(
           path: '/torneio',
           name: AppRouteNames.tournamentDetail,
-          builder: (_, __) => const Scaffold(body: Text('detalhe')),
+          builder: (_, _) => const Scaffold(body: Text('detalhe')),
         ),
       ],
     );
@@ -300,7 +300,7 @@ void main() {
         routes: [
           GoRoute(
             path: '/inscricao',
-            builder: (_, __) => const RegistrationCategoryPage(
+            builder: (_, _) => const RegistrationCategoryPage(
               tournamentId: 't1',
               categoryId: 'masc',
             ),

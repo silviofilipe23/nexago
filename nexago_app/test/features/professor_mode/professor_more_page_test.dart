@@ -36,7 +36,7 @@ Future<void> openMore(
         GoRoute(
           path: AppRoutes.professorMore,
           name: AppRouteNames.professorMore,
-          builder: (_, __) => const ProfessorMorePage(),
+          builder: (_, _) => const ProfessorMorePage(),
         ),
       ],
       overrides: [

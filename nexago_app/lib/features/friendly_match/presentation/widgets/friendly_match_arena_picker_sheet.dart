@@ -75,7 +75,7 @@ class _ArenaPickerBodyState extends ConsumerState<_ArenaPickerBody> {
               height: 300,
               child: arenasAsync.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (_, __) => Center(
+                error: (_, _) => Center(
                   child: Text(
                     'Não foi possível carregar as arenas.',
                     style: theme.textTheme.bodyMedium

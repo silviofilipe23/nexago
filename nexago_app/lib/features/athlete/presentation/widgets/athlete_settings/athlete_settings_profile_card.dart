@@ -182,11 +182,11 @@ class _SettingsProfileAvatar extends ConsumerWidget {
                               width: size,
                               height: size,
                               fit: BoxFit.cover,
-                              placeholder: (_, __) => _InitialsBadge(
+                              placeholder: (_, _) => _InitialsBadge(
                                 initials: initials,
                                 theme: theme,
                               ),
-                              errorWidget: (_, __, ___) => _InitialsBadge(
+                              errorWidget: (_, _, _) => _InitialsBadge(
                                 initials: initials,
                                 theme: theme,
                               ),

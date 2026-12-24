@@ -229,7 +229,7 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
-    container.listen(jogarHubBadgesProvider, (_, __) {});
+    container.listen(jogarHubBadgesProvider, (_, _) {});
     await Future<void>.delayed(Duration.zero);
 
     final badges = container.read(jogarHubBadgesProvider);
@@ -253,9 +253,9 @@ void main() {
     );
     addTearDown(container.dispose);
     // Deixa os streams entregarem o erro antes de ler.
-    container.listen(friendlyMatchPendingCountProvider, (_, __) {});
-    container.listen(friendlyMatchInvitedProvider, (_, __) {});
-    container.listen(friendlyMatchActiveProvider, (_, __) {});
+    container.listen(friendlyMatchPendingCountProvider, (_, _) {});
+    container.listen(friendlyMatchInvitedProvider, (_, _) {});
+    container.listen(friendlyMatchActiveProvider, (_, _) {});
     await Future<void>.delayed(Duration.zero);
     expect(container.read(friendlyMatchInboxProvider).hasError, isTrue);
     expect(container.read(friendlyMatchActiveProvider).hasError, isTrue);

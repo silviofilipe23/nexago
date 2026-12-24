@@ -218,37 +218,37 @@ Future<GoRouter> _pump(
       GoRoute(
         path: AppRoutes.athleteTrainings,
         name: AppRouteNames.athleteTrainings,
-        builder: (_, __) => const AthleteTrainingHubPage(),
+        builder: (_, _) => const AthleteTrainingHubPage(),
         routes: [
           GoRoute(
             path: 'aulas',
             name: AppRouteNames.athleteTrainingClasses,
-            builder: (_, __) => _stub('aulas'),
+            builder: (_, _) => _stub('aulas'),
           ),
           GoRoute(
             path: 'feedbacks',
             name: AppRouteNames.athleteTrainingFeedbacks,
-            builder: (_, __) => _stub('feedbacks'),
+            builder: (_, _) => _stub('feedbacks'),
           ),
           GoRoute(
             path: 'planos',
             name: AppRouteNames.athleteTrainingPlans,
-            builder: (_, __) => const AthleteTrainingPlansPage(),
+            builder: (_, _) => const AthleteTrainingPlansPage(),
           ),
           GoRoute(
             path: 'adicionar',
             name: AppRouteNames.athleteTrainingAdd,
-            builder: (_, __) => const AthleteTrainingAddPage(),
+            builder: (_, _) => const AthleteTrainingAddPage(),
           ),
           GoRoute(
             path: 'encontrar',
             name: AppRouteNames.athleteTrainingFindProfessor,
-            builder: (_, __) => _stub('encontrar'),
+            builder: (_, _) => _stub('encontrar'),
           ),
           GoRoute(
             path: 'agenda',
             name: AppRouteNames.athleteTrainingAgenda,
-            builder: (_, __) => const AthleteTrainingAgendaPage(),
+            builder: (_, _) => const AthleteTrainingAgendaPage(),
           ),
           GoRoute(
             path: 'particular/:professorUid',
@@ -301,7 +301,7 @@ Future<GoRouter> _pump(
       GoRoute(
         path: AppRoutes.athletePrivateLessons,
         name: AppRouteNames.athletePrivateLessons,
-        builder: (_, __) => _stub('particulares'),
+        builder: (_, _) => _stub('particulares'),
         routes: [
           GoRoute(
             path: 'agendar/:professorUid',
@@ -314,7 +314,7 @@ Future<GoRouter> _pump(
       GoRoute(
         path: AppRoutes.athleteMessages,
         name: AppRouteNames.athleteMessages,
-        builder: (_, __) => _stub('mensagens'),
+        builder: (_, _) => _stub('mensagens'),
       ),
     ],
   );

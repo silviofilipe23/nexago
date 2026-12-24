@@ -78,7 +78,7 @@ class AthleteHomeNowHeroFrame extends StatelessWidget {
                 fit: BoxFit.cover,
                 alignment: backgroundAlignment,
                 excludeFromSemantics: true,
-                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),
             const DecoratedBox(
               decoration: BoxDecoration(

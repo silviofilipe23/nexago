@@ -116,7 +116,7 @@ class _ArenaDetailAgendaDaysState extends State<ArenaDetailAgendaDays> {
             scrollDirection: Axis.horizontal,
             padding: EdgeInsets.symmetric(horizontal: widget.horizontalPadding),
             itemCount: widget.daysCount,
-            separatorBuilder: (_, __) => const SizedBox(width: gap),
+            separatorBuilder: (_, _) => const SizedBox(width: gap),
             itemBuilder: (context, i) {
               final day = _dayAt(i);
               return SizedBox(

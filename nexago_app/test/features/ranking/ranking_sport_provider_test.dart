@@ -35,7 +35,7 @@ void main() {
   });
 
   test('abre no esporte principal; escolha manual vence', () async {
-    final sub = container.listen(rankingSportProvider, (_, __) {});
+    final sub = container.listen(rankingSportProvider, (_, _) {});
     addTearDown(sub.close);
     profiles.add(_profile(primary: 'FUTEVOLEI'));
     expect(await container.read(rankingSportProvider.future), 'FUTEVOLEI');

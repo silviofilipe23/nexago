@@ -144,8 +144,8 @@ class _Chart extends StatelessWidget {
     final values = [start, for (final e in history) e.after];
     final last = values.length - 1;
     final marks = [
-      if (promoteAt != null) promoteAt!,
-      if (demoteAt != null) demoteAt!,
+      ?promoteAt,
+      ?demoteAt,
     ];
     final lo = [...values, ...marks].reduce(math.min);
     final hi = [...values, ...marks].reduce(math.max);

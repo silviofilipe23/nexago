@@ -60,9 +60,9 @@ class OrganizerCategoryOpsService {
       'tournamentId': tournamentId.trim(),
       'categoryId': categoryId.trim(),
       'format': format.trim(),
-      if (seeds != null) 'seeds': seeds,
-      if (groupsPreview != null) 'groupsPreview': groupsPreview,
-      if (bracketConfig != null) 'bracketConfig': bracketConfig,
+      'seeds': ?seeds,
+      'groupsPreview': ?groupsPreview,
+      'bracketConfig': ?bracketConfig,
       if (force) 'force': true,
     });
   }

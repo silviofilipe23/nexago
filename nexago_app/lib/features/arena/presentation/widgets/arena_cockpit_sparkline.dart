@@ -74,8 +74,8 @@ class _SparklinePainter extends CustomPainter {
     if (values.isEmpty) return;
     final top = [
       ...values,
-      if (projection != null) projection!,
-      if (goal != null) goal!,
+      ?projection,
+      ?goal,
     ].fold<double>(0, math.max);
     final maxY = top <= 0 ? 1.0 : top * 1.08;
     final w = size.width - _pad * 2;

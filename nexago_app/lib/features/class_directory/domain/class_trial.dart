@@ -76,7 +76,7 @@ class ClassTrialOptions {
       options: list is List
           ? [
               for (final e in list)
-                if (one(e) case final o?) o,
+                ?one(e),
             ]
           : const [],
       booked: one(m['booked']),

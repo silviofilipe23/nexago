@@ -745,7 +745,7 @@ String _permissionsChangedTitle(Map<String, Object?> metadata) {
   final changed = <ArenaProfessorPermissionKey>[
     if (changedRaw is List)
       for (final raw in changedRaw)
-        if (ArenaProfessorPermissionKey.tryParse(raw) case final key?) key,
+        ?ArenaProfessorPermissionKey.tryParse(raw),
   ];
   if (changed.isEmpty) return 'Permissões alteradas';
   String part(ArenaProfessorPermissionKey key) =>

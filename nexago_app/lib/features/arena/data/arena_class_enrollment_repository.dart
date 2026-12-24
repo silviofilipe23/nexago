@@ -113,10 +113,10 @@ class ArenaClassEnrollmentRequest {
       'dueDay': dueDay,
       'paymentMethod': paymentMethod.id,
       'billingMode': billingMode.id,
-      if (cpfCnpj != null) 'cpfCnpj': cpfCnpj!,
+      'cpfCnpj': ?cpfCnpj,
       'waiveFee': waiveFee,
-      if (athleteId != null) 'athleteId': athleteId!,
-      if (studentId != null) 'studentId': studentId!,
+      'athleteId': ?athleteId,
+      'studentId': ?studentId,
       if (trimmedName.isNotEmpty) 'name': trimmedName,
       if (trimmedPhone.isNotEmpty) 'phone': trimmedPhone,
     };

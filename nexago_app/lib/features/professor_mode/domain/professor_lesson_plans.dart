@@ -1392,7 +1392,7 @@ class LessonReview {
       blockRatings: ratings is Map
           ? {
               for (final e in _map(ratings).entries)
-                if (LessonBlockRating.parse(e.value) case final r?) e.key: r,
+                e.key: ?LessonBlockRating.parse(e.value),
             }
           : const {},
       generalNote: _str(map['generalNote']),

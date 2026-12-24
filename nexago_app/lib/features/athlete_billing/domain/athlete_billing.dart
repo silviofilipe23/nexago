@@ -310,7 +310,7 @@ List<AthleteCharge> buildOpenCharges({
 }) {
   final out = <AthleteCharge>[
     for (final c in arenaContracts)
-      if (_arenaContractCharge(c, todayKey) case final charge?) charge,
+      ?_arenaContractCharge(c, todayKey),
     for (final c in classCharges) _fromClassCharge(c),
     for (final center in centers)
       for (final i in center.invoices)

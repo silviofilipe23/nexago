@@ -67,7 +67,7 @@ class FirebaseProfessorAvailabilityRepository
 
   List<PrivateLesson> _map(QuerySnapshot<Map<String, dynamic>> q) => [
         for (final d in q.docs)
-          if (PrivateLesson.fromMap(d.id, d.data()) case final l?) l,
+          ?PrivateLesson.fromMap(d.id, d.data()),
       ];
 
   @override

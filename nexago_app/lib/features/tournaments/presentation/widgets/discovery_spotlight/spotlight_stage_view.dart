@@ -260,7 +260,7 @@ class _SpotlightStageViewState extends State<SpotlightStageView> {
               alignment: Alignment.topCenter,
               children: [
                 ...previousChildren,
-                if (currentChild != null) currentChild,
+                ?currentChild,
               ],
             ),
             child: SpotlightDetailPanel(
@@ -363,7 +363,7 @@ class _SpotlightStageViewState extends State<SpotlightStageView> {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (poster != null) poster,
+                      ?poster,
                       if (distance > 0)
                         IgnorePointer(
                           child: DecoratedBox(

@@ -11,8 +11,8 @@ AthleteSearchDoc doc(
   List<String> roles = const ['athlete'],
 }) {
   return AthleteSearchDoc.fromMap(uid, {
-    if (fullName != null) 'fullName': fullName,
-    if (nickname != null) 'nickname': nickname,
+    'fullName': ?fullName,
+    'nickname': ?nickname,
     'keywords': keywords ??
         generateKeywords([fullName ?? '', nickname ?? '']),
     'hasAthleteRole': athleteFlag,

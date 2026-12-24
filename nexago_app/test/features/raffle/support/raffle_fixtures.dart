@@ -84,7 +84,7 @@ Map<String, Object?> raffleMap({
   int? drawEntrantCount,
 }) => {
   'id': testRaffleId,
-  if (entryMode != null) 'entryMode': entryMode,
+  'entryMode': ?entryMode,
   'title': 'Kit Drop Shot de verão',
   'description': 'Sorteio para a comunidade.',
   'coverUrl': coverUrl,

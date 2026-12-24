@@ -7,7 +7,7 @@ void main() {
         'categories': [
           {'id': 'cat-1', 'categoryName': 'Dupla Masculina'},
         ],
-        if (categoryOps != null) 'categoryOps': categoryOps,
+        'categoryOps': ?categoryOps,
       };
 
   test('sem categoryOps: bracketPublished false', () {

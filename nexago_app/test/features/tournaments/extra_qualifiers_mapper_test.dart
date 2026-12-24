@@ -20,11 +20,11 @@ void main() {
             'categoryName': 'Dupla Mista',
             'bracketFormat': 'groups_knockout',
             'qualifiersPerGroup': 3,
-            if (categoryExtra != null) 'extraQualifiers': categoryExtra,
-            if (categoryOverall != null) 'overallQualifiers': categoryOverall,
+            'extraQualifiers': ?categoryExtra,
+            'overallQualifiers': ?categoryOverall,
           },
         ],
-        if (categoryOps != null) 'categoryOps': categoryOps,
+        'categoryOps': ?categoryOps,
       };
 
   TournamentCategoryOffer offerOf(Map<String, dynamic> data) =>

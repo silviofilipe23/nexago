@@ -127,7 +127,7 @@ void main() {
     Object? draft,
   }) {
     return {
-      if (version != null) 'version': version,
+      'version': ?version,
       'managerUid': managerUid,
       'updatedAt': updatedAt ?? DateTime(2026, 1, 1).toIso8601String(),
       'currentStep': currentStep,

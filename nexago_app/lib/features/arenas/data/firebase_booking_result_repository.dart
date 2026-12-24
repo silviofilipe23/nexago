@@ -33,7 +33,7 @@ class FirebaseBookingResultRepository implements BookingResultRepository {
         .snapshots()
         .map((snap) => [
               for (final doc in snap.docs)
-                if (SavedBookingResult.fromDoc(doc) case final saved?) saved,
+                ?SavedBookingResult.fromDoc(doc),
             ]);
   }
 
@@ -73,7 +73,7 @@ class FirebaseBookingResultRepository implements BookingResultRepository {
         .map(
           (snap) => [
             for (final doc in snap.docs)
-              if (SavedBookingResult.fromDoc(doc) case final saved?) saved,
+              ?SavedBookingResult.fromDoc(doc),
           ],
         );
   }

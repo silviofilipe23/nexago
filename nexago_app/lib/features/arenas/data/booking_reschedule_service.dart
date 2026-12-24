@@ -72,7 +72,7 @@ class BookingRescheduleService {
           'date': bookingRescheduleDateKey(day),
           'startTime': startTime,
           'as': actor == BookingRescheduleActor.arena ? 'arena' : 'athlete',
-          if (courtId != null) 'courtId': courtId,
+          'courtId': ?courtId,
           if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
         },
       );

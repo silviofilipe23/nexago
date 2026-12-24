@@ -391,7 +391,7 @@ String suggestCategoryName(TournamentCategoryDraft category) {
       categoryGenderLabel(category.gender),
     if (category.ageBand != TournamentAgeBand.open)
       ageBandLabel(category.ageBand),
-    if (levelPart != null) levelPart,
+    ?levelPart,
   ];
   return parts.join(' ').trim();
 }
@@ -428,7 +428,7 @@ List<String> categoryTags(TournamentCategoryDraft category) {
     categoryDisputeShort(category.dispute),
     if (category.ageBand != TournamentAgeBand.open)
       ageBandLabel(category.ageBand),
-    if (levelPart != null) levelPart,
+    ?levelPart,
   ];
 }
 

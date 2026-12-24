@@ -166,8 +166,8 @@ class RankingShareData {
   /// Os chips da arte: o esporte, os recortes e a temporada.
   List<String> get tags => [
         sportLabel,
-        if (genderLabel != null) genderLabel!,
-        if (levelLabel != null) levelLabel!,
+        ?genderLabel,
+        ?levelLabel,
         season == null ? 'Todas as temporadas' : 'Temporada $season',
       ];
 

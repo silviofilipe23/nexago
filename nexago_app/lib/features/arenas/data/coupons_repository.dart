@@ -58,9 +58,7 @@ class CouponsRepository {
       if (list is! List) return const [];
       return [
         for (final m in list.whereType<Map>())
-          if (AvailableCoupon.fromMap(Map<String, dynamic>.from(m))
-              case final coupon?)
-            coupon,
+          ?AvailableCoupon.fromMap(Map<String, dynamic>.from(m)),
       ];
     } on FirebaseFunctionsException {
       return const [];
@@ -84,13 +82,11 @@ class CouponsRepository {
         'arenaId': arenaId.trim(),
         'code': code.trim(),
         'maxRedemptionsPerAthlete': maxRedemptionsPerAthlete,
-        if (discountPercent != null) 'discountPercent': discountPercent,
-        if (fixedDiscountReais != null)
-          'fixedDiscountReais': fixedDiscountReais,
+        'discountPercent': ?discountPercent,
+        'fixedDiscountReais': ?fixedDiscountReais,
         if (validFrom != null) 'validFrom': validFrom.toIso8601String(),
         if (validUntil != null) 'validUntil': validUntil.toIso8601String(),
-        if (maxRedemptionsTotal != null)
-          'maxRedemptionsTotal': maxRedemptionsTotal,
+        'maxRedemptionsTotal': ?maxRedemptionsTotal,
       };
       final raw =
           await _functions.httpsCallable('createArenaCoupon').call(payload);

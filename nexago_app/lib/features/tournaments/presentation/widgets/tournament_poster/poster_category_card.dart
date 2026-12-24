@@ -35,7 +35,7 @@ class PosterCategoryCard extends StatelessWidget {
     return [
       category.name,
       if (category.chipLabel != null) category.chipLabel!,
-      if (_whenOf(category) case final start?) start,
+      ?_whenOf(category),
       category.kindLine,
       '${category.priceLabel} ${category.priceCaption}'.trim(),
       if (prize != null) '$prize em prêmios',

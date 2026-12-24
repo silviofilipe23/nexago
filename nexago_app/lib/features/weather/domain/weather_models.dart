@@ -148,7 +148,7 @@ class WeatherHour {
   static List<WeatherHour> listOf(Object? raw) => raw is List
       ? [
           for (final h in raw)
-            if (WeatherHour.fromMap(h) case final hour?) hour,
+            ?WeatherHour.fromMap(h),
         ]
       : const [];
 }

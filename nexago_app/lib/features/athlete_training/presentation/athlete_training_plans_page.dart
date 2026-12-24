@@ -532,7 +532,7 @@ class _ProfessorPlanCard extends StatelessWidget {
       title: p.planName ?? 'Aulas com ${p.professorName}',
       subtitle: [
         if (p.planName != null) kind,
-        if (classes != null) classes,
+        ?classes,
       ].join(' · '),
       rows: [
         if (p.recurringReais != null)

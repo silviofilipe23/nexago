@@ -95,8 +95,8 @@ class StoreCustomBackChoice {
   /// `{type: 'numero', number}` ou `{type: 'imagem', path, transform}`.
   Map<String, Object> toMap() => {
         'type': type.id,
-        if (number != null) 'number': number!,
-        if (path != null) 'path': path!,
+        'number': ?number,
+        'path': ?path,
         if (transform != null) 'transform': transform!.toMap(),
       };
 }

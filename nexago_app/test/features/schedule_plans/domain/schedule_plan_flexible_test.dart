@@ -5,7 +5,7 @@ import 'package:nexago_app/features/schedule_plans/domain/schedule_plan_models.d
 
 SchedulePlan _plan(String? mode) => SchedulePlan.fromMap('p1', {
       'name': 'Manhã',
-      if (mode != null) 'bookingMode': mode,
+      'bookingMode': ?mode,
       'timesPerWeek': 2,
       'durationMinutes': 60,
       'windows': [

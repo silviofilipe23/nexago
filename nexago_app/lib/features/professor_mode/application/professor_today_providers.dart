@@ -86,7 +86,7 @@ final professorTodayPendingsProvider =
     todayKey: wall.todayKey,
     sessions: [
       for (final i in items)
-        if (i.session case final s?) s,
+        ?i.session,
     ],
     privateRequests: ref.watch(professorPendingPrivateLessonsProvider),
     reschedules: professorRescheduleRequests(privates, now),

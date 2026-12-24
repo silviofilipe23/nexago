@@ -232,7 +232,7 @@ class _Info extends StatelessWidget {
     final courts = clubSessionCourtsLabel(session);
     final duration = clubSessionDurationLabel(session);
     final phoneLine = [
-      if (courts != null) courts,
+      ?courts,
       clubSessionEnrolledLabel(session),
     ].join(' · ');
 

@@ -82,7 +82,7 @@ class PosterContext {
       now,
       tournamentRunningToday: isEventToday,
     ))
-      if (_cardById[match.id] case final card?) card,
+      ?_cardById[match.id],
   ];
 
   late final TournamentPosterMoment moment = _momentOf();

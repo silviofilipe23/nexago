@@ -109,7 +109,7 @@ class FirebaseArenaProfessionalsRepository
         'professorUserId': professorUserId,
         'relationshipType': type.wire,
         'permissions': arenaProfessorPermissionsToMap(permissions),
-        if (_text(message) case final text?) 'message': text,
+        'message': ?_text(message),
       });
 
   @override
@@ -129,7 +129,7 @@ class FirebaseArenaProfessionalsRepository
   }) =>
       _call('rejectArenaProfessorRequest', {
         'linkId': linkId,
-        if (_text(reason) case final text?) 'reason': text,
+        'reason': ?_text(reason),
       });
 
   @override
@@ -141,7 +141,7 @@ class FirebaseArenaProfessionalsRepository
       _call('suspendArenaProfessorLink', {
         'linkId': linkId,
         'reason': reason,
-        if (_text(details) case final text?) 'details': text,
+        'details': ?_text(details),
       });
 
   @override
@@ -153,7 +153,7 @@ class FirebaseArenaProfessionalsRepository
       _call('endArenaProfessorLink', {
         'linkId': linkId,
         'side': 'ARENA',
-        if (_text(reason) case final text?) 'reason': text,
+        'reason': ?_text(reason),
       });
 
   @override

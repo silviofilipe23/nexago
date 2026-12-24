@@ -42,7 +42,7 @@ class ArenaBookingLiveHero extends StatelessWidget {
     final sport = arenaBookingSportLabel(booking.data);
     final place = [
       booking.courtName,
-      if (sport != null) sport,
+      ?sport,
       ArenaBookingsGrouping.displayCode(booking.id),
     ].join(' · ');
     final typePills = arenaBookingTypePills(booking)

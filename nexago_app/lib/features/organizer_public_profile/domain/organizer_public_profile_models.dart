@@ -61,7 +61,7 @@ class OrganizerPublicStats {
       venues: [
         if (raw['venues'] is List)
           for (final venue in raw['venues'] as List)
-            if (_venueOf(venue) case final parsed?) parsed,
+            ?_venueOf(venue),
       ],
     );
   }

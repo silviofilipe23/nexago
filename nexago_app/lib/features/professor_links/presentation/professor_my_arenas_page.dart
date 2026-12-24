@@ -134,7 +134,7 @@ class _LinksList extends StatelessWidget {
     final invites = professorOpenInvites(links, now);
     final rows = professorLinkRows(links, now);
     final children = <Widget>[
-      if (header != null) header!,
+      ?header,
       // Contrato enviado pela arena esperando assinatura (some sem nenhum).
       const ProfessorPendingAgreementsCard(),
       for (final invite in invites)

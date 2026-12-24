@@ -57,7 +57,7 @@ class _SpotlightSegmentSwitcherState extends State<SpotlightSegmentSwitcher> {
             : SpotlightSegmentSwitcher.duration,
         layoutBuilder: (current, previous) => Stack(
           fit: StackFit.expand,
-          children: [...previous, if (current != null) current],
+          children: [...previous, ?current],
         ),
         // Função nova a cada build de propósito: o AnimatedSwitcher refaz a
         // transição de quem já está saindo, que assim vai para o lado certo

@@ -69,8 +69,8 @@ class ArenaBookingCard extends ConsumerWidget {
     final payment = arenaBookingPaymentPill(booking);
     final presence = arenaBookingPresencePill(booking, now: clock);
     final pills = [
-      if (payment != null) payment,
-      if (presence != null) presence,
+      ?payment,
+      ?presence,
       ...arenaBookingTypePills(booking),
     ];
     final duration =

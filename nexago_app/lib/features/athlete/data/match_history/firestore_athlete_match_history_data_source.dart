@@ -92,8 +92,7 @@ class FirestoreAthleteMatchHistoryDataSource
       tournamentDetails: tournamentDetails,
       kobNames: {
         for (final card in kobCards)
-          if (kobMatchNamesFor(card, teamIds) case final names?)
-            card.match.id: names,
+          card.match.id: ?kobMatchNamesFor(card, teamIds),
       },
     );
 

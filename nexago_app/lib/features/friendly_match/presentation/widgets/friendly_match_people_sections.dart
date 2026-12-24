@@ -155,7 +155,7 @@ class _PersonRow extends StatelessWidget {
               ],
             ),
           ),
-          if (action != null) action!,
+          ?action,
         ],
       ),
     );

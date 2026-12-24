@@ -368,7 +368,7 @@ class ProfessorWalletStudentRow extends StatelessWidget {
         ? 'Aguardando o aluno aceitar o convite'
         : [
             'Carteira própria',
-            if (planName != null) planName!,
+            ?planName,
             if (s.recurring != null) 'recorrente dia ${s.recurring!.dueDay}',
           ].join(' · ');
     return InkWell(

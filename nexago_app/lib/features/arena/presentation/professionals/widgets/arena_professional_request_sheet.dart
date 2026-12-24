@@ -89,7 +89,7 @@ class _ArenaProfessorRequestSheetState
 
     return ProfessorLinksSheetBody(
       title: 'Solicitação de vínculo',
-      subtitle: [link.professorName, if (sent != null) sent].join(' · '),
+      subtitle: [link.professorName, ?sent].join(' · '),
       children: [
         if (_error != null)
           ArenaProfessorErrorBanner(_error!)

@@ -164,8 +164,7 @@ class OrganizerTournamentsRepository {
           'coverUrl': coverUrl,
           'imageUrl': coverUrl,
         },
-        if (regulationPdfUrl != null)
-          'regulationPdfUrl': regulationPdfUrl,
+        'regulationPdfUrl': ?regulationPdfUrl,
         'updatedAt': FieldValue.serverTimestamp(),
       });
     }

@@ -31,7 +31,7 @@ class OrganizerTournamentReviewsRepository {
         .snapshots()
         .map((snap) => [
               for (final doc in snap.docs)
-                if (AnonymousTournamentReview.fromMap(doc.id, doc.data()) case final review?) review,
+                ?AnonymousTournamentReview.fromMap(doc.id, doc.data()),
             ]);
   }
 

@@ -338,8 +338,8 @@ class OrganizerCompletedEventRow extends ConsumerWidget {
                         Flexible(
                           child: Text(
                             [
-                              if (entries != null) entries,
-                              if (champion != null) champion,
+                              ?entries,
+                              ?champion,
                             ].join(' · '),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,

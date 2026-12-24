@@ -178,7 +178,7 @@ class _BookingWeatherSectionState extends ConsumerState<BookingWeatherSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (forecast != null) forecast,
+        ?forecast,
         if (child != null)
           Padding(padding: const EdgeInsets.only(top: 14), child: child),
       ],

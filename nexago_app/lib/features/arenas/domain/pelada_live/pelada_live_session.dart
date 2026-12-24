@@ -242,7 +242,7 @@ class PeladaLiveSession {
     final firstId = after.teamA == stays ? after.teamB : after.teamA;
     final first = after.base.teamById(firstId);
     return [
-      if (first != null) first,
+      ?first,
       for (final t in after.base.rotationQueue(onCourt: {stays, firstId}))
         if (t.id != loser) t,
     ];

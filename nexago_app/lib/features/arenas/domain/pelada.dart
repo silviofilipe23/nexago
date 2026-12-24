@@ -327,7 +327,7 @@ String peladaFormatLine(SavedBookingResult s) {
       : '2 ${peladaTeamNoun(r)}';
   return [
     if (s.courtName != null) s.courtName!,
-    if (sport != null) sport,
+    ?sport,
     format,
   ].join(' · ');
 }
@@ -391,7 +391,7 @@ const List<String> kPeladaDisputeReasons = [
 /// O motivo que vai para a callable: o chip, o texto, ou os dois.
 String? peladaDisputeReason({String? chip, String text = ''}) {
   final free = text.trim().replaceAll(RegExp(r'\s+'), ' ');
-  final parts = [if (chip != null) chip, if (free.isNotEmpty) free];
+  final parts = [?chip, if (free.isNotEmpty) free];
   final reason = parts.join(': ');
   if (reason.length < 3) return null;
   return reason.length > 140 ? reason.substring(0, 140) : reason;

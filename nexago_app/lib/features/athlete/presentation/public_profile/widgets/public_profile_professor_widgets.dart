@@ -303,7 +303,7 @@ class PublicProfileRestrictedView extends StatelessWidget {
     final handle = athletePublicHandle(profile);
     final sport = profile.sport.trim();
     final sub = [
-      if (handle != null) handle,
+      ?handle,
       if (sport.isNotEmpty) sport,
     ].join(' · ');
     return SafeArea(

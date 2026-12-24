@@ -486,7 +486,7 @@ Future<GoRouter> pumpLessonPlansApp(
       tester,
       agenda: FakeProfessorAgendaRepository(
         sessions: sessions ?? lessonPlanSessions(),
-        blocks: [if (block != null) block],
+        blocks: [?block],
       ),
       location: location,
       lessonPlans: plans,

@@ -191,7 +191,7 @@ class FirebaseProfessorNoticesRepository implements ProfessorNoticesRepository {
   Future<String?> respond(String noticeId, {String? answer}) async {
     final r = await _call(
       'respondProfessorNotice',
-      {'noticeId': noticeId, if (answer != null) 'answer': answer},
+      {'noticeId': noticeId, 'answer': ?answer},
       'Não foi possível registrar sua resposta.',
     );
     final a = r['answer'];

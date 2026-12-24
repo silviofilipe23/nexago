@@ -111,7 +111,7 @@ class CourtSlotRow extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: [row.court.name, subtitle, if (price != null) price].join(', '),
+      label: [row.court.name, subtitle, ?price].join(', '),
       excludeSemantics: true,
       child: Material(
         color: colors.surfaceCard,

@@ -27,7 +27,7 @@ void openTrainingCheckIn(BuildContext context, TrainingSession t) {
 void openTrainingMakeup(BuildContext context, {String? creditId}) {
   context.pushNamed(
     AppRouteNames.athleteTrainingMakeup,
-    queryParameters: {if (creditId != null) 'credito': creditId},
+    queryParameters: {'credito': ?creditId},
   );
 }
 

@@ -145,7 +145,7 @@ final bookingDetailsTeamProvider = FutureProvider.autoDispose
   );
 
   final guests = <MyBookingConfirmedAthlete>[];
-  final seen = <String>{if (ownerId != null) ownerId};
+  final seen = <String>{?ownerId};
   // Quem só entrou pelo placar do pós-jogo (não por convite): a linha diz isso.
   final fromResult = <String>{};
 

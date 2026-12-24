@@ -345,8 +345,7 @@ class WeatherBottomBar extends StatelessWidget {
                     Expanded(child: cta),
                   ],
                 )
-              else if (cta != null)
-                cta,
+              else ?cta,
               if (secondary != null && cta == null)
                 OutlinedButton(
                   key: secondaryKey,

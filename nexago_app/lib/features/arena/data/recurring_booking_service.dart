@@ -122,8 +122,8 @@ class RecurringBookingService {
           'athleteId': athleteId.trim(),
         if (customerName != null && customerName.trim().isNotEmpty)
           'customerName': customerName.trim(),
-        if (startDate != null) 'startDate': startDate,
-        if (endDate != null) 'endDate': endDate,
+        'startDate': ?startDate,
+        'endDate': ?endDate,
       });
       final data = result.data;
       if (data is! Map) {

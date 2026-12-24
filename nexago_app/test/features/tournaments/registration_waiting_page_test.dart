@@ -225,7 +225,7 @@ void main() {
         pathParameters: {'tournamentId': 't1'},
         queryParameters: {
           'categoryId': categoryId,
-          if (registrationId != null) 'registrationId': registrationId,
+          'registrationId': ?registrationId,
           if (lgpdAccepted) 'lgpd': '1',
         },
       );

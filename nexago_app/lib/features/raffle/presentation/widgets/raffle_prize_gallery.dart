@@ -106,7 +106,7 @@ class _SinglePrize extends StatelessWidget {
                 Text(
                   [
                     rafflePrizeQuantityLabel(prize),
-                    if (sponsor != null) sponsor,
+                    ?sponsor,
                   ].join(' · '),
                   style: AppTypography.bodyS.copyWith(
                     color: colors.onSurfaceMuted,

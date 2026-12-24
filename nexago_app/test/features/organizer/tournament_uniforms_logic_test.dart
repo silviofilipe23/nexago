@@ -22,12 +22,12 @@ OrganizerInscriptionWithTeam _inscription({
     inscription: {
       'categoryId': categoryId,
       if (waitlist) 'waitlist': true,
-      if (sizeTopPlayer1 != null) 'sizeTopPlayer1': sizeTopPlayer1,
-      if (sizeTopPlayer2 != null) 'sizeTopPlayer2': sizeTopPlayer2,
-      if (jerseyNumberPlayer1 != null) 'jerseyNumberPlayer1': jerseyNumberPlayer1,
-      if (jerseyNumberPlayer2 != null) 'jerseyNumberPlayer2': jerseyNumberPlayer2,
-      if (jerseyNamePlayer1 != null) 'jerseyNamePlayer1': jerseyNamePlayer1,
-      if (jerseyNamePlayer2 != null) 'jerseyNamePlayer2': jerseyNamePlayer2,
+      'sizeTopPlayer1': ?sizeTopPlayer1,
+      'sizeTopPlayer2': ?sizeTopPlayer2,
+      'jerseyNumberPlayer1': ?jerseyNumberPlayer1,
+      'jerseyNumberPlayer2': ?jerseyNumberPlayer2,
+      'jerseyNamePlayer1': ?jerseyNamePlayer1,
+      'jerseyNamePlayer2': ?jerseyNamePlayer2,
     },
     team: {
       'player1Id': p1,

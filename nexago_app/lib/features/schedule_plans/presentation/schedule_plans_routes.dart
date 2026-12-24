@@ -58,8 +58,8 @@ String schedulePlanSignupLocation({
       .replaceAll(':arenaId', Uri.encodeComponent(arenaId))
       .replaceAll(':planId', Uri.encodeComponent(planId));
   final query = <String, String>{
-    if (offerEntryId != null) 'oferta': offerEntryId,
-    if (changeSubscriptionId != null) 'trocar': changeSubscriptionId,
+    'oferta': ?offerEntryId,
+    'trocar': ?changeSubscriptionId,
   };
   if (query.isEmpty) return path;
   return '$path?${Uri(queryParameters: query).query}';

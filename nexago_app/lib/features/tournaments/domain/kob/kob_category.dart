@@ -178,8 +178,7 @@ class KobCategoryState {
       groups: _groups(ops['groupsPreview']),
       builtStages: {
         for (var stage = 2; stage <= kobMaxGroupStages; stage++)
-          if (_stageSnapshot(ops['kobStage$stage'], stage) case final built?)
-            stage: built,
+          stage: ?_stageSnapshot(ops['kobStage$stage'], stage),
       },
       finalSnapshot: _finalSnapshot(ops['kobFinal']),
     );

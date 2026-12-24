@@ -125,7 +125,7 @@ class FirebaseProfessorLessonPlansRepository
           .snapshots()
           .map((q) => [
                 for (final d in q.docs)
-                  if (LessonPlan.fromMap(d.id, d.data()) case final p?) p,
+                  ?LessonPlan.fromMap(d.id, d.data()),
               ]);
 
   @override

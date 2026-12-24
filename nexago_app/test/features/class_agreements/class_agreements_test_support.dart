@@ -171,7 +171,7 @@ Map<String, Object?> agreementJson({
       'title': audience == 'professor'
           ? 'Contrato de professor'
           : 'Contrato de aulas',
-      if (planName != null) 'planName': planName,
+      'planName': ?planName,
       'essentials': [
         {'label': 'Professor', 'value': 'Ana Lima'},
         {'label': 'Aulas', 'value': 'SEG 18:00 · TER 19:00'},
@@ -179,7 +179,7 @@ Map<String, Object?> agreementJson({
       'startDate': '2026-11-16',
       'endDate': '2027-11-15',
       'sentAt': '2026-11-09T12:00:00Z',
-      if (signedAt != null) 'signedAt': signedAt,
+      'signedAt': ?signedAt,
       'partyName': audience == 'professor' ? 'Ana Lima' : 'Carla Souza',
       'body': body,
       'sha256': sha,

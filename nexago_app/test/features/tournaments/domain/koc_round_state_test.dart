@@ -20,10 +20,10 @@ void main() {
     return {
       'kocTeamIds': ['A', 'B', 'C', 'D'],
       'kocConfig': {'qualifiersPerRound': qualifiers, 'durationSec': 900},
-      if (state != null) 'kocState': state,
-      if (clock != null) 'kocClock': clock,
-      if (standings != null) 'kocStandings': standings,
-      if (status != null) 'status': status,
+      'kocState': ?state,
+      'kocClock': ?clock,
+      'kocStandings': ?standings,
+      'status': ?status,
     };
   }
 

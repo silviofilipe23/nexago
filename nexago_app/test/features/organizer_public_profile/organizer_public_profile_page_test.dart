@@ -30,7 +30,7 @@ OrganizerPublicProfile _profile({String? whatsapp, bool isOrganizer = true}) {
     'city': 'Goiânia',
     'state': 'GO',
     'bio': 'Ligas e torneios de areia em Goiânia.',
-    if (whatsapp != null) 'whatsapp': whatsapp,
+    'whatsapp': ?whatsapp,
     'isOrganizer': isOrganizer,
     'verified': true,
     'listed': true,

@@ -71,7 +71,7 @@ class _FakeRepository implements TournamentVotingRepository {
 
   @override
   Stream<Map<String, VotingStandings>> watchStandings(String tournamentId) =>
-      Stream.value({if (standings != null) _cat: standings!});
+      Stream.value({_cat: ?standings});
 
   @override
   Stream<VotingBallot?> watchBallot({

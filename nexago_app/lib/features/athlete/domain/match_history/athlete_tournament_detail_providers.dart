@@ -50,9 +50,7 @@ final athleteTournamentDetailProvider = FutureProvider.autoDispose
   final opponentIds = {
     for (final match in myMatches)
       if (!match.isKingOfBeach)
-        if (match.opponentTeamIdFor(athleteTeamIdInMatch(match, teamIds)!)
-            case final opponent?)
-          opponent,
+        ?match.opponentTeamIdFor(athleteTeamIdInMatch(match, teamIds)!),
   };
 
   final enrichment = ref.read(tournamentMatchEnrichmentServiceProvider);
@@ -77,8 +75,7 @@ final athleteTournamentDetailProvider = FutureProvider.autoDispose
     opponentNames: opponentNames,
     kobNames: {
       for (final card in kobCards)
-        if (kobMatchNamesFor(card, teamIds) case final names?)
-          card.match.id: names,
+        card.match.id: ?kobMatchNamesFor(card, teamIds),
     },
   );
 });

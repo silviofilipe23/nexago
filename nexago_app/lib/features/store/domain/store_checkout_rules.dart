@@ -138,7 +138,7 @@ StoreCheckoutQuote? storeQuoteFromMap(Object? raw) {
     problems: [
       if (d['problems'] is List)
         for (final p in d['problems'] as List)
-          if (StoreQuoteProblem.from(p) case final problem?) problem,
+          ?StoreQuoteProblem.from(p),
     ],
   );
 }
@@ -297,7 +297,7 @@ List<StoreAddress> storeAddressesFromMap(Map<String, Object?>? data) {
   return [
     for (final item in items)
       if (_map(item) case final a?)
-        if (_addressFromMap(a) case final address?) address,
+        ?_addressFromMap(a),
   ];
 }
 

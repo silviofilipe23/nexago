@@ -32,7 +32,7 @@ class AthleteProfileMoreGroup extends ConsumerWidget {
     final squadRow = _squadRow(context, ref.watch(squadEntryProvider));
     final openSettings = onOpenSettings;
     final rows = [
-      if (squadRow != null) squadRow,
+      ?squadRow,
       if (openSettings != null)
         _MoreRow(
           key: const Key('profile-settings-row'),
@@ -171,7 +171,7 @@ class _MoreRow extends StatelessWidget {
               color: colors.onSurface,
             ),
           ),
-          if (badge case final badge?) badge,
+          ?badge,
         ],
       ),
       const SizedBox(height: 2),

@@ -176,7 +176,7 @@ class _AthleteHomeTrainingHeroState
           ),
           hub,
         ],
-      _ => [if (planButton != null) planButton, hub],
+      _ => [?planButton, hub],
     };
   }
 }

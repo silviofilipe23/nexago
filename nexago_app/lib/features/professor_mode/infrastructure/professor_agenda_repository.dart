@@ -132,7 +132,7 @@ class FirebaseProfessorAgendaRepository implements ProfessorAgendaRepository {
   Stream<List<ProfessorBlock>> watchBlocks(String uid) =>
       _blocks(uid).snapshots().map((q) => [
             for (final d in q.docs)
-              if (ProfessorBlock.fromMap(d.id, d.data()) case final b?) b,
+              ?ProfessorBlock.fromMap(d.id, d.data()),
           ]);
 
   @override
@@ -176,8 +176,8 @@ class FirebaseProfessorAgendaRepository implements ProfessorAgendaRepository {
           .httpsCallable('configureProfessorCalendarFeed')
           .call<Object?>({
         if (rotate) 'rotate': true,
-        if (showStudentNames != null) 'showStudentNames': showStudentNames,
-        if (excludedArenaIds != null) 'excludedArenaIds': excludedArenaIds,
+        'showStudentNames': ?showStudentNames,
+        'excludedArenaIds': ?excludedArenaIds,
       });
       final raw = result.data;
       if (raw is! Map) {

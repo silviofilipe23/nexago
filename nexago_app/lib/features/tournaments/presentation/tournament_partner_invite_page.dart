@@ -501,7 +501,7 @@ class _TournamentPartnerInvitePageState
         category != null) {
       return Column(
         children: [
-          if (profileGate != null) profileGate,
+          ?profileGate,
           Expanded(
             child: SingleChildScrollView(
               clipBehavior: Clip.hardEdge,
@@ -572,7 +572,7 @@ class _TournamentPartnerInvitePageState
 
     return Column(
       children: [
-        if (profileGate != null) profileGate,
+        ?profileGate,
         Expanded(
           child: SingleChildScrollView(
             clipBehavior: Clip.hardEdge,

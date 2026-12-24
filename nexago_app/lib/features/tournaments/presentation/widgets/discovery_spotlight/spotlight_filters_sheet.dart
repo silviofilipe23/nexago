@@ -71,7 +71,7 @@ class _FiltersSheetState extends State<_FiltersSheet> {
   /// O teto já aplicado entra na régua mesmo que os degraus tenham mudado.
   late final List<double> _priceStops = <double>{
     ...widget.priceStops,
-    if (widget.initial.priceMax case final price?) price,
+    ?widget.initial.priceMax,
   }.toList()
     ..sort();
 

@@ -93,7 +93,7 @@ Map<String, dynamic> subMap({
           'payerAthleteId': 'u1',
           'billingMode': 'asaas',
           'asaas': {'groupId': 'g1', 'state': 'open'},
-          if (chargeAutopay != null) 'autopay': chargeAutopay,
+          'autopay': ?chargeAutopay,
         },
       ],
     };

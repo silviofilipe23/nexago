@@ -20,7 +20,7 @@ Map<String, TournamentTeam> kobSideTeams(
   TournamentTeam? pairOf(String key, List<String> soloIds) {
     final athletes = [
       for (final id in soloIds)
-        if (soloTeams[id]?.memberIds.firstOrNull case final uid?) uid,
+        ?soloTeams[id]?.memberIds.firstOrNull,
     ];
     if (key.isEmpty || athletes.length != soloIds.length) return null;
     return TournamentTeam(
@@ -33,7 +33,7 @@ Map<String, TournamentTeam> kobSideTeams(
   final keyA = match.teamAId.trim();
   final keyB = match.teamBId.trim();
   return {
-    if (pairOf(keyA, info.sideA) case final pair?) keyA: pair,
-    if (pairOf(keyB, info.sideB) case final pair?) keyB: pair,
+    keyA: ?pairOf(keyA, info.sideA),
+    keyB: ?pairOf(keyB, info.sideB),
   };
 }

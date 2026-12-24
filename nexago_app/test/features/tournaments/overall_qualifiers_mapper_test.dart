@@ -18,10 +18,10 @@ void main() {
             'categoryName': 'Dupla Masculina',
             'bracketFormat': 'groups_knockout',
             'qualifiersPerGroup': 2,
-            if (categoryOverall != null) 'overallQualifiers': categoryOverall,
+            'overallQualifiers': ?categoryOverall,
           },
         ],
-        if (categoryOps != null) 'categoryOps': categoryOps,
+        'categoryOps': ?categoryOps,
       };
 
   int overallOf(Map<String, dynamic> data) =>

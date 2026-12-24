@@ -173,7 +173,7 @@ class FirebaseProfessorWalletRepository implements ProfessorWalletRepository {
   Future<void> upsertStudent({required String athleteId, String? planId}) =>
       _call(
         'upsertProfessorStudent',
-        {'athleteId': athleteId, if (planId != null) 'planId': planId},
+        {'athleteId': athleteId, 'planId': ?planId},
         'Não foi possível adicionar o aluno.',
       );
 

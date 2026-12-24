@@ -31,7 +31,7 @@ String kobRoundLabel(KobMatchInfo info, int round) {
   if (info.isFinal) return kobPhaseLabel(info);
   return [
     kobPhaseLabel(info),
-    if (kobGroupLabel(info) case final group?) group,
+    ?kobGroupLabel(info),
     if (round > 0) 'Rodada $round',
   ].join(' · ');
 }

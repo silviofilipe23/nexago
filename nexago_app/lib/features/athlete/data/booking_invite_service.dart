@@ -108,7 +108,7 @@ class BookingInviteService {
       'leaveArenaBooking',
       {
         'bookingId': bookingId,
-        if (participantUid != null) 'participantUid': participantUid,
+        'participantUid': ?participantUid,
       },
       participantUid == null
           ? 'Não foi possível sair do jogo.'

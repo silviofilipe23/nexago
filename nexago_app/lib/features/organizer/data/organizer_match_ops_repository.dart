@@ -121,7 +121,7 @@ class OrganizerMatchOpsRepository {
       'at': FieldValue.serverTimestamp(),
       'byUid': uid,
       'byRole': byRole,
-      if (meta != null) 'meta': meta,
+      'meta': ?meta,
     });
   }
 

@@ -84,7 +84,7 @@ void main() {
           'maxTeams': 16,
         },
       ],
-      if (categoryOps != null) 'categoryOps': categoryOps,
+      'categoryOps': ?categoryOps,
     };
 
     test('não listado devolve null', () {

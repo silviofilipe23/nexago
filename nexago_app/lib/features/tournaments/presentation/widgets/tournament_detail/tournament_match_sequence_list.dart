@@ -63,7 +63,7 @@ class _TournamentMatchSequenceListState
     if (cards.isEmpty) {
       return ListView(
         children: [
-          if (header != null) header,
+          ?header,
           Padding(
             padding: const EdgeInsets.all(AppSpacing.xxl),
             child: Text(

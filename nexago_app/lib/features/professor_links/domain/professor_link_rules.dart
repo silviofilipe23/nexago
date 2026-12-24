@@ -512,7 +512,7 @@ bool isClosedProfessorLink(ArenaProfessorLink link, DateTime now) =>
       final details = link.suspensionDetails;
       final reason = [
         if (link.suspensionReason != null) link.suspensionReason!,
-        if (details != null) details,
+        ?details,
       ].join(' — ');
       return (
         text:
@@ -664,7 +664,7 @@ String _permissionsChangedTitle(Map<String, Object?> metadata) {
   final changed = <ArenaProfessorPermissionKey>[
     if (changedRaw is List)
       for (final raw in changedRaw)
-        if (ArenaProfessorPermissionKey.tryParse(raw) case final key?) key,
+        ?ArenaProfessorPermissionKey.tryParse(raw),
   ];
   if (changed.isEmpty) return 'Permissões alteradas';
   String state(ArenaProfessorPermissionKey key) =>

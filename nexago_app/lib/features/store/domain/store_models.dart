@@ -695,11 +695,11 @@ class StoreCartItem {
   bool get isCustom => customization != null;
 
   Map<String, Object> toMap() => {
-        if (lineId != null) 'lineId': lineId!,
+        'lineId': ?lineId,
         'productId': productId,
         'skuId': skuId,
         'qty': qty,
-        if (customization != null) 'customization': customization!,
+        'customization': ?customization,
       };
 
   /// A personalização não entra na comparação: [lineId] já identifica a

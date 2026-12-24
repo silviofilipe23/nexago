@@ -45,7 +45,7 @@ PrivateLesson privateLesson({
     'pair': pair,
     'note': note,
     'lateCancel': lateCancel,
-    if (reschedule != null) 'reschedule': reschedule,
+    'reschedule': ?reschedule,
   })!;
 }
 

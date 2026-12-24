@@ -244,7 +244,7 @@ TournamentCategoryPodium _kingOfBeachPodiumForCategory(
             teamName: athletes.nameOf(entry.value!),
             prizeValue: _prizeValueFor(category.prizes, entry.key),
             players: [
-              if (athletes.playerOf(entry.value!) case final player?) player,
+              ?athletes.playerOf(entry.value!),
             ],
           ),
     ],

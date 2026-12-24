@@ -464,7 +464,7 @@ void main() {
           'type': 'tournament_spot_pass_granted',
           'tournamentId': 't1',
           'categoryId': 'cat A',
-          if (url != null) 'url': url,
+          'url': ?url,
         };
 
     AthleteInboxNotification inbox(Map<String, String> data) =>

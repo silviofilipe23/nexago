@@ -31,8 +31,9 @@ String groupQualificationRuleText({
   int overallQualifiers = 0,
   int extraQualifiers = 0,
 }) {
-  if (overallQualifiers > 0)
+  if (overallQualifiers > 0) {
     return overallQualifiersRuleText(overallQualifiers);
+  }
   if (isExtraQualifiersMode(
     qualifiersPerGroup: qualifiersPerGroup,
     extraQualifiers: extraQualifiers,

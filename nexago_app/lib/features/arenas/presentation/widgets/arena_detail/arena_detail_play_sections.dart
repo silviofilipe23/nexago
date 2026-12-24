@@ -118,7 +118,7 @@ class ArenaDetailListRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.themeColors;
     final value = this.value;
-    final caption = this.valueCaption;
+    final caption = valueCaption;
     return InkWell(
       onTap: onTap,
       child: ConstrainedBox(

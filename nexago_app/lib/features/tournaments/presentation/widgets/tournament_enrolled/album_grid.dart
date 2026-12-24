@@ -106,8 +106,9 @@ class _AlbumGridState extends State<AlbumGrid>
       AlbumTeamTile(tile: tile, onTap: _tapOf(tile));
 
   VoidCallback? _tapOf(EnrolledAlbumTile tile) {
-    if (tile.isExpandable)
+    if (tile.isExpandable) {
       return () => widget.onToggleTile(tile.registrationId);
+    }
     final uid = tile.members.firstOrNull?.uid ?? '';
     return uid.isEmpty ? null : () => widget.onOpenPerson(uid);
   }

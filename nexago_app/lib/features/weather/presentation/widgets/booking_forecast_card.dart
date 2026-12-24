@@ -109,6 +109,21 @@ class _ForecastBody extends StatelessWidget {
       iconBackground: rainy
           ? WeatherTone.rain.withValues(alpha: 0.16)
           : AppColors.pending.withValues(alpha: 0.16),
+      footer: [
+        const SizedBox(height: 14),
+        WeatherForecastStrip(hours: hours, game: game),
+        const SizedBox(height: 10),
+        Text(
+          fetchedAt == null
+              ? 'Previsão da ${forecast.sourceLabel}'
+              : 'Previsão da ${forecast.sourceLabel} · atualizada às '
+                  '${WeatherCopy.time(fetchedAt)}',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: colors.onSurfaceMuted,
+            fontSize: 11,
+          ),
+        ),
+      ],
       children: [
         Text(
           weatherForecastHeadline(hours, game: game),
@@ -126,21 +141,6 @@ class _ForecastBody extends StatelessWidget {
                 ?.copyWith(color: colors.onSurfaceMuted),
           ),
         ],
-      ],
-      footer: [
-        const SizedBox(height: 14),
-        WeatherForecastStrip(hours: hours, game: game),
-        const SizedBox(height: 10),
-        Text(
-          fetchedAt == null
-              ? 'Previsão da ${forecast.sourceLabel}'
-              : 'Previsão da ${forecast.sourceLabel} · atualizada às '
-                  '${WeatherCopy.time(fetchedAt)}',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: colors.onSurfaceMuted,
-            fontSize: 11,
-          ),
-        ),
       ],
     );
   }

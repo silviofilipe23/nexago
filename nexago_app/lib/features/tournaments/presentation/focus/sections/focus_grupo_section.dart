@@ -1046,7 +1046,7 @@ class _CrossingSlot extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    '${label}',
+                    label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTypography.soraRegular(

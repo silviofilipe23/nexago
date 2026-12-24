@@ -59,7 +59,7 @@ String extraQualificationOpenText({
   required int qualifiersPerGroup,
   required int extraQualifiers,
 }) =>
-    'A vaga dos ${qualifiersPerGroup}ºs sai da comparação entre os grupos: '
+    'A vaga dos $qualifiersPerGroupºs sai da comparação entre os grupos: '
     'avança${extraQualifiers == 1 ? '' : 'm'} '
     '${_bestPlacedText(qualifiersPerGroup, extraQualifiers)}.';
 

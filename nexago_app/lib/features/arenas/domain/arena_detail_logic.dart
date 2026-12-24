@@ -130,8 +130,9 @@ String courtBadgeLabel(String name) {
   if (trimmed.isEmpty) return '?';
   final number = RegExp(r'(\d+)\s*$').firstMatch(trimmed)?.group(1) ??
       RegExp(r'\d+').firstMatch(trimmed)?.group(0);
-  if (number != null)
+  if (number != null) {
     return number.length > 3 ? number.substring(0, 3) : number;
+  }
   return trimmed.substring(0, 1).toUpperCase();
 }
 

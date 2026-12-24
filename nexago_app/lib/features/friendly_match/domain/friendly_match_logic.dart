@@ -59,8 +59,9 @@ FriendlyMatchCheckInWindow checkInWindowState(
     FriendlyMatch match, DateTime now) {
   final openAt = match.checkInOpenAt;
   final closeAt = match.checkInCloseAt;
-  if (openAt == null || closeAt == null)
+  if (openAt == null || closeAt == null) {
     return FriendlyMatchCheckInWindow.notOpen;
+  }
   if (now.isBefore(openAt)) return FriendlyMatchCheckInWindow.notOpen;
   if (now.isAfter(closeAt)) return FriendlyMatchCheckInWindow.closed;
   return FriendlyMatchCheckInWindow.open;

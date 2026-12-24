@@ -913,7 +913,7 @@ void main() {
     test('blocks publish when category uses round robin', () {
       const draft = TournamentCreateDraft(
         name: 'Copa',
-        categories: const [
+        categories: [
           TournamentCategoryDraft(
             id: '1',
             name: 'Open',

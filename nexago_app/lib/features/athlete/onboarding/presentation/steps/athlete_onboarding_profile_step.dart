@@ -372,8 +372,9 @@ class _AthleteOnboardingProfileStepState
                   child: OutlinedButton(
                     onPressed: () {
                       notifier.setGender(g);
-                      if (_genderMissing)
+                      if (_genderMissing) {
                         setState(() => _genderMissing = false);
+                      }
                     },
                     style: OutlinedButton.styleFrom(
                       foregroundColor: selected

@@ -497,8 +497,9 @@ int squadDiscountPreviewCents(
     floorReais: floorReais,
   );
   var cents = raw;
-  if (priceCents - _minChargeCents < cents)
+  if (priceCents - _minChargeCents < cents) {
     cents = priceCents - _minChargeCents;
+  }
   if (cap != null && cap < cents) cents = cap;
   return cents < 0 ? 0 : cents;
 }

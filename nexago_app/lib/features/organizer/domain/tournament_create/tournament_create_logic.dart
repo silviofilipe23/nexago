@@ -906,14 +906,15 @@ String reviewRegistrationSummary(TournamentCreateDraft draft) {
 }
 
 String reviewPrizesSummary(TournamentCreateDraft draft) {
-  if (!draft.cashPrizesEnabled)
+  if (!draft.cashPrizesEnabled) {
     return 'Troféus/brindes (sem premiação em dinheiro)';
+  }
   var places = 0;
   for (final category in draft.categories) {
     if (category.prizes.length > places) places = category.prizes.length;
   }
   final base = 'Por categoria · ${formatCents(draft.totalPrizeCents)} no total';
-  return places > 1 ? '$base · 1º ao ${places}º' : base;
+  return places > 1 ? '$base · 1º ao $placesº' : base;
 }
 
 String reviewUniformSummary(TournamentCreateDraft draft) {

@@ -222,7 +222,8 @@ TextSpan boldSpans(
     );
     cursor = range.end;
   }
-  if (cursor < text.length)
+  if (cursor < text.length) {
     children.add(TextSpan(text: text.substring(cursor)));
+  }
   return TextSpan(style: style, children: children);
 }

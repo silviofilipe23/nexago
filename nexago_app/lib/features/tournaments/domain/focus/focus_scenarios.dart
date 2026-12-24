@@ -322,7 +322,7 @@ RoundScenario _scenarioOf({
       won: won,
       rank: first,
       qualifies: null,
-      text: '${first}º do grupo · a vaga depende da classificação geral',
+      text: '$firstº do grupo · a vaga depende da classificação geral',
     );
   }
 
@@ -332,7 +332,7 @@ RoundScenario _scenarioOf({
         won: won,
         rank: first,
         qualifies: null,
-        text: '${first}º do grupo · a vaga depende dos ${first}ºs dos outros '
+        text: '$firstº do grupo · a vaga depende dos $firstºs dos outros '
             'grupos',
       );
     }
@@ -340,7 +340,7 @@ RoundScenario _scenarioOf({
       won: won,
       rank: first,
       qualifies: first < qualifiersPerGroup,
-      text: '${first}º do grupo',
+      text: '$firstº do grupo',
     );
   }
 
@@ -349,7 +349,7 @@ RoundScenario _scenarioOf({
     won: won,
     rank: first,
     qualifies: qualifies,
-    text: '${first}º do grupo',
+    text: '$firstº do grupo',
   );
 }
 
@@ -358,7 +358,7 @@ RoundScenario _scenarioOf({
 /// (`functions/src/category-bracket-builders.ts`) — se ele mudar lá, o
 /// cruzamento para de casar aqui e o texto encolhe em vez de mentir.
 String qualifierSlotDescription(int place, String poolId) =>
-    '${place}º Grupo ${poolId.trim()}';
+    '$placeº Grupo ${poolId.trim()}';
 
 /// Para onde uma colocação leva no mata-mata: "quartas às 14:30 contra o
 /// 2º Grupo A".

@@ -498,7 +498,7 @@ bool isClosedProfessorLink(ArenaProfessorLink link, DateTime now) =>
     case ArenaProfessorLinkStatus.invited:
       final expiry = professorInviteExpiryLine(link, now);
       return (
-        text: '${expiry == null ? 'Convite em aberto' : expiry}. Responda para '
+        text: '${expiry ?? 'Convite em aberto'}. Responda para '
             'o vínculo começar a valer.',
         tone: ProfessorLinkTone.invited,
       );

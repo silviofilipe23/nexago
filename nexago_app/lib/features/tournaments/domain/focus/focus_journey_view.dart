@@ -21,8 +21,9 @@ class JourneyHeadline {
 /// `null` quando o motor não sabe — e aí a manchete SOME, nunca vira chute.
 JourneyHeadline? journeyHeadlineOf(int? wins) {
   if (wins == null) return null;
-  if (wins == 0)
+  if (wins == 0) {
     return const JourneyHeadline(kind: JourneyHeadlineKind.champion);
+  }
   return JourneyHeadline(
     kind: JourneyHeadlineKind.countdown,
     text: wins == 1
@@ -518,8 +519,9 @@ List<PossibleOpponent> possibleOpponentsOf(
   for (final m in matches) {
     if (m.categoryId != categoryId) continue;
     if (m.poolId.isNotEmpty || m.isGroupMatch) continue;
-    if (myTeamIds.contains(m.teamAId) || myTeamIds.contains(m.teamBId))
+    if (myTeamIds.contains(m.teamAId) || myTeamIds.contains(m.teamBId)) {
       continue;
+    }
     if (TournamentMatchStatus.isCompleted(m.status) ||
         TournamentMatchStatus.isCanceled(m.status)) {
       continue;

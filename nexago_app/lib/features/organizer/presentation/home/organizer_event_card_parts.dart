@@ -187,8 +187,9 @@ class OrganizerEventStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (isLive)
+    if (isLive) {
       return const OrganizerEventLiveBadge(label: 'Inscrições abertas');
+    }
     return switch (status) {
       'draft' ||
       'rascunho' =>

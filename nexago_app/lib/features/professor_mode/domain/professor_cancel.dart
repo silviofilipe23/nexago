@@ -1,5 +1,6 @@
 /// Cancelar aula pelo professor (E5a–E5d): motivos que os alunos veem e o
 /// que o servidor devolve para a confirmação.
+library;
 
 /// Motivo do cancelamento — os ids são os do servidor
 /// (`CANCEL_REASON_LABELS` em `functions/src/arena-class.ts`).

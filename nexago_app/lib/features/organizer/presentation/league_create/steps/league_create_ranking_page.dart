@@ -174,7 +174,7 @@ class _PointsPreviewGrid extends StatelessWidget {
     final entries = <({String label, int value})>[
       for (var place = 1; place <= 4; place++)
         (
-          label: '${place}º',
+          label: '$placeº',
           value: getPointsForPlaceFromLeagueConfig(place, points),
         ),
       (label: 'Quartas', value: points['quarters'] ?? 0),

@@ -1,4 +1,5 @@
 /// Modelos de descoberta de ligas e torneios (paridade com athlete web).
+library;
 import 'kob/kob_category.dart';
 import 'league_ranking_models.dart';
 import 'tournament_payment_mode.dart';

@@ -127,8 +127,9 @@ class AthleteDiscoverNotifier
     // O teto de exibição da busca vale DEPOIS dos filtros: cortar antes deixaria
     // "silva" com UF=SP vazio só porque os primeiros ranqueados eram de outro
     // estado.
-    if (!searching || sorted.length <= kDiscoverSearchResultLimit)
+    if (!searching || sorted.length <= kDiscoverSearchResultLimit) {
       return sorted;
+    }
     return sorted.sublist(0, kDiscoverSearchResultLimit);
   }
 

@@ -69,7 +69,7 @@ void main() {
       context: const AthleteMatchHistoryMapperContext(
         athleteTeamIds: {'team-athlete'},
         tournamentNames: {'t1': 'Torneio'},
-        teamDisplayNames: const {},
+        teamDisplayNames: {},
       ),
     );
 

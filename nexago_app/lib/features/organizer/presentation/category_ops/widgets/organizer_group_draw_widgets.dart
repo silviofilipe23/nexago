@@ -862,7 +862,7 @@ class OrganizerGroupDrawInfoBanner extends StatelessWidget {
                   TextSpan(
                     text: overallQualifiers > 0
                         ? ' entre todos os grupos avançam para o mata-mata '
-                              '(1ª × ${overallQualifiers}ª, 2ª × '
+                              '(1ª × $overallQualifiersª, 2ª × '
                               '${overallQualifiers - 1}ª…). As vagas são '
                               'preenchidas quando todos os grupos terminam.'
                         : ' de cada grupo avançam para o mata-mata. '

@@ -68,8 +68,9 @@ WaitlistClosedReason? waitlistClosedReason(
       };
     case ArenaBookingWaitlistStatus.notified:
       final exp = e.expiresAt;
-      if (exp != null && !now.isBefore(exp))
+      if (exp != null && !now.isBefore(exp)) {
         return WaitlistClosedReason.offerExpired;
+      }
       if (e.slotStarted(now)) return WaitlistClosedReason.slotStarted;
       return null;
     case ArenaBookingWaitlistStatus.waiting:

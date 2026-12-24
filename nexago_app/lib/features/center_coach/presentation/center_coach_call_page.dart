@@ -235,8 +235,9 @@ class _CenterCoachCallPageState extends ConsumerState<CenterCoachCallPage> {
     final saved = await _flush(finalize: true);
     if (!mounted) return;
     setState(() => _finalizing = false);
-    if (saved)
+    if (saved) {
       _toast('Aula finalizada. Os créditos saem pela regra do centro.');
+    }
   }
 
   Future<void> _openRecord(CenterCoachSession session, RollCallRow row) async {
@@ -422,8 +423,9 @@ class _CenterCoachCallPageState extends ConsumerState<CenterCoachCallPage> {
         session.date.compareTo(today) >= 0 &&
         (member?.isManager ?? false) &&
         !(center?.isSuspended ?? false);
-    if (member?.isManager ?? false)
+    if (member?.isManager ?? false) {
       ref.watch(coachEnrollmentsProvider(widget.centerId));
+    }
     return ProfessorLinksScaffold(
       title: session?.isDone ?? false ? 'Chamada · finalizada' : 'Chamada',
       subtitle: subtitle,

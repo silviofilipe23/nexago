@@ -28,7 +28,7 @@ class OrganizerCategoryFormatPage extends ConsumerStatefulWidget {
 
 class _OrganizerCategoryFormatPageState
     extends ConsumerState<OrganizerCategoryFormatPage> {
-  bool _winnersAdvantage = true;
+  final bool _winnersAdvantage = true;
   final String _phaseBestOf = 'md3';
 
   Future<void> _saveAndContinue() async {

@@ -56,7 +56,7 @@ class FocusPhotoScreenBackground extends StatelessWidget {
           asset,
           fit: BoxFit.cover,
           alignment: alignment,
-          errorBuilder: (_, __, ___) =>
+          errorBuilder: (_, _, _) =>
               const ColoredBox(color: Color(0xFF0A0A0A)),
         ),
         const DecoratedBox(

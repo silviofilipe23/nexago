@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
 import 'package:nexago_app/features/tournaments/domain/predictions/ranking/prediction_ranking_view.dart';
 import 'package:nexago_app/features/tournaments/domain/predictions/tournament_prediction_entry.dart';
-import 'package:nexago_app/features/tournaments/presentation/focus/widgets/focus_now_hero.dart';
+import 'package:nexago_app/features/tournaments/presentation/focus/widgets/focus_photo_background.dart';
 import 'package:nexago_app/features/tournaments/presentation/tournament_predictions_page.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/predictions/prediction_match_pick_card.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/predictions_ranking/ranking_body.dart';

@@ -55,10 +55,10 @@ class FocusLiveBoard {
     if (myPoints == null || theirPoints == null) return head;
     if (superTiebreak) return '$head · super tie-break $myPoints-$theirPoints';
     if (myGames != null) {
-      return '$head · ${setNumber}º set $myGames-$theirGames · '
+      return '$head · $setNumberº set $myGames-$theirGames · '
           '$myPoints-$theirPoints';
     }
-    return '$head · ${setNumber}º set $myPoints-$theirPoints';
+    return '$head · $setNumberº set $myPoints-$theirPoints';
   }
 }
 

@@ -13,6 +13,51 @@ import '../../domain/tournament_match.dart';
 import '../../domain/tournament_match_status.dart';
 import 'tournament_match_live_badge.dart';
 
+/// O que aconteceu ao alternar o "seguir" de uma partida.
+enum FollowMatchOutcome {
+  followed,
+  unfollowed,
+
+  /// Sem sessão: o atleta foi levado ao login e volta para a partida.
+  sentToLogin,
+  failed,
+}
+
+/// Liga ou desliga o "seguir" de [match] para quem está logado.
+///
+/// Fica fora do botão porque a tela Placar tem os próprios botões de seguir
+/// (no palco, no bloco do próximo jogo e nas linhas) e a regra é uma só.
+Future<FollowMatchOutcome> toggleFollowMatch(
+  BuildContext context,
+  WidgetRef ref,
+  TournamentMatch match,
+) async {
+  final uid = ref.read(authProvider).valueOrNull?.uid.trim() ?? '';
+
+  if (uid.isEmpty) {
+    // Mesmo mecanismo do toque em push sem sessão: guarda o destino e o
+    // router o consome ao sair do login.
+    ref.read(pendingDeepLinkPathProvider.notifier).state =
+        publicMatchLivePath(match.tournamentId, match.id);
+    context.go(AppRoutes.login);
+    return FollowMatchOutcome.sentToLogin;
+  }
+
+  final repository = ref.read(followedMatchesRepositoryProvider);
+  final following = ref.read(isFollowingMatchProvider(match.id));
+
+  try {
+    if (following) {
+      await repository.unfollow(uid: uid, matchId: match.id);
+      return FollowMatchOutcome.unfollowed;
+    }
+    await repository.follow(uid: uid, match: match);
+    return FollowMatchOutcome.followed;
+  } catch (_) {
+    return FollowMatchOutcome.failed;
+  }
+}
+
 /// "Seguir partida": liga o placar ao vivo na tela bloqueada.
 ///
 /// Some em partida encerrada ou cancelada — seguir jogo que acabou não faz
@@ -43,32 +88,11 @@ class FollowMatchButton extends ConsumerWidget {
   }
 
   Future<void> _toggle(BuildContext context, WidgetRef ref) async {
-    final uid = ref.read(authProvider).valueOrNull?.uid.trim() ?? '';
-
-    if (uid.isEmpty) {
-      // Mesmo mecanismo do toque em push sem sessão: guarda o destino e o
-      // router o consome ao sair do login.
-      ref.read(pendingDeepLinkPathProvider.notifier).state =
-          publicMatchLivePath(match.tournamentId, match.id);
-      context.go(AppRoutes.login);
-      return;
-    }
-
-    final repository = ref.read(followedMatchesRepositoryProvider);
-    final following = ref.read(isFollowingMatchProvider(match.id));
-
-    try {
-      if (following) {
-        await repository.unfollow(uid: uid, matchId: match.id);
-      } else {
-        await repository.follow(uid: uid, match: match);
-      }
-    } catch (_) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Não deu pra atualizar. Tente de novo.')),
-      );
-    }
+    final outcome = await toggleFollowMatch(context, ref, match);
+    if (outcome != FollowMatchOutcome.failed || !context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Não deu pra atualizar. Tente de novo.')),
+    );
   }
 
   @override

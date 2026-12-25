@@ -7,7 +7,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../domain/ranking_display_helpers.dart';
 import '../../domain/ranking_list_models.dart';
 
-/// Tamanhos dos avatares na tela de ranking.
+/// Tamanhos dos avatares no ranking de palpites.
 abstract final class RankingAvatarSizes {
   static const list = 36.0;
   static const podiumFirst = 72.0;
@@ -249,7 +249,16 @@ class _AvatarCircle extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: hasPhoto ? null : color.withValues(alpha: 0.22),
+        // O segundo rosto da dupla cobre o primeiro: sem fundo opaco, as
+        // iniciais de trás vazam por ele.
+        color: hasPhoto
+            ? null
+            : borderColor == null
+                ? color.withValues(alpha: 0.22)
+                : Color.alphaBlend(
+                    color.withValues(alpha: 0.22),
+                    borderColor!,
+                  ),
         border: Border.all(
           color: borderColor ?? color.withValues(alpha: 0.45),
           width: 2,
@@ -303,6 +312,10 @@ class _InitialsAvatar extends StatelessWidget {
       color: color.withValues(alpha: 0.22),
       child: Text(
         initials,
+        maxLines: 1,
+        softWrap: false,
+        // O tamanho sai do círculo, que não cresce com a fonte do sistema.
+        textScaler: TextScaler.noScaling,
         style: AppTypography.soraRegular(
           fontSize: size * 0.28,
           fontWeight: FontWeight.w800,

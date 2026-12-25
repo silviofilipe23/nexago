@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_motion.dart';
@@ -29,7 +30,8 @@ double trainingPanelTextScale(BuildContext context) =>
     MediaQuery.textScalerOf(context).scale(14) / 14;
 
 /// Superfície do painel: raio 24, sem borda. Com [semanticLabel], o leitor de
-/// tela lê o bloco inteiro como um item só.
+/// tela lê o bloco inteiro como um item só; [semanticActions] oferece ali o que
+/// o toque longo abre.
 class TrainingPanelTile extends StatelessWidget {
   const TrainingPanelTile({
     super.key,
@@ -37,14 +39,23 @@ class TrainingPanelTile extends StatelessWidget {
     this.padding = const EdgeInsets.all(16),
     this.color,
     this.onTap,
+    this.onLongPress,
     this.semanticLabel,
+    this.semanticActions,
+    this.explicitChildren = false,
   });
 
   final Widget child;
   final EdgeInsets padding;
   final Color? color;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final String? semanticLabel;
+  final Map<CustomSemanticsAction, VoidCallback>? semanticActions;
+
+  /// Com [semanticLabel]: os botões de dentro continuam itens próprios do
+  /// leitor de tela (quem usa exclui o resto do texto).
+  final bool explicitChildren;
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +65,8 @@ class TrainingPanelTile extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
+        onLongPress: onLongPress,
+        excludeFromSemantics: semanticLabel != null,
         child: Padding(padding: padding, child: child),
       ),
     );
@@ -63,32 +76,43 @@ class TrainingPanelTile extends StatelessWidget {
       button: onTap != null,
       label: semanticLabel,
       onTap: onTap,
-      excludeSemantics: true,
+      customSemanticsActions: semanticActions,
+      explicitChildNodes: explicitChildren,
+      excludeSemantics: !explicitChildren,
       child: tile,
     );
   }
 }
 
 /// Dois blocos lado a lado, da altura do mais alto; [below] fica embaixo do
-/// da direita. Com [stackable], viram uma coluna quando o texto deixaria de
-/// caber na meia largura (tela estreita com fonte grande).
+/// da direita e [belowLeft], do da esquerda. Com [stackable], viram uma coluna
+/// quando o texto deixaria de caber na meia largura (tela estreita com fonte
+/// grande).
 class TrainingPanelPair extends StatelessWidget {
   const TrainingPanelPair(
     this.left,
     this.right, {
     super.key,
     this.below,
+    this.belowLeft,
     this.stackable = true,
   });
 
   final Widget left;
   final Widget right;
   final Widget? below;
+  final Widget? belowLeft;
   final bool stackable;
 
   @override
   Widget build(BuildContext context) {
     const gap = SizedBox(width: 10, height: 10);
+    Widget column(Widget top, Widget? bottom) => bottom == null
+        ? top
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [Expanded(child: top), gap, bottom],
+          );
     return LayoutBuilder(
       builder: (context, box) {
         final half = (box.maxWidth - 10) / 2;
@@ -99,6 +123,7 @@ class TrainingPanelPair extends StatelessWidget {
               left,
               gap,
               right,
+              if (belowLeft != null) ...[gap, belowLeft!],
               if (below != null) ...[gap, below!],
             ],
           );
@@ -107,20 +132,9 @@ class TrainingPanelPair extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: left),
+              Expanded(child: column(left, belowLeft)),
               gap,
-              Expanded(
-                child: below == null
-                    ? right
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(child: right),
-                          gap,
-                          below!,
-                        ],
-                      ),
-              ),
+              Expanded(child: column(right, below)),
             ],
           ),
         );

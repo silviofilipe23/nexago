@@ -105,7 +105,7 @@ class AthleteTrainingPlansPage extends ConsumerWidget {
                         ].join(' · '),
                         highlight: c.overdue,
                         onTap: c.canPayOnline
-                            ? () => _openClassInvoice(context, c.invoiceUrl!)
+                            ? () => openClassInvoice(context, c.invoiceUrl!)
                             : null,
                       ),
                   ],
@@ -199,7 +199,7 @@ class AthleteTrainingPlansPage extends ConsumerWidget {
 
 /// Mensalidade de aula com fatura online: abre o Asaas no navegador. A agenda
 /// (viva no shell) relê na volta ao app e avisa quando a baixa chega.
-Future<void> _openClassInvoice(BuildContext context, String url) async {
+Future<void> openClassInvoice(BuildContext context, String url) async {
   final opened = await openExternalUrl(url);
   if (opened || !context.mounted) return;
   showAppSnackBar(context, 'Não foi possível abrir a fatura.', isError: true);

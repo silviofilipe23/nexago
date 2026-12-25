@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
 import 'package:nexago_app/features/tournaments/data/tournament_announcements_repository.dart';
 import 'package:nexago_app/features/tournaments/data/tournament_inscriptions_repository.dart';
+import 'package:nexago_app/features/tournaments/domain/focus/focus_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/koc/koc_round_state.dart';
 import 'package:nexago_app/features/tournaments/domain/predictions/tournament_predictions_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_detail_model.dart';
@@ -22,6 +23,7 @@ TournamentDetail passeTournament({
   String name = 'Open Goiânia Beach',
   String categoryName = 'Masculino C',
   String bracketFormat = '',
+  List<TournamentCategoryOffer> otherOffers = const [],
 }) {
   final today = DateTime.now();
   return TournamentDetail(
@@ -49,6 +51,7 @@ TournamentDetail passeTournament({
         entryFee: 90,
         bracketFormat: bracketFormat,
       ),
+      ...otherOffers,
     ],
   );
 }
@@ -87,6 +90,8 @@ TournamentMatchCardViewModel passeMatch(
   bool? won,
   String serving = '',
   bool involvesMe = true,
+  String categoryId = 'cat',
+  String? matchType,
 }) {
   final rivalId = rival.isEmpty ? '' : 'rival-$id';
   final setsA = sets.where((s) => s.$1 > s.$2).length;
@@ -95,9 +100,9 @@ TournamentMatchCardViewModel passeMatch(
     match: TournamentMatch(
       id: id,
       tournamentId: 't1',
-      categoryId: 'cat',
+      categoryId: categoryId,
       round: round,
-      matchType: poolId.isEmpty ? 'WB' : 'Group',
+      matchType: matchType ?? (poolId.isEmpty ? 'WB' : 'Group'),
       poolId: poolId,
       teamAId: involvesMe ? myTeam : '',
       teamBId: rivalId,
@@ -184,14 +189,19 @@ Widget passeApp(
   double textScale = 1,
   bool disableAnimations = true,
   ThemeData? theme,
+  Stream<List<TournamentMatchCardViewModel>>? cardsStream,
+  String? focusedCategoryId,
 }) => ProviderScope(
   overrides: [
+    // A escolhida no cabeçalho; sem isto o Focus segue a da próxima partida.
+    if (focusedCategoryId != null)
+      focusCategoryIdProvider('t1').overrideWith((ref) => focusedCategoryId),
     tournamentDetailProvider(
       't1',
     ).overrideWith((ref) => Stream.value(tournament ?? passeTournament())),
     tournamentMatchCardsProvider(
       't1',
-    ).overrideWith((ref) => Stream.value(cards)),
+    ).overrideWith((ref) => cardsStream ?? Stream.value(cards)),
     tournamentUserTeamIdsByCategoryProvider(
       't1',
     ).overrideWith((ref) => Stream.value(const {'cat': myTeam})),

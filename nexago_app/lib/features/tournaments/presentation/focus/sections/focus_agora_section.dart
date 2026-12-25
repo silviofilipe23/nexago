@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../../core/layout/nexa_content_width.dart';
 import '../../../../../core/router/routes.dart';
 import '../../../../benefits_club/domain/partner_extras.dart';
 import '../../../../benefits_club/presentation/widgets/benefits_game_moment_card.dart';
@@ -142,7 +143,7 @@ class FocusAgoraSection extends ConsumerWidget {
     // Herói: próxima partida do atleta em QUALQUER dia.
     final next = pickAthleteFocusNextMatch(all, athleteTeamIds);
     final acknowledged = ref.watch(focusAcknowledgedCallProvider);
-    final offer = _offerOf();
+    final offer = _offerOf(categoryId);
     final isDouble =
         offer != null && isDoubleEliminationBracketFormat(offer.bracketFormat);
     final qualifiers = offer?.qualifiersPerGroup ?? 2;
@@ -174,28 +175,50 @@ class FocusAgoraSection extends ConsumerWidget {
       campaignEnded: campaignEnded,
     );
 
-    final ctx = FocusViewContext(
-      matches: categoryMatches,
-      myTeamIds: athleteTeamIds,
-      duoNameOf: rosters.nameOf,
-      standingsOf: (_) => const [],
-      nextMatch: next,
-    );
+    FocusViewContext contextOf(List<TournamentMatch> matches) =>
+        FocusViewContext(
+          matches: matches,
+          myTeamIds: athleteTeamIds,
+          duoNameOf: rosters.nameOf,
+          standingsOf: (_) => const [],
+          nextMatch: next,
+        );
+    final ctx = contextOf(categoryMatches);
 
-    final standing = isDouble && categoryId != null
-        ? focusDoubleEliminationStandingOf(
-            categoryMatches,
-            categoryId!,
-            athleteTeamIds,
-            phaseLabelOf: (m) =>
-                matchPhaseDisplayLabel(m, categoryMatches: categoryMatches),
-          )
-        : null;
-    final inRepescagem = standing?.side == FocusBracketSide.losers;
+    // A próxima sai de TODAS as categorias do atleta. Fase, rodada e lado da
+    // chave são contados dentro da categoria dela, não da que está em foco.
+    final nextCategoryId = next?.categoryId ?? categoryId;
+    final nextIsInFocus = nextCategoryId == categoryId || categoryId == null;
+    final nextCategoryMatches = nextIsInFocus && categoryId != null
+        ? categoryMatches
+        : [
+            for (final m in all)
+              if (m.categoryId == nextCategoryId) m,
+          ];
+    final nextCtx = contextOf(nextCategoryMatches);
 
-    final heroView = nextMatchViewOf(ctx, now);
+    final standing = _standingOf(categoryId, categoryMatches);
+    final nextStanding = nextIsInFocus && categoryId != null
+        ? standing
+        : _standingOf(nextCategoryId, nextCategoryMatches);
+    final inRepescagem = nextStanding?.side == FocusBracketSide.losers;
+
+    final isKocRound = next != null && next.isKingOfCourt;
+    // Na despedida o passe não mostra a próxima (jogo que sobrou no grupo, ou o
+    // de outra categoria).
+    final heroShowsMatch = isKocRound || state != FocusNowState.eliminated;
+
+    final heroView = nextMatchViewOf(nextCtx, now);
     // Só confrontos definidos — sem fases futuras / slots sem adversário.
-    final entries = timelineOf(ctx, deckMatches);
+    final entries = [
+      ...timelineOf(ctx, deckMatches),
+      // Fora do passe, a próxima tem que estar no baralho mesmo que seja de
+      // outra categoria ou ainda sem adversário: é onde ficam horário e quadra.
+      if (next != null &&
+          !heroShowsMatch &&
+          !deckMatches.any((m) => m.id == next.id))
+        ...timelineOf(nextCtx, [next]),
+    ];
     final announcements =
         ref.watch(tournamentAnnouncementsProvider(tournament.id)).valueOrNull ??
         const [];
@@ -259,6 +282,7 @@ class FocusAgoraSection extends ConsumerWidget {
     final action = _primaryActionOf(
       state: state,
       next: next,
+      heroShowsMatch: heroShowsMatch,
       firstMatchStarted: firstMatchStarted,
       onAcknowledge: () => ref
           .read(focusAcknowledgedCallProvider.notifier)
@@ -269,7 +293,6 @@ class FocusAgoraSection extends ConsumerWidget {
           : () => openCampaignStory(context, campaignStory),
     );
 
-    final isKocRound = next != null && next.isKingOfCourt;
     // Só estes dois enchem a tela: o baralho e o aviso descem para depois.
     final fillsScreen =
         !isKocRound &&
@@ -277,7 +300,7 @@ class FocusAgoraSection extends ConsumerWidget {
         (state == FocusNowState.called || state == FocusNowState.live);
     final deck = focusDeckOf(
       entries,
-      heroMatchId: next?.id,
+      heroMatchId: heroShowsMatch ? next?.id : null,
       canceledIds: {
         for (final m in deckMatches)
           if (TournamentMatchStatus.isCanceled(m.status)) m.id,
@@ -291,6 +314,7 @@ class FocusAgoraSection extends ConsumerWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final clearance = focusBottomClearance(context);
+          final gutter = NexaContentWidth.insetFor(constraints.maxWidth);
           final Widget hero;
           if (isKocRound) {
             // Rodada KOTC tem passe próprio: o de duelo mostra "você ×
@@ -312,20 +336,21 @@ class FocusAgoraSection extends ConsumerWidget {
             );
           } else {
             final (dayEyebrow, timeValue) = _scheduleOf(next, now);
-            final (stakeEyebrow, stakeValue) = _stakeOf(
-              next,
-              categoryMatches,
-              entries,
-            );
+            final (stakeEyebrow, stakeValue) = _stakeOf(next, nextCtx);
             hero = FocusNowHero(
               state: state,
               view: heroView,
               card: next == null ? null : byId[next.id],
-              kicker: _kickerOf(next, categoryMatches, standing, full: true),
+              kicker: _kickerOf(
+                next,
+                nextCategoryMatches,
+                nextStanding,
+                full: true,
+              ),
               shortKicker: _kickerOf(
                 next,
-                categoryMatches,
-                standing,
+                nextCategoryMatches,
+                nextStanding,
                 full: false,
               ),
               fillHeight: math.max(
@@ -339,7 +364,7 @@ class FocusAgoraSection extends ConsumerWidget {
                   ? null
                   : matchTimeLabelForCard(next!),
               leadIn: inRepescagem
-                  ? 'Você perdeu ${standing!.lastLossPhase != null ? 'em ${standing.lastLossPhase!.toLowerCase()}' : 'na chave dos vencedores'}. '
+                  ? 'Você perdeu ${nextStanding!.lastLossPhase != null ? 'em ${nextStanding.lastLossPhase!.toLowerCase()}' : 'na chave dos vencedores'}. '
                         'Ainda dá título — pela repescagem o caminho passa '
                         'pela final dos perdedores.'
                   : nextKob == null
@@ -384,10 +409,10 @@ class FocusAgoraSection extends ConsumerWidget {
             // por cima, é quem o apaga.
             clipBehavior: Clip.none,
             padding: EdgeInsets.fromLTRB(
-              _gutterOf(constraints.maxWidth),
+              gutter,
               // O aviso é uma notificação: fica colado no cabeçalho.
               notice != null && !fillsScreen ? AppSpacing.xs : _topPadding,
-              _gutterOf(constraints.maxWidth),
+              gutter,
               clearance,
             ),
             children: [
@@ -507,30 +532,26 @@ class FocusAgoraSection extends ConsumerWidget {
   /// traço) não pode encostar nela.
   static const double _haloGap = 14;
 
-  /// Em tablet o passe não estica: a margem o deixa na largura de um celular
-  /// grande, no centro.
-  static double _gutterOf(double width) => math.max(0, (width - 560) / 2);
-
   /// A pílula de cada estado. "Como chegar" só antes da primeira partida do
   /// dia: depois dela o atleta já está na arena.
   FocusPrimaryAction? _primaryActionOf({
     required FocusNowState state,
     required TournamentMatch? next,
+    required bool heroShowsMatch,
     required bool firstMatchStarted,
     required VoidCallback onAcknowledge,
     required VoidCallback? onShare,
     required VoidCallback? onShareCampaign,
   }) {
-    if (next == null) {
-      return onShareCampaign == null
-          ? null
-          : FocusPrimaryAction(
-              label: 'Postar campanha no story',
-              icon: FocusGlyph.sparkle,
-              buttonKey: const Key('focus-share-campaign-story'),
-              onPressed: onShareCampaign,
-            );
+    if (onShareCampaign != null && (next == null || !heroShowsMatch)) {
+      return FocusPrimaryAction(
+        label: 'Postar campanha no story',
+        icon: FocusGlyph.sparkle,
+        buttonKey: const Key('focus-share-campaign-story'),
+        onPressed: onShareCampaign,
+      );
     }
+    if (next == null) return null;
     if (state == FocusNowState.called && !next.isKingOfCourt) {
       return FocusPrimaryAction(
         label: 'Estou indo pra quadra',
@@ -594,11 +615,31 @@ class FocusAgoraSection extends ConsumerWidget {
     return offer == null ? KobWords.male : kobWordsForCategory(offer);
   }
 
-  TournamentCategoryOffer? _offerOf() {
+  TournamentCategoryOffer? _offerOf(String? id) {
     for (final offer in tournament.categoryOffers) {
-      if (offer.id == categoryId) return offer;
+      if (offer.id == id) return offer;
     }
     return null;
+  }
+
+  /// Em que lado da dupla eliminação o atleta está; `null` nos outros formatos.
+  FocusDoubleEliminationStanding? _standingOf(
+    String? id,
+    List<TournamentMatch> categoryMatches,
+  ) {
+    final offer = _offerOf(id);
+    if (id == null ||
+        offer == null ||
+        !isDoubleEliminationBracketFormat(offer.bracketFormat)) {
+      return null;
+    }
+    return focusDoubleEliminationStandingOf(
+      categoryMatches,
+      id,
+      athleteTeamIds,
+      phaseLabelOf: (m) =>
+          matchPhaseDisplayLabel(m, categoryMatches: categoryMatches),
+    );
   }
 
   /// "JOGO 14 · GRUPO B · RODADA 3"; na dupla eliminação o lado da chave entra
@@ -636,11 +677,7 @@ class FocusAgoraSection extends ConsumerWidget {
 
   /// O que o jogo vale. A última rodada do grupo decide a vaga; nas outras, a
   /// fase.
-  static (String, String) _stakeOf(
-    TournamentMatch? m,
-    List<TournamentMatch> categoryMatches,
-    List<TimelineEntry> entries,
-  ) {
+  static (String, String) _stakeOf(TournamentMatch? m, FocusViewContext ctx) {
     if (m == null) return ('Fase', '—');
     // Rei/Rainha da Praia: sem isto o rodízio sairia sob o rótulo "Chave".
     final kob = m.kob;
@@ -652,12 +689,9 @@ class FocusAgoraSection extends ConsumerWidget {
       );
     }
     if (m.poolId.trim().isEmpty) {
-      return (
-        'Fase',
-        matchPhaseDisplayLabel(m, categoryMatches: categoryMatches),
-      );
+      return ('Fase', matchPhaseDisplayLabel(m, categoryMatches: ctx.matches));
     }
-    final decides = entries.any((e) => e.matchId == m.id && e.note != null);
+    final decides = timelineOf(ctx, [m]).single.note != null;
     return decides ? ('Vale', 'a vaga') : ('Fase', poolLabelForId(m.poolId));
   }
 

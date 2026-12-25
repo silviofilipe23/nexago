@@ -4,6 +4,7 @@ import '../../../core/brand/nexa_hashtag.dart';
 import '../../arenas/domain/booking_story.dart';
 import '../../tournaments/domain/team_profile/team_share_card.dart';
 import 'ranking_list_models.dart';
+import 'ranking_movement.dart';
 
 /// Informações que o atleta liga/desliga no story do ranking, na ordem dos
 /// chips.
@@ -213,7 +214,7 @@ RankingStoryData rankingStoryDataFrom({
 }) {
   final isTeam = filter.mode == RankingListMode.teams;
   final above = entries.where((e) => e.rank == entry.rank - 1).firstOrNull;
-  final change = _lastStageChange(entry, entries);
+  final change = rankingLastStageChange(entry, entries);
   return RankingStoryData(
     rank: entry.rank,
     total: entries.length,
@@ -235,25 +236,6 @@ RankingStoryData rankingStoryDataFrom({
     previousPosition: change.previous,
     debut: change.debut,
   );
-}
-
-/// A posição antes da última etapa, no MESMO recorte: tira dos pontos de cada
-/// um o que veio dela e conta quem ficava à frente. Conta "quem tem mais
-/// pontos" dos dois lados (e não a ordem da lista) para empate não virar
-/// "subiu 1"/"caiu 1" de mentira.
-({int? movement, int? previous, bool debut}) _lastStageChange(
-  RankingListEntry entry,
-  List<RankingListEntry> entries,
-) {
-  final before = entry.pointsBeforeLastStage;
-  if (before == null) return (movement: null, previous: null, debut: false);
-  if (before <= 0) return (movement: null, previous: null, debut: true);
-  int ahead(int Function(RankingListEntry) pointsOf, int mine) =>
-      entries.where((e) => pointsOf(e) > mine).length;
-  final previous =
-      1 + ahead((e) => e.pointsBeforeLastStage ?? e.points, before);
-  final now = 1 + ahead((e) => e.points, entry.points);
-  return (movement: previous - now, previous: previous, debut: false);
 }
 
 /// Chips que fazem sentido para esta posição: sem pontos, nada de "0 pontos";

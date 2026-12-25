@@ -1,4 +1,6 @@
+import '../tournament_detail_tabs_logic.dart';
 import '../tournament_match.dart';
+import '../tournament_match_sequence_logic.dart';
 import '../tournament_match_status.dart';
 import '../tournament_matches_logic.dart';
 import 'focus_now_state.dart';
@@ -34,7 +36,26 @@ class FocusDayProgress {
   int get total => segments.length;
 }
 
-/// Monta a barra a partir das partidas do DIA (`myTournamentDayTimeline`).
+/// As partidas do atleta no dia, na ordem da mesa: os duelos e a rodada King of
+/// the Court, que não tem lado A/B e por isso fica fora de
+/// [myTournamentDayTimeline].
+List<TournamentMatch> focusDayMatchesOf(
+  List<TournamentMatch> matches,
+  Set<String> myTeamIds,
+  DateTime now, {
+  bool tournamentRunningToday = false,
+}) => [
+  for (final m in matches)
+    if (matchInvolvesAnyTeam(m, myTeamIds) &&
+        matchBelongsToDay(
+          m,
+          now,
+          tournamentRunningToday: tournamentRunningToday,
+        ))
+      m,
+]..sort(compareMatchSequence);
+
+/// Monta a barra a partir das partidas do DIA ([focusDayMatchesOf]).
 ///
 /// As encerradas vêm primeiro mesmo quando a mesa inverteu a ordem: a barra
 /// precisa encher da esquerda para a direita, e o "N de M" conta jogos jogados,

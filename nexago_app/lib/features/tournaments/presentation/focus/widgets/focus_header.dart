@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../../core/layout/nexa_content_width.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_motion.dart';
 import '../../../../../core/theme/app_radii.dart';
@@ -17,8 +18,8 @@ import '../focus_palette.dart';
 /// Cabeçalho do Focus: a barra segmentada do dia, o × e "Torneio · Categoria"
 /// com o "3 de 4" à direita.
 ///
-/// Assina as partidas sozinho, fora da casca: a cada ponto marcado no torneio
-/// quem redesenha é ele, não as seções.
+/// Assina as partidas sozinho: a casca só escuta o que decide as abas, e um
+/// ponto marcado no torneio não a reconstrói por causa desta barra.
 class FocusHeader extends ConsumerStatefulWidget {
   const FocusHeader({
     super.key,
@@ -91,7 +92,7 @@ class _FocusHeaderState extends ConsumerState<FocusHeader> {
         const [];
     final now = DateTime.now();
     return focusDayProgressOf(
-      myTournamentDayTimeline(
+      focusDayMatchesOf(
         [for (final c in cards) c.match],
         widget.athleteTeamIds,
         now,
@@ -128,57 +129,66 @@ class _FocusHeaderState extends ConsumerState<FocusHeader> {
           top: MediaQuery.paddingOf(context).top + FocusHeader._barTop,
           bottom: FocusHeader.fade,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              height: FocusHeader._barHeight,
-              child: progress.total == 0
-                  ? null
-                  : Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.screenH,
+        child: NexaContentWidth(
+          child: Column(
+            key: const Key('focus-header-content'),
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: FocusHeader._barHeight,
+                child: progress.total == 0
+                    ? null
+                    : Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.screenH,
+                        ),
+                        child: _DayBar(progress: progress),
                       ),
-                      child: _DayBar(progress: progress),
+              ),
+              const SizedBox(height: FocusHeader._barGap),
+              // Linha de altura fixa: acima disto o nome do torneio vira "O…" e o "3 de 4"
+              // não cabe em 320 px.
+              SizedBox(
+                height: FocusHeader._rowHeight,
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.3,
+                  child: Padding(
+                    padding: const EdgeInsets.only(
+                      left: AppSpacing.md,
+                      right: AppSpacing.screenH,
                     ),
-            ),
-            const SizedBox(height: FocusHeader._barGap),
-            SizedBox(
-              height: FocusHeader._rowHeight,
-              child: Padding(
-                padding: const EdgeInsets.only(
-                  left: AppSpacing.md,
-                  right: AppSpacing.screenH,
-                ),
-                child: Row(
-                  children: [
-                    _ExitButton(onTap: widget.onExit),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: _Title(
-                        tournamentName: widget.tournament?.name.trim() ?? '',
-                        categoryName: widget.categoryName,
-                        onCategoryTap: widget.onCategoryTap,
-                      ),
-                    ),
-                    if (progress.total > 0) ...[
-                      const SizedBox(width: AppSpacing.sm),
-                      ExcludeSemantics(
-                        child: Text(
-                          '${progress.position} de ${progress.total}',
-                          maxLines: 1,
-                          style: AppTypography.mono(
-                            fontSize: 12,
-                            color: AppColors.onSurfaceMuted,
+                    child: Row(
+                      children: [
+                        _ExitButton(onTap: widget.onExit),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: _Title(
+                            tournamentName:
+                                widget.tournament?.name.trim() ?? '',
+                            categoryName: widget.categoryName,
+                            onCategoryTap: widget.onCategoryTap,
                           ),
                         ),
-                      ),
-                    ],
-                  ],
+                        if (progress.total > 0) ...[
+                          const SizedBox(width: AppSpacing.sm),
+                          ExcludeSemantics(
+                            child: Text(
+                              '${progress.position} de ${progress.total}',
+                              maxLines: 1,
+                              style: AppTypography.mono(
+                                fontSize: 12,
+                                color: AppColors.onSurfaceMuted,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

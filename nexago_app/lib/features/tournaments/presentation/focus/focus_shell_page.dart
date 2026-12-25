@@ -187,6 +187,19 @@ class _FocusShellPageState extends ConsumerState<FocusShellPage> {
         picked == automatic ? null : picked;
   }
 
+  static ({bool groupsComplete, bool hasKnockout}) _categoryStage(
+    List<TournamentMatch> matches,
+    String? categoryId,
+  ) => (
+    groupsComplete: categoryGroupStageComplete([
+      for (final m in matches)
+        if (m.categoryId == categoryId) m,
+    ]),
+    hasKnockout:
+        categoryId != null &&
+        bracketMatchesForCategory(matches, categoryId).isNotEmpty,
+  );
+
   TournamentCategoryOffer? _offer(TournamentDetail? tournament, String? id) {
     if (tournament == null || id == null) return null;
     for (final offer in tournament.categoryOffers) {
@@ -244,23 +257,15 @@ class _FocusShellPageState extends ConsumerState<FocusShellPage> {
     );
     final isDouble =
         offer != null && isDoubleEliminationBracketFormat(offer.bracketFormat);
-    final cards =
-        ref
-            .watch(tournamentMatchCardsProvider(widget.tournamentId))
-            .valueOrNull ??
-        const [];
-    final categoryMatches = categoryId == null
-        ? const <TournamentMatch>[]
-        : [
-            for (final c in cards)
-              if (c.match.categoryId == categoryId) c.match,
-          ];
-    final groupsComplete = categoryGroupStageComplete(categoryMatches);
-    final hasKnockout =
-        categoryId != null &&
-        bracketMatchesForCategory([
-          for (final c in cards) c.match,
-        ], categoryId).isNotEmpty;
+    // Das partidas a casca só usa o que decide as abas; `select` pelo mesmo
+    // motivo dos passos da soleira.
+    final (:groupsComplete, :hasKnockout) = ref.watch(
+      tournamentMatchCardsProvider(widget.tournamentId).select(
+        (cards) => _categoryStage([
+          for (final c in cards.valueOrNull ?? const []) c.match,
+        ], categoryId),
+      ),
+    );
     final sections = visibleFocusSections(
       isDoubleElimination: isDouble,
       groupsComplete: groupsComplete,

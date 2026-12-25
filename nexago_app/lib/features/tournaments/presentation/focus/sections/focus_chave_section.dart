@@ -197,11 +197,12 @@ class _FocusChaveSectionState extends ConsumerState<FocusChaveSection> {
                 next != null && !isThirdPlaceMatch(next))
         ? focusDoubleEliminationStandingOf(matches, widget.categoryId, teamIds)
         : null;
-    final round = focusCurrentRoundOf(bracket, next);
+    // Encerrada a campanha, a prévia fica na rodada em que o atleta parou: a
+    // próxima em aberto já é a história de outras duplas.
+    final round = focusCurrentRoundOf(bracket, next ?? view.outcome?.match);
     // Rodada de um jogo só que já está no passe: a prévia o repetiria inteiro.
-    final shownId = (next ?? view.outcome?.match)?.id;
     final repeatsPass =
-        round?.total == 1 && round?.matches.single.id == shownId;
+        round?.total == 1 && round?.matches.single.id == next?.id;
 
     return LayoutBuilder(
       builder: (context, constraints) => ListView(
@@ -222,7 +223,7 @@ class _FocusChaveSectionState extends ConsumerState<FocusChaveSection> {
                 started: next != null,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: AppSpacing.xs),
           ],
           if (next != null)
             _inset(_nextPass(next, bracket, rosters, teamIds, now))
@@ -243,8 +244,8 @@ class _FocusChaveSectionState extends ConsumerState<FocusChaveSection> {
             const SizedBox(height: AppSpacing.xl),
             _LivesCard(standing: standing),
           ],
-          if (round != null) ...[
-            const SizedBox(height: AppSpacing.xs),
+          // Sem respiro: a linha de 48 já traz o dela.
+          if (round != null)
             _inset(
               FocusBracketPreview(
                 caption: repeatsPass ? null : _captionOf(round, next),
@@ -254,7 +255,6 @@ class _FocusChaveSectionState extends ConsumerState<FocusChaveSection> {
                 onOpenBracket: () => _setShowsBracket(true),
               ),
             ),
-          ],
         ],
       ),
     );
@@ -519,6 +519,10 @@ class _FocusChaveSectionState extends ConsumerState<FocusChaveSection> {
             TournamentMatchStatus.isCompleted(m.status) &&
             winner.isNotEmpty &&
             winner != id,
+        sets: [
+          if (TournamentMatchStatus.isCompleted(m.status))
+            for (final s in matchClosedSets(m)) side == 'A' ? s.a : s.b,
+        ],
       );
     }
 

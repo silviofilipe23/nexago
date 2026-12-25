@@ -51,8 +51,8 @@ class FocusBracketPass extends StatelessWidget {
     final time = this.time;
     return FocusPass(
       semanticLabel: 'Sua próxima partida no mata-mata',
-      stubPadding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-      bodyPadding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+      stubPadding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
+      bodyPadding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
       stub: Semantics(
         button: true,
         label: [

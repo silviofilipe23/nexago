@@ -59,7 +59,7 @@ class FocusBracketHero extends StatelessWidget {
                   style: AppTypography.mono(
                     fontSize: 96,
                     fontWeight: FontWeight.w800,
-                    height: 92 / 96,
+                    height: 88 / 96,
                     color: AppColors.onSurface,
                   ),
                 ),

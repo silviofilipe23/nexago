@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -8,6 +11,8 @@ import 'package:nexago_app/features/tournaments/domain/tournament_match_card_vie
 import 'package:nexago_app/features/tournaments/presentation/focus/sections/focus_chave_section.dart';
 import 'package:nexago_app/features/tournaments/presentation/focus/widgets/focus_bracket_hero.dart';
 import 'package:nexago_app/features/tournaments/presentation/focus/widgets/focus_bracket_path.dart';
+import 'package:nexago_app/features/tournaments/presentation/focus/focus_shell_page.dart';
+import 'package:nexago_app/features/tournaments/presentation/focus/widgets/focus_bracket_preview.dart';
 import 'package:nexago_app/features/tournaments/presentation/focus/widgets/focus_lives_card.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/bracket/double_elimination_bracket_canvas.dart';
 
@@ -57,7 +62,24 @@ Widget _sectionOnly(Stream<List<TournamentMatchCardViewModel>> cards) =>
     );
 
 void main() {
-  setUpAll(() => initializeDateFormatting('pt_BR'));
+  setUpAll(() async {
+    await initializeDateFormatting('pt_BR');
+    // As fontes do app: com a do teste, quadrada, os textos quebram e a medida
+    // da prévia contra a pílula não diria nada.
+    for (final (family, folder) in [
+      ('Sora', 'assets/fonts/Sora'),
+      ('JetBrains Mono', 'assets/fonts/JetBrainsMono'),
+    ]) {
+      final loader = FontLoader(family);
+      for (final file in Directory(folder).listSync().whereType<File>()) {
+        if (!file.path.endsWith('.ttf')) continue;
+        loader.addFont(
+          Future.value(ByteData.sublistView(file.readAsBytesSync())),
+        );
+      }
+      await loader.load();
+    }
+  });
 
   testWidgets('quartas: número, passe com hora e quadra, fases bloqueadas', (
     tester,
@@ -181,6 +203,128 @@ void main() {
     expect(find.byType(DoubleEliminationBracketCanvas), findsNothing);
     expect(find.byType(FocusBracketPass), findsOneWidget);
   });
+
+  testWidgets(
+    'trocar de aba guarda a chave aberta; o voltar não sai do Focus',
+    (tester) async {
+      var exits = 0;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'SystemNavigator.pop') exits++;
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      Future<void> goTo(String tab) async {
+        await tester.tap(find.byKey(ValueKey('focus-dock-$tab')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      final canvas = find.byType(DoubleEliminationBracketCanvas);
+      await _pumpChave(tester, chaveSimples());
+      await tester.ensureVisible(find.byKey(_open));
+      await tester.pump();
+      await tester.tap(find.byKey(_open));
+      await tester.pump();
+      expect(canvas, findsOneWidget);
+
+      await goTo('arena');
+      expect(canvas, findsNothing);
+      await goTo('chave');
+      expect(canvas, findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(exits, 0);
+      expect(find.byType(FocusShellPage), findsOneWidget);
+      expect(canvas, findsNothing);
+      expect(find.byType(FocusBracketPass), findsOneWidget);
+
+      // Fechada, continua fechada na volta.
+      await goTo('arena');
+      await goTo('chave');
+      expect(find.byType(FocusBracketPass), findsOneWidget);
+
+      // Aberta atrás de outra aba, a chave não pode engolir o voltar de lá.
+      await tester.ensureVisible(find.byKey(_open));
+      await tester.pump();
+      await tester.tap(find.byKey(_open));
+      await tester.pump();
+      await goTo('arena');
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(exits, 1);
+    },
+  );
+
+  testWidgets('em 390×844 a prévia das quartas fica acima da pílula', (
+    tester,
+  ) async {
+    await _pumpChave(tester, [...chaveGrupo(), ...chaveSimples()]);
+    expect(
+      tester.getBottomLeft(find.byType(FocusBracketPreview)).dy,
+      // 6 é o anel preto em volta da pílula.
+      lessThanOrEqualTo(tester.getTopLeft(find.byKey(_pill)).dy - 6),
+    );
+    expect(tester.getSize(find.byKey(_open)).height, greaterThanOrEqualTo(48));
+  });
+
+  for (final (name, semis, finalWinner, thirdWinner, label) in [
+    (
+      'vice',
+      const ['t-pedro', myTeam],
+      't-pedro',
+      null,
+      'Pedro & Iago, sets 21, 21, contra '
+          'Lucas & Caio, sua dupla, eliminada, sets 15, 18',
+    ),
+    (
+      'campeão',
+      const ['t-pedro', myTeam],
+      myTeam,
+      null,
+      'Pedro & Iago, eliminada, sets 15, 18, contra '
+          'Lucas & Caio, sua dupla, sets 21, 21',
+    ),
+    (
+      '3º lugar',
+      const ['t-pedro', 't-zeca'],
+      null,
+      myTeam,
+      'Bruno & Dudu, eliminada, sets 15, 18, contra '
+          'Lucas & Caio, sua dupla, sets 21, 21',
+    ),
+  ]) {
+    testWidgets('campanha encerrada: a prévia é a partida do atleta ($name)', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _pumpChave(tester, [
+        ...chaveGrupo(),
+        ...chaveSimples(
+          quarters: const ['t-pedro', 't-bruno', myTeam, 't-zeca'],
+          semis: semis,
+          finalWinner: finalWinner,
+          thirdWinner: thirdWinner,
+        ),
+      ]);
+      expect(
+        tester
+            .widget<FocusBracketPreview>(find.byType(FocusBracketPreview))
+            .caption,
+        thirdWinner == null ? 'Final' : 'Disputa do 3º lugar',
+      );
+      expect(find.bySemanticsLabel(label), findsOneWidget);
+      semantics.dispose();
+    });
+  }
 
   testWidgets('grupos em andamento e chave por gerar', (tester) async {
     await tester.pumpWidget(_sectionOnly(Stream.value(chaveGrupo(open: true))));

@@ -14,6 +14,7 @@ class FocusPreviewSide {
     this.seed,
     this.isMe = false,
     this.lost = false,
+    this.sets = const [],
     this.defined = true,
   });
 
@@ -23,6 +24,10 @@ class FocusPreviewSide {
   final String? seed;
   final bool isMe;
   final bool lost;
+
+  /// Pontos por set. Só aparecem na coluna única: em meia largura o nome da
+  /// dupla vale mais.
+  final List<int> sets;
 
   /// `false` para vaga: "Vencedor do Jogo 12" não é nome de dupla.
   final bool defined;
@@ -119,6 +124,7 @@ class FocusBracketPreview extends StatelessWidget {
                                 ? _Tile(
                                     match: matches[i + c],
                                     showSeeds: hasSeeds,
+                                    showSets: columns == 1,
                                   )
                                 : const SizedBox.shrink(),
                           ),
@@ -136,10 +142,15 @@ class FocusBracketPreview extends StatelessWidget {
 }
 
 class _Tile extends StatelessWidget {
-  const _Tile({required this.match, required this.showSeeds});
+  const _Tile({
+    required this.match,
+    required this.showSeeds,
+    required this.showSets,
+  });
 
   final FocusPreviewMatch match;
   final bool showSeeds;
+  final bool showSets;
 
   @override
   Widget build(BuildContext context) {
@@ -148,6 +159,7 @@ class _Tile extends StatelessWidget {
       s.name.replaceAll('\u00A0', ' '),
       if (s.isMe) 'sua dupla',
       if (s.lost) 'eliminada',
+      if (showSets && s.sets.isNotEmpty) 'sets ${s.sets.join(', ')}',
     ].join(', ');
 
     return Semantics(
@@ -164,7 +176,7 @@ class _Tile extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
-            vertical: 7,
+            vertical: 6,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -219,6 +231,26 @@ class _Tile extends StatelessWidget {
           ),
         ),
       ),
+      if (showSets)
+        for (final points in side.sets) ...[
+          const SizedBox(width: AppSpacing.sm),
+          SizedBox(
+            width: MediaQuery.textScalerOf(context).scale(16),
+            child: Text(
+              '$points',
+              maxLines: 1,
+              softWrap: false,
+              textAlign: TextAlign.end,
+              style: AppTypography.mono(
+                fontSize: 12,
+                height: 1.25,
+                color: side.lost
+                    ? AppColors.onSurfaceMuted
+                    : AppColors.onSurface,
+              ),
+            ),
+          ),
+        ],
     ],
   );
 }

@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../../core/router/routes.dart';
-import '../../../../../core/theme/app_spacing.dart';
 import '../../../domain/tournament_detail_model.dart';
 import '../../../domain/tournament_discovery_models.dart';
 import '../../../domain/tournament_discovery_providers.dart';
@@ -41,23 +40,21 @@ class FocusFasesSection extends ConsumerWidget {
 
     final cards =
         ref.watch(tournamentMatchCardsProvider(tournament.id)).valueOrNull ??
-            const [];
+        const [];
 
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.md),
-      child: KobPhasesPanel(
-        offer: offer,
-        categoryCards: [
-          for (final card in cards)
-            if (card.match.categoryId == categoryId) card,
-        ],
-        athleteTeamIds: athleteTeamIds,
-        bottomPadding: focusBottomClearance(context),
-        onOpenMatch: (matchId) => context.pushNamed(
-          AppRouteNames.athleteMatchDetail,
-          pathParameters: {'matchId': matchId},
-          queryParameters: {AppRoutes.matchDetailFromTournamentQuery: '1'},
-        ),
+    // Sem recuo próprio no topo: a casca já afasta as seções do cabeçalho.
+    return KobPhasesPanel(
+      offer: offer,
+      categoryCards: [
+        for (final card in cards)
+          if (card.match.categoryId == categoryId) card,
+      ],
+      athleteTeamIds: athleteTeamIds,
+      bottomPadding: focusBottomClearance(context),
+      onOpenMatch: (matchId) => context.pushNamed(
+        AppRouteNames.athleteMatchDetail,
+        pathParameters: {'matchId': matchId},
+        queryParameters: {AppRoutes.matchDetailFromTournamentQuery: '1'},
       ),
     );
   }

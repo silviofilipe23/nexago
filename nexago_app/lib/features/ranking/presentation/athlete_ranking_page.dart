@@ -1,35 +1,41 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_radii.dart';
-import '../../../core/theme/app_shadows.dart';
 import '../../../core/theme/app_spacing.dart';
-import 'package:nexago_app/core/theme/app_theme_colors.dart';
+import '../../../core/theme/app_theme_colors.dart';
+import '../../../core/theme/app_typography.dart';
 import '../../../core/ui/app_status_views.dart';
-import '../../../core/ui/nexa_skeleton.dart';
-import '../../arena/presentation/widgets/arena_dashboard_tokens.dart';
 import '../../tournaments/domain/team_profile/team_share_card.dart';
 import '../../tournaments/presentation/team_profile/share/team_share_card_loader_page.dart';
+import '../domain/ranking_field.dart';
 import '../domain/ranking_list_mapper.dart';
 import '../domain/ranking_list_models.dart';
 import '../domain/ranking_logic.dart';
+import '../domain/ranking_movement.dart';
 import '../domain/ranking_providers.dart';
 import '../domain/ranking_story.dart';
 import 'ranking_story_page.dart';
-import 'widgets/ranking_classification_header.dart';
+import 'widgets/ranking_dock.dart';
 import 'widgets/ranking_filters_sheet.dart';
-import 'widgets/ranking_list_tile.dart';
-import 'widgets/ranking_mode_segment.dart';
-import 'widgets/ranking_page_app_bar.dart';
-import 'widgets/ranking_active_filters_row.dart';
-import 'widgets/ranking_podium.dart';
-import 'widgets/ranking_share_position_button.dart';
+import 'widgets/ranking_nav_row.dart';
+import 'widgets/ranking_row.dart';
 import 'widgets/ranking_share_sheet.dart';
-import 'package:nexago_app/core/layout/nexa_content_width.dart';
+import 'widgets/ranking_sheet_header.dart';
+import 'widgets/ranking_stage.dart';
+import 'widgets/ranking_stage_sliver.dart';
 
+/// Ranking em palco: os três primeiros num pódio fixo atrás de uma folha que
+/// sobe por cima dele e encaixa sob a barra flutuante, com a classificação a
+/// partir do 4º. A posição de quem está vendo mora na doca de vidro embaixo.
 class AthleteRankingPage extends ConsumerStatefulWidget {
   const AthleteRankingPage({super.key, this.storyRequest});
 
@@ -41,20 +47,32 @@ class AthleteRankingPage extends ConsumerStatefulWidget {
   ConsumerState<AthleteRankingPage> createState() => _AthleteRankingPageState();
 }
 
-class _AthleteRankingPageState extends ConsumerState<AthleteRankingPage> {
+class _AthleteRankingPageState extends ConsumerState<AthleteRankingPage>
+    with SingleTickerProviderStateMixin {
   final _searchController = TextEditingController();
   final _scrollController = ScrollController();
-  final _userAnchorKey = GlobalKey();
+  final _sheetHeaderKey = GlobalKey();
   var _searchOpen = false;
   var _searchQuery = '';
-  var _userCardFloating = true;
-  String? _floatingSessionKey;
+
+  /// 1 = palco montado; 0 = folha encaixada no topo. A busca fecha o palco:
+  /// ela lista todo mundo, do 1º em diante.
+  late final AnimationController _stageOpen = AnimationController(
+    vsync: this,
+    duration: AppMotion.base,
+    value: 1,
+  );
 
   /// Pedido do story ainda por atender: some ao abrir o editor ou ao ver que
   /// o atleta não está na lista pedida.
   RankingStoryRequest? _storyRequest;
 
-  static const _floatingFooterBottomGap = 8.0;
+  /// Vão entre a barra flutuante e a folha encaixada.
+  static const _sheetGap = 9.0;
+
+  /// Linhas do esqueleto: bastantes para a folha continuar encaixada enquanto
+  /// outro recorte carrega.
+  static const _skeletonRows = 12;
 
   @override
   void initState() {
@@ -62,7 +80,6 @@ class _AthleteRankingPageState extends ConsumerState<AthleteRankingPage> {
     _searchController.addListener(() {
       setState(() => _searchQuery = _searchController.text);
     });
-    _scrollController.addListener(_updateUserCardFloatingState);
     _takeStoryRequest(widget.storyRequest);
   }
 
@@ -118,58 +135,85 @@ class _AthleteRankingPageState extends ConsumerState<AthleteRankingPage> {
   void dispose() {
     _searchController.dispose();
     _scrollController.dispose();
+    _stageOpen.dispose();
     super.dispose();
   }
 
-  void _resetFloatingIfNeeded({
-    required RankingPageFilter filter,
-    required RankingListEntry? userEntry,
-  }) {
-    final sessionKey =
-        '${filter.mode}|${filter.year}|${filter.gender}|${filter.format}|'
-        '${filter.level}|${filter.sport}|${userEntry?.entityId}|'
-        '${userEntry?.rank}';
-    if (_floatingSessionKey == sessionKey) return;
-    _floatingSessionKey = sessionKey;
-    _userCardFloating = true;
-  }
-
-  void _updateUserCardFloatingState() {
-    if (!mounted) return;
-    final context = _userAnchorKey.currentContext;
-    if (context == null) return;
-    final box = context.findRenderObject() as RenderBox?;
-    if (box == null || !box.hasSize) return;
-
-    final anchorTop = box.localToGlobal(Offset.zero).dy;
-    final media = MediaQuery.of(context);
-    final dockLine = media.size.height -
-        RankingListTile.approximateHeight -
-        media.padding.bottom -
-        _floatingFooterBottomGap;
-
-    final shouldFloat = anchorTop > dockLine;
-    if (shouldFloat != _userCardFloating) {
-      setState(() => _userCardFloating = shouldFloat);
-    }
-  }
-
-  void _scheduleFloatingCheck() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _updateUserCardFloatingState();
-    });
-  }
+  /// Rolagem em que a folha está encaixada sob a barra.
+  double get _dockOffset => RankingStage.travel * _stageOpen.value;
 
   void _toggleSearch() {
+    final opening = !_searchOpen;
+    final offset = _scrollController.hasClients ? _scrollController.offset : 0;
     setState(() {
-      _searchOpen = !_searchOpen;
-      if (!_searchOpen) {
+      _searchOpen = opening;
+      if (!opening) {
         _searchController.clear();
         _searchQuery = '';
       }
     });
+    // A folha sai de onde está: o que já rolou sobre o palco vira abertura.
+    if (opening) {
+      _stageOpen.value =
+          (1 - offset / RankingStage.travel).clamp(0, 1).toDouble();
+    }
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
+    final target = opening ? 0.0 : 1.0;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _stageOpen.value = target;
+    } else {
+      _stageOpen.animateTo(target, curve: AppMotion.curve);
+    }
   }
 
+  /// Outro recorte é outra lista: volta para o começo dela, sem desencaixar a
+  /// folha.
+  void _rewindList() {
+    if (!_scrollController.hasClients) return;
+    if (_scrollController.offset > _dockOffset) {
+      _scrollController.jumpTo(_dockOffset);
+    }
+  }
+
+  /// Leva até a linha do atleta, no meio do espaço entre o topo da folha e a
+  /// doca. Quem está no pódio volta para o palco.
+  void _scrollToEntry(
+    RankingListEntry entry,
+    List<RankingListEntry> rows, {
+    required double rowHeight,
+  }) {
+    HapticFeedback.selectionClick();
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    final index = rows.indexWhere((e) => e.rank == entry.rank);
+    var target = 0.0;
+    if (index >= 0) {
+      final header = _sheetHeaderKey.currentContext?.size?.height ?? 0;
+      final visible = position.viewportDimension -
+          header -
+          RankingDock.extentOf(context);
+      target = _dockOffset + (index + 0.5) * rowHeight - visible / 2;
+    }
+    target = target.clamp(position.minScrollExtent, position.maxScrollExtent);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scrollController.jumpTo(target);
+    } else {
+      _scrollController.animateTo(
+        target,
+        duration: AppMotion.slow,
+        curve: AppMotion.curve,
+      );
+    }
+  }
+
+  Future<void> _refresh() async {
+    invalidateRankingListCache(ref);
+    try {
+      await ref.read(rankingListEntriesProvider.future);
+    } catch (_) {
+      // A falha já aparece na folha, com "Tentar novamente".
+    }
+  }
 
   void _openProfile(RankingListEntry entry, RankingListMode mode) {
     final id = entry.entityId.trim();
@@ -220,192 +264,173 @@ class _AthleteRankingPageState extends ConsumerState<AthleteRankingPage> {
     return () => _openProfile(entry, mode);
   }
 
-  Widget _buildUserListSlot({
-    required RankingListEntry userEntry,
-    required RankingListMode mode,
-    required bool floating,
-  }) {
-    if (floating) {
-      return SizedBox(
-        key: _userAnchorKey,
-        height: RankingListTile.approximateHeight,
-      );
-    }
-    return KeyedSubtree(
-      key: _userAnchorKey,
-      child: RankingUserHighlightTile(
-        entry: userEntry,
-        onTap: _profileTap(userEntry, mode),
-      ),
-    );
-  }
+  void _setFilter(RankingPageFilter next) =>
+      ref.read(rankingPageFilterProvider.notifier).state = next;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final filter = ref.watch(rankingPageFilterProvider);
+    ref.listen(rankingPageFilterProvider, (_, _) => _rewindList());
     final entriesAsync = ref.watch(rankingListEntriesProvider);
     final sportCode =
         ref.watch(rankingSportProvider).valueOrNull ?? kDefaultRankingSport;
+    final sportLabel = rankingSportLabel(sportCode);
+
+    // `null` enquanto carrega ou com erro.
+    final entries = entriesAsync.when<List<RankingListEntry>?>(
+      loading: () => null,
+      error: (_, _) => null,
+      data: (entries) => entries,
+    );
+    // Quem tem mais de uma dupla no recorte compartilha a melhor.
+    final myEntry = entries == null
+        ? null
+        : sortedRankingEntries(entries)
+            .where((e) => e.isCurrentUser)
+            .firstOrNull;
+    if (entries != null) {
+      _serveStoryRequest(
+        entriesAsync: entriesAsync,
+        entries: entries,
+        myEntry: myEntry,
+        filter: filter,
+        sportCode: sportCode,
+      );
+    }
+
+    final navTop = math.max(MediaQuery.paddingOf(context).top, AppSpacing.sm);
+    final rowHeight = RankingRow.heightOf(context);
+    final rows = entries == null
+        ? const <RankingListEntry>[]
+        : _searchOpen
+            ? sortedRankingEntries(
+                filterRankingEntriesBySearch(entries, _searchQuery),
+              )
+            : listEntriesFromRank4(entries);
+    // Na busca a lista não é a do recorte: a posição sai de cena.
+    final dockEntry = _searchOpen ? null : myEntry;
+    final bottomPadding = dockEntry != null
+        ? RankingDock.extentOf(context) + AppSpacing.xxl
+        : MediaQuery.paddingOf(context).bottom + AppSpacing.sectionGap;
 
     return Scaffold(
-      backgroundColor: theme.colorScheme.surfaceContainerLowest,
-      appBar: RankingPageAppBar(
-        searchOpen: _searchOpen,
-        searchController: _searchController,
-        onSearchToggle: _toggleSearch,
-        onFilterTap: () => openRankingFilters(context, ref),
-        onShareTap: () => showRankingShareSheet(context),
-        filtersActive: filter.hasActiveFilters,
-        onInfoTap: () => context.pushNamed(
-          AppRouteNames.athleteHowItWorks,
-          queryParameters: const {'aba': 'ranking', 'de': 'ranking'},
-        ),
-      ),
-      body: entriesAsync.when(
-        loading: () => const _RankingLoadingSection(),
-        error: (_, _) => AppErrorView(
-          title: 'Não foi possível carregar',
-          message: 'Não foi possível carregar o ranking.',
-          onRetry: () => ref.invalidate(rankingListEntriesProvider),
-        ),
-        data: (entries) {
-          final visible = filterRankingEntriesBySearch(entries, _searchQuery);
-          final isSearching = _searchQuery.trim().isNotEmpty;
-          final userEntry = visible.where((e) => e.isCurrentUser).firstOrNull;
-          // Quem tem mais de uma dupla no recorte compartilha a melhor.
-          final myEntry = sortedRankingEntries(entries)
-              .where((e) => e.isCurrentUser)
-              .firstOrNull;
-          _serveStoryRequest(
-            entriesAsync: entriesAsync,
-            entries: entries,
-            myEntry: myEntry,
-            filter: filter,
-            sportCode: sportCode,
-          );
-          final userInRest = userEntry != null && userEntry.rank > 3;
-          final showFloatingUserCard =
-              userInRest && _userCardFloating && !isSearching;
-
-          if (userInRest) {
-            _resetFloatingIfNeeded(filter: filter, userEntry: userEntry);
-            _scheduleFloatingCheck();
-          }
-
-          final listBottomPadding = showFloatingUserCard
-              ? RankingListTile.approximateHeight +
-                  MediaQuery.paddingOf(context).bottom +
-                  _floatingFooterBottomGap +
-                  16
-              : 28.0;
-
+      backgroundColor: context.themeColors.canvas,
+      body: NexaReadableInset(
+        builder: (context, inset) {
+          final side = AppSpacing.screenH + inset;
           return Stack(
             children: [
-              RefreshIndicator(
-                color: AppColors.brand,
-                onRefresh: () async {
-                  invalidateRankingListCache(ref);
-                  await ref.read(rankingListEntriesProvider.future);
-                },
-                child: NexaReadableInset(builder: (context, inset) => ListView(
-                  controller: _scrollController,
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: EdgeInsets.fromLTRB(ArenaDashboardTokens.horizontalPadding + inset, 12, ArenaDashboardTokens.horizontalPadding + inset, listBottomPadding),
-                  children: [
-                    RankingModeSegment(
-                      mode: filter.mode,
-                      onChanged: (mode) {
-                        // Formato só existe no modo de duplas — um "trio"
-                        // preso no Individual esvaziaria a lista, e a folha
-                        // esconde a seção nesse modo: ninguém veria por quê.
-                        ref.read(rankingPageFilterProvider.notifier).state =
-                            filter.copyWith(
-                          mode: mode,
-                          format: RankingFormatFilter.all,
-                        );
-                      },
-                    ),
-                    SizedBox(height: 12),
-                    // Esporte e temporada sempre à vista (o esporte mora na
-                    // folha de filtros, e lista vazia de um esporte sem isso
-                    // parece defeito); os recortes ligados viram chips com ×.
-                    RankingActiveFiltersRow(
-                      filter: filter,
-                      sportLabel: rankingSportLabel(sportCode),
-                      onChanged: (next) => ref
-                          .read(rankingPageFilterProvider.notifier)
-                          .state = next,
-                    ),
-                    SizedBox(height: 16),
-                    if (myEntry != null) ...[
-                      RankingSharePositionButton(
-                        rank: myEntry.rank,
-                        onTap: () => _shareMyPosition(
-                          entry: myEntry,
+              const Positioned.fill(child: RankingStageGlow()),
+              Positioned.fill(
+                top: navTop + RankingNavRow.height + _sheetGap,
+                // O raio recorta as linhas nos cantos da folha encaixada.
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(AppRadii.xl),
+                  ),
+                  child: RefreshIndicator(
+                    color: AppColors.brand,
+                    onRefresh: _refresh,
+                    child: CustomScrollView(
+                      controller: _scrollController,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      // A folha pinta por cima do palco.
+                      paintOrder: SliverPaintOrder.lastIsTop,
+                      slivers: [
+                        _stage(
                           entries: entries,
-                          filter: filter,
-                          sportCode: sportCode,
+                          loading: entriesAsync.isLoading,
+                          mode: filter.mode,
                         ),
-                      ),
-                      SizedBox(height: 20),
-                    ],
-                    if (visible.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 24),
-                        child: AppEmptyView(
-                          icon: Icons.leaderboard_outlined,
-                          title: 'Nenhum resultado encontrado',
-                          subtitle: _searchQuery.isNotEmpty
-                              ? 'Nenhum resultado para "$_searchQuery".'
-                              : filter.mode == RankingListMode.teams
-                                  // Com filtro de trio+ ativo, "dupla" mentiria.
-                                  ? (filter.format == RankingFormatFilter.all ||
-                                          filter.format ==
-                                              RankingFormatFilter.dupla
-                                      ? 'Nenhuma dupla no ranking para este filtro.'
-                                      : 'Nenhuma equipe no ranking para este filtro.')
-                                  : 'Nenhum atleta no ranking para este filtro.',
+                        SliverMainAxisGroup(
+                          slivers: [
+                            PinnedHeaderSliver(
+                              child: RankingSheetHeader(
+                                key: _sheetHeaderKey,
+                                filter: filter,
+                                sportLabel: sportLabel,
+                                countLabel: entries == null
+                                    ? null
+                                    : rankingFieldLabel(
+                                        filter: filter,
+                                        entries: entries,
+                                      ),
+                                onModeChanged: (mode) => _setFilter(
+                                  // Formato só existe no modo de duplas — um
+                                  // "trio" preso no Individual esvaziaria a
+                                  // lista, e a folha esconde a seção nesse
+                                  // modo: ninguém veria por quê.
+                                  filter.copyWith(
+                                    mode: mode,
+                                    format: RankingFormatFilter.all,
+                                  ),
+                                ),
+                                onFilterChanged: _setFilter,
+                                onOpenFilters: () =>
+                                    openRankingFilters(context, ref),
+                                horizontalPadding: side,
+                              ),
+                            ),
+                            ..._sheetBody(
+                              entriesAsync: entriesAsync,
+                              entries: entries,
+                              rows: rows,
+                              filter: filter,
+                              rowHeight: rowHeight,
+                              side: side,
+                              bottomPadding: bottomPadding,
+                            ),
+                          ],
                         ),
-                      )
-                    else if (isSearching)
-                      _buildSearchResults(
-                        visible: visible,
-                        filter: filter,
-                      )
-                    else
-                      _buildRankingList(
-                        visible: visible,
-                        filter: filter,
-                        userEntry: userEntry,
-                        userInRest: userInRest,
-                      ),
-                  ],
-                )),
-              ),
-              if (showFloatingUserCard)
-                Positioned(
-                  left: ArenaDashboardTokens.horizontalPadding,
-                  right: ArenaDashboardTokens.horizontalPadding,
-                  bottom: MediaQuery.paddingOf(context).bottom +
-                      _floatingFooterBottomGap,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: AppRadii.lgAll,
-                      boxShadow: AppShadows.floating(context.themeColors),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: AppRadii.lgAll,
-                      // Mesmo fundo da tela: o card fica idêntico à linha da
-                      // lista, só que cobre as linhas que passam por baixo.
-                      child: RankingUserHighlightTile(
-                        entry: userEntry,
-                        onTap: _profileTap(userEntry, filter.mode),
-                        surfaceColor: theme.colorScheme.surfaceContainerLowest,
-                      ),
+                      ],
                     ),
                   ),
                 ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: _dockSwitcher(
+                  dockEntry == null || entries == null
+                      ? null
+                      : RankingDock(
+                          entry: dockEntry,
+                          total: entries.length,
+                          change: rankingLastStageChange(dockEntry, entries),
+                          onLocate: () => _scrollToEntry(
+                            dockEntry,
+                            rows,
+                            rowHeight: rowHeight,
+                          ),
+                          onShare: () => _shareMyPosition(
+                            entry: dockEntry,
+                            entries: entries,
+                            filter: filter,
+                            sportCode: sportCode,
+                          ),
+                        ),
+                ),
+              ),
+              Positioned(
+                top: navTop,
+                left: side,
+                right: side,
+                child: RankingNavRow(
+                  eyebrow: '$sportLabel · '
+                      '${filter.isGeneralMode ? 'Geral' : '${filter.year}'}',
+                  searchOpen: _searchOpen,
+                  searchController: _searchController,
+                  onSearchToggle: _toggleSearch,
+                  onHelp: () => context.pushNamed(
+                    AppRouteNames.athleteHowItWorks,
+                    queryParameters: const {'aba': 'ranking', 'de': 'ranking'},
+                  ),
+                  onShareRanking: () => showRankingShareSheet(context),
+                ),
+              ),
             ],
           );
         },
@@ -413,119 +438,203 @@ class _AthleteRankingPageState extends ConsumerState<AthleteRankingPage> {
     );
   }
 
-  Widget _buildSearchResults({
-    required List<RankingListEntry> visible,
-    required RankingPageFilter filter,
+  /// O palco recua (encolhe e apaga) conforme a folha sobe por cima dele.
+  Widget _stage({
+    required List<RankingListEntry>? entries,
+    required bool loading,
+    required RankingListMode mode,
   }) {
-    final sorted = sortedRankingEntries(visible);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        RankingClassificationHeader(),
-        SizedBox(height: 10),
-        for (final entry in sorted)
-          if (entry.isCurrentUser)
-            RankingUserHighlightTile(
-              entry: entry,
-              onTap: _profileTap(entry, filter.mode),
-            )
-          else
-            RankingListTile(
-              entry: entry,
-              onTap: _profileTap(entry, filter.mode),
-            ),
-      ],
+    final still = MediaQuery.disableAnimationsOf(context);
+    final stage = RankingStage(
+      entries: podiumEntries(entries ?? const []),
+      changeOf: (entry) => rankingLastStageChange(entry, entries ?? const []),
+      loading: entries == null && loading,
+      onEntryTap: (entry) => _openProfile(entry, mode),
+    );
+    return AnimatedBuilder(
+      animation: _stageOpen,
+      builder: (context, _) => SliverRankingBackdrop(
+        extent: _dockOffset,
+        childHeight: RankingStage.height,
+        child: still
+            ? stage
+            : AnimatedBuilder(
+                animation: _scrollController,
+                child: stage,
+                builder: (_, child) {
+                  final offset = _scrollController.hasClients
+                      ? _scrollController.offset
+                      : 0.0;
+                  final covered = 1 -
+                      _stageOpen.value *
+                          (1 - (offset / RankingStage.travel).clamp(0, 1));
+                  return Opacity(
+                    opacity: 1 - 0.6 * covered,
+                    child: Transform.scale(
+                      scale: 1 - 0.08 * covered,
+                      alignment: const Alignment(0, -0.2),
+                      child: child,
+                    ),
+                  );
+                },
+              ),
+      ),
     );
   }
 
-  Widget _buildRankingList({
-    required List<RankingListEntry> visible,
-    required RankingPageFilter filter,
-    required RankingListEntry? userEntry,
-    required bool userInRest,
-  }) {
-    final podium = podiumEntries(visible);
-    final rest = listEntriesFromRank4(visible);
+  /// A doca entra e sai com um fade curto (troca de recorte, busca).
+  Widget _dockSwitcher(Widget? dock) {
+    return AnimatedSwitcher(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : AppMotion.fast,
+      child: dock ?? const SizedBox.shrink(),
+    );
+  }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (podium.isNotEmpty) ...[
-          RankingPodium(
-            entries: podium,
-            onEntryTap: (entry) => _openProfile(entry, filter.mode),
+  List<Widget> _sheetBody({
+    required AsyncValue<List<RankingListEntry>> entriesAsync,
+    required List<RankingListEntry>? entries,
+    required List<RankingListEntry> rows,
+    required RankingPageFilter filter,
+    required double rowHeight,
+    required double side,
+    required double bottomPadding,
+  }) {
+    if (entries == null) {
+      if (entriesAsync.isLoading) {
+        return [
+          _onSheet(
+            SliverFixedExtentList.builder(
+              itemExtent: rowHeight,
+              itemCount: _skeletonRows,
+              itemBuilder: (_, _) =>
+                  RankingRowSkeleton(horizontalPadding: side),
+            ),
           ),
-          SizedBox(height: 24),
-        ],
-        RankingClassificationHeader(),
-        SizedBox(height: 10),
-        for (final entry in rest)
-          if (userInRest && entry.entityId == userEntry!.entityId)
-            _buildUserListSlot(
-              userEntry: userEntry,
-              mode: filter.mode,
-              floating: _userCardFloating,
-            )
-          else
-            RankingListTile(
-              entry: entry,
-              onTap: _profileTap(entry, filter.mode),
+          _SheetTail(minHeight: bottomPadding),
+        ];
+      }
+      return [
+        _SheetTail(
+          minHeight: bottomPadding,
+          child: AppErrorView(
+            title: 'Não foi possível carregar',
+            message: 'Não foi possível carregar o ranking.',
+            onRetry: () => ref.invalidate(rankingListEntriesProvider),
+          ),
+        ),
+      ];
+    }
+    if (entries.isEmpty || (_searchOpen && rows.isEmpty)) {
+      return [
+        _SheetTail(
+          minHeight: bottomPadding,
+          child: AppEmptyView(
+            icon: Icons.leaderboard_outlined,
+            title: 'Nenhum resultado encontrado',
+            subtitle: _emptyMessage(filter),
+          ),
+        ),
+      ];
+    }
+    if (rows.isEmpty) {
+      return [
+        _SheetTail(
+          minHeight: bottomPadding,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: side),
+            child: Text(
+              'Por enquanto, só o pódio pontuou neste ranking.',
+              textAlign: TextAlign.center,
+              style: AppTypography.bodyM.copyWith(
+                color: context.themeColors.onSurfaceMuted,
+              ),
             ),
-      ],
-    );
+          ),
+        ),
+      ];
+    }
+    return [
+      _onSheet(
+        SliverFixedExtentList.builder(
+          itemExtent: rowHeight,
+          itemCount: rows.length,
+          itemBuilder: (_, index) {
+            final entry = rows[index];
+            return RankingRow(
+              key: ValueKey('ranking-row-${entry.rank}'),
+              entry: entry,
+              change: rankingLastStageChange(entry, entries),
+              height: rowHeight,
+              showDivider: index > 0,
+              horizontalPadding: side,
+              onTap: _profileTap(entry, filter.mode),
+            );
+          },
+        ),
+      ),
+      _SheetTail(minHeight: bottomPadding),
+    ];
   }
+
+  String _emptyMessage(RankingPageFilter filter) {
+    if (_searchQuery.isNotEmpty) {
+      return 'Nenhum resultado para "$_searchQuery".';
+    }
+    if (filter.mode == RankingListMode.athletes) {
+      return 'Nenhum atleta no ranking para este filtro.';
+    }
+    // Com filtro de trio+ ativo, "dupla" mentiria.
+    return filter.format == RankingFormatFilter.all ||
+            filter.format == RankingFormatFilter.dupla
+        ? 'Nenhuma dupla no ranking para este filtro.'
+        : 'Nenhuma equipe no ranking para este filtro.';
+  }
+
+  /// O fundo da folha por trás das linhas.
+  Widget _onSheet(Widget sliver) => DecoratedSliver(
+        decoration: BoxDecoration(color: context.themeColors.surfaceCard),
+        sliver: sliver,
+      );
 }
 
-class _RankingLoadingSection extends StatelessWidget {
-  const _RankingLoadingSection();
+/// O fim da folha: completa a tela quando a lista é curta (com [child] no
+/// meio, se houver) e segue além dela, para o repique do iOS não mostrar o
+/// palco por baixo.
+class _SheetTail extends StatelessWidget {
+  const _SheetTail({required this.minHeight, this.child});
+
+  static const _bleed = 600.0;
+
+  final double minHeight;
+  final Widget? child;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        ArenaDashboardTokens.horizontalPadding,
-        12,
-        ArenaDashboardTokens.horizontalPadding,
-        AppSpacing.sectionGap,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    return SliverFillRemaining(
+      hasScrollBody: false,
+      child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          Row(
-            children: [
-              Expanded(child: _PodiumSlotSkeleton(circleSize: 56)),
-              SizedBox(width: AppSpacing.sm),
-              Expanded(child: _PodiumSlotSkeleton(circleSize: 72)),
-              SizedBox(width: AppSpacing.sm),
-              Expanded(child: _PodiumSlotSkeleton(circleSize: 56)),
-            ],
+          Positioned.fill(
+            bottom: -_bleed,
+            child: ColoredBox(color: context.themeColors.surfaceCard),
           ),
-          SizedBox(height: AppSpacing.xxl),
-          for (var i = 0; i < 4; i++) ...[
-            if (i > 0) SizedBox(height: AppSpacing.sm),
-            NexaSkeleton(height: 64, radius: AppRadii.lgAll),
-          ],
+          ConstrainedBox(
+            constraints: BoxConstraints(minHeight: minHeight),
+            child: child == null
+                ? const SizedBox.expand()
+                : Padding(
+                    padding: EdgeInsets.only(
+                      top: AppSpacing.xxl,
+                      bottom: minHeight,
+                    ),
+                    child: Center(child: child),
+                  ),
+          ),
         ],
       ),
-    );
-  }
-}
-
-class _PodiumSlotSkeleton extends StatelessWidget {
-  const _PodiumSlotSkeleton({required this.circleSize});
-
-  final double circleSize;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        NexaSkeleton.circle(size: circleSize),
-        SizedBox(height: AppSpacing.sm),
-        NexaSkeleton(width: circleSize * 0.8, height: 10),
-        SizedBox(height: AppSpacing.xs),
-        NexaSkeleton(width: circleSize * 0.5, height: 14),
-      ],
     );
   }
 }

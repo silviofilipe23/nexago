@@ -87,12 +87,12 @@ void main() {
       (tester) async {
     await pumpPage(tester);
     expect(
-      find.text('Vôlei de praia · ${DateTime.now().year}'),
+      find.text('VÔLEI DE PRAIA · ${DateTime.now().year}'),
       findsOneWidget,
     );
 
     await setFilter(tester, filter().copyWith(year: () => null));
-    expect(find.text('Vôlei de praia · Geral'), findsOneWidget);
+    expect(find.text('VÔLEI DE PRAIA · GERAL'), findsOneWidget);
   });
 
   testWidgets('a tela só mostra o segmento — os recortes moram na folha',
@@ -195,7 +195,7 @@ void main() {
     expect(filter().mode, RankingListMode.teams);
   });
 
-  testWidgets('o ícone da barra avisa que a lista está recortada',
+  testWidgets('o ícone do chip Filtros avisa que a lista está recortada',
       (tester) async {
     await pumpPage(tester);
     expect(find.byIcon(Icons.tune_rounded), findsOneWidget);
@@ -229,7 +229,12 @@ void main() {
     expect(filter().gender, RankingGenderFilter.all);
     expect(filter().level, RankingLevelFilter.open);
     expect(find.text('Feminino'), findsNothing);
-    // Um filtro só: o × dele basta, sem "Limpar".
+    // Ainda há um ligado: "Limpar" fica; sem nenhum, some.
+    expect(find.byKey(const Key('ranking-filter-chips-clear')), findsOneWidget);
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(filter().hasActiveFilters, isFalse);
     expect(find.byKey(const Key('ranking-filter-chips-clear')), findsNothing);
   });
 
@@ -245,7 +250,11 @@ void main() {
       ),
     );
 
-    await tester.tap(find.byKey(const Key('ranking-filter-chips-clear')));
+    // A linha de chips rola na horizontal.
+    final clear = find.byKey(const Key('ranking-filter-chips-clear'));
+    await tester.ensureVisible(clear);
+    await tester.pumpAndSettle();
+    await tester.tap(clear);
     await tester.pumpAndSettle();
 
     expect(filter().gender, RankingGenderFilter.all);
@@ -254,7 +263,7 @@ void main() {
     expect(filter().mode, RankingListMode.teams);
   });
 
-  testWidgets('o botão de compartilhar abre a folha com o recorte da tela',
+  testWidgets('"Compartilhar ranking", no menu, abre a folha com o recorte da tela',
       (tester) async {
     await pumpPage(tester);
     await setFilter(
@@ -262,7 +271,9 @@ void main() {
       filter().copyWith(gender: RankingGenderFilter.mixed),
     );
 
-    await tester.tap(find.byIcon(Icons.ios_share_rounded));
+    await tester.tap(find.byIcon(Icons.more_horiz_rounded));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Compartilhar ranking'));
     await tester.pumpAndSettle();
 
     expect(find.text('Compartilhar ranking'), findsOneWidget);
@@ -275,5 +286,29 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('Ninguém pontuou'), findsOneWidget);
+  });
+
+  testWidgets('chip de contexto abre a folha de filtros', (tester) async {
+    await pumpPage(tester);
+
+    await tester.tap(find.text('Gênero'));
+    await tester.pumpAndSettle();
+    expect(find.text('Aplicar filtros'), findsOneWidget);
+    await tapOption(tester, 'Feminino');
+    await apply(tester);
+
+    expect(filter().gender, RankingGenderFilter.female);
+    // Ligado, o chip vira o próprio valor.
+    expect(find.text('Gênero'), findsNothing);
+    expect(find.text('Feminino'), findsOneWidget);
+  });
+
+  testWidgets('chip de formato só existe em Equipes', (tester) async {
+    await pumpPage(tester);
+    expect(find.text('Formato'), findsNothing);
+
+    await tester.tap(find.text('Equipes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Formato'), findsOneWidget);
   });
 }

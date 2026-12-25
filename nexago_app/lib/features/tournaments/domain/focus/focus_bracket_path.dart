@@ -1,4 +1,7 @@
 import '../../../../core/time/nexago_event_timezone.dart';
+import '../extra_qualifiers_logic.dart';
+import '../overall_qualifiers_logic.dart';
+import '../tournament_group_standings_logic.dart';
 import '../tournament_match.dart';
 import '../tournament_match_display.dart';
 import '../tournament_match_status.dart';
@@ -38,6 +41,29 @@ enum FocusBracketStage {
   ended,
 }
 
+/// O que a fase de grupos já decidiu sobre a vaga do atleta no mata-mata.
+enum FocusGroupSeat {
+  /// O grupo dele ainda joga.
+  open,
+
+  /// O grupo ainda joga, mas o título já não está ao alcance; a disputa de 3º
+  /// lugar é que sai da colocação final.
+  openForThirdPlace,
+
+  /// Grupo encerrado, dentro das vagas; o servidor só o põe na chave quando
+  /// todos os grupos da categoria fecham.
+  qualified,
+
+  /// Grupo encerrado, e a vaga depende da comparação com os outros.
+  undecided,
+
+  /// "Todos contra todos": 3º e 4º do grupo ainda jogam entre si.
+  thirdPlace,
+
+  /// Grupo encerrado, fora das vagas.
+  out,
+}
+
 /// Uma fase do caminho depois da próxima partida.
 class FocusBracketStep {
   const FocusBracketStep({
@@ -45,6 +71,7 @@ class FocusBracketStep {
     this.match,
     this.scheduleTime,
     this.opponentTeamId,
+    this.hasBye = false,
   });
 
   final String label;
@@ -56,6 +83,9 @@ class FocusBracketStep {
 
   /// Só quando a dupla do outro lado já está definida.
   final String? opponentTeamId;
+
+  /// Parte das duplas folga nesta fase, e ainda não se sabe se o atleta é uma.
+  final bool hasBye;
 }
 
 /// Como a campanha terminou.
@@ -78,6 +108,8 @@ class FocusBracketView {
     this.next,
     this.steps = const [],
     this.outcome,
+    this.seat,
+    this.groupsPending = false,
   });
 
   final FocusBracketStage stage;
@@ -90,6 +122,12 @@ class FocusBracketView {
   final TournamentMatch? next;
   final List<FocusBracketStep> steps;
   final FocusBracketOutcome? outcome;
+
+  /// Só em [FocusBracketStage.awaitingSeat], e `null` sem fase de grupos.
+  final FocusGroupSeat? seat;
+
+  /// Algum grupo da categoria ainda não fechou.
+  final bool groupsPending;
 }
 
 bool isThirdPlaceMatch(TournamentMatch m) {
@@ -106,13 +144,17 @@ bool _isDecided(TournamentMatch m) =>
     (m.winnerId?.trim() ?? '').isNotEmpty;
 
 /// [campaignEnded] vem de `athleteFocusCampaignEnded`, a mesma resposta do
-/// Agora: sem ela, quem caiu nos grupos leria "3 vitórias do título".
+/// Agora: sem ela, quem caiu nos grupos leria "3 vitórias do título". Ela só
+/// olha as vagas do título, então aqui a de 3º lugar tem a palavra final.
 FocusBracketView focusBracketViewOf({
   required List<TournamentMatch> matches,
   required String categoryId,
   required Set<String> myTeamIds,
   required bool isDoubleElimination,
   required bool campaignEnded,
+  int qualifiersPerGroup = 2,
+  int overallQualifiers = 0,
+  int extraQualifiers = 0,
 }) {
   final category = [
     for (final m in matches)
@@ -152,7 +194,9 @@ FocusBracketView focusBracketViewOf({
     final wired = path != null && (isDoubleElimination || path.length == wins);
     return FocusBracketView(
       stage: FocusBracketStage.playing,
-      winsToTitle: hasFinal ? wins : null,
+      // `winsToTitleOf` conta por rodada, e a disputa de 3º lugar divide a dela
+      // com a final: quem chega lá pelo grupo, sem derrota na chave, leria 1.
+      winsToTitle: hasFinal && !isThirdPlaceMatch(next) ? wins : null,
       winsDone: mine
           .where(
             (m) =>
@@ -180,7 +224,15 @@ FocusBracketView focusBracketViewOf({
         : const FocusBracketView(stage: FocusBracketStage.awaitingAdvance);
   }
 
-  if (campaignEnded) {
+  final seat = focusGroupSeatOf(
+    category: category,
+    myTeamIds: myTeamIds,
+    campaignEnded: campaignEnded,
+    qualifiersPerGroup: qualifiersPerGroup,
+    overallQualifiers: overallQualifiers,
+    extraQualifiers: extraQualifiers,
+  );
+  if (seat == FocusGroupSeat.out || (seat == null && campaignEnded)) {
     return const FocusBracketView(
       stage: FocusBracketStage.ended,
       outcome: FocusBracketOutcome(),
@@ -196,14 +248,148 @@ FocusBracketView focusBracketViewOf({
           : FocusBracketStage.awaitingDraw,
     );
   }
+  final groupsPending = _anyGroupOpen(category);
+  if (seat == FocusGroupSeat.thirdPlace ||
+      seat == FocusGroupSeat.openForThirdPlace) {
+    final third = bracket.where(isThirdPlaceMatch).first;
+    return FocusBracketView(
+      stage: FocusBracketStage.awaitingSeat,
+      seat: seat,
+      groupsPending: groupsPending,
+      steps: [
+        FocusBracketStep(
+          label: focusBracketPhaseLabel(third, category),
+          match: third,
+          scheduleTime: third.scheduleTime,
+        ),
+      ],
+    );
+  }
   return FocusBracketView(
     stage: FocusBracketStage.awaitingSeat,
-    winsToTitle: hasFinal ? wins : null,
+    seat: seat,
+    groupsPending: groupsPending,
+    // Com folga na primeira rodada o número depende de onde o atleta cair.
+    winsToTitle: hasFinal && !bracket.any((m) => focusIsBye(m, bracket))
+        ? wins
+        : null,
     steps: isDoubleElimination || wins == null
         ? const []
         : _roundSteps(bracket, category, categoryId, wins),
   );
 }
+
+/// Os grupos como o servidor os vê antes de preencher a chave: completo é ter
+/// todos os jogos encerrados E com vencedor.
+bool _anyGroupOpen(List<TournamentMatch> category) {
+  final pool = category.where((m) => m.isPoolMatch).toList();
+  return {for (final m in pool) m.poolId.trim()}.any((id) {
+    final games = [
+      for (final m in pool)
+        if (m.poolId.trim() == id) m,
+    ];
+    return !isPoolRoundRobinComplete(id, teamIdsInPool(games), games);
+  });
+}
+
+/// `null` quando o atleta não está em grupo nenhum.
+///
+/// A classificação é a de [computePoolStandings] e a leitura das vagas é a das
+/// mesmas funções que a seção Grupo consulta.
+FocusGroupSeat? focusGroupSeatOf({
+  required List<TournamentMatch> category,
+  required Set<String> myTeamIds,
+  required bool campaignEnded,
+  required int qualifiersPerGroup,
+  int overallQualifiers = 0,
+  int extraQualifiers = 0,
+}) {
+  final poolId = category
+      .where((m) => m.isPoolMatch && matchSideOfAnyTeam(m, myTeamIds) != null)
+      .firstOrNull
+      ?.poolId
+      .trim();
+  if (poolId == null || poolId.isEmpty) return null;
+  final pool = [
+    for (final m in category)
+      if (m.isPoolMatch && m.poolId.trim() == poolId) m,
+  ];
+  final teamIds = teamIdsInPool(pool);
+
+  // As vagas do mata-mata que este grupo ainda vai preencher, por colocação.
+  final slots = [
+    for (final m in category)
+      if (!m.isPoolMatch)
+        for (final (id, description) in [
+          (m.teamAId, m.teamADescription),
+          (m.teamBId, m.teamBDescription),
+        ])
+          if (id.trim().isEmpty)
+            if (_groupSlot.firstMatch(description?.trim() ?? '') case final s?)
+              if (s[2] == poolId)
+                (place: int.parse(s[1]!), third: isThirdPlaceMatch(m)),
+  ];
+
+  if (!isPoolRoundRobinComplete(poolId, teamIds, pool)) {
+    if (!campaignEnded) return FocusGroupSeat.open;
+    return slots.any((s) => s.third)
+        ? FocusGroupSeat.openForThirdPlace
+        : FocusGroupSeat.out;
+  }
+
+  final rank =
+      computePoolStandings(
+        poolId,
+        teamIds,
+        pool,
+      ).indexWhere(myTeamIds.contains) +
+      1;
+  // A vaga desenhada na chave vale mais que a regra declarada na categoria.
+  final mine = slots.where((s) => s.place == rank);
+  if (mine.isNotEmpty) {
+    return mine.every((s) => s.third)
+        ? FocusGroupSeat.thirdPlace
+        : FocusGroupSeat.qualified;
+  }
+  if (campaignEnded) return FocusGroupSeat.out;
+
+  final byComparison = overallQualifiers > 0
+      ? overallQualificationOf(categoryMatches: category, myTeamIds: myTeamIds)
+      : isExtraQualifiersMode(
+          qualifiersPerGroup: qualifiersPerGroup,
+          extraQualifiers: extraQualifiers,
+        )
+      ? extraQualificationOf(
+          categoryMatches: category,
+          myTeamIds: myTeamIds,
+          qualifiersPerGroup: qualifiersPerGroup,
+          extraQualifiers: extraQualifiers,
+        )
+      : null;
+  return switch (byComparison) {
+    OverallQualification.qualified => FocusGroupSeat.qualified,
+    OverallQualification.eliminated => FocusGroupSeat.out,
+    OverallQualification.open => FocusGroupSeat.undecided,
+    null =>
+      rank <= qualifiersPerGroup
+          ? FocusGroupSeat.qualified
+          : FocusGroupSeat.out,
+  };
+}
+
+/// Folga: partida da primeira rodada com um lado só ocupado, por dupla ou por
+/// vaga de grupo. Nas rodadas seguintes o lado vazio espera um vencedor.
+bool focusIsBye(TournamentMatch match, List<TournamentMatch> bracket) {
+  if (isThirdPlaceMatch(match) || isFinalMatchTypeOf(match)) return false;
+  if (bracket.any((m) => !isThirdPlaceMatch(m) && m.round < match.round)) {
+    return false;
+  }
+  return _isEmptySide(match.teamAId, match.teamADescription) !=
+      _isEmptySide(match.teamBId, match.teamBDescription);
+}
+
+bool _isEmptySide(String id, String? description) =>
+    id.trim().isEmpty && (description?.trim() ?? '').isEmpty;
 
 /// A próxima partida quando a fiação não leva ao título: disputa de 3º lugar,
 /// torneio antigo sem `winnerAdvance` ou planta quebrada.
@@ -304,6 +490,7 @@ List<FocusBracketStep> _roundSteps(
         label: focusBracketPhaseLabel(inRound.first, category),
         match: only,
         scheduleTime: times.length == 1 ? times.single : null,
+        hasBye: inRound.any((m) => focusIsBye(m, bracket)),
       ),
     );
   }
@@ -444,11 +631,9 @@ FocusBracketRound? focusCurrentRoundOf(
 /// Um bye fica `Scheduled` para sempre: contá-lo como aberto prenderia a prévia
 /// na primeira rodada.
 bool _isPlayable(TournamentMatch m) {
-  if (!_isPending(m)) return false;
-  bool empty(String id, String? description) =>
-      id.isEmpty && (description?.trim() ?? '').isEmpty;
-  return !empty(m.teamAId, m.teamADescription) &&
-      !empty(m.teamBId, m.teamBDescription);
+  return _isPending(m) &&
+      !_isEmptySide(m.teamAId, m.teamADescription) &&
+      !_isEmptySide(m.teamBId, m.teamBDescription);
 }
 
 /// "17:00" no fuso do evento, com o dia à parte quando não é hoje

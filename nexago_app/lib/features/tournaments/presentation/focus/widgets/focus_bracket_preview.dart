@@ -13,6 +13,7 @@ class FocusPreviewSide {
     required this.name,
     this.seed,
     this.isMe = false,
+    this.won = false,
     this.lost = false,
     this.sets = const [],
     this.defined = true,
@@ -23,6 +24,7 @@ class FocusPreviewSide {
   /// "1ºA".
   final String? seed;
   final bool isMe;
+  final bool won;
   final bool lost;
 
   /// Pontos por set. Só aparecem na coluna única: em meia largura o nome da
@@ -218,7 +220,9 @@ class _Tile extends StatelessWidget {
           style: AppTypography.soraRegular(
             fontSize: 12,
             height: 1.25,
-            fontWeight: side.isMe
+            fontWeight: side.lost
+                ? FontWeight.w400
+                : side.isMe || side.won
                 ? FontWeight.w700
                 : side.defined
                 ? FontWeight.w600
@@ -231,6 +235,12 @@ class _Tile extends StatelessWidget {
           ),
         ),
       ),
+      // O resultado não pode depender só do cinza: ele também é a cor da vaga
+      // ainda sem dupla.
+      if (side.won) ...[
+        const SizedBox(width: AppSpacing.xs),
+        const Icon(Icons.check_rounded, size: 14, color: AppColors.win),
+      ],
       if (showSets)
         for (final points in side.sets) ...[
           const SizedBox(width: AppSpacing.sm),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../../core/theme/app_colors.dart';
+import '../../../../../core/theme/app_radii.dart';
 import '../../../../../core/theme/app_spacing.dart';
 import '../../../../../core/theme/app_typography.dart';
 import '../focus_palette.dart';
@@ -29,8 +30,7 @@ class FocusBracketHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final total = done + wins <= _maxMarkers ? done + wins : wins;
-    final won = total - wins;
+    final fits = done + wins <= _maxMarkers;
     final title = wins == 1 ? 'vitória\ndo título' : 'vitórias\ndo título';
 
     return Semantics(
@@ -87,25 +87,60 @@ class FocusBracketHero extends StatelessWidget {
               ),
             ],
           ),
-          if (total <= _maxMarkers)
-            Wrap(
-              spacing: 6,
-              children: [
-                for (var i = 0; i < total; i++)
+          Wrap(
+            spacing: 6,
+            runSpacing: AppSpacing.xs,
+            children: [
+              // Sem caber uma a uma, as conquistadas viram um marcador com a
+              // conta: o que se ouve continua desenhado.
+              if (fits)
+                for (var i = 0; i < done; i++)
+                  _Marker(number: i + 1, state: _MarkerState.done)
+              else if (done > 0)
+                _DoneCount(done),
+              if (wins <= _maxMarkers)
+                for (var i = 0; i < wins; i++)
                   _Marker(
-                    number: i + 1,
-                    state: i < won
-                        ? _MarkerState.done
-                        : i == won && started
+                    number: done + i + 1,
+                    state: i == 0 && started
                         ? _MarkerState.current
                         : _MarkerState.ahead,
                   ),
-              ],
-            ),
+            ],
+          ),
         ],
       ),
     );
   }
+}
+
+/// "3 ✓": as vitórias já conquistadas num marcador só.
+class _DoneCount extends StatelessWidget {
+  const _DoneCount(this.count);
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: _Marker._size,
+    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+    decoration: const BoxDecoration(
+      color: AppColors.win,
+      borderRadius: AppRadii.pillAll,
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          '$count',
+          textScaler: TextScaler.noScaling,
+          style: AppTypography.mono(fontSize: 12, color: AppColors.canvas),
+        ),
+        const SizedBox(width: 2),
+        const Icon(Icons.check_rounded, size: 16, color: AppColors.canvas),
+      ],
+    ),
+  );
 }
 
 enum _MarkerState { done, current, ahead }

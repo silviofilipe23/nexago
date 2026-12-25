@@ -12,7 +12,6 @@ import '../../../domain/focus/focus_bracket_path.dart';
 import '../../../domain/focus/focus_campaign_ended.dart';
 import '../../../domain/focus/focus_court_label.dart';
 import '../../../domain/focus/focus_double_elimination.dart';
-import '../../../domain/focus/focus_now_state.dart';
 import '../../../domain/tournament_detail_model.dart';
 import '../../../domain/tournament_detail_logic.dart';
 import '../../../domain/tournament_discovery_providers.dart';
@@ -22,8 +21,8 @@ import '../../../domain/tournament_match_display.dart';
 import '../../../domain/tournament_match_status.dart';
 import '../../../domain/tournament_matches_logic.dart';
 import '../../widgets/bracket/double_elimination_bracket_view.dart';
-import '../focus_arena_directions.dart';
 import '../focus_bottom_clearance.dart';
+import '../focus_court_action.dart';
 import '../focus_primary_action.dart';
 import '../focus_rosters.dart';
 import '../focus_section.dart';
@@ -31,7 +30,6 @@ import '../widgets/focus_bracket_hero.dart';
 import '../widgets/focus_bracket_path.dart';
 import '../widgets/focus_bracket_preview.dart';
 import '../widgets/focus_duo.dart';
-import '../widgets/focus_glyph.dart';
 import '../widgets/focus_lives_card.dart';
 import '../widgets/focus_pass.dart';
 import '../widgets/focus_quiet_pass.dart';
@@ -75,11 +73,11 @@ class _FocusChaveSectionState extends ConsumerState<FocusChaveSection> {
     final cardsAsync = ref.watch(
       tournamentMatchCardsProvider(widget.tournament.id),
     );
-    return cardsAsync.when(
-      loading: () => const Center(
-        child: CircularProgressIndicator(color: AppColors.brand),
-      ),
-      error: (_, _) => Center(
+    // Falha com a chave já na tela não a derruba: o sinal da arena cai o tempo
+    // todo, e o último dado bom vale mais que um aviso.
+    return switch (cardsAsync.valueOrNull) {
+      final List<TournamentMatchCardViewModel> cards => _body(cards),
+      null when cardsAsync.hasError => Center(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xxl),
           child: Text(
@@ -91,8 +89,10 @@ class _FocusChaveSectionState extends ConsumerState<FocusChaveSection> {
           ),
         ),
       ),
-      data: _body,
-    );
+      null => const Center(
+        child: CircularProgressIndicator(color: AppColors.brand),
+      ),
+    };
   }
 
   Widget _body(List<TournamentMatchCardViewModel> cards) {
@@ -132,12 +132,23 @@ class _FocusChaveSectionState extends ConsumerState<FocusChaveSection> {
         overallQualifiers: offer?.overallQualifiers ?? 0,
         extraQualifiers: offer?.extraQualifiers ?? 0,
       ),
+      qualifiersPerGroup: offer?.qualifiersPerGroup ?? 2,
+      overallQualifiers: offer?.overallQualifiers ?? 0,
+      extraQualifiers: offer?.extraQualifiers ?? 0,
     );
 
     // A partida do passe; sem ela, o próximo jogo do atleta na categoria (ainda
     // nos grupos, a quadra que interessa é a de lá).
-    final court = focusCourtShortLabelOf(
-      (view.next ?? pickAthleteFocusNextMatch(matches, teamIds))?.courtName,
+    final nextId = view.next?.id;
+    final courtAction = focusCourtActionOf(
+      tournament: widget.tournament,
+      cards: [
+        for (final c in cards)
+          if (c.match.categoryId == categoryId &&
+              (nextId == null || c.match.id == nextId))
+            c,
+      ],
+      athleteTeamIds: teamIds,
     );
     final showsBracket = _showsBracket && bracket.isNotEmpty;
 
@@ -151,14 +162,7 @@ class _FocusChaveSectionState extends ConsumerState<FocusChaveSection> {
       child: FocusPrimaryActionPublisher(
         section: FocusSection.chave,
         // Sobre a chave inteira a pílula cobriria os jogos.
-        action: court == null || showsBracket
-            ? null
-            : FocusPrimaryAction(
-                label: 'Quadra $court',
-                semanticLabel: 'Como chegar na quadra $court',
-                icon: FocusGlyph.route,
-                onPressed: () => openFocusArenaDirections(widget.tournament),
-              ),
+        action: showsBracket ? null : courtAction,
         child: showsBracket
             ? _FullBracket(
                 tournamentId: widget.tournament.id,
@@ -189,6 +193,7 @@ class _FocusChaveSectionState extends ConsumerState<FocusChaveSection> {
     final now = DateTime.now();
     final next = view.next;
     final wins = view.winsToTitle;
+    final seat = view.seat;
     // Na disputa de 3º lugar já não há "vidas": o lado da chave não decide nada.
     final standing =
         isDouble &&
@@ -198,7 +203,16 @@ class _FocusChaveSectionState extends ConsumerState<FocusChaveSection> {
         : null;
     // Encerrada a campanha, a prévia fica na rodada em que o atleta parou: a
     // próxima em aberto já é a história de outras duplas.
-    final round = focusCurrentRoundOf(bracket, next ?? view.outcome?.match);
+    final round = focusCurrentRoundOf(
+      bracket,
+      next ??
+          view.outcome?.match ??
+          // Quem só disputa o 3º lugar vê a disputa dele, não a final.
+          (seat == FocusGroupSeat.thirdPlace ||
+                  seat == FocusGroupSeat.openForThirdPlace
+              ? view.steps.first.match
+              : null),
+    );
     // Rodada de um jogo só que já está no passe: a prévia o repetiria inteiro.
     final repeatsPass =
         round?.total == 1 && round?.matches.single.id == next?.id;
@@ -236,6 +250,7 @@ class _FocusChaveSectionState extends ConsumerState<FocusChaveSection> {
                 now,
                 isFirst: i == 0,
                 seated: next != null,
+                seat: seat,
                 isLast: i == view.steps.length - 1,
               ),
             ),
@@ -320,6 +335,7 @@ class _FocusChaveSectionState extends ConsumerState<FocusChaveSection> {
     DateTime now, {
     required bool isFirst,
     required bool seated,
+    required FocusGroupSeat? seat,
     required bool isLast,
   }) {
     final clock = step.scheduleTime == null
@@ -335,13 +351,21 @@ class _FocusChaveSectionState extends ConsumerState<FocusChaveSection> {
     ];
     final unlock = seated || !isFirst
         ? 'Vença para desbloquear'
-        : 'Classifique-se para desbloquear';
+        : switch (seat) {
+            FocusGroupSeat.qualified ||
+            FocusGroupSeat.thirdPlace => 'Confronto a definir',
+            FocusGroupSeat.undecided => 'Depende dos outros grupos',
+            FocusGroupSeat.openForThirdPlace =>
+              'Sai da classificação final do grupo',
+            _ => 'Classifique-se para desbloquear',
+          };
     return FocusBracketLockedStep(
       title: step.label,
       // A primeira diz a regra; nas outras ela é a mesma, e o que se souber da
       // partida vale mais.
       subtitle: [
         if (isFirst || facts.isEmpty) unlock,
+        if (step.hasBye && !seated) 'Quem folga entra na fase seguinte',
         if (facts.isNotEmpty) facts.join(' · '),
       ].join('\n'),
       time: clock?.time,
@@ -362,12 +386,6 @@ class _FocusChaveSectionState extends ConsumerState<FocusChaveSection> {
     FocusRosters rosters,
     Set<String> teamIds,
   ) {
-    final groupsOpen = matches.any(
-      (m) =>
-          m.isPoolMatch &&
-          !TournamentMatchStatus.isCompleted(m.status) &&
-          !TournamentMatchStatus.isCanceled(m.status),
-    );
     return switch (view.stage) {
       FocusBracketStage.ended => _endedPass(
         view.outcome ?? const FocusBracketOutcome(),
@@ -383,20 +401,7 @@ class _FocusChaveSectionState extends ConsumerState<FocusChaveSection> {
             'grupo.',
       ),
       FocusBracketStage.awaitingDraw => const FocusPendingPass(),
-      FocusBracketStage.awaitingSeat when groupsOpen =>
-        const FocusBracketLockedPass(
-          title: 'Sua vaga sai do grupo',
-          message:
-              'A chave já está desenhada. Classifique-se e o seu primeiro '
-              'confronto aparece aqui.',
-        ),
-      FocusBracketStage.awaitingSeat when matches.any((m) => m.isPoolMatch) =>
-        const FocusPendingPass(),
-      FocusBracketStage.awaitingSeat => const FocusBracketLockedPass(
-        title: 'Você ainda não está na chave',
-        message:
-            'Assim que a sua dupla entrar num confronto, ele aparece aqui.',
-      ),
+      FocusBracketStage.awaitingSeat => _awaitingSeatPass(view),
       FocusBracketStage.awaitingAdvance => const FocusBracketLockedPass(
         title: 'Próximo confronto a definir',
         message:
@@ -417,6 +422,53 @@ class _FocusChaveSectionState extends ConsumerState<FocusChaveSection> {
                     'Quando o organizador gerar os jogos eliminatórios desta '
                     'categoria, eles aparecem aqui.',
               ),
+    };
+  }
+
+  /// Só quem ainda joga no grupo lê "classifique-se": a chave demora a ser
+  /// preenchida porque espera o último grupo, não porque falte algo ao atleta.
+  Widget _awaitingSeatPass(FocusBracketView view) {
+    final confrontation = view.groupsPending
+        ? 'O confronto sai quando os outros grupos fecharem.'
+        : 'A fase de grupos terminou. O confronto aparece aqui assim que a chave for '
+              'preenchida.';
+    return switch (view.seat) {
+      FocusGroupSeat.open => const FocusBracketLockedPass(
+        title: 'Sua vaga sai do grupo',
+        message:
+            'A chave já está desenhada. Classifique-se e o seu primeiro '
+            'confronto aparece aqui.',
+      ),
+      FocusGroupSeat.openForThirdPlace => const FocusBracketLockedPass(
+        icon: FocusLockedPassIcon.none,
+        title: 'O grupo ainda decide',
+        message:
+            'A final já não está ao alcance. Quem joga a disputa do 3º lugar '
+            'sai da classificação final do grupo.',
+      ),
+      FocusGroupSeat.qualified => FocusBracketLockedPass(
+        icon: FocusLockedPassIcon.check,
+        title: 'Você está classificado',
+        message: confrontation,
+      ),
+      FocusGroupSeat.undecided => FocusBracketLockedPass(
+        icon: FocusLockedPassIcon.none,
+        title: 'Sua vaga depende dos outros grupos',
+        message: view.groupsPending
+            ? 'O seu grupo fechou. A resposta sai quando os outros fecharem.'
+            : 'A fase de grupos terminou. A resposta aparece aqui assim que a chave '
+                  'for preenchida.',
+      ),
+      FocusGroupSeat.thirdPlace => FocusBracketLockedPass(
+        icon: FocusLockedPassIcon.none,
+        title: 'Você disputa o 3º lugar',
+        message: confrontation,
+      ),
+      FocusGroupSeat.out || null => const FocusBracketLockedPass(
+        title: 'Você ainda não está na chave',
+        message:
+            'Assim que a sua dupla entrar num confronto, ele aparece aqui.',
+      ),
     };
   }
 
@@ -497,7 +549,9 @@ class _FocusChaveSectionState extends ConsumerState<FocusChaveSection> {
         final seed = focusGroupSeedOf(slot);
         return FocusPreviewSide(
           seed: seed,
-          name: seed == null
+          name: focusIsBye(m, bracket) && (slot?.trim() ?? '').isEmpty
+              ? 'Folga'
+              : seed == null
               // Meia largura não comporta "Vencedor do Jogo 28".
               ? (focusSlotSourceLabel(m, side, bracket) ?? 'A definir')
                     .replaceFirst('Vencedor do', 'Venc.')
@@ -514,13 +568,14 @@ class _FocusChaveSectionState extends ConsumerState<FocusChaveSection> {
           fallback: rosters.nameOf(id),
         ),
         isMe: teamIds.contains(id),
+        won: TournamentMatchStatus.isCompleted(m.status) && winner == id,
         lost:
             TournamentMatchStatus.isCompleted(m.status) &&
             winner.isNotEmpty &&
             winner != id,
         sets: [
           if (TournamentMatchStatus.isCompleted(m.status))
-            for (final s in matchClosedSets(m)) side == 'A' ? s.a : s.b,
+            for (final s in matchClosedDisplaySets(m)) side == 'A' ? s.a : s.b,
         ],
       );
     }

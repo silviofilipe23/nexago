@@ -354,16 +354,22 @@ class _LockedStepPainter extends CustomPainter {
       old.isLast != isLast;
 }
 
+/// O cadeado diz "falta você conquistar": quem já passou leva o check, e quem só
+/// espera os outros não leva nada.
+enum FocusLockedPassIcon { lock, check, none }
+
 /// Passe tracejado para quando a chave ainda não tem o que mostrar ao atleta.
 class FocusBracketLockedPass extends StatelessWidget {
   const FocusBracketLockedPass({
     super.key,
     required this.title,
     required this.message,
+    this.icon = FocusLockedPassIcon.lock,
   });
 
   final String title;
   final String message;
+  final FocusLockedPassIcon icon;
 
   @override
   Widget build(BuildContext context) => FocusLockedPassBorder(
@@ -375,17 +381,25 @@ class FocusBracketLockedPass extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
+              Row(
                 children: [
-                  ExcludeSemantics(
-                    child: FocusGlyphIcon(
-                      FocusGlyph.lock,
-                      size: 24,
-                      color: AppColors.onSurfaceMuted,
+                  if (icon != FocusLockedPassIcon.none) ...[
+                    ExcludeSemantics(
+                      child: icon == FocusLockedPassIcon.check
+                          ? const Icon(
+                              Icons.check_rounded,
+                              size: 24,
+                              color: AppColors.win,
+                            )
+                          : const FocusGlyphIcon(
+                              FocusGlyph.lock,
+                              size: 24,
+                              color: AppColors.onSurfaceMuted,
+                            ),
                     ),
-                  ),
-                  SizedBox(width: AppSpacing.sm),
-                  Expanded(child: FocusPassLabel('MATA-MATA')),
+                    const SizedBox(width: AppSpacing.sm),
+                  ],
+                  const Expanded(child: FocusPassLabel('MATA-MATA')),
                 ],
               ),
               const SizedBox(height: AppSpacing.xl),

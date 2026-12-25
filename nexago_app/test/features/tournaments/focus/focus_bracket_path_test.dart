@@ -202,6 +202,107 @@ void main() {
     });
   });
 
+  group('focusGroupSeatOf', () {
+    FocusGroupSeat? seat(
+      List<TournamentMatchCardViewModel> cards, {
+      bool ended = false,
+      int perGroup = 2,
+      int overall = 0,
+      int extra = 0,
+      Set<String> me = const {myTeam},
+    }) => focusGroupSeatOf(
+      category: _m(cards),
+      myTeamIds: me,
+      campaignEnded: ended,
+      qualifiersPerGroup: perGroup,
+      overallQualifiers: overall,
+      extraQualifiers: extra,
+    );
+
+    test('meu grupo aberto, fechado dentro e fechado fora', () {
+      expect(seat(chaveDoisGrupos(myOpen: true)), FocusGroupSeat.open);
+      expect(seat(chaveDoisGrupos()), FocusGroupSeat.qualified);
+      expect(seat(chaveDoisGrupos(myPlace: 2)), FocusGroupSeat.qualified);
+      expect(seat(chaveDoisGrupos(myPlace: 3)), FocusGroupSeat.out);
+      expect(seat(chaveDoisGrupos(), me: const {'x'}), isNull);
+    });
+
+    test('jogo encerrado sem vencedor não fecha o grupo', () {
+      final cards = [
+        for (final c in chaveDoisGrupos())
+          if (c.match.matchNumber != 5) c,
+        chaveMatch(
+          5,
+          round: 0,
+          poolId: 'B',
+          a: 't-bruno',
+          b: 't-igor',
+          status: 'Completed',
+        ),
+      ];
+      expect(seat(cards), FocusGroupSeat.open);
+    });
+
+    test('vaga que depende da comparação entre grupos fica em aberto', () {
+      // As vagas desses modos não citam o grupo ("2º · melhor campanha").
+      final cards = [
+        for (final c in chaveDoisGrupos(myPlace: 2))
+          if (c.match.isPoolMatch) c,
+        chaveMatch(
+          7,
+          type: 'Final',
+          slotA: '1º · melhor campanha',
+          slotB: '2º · melhor campanha',
+        ),
+      ];
+      expect(seat(cards, extra: 1), FocusGroupSeat.undecided);
+      expect(seat(cards, overall: 2), FocusGroupSeat.undecided);
+      // O 1º do grupo tem vaga direta no modo de vagas extras.
+      final first = [
+        for (final c in chaveDoisGrupos())
+          if (c.match.isPoolMatch) c,
+        cards.last,
+      ];
+      expect(seat(first, extra: 1), FocusGroupSeat.qualified);
+    });
+
+    test('vaga já ocupada por outra dupla não é mais do atleta', () {
+      final cards = chaveTodosContraTodos(
+        order: const ['t-pedro', 't-bruno', myTeam, 't-vini'],
+      );
+      expect(seat(cards, ended: true), FocusGroupSeat.thirdPlace);
+      final taken = [
+        ...cards.take(cards.length - 1),
+        chaveMatch(
+          cards.last.match.matchNumber,
+          type: 'Third Place',
+          a: 't-vini',
+          b: 't-igor',
+          slotA: '3º Grupo A',
+          slotB: '4º Grupo A',
+        ),
+      ];
+      expect(seat(taken, ended: true), FocusGroupSeat.out);
+    });
+  });
+
+  test('folga só existe na primeira rodada', () {
+    final bracket = [
+      for (final m in _m(chaveDeGruposComBye()))
+        if (!m.isPoolMatch) m,
+    ];
+    expect(
+      [
+        for (final m in bracket)
+          if (focusIsBye(m, bracket)) m.matchNumber,
+      ],
+      [4, 6],
+    );
+    final v = _view(chaveDeGruposComBye());
+    expect(v.winsToTitle, isNull);
+    expect(v.steps.map((s) => s.hasBye), [true, false, false]);
+  });
+
   group('focusBracketViewOf — dupla eliminação', () {
     test('invicto segue pela chave dos vencedores', () {
       final v = _view(chaveDupla(), isDouble: true);

@@ -1,3 +1,4 @@
+import 'package:nexago_app/features/tournaments/data/tournament_match_mapper.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_match.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_match_card_view_model.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_match_set.dart';
@@ -310,5 +311,224 @@ List<TournamentMatchCardViewModel> chaveGrupo({bool open = false}) => [
     sets: open ? const [] : const [(15, 21), (18, 21)],
     at: hojeAs(12),
     court: '4',
+  ),
+];
+
+/// Jogo de grupo como o gerador grava: `round` 0 sempre. [winner] encerra.
+TournamentMatchCardViewModel chaveJogoDeGrupo(
+  int number,
+  String pool,
+  String a,
+  String b, {
+  String? winner,
+}) => chaveMatch(
+  number,
+  round: 0,
+  poolId: pool,
+  a: a,
+  b: b,
+  winner: winner,
+  sets: winner == null
+      ? const []
+      : winner == a
+      ? const [(21, 15), (21, 18)]
+      : const [(15, 21), (18, 21)],
+  court: '4',
+  at: hojeAs(9 + number % 6),
+);
+
+/// Dois grupos de três, passam dois. O atleta está no B e termina em
+/// [myPlace]; [myOpen] deixa um jogo dele por jogar, e [othersOpen], um do A.
+/// As vagas do mata-mata só são preenchidas com os dois grupos completos.
+List<TournamentMatchCardViewModel> chaveDoisGrupos({
+  int myPlace = 1,
+  bool myOpen = false,
+  bool othersOpen = true,
+}) => [
+  chaveJogoDeGrupo(1, 'A', 't-pedro', 't-vini', winner: 't-pedro'),
+  chaveJogoDeGrupo(2, 'A', 't-pedro', 't-gabriel', winner: 't-pedro'),
+  chaveJogoDeGrupo(
+    3,
+    'A',
+    't-vini',
+    't-gabriel',
+    winner: othersOpen ? null : 't-vini',
+  ),
+  chaveJogoDeGrupo(
+    4,
+    'B',
+    myTeam,
+    't-bruno',
+    winner: myPlace == 1 ? myTeam : 't-bruno',
+  ),
+  chaveJogoDeGrupo(5, 'B', 't-bruno', 't-igor', winner: 't-bruno'),
+  chaveJogoDeGrupo(
+    6,
+    'B',
+    myTeam,
+    't-igor',
+    winner: myOpen
+        ? null
+        : myPlace == 3
+        ? 't-igor'
+        : myTeam,
+  ),
+  chaveMatch(
+    7,
+    slotA: '1º Grupo A',
+    slotB: '2º Grupo B',
+    winnerTo: 9,
+    winnerSlot: 'A',
+    loserTo: 10,
+    loserSlot: 'A',
+    at: hojeAs(16),
+    court: '1',
+  ),
+  chaveMatch(
+    8,
+    slotA: '1º Grupo B',
+    slotB: '2º Grupo A',
+    winnerTo: 9,
+    winnerSlot: 'B',
+    loserTo: 10,
+    loserSlot: 'B',
+    at: hojeAs(17),
+    court: '2',
+  ),
+  chaveMatch(9, type: 'Final', round: 2, at: hojeAs(19)),
+  chaveMatch(10, type: 'Third Place', round: 2, at: hojeAs(18)),
+];
+
+/// "Todos contra todos" (`buildRoundRobinMatches`): um grupo só e, em cima
+/// dele, a final (1º × 2º) e, com quatro ou mais, a disputa de 3º (3º × 4º).
+///
+/// [order] é a classificação final; [open] deixa por jogar o último jogo, entre
+/// o 1º e o 2º. [filled] é depois de o servidor preencher as vagas.
+List<TournamentMatchCardViewModel> chaveTodosContraTodos({
+  required List<String> order,
+  bool open = false,
+  bool filled = false,
+}) {
+  var number = 1;
+  final games = [
+    for (var i = order.length - 2; i >= 0; i--)
+      for (var j = order.length - 1; j > i; j--)
+        chaveJogoDeGrupo(
+          number++,
+          'A',
+          order[i],
+          order[j],
+          winner: open && i == 0 && j == 1 ? null : order[i],
+        ),
+  ];
+  String at(int place) => filled ? order[place - 1] : '';
+  return [
+    ...games,
+    chaveMatch(
+      number,
+      type: 'Final',
+      a: at(1),
+      b: at(2),
+      slotA: '1º Grupo A',
+      slotB: '2º Grupo A',
+      at: hojeAs(19),
+      court: 'Quadra Central',
+    ),
+    if (order.length >= 4)
+      chaveMatch(
+        number + 1,
+        type: 'Third Place',
+        a: at(3),
+        b: at(4),
+        slotA: '3º Grupo A',
+        slotB: '4º Grupo A',
+        at: hojeAs(18),
+        court: '3',
+      ),
+  ];
+}
+
+/// Três grupos de dois classificados: seis vagas numa chave de oito, então as
+/// duas melhores campanhas folgam (`rankedQualifierEntrants`). O grupo B do
+/// atleta ainda joga.
+List<TournamentMatchCardViewModel> chaveDeGruposComBye() => [
+  chaveJogoDeGrupo(1, 'A', 't-pedro', 't-vini', winner: 't-pedro'),
+  chaveJogoDeGrupo(2, 'B', myTeam, 't-bruno'),
+  chaveJogoDeGrupo(3, 'C', 't-marcos', 't-zeca'),
+  chaveMatch(4, slotA: '1º · melhor campanha', winnerTo: 8, winnerSlot: 'A'),
+  chaveMatch(
+    5,
+    slotA: '2º · melhor campanha',
+    slotB: '2º · 2ª melhor campanha',
+    winnerTo: 8,
+    winnerSlot: 'B',
+  ),
+  chaveMatch(6, slotA: '1º · 2ª melhor campanha', winnerTo: 9, winnerSlot: 'A'),
+  chaveMatch(
+    7,
+    slotA: '1º · 3ª melhor campanha',
+    slotB: '2º · 3ª melhor campanha',
+    winnerTo: 9,
+    winnerSlot: 'B',
+  ),
+  chaveMatch(
+    8,
+    round: 2,
+    slotA: '1º · melhor campanha',
+    winnerTo: 10,
+    winnerSlot: 'A',
+  ),
+  chaveMatch(
+    9,
+    round: 2,
+    slotA: '1º · 2ª melhor campanha',
+    winnerTo: 10,
+    winnerSlot: 'B',
+  ),
+  chaveMatch(10, type: 'Final', round: 3, at: hojeAs(19)),
+  chaveMatch(11, type: 'Third Place', round: 3),
+];
+
+/// Final de beach tennis decidida no super tie-break, lida pelo mapper: o set
+/// decisivo é gravado 1×0, com os pontos em `tb`, e a partida leva o perfil
+/// carimbado pelo servidor.
+List<TournamentMatchCardViewModel> chaveSuperTiebreak() => [
+  TournamentMatchCardViewModel(
+    match: TournamentMatchMapper.fromMap('j1', {
+      'tournamentId': 't1',
+      'categoryId': 'cat',
+      'round': 1,
+      'matchType': 'Final',
+      'poolId': '',
+      'isGroupMatch': false,
+      'matchNumber': 1,
+      'teamAId': 't-pedro',
+      'teamBId': myTeam,
+      'status': 'Completed',
+      'winnerId': myTeam,
+      'bestOf': 3,
+      'scoringProfile': {
+        'kind': 'sets_games',
+        'bestOf': 3,
+        'gamesPerSet': 6,
+        'winByGames': 2,
+        'tiebreakAtGames': 6,
+        'tiebreakTo': 7,
+        'noAd': true,
+        'decidingSet': 'super_tiebreak',
+        'superTiebreakTo': 10,
+      },
+      'sets': [
+        {'a': 4, 'b': 6},
+        {'a': 6, 'b': 3},
+        {
+          'a': 0,
+          'b': 1,
+          'tb': {'a': 7, 'b': 10},
+        },
+      ],
+    }),
+    teamA: duo(chaveDuos['t-pedro']!),
+    teamB: duo(chaveDuos[myTeam]!),
   ),
 ];

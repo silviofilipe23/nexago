@@ -1,9 +1,7 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -101,15 +99,7 @@ void main() {
   // estoura" medido nela não diz nada sobre o aparelho.
   setUpAll(() async {
     await initializeDateFormatting('pt_BR');
-    for (final (family, file) in const [
-      ('Sora', 'Sora/Sora-Variable'),
-      ('JetBrains Mono', 'JetBrainsMono/JetBrainsMono-ExtraBold'),
-    ]) {
-      final bytes = File('assets/fonts/$file.ttf').readAsBytesSync();
-      await (FontLoader(
-        family,
-      )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
-    }
+    await loadArenaFonts();
   });
 
   testWidgets('o sino segue de verdade; o toque no cartão e na fita abre a '
@@ -162,7 +152,7 @@ void main() {
     expect(follows.followed, ['u1:q1', 'u1:s15']);
     expect(find.textContaining('partida '), findsNothing);
 
-    await tester.tap(find.text('Feminino B'));
+    await tester.tap(find.text('Feminino B · Grupo A · 1º set'));
     await _settle(tester);
     expect(find.text('partida q1'), findsOneWidget);
     router.pop();
@@ -189,8 +179,9 @@ void main() {
 
       expect(find.text('3 quadras ao vivo'), findsOneWidget);
       expect(tester.getTopLeft(_live('central')).dx, 20);
-      expect(find.text('Misto A'), findsOneWidget);
-      expect(find.text(' · 2º set'), findsOneWidget);
+      // O número e o grupo são como o organizador e o atleta chamam o jogo.
+      expect(find.text('Jogo 11'), findsOneWidget);
+      expect(find.text('Misto A · Grupo A · 2º set'), findsOneWidget);
       expect(find.text('Assistir'), findsOneWidget);
       // A ponta da próxima aparece na tela.
       expect(tester.getTopLeft(_live('q1')).dx, lessThan(390));
@@ -230,7 +221,7 @@ void main() {
         tester.getSemantics(find.byType(FocusArenaLiveCard)),
         isSemantics(
           label:
-              'Quadra Central, ao vivo. Misto A. '
+              'Quadra Central, ao vivo. Jogo 11. Misto A, Grupo A. '
               'Duda & Theo contra Mel & Raul. '
               'Placar: 1 a 0, 2º set 7 a 5. Ver partida',
           isButton: true,
@@ -268,7 +259,7 @@ void main() {
       expect(
         tester.getSemantics(find.byType(FocusArenaLiveCard)).label,
         contains(
-          'Sua partida. Masculino C. Lucas & Caio contra Rafa & Leo. '
+          'Sua partida. Jogo 15. Masculino C, Grupo A. Lucas & Caio contra Rafa & Leo. '
           'Placar: 0 a 0, 1º set 14 a 11',
         ),
       );
@@ -408,8 +399,11 @@ void main() {
       );
       expect(mine.highlighted, isTrue);
       expect(find.text('Você × Rafa\u00A0&\u00A0Leo'), findsOneWidget);
-      expect(find.text('Quadra 3 · Jogo 14'), findsOneWidget);
-      expect(find.text('Quadra 1 · Jogo 15 · Masculino C'), findsOneWidget);
+      expect(find.text('Quadra 3 · Jogo 14 · Grupo B'), findsOneWidget);
+      expect(
+        find.text('Quadra 1 · Jogo 15 · Masculino C · Grupo A'),
+        findsOneWidget,
+      );
       expect(find.text('Feminino B'), findsOneWidget);
     });
 
@@ -441,7 +435,9 @@ void main() {
       expect(find.text('Seguindo'), findsNothing);
       expect(find.byTooltip(label), findsOneWidget);
       expect(
-        tester.getSize(find.bySemanticsLabel('$label. Quadra 3, Jogo 14')),
+        tester.getSize(
+          find.bySemanticsLabel('$label. Quadra 3, Jogo 14, Grupo B'),
+        ),
         const Size(48, 48),
       );
       expect(
@@ -451,7 +447,7 @@ void main() {
       expect(find.byTooltip('Deixar de seguir'), findsOneWidget);
       expect(find.byTooltip('Seguir partida'), findsOneWidget);
       final bell = find.bySemanticsLabel(
-        'Deixar de seguir. Quadra 1, Jogo 15, Masculino C',
+        'Deixar de seguir. Quadra 1, Jogo 15, Masculino C, Grupo A',
       );
       expect(tester.getSize(bell).height, greaterThanOrEqualTo(48));
       expect(tester.getSize(bell).width, greaterThanOrEqualTo(48));
@@ -619,7 +615,10 @@ void main() {
       }
       expect(tester.takeException(), isNull);
       // A última fita termina acima da pílula e do dock.
-      expect(tester.getBottomLeft(_next('s2')).dy, lessThan(640 - 34 - 72));
+      expect(
+        tester.getBottomLeft(find.byType(FocusArenaQueueStrip).last).dy,
+        lessThan(640 - 34 - 72),
+      );
     });
   }
 }

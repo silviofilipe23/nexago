@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
 import 'package:nexago_app/features/tournaments/data/tournament_announcements_repository.dart';
@@ -71,6 +74,7 @@ TournamentMatchCardViewModel arenaMatch(
   DateTime? at,
   List<(int, int)> sets = const [],
   String? aDescription,
+  List<String> kocTeamIds = const [],
 }) => TournamentMatchCardViewModel(
   match: TournamentMatch(
     id: id,
@@ -92,6 +96,7 @@ TournamentMatchCardViewModel arenaMatch(
     scheduleTime: at?.toUtc(),
     courtName: court,
     courtId: courtId,
+    kocTeamIds: kocTeamIds,
   ),
   teamA: duo(a),
   teamB: duo(b),
@@ -158,6 +163,7 @@ Widget arenaApp(
   Map<String, String> myTeams = const {'cat': myTeam},
   double textScale = 1,
   Widget Function(bool autoplay)? video,
+  Stream<List<TournamentMatchCardViewModel>>? updates,
 }) => ProviderScope(
   overrides: [
     tournamentDetailProvider(
@@ -165,7 +171,7 @@ Widget arenaApp(
     ).overrideWith((ref) => Stream.value(arenaTournament(stream: stream))),
     tournamentMatchCardsProvider(
       't1',
-    ).overrideWith((ref) => Stream.value(cards)),
+    ).overrideWith((ref) => updates ?? Stream.value(cards)),
     tournamentUserTeamIdsByCategoryProvider(
       't1',
     ).overrideWith((ref) => Stream.value(myTeams)),
@@ -202,3 +208,16 @@ Widget arenaApp(
     ),
   ),
 );
+
+/// As fontes do app no teste de widget.
+Future<void> loadArenaFonts() async {
+  for (final (family, file) in const [
+    ('Sora', 'Sora/Sora-Variable'),
+    ('JetBrains Mono', 'JetBrainsMono/JetBrainsMono-ExtraBold'),
+  ]) {
+    final bytes = File('assets/fonts/$file.ttf').readAsBytesSync();
+    await (FontLoader(
+      family,
+    )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+  }
+}

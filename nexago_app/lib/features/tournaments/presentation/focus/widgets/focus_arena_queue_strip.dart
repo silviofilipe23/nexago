@@ -94,7 +94,8 @@ class FocusArenaQueueStrip extends StatelessWidget {
         );
         return FocusArenaSurface(
           semanticLabel: [
-            if (isMine) 'Sua partida',
+            // Na rodada King of the Court o título já é "Sua rodada".
+            if (isMine && !match.isKingOfCourt) 'Sua partida',
             time.isEmpty ? 'Horário a definir' : time,
             text.title
                 .replaceAll('\u00A0', ' ')

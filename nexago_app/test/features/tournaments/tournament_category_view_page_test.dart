@@ -7,8 +7,8 @@ import 'package:nexago_app/features/tournaments/domain/tournament_discovery_prov
 import 'package:nexago_app/features/tournaments/domain/tournament_match_card_view_model.dart';
 import 'package:nexago_app/features/tournaments/presentation/tournament_category_view_page.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/bracket/double_elimination_bracket_canvas.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/groups_deck/tournament_groups_deck.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_detail/tournament_match_sequence_list.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_detail/tournament_pool_standings_widgets.dart';
 
 import 'podium/podium_panel_test_support.dart' show loadPodiumFonts;
 import 'podium/podium_view_fixtures.dart';
@@ -92,7 +92,11 @@ void main() {
 
       await tester.tap(find.text('Grupos').first);
       await _settle(tester);
-      expect(find.byType(TournamentPoolStandingsCard), findsNWidgets(2));
+      final deck = tester.widget<TournamentGroupsDeck>(
+        find.byType(TournamentGroupsDeck),
+      );
+      expect(deck.view.pages, hasLength(2));
+      expect(deck.view.totalMatches, 6);
     });
   }
 }

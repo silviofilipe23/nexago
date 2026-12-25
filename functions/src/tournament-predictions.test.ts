@@ -13,12 +13,16 @@ import {
   comparePredictionRanking,
   computeChampionPickPoints,
   computeMatchPickPoints,
+  processBracketPredictionScoring,
   rankPredictionEntries,
+  revokeBracketPredictionCredits,
   snapshotPredictionRanks,
   submitBracketPrediction,
   CHAMPION_PICK_POINTS,
   MATCH_PICK_POINTS,
   RANK_SNAPSHOT_BATCH_SIZE,
+  XP_PREDICTION_CHAMPION_CORRECT,
+  XP_PREDICTION_MATCH_CORRECT,
   type PredictionRankingEntry,
 } from "./tournament-predictions";
 
@@ -148,29 +152,54 @@ test("computeMatchPickPoints não soma pontos quando não há palpite para a par
   assert.equal(computeMatchPickPoints({}, "m1", "team-a"), 0);
 });
 
-test("computeChampionPickPoints soma bônus só na final e quando acerta o campeão", () => {
+// —— bônus de campeão: o palpite dado em CADA final ——
+
+test("computeChampionPickPoints paga o bônus pelo palpite dado naquela final", () => {
   assert.equal(
-    computeChampionPickPoints({championPick: "team-a"}, true, "team-a"),
+    computeChampionPickPoints({picks: {"final-a": "team-a"}}, "final-a", true, "team-a"),
     CHAMPION_PICK_POINTS,
   );
 });
 
-test("computeChampionPickPoints não soma bônus fora da final mesmo acertando o id", () => {
+test("torneio com duas finais: cada final paga o bônus pelo próprio palpite", () => {
+  // O app e o portal gravam em `championPick` o palpite de UMA das finais.
+  const entry = {picks: {"final-a": "team-a", "final-b": "team-c"}, championPick: "team-a"};
+  assert.equal(computeChampionPickPoints(entry, "final-a", true, "team-a"), CHAMPION_PICK_POINTS);
+  assert.equal(computeChampionPickPoints(entry, "final-b", true, "team-c"), CHAMPION_PICK_POINTS);
+});
+
+test("palpite errado na final não leva bônus, mesmo com championPick apontando o vencedor", () => {
+  const entry = {picks: {"final-b": "team-d"}, championPick: "team-c"};
+  assert.equal(computeChampionPickPoints(entry, "final-b", true, "team-c"), 0);
+});
+
+test("sem palpite naquela final, vale o championPick já gravado", () => {
   assert.equal(
-    computeChampionPickPoints({championPick: "team-a"}, false, "team-a"),
-    0,
+    computeChampionPickPoints({championPick: "team-a"}, "final-a", true, "team-a"),
+    CHAMPION_PICK_POINTS,
   );
+  assert.equal(
+    computeChampionPickPoints({picks: {"outra": "team-a"}, championPick: "team-a"}, "final-a", true, "team-a"),
+    CHAMPION_PICK_POINTS,
+  );
+});
+
+test("computeChampionPickPoints não soma bônus fora da final mesmo acertando o palpite", () => {
+  const entry = {picks: {"semi": "team-a"}, championPick: "team-a"};
+  assert.equal(computeChampionPickPoints(entry, "semi", false, "team-a"), 0);
 });
 
 test("computeChampionPickPoints não soma bônus quando erra o campeão", () => {
   assert.equal(
-    computeChampionPickPoints({championPick: "team-b"}, true, "team-a"),
+    computeChampionPickPoints({picks: {"final-a": "team-b"}}, "final-a", true, "team-a"),
     0,
   );
+  assert.equal(computeChampionPickPoints({championPick: "team-b"}, "final-a", true, "team-a"), 0);
 });
 
-test("computeChampionPickPoints não soma bônus sem championPick definido", () => {
-  assert.equal(computeChampionPickPoints({}, true, "team-a"), 0);
+test("computeChampionPickPoints não soma bônus sem palpite nem championPick", () => {
+  assert.equal(computeChampionPickPoints({}, "final-a", true, "team-a"), 0);
+  assert.equal(computeChampionPickPoints({picks: {"final-a": "  "}}, "final-a", true, "team-a"), 0);
 });
 
 // —— formato gravado no doc de entrada ——
@@ -427,4 +456,132 @@ test("os outros motivos de recusa continuam derrubando o lote", async () => {
     submitPicks({comum: "dupla1", inexistente: "dupla1"}),
     (error: {code?: string}) => error.code === "not-found",
   );
+});
+
+// ─────────────── pontuação das finais (torneio com várias categorias) ───────────────
+
+const FINAL_POINTS = MATCH_PICK_POINTS + CHAMPION_PICK_POINTS;
+const FINAL_XP = XP_PREDICTION_MATCH_CORRECT + XP_PREDICTION_CHAMPION_CORRECT;
+const ENTRY_PATH = "tournamentPredictions/t1/entries/u1";
+const SUMMARY_PATH = "users/u1/gamification/summary";
+
+function finalEventPath(matchId: string): string {
+  return `users/u1/gamification_events/${bracketPredictionEventId(matchId, "u1")}`;
+}
+
+/** Entrada de quem palpitou nas duas finais; `championPick` é o palpite de uma só. */
+function seedTwoFinalsEntry(extra: Record<string, unknown> = {}): FakeFirestore {
+  const fake = new FakeFirestore({applyFieldTransforms: true});
+  fake.seedDoc(ENTRY_PATH, {
+    userId: "u1",
+    score: 0,
+    picks: {"final-a": "dupla-a1", "final-b": "dupla-b1"},
+    championPick: "dupla-a1",
+    ...extra,
+  });
+  return fake;
+}
+
+async function completeFinal(fake: FakeFirestore, matchId: string, winnerId: string): Promise<void> {
+  await processBracketPredictionScoring({
+    db: fake as never,
+    matchId,
+    match: {tournamentId: "t1", matchType: "Final", status: "Completed", winnerId},
+  });
+}
+
+test("acertar as duas finais do torneio vale 1 + 3 em cada uma", async () => {
+  const fake = seedTwoFinalsEntry();
+
+  await completeFinal(fake, "final-a", "dupla-a1");
+  await completeFinal(fake, "final-b", "dupla-b1");
+
+  assert.equal(fake.store.get(ENTRY_PATH)?.score, 2 * FINAL_POINTS);
+  assert.equal(fake.store.get(SUMMARY_PATH)?.xp, 2 * FINAL_XP);
+  assert.equal(fake.store.get(finalEventPath("final-b"))?.scorePoints, FINAL_POINTS);
+});
+
+test("errar uma das finais não tira o bônus da outra", async () => {
+  const fake = seedTwoFinalsEntry();
+
+  await completeFinal(fake, "final-a", "dupla-a2");
+  await completeFinal(fake, "final-b", "dupla-b1");
+
+  assert.equal(fake.store.get(ENTRY_PATH)?.score, FINAL_POINTS);
+  assert.equal(fake.store.has(finalEventPath("final-a")), false);
+});
+
+test("reentrega do trigger não pontua a final duas vezes", async () => {
+  const fake = seedTwoFinalsEntry();
+
+  await completeFinal(fake, "final-b", "dupla-b1");
+  await completeFinal(fake, "final-b", "dupla-b1");
+
+  assert.equal(fake.store.get(ENTRY_PATH)?.score, FINAL_POINTS);
+  assert.equal(fake.store.get(SUMMARY_PATH)?.xp, FINAL_XP);
+});
+
+test("final que pagou só o acerto recebe a diferença do bônus ao ser repontuada", async () => {
+  // Como ficou quem acertou a segunda final antes da correção: 1 ponto e 10 de XP.
+  const fake = seedTwoFinalsEntry({score: FINAL_POINTS + MATCH_PICK_POINTS});
+  fake.seedDoc(SUMMARY_PATH, {xp: FINAL_XP + XP_PREDICTION_MATCH_CORRECT, level: 0});
+  fake.seedDoc(finalEventPath("final-b"), {
+    type: "BRACKET_PREDICTION_CORRECT",
+    matchId: "final-b",
+    tournamentId: "t1",
+    scorePoints: MATCH_PICK_POINTS,
+    xp: XP_PREDICTION_MATCH_CORRECT,
+  });
+
+  await completeFinal(fake, "final-b", "dupla-b1");
+  await completeFinal(fake, "final-b", "dupla-b1");
+
+  assert.equal(fake.store.get(ENTRY_PATH)?.score, 2 * FINAL_POINTS);
+  assert.equal(fake.store.get(SUMMARY_PATH)?.xp, 2 * FINAL_XP);
+  // O evento passa a registrar o total pago: é dele que a reversão de W.O. lê o que desfazer.
+  assert.equal(fake.store.get(finalEventPath("final-b"))?.scorePoints, FINAL_POINTS);
+  assert.equal(fake.store.get(finalEventPath("final-b"))?.xp, FINAL_XP);
+});
+
+test("evento sem o valor pago registrado não recebe complemento", async () => {
+  const fake = seedTwoFinalsEntry({score: MATCH_PICK_POINTS});
+  fake.seedDoc(finalEventPath("final-b"), {type: "BRACKET_PREDICTION_CORRECT", matchId: "final-b"});
+
+  await completeFinal(fake, "final-b", "dupla-b1");
+
+  assert.equal(fake.store.get(ENTRY_PATH)?.score, MATCH_PICK_POINTS);
+});
+
+test("reverter a final desfaz tudo o que ela pagou, inclusive o complemento do bônus", async () => {
+  const fake = seedTwoFinalsEntry({score: MATCH_PICK_POINTS});
+  fake.seedDoc(SUMMARY_PATH, {xp: XP_PREDICTION_MATCH_CORRECT, level: 0});
+  fake.seedDoc(finalEventPath("final-b"), {
+    type: "BRACKET_PREDICTION_CORRECT",
+    matchId: "final-b",
+    tournamentId: "t1",
+    scorePoints: MATCH_PICK_POINTS,
+    xp: XP_PREDICTION_MATCH_CORRECT,
+  });
+  await completeFinal(fake, "final-b", "dupla-b1");
+
+  const revoked = await revokeBracketPredictionCredits({db: fake as never, matchId: "final-b", tournamentId: "t1"});
+
+  assert.equal(revoked, 1);
+  assert.equal(fake.store.get(ENTRY_PATH)?.score, 0);
+  assert.equal(fake.store.get(SUMMARY_PATH)?.xp, 0);
+  assert.equal(fake.store.has(finalEventPath("final-b")), false);
+});
+
+test("final do Rei/Rainha da Praia não pontua palpite, nem ao repontuar à mão", async () => {
+  // O trigger já barra pelo tipo; o script de repontuação chama a função direto.
+  const fake = seedTwoFinalsEntry({picks: {"final-rei": "kobside_a_c"}, championPick: "kobside_a_c"});
+
+  await processBracketPredictionScoring({
+    db: fake as never,
+    matchId: "final-rei",
+    match: {tournamentId: "t1", matchType: "kob_final", status: "Completed", winnerId: "kobside_a_c"},
+  });
+
+  assert.equal(fake.store.get(ENTRY_PATH)?.score, 0);
+  assert.equal(fake.store.has(finalEventPath("final-rei")), false);
 });

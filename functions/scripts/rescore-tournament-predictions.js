@@ -13,6 +13,11 @@
  * pelos docs `users/{uid}/gamification_events/{eventId}`: rodar de novo não
  * pontua duas vezes, e partidas já creditadas pelo trigger são ignoradas.
  *
+ * Também completa a final que pagou MENOS do que vale hoje. Em torneio com
+ * várias categorias o bônus de campeão (+3) saía em uma final só; quem acertou
+ * as outras ficou com 1 ponto no lugar de 4. O evento guarda o que foi pago, e
+ * só a diferença entra.
+ *
  * Rode DEPOIS de `backfill-prediction-picks-map.js` — sem os picks no mapa
  * `picks` não há o que pontuar.
  *
@@ -34,6 +39,7 @@ const {
   processBracketPredictionScoring,
 } = require("../lib/tournament-predictions");
 const {isFinalMatchType} = require("../lib/tournament-completion");
+const {isFixedTeamDuelMatch} = require("../lib/match-status");
 
 function argValue(flag) {
   const i = process.argv.indexOf(flag);
@@ -66,17 +72,23 @@ async function listTournamentIds() {
   return parents.map((p) => p.id);
 }
 
-/** Partidas concluídas com vencedor definido — o mesmo recorte que faria o
- * trigger disparar. Filtra `status` em memória pra não exigir índice composto. */
+/** Concluída, com vencedor, entre equipes de verdade: o mesmo recorte que faria
+ * o trigger disparar. Rei/Rainha da Praia e rodada KOTC não recebem palpite. */
+function isScorable(m) {
+  return (
+    String(m.status) === "Completed" &&
+    Boolean(String(m.winnerId || "").trim()) &&
+    isFixedTeamDuelMatch(m.matchType)
+  );
+}
+
+/** Filtra em memória pra não exigir índice composto. */
 async function completedMatches(tournamentId) {
   const snap = await db
     .collection(matchesPath())
     .where("tournamentId", "==", tournamentId)
     .get();
-  return snap.docs.filter((d) => {
-    const m = d.data();
-    return String(m.status) === "Completed" && String(m.winnerId || "").trim();
-  });
+  return snap.docs.filter((d) => isScorable(d.data()));
 }
 
 /** Quanto ESTE passe creditaria — só pra relatar no dry-run. O crédito real
@@ -93,13 +105,19 @@ async function previewPoints(tournamentId, matchDoc) {
   for (const e of entries.docs) {
     const pontos =
       computeMatchPickPoints(e.data(), matchDoc.id, winnerId) +
-      computeChampionPickPoints(e.data(), isFinal, winnerId);
+      computeChampionPickPoints(e.data(), matchDoc.id, isFinal, winnerId);
     if (pontos <= 0) continue;
-    // Já creditado pelo trigger? Então este passe não faria nada.
+    // Já creditado por inteiro pelo trigger? Então este passe não faria nada.
     const ev = await db
       .doc(`users/${e.id}/gamification_events/bracket_prediction_${matchDoc.id}_${e.id}`)
       .get();
-    if (!ev.exists) pending++;
+    if (!ev.exists) {
+      pending++;
+      continue;
+    }
+    // Evento sem o valor pago registrado não é completado (ver `paidCreditOf`).
+    const {scorePoints: pago, xp} = ev.data();
+    if (typeof pago === "number" && typeof xp === "number" && pago < pontos) pending++;
   }
   return pending;
 }
@@ -124,14 +142,23 @@ async function main() {
 
       console.log(
         `${APPLY ? "credita" : "dry-run"} ${tid}/${matchDoc.id}: ` +
-          `${pending} palpite(s) acertaram e ainda não foram pontuados`,
+          `${pending} palpite(s) acertaram e ainda não foram pontuados por inteiro`,
       );
       if (!APPLY) continue;
+
+      // Relê a partida: a lista foi lida no começo, e um W.O. revertido no
+      // meio do caminho deixaria aqui um vencedor que já não vale.
+      const fresh = await matchDoc.ref.get();
+      const match = fresh.data();
+      if (!match || !isScorable(match) || String(match.winnerId) !== String(matchDoc.data().winnerId)) {
+        console.log(`skip ${tid}/${matchDoc.id} (partida mudou durante o passe)`);
+        continue;
+      }
 
       await processBracketPredictionScoring({
         db,
         matchId: matchDoc.id,
-        match: matchDoc.data(),
+        match,
       });
       creditedMatches += 1;
     }

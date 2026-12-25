@@ -30,4 +30,8 @@ abstract final class FocusPalette {
 
   /// Segundo avatar da dupla do atleta (o primeiro é `onSurface`).
   static const Color avatarMate = Color(0xFFC9C9D1);
+
+  /// Quadra com câmera no ar (Arena): o cartão e o botão redondo sobre ele.
+  static const Color cameraSurface = Color(0xFF35110E);
+  static const Color cameraRaised = Color(0xFF54201B);
 }

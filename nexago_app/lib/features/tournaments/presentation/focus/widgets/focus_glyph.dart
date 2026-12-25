@@ -21,6 +21,9 @@ enum FocusGlyph {
   megaphone,
   lock,
   ball,
+  play,
+  bell,
+  bellOn,
 }
 
 class FocusGlyphIcon extends StatelessWidget {
@@ -237,6 +240,50 @@ class _GlyphPainter extends CustomPainter {
             ..cubicTo(15.5, 14, 18.5, 13.5, 20, 13)
             ..moveTo(12, 12)
             ..cubicTo(8.5, 14, 7.5, 17, 9, 20),
+          stroke,
+        );
+      case FocusGlyph.play:
+        canvas.drawPath(
+          Path()
+            ..moveTo(8, 5.5)
+            ..lineTo(8, 18.5)
+            ..lineTo(18.5, 12)
+            ..close(),
+          stroke,
+        );
+      case FocusGlyph.bell || FocusGlyph.bellOn:
+        final body = Path()
+          ..moveTo(6.5, 10)
+          ..arcToPoint(
+            const Offset(17.5, 10),
+            radius: const Radius.circular(5.5),
+          )
+          ..cubicTo(17.5, 15, 19.5, 16, 19.5, 16)
+          ..lineTo(4.5, 16)
+          ..cubicTo(4.5, 16, 6.5, 15, 6.5, 10)
+          ..close();
+        // Ligado, o sino fica cheio e ganha as ondas: a forma muda, e não só a
+        // cor, porque as duas pílulas são escuras.
+        if (glyph == FocusGlyph.bellOn) {
+          canvas.drawPath(body, fill);
+          canvas.drawPath(
+            Path()
+              ..moveTo(5, 2.5)
+              ..quadraticBezierTo(2.5, 5, 2.5, 8.5)
+              ..moveTo(19, 2.5)
+              ..quadraticBezierTo(21.5, 5, 21.5, 8.5),
+            stroke,
+          );
+        }
+        canvas.drawPath(body, stroke);
+        canvas.drawPath(
+          Path()
+            ..moveTo(10, 19.5)
+            ..arcToPoint(
+              const Offset(14, 19.5),
+              radius: const Radius.circular(2.2),
+              clockwise: false,
+            ),
           stroke,
         );
     }

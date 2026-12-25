@@ -240,3 +240,13 @@ class _Avatars extends StatelessWidget {
     );
   }
 }
+
+/// A dupla em uma linha ou, com nomes longos, um atleta por linha: a mesma
+/// quebra do [FocusDuo], para quem mostra só os nomes (a Arena).
+List<String> focusDuoLines(
+  List<TournamentMatchCardPlayerViewModel> players, {
+  required String fallback,
+}) {
+  final lines = FocusDuo._duoLines(players);
+  return lines.isEmpty ? [focusDuoLabel(players, fallback: fallback)] : lines;
+}

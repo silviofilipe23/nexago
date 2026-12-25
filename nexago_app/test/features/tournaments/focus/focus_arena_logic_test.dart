@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexago_app/features/tournaments/domain/focus/focus_arena_logic.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_detail_tabs_logic.dart';
+import 'package:nexago_app/features/tournaments/domain/tournament_live_stream.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_match.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_match_status.dart';
 
@@ -15,6 +16,8 @@ TournamentMatch _match({
   String poolId = '',
   bool isGroupMatch = false,
   int round = 1,
+  String courtId = '',
+  String teamAId = 'a',
 }) {
   return TournamentMatch(
     id: id,
@@ -23,7 +26,7 @@ TournamentMatch _match({
     round: round,
     matchType: matchType,
     poolId: poolId,
-    teamAId: 'a',
+    teamAId: teamAId,
     teamBId: 'b',
     status: status,
     resultA: '',
@@ -33,6 +36,7 @@ TournamentMatch _match({
     scheduleTime: scheduleTime,
     matchStartedAt: matchStartedAt,
     courtName: courtName,
+    courtId: courtId,
   );
 }
 
@@ -70,10 +74,11 @@ void main() {
         tournamentRunningToday: true,
       );
 
-      expect(
-        upcoming.map((m) => m.id),
-        ['agendada', 'sem-horario-20', 'sem-horario-30'],
-      );
+      expect(upcoming.map((m) => m.id), [
+        'agendada',
+        'sem-horario-20',
+        'sem-horario-30',
+      ]);
     });
 
     test('não repete o que já está em quadra', () {
@@ -152,49 +157,136 @@ void main() {
     });
   });
 
-  group('focusArenaHeadline', () {
-    test('conta as partidas em quadra, no plural certo', () {
-      expect(focusArenaHeadline(4), '4 partidas em quadra agora.');
-      expect(focusArenaHeadline(1), '1 partida em quadra agora.');
-    });
-
-    test('sem nada em quadra, não inventa número', () {
-      expect(focusArenaHeadline(0), 'Nenhuma partida em quadra agora.');
-    });
-  });
-
-  group('focusArenaSegmentLabel', () {
-    test('cada segmento carrega a própria contagem', () {
-      expect(focusArenaSegmentLabel(FocusArenaSegment.live, 4), '4 EM QUADRA');
+  group('focusArenaTitle', () {
+    test('conta quadras, no plural certo', () {
+      expect(focusArenaTitle(const []), 'Nenhum jogo agora');
       expect(
-        focusArenaSegmentLabel(FocusArenaSegment.upcoming, 3),
-        '3 A SEGUIR',
+        focusArenaTitle([_match(id: 'a', courtName: '1')]),
+        '1 quadra ao vivo',
+      );
+      expect(
+        focusArenaTitle([
+          _match(id: 'a', courtName: '1'),
+          _match(id: 'b', courtName: '2'),
+        ]),
+        '2 quadras ao vivo',
+      );
+    });
+
+    test('dois jogos abertos na mesma quadra são uma quadra', () {
+      expect(
+        focusArenaTitle([
+          _match(id: 'a', courtName: '1'),
+          _match(id: 'b', courtName: '1'),
+        ]),
+        '1 quadra ao vivo',
+      );
+    });
+
+    test('jogo sem quadra marcada também está em alguma', () {
+      expect(
+        focusArenaTitle([_match(id: 'a', courtName: '1'), _match(id: 'b')]),
+        '2 quadras ao vivo',
       );
     });
   });
 
-  group('focusArenaInitialSegment', () {
-    test('abre em Ao vivo quando há partida em quadra', () {
-      expect(
-        focusArenaInitialSegment(liveCount: 2, upcomingCount: 5),
-        FocusArenaSegment.live,
+  group('câmera e ordem', () {
+    const stream = TournamentLiveStream(videoId: 'x', courtId: 'q2');
+    final other = _match(id: 'outro', status: 'In Progress', courtId: 'q1');
+    final mine = _match(
+      id: 'meu',
+      status: 'In Progress',
+      courtId: 'q3',
+      teamAId: 'eu',
+    );
+    final onCamera = _match(id: 'cam', status: 'In Progress', courtId: 'q2');
+
+    test('câmera primeiro, depois a do atleta', () {
+      final ordered = focusArenaLiveOrder(
+        [other, mine, onCamera],
+        stream: stream,
+        myTeamIds: const {'eu'},
       );
+      expect(ordered.map((m) => m.id), ['cam', 'meu', 'outro']);
     });
 
-    test('nada em quadra e fila cheia: abre já em A seguir', () {
-      // Abrir numa lista vazia com a lista cheia a um toque de distância é
-      // esconder o conteúdo atrás de um clique sem motivo.
-      expect(
-        focusArenaInitialSegment(liveCount: 0, upcomingCount: 5),
-        FocusArenaSegment.upcoming,
-      );
+    test('live do torneio inteiro não aponta para partida nenhuma', () {
+      const whole = TournamentLiveStream(videoId: 'x');
+      expect(focusArenaIsOnCamera(whole, onCamera), isFalse);
+      expect(focusArenaIsOnCamera(null, onCamera), isFalse);
+      expect(focusArenaIsOnCamera(stream, onCamera), isTrue);
     });
 
-    test('nada dos dois lados: fica em Ao vivo', () {
-      expect(
-        focusArenaInitialSegment(liveCount: 0, upcomingCount: 0),
-        FocusArenaSegment.live,
-      );
+    test('na quadra da câmera, só o jogo em andamento', () {
+      final waiting = _match(id: 'w', courtId: 'q2');
+      expect(focusArenaIsOnCamera(stream, waiting), isFalse);
     });
+  });
+
+  group('fila', () {
+    FocusArenaQueueText text(
+      TournamentMatch m, {
+      String? a = 'Bia & Lara',
+      String? b = 'Nina & Ju',
+    }) => focusArenaQueueTextOf(
+      m,
+      sideA: a,
+      sideB: b,
+      categoryName: 'Feminino B',
+      phase: focusArenaPhaseLabel(m),
+    );
+
+    test('grupo: confronto, quadra, jogo e categoria', () {
+      final t = text(
+        _match(
+          id: 'g',
+          courtName: '1',
+          matchNumber: 15,
+          matchType: 'Group',
+          poolId: 'A',
+          isGroupMatch: true,
+        ),
+      );
+      expect(t.title, 'Bia & Lara × Nina & Ju');
+      expect(t.meta, 'Quadra 1 · Jogo 15 · Feminino B');
+    });
+
+    test('sem dupla nenhuma, o título é a categoria', () {
+      final t = text(
+        _match(id: 'f', matchType: 'Final', matchNumber: 16),
+        a: null,
+        b: null,
+      );
+      expect(t.title, 'Feminino B');
+      expect(t.meta, 'Quadra a definir · Jogo 16 · Final');
+    });
+
+    test('um lado só definido', () {
+      final m = _match(id: 'f', matchType: 'Final');
+      expect(text(m, a: null).title, 'A definir × Nina & Ju');
+      expect(text(m, b: null).title, 'Bia & Lara × a definir');
+    });
+
+    test('rodada King of the Court: a fase no título, sem "Jogo N"', () {
+      final t = text(
+        _match(id: 'k', matchType: 'koc_round', matchNumber: 3, poolId: 'A'),
+        a: null,
+        b: null,
+      );
+      expect(t.title, 'Classificatória · Rodada 3');
+      expect(t.meta, 'Quadra a definir · Feminino B');
+    });
+  });
+
+  test('fase do mata-mata sai da contagem de jogos da rodada', () {
+    final quarters = [
+      for (var i = 0; i < 4; i++)
+        _match(id: 'k$i', matchType: 'knockout', round: 2),
+    ];
+    expect(
+      focusArenaPhaseLabel(quarters.first, categoryMatches: quarters),
+      'Quartas de final',
+    );
   });
 }

@@ -74,8 +74,10 @@ class _ScenarioCard extends StatelessWidget {
           // veredito o cartão fica neutro.
           color: switch (scenario.qualifies) {
             true => FocusPalette.winSurface,
-            false => FocusPalette.lossSurface,
-            null => AppColors.surfaceRaised,
+            // Fora das vagas, mas com jogo pela frente: não é o fim da linha.
+            false when (entry.destination ?? '').trim().isEmpty =>
+              FocusPalette.lossSurface,
+            _ => AppColors.surfaceRaised,
           },
           borderRadius: AppRadii.lgAll,
         ),
@@ -147,8 +149,6 @@ class FocusCrossingCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              FocusPassLabel(rows.first.label.toUpperCase()),
-              const SizedBox(height: AppSpacing.xs),
               for (final (index, row) in rows.indexed) ...[
                 if (index > 0)
                   const Divider(
@@ -156,6 +156,13 @@ class FocusCrossingCard extends StatelessWidget {
                     thickness: 1,
                     color: FocusPalette.divider,
                   ),
+                // A fase uma vez só; a final e a disputa de 3º, que dividem a
+                // rodada, cada uma com a sua.
+                if (index == 0 || rows[index - 1].label != row.label) ...[
+                  if (index > 0) const SizedBox(height: 14),
+                  FocusPassLabel(row.label.toUpperCase()),
+                  const SizedBox(height: AppSpacing.xs),
+                ],
                 _matchup(row),
               ],
             ],

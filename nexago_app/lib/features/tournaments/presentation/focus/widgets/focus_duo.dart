@@ -15,14 +15,31 @@ String focusDuoLabel(
   List<TournamentMatchCardPlayerViewModel> players, {
   required String fallback,
 }) {
-  final names = [
-    for (final p in players)
-      if (p.name.trim().isNotEmpty) p.name.trim(),
-  ].take(2).toList();
+  final names = _namesOf(players);
   if (names.isEmpty) return fallback;
   if (names.length == 1) return names.single;
-  final [a, b] = [for (final n in names) n.replaceAll(' ', '\u00A0')];
-  return '$a\u00A0& $b';
+  return _pairLabel(names[0], names[1]);
+}
+
+List<String> _namesOf(List<TournamentMatchCardPlayerViewModel> players) => [
+  for (final p in players)
+    if (p.name.trim().isNotEmpty) p.name.trim(),
+].take(2).toList();
+
+String _pairLabel(String a, String b) => [
+  for (final n in [a, b]) n.replaceAll(' ', '\u00A0'),
+].join('\u00A0& ');
+
+/// Até aqui "A & B" cabe numa linha na metade do passe.
+const int _oneLineMax = 16;
+
+/// Dois nomes em uma linha ou, quando longos, um por linha. É a quebra de todo
+/// o Focus; quem tem o elenco usa [focusDuoLines].
+List<String> focusNameLines(String a, String b) {
+  final label = _pairLabel(a, b);
+  if (label.length <= _oneLineMax) return [label];
+  final cut = label.indexOf('& ') + 1;
+  return [label.substring(0, cut), label.substring(cut + 1)];
 }
 
 /// Um lado do confronto: os dois avatares e o nome embaixo.
@@ -83,7 +100,12 @@ class FocusDuo extends StatelessWidget {
           ? CrossAxisAlignment.end
           : CrossAxisAlignment.start,
       children: [
-        _Avatars(players: players, isMe: isMe, surface: surface),
+        FocusDuoAvatars(
+          players: players,
+          tone: isMe ? FocusDuoTone.me : FocusDuoTone.rival,
+          surface: surface,
+          reservePair: false,
+        ),
         const SizedBox(height: 6),
         if (lines.isEmpty)
           Text(
@@ -136,109 +158,17 @@ class FocusDuo extends StatelessWidget {
     );
   }
 
-  /// Até aqui "A & B" cabe numa linha na metade do passe.
-  static const int _oneLineMax = 16;
-
   /// A dupla em uma linha ou, com nomes longos, um atleta por linha. Vazio sem
   /// os dois nomes: aí vale o nome da equipe, que quebra como texto.
   static List<String> _duoLines(
     List<TournamentMatchCardPlayerViewModel> players,
   ) {
-    final label = focusDuoLabel(players, fallback: '');
-    if (!label.contains('& ')) return const [];
-    if (label.length <= _oneLineMax) return [label];
-    final cut = label.indexOf('& ') + 1;
-    return [label.substring(0, cut), label.substring(cut + 1)];
+    final names = _namesOf(players);
+    return names.length < 2 ? const [] : focusNameLines(names[0], names[1]);
   }
 
   void _openPhotos(BuildContext context, List<String> photos) =>
       openProfilePhotoViewer(context, photoUrls: photos);
-}
-
-class _Avatars extends StatelessWidget {
-  const _Avatars({
-    required this.players,
-    required this.isMe,
-    required this.surface,
-  });
-
-  static const double _size = 32;
-  static const double _overlap = 4;
-  static const double _ring = 2;
-
-  final List<TournamentMatchCardPlayerViewModel> players;
-  final bool isMe;
-  final Color surface;
-
-  @override
-  Widget build(BuildContext context) {
-    final shown = players.take(2).toList();
-    final colors = isMe
-        ? const [AppColors.onSurface, FocusPalette.avatarMate]
-        : const [AppColors.invite, AppColors.squad];
-    final count = shown.isEmpty ? 1 : shown.length;
-
-    return SizedBox(
-      width: _size + (count - 1) * (_size - _overlap),
-      height: _size,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          for (var i = 0; i < count; i++)
-            Positioned(
-              left: i * (_size - _overlap) - _ring,
-              top: -_ring,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: surface,
-                  shape: BoxShape.circle,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(_ring),
-                  child: _avatar(shown.elementAtOrNull(i), colors[i]),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _avatar(TournamentMatchCardPlayerViewModel? player, Color color) {
-    final url = player?.avatarUrl?.trim() ?? '';
-    final initials = ColoredBox(
-      color: color,
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xs),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              player?.initials ?? '?',
-              textScaler: TextScaler.noScaling,
-              style: AppTypography.soraRegular(
-                fontSize: 11,
-                color: AppColors.canvas,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    return ClipOval(
-      child: SizedBox.square(
-        dimension: _size,
-        child: url.isEmpty
-            ? initials
-            : CachedNetworkImage(
-                imageUrl: url,
-                fit: BoxFit.cover,
-                placeholder: (_, _) => initials,
-                errorWidget: (_, _, _) => initials,
-              ),
-      ),
-    );
-  }
 }
 
 /// De quem são os avatares: cor só para o atleta e para quem ele enfrenta.
@@ -252,6 +182,7 @@ class FocusDuoAvatars extends StatelessWidget {
     this.tone = FocusDuoTone.neutral,
     this.surface = AppColors.surfaceRaised,
     this.size = 32,
+    this.reservePair = true,
   });
 
   final List<TournamentMatchCardPlayerViewModel> players;
@@ -261,11 +192,14 @@ class FocusDuoAvatars extends StatelessWidget {
   final Color surface;
   final double size;
 
+  /// Guarda o lugar dos dois mesmo quando o elenco veio com um só: numa lista,
+  /// os nomes continuam alinhados.
+  final bool reservePair;
+
   static const double _overlap = 4;
   static const double _ring = 2;
 
-  /// Largura de uma dupla, para a lista alinhar os nomes mesmo quando o elenco
-  /// veio com um atleta só.
+  /// Largura de uma dupla.
   static double widthOf(double size) => size * 2 - _overlap;
 
   @override
@@ -282,7 +216,7 @@ class FocusDuoAvatars extends StatelessWidget {
     final count = shown.isEmpty ? 1 : shown.length;
 
     return SizedBox(
-      width: widthOf(size),
+      width: reservePair || count == 2 ? widthOf(size) : size,
       height: size,
       child: Stack(
         clipBehavior: Clip.none,

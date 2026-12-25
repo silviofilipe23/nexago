@@ -46,14 +46,6 @@ class FocusStandingsRibbons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Vaga que a posição no grupo não explica (veio da comparação com os outros
-    // grupos) ou que já está fechada: o número acende em verde.
-    bool confirmed(TournamentPoolStandingsRow row) {
-      if (!row.qualifies) return false;
-      if (group.isComplete || cuts.isEmpty) return true;
-      return cuts.any((c) => c.disputed && c.after == row.rank);
-    }
-
     return Semantics(
       container: true,
       explicitChildNodes: true,
@@ -69,7 +61,7 @@ class FocusStandingsRibbons extends StatelessWidget {
               row: row,
               players: playersOf(row.teamId),
               isGames: group.isGames,
-              confirmed: confirmed(row),
+              confirmed: focusGroupSlotConfirmed(group, row, cuts),
               open: row.teamId == openTeamId,
               onTap: () => onToggle(row.teamId),
               tone: row.isAthleteTeam
@@ -87,7 +79,7 @@ class FocusStandingsRibbons extends StatelessWidget {
   }
 }
 
-class _Ribbon extends StatelessWidget {
+class _Ribbon extends StatefulWidget {
   const _Ribbon({
     super.key,
     required this.row,
@@ -107,13 +99,24 @@ class _Ribbon extends StatelessWidget {
   final VoidCallback onTap;
   final FocusDuoTone tone;
 
+  @override
+  State<_Ribbon> createState() => _RibbonState();
+}
+
+class _RibbonState extends State<_Ribbon> {
+  /// O toque pediu para ver o detalhe. A fita aberta também muda de altura com
+  /// placar novo, e aí a lista não pode andar sozinha.
+  bool _revealOnEnd = false;
+
+  TournamentPoolStandingsRow get row => widget.row;
+  bool get isGames => widget.isGames;
+  bool get confirmed => widget.confirmed;
+  bool get open => widget.open;
+
   static const double _rankWidth = 38;
 
   /// Abaixo desta largura os avatares saem: o nome vale mais.
   static const double _compactBelow = 310;
-
-  /// Até aqui "A & B" cabe numa linha da fita.
-  static const int _oneLineMax = 15;
 
   @override
   Widget build(BuildContext context) {
@@ -126,7 +129,8 @@ class _Ribbon extends StatelessWidget {
     final diff = row.pointsDiff;
     final still = MediaQuery.disableAnimationsOf(context);
     void toggle() {
-      onTap();
+      widget.onTap();
+      _revealOnEnd = !still && !open;
       // Sem animação a fita já nasce do tamanho final no próximo frame.
       if (still && !open) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(context));
@@ -162,7 +166,8 @@ class _Ribbon extends StatelessWidget {
             child: _grow(
               still: still,
               onEnd: () {
-                if (open) _reveal(context);
+                if (_revealOnEnd && open) _reveal(context);
+                _revealOnEnd = false;
               },
               child: LayoutBuilder(
                 builder: (context, constraints) => Column(
@@ -182,28 +187,39 @@ class _Ribbon extends StatelessWidget {
                           children: [
                             SizedBox(
                               width: _rankWidth,
-                              child: FocusBigNumber(
-                                '${row.rank}',
-                                height: 64,
-                                style: TextStyle(
-                                  fontFamily: AppTypography.monoFontFamily,
-                                  fontSize: 60,
-                                  fontWeight: FontWeight.w800,
-                                  height: 64 / 60,
-                                  foreground: Paint()
-                                    ..style = PaintingStyle.stroke
-                                    ..strokeWidth = 1.5
-                                    ..color = confirmed && !mine
-                                        ? AppColors.win
-                                        : muted,
-                                ),
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  FocusBigNumber(
+                                    '${row.rank}',
+                                    height: 64,
+                                    style: TextStyle(
+                                      fontFamily: AppTypography.monoFontFamily,
+                                      fontSize: 60,
+                                      fontWeight: FontWeight.w800,
+                                      height: 64 / 60,
+                                      foreground: Paint()
+                                        ..style = PaintingStyle.stroke
+                                        ..strokeWidth = 1.5
+                                        ..color = confirmed && !mine
+                                            ? AppColors.win
+                                            : muted,
+                                    ),
+                                  ),
+                                  if (confirmed)
+                                    Positioned(
+                                      right: -4,
+                                      bottom: 4,
+                                      child: _ConfirmedMark(mine: mine),
+                                    ),
+                                ],
                               ),
                             ),
                             const SizedBox(width: AppSpacing.md),
                             if (constraints.maxWidth >= _compactBelow) ...[
                               FocusDuoAvatars(
-                                players: players,
-                                tone: tone,
+                                players: widget.players,
+                                tone: widget.tone,
                                 surface: surface,
                               ),
                               const SizedBox(width: AppSpacing.md),
@@ -412,7 +428,7 @@ class _Ribbon extends StatelessWidget {
   /// que a classificação resolveu. Nomes longos ficam um por linha.
   ({List<String> lines, String spoken}) _names() {
     final roster = [
-      for (final p in players)
+      for (final p in widget.players)
         if (p.name.trim().isNotEmpty) p.name.trim(),
     ];
     final names = roster.length == 2 ? roster : row.displayName.split(' / ');
@@ -421,9 +437,11 @@ class _Ribbon extends StatelessWidget {
       return (lines: [row.displayName], spoken: row.displayName);
     }
     final [a, b] = names;
-    final joined = '$a & $b';
     return (
-      lines: joined.length <= _oneLineMax ? [joined] : ['$a &', b],
+      // Na fita aberta o nome quebra; um inseparável o partiria no meio.
+      lines: [
+        for (final line in focusNameLines(a, b)) line.replaceAll('\u00A0', ' '),
+      ],
       spoken: '$a e $b',
     );
   }
@@ -442,6 +460,35 @@ class _Ribbon extends StatelessWidget {
       if (confirmed) 'classificada',
     ].join(', ');
   }
+}
+
+/// O check da vaga confirmada, no canto do número: a cor sozinha não diz nada a
+/// quem não a distingue, e na fita laranja nem aparece.
+class _ConfirmedMark extends StatelessWidget {
+  const _ConfirmedMark({required this.mine});
+
+  final bool mine;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: mine ? AppColors.canvas : AppColors.win,
+      shape: BoxShape.circle,
+      border: Border.all(
+        color: mine ? AppColors.brand : AppColors.surfaceRaised,
+        width: 2,
+        strokeAlign: BorderSide.strokeAlignOutside,
+      ),
+    ),
+    child: SizedBox.square(
+      dimension: 16,
+      child: Icon(
+        Icons.check_rounded,
+        size: 12,
+        color: mine ? AppColors.brand : AppColors.canvas,
+      ),
+    ),
+  );
 }
 
 /// O picote da vaga, de borda a borda: "- - avançam 2 - -".

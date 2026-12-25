@@ -336,6 +336,135 @@ void main() {
     semantics.dispose();
   });
 
+  group('todos contra todos com disputa de 3º', () {
+    testWidgets('perder não é "fica fora"', (tester) async {
+      await pumpGrupo(tester, allPlayAll(), size: const Size(390, 1400));
+
+      expect(find.text('Fica fora'), findsNothing);
+      expect(find.text('Termina em 3º'), findsOneWidget);
+      expect(
+        find.text('Disputa de 3º lugar contra 4º Grupo B'),
+        findsOneWidget,
+      );
+      // Cada confronto com a sua fase: 3º × 4º não é a final.
+      expect(find.text('FINAL'), findsOneWidget);
+      expect(find.text('3º LUGAR'), findsOneWidget);
+    });
+
+    testWidgets('grupo encerrado em 3º diz o jogo que ainda tem', (
+      tester,
+    ) async {
+      await pumpGrupo(tester, allPlayAll(mine: const [(21, 15), (21, 15)]));
+      expect(
+        find.text(
+          'Grupo encerrado em 3º. '
+          'Você ainda joga: disputa de 3º lugar contra 4º Grupo B.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Passavam'), findsNothing);
+    });
+  });
+
+  testWidgets('grupo ímpar do gerador: a rodada que falta aparece', (
+    tester,
+  ) async {
+    await pumpGrupo(
+      tester,
+      generatedGroup(
+        const [myTeam, 'rl', 'bd'],
+        results: const {
+          1: [(15, 21), (15, 21)],
+          2: [(15, 21), (15, 21)],
+        },
+      ),
+    );
+    expect(find.text('Vença e\nvocê avança.'), findsOneWidget);
+    expect(find.text('2 de 3 rodadas', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('jogo cancelado: o título não afirma o avanço', (tester) async {
+    await pumpGrupo(tester, groupWithCanceled());
+    expect(find.text('Você avançou para o mata-mata.'), findsNothing);
+    expect(find.text('Dois avançam.'), findsOneWidget);
+    expect(find.textContaining('Grupo encerrado em 1º.'), findsOneWidget);
+    expect(find.text('2 de 3 rodadas', findRichText: true), findsOneWidget);
+
+    // Nem promete com o jogo do atleta ainda pela frente.
+    await tester.pumpWidget(const SizedBox());
+    await pumpGrupo(tester, groupWithCanceled(mineDone: false));
+    expect(find.textContaining('avança.'), findsNothing);
+    expect(find.text('Dois avançam.'), findsOneWidget);
+  });
+
+  testWidgets('vitória por W.O. perderia a vaga: não promete', (tester) async {
+    await pumpGrupo(tester, walkoverTrap());
+    expect(find.text('Vença e\nvocê avança.'), findsNothing);
+    expect(find.text('Dois avançam.'), findsOneWidget);
+  });
+
+  testWidgets('vaga confirmada tem um sinal além da cor', (tester) async {
+    final semantics = tester.ensureSemantics();
+    Finder check(String id) => find.descendant(
+      of: _ribbon(id),
+      matching: find.byIcon(Icons.check_rounded),
+    );
+    await pumpGrupo(tester, grupoB());
+    expect(find.byIcon(Icons.check_rounded), findsNothing);
+    expect(find.textContaining('vaga confirmada'), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    await pumpGrupo(tester, grupoB(mine: const [(21, 15), (21, 12)]));
+    expect(check(myTeam), findsOneWidget);
+    expect(check('bd'), findsOneWidget);
+    expect(check('rl'), findsNothing);
+    expect(find.textContaining('vaga confirmada'), findsOneWidget);
+    expect(
+      tester.getSemantics(_ribbon(myTeam)).label,
+      endsWith('classificada'),
+    );
+
+    // Melhores campanhas: sem picote, só o sinal conta quem já está na chave.
+    await tester.pumpWidget(const SizedBox());
+    await pumpGrupo(tester, [
+      ...grupoB(mine: const [(21, 15), (21, 12)]),
+      groupGame(myTeam, 'zz', number: 80, pool: ''),
+    ], tournament: grupoTournament(overall: 8));
+    expect(check(myTeam), findsOneWidget);
+    expect(check('bd'), findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('placar novo numa fita aberta não rola a lista', (tester) async {
+    tester.view.physicalSize = const Size(320, 500);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    Widget app(String name) => MaterialApp(
+      home: Scaffold(
+        body: ListView(
+          controller: scroll,
+          children: [
+            const SizedBox(height: 250),
+            _One(name: name),
+            const SizedBox(height: 900),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpWidget(app('Ana / Bia'));
+    await tester.tap(_ribbon('x'));
+    await tester.pumpAndSettle();
+    expect(scroll.offset, greaterThan(0), reason: 'o toque revela o detalhe');
+
+    // O atleta volta ao topo; a fita segue aberta, meio atrás da pílula.
+    scroll.jumpTo(0);
+    await tester.pumpWidget(app('Maria Fernanda Albuquerque / Ana Beatriz'));
+    await tester.pumpAndSettle();
+    expect(scroll.offset, 0);
+  });
+
   for (final width in [320.0, 390.0, 800.0]) {
     testWidgets('sem overflow em $width px, letra 1.3 e nomes longos', (
       tester,
@@ -439,7 +568,9 @@ void main() {
 
 /// Uma fita sozinha, que abre e fecha.
 class _One extends StatefulWidget {
-  const _One();
+  const _One({this.name = 'Ana / Bia'});
+
+  final String name;
 
   @override
   State<_One> createState() => _OneState();
@@ -450,7 +581,7 @@ class _OneState extends State<_One> {
 
   @override
   Widget build(BuildContext context) => FocusStandingsRibbons(
-    group: const TournamentPoolStandingsGroup(
+    group: TournamentPoolStandingsGroup(
       poolId: 'A',
       poolLabel: 'Grupo A',
       teamCount: 1,
@@ -460,7 +591,7 @@ class _OneState extends State<_One> {
         TournamentPoolStandingsRow(
           rank: 1,
           teamId: 'x',
-          displayName: 'Ana / Bia',
+          displayName: widget.name,
           wins: 1,
           losses: 0,
           setsWon: 2,

@@ -9,7 +9,6 @@ import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme_colors.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../core/ui/app_snackbar.dart';
 import '../../arena/domain/aulas/arena_class_logic.dart';
 import '../../arena/presentation/aulas/widgets/arena_class_atoms.dart';
 import '../../messages/application/messages_providers.dart';
@@ -21,10 +20,9 @@ import '../../professor_mode/presentation/availability/athlete_private_lessons_p
 import '../../professor_mode/presentation/widgets/professor_students_widgets.dart';
 import '../application/athlete_training_providers.dart';
 import '../domain/public_professor.dart';
-import '../domain/athlete_training.dart' show trainingFirstName;
 import '../infrastructure/class_presence_repository.dart'
     show ClassPresenceException;
-import '../infrastructure/public_professor_repository.dart';
+import 'widgets/professor_contact_request.dart';
 import 'widgets/training_widgets.dart';
 
 /// T11 · Perfil do professor visto pelo atleta: onde dá aula (equipe da arena
@@ -66,37 +64,21 @@ class _AthleteTrainingProfessorProfilePageState
   }
 
   Future<void> _requestContact(PublicProfessor p) async {
-    final message = await showProfessorLinksSheet<String>(
-      context,
-      builder: (_) => _ContactSheet(name: p.name),
-    );
+    final message = await showProfessorContactSheet(context, p);
     if (message == null || !mounted) return;
     setState(() => _busy = true);
-    try {
-      await ref
-          .read(publicProfessorRepositoryProvider)
-          .requestContact(widget.professorUid, message: message);
-      if (!mounted) return;
-      setState(() => _requested = true);
-      showAppSnackBar(
-        context,
-        '${trainingFirstName(p.name)} recebeu seu perfil. Se aceitar, você '
-        'recebe o convite no app.',
-      );
-    } catch (e) {
-      if (!mounted) return;
-      if (e is ClassPresenceException && e.code == 'already-exists') {
-        setState(() => _requested = true);
-      }
-      showAppSnackBar(
-        context,
-        e is ClassPresenceException
-            ? e.message
-            : 'Não deu certo agora. Tente de novo.',
-        isError: e is! ClassPresenceException || e.code != 'already-exists',
-      );
-    }
-    if (mounted) setState(() => _busy = false);
+    final requested = await sendProfessorContactRequest(
+      context,
+      ref,
+      professorUid: widget.professorUid,
+      name: p.name,
+      message: message,
+    );
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (requested) _requested = true;
+    });
   }
 
   @override
@@ -403,66 +385,6 @@ class _AthleteTrainingProfessorProfilePageState
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Mensagem opcional do "Pedir contato".
-class _ContactSheet extends StatefulWidget {
-  const _ContactSheet({required this.name});
-
-  final String name;
-
-  @override
-  State<_ContactSheet> createState() => _ContactSheetState();
-}
-
-class _ContactSheetState extends State<_ContactSheet> {
-  final _message = TextEditingController();
-
-  @override
-  void dispose() {
-    _message.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    return ProfessorLinksSheetBody(
-      title: 'Pedir contato',
-      subtitle: '${trainingFirstName(widget.name)} recebe seu perfil e decide '
-          'se convida você para a carteira de alunos.',
-      children: [
-        TextField(
-          key: const Key('professor-contact-message'),
-          controller: _message,
-          maxLength: 300,
-          maxLines: 3,
-          style: AppTypography.bodyS.copyWith(
-            fontSize: 13,
-            color: colors.onSurface,
-          ),
-          decoration: InputDecoration(
-            hintText: 'Mensagem opcional (ex.: quero melhorar o saque)',
-            hintStyle: AppTypography.bodyS.copyWith(
-              fontSize: 13,
-              color: ProfessorLinksStyle.dim(colors),
-            ),
-            filled: true,
-            fillColor: colors.surfaceRaised,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(13),
-              borderSide: BorderSide(color: ProfessorLinksStyle.line2(colors)),
-            ),
-          ),
-        ),
-        ProfessorLinksPrimaryButton(
-          key: const Key('professor-contact-send'),
-          label: 'Enviar meu perfil',
-          onPressed: () => Navigator.pop(context, _message.text.trim()),
-        ),
-      ],
     );
   }
 }

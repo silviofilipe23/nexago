@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -35,6 +36,22 @@ const _ju = PublicProfessor(
   ],
 );
 
+const _be = PublicProfessor(
+  professorUid: 'uBe',
+  name: 'Beto Reis',
+  modalities: ['Beach Tennis'],
+  arenas: [
+    PublicProfessorArena(
+      arenaId: 'cfc',
+      arenaName: 'Arena CFC',
+      city: 'Goiânia',
+      distanceKm: 2.1,
+    ),
+  ],
+  rating: 5,
+  ratingCount: 1,
+);
+
 const _ca = PublicProfessor(
   professorUid: 'uCa',
   name: 'Camila Lopes',
@@ -52,6 +69,7 @@ const _ca = PublicProfessor(
 class _FakeRepo implements PublicProfessorRepository {
   final contacts = <(String, String?)>[];
   bool alreadyRequested = false;
+  ClassPresenceException? failure;
 
   @override
   Future<void> requestContact(String professorUid, {String? message}) async {
@@ -61,6 +79,7 @@ class _FakeRepo implements PublicProfessorRepository {
         code: 'already-exists',
       );
     }
+    if (failure case final failure?) throw failure;
     contacts.add((professorUid, message));
   }
 
@@ -74,7 +93,34 @@ class _FakeRepo implements PublicProfessorRepository {
       throw UnimplementedError();
 }
 
+const _gps = (lat: -16.69, lng: -49.27, city: 'Goiânia');
+
+/// A vitrine falsa: filtra por modalidade e nome, como o servidor.
+Future<ProfessorSearchResult> _search(ProfessorSearchQuery q) async =>
+    ProfessorSearchResult(
+      items: [
+        for (final p in const [_ju, _be, _ca])
+          if ((q.sport.isEmpty || p.modalities.contains(q.sport)) &&
+              p.name.toLowerCase().contains(q.text.toLowerCase()))
+            p,
+      ],
+      modalities: const ['Beach Tennis', 'Vôlei de Praia'],
+    );
+
+/// Com a fonte de teste (cada letra = 1 em) a carta não tem as medidas reais.
+Future<void> _loadFonts() => Future.wait([
+      (FontLoader('Sora')
+            ..addFont(rootBundle.load('assets/fonts/Sora/Sora-Variable.ttf')))
+          .load(),
+      (FontLoader('JetBrains Mono')
+            ..addFont(rootBundle
+                .load('assets/fonts/JetBrainsMono/JetBrainsMono-Bold.ttf')))
+          .load(),
+    ]);
+
 void main() {
+  setUpAll(_loadFonts);
+
   test('lê a resposta do servidor e os rótulos', () {
     final p = PublicProfessor.fromMap({
       'professorUid': 'uJu',
@@ -109,10 +155,16 @@ void main() {
     required String location,
     PublicProfessor profile = _ju,
     _FakeRepo? repo,
+    ({double? lat, double? lng, String city}) origin = _gps,
+    Size size = const Size(400, 1200),
+    double textScale = 1,
+    Future<ProfessorSearchResult> Function(ProfessorSearchQuery q)? search,
   }) async {
-    tester.view.physicalSize = const Size(400, 1200);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     final fake = repo ?? _FakeRepo();
     final router = GoRouter(
       initialLocation: location,
@@ -141,18 +193,9 @@ void main() {
     addTearDown(router.dispose);
     await tester.pumpWidget(ProviderScope(
       overrides: [
-        athleteSearchOriginProvider
-            .overrideWith((ref) => (lat: -16.69, lng: -49.27, city: 'Goiânia')),
-        professorSearchProvider.overrideWith((ref, q) async {
-          final all = [_ju, _ca];
-          return ProfessorSearchResult(
-            items: [
-              for (final p in all)
-                if (q.sport.isEmpty || p.modalities.contains(q.sport)) p,
-            ],
-            modalities: const ['Beach Tennis', 'Vôlei de Praia'],
-          );
-        }),
+        athleteSearchOriginProvider.overrideWith((ref) => origin),
+        professorSearchProvider
+            .overrideWith((ref, q) => (search ?? _search)(q)),
         publicProfessorProvider.overrideWith((ref, id) async => profile),
         publicProfessorRepositoryProvider.overrideWithValue(fake),
       ],
@@ -170,25 +213,414 @@ void main() {
     }
   }
 
-  testWidgets('T13 · lista, filtro de modalidade e abre o perfil',
-      (tester) async {
-    final (router, _) =
-        await pump(tester, location: AppRoutes.athleteTrainingFindProfessor);
-    expect(find.text('PERTO DE VOCÊ · GOIÂNIA'), findsOneWidget);
-    expect(find.byKey(const Key('find-professor-uJu')), findsOneWidget);
-    expect(find.byKey(const Key('find-professor-uCa')), findsOneWidget);
-    expect(find.text('Arena CFC · 2,1 km'), findsOneWidget);
-    expect(find.text('4,8'), findsOneWidget);
+  group('T13 · Encontrar professor', () {
+    Finder k(String key) => find.byKey(Key('find-professor-$key'));
+    const location = AppRoutes.athleteTrainingFindProfessor;
 
-    await tester
-        .tap(find.byKey(const Key('find-professor-sport-Vôlei de Praia')));
-    await settle(tester);
-    expect(find.byKey(const Key('find-professor-uJu')), findsNothing);
-    expect(find.byKey(const Key('find-professor-uCa')), findsOneWidget);
+    String counter(WidgetTester tester) =>
+        tester.widget<Text>(k('counter')).textSpan!.toPlainText();
 
-    await tester.tap(find.byKey(const Key('find-professor-uCa')));
-    await settle(tester);
-    expect(router.state.uri.path, '/treinos/professor/uCa');
+    Future<void> tap(WidgetTester tester, Finder finder) async {
+      await tester.tap(finder);
+      await settle(tester);
+    }
+
+    testWidgets('mostra uma carta por vez e a próxima espiando',
+        (tester) async {
+      await pump(tester, location: location);
+      expect(counter(tester), '1 de 3');
+      expect(k('uJu'), findsOneWidget);
+      expect(k('uBe'), findsOneWidget);
+      expect(k('uCa'), findsNothing);
+      expect(find.text('4,8', findRichText: true), findsOneWidget);
+      expect(find.text('R\$ 120'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(
+          'Juliana Rocha, nota 4,8, 12 avaliações, Beach Tennis, '
+          'Arena CFC a 2,1 km, a partir de R\$\u00A0120, Equipe da arena',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('troca de carta deslizando', (tester) async {
+      await pump(tester, location: location);
+      await tester.fling(k('uJu'), const Offset(-250, 0), 1200);
+      await settle(tester);
+      expect(counter(tester), '2 de 3');
+      await tester.fling(k('uBe'), const Offset(250, 0), 1200);
+      await settle(tester);
+      expect(counter(tester), '1 de 3');
+    });
+
+    testWidgets('troca de carta pelas setas, pela que espia e pela trilha',
+        (tester) async {
+      await pump(tester, location: location);
+      await tap(tester, k('previous'));
+      expect(counter(tester), '1 de 3');
+      await tap(tester, k('next'));
+      expect(counter(tester), '2 de 3');
+      await tester.tapAt(const Offset(390, 400));
+      await settle(tester);
+      expect(counter(tester), '3 de 3');
+      expect(k('contact-uCa'), findsOneWidget);
+      await tap(tester, k('next'));
+      expect(counter(tester), '3 de 3');
+      await tap(tester, k('mini-uJu'));
+      expect(counter(tester), '1 de 3');
+      expect(tester.getTopLeft(k('uJu')).dx, closeTo(16, 0.5));
+    });
+
+    testWidgets('arrastar pela trilha percorre as cartas', (tester) async {
+      await pump(tester, location: location);
+      final gesture =
+          await tester.startGesture(tester.getCenter(k('mini-uJu')));
+      await gesture.moveBy(const Offset(30, 0));
+      await tester.pump();
+      await gesture.moveTo(tester.getCenter(k('mini-uCa')));
+      await gesture.up();
+      await settle(tester);
+      expect(counter(tester), '3 de 3');
+      expect(tester.getTopLeft(k('uCa')).dx, closeTo(16, 0.5));
+    });
+
+    testWidgets('segurar o baralho no meio da viagem fica na carta parada',
+        (tester) async {
+      await pump(tester, location: location);
+      await tester.tap(k('mini-uCa'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 90));
+      final gesture = await tester.startGesture(const Offset(200, 400));
+      await gesture.moveBy(const Offset(40, 0));
+      await gesture.moveBy(const Offset(260, 0));
+      await tester.pump(const Duration(milliseconds: 300));
+      await gesture.up();
+      await settle(tester);
+      final at = int.parse(counter(tester).split(' ').first) - 1;
+      expect(at, lessThan(2));
+      expect(tester.getTopLeft(k(['uJu', 'uBe', 'uCa'][at])).dx,
+          closeTo(16, 0.5));
+    });
+
+    testWidgets('com "reduzir movimento" a carta troca sem animação',
+        (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await pump(tester, location: location);
+      await tester.tap(k('mini-uCa'));
+      await tester.pump();
+      await tester.pump();
+      expect(tester.getTopLeft(k('uCa')).dx, closeTo(16, 0.5));
+      expect(counter(tester), '3 de 3');
+    });
+
+    testWidgets('filtrar volta para a primeira carta e mantém as opções',
+        (tester) async {
+      await pump(tester, location: location);
+      await tap(tester, k('next'));
+      await tap(tester, k('sport-Beach Tennis'));
+      expect(counter(tester), '1 de 2');
+      await tap(tester, k('sport-Vôlei de Praia'));
+      expect(counter(tester), '1 de 1');
+      expect(k('uJu'), findsNothing);
+      expect(k('uCa'), findsOneWidget);
+      expect(k('sport-Beach Tennis'), findsOneWidget);
+      await tap(tester, k('sport-all'));
+      expect(counter(tester), '1 de 3');
+    });
+
+    testWidgets('mais de três modalidades rolam na horizontal',
+        (tester) async {
+      await pump(
+        tester,
+        location: location,
+        search: (q) async => const ProfessorSearchResult(
+          items: [_ju],
+          modalities: ['A', 'B', 'C', 'D', 'E', 'F'],
+        ),
+      );
+      expect(tester.getTopLeft(k('sport-F')).dx, greaterThan(400));
+      await tester.drag(k('sport-B'), const Offset(-300, 0));
+      await settle(tester);
+      expect(tester.getTopRight(k('sport-F')).dx, lessThan(400));
+    });
+
+    testWidgets('busca com espera de 400 ms e fechar limpa', (tester) async {
+      final asked = <String>[];
+      await pump(
+        tester,
+        location: location,
+        search: (q) {
+          asked.add(q.text);
+          return _search(q);
+        },
+      );
+      await tap(tester, k('search-open'));
+      expect(k('sport-all'), findsNothing);
+      expect(tester.testTextInput.isVisible, isTrue);
+      await tester.enterText(k('search'), 'cam');
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.enterText(k('search'), 'camila');
+      await tester.pump(const Duration(milliseconds: 399));
+      expect(asked, ['']);
+      await tester.pump(const Duration(milliseconds: 1));
+      await settle(tester);
+      expect(asked, ['', 'camila']);
+      expect(counter(tester), '1 de 1');
+      expect(k('uCa'), findsOneWidget);
+
+      await tap(tester, k('search-close'));
+      expect(k('search'), findsNothing);
+      expect(k('sport-all'), findsOneWidget);
+      expect(counter(tester), '1 de 3');
+    });
+
+    testWidgets('com o teclado aberto a doca fica acima dele', (tester) async {
+      await pump(tester, location: location, size: const Size(375, 667));
+      await tap(tester, k('search-open'));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+      await settle(tester);
+      expect(tester.getBottomLeft(k('search-close')).dy,
+          lessThanOrEqualTo(667 - 260));
+      expect(k('trail'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('pedir contato: folha, envio e "Contato pedido"',
+        (tester) async {
+      final (_, repo) = await pump(tester, location: location);
+      await tap(tester, k('contact-uJu'));
+      expect(find.text('Pedir contato\na Juliana'), findsOneWidget);
+      expect(
+        find.text('Juliana recebe seu perfil e decide se convida você.'),
+        findsOneWidget,
+      );
+      await tester.enterText(
+          find.byKey(const Key('professor-contact-message')), 'Quero aula');
+      await tap(tester, find.byKey(const Key('professor-contact-send')));
+      expect(repo.contacts, [('uJu', 'Quero aula')]);
+      expect(find.text('Contato pedido'), findsOneWidget);
+      expect(find.text('Aguardando Juliana'), findsOneWidget);
+      expect(k('contact-uJu'), findsNothing);
+      expect(k('contact-uBe'), findsOneWidget);
+    });
+
+    testWidgets('fechar a folha não pede contato', (tester) async {
+      final (_, repo) = await pump(tester, location: location);
+      await tap(tester, k('contact-uJu'));
+      await tap(tester, find.byIcon(Icons.close_rounded));
+      expect(repo.contacts, isEmpty);
+      expect(k('contact-uJu'), findsOneWidget);
+    });
+
+    testWidgets('contato já pedido antes também marca a carta',
+        (tester) async {
+      await pump(
+        tester,
+        location: location,
+        repo: _FakeRepo()..alreadyRequested = true,
+      );
+      await tap(tester, k('contact-uJu'));
+      await tap(tester, find.byKey(const Key('professor-contact-send')));
+      expect(find.text('Você já pediu contato.'), findsOneWidget);
+      expect(find.text('Contato pedido'), findsOneWidget);
+    });
+
+    testWidgets('já é aluno: mostra a mensagem do servidor', (tester) async {
+      await pump(
+        tester,
+        location: location,
+        repo: _FakeRepo()
+          ..failure = const ClassPresenceException(
+            'Você já é aluno deste professor.',
+            code: 'failed-precondition',
+          ),
+      );
+      await tap(tester, k('contact-uJu'));
+      await tap(tester, find.byKey(const Key('professor-contact-send')));
+      expect(find.text('Você já é aluno deste professor.'), findsOneWidget);
+      expect(find.text('Contato pedido'), findsNothing);
+      expect(k('contact-uJu'), findsOneWidget);
+    });
+
+    testWidgets('"Ver perfil" e o corpo da carta abrem o perfil',
+        (tester) async {
+      final (router, _) = await pump(tester, location: location);
+      await tap(tester, k('profile-uJu'));
+      expect(router.state.uri.path, '/treinos/professor/uJu');
+      router.pop();
+      await settle(tester);
+      await tap(tester, k('next'));
+      await tap(tester, k('uBe'));
+      expect(router.state.uri.path, '/treinos/professor/uBe');
+    });
+
+    testWidgets('vazio oferece limpar a busca', (tester) async {
+      await pump(tester, location: location);
+      await tap(tester, k('search-open'));
+      await tester.enterText(k('search'), 'zzz');
+      await tester.pump(const Duration(milliseconds: 400));
+      await settle(tester);
+      expect(k('empty'), findsOneWidget);
+      expect(find.text('Nenhum professor encontrado.'), findsOneWidget);
+      expect(counter(tester), 'Sem resultado');
+      await tap(tester, k('clear'));
+      expect(k('empty'), findsNothing);
+      expect(counter(tester), '1 de 3');
+    });
+
+    testWidgets('erro tenta de novo', (tester) async {
+      var fails = true;
+      await pump(
+        tester,
+        location: location,
+        search: (q) => fails ? Future.error('sem rede') : _search(q),
+      );
+      expect(find.text('Não foi possível buscar professores.'), findsOneWidget);
+      fails = false;
+      await tap(tester, k('retry'));
+      expect(k('retry'), findsNothing);
+      expect(counter(tester), '1 de 3');
+    });
+
+    testWidgets('sem GPS: cidade no lugar da distância e o convite',
+        (tester) async {
+      const arena = PublicProfessorArena(
+        arenaId: 'cfc',
+        arenaName: 'Arena CFC',
+        city: 'Goiânia',
+      );
+      await pump(
+        tester,
+        location: location,
+        origin: (lat: null, lng: null, city: ''),
+        search: (q) async => const ProfessorSearchResult(items: [
+          PublicProfessor(professorUid: 'a', name: 'Ana', arenas: [arena]),
+        ]),
+      );
+      expect(find.text('Goiânia'), findsOneWidget);
+      expect(find.textContaining('km'), findsNothing);
+      expect(k('note'), findsOneWidget);
+    });
+
+    testWidgets('com GPS não há convite', (tester) async {
+      await pump(tester, location: location);
+      expect(k('note'), findsNothing);
+      expect(find.text('2,1 km'), findsWidgets);
+    });
+
+    Rect rectOf(WidgetTester tester, String key) => tester.getRect(k(key));
+
+    void expectWholeButtons(WidgetTester tester, String uid) {
+      final card = rectOf(tester, uid);
+      for (final button in ['contact', 'profile']) {
+        final rect = rectOf(tester, '$button-$uid');
+        expect(rect.height, 56);
+        expect(rect.top, greaterThanOrEqualTo(card.top));
+        expect(rect.bottom, lessThanOrEqualTo(card.bottom));
+        expect(k('$button-$uid').hitTestable(), findsOneWidget);
+      }
+    }
+
+    testWidgets('botões inteiros em 375×667 com o teclado aberto',
+        (tester) async {
+      for (final scale in [1.0, 1.3]) {
+        await pump(
+          tester,
+          location: location,
+          size: const Size(375, 667),
+          textScale: scale,
+        );
+        await tap(tester, k('search-open'));
+        tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+        await settle(tester);
+        expectWholeButtons(tester, 'uJu');
+        expect(rectOf(tester, 'uJu').bottom,
+            lessThan(rectOf(tester, 'search-close').top));
+        expect(tester.takeException(), isNull);
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('botões inteiros com o celular deitado (844×390)',
+        (tester) async {
+      await pump(tester, location: location, size: const Size(844, 390));
+      await settle(tester);
+      expectWholeButtons(tester, 'uJu');
+      expect(find.text('Juliana Rocha'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('sem altura para a nota gigante, ela vai ao lado do vínculo',
+        (tester) async {
+      await pump(
+        tester,
+        location: location,
+        size: const Size(375, 667),
+        textScale: 1.3,
+      );
+      await settle(tester);
+      expect(k('rating-uJu'), findsNothing);
+      expect(k('reviews-uJu'), findsNothing);
+      expect(k('rating-small-uJu'), findsOneWidget);
+      final initials = tester.getRect(find.descendant(
+        of: k('uJu'),
+        matching: find.text('JR'),
+      ));
+      // A linha das iniciais tem 92 de altura; os 16 de cima são vazios.
+      expect(
+        initials.top +
+            initials.height * 16 / 92 -
+            rectOf(tester, 'rating-small-uJu').bottom,
+        greaterThanOrEqualTo(8),
+      );
+      for (final text in ['Juliana', 'Rocha']) {
+        final rect = tester.getRect(
+            find.descendant(of: k('uJu'), matching: find.text(text)));
+        expect(rect.overlaps(initials), isFalse);
+      }
+      expectWholeButtons(tester, 'uJu');
+    });
+
+    testWidgets('nota gigante com folga do vínculo e das iniciais',
+        (tester) async {
+      for (final size in const [Size(375, 667), Size(390, 844)]) {
+        await pump(tester, location: location, size: size);
+        await settle(tester);
+        final link = tester.getRect(find.descendant(
+          of: k('uJu'),
+          matching: find.text('Equipe da arena'),
+        ));
+        final rating = rectOf(tester, 'rating-uJu');
+        expect(rating.top - link.bottom, greaterThanOrEqualTo(8));
+        // A linha das iniciais tem 92 de altura; os 14 de baixo são vazios.
+        final initials = tester.getRect(
+            find.descendant(of: k('uJu'), matching: find.text('JR')));
+        final glyphBottom = initials.bottom - initials.height * 14 / 92;
+        expect(rectOf(tester, 'reviews-uJu').top - glyphBottom,
+            greaterThanOrEqualTo(8));
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
+    for (final (size, scale) in [
+      (const Size(375, 667), 1.0),
+      (const Size(375, 667), 1.3),
+      (const Size(320, 568), 2.0),
+      (const Size(844, 390), 1.0),
+      (const Size(1024, 1366), 1.3),
+    ]) {
+      testWidgets('não estoura em $size com fonte ${scale}x', (tester) async {
+        await pump(tester, location: location, size: size, textScale: scale);
+        await tap(tester, k('next'));
+        await tap(tester, k('next'));
+        expect(counter(tester), '3 de 3');
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   testWidgets('T11 · quem não é aluno pede contato com mensagem',

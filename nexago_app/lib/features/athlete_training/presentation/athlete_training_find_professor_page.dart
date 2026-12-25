@@ -1,24 +1,25 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/formatting/app_currency_format.dart';
 import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/theme/app_theme_colors.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../arena/domain/aulas/arena_class_logic.dart';
-import '../../arena/presentation/aulas/widgets/arena_class_atoms.dart';
-import '../../professor_links/domain/arena_professor_link.dart';
-import '../../professor_links/presentation/widgets/professor_links_ui.dart';
-import '../../professor_mode/presentation/availability/availability_widgets.dart';
-import '../../professor_mode/presentation/widgets/professor_students_widgets.dart';
 import '../application/athlete_training_providers.dart';
 import '../domain/public_professor.dart';
+import 'widgets/find_professor_deck.dart';
+import 'widgets/find_professor_dock.dart';
+import 'widgets/find_professor_states.dart';
+import 'widgets/find_professor_style.dart';
+import 'widgets/find_professor_trail.dart';
+import 'widgets/professor_contact_request.dart';
 
 /// Abre o perfil do professor (T11).
 void openProfessorProfile(BuildContext context, String professorUid) {
@@ -29,8 +30,9 @@ void openProfessorProfile(BuildContext context, String professorUid) {
 }
 
 /// T13 · Encontrar professor — a vitrine (professores que aparecem no perfil
-/// das arenas), com busca por nome/arena/cidade e filtro de modalidade, do
-/// mais perto ao mais longe quando há GPS.
+/// das arenas) como um baralho: um professor por vez, do mais perto ao mais
+/// longe quando há GPS. Embaixo, a trilha da ordem e a doca de modalidade e
+/// busca por nome/arena/cidade.
 class AthleteTrainingFindProfessorPage extends ConsumerStatefulWidget {
   const AthleteTrainingFindProfessorPage({super.key});
 
@@ -45,9 +47,16 @@ class _AthleteTrainingFindProfessorPageState
   Timer? _debounce;
   String _query = '';
   String _sport = '';
+  bool _searching = false;
+  int _index = 0;
 
-  /// Modalidades da primeira resposta: os chips não somem ao filtrar.
+  /// Modalidades da primeira resposta: não somem ao filtrar.
   List<String> _modalities = const [];
+
+  /// Pedidos feitos nesta tela: a busca não diz a quem já se pediu contato.
+  final Set<String> _requested = {};
+  String? _sendingUid;
+  bool _sheetOpen = false;
 
   @override
   void dispose() {
@@ -56,25 +65,98 @@ class _AthleteTrainingFindProfessorPageState
     super.dispose();
   }
 
-  void _onText(String v) {
+  void _onText(String value) {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 400), () {
-      if (mounted) setState(() => _query = v.trim());
+    _debounce =
+        Timer(const Duration(milliseconds: 400), () => _setQuery(value));
+  }
+
+  void _setQuery(String value) {
+    _debounce?.cancel();
+    final query = value.trim();
+    if (!mounted || query == _query) return;
+    setState(() {
+      _query = query;
+      _index = 0;
+    });
+  }
+
+  void _setSport(String sport) {
+    if (sport == _sport) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _sport = sport;
+      _index = 0;
+    });
+  }
+
+  /// A busca procura em todas as modalidades: o filtro some da doca.
+  void _openSearch() {
+    setState(() {
+      _searching = true;
+      if (_sport.isNotEmpty) {
+        _sport = '';
+        _index = 0;
+      }
+    });
+  }
+
+  void _clear() {
+    _debounce?.cancel();
+    _text.clear();
+    setState(() {
+      _searching = false;
+      if (_query.isNotEmpty || _sport.isNotEmpty) _index = 0;
+      _query = '';
+      _sport = '';
+    });
+  }
+
+  void _goTo(int index) {
+    if (index == _index) return;
+    HapticFeedback.selectionClick();
+    setState(() => _index = index);
+  }
+
+  Future<void> _contact(PublicProfessor p) async {
+    FocusScope.of(context).unfocus();
+    setState(() => _sheetOpen = true);
+    final message = await showProfessorContactSheet(context, p);
+    if (!mounted) return;
+    setState(() {
+      _sheetOpen = false;
+      if (message != null) _sendingUid = p.professorUid;
+    });
+    if (message == null) return;
+    final requested = await sendProfessorContactRequest(
+      context,
+      ref,
+      professorUid: p.professorUid,
+      name: p.name,
+      message: message,
+      announce: false,
+    );
+    if (!mounted) return;
+    setState(() {
+      _sendingUid = null;
+      if (requested) _requested.add(p.professorUid);
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.themeColors;
+    // A ordem muda quando a localização chega: volta para a primeira carta.
+    ref.listen(athleteSearchOriginProvider, (before, now) {
+      if (before != now) setState(() => _index = 0);
+    });
     final origin = ref.watch(athleteSearchOriginProvider);
-    final hasGps = origin?.lat != null;
     final query = (
       sport: _sport,
       text: _query,
       lat: origin?.lat,
       lng: origin?.lng,
     );
-    // Sem a localização ainda, espera (a ordem muda quando ela chega).
+    // Sem a localização ainda, espera.
     final async = origin == null
         ? const AsyncValue<ProfessorSearchResult>.loading()
         : ref.watch(professorSearchProvider(query));
@@ -82,281 +164,264 @@ class _AthleteTrainingFindProfessorPageState
     if (result != null && _modalities.isEmpty && result.modalities.isNotEmpty) {
       _modalities = result.modalities;
     }
-    final city = origin?.city ?? '';
+    final items = result?.items ?? const <PublicProfessor>[];
+    final index = items.isEmpty ? 0 : math.min(_index, items.length - 1);
 
-    return ProfessorLinksScaffold(
-      title: 'Encontrar professor',
-      subtitle: city.isEmpty
-          ? 'PROFESSORES NAS ARENAS'
-          : 'PERTO DE VOCÊ · ${city.toUpperCase()}',
-      onBack: () => popOrGo(context, AppRoutes.athleteTrainingProfessors),
-      body: NexaReadableInset(
-          builder: (_, inset) => ListView(
-                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 40),
-                children: [
-                  TextField(
-                    key: const Key('find-professor-search'),
-                    controller: _text,
-                    onChanged: _onText,
-                    textInputAction: TextInputAction.search,
-                    style: AppTypography.bodyS.copyWith(
-                      fontSize: 13.5,
-                      color: colors.onSurface,
-                    ),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: 'Nome, arena ou cidade…',
-                      hintStyle: AppTypography.bodyS.copyWith(
-                        fontSize: 13.5,
-                        color: ProfessorLinksStyle.dim(colors),
-                      ),
-                      prefixIcon: Icon(
-                        Icons.search_rounded,
-                        size: 18,
-                        color: ProfessorLinksStyle.dim(colors),
-                      ),
-                      filled: true,
-                      fillColor: colors.surfaceRaised,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(13),
-                        borderSide:
-                            BorderSide(color: ProfessorLinksStyle.line(colors)),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(13),
-                        borderSide:
-                            BorderSide(color: ProfessorLinksStyle.line(colors)),
-                      ),
-                    ),
-                  ),
-                  if (_modalities.length > 1) ...[
-                    const SizedBox(height: 12),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          AvailabilityChoiceChip(
-                            key: const Key('find-professor-sport-all'),
-                            label: 'Todas',
-                            selected: _sport.isEmpty,
-                            onTap: () => setState(() => _sport = ''),
-                          ),
-                          for (final m in _modalities) ...[
-                            const SizedBox(width: 6),
-                            AvailabilityChoiceChip(
-                              key: Key('find-professor-sport-$m'),
-                              label: m,
-                              selected: _sport == m,
-                              onTap: () => setState(() => _sport = m),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  ProfessorLinksNote(
-                    hasGps
-                        ? 'Do mais perto ao mais longe, pelas arenas onde cada '
-                            'professor dá aula.'
-                        : 'Libere a localização na aba Reservar para ver os mais '
-                            'perto de você primeiro.',
-                    key: const Key('find-professor-note'),
-                    tone: ProfessorLinksNoteTone.blue,
-                  ),
-                  const SizedBox(height: 12),
-                  if (result == null && async.hasError)
-                    ProfessorRetryCard(
-                      message: 'Não foi possível buscar professores.',
-                      onRetry: () =>
-                          ref.invalidate(professorSearchProvider(query)),
-                    )
-                  else if (result == null)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 40),
-                      child: Center(
-                        child:
-                            CircularProgressIndicator(color: AppColors.brand),
-                      ),
-                    )
-                  else if (result.items.isEmpty)
-                    const ProfessorLinksCard(
-                      key: Key('find-professor-empty'),
-                      child: ProfessorMutedText(
-                        'Nenhum professor encontrado. Tente outro nome ou outra '
-                        'modalidade.',
-                      ),
-                    )
-                  else
-                    for (final p in result.items) ...[
-                      PublicProfessorCard(
-                        professor: p,
-                        onTap: () =>
-                            openProfessorProfile(context, p.professorUid),
-                      ),
-                      const SizedBox(height: 10),
-                    ],
-                ],
-              )),
+    final status = result != null
+        ? 'Sem resultado'
+        : async.isLoading
+            ? 'Buscando…'
+            : null;
+
+    // Com o teclado da busca aberto a doca sobe e a trilha dá lugar à carta.
+    final keyboard = _searching && !_sheetOpen
+        ? MediaQuery.viewInsetsOf(context).bottom
+        : 0.0;
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
+
+    final still = MediaQuery.disableAnimationsOf(context);
+    final trail = items.isEmpty || keyboard > 0
+        ? const SizedBox(width: double.infinity)
+        : Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: _Column(
+              margin: 0,
+              child: FindProfessorTrail(
+                professors: items,
+                index: index,
+                requested: _requested,
+                onSelect: _goTo,
+                hint: origin?.lat == null
+                    ? 'Libere a localização na aba Reservar para '
+                        'ver os mais perto de você primeiro.'
+                    : null,
+              ),
+            ),
+          );
+
+    return Scaffold(
+      backgroundColor: context.themeColors.canvas,
+      resizeToAvoidBottomInset: false,
+      body: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: FindProfessorMetrics.maxTextScale,
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              const SizedBox(height: 7),
+              _Column(
+                child: _Header(
+                  index: index,
+                  count: items.length,
+                  status: status,
+                  onGo: _goTo,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Expanded(
+                child: AnimatedScale(
+                  scale: _sheetOpen && !still ? 0.95 : 1,
+                  duration: AppMotion.slow,
+                  curve: AppMotion.curve,
+                  child: _deck(async, query, index),
+                ),
+              ),
+              if (still)
+                trail
+              else
+                AnimatedSize(
+                  duration: AppMotion.base,
+                  alignment: Alignment.topCenter,
+                  child: trail,
+                ),
+              const SizedBox(height: 10),
+              _Column(
+                child: FindProfessorDock(
+                  modalities: _modalities,
+                  sport: _sport,
+                  loading: result == null && async.isLoading,
+                  searching: _searching,
+                  controller: _text,
+                  onSport: _setSport,
+                  onOpenSearch: _openSearch,
+                  onCloseSearch: _clear,
+                  onText: _onText,
+                  onSubmit: _setQuery,
+                ),
+              ),
+              SizedBox(
+                  height: math.max(keyboard + 10, math.max(safeBottom, 16))),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _deck(
+    AsyncValue<ProfessorSearchResult> async,
+    ProfessorSearchQuery query,
+    int index,
+  ) {
+    final result = async.valueOrNull;
+    if (result == null && async.hasError && !async.isLoading) {
+      return FindProfessorDeckFrame(
+        wide: true,
+        child: FindProfessorMessageCard(
+          title: 'Não foi possível buscar professores.',
+          actionKey: const Key('find-professor-retry'),
+          actionLabel: 'Tentar de novo',
+          onAction: () => ref.invalidate(professorSearchProvider(query)),
+        ),
+      );
+    }
+    if (result == null) {
+      return const FindProfessorDeckFrame(child: FindProfessorCardSkeleton());
+    }
+    if (result.items.isEmpty) {
+      return FindProfessorDeckFrame(
+        wide: true,
+        child: FindProfessorMessageCard(
+          key: const Key('find-professor-empty'),
+          title: 'Nenhum professor encontrado.',
+          body: 'Tente outro nome ou outra modalidade.',
+          actionKey: const Key('find-professor-clear'),
+          actionLabel:
+              _query.isNotEmpty ? 'Limpar busca' : 'Ver todas as modalidades',
+          onAction: _query.isEmpty && _sport.isEmpty ? null : _clear,
+        ),
+      );
+    }
+    return FindProfessorDeck(
+      key: ValueKey(query),
+      professors: result.items,
+      index: index,
+      requested: _requested,
+      sendingUid: _sendingUid,
+      onIndexChanged: _goTo,
+      onOpen: (p) => openProfessorProfile(context, p.professorUid),
+      onContact: _contact,
     );
   }
 }
 
-/// Cartão do professor na vitrine (T13).
-class PublicProfessorCard extends StatelessWidget {
-  const PublicProfessorCard({
-    super.key,
-    required this.professor,
-    required this.onTap,
+/// Coluna do cabeçalho e da doca: margem do celular, centralizada no tablet.
+class _Column extends StatelessWidget {
+  const _Column({
+    required this.child,
+    this.margin = FindProfessorMetrics.margin,
   });
 
-  final PublicProfessor professor;
-  final VoidCallback onTap;
+  final Widget child;
+  final double margin;
+
+  @override
+  Widget build(BuildContext context) {
+    return NexaContentWidth(
+      maxWidth: FindProfessorMetrics.maxColumnWidth,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: margin),
+        child: child,
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.index,
+    required this.count,
+    required this.status,
+    required this.onGo,
+  });
+
+  final int index;
+  final int count;
+
+  /// No lugar do contador quando não há cartas.
+  final String? status;
+  final ValueChanged<int> onGo;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
-    final p = professor;
-    final arena = p.arenas.isEmpty ? null : p.arenas.first;
-    final where = [
-      if (arena != null) arena.arenaName,
-      if (arena?.distanceKm != null)
-        professorDistanceLabel(arena!.distanceKm!)
-      else if (arena != null && arena.city.isNotEmpty)
-        arena.city,
-      if (p.arenas.length > 1) '+${p.arenas.length - 1}',
-    ].join(' · ');
-    return ProfessorLinksCard(
-      key: Key('find-professor-${p.professorUid}'),
-      onTap: onTap,
-      padding: const EdgeInsets.all(13),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    return Row(
+      children: [
+        FindProfessorRoundButton(
+          key: const Key('find-professor-back'),
+          icon: Icons.arrow_back_rounded,
+          label: 'Voltar',
+          background: colors.deckCard,
+          onPressed: () =>
+              popOrGo(context, AppRoutes.athleteTrainingProfessors),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ArenaClassAvatar(
-                initials: arenaClassInitials(p.name),
-                photoUrl: p.photoUrl,
-                size: 46,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            p.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: ProfessorLinksStyle.display(
-                              14.5,
-                              weight: FontWeight.w700,
-                              color: colors.onSurface,
-                            ),
-                          ),
-                        ),
-                        if (p.rating != null) ...[
-                          Icon(Icons.star_rounded,
-                              size: 14, color: colors.brandText),
-                          const SizedBox(width: 3),
-                          Text(
-                            professorRatingLabel(p.rating!),
-                            style: ProfessorLinksStyle.mono(
-                              11.5,
-                              color: colors.onSurface,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    if (where.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        where,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.bodyS.copyWith(
-                          fontSize: 11.5,
-                          color: ProfessorLinksStyle.dim(colors),
-                        ),
-                      ),
-                    ],
-                    if (p.modalities.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        p.modalities.join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.bodyS.copyWith(
-                          fontSize: 11.5,
-                          color: ProfessorLinksStyle.mute(colors),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 11),
-          Row(
-            children: [
-              if (arena != null)
-                ProfessorLinkTypeTag(
-                  arena.independent
-                      ? ArenaProfessorLinkType.independent
-                      : ArenaProfessorLinkType.arenaStaff,
-                  small: true,
-                ),
-              const SizedBox(width: 8),
-              if (p.priceFromReais != null)
-                Expanded(
-                  child: Text.rich(
-                    textAlign: TextAlign.right,
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: 'a partir de ',
-                          style: AppTypography.bodyS.copyWith(
-                            fontSize: 10.5,
-                            color: ProfessorLinksStyle.dim(colors),
-                          ),
-                        ),
-                        TextSpan(
-                          text: formatBRL(p.priceFromReais!),
-                          style: ProfessorLinksStyle.mono(
-                            12,
-                            color: colors.onSurface,
-                          ),
-                        ),
-                      ],
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                )
-              else if (p.acceptsPrivate)
-                Expanded(
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Semantics(
+                  header: true,
                   child: Text(
-                    textAlign: TextAlign.right,
-                    'Particular disponível',
-                    style: AppTypography.bodyS.copyWith(
-                      fontSize: 11.5,
-                      color: colors.readableTone(AppColors.win),
+                    'Encontrar professor',
+                    softWrap: false,
+                    style: AppTypography.soraRegular(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.3,
+                      height: 21 / 17,
+                      color: colors.onSurface,
                     ),
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
+              ),
+              if (count > 0 || status != null) ...[
+                const SizedBox(height: 2),
+                Semantics(
+                  liveRegion: true,
+                  child: Text.rich(
+                    key: const Key('find-professor-counter'),
+                    count == 0
+                        ? TextSpan(text: status)
+                        : TextSpan(
+                            children: [
+                              TextSpan(
+                                text: '${index + 1}',
+                                style: TextStyle(color: colors.onSurface),
+                              ),
+                              TextSpan(text: ' de $count'),
+                            ],
+                          ),
+                    maxLines: 1,
+                    style: AppTypography.mono(
+                      fontSize: 13,
+                      height: 17 / 13,
+                      color: colors.onSurfaceMuted,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
-        ],
-      ),
+        ),
+        FindProfessorRoundButton(
+          key: const Key('find-professor-previous'),
+          icon: Icons.chevron_left_rounded,
+          label: 'Professor anterior',
+          iconSize: 32,
+          onPressed: index > 0 ? () => onGo(index - 1) : null,
+        ),
+        FindProfessorRoundButton(
+          key: const Key('find-professor-next'),
+          icon: Icons.chevron_right_rounded,
+          label: 'Próximo professor',
+          iconSize: 32,
+          onPressed: index < count - 1 ? () => onGo(index + 1) : null,
+        ),
+      ],
     );
   }
 }

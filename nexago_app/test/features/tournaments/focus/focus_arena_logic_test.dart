@@ -191,6 +191,17 @@ void main() {
       );
     });
 
+    test('a mesma quadra com e sem id, "1" e "Quadra 1", é uma só', () {
+      final byId = _match(id: 'a', courtName: '1', courtId: 'q1');
+      final byName = _match(id: 'b', courtName: 'Quadra 1');
+      expect(focusArenaTitle([byId, byName]), '1 quadra ao vivo');
+      expect(focusArenaTitle([byName, byId]), '1 quadra ao vivo');
+      expect(
+        focusArenaTitle([byId, byName, _match(id: 'c', courtName: '2')]),
+        '2 quadras ao vivo',
+      );
+    });
+
     test('jogo sem quadra marcada também está em alguma', () {
       expect(
         focusArenaTitle([_match(id: 'a', courtName: '1'), _match(id: 'b')]),
@@ -245,7 +256,7 @@ void main() {
       phase: focusArenaPhaseLabel(m),
     );
 
-    test('grupo: confronto, quadra, jogo e categoria', () {
+    test('grupo: confronto, quadra, jogo, categoria e grupo', () {
       final t = text(
         _match(
           id: 'g',
@@ -257,7 +268,7 @@ void main() {
         ),
       );
       expect(t.title, 'Bia & Lara × Nina & Ju');
-      expect(t.meta, 'Quadra 1 · Jogo 15 · Feminino B');
+      expect(t.meta, 'Quadra 1 · Jogo 15 · Feminino B · Grupo A');
     });
 
     test('sem dupla nenhuma, o título é a categoria', () {
@@ -284,6 +295,20 @@ void main() {
       );
       expect(t.title, 'Classificatória · Rodada 3');
       expect(t.meta, 'Quadra a definir · Feminino B');
+    });
+
+    test('rodada King of the Court do atleta diz que é dele', () {
+      final m = _match(id: 'k', matchType: 'koc_round', matchNumber: 3);
+      final t = focusArenaQueueTextOf(
+        m,
+        sideA: null,
+        sideB: null,
+        categoryName: 'Misto A',
+        phase: focusArenaPhaseLabel(m),
+        isMine: true,
+      );
+      expect(t.title, 'Sua rodada');
+      expect(t.meta, 'Quadra a definir · Misto A · Classificatória · Rodada 3');
     });
   });
 

@@ -78,7 +78,7 @@ typedef FollowMatchButtonBuilder =
 /// notificação elegível à promoção a Live Update no Android 16: placar
 /// esportivo só qualifica quando o usuário optou por monitorar aquele jogo.
 /// Ver `docs/superpowers/specs/2026-09-05-seguir-partida-tela-bloqueada-design.md`.
-class FollowMatchButton extends ConsumerWidget {
+class FollowMatchButton extends ConsumerStatefulWidget {
   const FollowMatchButton({
     super.key,
     required this.match,
@@ -95,7 +95,21 @@ class FollowMatchButton extends ConsumerWidget {
   /// Só o ícone, para caber no card. `false` mostra ícone + rótulo.
   final bool compact;
 
+  @override
+  ConsumerState<FollowMatchButton> createState() => _FollowMatchButtonState();
+}
+
+class _FollowMatchButtonState extends ConsumerState<FollowMatchButton> {
+  /// Quando começou a escrita em andamento; `null` sem nenhuma.
+  DateTime? _writingSince;
+
+  /// Sem rede o Firestore aplica a escrita na hora mas só a confirma quando a
+  /// conexão volta. Passado este tempo o toque volta a valer, senão o atleta
+  /// não conseguiria desfazer na arena com sinal ruim.
+  static const _writeGuard = Duration(seconds: 2);
+
   bool get _isFollowable {
+    final match = widget.match;
     // Rei/Rainha da Praia fica de fora: o placar da tela bloqueada nomeia os
     // lados pela equipe, e aqui cada lado é uma dupla de um jogo só.
     if (match.isKingOfBeach) return false;
@@ -103,30 +117,39 @@ class FollowMatchButton extends ConsumerWidget {
         TournamentMatchStatus.isInProgress(match.status);
   }
 
-  Future<void> _toggle(BuildContext context, WidgetRef ref) async {
-    final outcome = await toggleFollowMatch(context, ref, match);
-    if (outcome != FollowMatchOutcome.failed || !context.mounted) return;
+  Future<void> _toggle() async {
+    // O segundo toque de um toque duplo repetiria a mesma escrita.
+    final writing = _writingSince;
+    final now = DateTime.now();
+    if (writing != null && now.difference(writing) < _writeGuard) return;
+    _writingSince = now;
+    final outcome = await toggleFollowMatch(context, ref, widget.match);
+    if (_writingSince == now) _writingSince = null;
+    if (outcome != FollowMatchOutcome.failed || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Não deu pra atualizar. Tente de novo.')),
     );
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void didUpdateWidget(FollowMatchButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Reaproveitado para outra partida, a escrita da anterior não o trava.
+    if (oldWidget.match.id != widget.match.id) _writingSince = null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     if (!_isFollowable) return const SizedBox.shrink();
 
-    final following = ref.watch(isFollowingMatchProvider(match.id));
-    if (builder case final builder?) {
-      return builder(
-        context,
-        following: following,
-        onToggle: () => _toggle(context, ref),
-      );
+    final following = ref.watch(isFollowingMatchProvider(widget.match.id));
+    if (widget.builder case final builder?) {
+      return builder(context, following: following, onToggle: _toggle);
     }
     final label = following ? 'Seguindo' : 'Seguir';
-    if (compact) {
+    if (widget.compact) {
       return IconButton(
-        onPressed: () => _toggle(context, ref),
+        onPressed: _toggle,
         tooltip: following ? 'Deixar de seguir' : 'Seguir partida',
         icon: following
             ? const TournamentMatchCardLiveDot(size: 10)
@@ -135,7 +158,7 @@ class FollowMatchButton extends ConsumerWidget {
     }
 
     return TextButton.icon(
-      onPressed: () => _toggle(context, ref),
+      onPressed: _toggle,
       icon: following
           ? const TournamentMatchCardLiveDot(size: 10)
           : const Icon(Icons.notifications_none_rounded, size: 18),

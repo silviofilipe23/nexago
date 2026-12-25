@@ -2,7 +2,6 @@ import '../kob/kob_labels.dart';
 import '../tournament_group_standings_logic.dart';
 import '../tournament_live_stream.dart';
 import '../tournament_match.dart';
-import '../tournament_match_card_row.dart';
 import '../tournament_match_display.dart';
 import '../tournament_matches_logic.dart';
 
@@ -15,15 +14,23 @@ import '../tournament_matches_logic.dart';
 /// Com a transmissão no ar ([streaming]) e nenhum jogo em quadra, "Nenhum jogo"
 /// em cima do vídeo AO VIVO pareceria erro: o que está ao vivo é a arena.
 String focusArenaTitle(List<TournamentMatch> live, {bool streaming = false}) {
+  String nameOf(TournamentMatch m) => matchCourtLabelForCard(m).toLowerCase();
+
+  // Parte dos jogos pode vir só com o nome da quadra: "1" com id e "Quadra 1"
+  // sem id são a mesma.
+  final idByName = {
+    for (final m in live)
+      if (m.courtId.trim().isNotEmpty) nameOf(m): m.courtId.trim(),
+  }..remove('');
   final courts = <String>{};
   var unknown = 0;
   for (final m in live) {
     final id = m.courtId.trim();
-    final court = id.isNotEmpty ? id : (m.courtName ?? '').trim().toLowerCase();
-    if (court.isEmpty) {
+    final name = nameOf(m);
+    if (id.isEmpty && name.isEmpty) {
       unknown++;
     } else {
-      courts.add(court);
+      courts.add(id.isNotEmpty ? id : idByName[name] ?? name);
     }
   }
   return switch (courts.length + unknown) {
@@ -93,17 +100,19 @@ class FocusArenaQueueText {
   /// "Bruno & Dudu × Téo & Guga"; a categoria quando nenhum lado está definido.
   final String title;
 
-  /// "Quadra 1 · Jogo 15 · Masculino C".
+  /// "Quadra 1 · Jogo 15 · Masculino C · Grupo B".
   final String meta;
 }
 
-/// [sideA] e [sideB] são os nomes já prontos, ou `null` no lado sem dupla.
+/// [sideA] e [sideB] são os nomes já prontos, ou `null` no lado sem dupla. Na
+/// rodada King of the Court não há nomes na fita: [isMine] diz que é a do atleta.
 FocusArenaQueueText focusArenaQueueTextOf(
   TournamentMatch match, {
   required String? sideA,
   required String? sideB,
   required String categoryName,
   required String phase,
+  bool isMine = false,
 }) {
   final court = matchCourtLabelForCard(match);
   final category = categoryName.trim();
@@ -111,9 +120,8 @@ FocusArenaQueueText focusArenaQueueTextOf(
   final title = hasDuel
       ? '${sideA ?? 'A definir'} × ${sideB ?? 'a definir'}'
       : match.isKingOfCourt
-      ? phase
+      ? (isMine ? 'Sua rodada' : phase)
       : category;
-  final showsPhase = !match.isPoolMatch && phase.isNotEmpty;
 
   return FocusArenaQueueText(
     title: title.isEmpty ? 'Confronto a definir' : title,
@@ -123,19 +131,7 @@ FocusArenaQueueText focusArenaQueueTextOf(
       if (match.matchNumber > 0 && !match.isKingOfCourt)
         'Jogo ${match.matchNumber}',
       if (category.isNotEmpty && category != title) category,
-      // O grupo fica de fora: com quadra, jogo e categoria a linha já está
-      // cheia, e quem acompanha de fora procura o jogo, não o grupo.
-      if (showsPhase && phase != title) phase,
+      if (phase.isNotEmpty && phase != title) phase,
     ].join(' · '),
   );
-}
-
-/// Final e 3º lugar guardam o ouro e o bronze do resto do app.
-TournamentMatchRowStage? focusArenaStageOf(TournamentMatch match) {
-  if (match.poolId.trim().isNotEmpty || match.isKingOfCourt) return null;
-  return switch (matchRoundLabel(match)) {
-    'Final' || 'Grand Final' => TournamentMatchRowStage.grandFinal,
-    '3º lugar' => TournamentMatchRowStage.thirdPlace,
-    _ => null,
-  };
 }

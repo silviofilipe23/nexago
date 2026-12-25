@@ -6,7 +6,6 @@ import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_radii.dart';
 import '../../../../../core/theme/app_spacing.dart';
 import '../../../../../core/theme/app_typography.dart';
-import '../../../domain/focus/focus_arena_logic.dart';
 import '../../../domain/focus/focus_live_board.dart';
 import '../../../domain/focus/focus_views_logic.dart';
 import '../../../domain/tournament_match.dart';
@@ -29,6 +28,7 @@ class FocusArenaLiveCard extends StatelessWidget {
     required this.categoryName,
     required this.phase,
     required this.athleteTeamIds,
+    this.position,
     required this.onCamera,
     required this.watching,
     required this.onWatch,
@@ -40,6 +40,9 @@ class FocusArenaLiveCard extends StatelessWidget {
   final String phase;
   final Set<String> athleteTeamIds;
 
+  /// "Quadra 2 de 4" para o leitor de tela, que não vê os pontos do carrossel.
+  final (int, int)? position;
+
   /// A transmissão do torneio está nesta quadra.
   final bool onCamera;
 
@@ -48,82 +51,94 @@ class FocusArenaLiveCard extends StatelessWidget {
   final VoidCallback onWatch;
   final VoidCallback onTap;
 
-  static String _titleOf(TournamentMatch match) {
-    final court = matchCourtLabelForCard(match);
+  TournamentMatch get _match => card.match;
+  bool get _isMine => matchInvolvesAnyTeam(_match, athleteTeamIds);
+
+  /// A dupla do atleta em cima, como no placar do Agora.
+  bool get _aOnTop => matchSideOfAnyTeam(_match, athleteTeamIds) != 'B';
+
+  FocusLiveBoard? get _board =>
+      _match.isKingOfCourt ? null : focusLiveBoardOf(_match, iAmA: _aOnTop);
+
+  String get _title {
+    final court = matchCourtLabelForCard(_match);
     return court.isEmpty ? 'Em quadra' : court;
   }
 
-  /// Altura comum dos cartões de [matches], com [width] de largura cada.
+  /// Como o organizador chama o jogo. Na rodada King of the Court o número é o
+  /// da rodada, que a fase já traz.
+  String get _number => _match.matchNumber > 0 && !_match.isKingOfCourt
+      ? 'Jogo ${_match.matchNumber}'
+      : '';
+
+  /// "Misto B · Grupo B".
+  String get _category => [
+    if (categoryName.trim().isNotEmpty) categoryName.trim(),
+    if (phase.isNotEmpty && !_match.isKingOfCourt) phase,
+  ].join(' · ');
+
+  String get _set {
+    final board = _board;
+    if (board == null) return '';
+    if (board.superTiebreak) return 'super tie-break';
+    final set = '${board.setNumber}º set';
+    return board.myGames == null
+        ? set
+        : '$set ${board.myGames}–${board.theirGames}';
+  }
+
+  List<String>? _sideLines({required bool top}) {
+    final isA = top == _aOnTop;
+    return focusArenaSideLines(_match, isA ? card.teamA : card.teamB, isA: isA);
+  }
+
+  /// Altura comum de [cards], com [width] de largura cada.
   ///
-  /// O cabeçalho é a única parte que cresce, com a fonte do sistema e com o nome
-  /// de quadra que pede a segunda linha; placar e botões têm altura fixa.
+  /// Botões e placar têm altura fixa. Crescem o cabeçalho (fonte do sistema,
+  /// quadra ou categoria que pedem outra linha) e, na fonte grande, os nomes.
   static double heightOf(
     BuildContext context, {
     required double width,
-    required List<TournamentMatch> matches,
+    required List<FocusArenaLiveCard> cards,
   }) {
-    final scaler = MediaQuery.textScalerOf(context);
-    final stacked = focusArenaStacksText(context);
-    final titleWidth =
-        width -
-        AppSpacing.lg * 2 -
-        (stacked ? 0 : AppSpacing.sm + _LivePill.width);
-    var title = 0.0;
-    for (final match in matches) {
-      final painter = TextPainter(
-        text: TextSpan(text: _titleOf(match), style: _Head.titleStyle),
-        textDirection: Directionality.of(context),
-        textScaler: scaler,
-        maxLines: _Head.titleMaxLines,
-      )..layout(maxWidth: titleWidth);
-      title = math.max(title, painter.height);
-      painter.dispose();
+    final inner = width - AppSpacing.lg * 2;
+    var tallest = 0.0;
+    for (final card in cards) {
+      final head = _Head.heightOf(context, inner, card);
+      final body = !focusArenaStacksText(context)
+          ? 96.0
+          : card._match.isKingOfCourt
+          ? _KocBody.heightOf(context, inner, card)
+          : _Side.stackedHeightOf(context, inner, card._sideLines(top: true)) +
+                _Side.stackedHeightOf(
+                  context,
+                  inner,
+                  card._sideLines(top: false),
+                );
+      tallest = math.max(tallest, head + body);
     }
-    final pill = stacked ? _LivePill.height + AppSpacing.xs : 0;
-    return 184 + pill + (title + scaler.scale(12) * 1.3).ceilToDouble();
+    // Margens, botões (48) e o respiro entre os blocos.
+    return AppSpacing.lg * 2 + 48 + 8 + tallest.ceilToDouble();
   }
 
   @override
   Widget build(BuildContext context) {
-    final match = card.match;
-    final isMine = matchInvolvesAnyTeam(match, athleteTeamIds);
-    // A dupla do atleta em cima, como no placar do Agora.
-    final aOnTop = matchSideOfAnyTeam(match, athleteTeamIds) != 'B';
-    final board = match.isKingOfCourt
-        ? null
-        : focusLiveBoardOf(match, iAmA: aOnTop);
-
-    final title = _titleOf(match);
-    final category = [
-      if (categoryName.trim().isNotEmpty) categoryName.trim(),
-      if (phase.isNotEmpty && !match.isPoolMatch && !match.isKingOfCourt) phase,
-    ].join(' · ');
-    final set = board == null
-        ? ''
-        : board.superTiebreak
-        ? 'super tie-break'
-        : board.myGames != null
-        ? '${board.setNumber}º set ${board.myGames}–${board.theirGames}'
-        : '${board.setNumber}º set';
-
-    final top = focusArenaSideLines(
-      match,
-      aOnTop ? card.teamA : card.teamB,
-      isA: aOnTop,
-    );
-    final bottom = focusArenaSideLines(
-      match,
-      aOnTop ? card.teamB : card.teamA,
-      isA: !aOnTop,
-    );
+    final match = _match;
+    final isMine = _isMine;
+    final board = _board;
+    final title = _title;
+    final top = _sideLines(top: true);
+    final bottom = _sideLines(top: false);
     String spoken(List<String>? lines) =>
         lines?.join(' ').replaceAll('\u00A0', ' ') ?? 'a definir';
 
     return FocusArenaSurface(
       semanticLabel: [
         '$title, ao vivo',
-        if (isMine) 'Sua partida',
-        if (category.isNotEmpty) category,
+        if (position case (final n, final total)) 'Quadra $n de $total',
+        if (isMine) match.isKingOfCourt ? 'Sua rodada' : 'Sua partida',
+        if (_number.isNotEmpty) _number,
+        if (_category.isNotEmpty) _category,
         if (match.isKingOfCourt)
           phase
         else ...[
@@ -142,17 +157,10 @@ class FocusArenaLiveCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            ExcludeSemantics(
-              child: _Head(
-                title: title,
-                category: category,
-                set: set,
-                stage: focusArenaStageOf(match),
-              ),
-            ),
+            ExcludeSemantics(child: _Head(card: this)),
             ExcludeSemantics(
               child: match.isKingOfCourt
-                  ? _KocBody(phase: phase)
+                  ? _KocBody(phase: phase, isMine: isMine)
                   : Column(
                       children: [
                         _Side(
@@ -216,97 +224,202 @@ class FocusArenaLiveCard extends StatelessWidget {
       board != null && board.mySets + board.theirSets > 0;
 }
 
-/// "Quadra Central / Misto A · 2º set" e o selo.
+/// Altura de um texto quebrado em [width], como o [Text] de mesmo estilo.
+double _textHeight(
+  BuildContext context,
+  String text,
+  TextStyle style, {
+  required double width,
+  required int maxLines,
+}) => _layout(
+  context,
+  text,
+  style,
+  width: width,
+  maxLines: maxLines,
+  read: (painter) => painter.height,
+);
+
+double _layout(
+  BuildContext context,
+  String text,
+  TextStyle style, {
+  required double width,
+  required int maxLines,
+  required double Function(TextPainter) read,
+}) {
+  final painter = TextPainter(
+    text: TextSpan(text: text, style: style),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    maxLines: maxLines,
+  )..layout(maxWidth: width);
+  final value = read(painter);
+  painter.dispose();
+  return value;
+}
+
+/// "Quadra Central" e o selo; embaixo, "Misto A · Grupo A · 2º set" e "Jogo 14".
 class _Head extends StatelessWidget {
-  const _Head({
-    required this.title,
-    required this.category,
-    required this.set,
-    required this.stage,
-  });
+  const _Head({required this.card});
 
-  final String title;
-  final String category;
-  final String set;
-  final TournamentMatchRowStage? stage;
+  final FocusArenaLiveCard card;
 
-  static const int titleMaxLines = 2;
-  static final TextStyle titleStyle = AppTypography.soraRegular(
+  static const int _titleLines = 2;
+  static const int _metaLines = 3;
+
+  static final TextStyle _titleStyle = AppTypography.soraRegular(
     fontSize: 18,
     fontWeight: FontWeight.w800,
     letterSpacing: -0.3,
     height: 1.25,
     color: AppColors.onSurface,
   );
+  static final TextStyle _metaStyle = AppTypography.soraRegular(
+    fontSize: 12,
+    fontWeight: FontWeight.w400,
+    height: 1.3,
+    color: FocusPalette.avatarMate,
+  );
+  static final TextStyle _numberStyle = AppTypography.mono(
+    fontSize: 11,
+    fontWeight: FontWeight.w700,
+    height: 1.4,
+    color: FocusPalette.avatarMate,
+  );
+
+  static String _metaOf(FocusArenaLiveCard card) => [
+    if (card._category.isNotEmpty) card._category,
+    if (card._set.isNotEmpty) card._set,
+  ].join(' · ');
+
+  static double heightOf(
+    BuildContext context,
+    double width,
+    FocusArenaLiveCard card,
+  ) {
+    final stacked = focusArenaStacksText(context);
+    final title = _textHeight(
+      context,
+      card._title,
+      _titleStyle,
+      width: stacked ? width : width - AppSpacing.sm - _LivePill.width,
+      maxLines: _titleLines,
+    );
+    final number = card._number.isEmpty || stacked
+        ? 0.0
+        : AppSpacing.sm +
+              _layout(
+                context,
+                card._number,
+                _numberStyle,
+                width: double.infinity,
+                maxLines: 1,
+                read: (painter) => painter.width.ceilToDouble(),
+              );
+    final meta = _textHeight(
+      context,
+      _metaOf(card),
+      _metaStyle,
+      width: width - number,
+      maxLines: _metaLines,
+    );
+    return (stacked
+            ? _LivePill.height + AppSpacing.xs + title
+            : math.max(title, _LivePill.height)) +
+        2 +
+        meta;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final meta = AppTypography.soraRegular(
-      fontSize: 12,
-      fontWeight: FontWeight.w400,
-      height: 1.3,
-      color: FocusPalette.avatarMate,
+    final category = card._category;
+    final set = card._set;
+    final stage = card._match.isKingOfCourt
+        ? null
+        : tournamentMatchStageOf(card._match);
+    final title = Text(
+      card._title,
+      maxLines: _titleLines,
+      overflow: TextOverflow.ellipsis,
+      style: _titleStyle,
     );
-    final text = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          maxLines: titleMaxLines,
-          overflow: TextOverflow.ellipsis,
-          style: titleStyle,
-        ),
-        const SizedBox(height: 2),
-        LayoutBuilder(
-          builder: (context, constraints) => Row(
-            children: [
-              // Quem encolhe é a categoria: o set diz em que pé está o jogo.
-              if (category.isNotEmpty)
-                Flexible(
-                  child: Text(
-                    category,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: meta.copyWith(
-                      color: switch (stage) {
-                        TournamentMatchRowStage.grandFinal => kMatchCardGold,
-                        TournamentMatchRowStage.thirdPlace => kMatchCardBronze,
-                        null => null,
-                      },
-                    ),
-                  ),
-                ),
-              if (set.isNotEmpty)
-                ConstrainedBox(
-                  constraints: constraints,
-                  child: Text(
-                    category.isEmpty ? set : ' · $set',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: meta,
-                  ),
-                ),
-            ],
+    final meta = Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: category,
+            style: switch (stage) {
+              TournamentMatchRowStage.grandFinal => const TextStyle(
+                color: kMatchCardGold,
+              ),
+              TournamentMatchRowStage.thirdPlace => const TextStyle(
+                color: kMatchCardBronze,
+              ),
+              null => null,
+            },
           ),
-        ),
-      ],
+          TextSpan(text: category.isEmpty || set.isEmpty ? set : ' · $set'),
+        ],
+      ),
+      maxLines: _metaLines,
+      overflow: TextOverflow.ellipsis,
+      style: _metaStyle,
     );
+    final number = card._number.isEmpty
+        ? null
+        : Text(card._number, maxLines: 1, style: _numberStyle);
+
     if (focusArenaStacksText(context)) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _LivePill(),
+          SizedBox(
+            height: _LivePill.height,
+            child: Row(
+              children: [
+                const _LivePill(),
+                const SizedBox(width: AppSpacing.sm),
+                if (number != null)
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: number,
+                    ),
+                  ),
+              ],
+            ),
+          ),
           const SizedBox(height: AppSpacing.xs),
-          text,
+          title,
+          const SizedBox(height: 2),
+          meta,
         ],
       );
     }
-    return Row(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(child: text),
-        const SizedBox(width: AppSpacing.sm),
-        const _LivePill(),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: title),
+            const SizedBox(width: AppSpacing.sm),
+            const _LivePill(),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: meta),
+            if (number != null) ...[
+              const SizedBox(width: AppSpacing.sm),
+              number,
+            ],
+          ],
+        ),
       ],
     );
   }
@@ -368,17 +481,90 @@ class _Side extends StatelessWidget {
   final String? points;
   final bool showsSets;
 
+  static final TextStyle _style = AppTypography.soraRegular(
+    fontSize: 16,
+    height: 1.25,
+    color: AppColors.onSurface,
+  );
+  static const int _stackedLines = 5;
+
+  static String _joined(List<String>? lines) =>
+      lines?.join(' ').replaceAll('\u00A0', ' ') ?? 'A definir';
+
+  /// Na fonte grande: os nomes na largura toda e o placar embaixo.
+  static double stackedHeightOf(
+    BuildContext context,
+    double width,
+    List<String>? lines,
+  ) =>
+      48 +
+      _textHeight(
+        context,
+        _joined(lines),
+        _style,
+        width: width,
+        maxLines: _stackedLines,
+      );
+
   @override
   Widget build(BuildContext context) {
-    final style = AppTypography.soraRegular(
-      fontSize: 16,
-      height: 1.25,
+    final style = _style.copyWith(
       color: isMine
           ? AppColors.brand
           : lines == null
           ? AppColors.onSurfaceMuted
           : AppColors.onSurface,
     );
+    final score = [
+      if (showsSets)
+        SizedBox(
+          width: 36,
+          child: FocusBigNumber(
+            '$sets',
+            height: 28,
+            alignment: Alignment.centerRight,
+            style: AppTypography.mono(
+              fontSize: 20,
+              color: AppColors.onSurfaceMuted,
+            ),
+          ),
+        ),
+      SizedBox(
+        width: 68,
+        child: FocusBigNumber(
+          points ?? '–',
+          height: 48,
+          alignment: Alignment.centerRight,
+          style: AppTypography.mono(
+            fontSize: 44,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -2,
+            height: 48 / 44,
+            color: AppColors.onSurface,
+          ),
+        ),
+      ),
+    ];
+    if (focusArenaStacksText(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _joined(lines),
+            maxLines: _stackedLines,
+            overflow: TextOverflow.ellipsis,
+            style: style,
+          ),
+          SizedBox(
+            height: 48,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: score,
+            ),
+          ),
+        ],
+      );
+    }
     return SizedBox(
       height: 48,
       child: Row(
@@ -398,34 +584,7 @@ class _Side extends StatelessWidget {
               ),
             ),
           ),
-          if (showsSets)
-            SizedBox(
-              width: 36,
-              child: FocusBigNumber(
-                '$sets',
-                height: 28,
-                alignment: Alignment.centerRight,
-                style: AppTypography.mono(
-                  fontSize: 20,
-                  color: AppColors.onSurfaceMuted,
-                ),
-              ),
-            ),
-          SizedBox(
-            width: 68,
-            child: FocusBigNumber(
-              points ?? '–',
-              height: 48,
-              alignment: Alignment.centerRight,
-              style: AppTypography.mono(
-                fontSize: 44,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -2,
-                height: 48 / 44,
-                color: AppColors.onSurface,
-              ),
-            ),
-          ),
+          ...score,
         ],
       ),
     );
@@ -435,44 +594,86 @@ class _Side extends StatelessWidget {
 /// Rodada King of the Court: não tem dois lados nem sets, tem fase e elenco. O
 /// placar dela está na tela da partida.
 class _KocBody extends StatelessWidget {
-  const _KocBody({required this.phase});
+  const _KocBody({required this.phase, required this.isMine});
 
   final String phase;
 
+  /// Sem nomes no cartão, a cor sozinha não diria que a rodada é do atleta.
+  final bool isMine;
+
+  static const String _note = 'Rei da quadra. Toque para ver a rodada.';
+  static const String _mine = 'Sua rodada';
+  static const int _stackedLines = 3;
+
+  static final TextStyle _phaseStyle = AppTypography.titleL.copyWith(
+    color: AppColors.onSurface,
+  );
+
+  /// Já dobrada pelo sistema: maior que isto, "Classificatória" parte no meio.
+  static final TextStyle _stackedPhaseStyle = _phaseStyle.copyWith(
+    fontSize: 14,
+  );
+  static final TextStyle _noteStyle = AppTypography.bodyS.copyWith(
+    color: FocusPalette.avatarMate,
+  );
+  static final TextStyle _mineStyle = AppTypography.soraRegular(
+    fontSize: 14,
+    fontWeight: FontWeight.w800,
+    height: 1.3,
+    color: AppColors.brand,
+  );
+
+  static double heightOf(
+    BuildContext context,
+    double width,
+    FocusArenaLiveCard card,
+  ) {
+    double height(String text, TextStyle style) => _textHeight(
+      context,
+      text,
+      style,
+      width: width,
+      maxLines: _stackedLines,
+    );
+    return (card._isMine ? height(_mine, _mineStyle) : 0) +
+        height(card.phase, _stackedPhaseStyle) +
+        AppSpacing.xs +
+        height(_note, _noteStyle);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 96,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    final stacked = focusArenaStacksText(context);
+    final note = Text(
+      _note,
+      maxLines: stacked ? _stackedLines : 2,
+      overflow: TextOverflow.ellipsis,
+      style: _noteStyle,
+    );
+    final body = Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (isMine) Text(_mine, style: _mineStyle),
+        if (stacked)
+          Text(
+            phase,
+            maxLines: _stackedLines,
+            overflow: TextOverflow.ellipsis,
+            style: _stackedPhaseStyle,
+          )
+        else
           Flexible(
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text(
-                phase,
-                maxLines: 1,
-                style: AppTypography.titleL.copyWith(
-                  color: AppColors.onSurface,
-                ),
-              ),
+              child: Text(phase, maxLines: 1, style: _phaseStyle),
             ),
           ),
-          const SizedBox(height: AppSpacing.xs),
-          Flexible(
-            child: Text(
-              'Rei da quadra. Toque para ver a rodada.',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.bodyS.copyWith(
-                color: FocusPalette.avatarMate,
-              ),
-            ),
-          ),
-        ],
-      ),
+        const SizedBox(height: AppSpacing.xs),
+        if (stacked) note else Flexible(child: note),
+      ],
     );
+    return stacked ? body : SizedBox(height: 96, child: body);
   }
 }

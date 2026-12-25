@@ -8,10 +8,8 @@ import '../../../../../core/theme/app_motion.dart';
 import '../../../../../core/theme/app_spacing.dart';
 import '../../../../../core/theme/app_typography.dart';
 import '../../../domain/extra_qualifiers_logic.dart';
-import '../../../domain/focus/focus_court_label.dart';
 import '../../../domain/focus/focus_group_view.dart';
 import '../../../domain/focus/focus_journey_view.dart';
-import '../../../domain/focus/focus_now_state.dart';
 import '../../../domain/focus/focus_scenarios.dart';
 import '../../../domain/focus/focus_views_logic.dart';
 import '../../../domain/overall_qualifiers_logic.dart';
@@ -23,13 +21,12 @@ import '../../../domain/tournament_match.dart';
 import '../../../domain/tournament_match_card_view_model.dart';
 import '../../../domain/tournament_match_display.dart';
 import '../../../domain/tournament_match_status.dart';
-import '../focus_arena_directions.dart';
 import '../focus_bottom_clearance.dart';
+import '../focus_court_action.dart';
 import '../focus_primary_action.dart';
 import '../focus_rosters.dart';
 import '../focus_section.dart';
 import '../focus_section_header.dart';
-import '../widgets/focus_glyph.dart';
 import '../widgets/focus_group_cards.dart';
 import '../widgets/focus_group_tabs.dart';
 import '../widgets/focus_standings_ribbons.dart';
@@ -66,6 +63,14 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
   /// `null` = o grupo do atleta.
   String? _pickedPoolId;
 
+  /// A dupla com o detalhe aberto: uma por vez.
+  String? _openTeamId;
+
+  void _pick(String poolId) => setState(() {
+    _pickedPoolId = poolId;
+    _openTeamId = null;
+  });
+
   TournamentCategoryOffer? get _offer {
     for (final offer in widget.tournament.categoryOffers) {
       if (offer.id == widget.categoryId) return offer;
@@ -76,7 +81,10 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
   @override
   void didUpdateWidget(FocusGrupoSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.categoryId != widget.categoryId) _pickedPoolId = null;
+    if (oldWidget.categoryId != widget.categoryId) {
+      _pickedPoolId = null;
+      _openTeamId = null;
+    }
   }
 
   @override
@@ -86,7 +94,11 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
 
     return FocusPrimaryActionPublisher(
       section: FocusSection.grupo,
-      action: _courtAction(cards ?? const []),
+      action: focusCourtActionOf(
+        tournament: widget.tournament,
+        cards: cards ?? const [],
+        athleteTeamIds: widget.athleteTeamIds,
+      ),
       child: switch (cards) {
         final List<TournamentMatchCardViewModel> loaded => _body(
           context,
@@ -99,23 +111,6 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
           child: CircularProgressIndicator(color: AppColors.brand),
         ),
       },
-    );
-  }
-
-  /// "Quadra 3": o atalho para chegar à próxima partida do atleta, a mesma do
-  /// Agora. Sem quadra marcada não há para onde apontar.
-  FocusPrimaryAction? _courtAction(List<TournamentMatchCardViewModel> cards) {
-    final next = pickAthleteFocusNextMatch([
-      for (final c in cards) c.match,
-    ], widget.athleteTeamIds);
-    if (next == null) return null;
-    final court = focusCourtShortLabelOf(matchCourtLabelForCard(next));
-    if (court == null) return null;
-    return FocusPrimaryAction(
-      label: 'Quadra $court',
-      semanticLabel: 'Como chegar na quadra $court',
-      icon: FocusGlyph.route,
-      onPressed: () => openFocusArenaDirections(widget.tournament),
     );
   }
 
@@ -310,7 +305,7 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
         math.max(0, visibleIndex + delta),
       );
       if (target == null || target.poolId == visibleGroup?.poolId) return;
-      setState(() => _pickedPoolId = target.poolId);
+      _pick(target.poolId);
     }
 
     return LayoutBuilder(
@@ -344,10 +339,8 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
                                   groups: standingsGroups,
                                   selectedIndex: visibleIndex,
                                   athletePoolId: poolId,
-                                  onSelected: (i) => setState(
-                                    () => _pickedPoolId =
-                                        standingsGroups[i].poolId,
-                                  ),
+                                  onSelected: (i) =>
+                                      _pick(standingsGroups[i].poolId),
                                 )
                               : ConstrainedBox(
                                   constraints: const BoxConstraints(
@@ -428,6 +421,10 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
                   child: FocusStandingsRibbons(
                     key: ValueKey('focus-standings-${visibleGroup.poolId}'),
                     group: visibleGroup,
+                    openTeamId: _openTeamId,
+                    onToggle: (teamId) => setState(
+                      () => _openTeamId = _openTeamId == teamId ? null : teamId,
+                    ),
                     playersOf: rosters.playersOf,
                     nextRivalId: _rivalOf(myPending, myTeamId),
                     cuts: focusGroupCutsOf(
@@ -452,6 +449,9 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
             if (visibleGroup != null)
               _Legend(
                 group: visibleGroup,
+                detailOpen: visibleGroup.rows.any(
+                  (r) => r.teamId == _openTeamId,
+                ),
                 rule: groupQualificationRuleText(
                   qualifiersPerGroup: qualifiers,
                   overallQualifiers: overallQualifiers,
@@ -646,14 +646,22 @@ class _Rounds extends StatelessWidget {
 
 /// O rodapé que decifra as fitas: tamanho do grupo, regra e siglas.
 class _Legend extends StatelessWidget {
-  const _Legend({required this.group, required this.rule});
+  const _Legend({
+    required this.group,
+    required this.rule,
+    required this.detailOpen,
+  });
 
   final TournamentPoolStandingsGroup group;
+
+  /// Com uma fita aberta, o rodapé explica também o que ela revelou.
+  final bool detailOpen;
   final String rule;
 
   @override
   Widget build(BuildContext context) {
     String count(int n, String one, String many) => '$n ${n == 1 ? one : many}';
+    final unit = group.isGames ? 'games' : 'pontos';
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.screenH,
@@ -666,7 +674,9 @@ class _Legend extends StatelessWidget {
         ' · ${count(group.teamCount, 'dupla', 'duplas')}'
         ' · ${count(group.matchCount, 'jogo', 'jogos')}.\n'
         '$rule V vitórias, D derrotas; o número maior é o saldo de '
-        '${group.isGames ? 'games' : 'pontos'}.',
+        '$unit.'
+        '${detailOpen ? ' ${unit.toUpperCase()} feitos e tomados; '
+                  'PTS pontos na classificação.' : ''}',
       ),
     );
   }

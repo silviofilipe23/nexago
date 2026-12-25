@@ -1,18 +1,22 @@
 import 'package:flutter/material.dart';
 
 import '../../../../../core/theme/app_colors.dart';
+import '../../../../../core/theme/app_motion.dart';
 import '../../../../../core/theme/app_radii.dart';
 import '../../../../../core/theme/app_spacing.dart';
 import '../../../../../core/theme/app_typography.dart';
 import '../../../domain/focus/focus_group_view.dart';
 import '../../../domain/tournament_group_standings_logic.dart';
 import '../../../domain/tournament_match_card_view_model.dart';
+import '../focus_bottom_clearance.dart';
 import '../focus_palette.dart';
 import 'focus_duo.dart';
 import 'focus_pass.dart';
 
 /// A classificação do grupo como uma pilha de fitas, com a do atleta puxada
 /// para fora em laranja e o picote onde a vaga acaba.
+///
+/// Tocar numa fita a abre no lugar, com o que não cabe nela fechada.
 ///
 /// Os números são os de [buildPoolStandingsGroups], o mesmo motor da tabela do
 /// detalhe do torneio: o Focus não pode discordar do que se vê fora dele.
@@ -22,6 +26,8 @@ class FocusStandingsRibbons extends StatelessWidget {
     required this.group,
     required this.playersOf,
     required this.cuts,
+    required this.onToggle,
+    this.openTeamId,
     this.nextRivalId,
   });
 
@@ -29,6 +35,10 @@ class FocusStandingsRibbons extends StatelessWidget {
   final List<TournamentMatchCardPlayerViewModel> Function(String teamId)
   playersOf;
   final List<FocusGroupCut> cuts;
+
+  /// A dupla com o detalhe aberto; `null` = todas fechadas.
+  final String? openTeamId;
+  final ValueChanged<String> onToggle;
 
   /// Quem o atleta enfrenta a seguir: a única dupla, fora a dele, com avatares
   /// coloridos.
@@ -60,6 +70,8 @@ class FocusStandingsRibbons extends StatelessWidget {
               players: playersOf(row.teamId),
               isGames: group.isGames,
               confirmed: confirmed(row),
+              open: row.teamId == openTeamId,
+              onTap: () => onToggle(row.teamId),
               tone: row.isAthleteTeam
                   ? FocusDuoTone.me
                   : row.teamId == nextRivalId
@@ -82,6 +94,8 @@ class _Ribbon extends StatelessWidget {
     required this.players,
     required this.isGames,
     required this.confirmed,
+    required this.open,
+    required this.onTap,
     required this.tone,
   });
 
@@ -89,6 +103,8 @@ class _Ribbon extends StatelessWidget {
   final List<TournamentMatchCardPlayerViewModel> players;
   final bool isGames;
   final bool confirmed;
+  final bool open;
+  final VoidCallback onTap;
   final FocusDuoTone tone;
 
   static const double _rankWidth = 38;
@@ -108,103 +124,185 @@ class _Ribbon extends StatelessWidget {
     final names = _names();
     final sets = '${row.setsWon}–${row.setsLost}';
     final diff = row.pointsDiff;
+    final still = MediaQuery.disableAnimationsOf(context);
+    void toggle() {
+      onTap();
+      // Sem animação a fita já nasce do tamanho final no próximo frame.
+      if (still && !open) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(context));
+      }
+    }
 
     return Semantics(
       container: true,
+      button: true,
+      expanded: open,
       label: _spoken(names),
+      onTap: toggle,
       excludeSemantics: true,
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: mine ? 12 : 28),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: surface,
-            borderRadius: AppRadii.lgAll,
-            boxShadow: mine
-                ? [
-                    BoxShadow(
-                      color: AppColors.canvas.withValues(alpha: 0.7),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
-                    ),
-                  ]
-                : null,
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) => ConstrainedBox(
-              constraints: BoxConstraints(minHeight: mine ? 72 : 64),
-              child: Padding(
-                // A fita do atleta sai 16 px para cada lado; por dentro, as
-                // colunas continuam alinhadas com as das outras.
-                padding: EdgeInsets.only(left: mine ? 28 : 12, right: 16),
-                child: Row(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: toggle,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: surface,
+              borderRadius: AppRadii.lgAll,
+              boxShadow: mine
+                  ? [
+                      BoxShadow(
+                        color: AppColors.canvas.withValues(alpha: 0.7),
+                        blurRadius: 24,
+                        offset: const Offset(0, 10),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: _grow(
+              still: still,
+              onEnd: () {
+                if (open) _reveal(context);
+              },
+              child: LayoutBuilder(
+                builder: (context, constraints) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SizedBox(
-                      width: _rankWidth,
-                      child: FocusBigNumber(
-                        '${row.rank}',
-                        height: 64,
-                        style: TextStyle(
-                          fontFamily: AppTypography.monoFontFamily,
-                          fontSize: 60,
-                          fontWeight: FontWeight.w800,
-                          height: 64 / 60,
-                          foreground: Paint()
-                            ..style = PaintingStyle.stroke
-                            ..strokeWidth = 1.5
-                            ..color = confirmed && !mine
-                                ? AppColors.win
-                                : muted,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    if (constraints.maxWidth >= _compactBelow) ...[
-                      FocusDuoAvatars(
-                        players: players,
-                        tone: tone,
-                        surface: surface,
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                    ],
-                    Expanded(
+                    ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: mine ? 72 : 64),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppSpacing.sm,
+                        // A fita do atleta sai 16 px para cada lado; por dentro, as
+                        // colunas continuam alinhadas com as das outras.
+                        padding: EdgeInsets.only(
+                          left: mine ? 28 : 12,
+                          right: 8,
                         ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Row(
                           children: [
-                            // Curto, encolhe um pouco com a letra grande do
-                            // sistema; longo, um atleta por linha.
-                            if (names.lines.length == 1)
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  names.lines.single,
-                                  maxLines: 1,
-                                  style: _nameStyle(15, foreground),
+                            SizedBox(
+                              width: _rankWidth,
+                              child: FocusBigNumber(
+                                '${row.rank}',
+                                height: 64,
+                                style: TextStyle(
+                                  fontFamily: AppTypography.monoFontFamily,
+                                  fontSize: 60,
+                                  fontWeight: FontWeight.w800,
+                                  height: 64 / 60,
+                                  foreground: Paint()
+                                    ..style = PaintingStyle.stroke
+                                    ..strokeWidth = 1.5
+                                    ..color = confirmed && !mine
+                                        ? AppColors.win
+                                        : muted,
                                 ),
-                              )
-                            else
-                              for (final line in names.lines)
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            if (constraints.maxWidth >= _compactBelow) ...[
+                              FocusDuoAvatars(
+                                players: players,
+                                tone: tone,
+                                surface: surface,
+                              ),
+                              const SizedBox(width: AppSpacing.md),
+                            ],
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: AppSpacing.sm,
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    // Curto, encolhe um pouco com a letra grande do
+                                    // sistema; longo, um atleta por linha.
+                                    // Aberta, a fita mostra o nome inteiro.
+                                    if (open)
+                                      for (final line in names.lines)
+                                        Text(
+                                          // O "&" não fica sozinho numa linha.
+                                          line.replaceAll(' &', '\u00A0&'),
+                                          style: _nameStyle(
+                                            names.lines.length == 1 ? 15 : 13,
+                                            foreground,
+                                          ),
+                                        )
+                                    else if (names.lines.length == 1)
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          names.lines.single,
+                                          maxLines: 1,
+                                          style: _nameStyle(15, foreground),
+                                        ),
+                                      )
+                                    else
+                                      for (final line in names.lines)
+                                        Text(
+                                          line,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: _nameStyle(13, foreground),
+                                        ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      mine ? 'você · sets $sets' : 'sets $sets',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTypography.soraRegular(
+                                        fontSize: 12,
+                                        fontWeight: mine
+                                            ? FontWeight.w700
+                                            : FontWeight.w400,
+                                        height: 1.25,
+                                        color: muted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
                                 Text(
-                                  line,
+                                  diff > 0
+                                      ? '+$diff'
+                                      : diff < 0
+                                      ? '\u2212${-diff}'
+                                      : '0',
                                   maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: _nameStyle(13, foreground),
+                                  style: AppTypography.mono(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
+                                    height: 1.2,
+                                    color: foreground,
+                                  ),
                                 ),
-                            const SizedBox(height: 2),
-                            Text(
-                              mine ? 'você · sets $sets' : 'sets $sets',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.soraRegular(
-                                fontSize: 12,
-                                fontWeight: mine
-                                    ? FontWeight.w700
-                                    : FontWeight.w400,
-                                height: 1.25,
+                                Text(
+                                  '${row.wins}V ${row.losses}D',
+                                  maxLines: 1,
+                                  style: AppTypography.mono(
+                                    fontSize: 12,
+                                    height: 1.3,
+                                    color: muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(width: 2),
+                            AnimatedRotation(
+                              turns: open ? 0.5 : 0,
+                              duration: still ? Duration.zero : AppMotion.base,
+                              curve: AppMotion.curve,
+                              child: Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                size: 18,
                                 color: muted,
                               ),
                             ),
@@ -212,36 +310,16 @@ class _Ribbon extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          diff > 0
-                              ? '+$diff'
-                              : diff < 0
-                              ? '\u2212${-diff}'
-                              : '0',
-                          maxLines: 1,
-                          style: AppTypography.mono(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            height: 1.2,
-                            color: foreground,
-                          ),
+                    if (open)
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          (mine ? 28 : 12) + _rankWidth + AppSpacing.md,
+                          0,
+                          AppSpacing.lg,
+                          AppSpacing.md,
                         ),
-                        Text(
-                          '${row.wins}V ${row.losses}D',
-                          maxLines: 1,
-                          style: AppTypography.mono(
-                            fontSize: 12,
-                            height: 1.3,
-                            color: muted,
-                          ),
-                        ),
-                      ],
-                    ),
+                        child: _detail(foreground, muted),
+                      ),
                   ],
                 ),
               ),
@@ -251,6 +329,81 @@ class _Ribbon extends StatelessWidget {
       ),
     );
   }
+
+  /// Rola até a fita aberta sair de trás da pílula e do dock: sem isso, tocar na
+  /// última fita visível parece não fazer nada.
+  static void _reveal(BuildContext context) {
+    if (!context.mounted) return;
+    final scrollable = Scrollable.maybeOf(context);
+    final box = context.findRenderObject();
+    final viewport = scrollable?.context.findRenderObject();
+    if (scrollable == null || box is! RenderBox || viewport is! RenderBox) {
+      return;
+    }
+    final position = scrollable.position;
+    final bottom = box
+        .localToGlobal(Offset(0, box.size.height), ancestor: viewport)
+        .dy;
+    final hidden =
+        bottom - (viewport.size.height - focusBottomClearance(context));
+    if (hidden <= 0) return;
+    final target = (position.pixels + hidden).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if (MediaQuery.disableAnimationsOf(context)) {
+      position.jumpTo(target);
+    } else {
+      position.animateTo(
+        target,
+        duration: AppMotion.base,
+        curve: AppMotion.curve,
+      );
+    }
+  }
+
+  /// O que a tabela do detalhe do torneio tem e a fita fechada não mostra.
+  Widget _detail(Color foreground, Color muted) {
+    Widget item(String label, String value) => Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: '$label ',
+            style: TextStyle(color: muted, fontWeight: FontWeight.w500),
+          ),
+          TextSpan(text: value),
+        ],
+      ),
+      style: AppTypography.mono(
+        fontSize: 13,
+        fontWeight: FontWeight.w800,
+        height: 1.4,
+        color: foreground,
+      ),
+    );
+    return Wrap(
+      spacing: AppSpacing.lg,
+      runSpacing: AppSpacing.xs,
+      children: [
+        item(isGames ? 'GAMES' : 'PONTOS', '${row.gamesWon}–${row.gamesLost}'),
+        item('PTS', '${row.points}'),
+      ],
+    );
+  }
+
+  static Widget _grow({
+    required bool still,
+    required VoidCallback onEnd,
+    required Widget child,
+  }) => still
+      ? child
+      : AnimatedSize(
+          duration: AppMotion.base,
+          curve: AppMotion.curve,
+          alignment: Alignment.topCenter,
+          onEnd: onEnd,
+          child: child,
+        );
 
   static TextStyle _nameStyle(double size, Color color) =>
       AppTypography.soraRegular(fontSize: size, height: 1.25, color: color);
@@ -285,6 +438,7 @@ class _Ribbon extends StatelessWidget {
       'sets ${row.setsWon} a ${row.setsLost}',
       'saldo de $unit ${row.pointsDiff}, '
           '${row.gamesWon} feitos e ${row.gamesLost} tomados',
+      '${count(row.points, 'ponto', 'pontos')} na classificação',
       if (confirmed) 'classificada',
     ].join(', ');
   }

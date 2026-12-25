@@ -177,6 +177,7 @@ Future<void> pumpGrupo(
   Size size = const Size(390, 844),
   double textScale = 1,
   double pixelRatio = 1,
+  bool disableAnimations = true,
 }) async {
   await pumpPasse(
     tester,
@@ -184,6 +185,7 @@ Future<void> pumpGrupo(
       cards,
       tournament: tournament ?? grupoTournament(),
       textScale: textScale,
+      disableAnimations: disableAnimations,
     ),
     size: size,
     pixelRatio: pixelRatio,

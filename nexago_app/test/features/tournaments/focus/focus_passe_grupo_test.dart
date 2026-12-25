@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_providers.dart';
+import 'package:nexago_app/features/tournaments/domain/tournament_group_standings_logic.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_match_card_view_model.dart';
 import 'package:nexago_app/features/tournaments/presentation/focus/sections/focus_grupo_section.dart';
 import 'package:nexago_app/features/tournaments/presentation/focus/widgets/focus_group_cards.dart';
+import 'package:nexago_app/features/tournaments/presentation/focus/widgets/focus_standings_ribbons.dart';
 
 import 'focus_passe_fixtures.dart';
 import 'focus_passe_grupo_fixtures.dart';
@@ -48,7 +50,11 @@ void main() {
       isSemantics(
         label:
             '2º, Lucas e Caio, você, 1 vitória, 1 derrota, sets 3 a 2, '
-            'saldo de pontos 4, 88 feitos e 84 tomados',
+            'saldo de pontos 4, 88 feitos e 84 tomados, '
+            '2 pontos na classificação',
+        isButton: true,
+        hasExpandedState: true,
+        isExpanded: false,
       ),
     );
 
@@ -151,6 +157,145 @@ void main() {
     expect(find.text('Vença e\nvocê avança.'), findsOneWidget);
   });
 
+  testWidgets('espiar outro grupo não muda a quadra; voltar devolve tudo', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    void expectMyCourt() => expect(
+      tester.getSemantics(find.byKey(_pill)),
+      isSemantics(label: 'Como chegar na quadra 3', isButton: true),
+    );
+    // Vaga extra em disputa: o único arranjo com nota E cartões na tela. O
+    // grupo A tem jogo marcado em outra quadra, que não pode virar a do atleta.
+    await pumpGrupo(tester, [
+      ...grupoB(),
+      ...otherGroup('A', from: 20),
+      groupGame('A1', 'A2', number: 50, round: 4, pool: 'A', court: 'Quadra 7'),
+    ], tournament: grupoTournament(extra: 1));
+    final note = find.textContaining('A vaga dos 2ºs sai da comparação');
+
+    expect(note, findsOneWidget);
+    expect(find.text('VENCE'), findsOneWidget);
+    expect(find.text('PERDE'), findsOneWidget);
+    expectMyCourt();
+
+    await tester.tap(_tab('A'));
+    await tester.pumpAndSettle();
+    expect(_ribbon('A1'), findsOneWidget);
+    expect(note, findsNothing);
+    expect(find.text('VENCE'), findsNothing);
+    expect(find.text('PERDE'), findsNothing);
+    expectMyCourt();
+
+    await tester.tap(_tab('B'));
+    await tester.pumpAndSettle();
+    expect(note, findsOneWidget);
+    expect(find.text('VENCE'), findsOneWidget);
+    expect(find.text('PERDE'), findsOneWidget);
+    expectMyCourt();
+    semantics.dispose();
+  });
+
+  testWidgets('a fita abre com o que falta, uma por vez', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await pumpGrupo(tester, [...grupoB(), ...others]);
+    Finder detail(String text) => find.text(text, findRichText: true);
+    final closed = tester.getSize(_ribbon(myTeam)).height;
+
+    expect(detail('PTS 2'), findsNothing);
+    expect(find.textContaining('PTS'), findsNothing);
+
+    await tester.tap(_ribbon(myTeam));
+    await tester.pumpAndSettle();
+    expect(detail('PONTOS 88–84'), findsOneWidget);
+    expect(detail('PTS 2'), findsOneWidget);
+    expect(find.textContaining('PTS pontos na classificação'), findsOneWidget);
+    expect(tester.getSize(_ribbon(myTeam)).height, greaterThan(closed));
+    expect(
+      tester.getSemantics(_ribbon(myTeam)),
+      isSemantics(hasExpandedState: true, isExpanded: true),
+    );
+
+    // Trocar: a do líder abre e a do atleta fecha.
+    await tester.tap(_ribbon('bd'));
+    await tester.pumpAndSettle();
+    expect(detail('PONTOS 88–84'), findsNothing);
+    expect(detail('PTS 6'), findsOneWidget);
+    expect(tester.getSize(_ribbon(myTeam)).height, closed);
+
+    await tester.tap(_ribbon('bd'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('PTS'), findsNothing);
+
+    // Espiar outro grupo fecha o que estava aberto.
+    await tester.tap(_ribbon(myTeam));
+    await tester.pumpAndSettle();
+    await tester.tap(_tab('C'));
+    await tester.pumpAndSettle();
+    await tester.tap(_tab('B'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('PTS'), findsNothing);
+    semantics.dispose();
+  });
+
+  for (final still in [true, false]) {
+    testWidgets('abrir uma fita atrás da pílula rola até o detalhe'
+        '${still ? ' (sem animações)' : ''}', (tester) async {
+      await pumpGrupo(
+        tester,
+        [...grupoB(), ...others],
+        size: const Size(320, 640),
+        disableAnimations: still,
+      );
+      // A última fita com o começo ainda à mostra acima da pílula.
+      final pillTop = tester.getTopLeft(find.byKey(_pill)).dy;
+      final id = [
+        'tg',
+        'rl',
+        myTeam,
+        'bd',
+      ].firstWhere((id) => tester.getTopLeft(_ribbon(id)).dy + 16 < pillTop);
+      await tester.tapAt(tester.getTopLeft(_ribbon(id)) + const Offset(60, 12));
+      // O halo da casca nunca para: `pumpAndSettle` só serve sem animações.
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 30));
+      }
+
+      expect(
+        tester
+            .getBottomLeft(
+              find.textContaining('PTS ', findRichText: true).first,
+            )
+            .dy,
+        lessThan(tester.getTopLeft(find.byKey(_pill)).dy),
+      );
+    });
+  }
+
+  testWidgets('a fita cresce animada, e na hora sem animações', (tester) async {
+    for (final still in [false, true]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(disableAnimations: still),
+            child: const Scaffold(body: SingleChildScrollView(child: _One())),
+          ),
+        ),
+      );
+      final closed = tester.getSize(_ribbon('x')).height;
+      await tester.tap(_ribbon('x'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 40));
+      final during = tester.getSize(_ribbon('x')).height;
+      await tester.pump(const Duration(milliseconds: 400));
+      final open = tester.getSize(_ribbon('x')).height;
+
+      expect(open, greaterThan(closed));
+      expect(during, still ? open : inExclusiveRange(closed, open));
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('muitos grupos: a pílula abre rolada até o do atleta', (
     tester,
   ) async {
@@ -163,6 +308,12 @@ void main() {
     final tab = tester.getRect(_tab('B'));
     expect(tab.left, greaterThanOrEqualTo(20));
     expect(tab.right, lessThanOrEqualTo(300));
+
+    // E rola com o dedo até o primeiro.
+    expect(tester.getRect(_tab('A1')).right, lessThan(20));
+    await tester.drag(_tab('B'), const Offset(600, 0));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(_tab('A1')).left, greaterThanOrEqualTo(20));
   });
 
   testWidgets('cruzamento e ao vivo na categoria', (tester) async {
@@ -225,6 +376,16 @@ void main() {
       expect(find.byType(FocusLiveRibbon), findsOneWidget);
       // Sem quadra marcada não há atalho.
       expect(find.byKey(_pill), findsNothing);
+
+      for (final id in [myTeam, 'rl', 'bd']) {
+        await tester.tap(_ribbon(id));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: id);
+        expect(
+          find.textContaining('PTS ', findRichText: true),
+          findsNWidgets(2), // o detalhe e a legenda
+        );
+      }
     });
   }
 
@@ -274,4 +435,47 @@ void main() {
       );
     });
   });
+}
+
+/// Uma fita sozinha, que abre e fecha.
+class _One extends StatefulWidget {
+  const _One();
+
+  @override
+  State<_One> createState() => _OneState();
+}
+
+class _OneState extends State<_One> {
+  String? _open;
+
+  @override
+  Widget build(BuildContext context) => FocusStandingsRibbons(
+    group: const TournamentPoolStandingsGroup(
+      poolId: 'A',
+      poolLabel: 'Grupo A',
+      teamCount: 1,
+      matchCount: 1,
+      isComplete: false,
+      rows: [
+        TournamentPoolStandingsRow(
+          rank: 1,
+          teamId: 'x',
+          displayName: 'Ana / Bia',
+          wins: 1,
+          losses: 0,
+          setsWon: 2,
+          setsLost: 0,
+          gamesWon: 42,
+          gamesLost: 30,
+          points: 2,
+          qualifies: false,
+          isAthleteTeam: false,
+        ),
+      ],
+    ),
+    playersOf: (_) => const [],
+    cuts: const [],
+    openTeamId: _open,
+    onToggle: (id) => setState(() => _open = _open == id ? null : id),
+  );
 }

@@ -445,21 +445,15 @@ void main() {
   });
 
   group('O2 · agenda unificada', () {
-    testWidgets('semana com as três origens, filtro e dia', (tester) async {
+    testWidgets('mês com as três origens, dia e filtro', (tester) async {
       await _pump(tester, location: AppRoutes.athleteTrainingAgenda);
-      expect(find.byKey(const Key('training-agenda-row-s1')), findsOneWidget);
-      expect(find.byKey(const Key('training-agenda-row-p1')), findsOneWidget);
-      expect(
-        find.byKey(const Key('training-agenda-row-k1_2026-10-23')),
-        findsOneWidget,
-      );
-      expect(find.text('LOCAL DIFERENTE NESTA AULA'), findsOneWidget);
-
-      await _tap(tester, find.byKey(const Key('training-origin-arena')));
+      // Hoje (qua 21) está livre; o próximo é a turma de amanhã.
+      expect(find.text('Hoje, quarta 21'), findsOneWidget);
+      expect(find.byKey(const Key('training-agenda-empty')), findsOneWidget);
+      await _tap(tester, find.byKey(const Key('training-agenda-next-training')));
       expect(find.byKey(const Key('training-agenda-row-s1')), findsOneWidget);
       expect(find.byKey(const Key('training-agenda-row-p1')), findsNothing);
 
-      await _tap(tester, find.byKey(const Key('training-origin-all')));
       await _tap(
         tester,
         find.byKey(const Key('training-agenda-day-2026-10-24')),
@@ -467,10 +461,45 @@ void main() {
       expect(find.byKey(const Key('training-agenda-row-p1')), findsOneWidget);
       expect(find.byKey(const Key('training-agenda-row-s1')), findsNothing);
 
-      // Semana seguinte: só a aula do centro em outro local (seg 26) cabe na
-      // primeira; na segunda semana não há nada.
-      await _tap(tester, find.byKey(const Key('training-agenda-next')));
-      expect(find.byKey(const Key('training-agenda-empty')), findsOneWidget);
+      await _tap(
+        tester,
+        find.byKey(const Key('training-agenda-day-2026-10-26')),
+      );
+      expect(
+        find.byKey(const Key('training-agenda-row-k1_2026-10-26')),
+        findsOneWidget,
+      );
+      expect(find.text('LOCAL DIFERENTE NESTA AULA'), findsOneWidget);
+
+      // Só a arena: o dia do centro fica sem treino.
+      await _tap(tester, find.byKey(const Key('training-origin-arena')));
+      expect(find.text('Sem treino'), findsOneWidget);
+      await _tap(tester, find.byKey(const Key('training-agenda-show-all')));
+      expect(
+        find.byKey(const Key('training-agenda-row-k1_2026-10-26')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('card expande e leva à aula do centro', (tester) async {
+      final router = await _pump(
+        tester,
+        location: AppRoutes.athleteTrainingAgenda,
+      );
+      await _tap(
+        tester,
+        find.byKey(const Key('training-agenda-day-2026-10-23')),
+      );
+      await _tap(
+        tester,
+        find.byKey(const Key('training-agenda-toggle-k1_2026-10-23')),
+      );
+      expect(find.text('07:00 às 08:30'), findsOneWidget);
+      await _tap(
+        tester,
+        find.byKey(const Key('training-agenda-open-k1_2026-10-23')),
+      );
+      expect(router.state.uri.path, '/treinos/centro/ct1/aula/k1_2026-10-23');
     });
   });
 

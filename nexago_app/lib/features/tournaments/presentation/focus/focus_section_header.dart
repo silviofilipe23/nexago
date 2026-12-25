@@ -8,11 +8,7 @@ import 'package:nexago_app/core/theme/app_theme_colors.dart';
 /// Cabeçalho de bloco dentro das seções do Focus ("ORDEM DO SEU DIA",
 /// "SEM HORÁRIO DEFINIDO", "AO VIVO NA SUA CATEGORIA").
 class FocusSectionHeader extends StatelessWidget {
-  const FocusSectionHeader({
-    super.key,
-    required this.label,
-    this.live = false,
-  });
+  const FocusSectionHeader({super.key, required this.label, this.live = false});
 
   final String label;
   final bool live;
@@ -39,7 +35,12 @@ class FocusSectionHeader extends StatelessWidget {
             ),
             const SizedBox(width: AppSpacing.sm - 2),
           ],
-          Text(label, style: AppTypography.eyebrow.copyWith(color: color)),
+          Flexible(
+            child: Text(
+              label,
+              style: AppTypography.eyebrow.copyWith(color: color),
+            ),
+          ),
         ],
       ),
     );

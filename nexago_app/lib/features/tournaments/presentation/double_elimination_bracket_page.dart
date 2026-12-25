@@ -5,7 +5,7 @@ import 'package:nexago_app/core/theme/app_typography.dart';
 
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../domain/tournament_discovery_providers.dart';
-import 'focus/widgets/focus_now_hero.dart';
+import 'focus/widgets/focus_photo_background.dart';
 import 'widgets/bracket/double_elimination_bracket_view.dart';
 import 'package:nexago_app/core/router/navigation_helpers.dart';
 import 'package:nexago_app/core/router/routes.dart';
@@ -24,7 +24,8 @@ class DoubleEliminationBracketPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tournamentAsync = ref.watch(tournamentDetailProvider(tournamentId));
 
-    final categoryName = tournamentAsync.valueOrNull?.categoryOffers
+    final categoryName =
+        tournamentAsync.valueOrNull?.categoryOffers
             .where((o) => o.id == categoryId)
             .map((o) => o.name)
             .firstOrNull ??
@@ -39,8 +40,10 @@ class DoubleEliminationBracketPage extends ConsumerWidget {
         scrolledUnderElevation: 0,
         leading: IconButton(
           tooltip: 'Voltar',
-          icon: Icon(Icons.arrow_back_rounded,
-              color: context.themeColors.onSurface),
+          icon: Icon(
+            Icons.arrow_back_rounded,
+            color: context.themeColors.onSurface,
+          ),
           onPressed: () => popOrGo(context, AppRoutes.home),
         ),
         title: Column(

@@ -6,11 +6,12 @@ import 'package:nexago_app/features/tournaments/data/tournament_inscriptions_rep
 import 'package:nexago_app/features/tournaments/domain/tournament_detail_model.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_models.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_providers.dart';
-import 'package:nexago_app/core/layout/nexa_bottom_nav_bar.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_match.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_match_card_view_model.dart';
 import 'package:nexago_app/features/tournaments/presentation/focus/focus_shell_page.dart';
 import 'package:nexago_app/features/tournaments/presentation/focus/sections/focus_agora_section.dart';
+import 'package:nexago_app/features/tournaments/presentation/focus/widgets/focus_dock.dart';
+import 'package:nexago_app/features/tournaments/presentation/focus/focus_bottom_clearance.dart';
 import 'package:nexago_app/features/tournaments/presentation/focus/sections/focus_arena_section.dart';
 import 'package:nexago_app/features/tournaments/domain/predictions/tournament_predictions_providers.dart';
 import 'package:nexago_app/features/tournaments/presentation/tournament_predictions_page.dart';
@@ -38,22 +39,30 @@ TournamentDetail _tournament() {
   );
 }
 
-// iOS explícito: estes testes exercitam a troca de seção via o rótulo da nav
-// (find.text), que no Android fica sempre minimizado (só ícone) — ver
-// NexaBottomNavBar.build. O comportamento de navegação em si não é
-// platform-specific, então fixamos a plataforma onde o rótulo é visível.
+Finder _dock(String slug) => find.byKey(ValueKey('focus-dock-$slug'));
+
+/// Até o topo da pílula, contando a área segura do aparelho.
+double _dockAndPillHeight(WidgetTester tester) =>
+    FocusDockMetrics.safeBottom(tester.element(find.byType(FocusDock))) +
+    FocusDockMetrics.pillBottom +
+    FocusDockMetrics.pillHeightEmphasized;
+
 Widget _app() {
   return ProviderScope(
     overrides: [
-      tournamentDetailProvider('t1')
-          .overrideWith((ref) => Stream.value(_tournament())),
-      tournamentMatchCardsProvider('t1')
-          .overrideWith((ref) => Stream.value(const [])),
-      tournamentUserTeamIdsByCategoryProvider('t1')
-          .overrideWith((ref) => Stream.value(const {})),
+      tournamentDetailProvider(
+        't1',
+      ).overrideWith((ref) => Stream.value(_tournament())),
+      tournamentMatchCardsProvider(
+        't1',
+      ).overrideWith((ref) => Stream.value(const [])),
+      tournamentUserTeamIdsByCategoryProvider(
+        't1',
+      ).overrideWith((ref) => Stream.value(const {})),
       // Sem isto o provider iria ao Firestore real, que o teste não tem.
-      myTournamentPredictionEntryProvider('t1')
-          .overrideWith((ref) async => null),
+      myTournamentPredictionEntryProvider(
+        't1',
+      ).overrideWith((ref) async => null),
     ],
     child: MaterialApp(
       theme: ThemeData(platform: TargetPlatform.iOS),
@@ -132,23 +141,23 @@ void main() {
     await initializeDateFormatting('pt_BR', null);
   });
 
-  testWidgets('nav inferior traz as quatro seções e o cabeçalho tem o ×',
-      (tester) async {
+  testWidgets('nav inferior traz as quatro seções e o cabeçalho tem o ×', (
+    tester,
+  ) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
-    // Rótulos em caixa alta: é o `uppercaseLabels` da nav do app.
-    expect(find.text('AGORA'), findsOneWidget);
-    expect(find.text('JORNADA'), findsNothing);
-    expect(find.text('TRAJETÓRIA'), findsNothing);
+    expect(_dock('agora'), findsOneWidget);
+    expect(_dock('jornada'), findsNothing);
+    expect(_dock('trajetoria'), findsNothing);
     // Sem formato de dupla eliminação resolvido, a segunda aba é o Grupo.
-    expect(find.text('GRUPO'), findsOneWidget);
-    expect(find.text('CHAVE'), findsNothing);
-    expect(find.text('ARENA'), findsOneWidget);
-    expect(find.text('PALPITES'), findsOneWidget);
+    expect(_dock('grupo'), findsOneWidget);
+    expect(_dock('chave'), findsNothing);
+    expect(_dock('arena'), findsOneWidget);
+    expect(_dock('palpites'), findsOneWidget);
     expect(find.byIcon(Icons.close_rounded), findsOneWidget);
-    expect(find.text('FOCUS'), findsOneWidget);
-    expect(find.text('DUPLA ELIMINATÓRIA'), findsNothing);
+    expect(find.text('Copa Teste'), findsOneWidget);
+    expect(find.textContaining('DUPLA ELIMINATÓRIA'), findsNothing);
   });
 
   // A Arena é a única seção que não se recorta por categoria: tem que abrir
@@ -158,7 +167,7 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('ARENA'));
+    await tester.tap(_dock('arena'));
     await tester.pumpAndSettle();
 
     expect(find.byType(FocusArenaSection), findsOneWidget);
@@ -170,17 +179,18 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('ARENA'));
+    await tester.tap(_dock('arena'));
     await tester.pumpAndSettle();
 
-    expect(find.text('AGORA'), findsOneWidget);
+    expect(_dock('agora'), findsOneWidget);
     expect(find.byIcon(Icons.close_rounded), findsOneWidget);
   });
 
   // A casca usa `extendBody: true`: a nav flutua POR CIMA do corpo. Com padding
   // fixo o fim da lista some atrás do vidro, que foi o que aconteceu.
-  testWidgets('a lista da seção deixa folga para a nav flutuante',
-      (tester) async {
+  testWidgets('a lista da seção deixa folga para a nav flutuante', (
+    tester,
+  ) async {
     _usePhoneWindow(tester);
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
@@ -194,42 +204,46 @@ void main() {
 
     expect(
       (list.padding as EdgeInsets).bottom,
-      greaterThanOrEqualTo(
-        nexaBottomNavBarHeight(tester.element(find.byType(FocusShellPage))),
-      ),
+      greaterThanOrEqualTo(_dockAndPillHeight(tester)),
     );
   });
 
-  testWidgets('sem categoria em foco a seção de grupo explica em vez de vazar',
-      (tester) async {
-    await tester.pumpWidget(_app());
-    await tester.pumpAndSettle();
+  testWidgets(
+    'sem categoria em foco a seção de grupo explica em vez de vazar',
+    (tester) async {
+      await tester.pumpWidget(_app());
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.text('GRUPO'));
-    await tester.pumpAndSettle();
+      await tester.tap(_dock('grupo'));
+      await tester.pumpAndSettle();
 
-    expect(find.textContaining('o grupo e a chave dela'), findsWidgets);
-  });
+      expect(find.textContaining('o grupo e a chave dela'), findsWidgets);
+    },
+  );
 
   // Regressão: `pickAthleteNextMatch` devolve null quando o atleta foi
   // eliminado, e a categoria em foco ia junto — a nav caía em GRUPO mesmo numa
   // categoria de dupla eliminatória, e as duas seções viravam tela vazia.
-  testWidgets('eliminado numa categoria de dupla eliminação, a aba é CHAVE',
-      (tester) async {
+  testWidgets('eliminado numa categoria de dupla eliminação, a aba é CHAVE', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          tournamentDetailProvider('t1').overrideWith(
-            (ref) => Stream.value(_doubleEliminationTournament()),
-          ),
-          tournamentMatchCardsProvider('t1')
-              .overrideWith((ref) => Stream.value([_completedCard()])),
-          tournamentUserTeamIdsByCategoryProvider('t1')
-              .overrideWith((ref) => Stream.value(const {'cat-a': 'meu-time'})),
+          tournamentDetailProvider(
+            't1',
+          ).overrideWith((ref) => Stream.value(_doubleEliminationTournament())),
+          tournamentMatchCardsProvider(
+            't1',
+          ).overrideWith((ref) => Stream.value([_completedCard()])),
+          tournamentUserTeamIdsByCategoryProvider(
+            't1',
+          ).overrideWith((ref) => Stream.value(const {'cat-a': 'meu-time'})),
           // O `IndexedStack` da casca constrói TODAS as seções, inclusive a de
           // palpites — que sem este override iria ao Firestore real.
-          myTournamentPredictionEntryProvider('t1')
-              .overrideWith((ref) async => null),
+          myTournamentPredictionEntryProvider(
+            't1',
+          ).overrideWith((ref) async => null),
         ],
         child: MaterialApp(
           theme: ThemeData(platform: TargetPlatform.iOS),
@@ -239,20 +253,22 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('CHAVE'), findsOneWidget);
-    expect(find.text('GRUPO'), findsNothing);
-    expect(find.text('FOCUS'), findsOneWidget);
-    expect(find.text('DUPLA ELIMINATÓRIA'), findsOneWidget);
+    expect(_dock('chave'), findsOneWidget);
+    expect(_dock('grupo'), findsNothing);
+    expect(find.text('Masculina A'), findsOneWidget);
+    // O formato saiu do cabeçalho; quem o diz agora é o passe.
+    expect(find.textContaining('DUPLA ELIMINATÓRIA'), findsOneWidget);
   });
 
   // Palpites é do torneio INTEIRO, como a Arena: tem que abrir mesmo para quem
   // não tem partida nenhuma nele — o cenário deste `_app()`.
-  testWidgets('a aba Palpites abre a tela de palpites sem categoria em foco',
-      (tester) async {
+  testWidgets('a aba Palpites abre a tela de palpites sem categoria em foco', (
+    tester,
+  ) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('PALPITES'));
+    await tester.tap(_dock('palpites'));
     await tester.pumpAndSettle();
 
     expect(find.byType(TournamentPredictionsPage), findsOneWidget);
@@ -265,12 +281,13 @@ void main() {
   // A tela de palpites tem scaffold próprio na rota `/palpites`. Dentro do
   // Focus ela entra `embedded`, senão viria com cabeçalho e botão de voltar
   // por cima da casca imersiva.
-  testWidgets('a aba Palpites entra embutida, sem scaffold próprio',
-      (tester) async {
+  testWidgets('a aba Palpites entra embutida, sem scaffold próprio', (
+    tester,
+  ) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('PALPITES'));
+    await tester.tap(_dock('palpites'));
     await tester.pumpAndSettle();
 
     final page = tester.widget<TournamentPredictionsPage>(
@@ -282,13 +299,14 @@ void main() {
 
   // Mesmo motivo do teste da seção Agora: com `extendBody: true` a nav flutua
   // por cima, e sem folga o botão "Salvar palpites" termina atrás do vidro.
-  testWidgets('a aba Palpites deixa folga para a nav flutuante',
-      (tester) async {
+  testWidgets('a aba Palpites deixa folga para a nav flutuante', (
+    tester,
+  ) async {
     _usePhoneWindow(tester);
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('PALPITES'));
+    await tester.tap(_dock('palpites'));
     await tester.pumpAndSettle();
 
     final page = tester.widget<TournamentPredictionsPage>(
@@ -297,17 +315,16 @@ void main() {
 
     expect(
       page.bottomPadding,
-      greaterThanOrEqualTo(
-        nexaBottomNavBarHeight(tester.element(find.byType(FocusShellPage))),
-      ),
+      greaterThanOrEqualTo(_dockAndPillHeight(tester)),
     );
   });
 }
 
-/// A nav só flutua sobre a lista no celular: na janela padrão dos testes
-/// (800×600) a casca já usa a barra lateral do tablet.
+/// Celular com home indicator: é onde a folga precisa contar a área segura.
 void _usePhoneWindow(WidgetTester tester) {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
+  tester.view.padding = const FakeViewPadding(top: 47, bottom: 34);
+  tester.view.viewPadding = const FakeViewPadding(top: 47, bottom: 34);
   addTearDown(tester.view.reset);
 }

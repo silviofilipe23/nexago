@@ -1,11 +1,12 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../../../../../core/theme/app_colors.dart';
+import '../../../../../core/theme/app_radii.dart';
 import '../../../../../core/theme/app_spacing.dart';
 import '../../../../../core/theme/app_typography.dart';
 import '../../../domain/focus/focus_double_elimination.dart';
+import '../focus_palette.dart';
+import 'focus_pass.dart';
 
 /// "ONDE VOCÊ ESTÁ" — vidas restantes + os dois lados da chave, com o do
 /// atleta aceso. Em dupla eliminação a pergunta "ainda estou no torneio?"
@@ -28,24 +29,27 @@ class FocusBracketSideCards extends StatelessWidget {
   Widget build(BuildContext context) {
     final inWinners = standing.side == FocusBracketSide.winners;
     final inLosers = standing.side == FocusBracketSide.losers;
-    final (Color livesAccent, String livesTitle, String livesBody) =
-        switch (standing.side) {
-          FocusBracketSide.winners => (
-              AppColors.win,
-              'Duas vidas',
-              'Se perder, cai na repescagem — não está eliminado.',
-            ),
-          FocusBracketSide.losers => (
-              AppColors.live,
-              'Última vida',
-              'Uma derrota agora encerra o seu torneio.',
-            ),
-          FocusBracketSide.eliminated => (
-              Colors.white.withValues(alpha: 0.45),
-              'Torneio encerrado',
-              'Foram duas derrotas nesta categoria.',
-            ),
-        };
+    final (
+      Color livesAccent,
+      String livesTitle,
+      String livesBody,
+    ) = switch (standing.side) {
+      FocusBracketSide.winners => (
+        AppColors.win,
+        'Duas vidas',
+        'Se perder, cai na repescagem — não está eliminado.',
+      ),
+      FocusBracketSide.losers => (
+        AppColors.live,
+        'Última vida',
+        'Uma derrota agora encerra o seu torneio.',
+      ),
+      FocusBracketSide.eliminated => (
+        AppColors.onSurfaceMuted,
+        'Torneio encerrado',
+        'Foram duas derrotas nesta categoria.',
+      ),
+    };
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
@@ -116,53 +120,41 @@ class _LivesStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: 10,
-          ),
-          decoration: BoxDecoration(
-            color: accent.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: accent.withValues(alpha: 0.45)),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: _Pips(lives: lives, accent: accent),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: AppTypography.titleS.copyWith(
-                        color: accent,
-                        fontWeight: FontWeight.w800,
-                      ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceSheet,
+        borderRadius: AppRadii.lgAll,
+        border: Border.all(color: accent.withValues(alpha: 0.45)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: _Pips(lives: lives, accent: accent),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AppTypography.titleM.copyWith(color: accent),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    body,
+                    style: AppTypography.bodyS.copyWith(
+                      color: AppColors.onSurfaceMuted,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      body,
-                      style: AppTypography.bodyS.copyWith(
-                        color: Colors.white.withValues(alpha: 0.62),
-                        height: 1.25,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -185,8 +177,8 @@ class _Pips extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(right: 4),
             child: Container(
-              width: 8,
-              height: 8,
+              width: 12,
+              height: 12,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: i < lives ? AppColors.win : Colors.transparent,
@@ -217,51 +209,32 @@ class _SideCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-          decoration: BoxDecoration(
-            color: active
-                ? accent.withValues(alpha: 0.12)
-                : Colors.white.withValues(alpha: 0.05),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: active
-                  ? accent.withValues(alpha: 0.7)
-                  : Colors.white.withValues(alpha: 0.10),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceSheet,
+        borderRadius: AppRadii.lgAll,
+        border: Border.all(color: active ? accent : FocusPalette.divider),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            FocusPassLabel(
+              title,
+              color: active ? accent : AppColors.onSurfaceMuted,
             ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: AppTypography.eyebrow.copyWith(
-                  color: active
-                      ? accent
-                      : Colors.white.withValues(alpha: 0.45),
-                  fontSize: 11,
-                ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              body,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTypography.bodyS.copyWith(
+                color: active ? AppColors.onSurface : AppColors.onSurfaceMuted,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w400,
               ),
-              const SizedBox(height: 2),
-              Text(
-                body,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.bodyS.copyWith(
-                  color: active
-                      ? Colors.white.withValues(alpha: 0.92)
-                      : Colors.white.withValues(alpha: 0.5),
-                  fontWeight: active ? FontWeight.w700 : FontWeight.w400,
-                  height: 1.2,
-                  fontSize: 12,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

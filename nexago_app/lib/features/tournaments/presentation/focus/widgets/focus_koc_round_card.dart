@@ -3,13 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:nexago_app/core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_spacing.dart';
-import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import 'package:nexago_app/core/theme/app_typography.dart';
 
+import '../../../domain/focus/focus_court_label.dart';
 import '../../../domain/koc/koc_round_state.dart';
 import '../../../domain/tournament_match.dart';
+import 'focus_pass.dart';
 
-/// Card da rodada King of the Court no Focus do atleta.
+/// O passe da rodada King of the Court no Focus do atleta.
 ///
 /// Substitui o herói de duelo quando a próxima partida é uma rodada — e não é
 /// só estética: o herói mostra "você × adversário" e a rodada não tem
@@ -25,7 +26,6 @@ class FocusKocRoundCard extends StatefulWidget {
     required this.myTeamIds,
     required this.nameOf,
     required this.phaseLabel,
-    this.onOpenMaps,
   });
 
   final TournamentMatch match;
@@ -40,8 +40,6 @@ class FocusKocRoundCard extends StatefulWidget {
 
   /// "CLASSIFICATÓRIA" / "SEMIFINAL" / "FINAL".
   final String phaseLabel;
-
-  final VoidCallback? onOpenMaps;
 
   @override
   State<FocusKocRoundCard> createState() => _FocusKocRoundCardState();
@@ -67,165 +65,79 @@ class _FocusKocRoundCardState extends State<FocusKocRoundCard> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.themeColors;
     final round = widget.round;
     final live = round?.clock != null && widget.match.isInProgress;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.screenH,
-        0,
-        AppSpacing.screenH,
-        AppSpacing.lg,
-      ),
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          color: colors.surfaceRaised,
-          border: Border.all(color: AppColors.brand.withValues(alpha: 0.30)),
-        ),
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _Header(
-              phaseLabel: widget.phaseLabel,
-              live: live,
-              remaining: live ? round!.clock!.remainingLabel(DateTime.now()) : null,
-            ),
-            const SizedBox(height: 14),
-            _WhereAndWhen(match: widget.match, onOpenMaps: widget.onOpenMaps),
-            const SizedBox(height: 16),
-            if (round == null || round.teamIds.isEmpty)
-              const _WaitingRoster()
-            else ...[
-              _Table(
-                round: round,
-                myTeamIds: widget.myTeamIds,
-                nameOf: widget.nameOf,
-                showPoints: round.hasStarted,
-              ),
-              if (live) ...[
-                const SizedBox(height: 14),
-                _ThroneStrip(round: round, nameOf: widget.nameOf),
-              ],
-            ],
-            const SizedBox(height: 14),
-            Text(
-              // A regra que o atleta mais erra: destronar não dá ponto.
-              'Só quem está no trono pontua. Quem destrona assume o trono e '
-              'começa a somar no rally seguinte.',
-              style: AppTypography.soraRegular(
-                fontSize: 12,
-                color: colors.onSurfaceMuted,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Header extends StatelessWidget {
-  const _Header({
-    required this.phaseLabel,
-    required this.live,
-    required this.remaining,
-  });
-
-  final String phaseLabel;
-  final bool live;
-  final String? remaining;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Text('👑', style: const TextStyle(fontSize: 18)),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'KING OF THE COURT',
-                style: AppTypography.soraRegular(
-                  fontSize: 10,
-                  color: context.themeColors.onSurfaceMuted,
-                  letterSpacing: 0.8,
-                ),
-              ),
-              Text(
-                phaseLabel,
-                style: AppTypography.soraRegular(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: context.themeColors.onSurface,
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (live && remaining != null)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(999),
-              color: AppColors.live.withValues(alpha: 0.16),
-            ),
-            child: Text(
-              remaining!,
-              style: AppTypography.soraRegular(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: AppColors.live,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _WhereAndWhen extends StatelessWidget {
-  const _WhereAndWhen({required this.match, required this.onOpenMaps});
-
-  final TournamentMatch match;
-  final VoidCallback? onOpenMaps;
-
-  @override
-  Widget build(BuildContext context) {
-    final court = match.effectiveCourtLabel;
-    final time = match.scheduleTime;
-    final parts = <String>[
-      if (court.isNotEmpty) 'Quadra $court',
+    final court = focusCourtShortLabelOf(widget.match.effectiveCourtLabel);
+    final time = widget.match.scheduleTime;
+    final where = [
+      if (court != null) 'Quadra $court',
       if (time != null) _timeLabel(time),
     ];
 
-    return Row(
-      children: [
-        Icon(
-          Icons.place_outlined,
-          size: 16,
-          color: context.themeColors.onSurfaceMuted,
-        ),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(
-            parts.isEmpty ? 'Horário a confirmar' : parts.join(' · '),
+    return FocusPass(
+      semanticLabel: 'Sua rodada',
+      stub: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const FocusPassLabel('KING OF THE COURT', color: AppColors.canvas),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            widget.phaseLabel,
+            style: AppTypography.displayL.copyWith(color: AppColors.canvas),
+          ),
+          if (live)
+            Semantics(
+              label: 'Tempo restante',
+              child: FocusBigNumber(
+                round!.clock!.remainingLabel(DateTime.now()),
+                height: 88,
+                style: AppTypography.mono(
+                  fontSize: 88,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -4,
+                  height: 1,
+                  color: AppColors.canvas,
+                ),
+              ),
+            ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            where.isEmpty ? 'Horário a confirmar' : where.join(' · '),
             style: AppTypography.soraRegular(
-              fontSize: 14,
-              color: context.themeColors.onSurface,
+              fontSize: 18,
+              color: AppColors.canvas,
             ),
           ),
-        ),
-        if (onOpenMaps != null)
-          TextButton(
-            onPressed: onOpenMaps,
-            child: const Text('Como chegar'),
+        ],
+      ),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (round == null || round.teamIds.isEmpty)
+            const _WaitingRoster()
+          else ...[
+            _Table(
+              round: round,
+              myTeamIds: widget.myTeamIds,
+              nameOf: widget.nameOf,
+              showPoints: round.hasStarted,
+            ),
+            if (live) ...[
+              const SizedBox(height: 14),
+              _ThroneStrip(round: round, nameOf: widget.nameOf),
+            ],
+          ],
+          const SizedBox(height: 14),
+          Text(
+            // A regra que o atleta mais erra: destronar não dá ponto.
+            'Só quem está no trono pontua. Quem destrona assume o trono e '
+            'começa a somar no rally seguinte.',
+            style: AppTypography.bodyS.copyWith(
+              color: AppColors.onSurfaceMuted,
+            ),
           ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -247,7 +159,7 @@ class _WaitingRoster extends StatelessWidget {
       'Elenco definido quando a fase anterior terminar.',
       style: AppTypography.soraRegular(
         fontSize: 13,
-        color: context.themeColors.onSurfaceMuted,
+        color: AppColors.onSurfaceMuted,
       ),
     );
   }
@@ -319,7 +231,6 @@ class _Row extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.themeColors;
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
@@ -338,7 +249,7 @@ class _Row extends StatelessWidget {
               style: AppTypography.soraRegular(
                 fontSize: 12,
                 fontWeight: qualifies ? FontWeight.w800 : FontWeight.w400,
-                color: qualifies ? AppColors.brand : colors.onSurfaceMuted,
+                color: qualifies ? AppColors.brand : AppColors.onSurfaceMuted,
               ),
             ),
           ),
@@ -355,7 +266,7 @@ class _Row extends StatelessWidget {
               style: AppTypography.soraRegular(
                 fontSize: 14,
                 fontWeight: isMine ? FontWeight.w800 : FontWeight.w400,
-                color: colors.onSurface,
+                color: AppColors.onSurface,
               ),
             ),
           ),
@@ -365,7 +276,7 @@ class _Row extends StatelessWidget {
               style: AppTypography.soraRegular(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
-                color: colors.onSurface,
+                color: AppColors.onSurface,
               ),
             ),
         ],
@@ -392,7 +303,7 @@ class _ThroneStrip extends StatelessWidget {
       '${round.queue.isEmpty ? '' : '  ·  fila: ${round.queue.map(nameOf).join(', ')}'}',
       style: AppTypography.soraRegular(
         fontSize: 12,
-        color: context.themeColors.onSurfaceMuted,
+        color: AppColors.onSurfaceMuted,
       ),
     );
   }

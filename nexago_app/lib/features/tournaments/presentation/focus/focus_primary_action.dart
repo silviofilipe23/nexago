@@ -28,14 +28,11 @@ class FocusPrimaryAction {
   /// a única ação do Focus que tem pressa.
   final bool emphasized;
 
+  /// O que faz desta ação a mesma pílula ou outra.
+  ///
   /// O [onPressed] fica de fora: ele é uma closure nova a cada build e, na
   /// conta, a casca redesenharia a pílula a cada ponto marcado no torneio.
-  bool _looksLike(FocusPrimaryAction other) =>
-      label == other.label &&
-      icon == other.icon &&
-      semanticLabel == other.semanticLabel &&
-      buttonKey == other.buttonKey &&
-      emphasized == other.emphasized;
+  Object get look => (label, icon, semanticLabel, buttonKey, emphasized);
 }
 
 /// Quem guarda a ação de cada seção. A casca cria UM e o expõe pelo
@@ -68,7 +65,7 @@ class FocusPrimaryActionController extends ChangeNotifier {
       return;
     }
     _slots[section] = (owner: owner, action: action);
-    if (previous == null || !previous.action._looksLike(action)) {
+    if (previous == null || previous.action.look != action.look) {
       notifyListeners();
     }
   }

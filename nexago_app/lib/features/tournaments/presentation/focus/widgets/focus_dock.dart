@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../../../../../core/layout/nexa_breakpoints.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_motion.dart';
 import '../../../../../core/theme/app_radii.dart';
@@ -15,7 +18,7 @@ import 'focus_glyph.dart';
 ///
 /// É própria do Focus, e não a `NexaBottomNavBar`: a pílula morde a borda do
 /// dock, e isso exige que os dois sejam uma peça só.
-class FocusDock extends StatelessWidget {
+class FocusDock extends StatefulWidget {
   const FocusDock({
     super.key,
     required this.sections,
@@ -29,12 +32,69 @@ class FocusDock extends StatelessWidget {
   final ValueChanged<FocusSection> onSelect;
   final FocusPrimaryActionController actions;
 
-  /// Em tablet a barra continua embaixo, com os itens juntos no meio: 5 ícones
+  /// Em tablet a barra continua embaixo, na mesma coluna do conteúdo: 5 ícones
   /// espalhados numa tela de 1000 px viram cinco botões perdidos.
-  static const double _maxContentWidth = 560;
+  static const double _maxWidth = NexaBreakpoints.readableContentWidth;
+
+  /// Depois que a ação muda, a pílula nova espera isto para responder: ela
+  /// nasce embaixo do dedo de quem tocou duas vezes na anterior.
+  static const Duration _tapGuard = Duration(milliseconds: 400);
+
+  @override
+  State<FocusDock> createState() => _FocusDockState();
+}
+
+class _FocusDockState extends State<FocusDock> {
+  Object? _look;
+  Timer? _guard;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.actions.addListener(_onActions);
+    _look = _currentLook;
+  }
+
+  @override
+  void didUpdateWidget(FocusDock oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.actions != widget.actions) {
+      oldWidget.actions.removeListener(_onActions);
+      widget.actions.addListener(_onActions);
+    }
+    // Trocar de seção é um toque no dock, longe da pílula: não trava.
+    _look = _currentLook;
+  }
+
+  @override
+  void dispose() {
+    widget.actions.removeListener(_onActions);
+    _guard?.cancel();
+    super.dispose();
+  }
+
+  Object? get _currentLook => widget.actions.actionOf(widget.current)?.look;
+
+  void _onActions() {
+    final look = _currentLook;
+    if (look == _look) return;
+    if (_look != null) {
+      _guard?.cancel();
+      _guard = Timer(FocusDock._tapGuard, () {});
+    }
+    _look = look;
+  }
+
+  void _press() {
+    if (_guard?.isActive ?? false) return;
+    // Lê do controlador na hora do toque: a pílula só redesenha quando muda de
+    // cara, e a closure que ela guardou pode ser de uma partida atrás.
+    widget.actions.actionOf(widget.current)?.onPressed();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final FocusDock(:sections, :current, :onSelect, :actions) = widget;
     final safe = FocusDockMetrics.safeBottom(context);
 
     return ListenableBuilder(
@@ -59,7 +119,7 @@ class FocusDock extends StatelessWidget {
                   heightFactor: 1,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(
-                      maxWidth: _maxContentWidth,
+                      maxWidth: FocusDock._maxWidth - 2 * AppSpacing.screenH,
                     ),
                     child: AnimatedSwitcher(
                       duration: MediaQuery.disableAnimationsOf(context)
@@ -74,19 +134,18 @@ class FocusDock extends StatelessWidget {
                             begin: 0.94,
                             end: 1,
                           ).animate(animation),
-                          child: child,
+                          child: _LeavingPillShield(
+                            animation: animation,
+                            child: child,
+                          ),
                         ),
                       ),
                       child: action == null
                           ? const SizedBox.shrink()
                           : _ActionPill(
-                              key: ValueKey((current, action.label)),
+                              key: ValueKey((current, action.look)),
                               action: action,
-                              // Lê do controlador na hora do toque: a pílula
-                              // só redesenha quando muda de cara, e a closure
-                              // que ela guardou pode ser de uma partida atrás.
-                              onPressed: () =>
-                                  actions.actionOf(current)?.onPressed(),
+                              onPressed: _press,
                             ),
                     ),
                   ),
@@ -96,29 +155,35 @@ class FocusDock extends StatelessWidget {
           ),
         );
       },
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: AppColors.surfaceRaised,
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(AppRadii.xl),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.canvas.withValues(alpha: 0.7),
-              blurRadius: 32,
-              offset: const Offset(0, -12),
+      child: ConstrainedBox(
+        key: const Key('focus-dock-surface'),
+        constraints: const BoxConstraints(maxWidth: FocusDock._maxWidth),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: AppColors.surfaceRaised,
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(AppRadii.xl),
             ),
-          ],
-        ),
-        child: SizedBox(
-          width: double.infinity,
-          height: safe + FocusDockMetrics.dockHeight,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(AppSpacing.sm, 0, AppSpacing.sm, safe),
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: _maxContentWidth),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.canvas.withValues(alpha: 0.7),
+                blurRadius: 32,
+                offset: const Offset(0, -12),
+              ),
+            ],
+          ),
+          child: SizedBox(
+            width: double.infinity,
+            height: safe + FocusDockMetrics.dockHeight,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.sm,
+                0,
+                AppSpacing.sm,
+                safe,
+              ),
+              child: Align(
+                alignment: Alignment.bottomCenter,
                 child: Semantics(
                   container: true,
                   label: 'Seções do Focus',
@@ -143,6 +208,25 @@ class FocusDock extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A pílula que está saindo absorve o toque em vez de responder: some em
+/// poucos quadros, e o toque nela era para a ação que já passou.
+class _LeavingPillShield extends StatelessWidget {
+  const _LeavingPillShield({required this.animation, required this.child});
+
+  final Animation<double> animation;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: animation,
+    child: child,
+    builder: (context, child) => AbsorbPointer(
+      absorbing: animation.status == AnimationStatus.reverse,
+      child: child,
+    ),
+  );
 }
 
 /// O ícone de cada seção no dock.

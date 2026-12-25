@@ -49,7 +49,7 @@ class _BookingInvitePageState extends ConsumerState<BookingInvitePage> {
     final inviteAsync = ref.watch(bookingInviteStreamProvider(widget.inviteId));
     return inviteAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, __) =>
+      error: (_, _) =>
           const _MessageBody(message: 'Não foi possível carregar o convite.'),
       data: (invite) {
         if (invite == null) {

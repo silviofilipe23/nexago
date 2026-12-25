@@ -58,22 +58,22 @@ Widget _app({
     routes: [
       GoRoute(
         path: '/',
-        builder: (_, __) => Scaffold(body: home ?? const AthleteBillingPage()),
+        builder: (_, _) => Scaffold(body: home ?? const AthleteBillingPage()),
       ),
       GoRoute(
         path: AppRoutes.athleteBilling,
         name: AppRouteNames.athleteBilling,
-        builder: (_, __) => const Text('COBRANCAS'),
+        builder: (_, _) => const Text('COBRANCAS'),
       ),
       GoRoute(
         path: AppRoutes.mySchedulePlans,
         name: AppRouteNames.mySchedulePlans,
-        builder: (_, __) => const Text('PLANOS DE HORARIO'),
+        builder: (_, _) => const Text('PLANOS DE HORARIO'),
       ),
       GoRoute(
         path: AppRoutes.athleteTrainingPlans,
         name: AppRouteNames.athleteTrainingPlans,
-        builder: (_, __) => const Text('PLANOS DE AULA'),
+        builder: (_, _) => const Text('PLANOS DE AULA'),
       ),
     ],
   );
@@ -290,7 +290,7 @@ void main() {
       final pending = Completer<List<ClassChargeEntry>>();
       final c = container(classes: pending.future);
       addTearDown(c.dispose);
-      final sub = c.listen(athleteOpenChargesProvider, (_, __) {});
+      final sub = c.listen(athleteOpenChargesProvider, (_, _) {});
       await c.read(athleteBillingSubscriptionsProvider.future);
       await c.read(myBookingsStreamProvider.future);
       expect(sub.read(), isNull);

@@ -167,7 +167,7 @@ class ArenaClassAvatar extends StatelessWidget {
               width: size,
               height: size,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => _initials(ink),
+              errorBuilder: (_, _, _) => _initials(ink),
             )
           : _initials(ink),
     );

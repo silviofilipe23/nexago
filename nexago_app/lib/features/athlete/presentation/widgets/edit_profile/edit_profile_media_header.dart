@@ -110,7 +110,7 @@ class _CoverArea extends StatelessWidget {
       preview = CachedNetworkImage(
         imageUrl: existingUrl!,
         fit: BoxFit.cover,
-        placeholder: (_, __) => _defaultGradient(),
+        placeholder: (_, _) => _defaultGradient(),
       );
     } else {
       preview = _defaultGradient();
@@ -241,7 +241,7 @@ class _AvatarBadge extends StatelessWidget {
       child = CachedNetworkImage(
         imageUrl: existingUrl!,
         fit: BoxFit.cover,
-        placeholder: (_, __) => _initialsBox(initials),
+        placeholder: (_, _) => _initialsBox(initials),
       );
     } else {
       child = _initialsBox(initials);

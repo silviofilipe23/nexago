@@ -115,7 +115,7 @@ class MyTournamentsHomeSection extends ConsumerWidget {
         }
         return const _MyTournamentsHomeSectionSkeleton();
       },
-      error: (_, __) {
+      error: (_, _) {
         if (staff.isEmpty) {
           return Padding(
             padding: const EdgeInsets.only(bottom: 8),

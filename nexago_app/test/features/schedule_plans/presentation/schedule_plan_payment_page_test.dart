@@ -75,7 +75,7 @@ ScheduleCharge charge({String status = 'open', String? cancelReason}) =>
     ScheduleCharge.fromMap({
       'chargeId': 'c1',
       'subscriptionId': 's1',
-      if (cancelReason != null) 'cancelReason': cancelReason,
+      'cancelReason': ?cancelReason,
       'planName': 'Fixo Noite 1x',
       'period': '2026-11',
       'amountReais': 90,

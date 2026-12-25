@@ -52,7 +52,7 @@ class SpotlightMyCardsStrip extends StatelessWidget {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
             itemCount: cards.length,
-            separatorBuilder: (_, __) => const SizedBox(width: _gap),
+            separatorBuilder: (_, _) => const SizedBox(width: _gap),
             itemBuilder: (context, index) {
               final card = cards[index];
               return SpotlightMyCardTile(

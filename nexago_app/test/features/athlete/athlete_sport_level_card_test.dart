@@ -58,7 +58,7 @@ void main() {
     },
   );
 
-  const _windowHint =
+  const windowHint =
       'Até a sua primeira inscrição neste esporte você pode ajustar o '
       'nível livremente — depois ele só sobe.';
 
@@ -83,7 +83,7 @@ void main() {
       );
 
       expect(find.byIcon(Icons.lock_outline_rounded), findsNothing);
-      expect(find.text(_windowHint), findsOneWidget);
+      expect(find.text(windowHint), findsOneWidget);
     },
   );
 
@@ -107,7 +107,7 @@ void main() {
       // Iniciante 1 (rank 0) e Iniciante 2 (rank 1) ficam abaixo do rank 2
       // salvo -> 2 cadeados.
       expect(find.byIcon(Icons.lock_outline_rounded), findsNWidgets(2));
-      expect(find.text(_windowHint), findsNothing);
+      expect(find.text(windowHint), findsNothing);
     },
   );
 }

@@ -30,7 +30,7 @@ void openProfessorEvaluate(
     context.pushNamed(
       AppRouteNames.professorEvaluate,
       pathParameters: {'athleteId': athleteId},
-      queryParameters: {if (period != null) 'period': period},
+      queryParameters: {'period': ?period},
     );
 
 /// Mais › Avaliações: pendentes do mês (sem avaliação enviada) e as

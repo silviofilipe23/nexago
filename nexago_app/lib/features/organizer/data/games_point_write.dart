@@ -118,7 +118,7 @@ MatchPointWrite buildGamesPointWrite(
         teamBId: match.teamBId,
         rosterSizes: rosterSizes,
       ),
-      if (winnerId != null) 'winnerId': winnerId,
+      'winnerId': ?winnerId,
       if (winnerId != null) 'matchEndedAt': FieldValue.serverTimestamp(),
       if (match.matchStartedAt == null)
         'matchStartedAt': FieldValue.serverTimestamp(),

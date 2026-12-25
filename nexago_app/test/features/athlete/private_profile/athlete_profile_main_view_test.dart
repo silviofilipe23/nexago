@@ -135,7 +135,7 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (_, __) => Scaffold(
+          builder: (_, _) => Scaffold(
             body: AthleteProfileMainView(
               profile: _profile,
               embedded: embedded,

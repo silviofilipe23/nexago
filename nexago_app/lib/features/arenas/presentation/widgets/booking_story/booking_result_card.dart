@@ -148,7 +148,7 @@ class BookingResultCard extends StatelessWidget {
                               art.arenaLogo!,
                               fit: BoxFit.cover,
                               gaplessPlayback: true,
-                              errorBuilder: (_, __, ___) =>
+                              errorBuilder: (_, _, _) =>
                                   const SizedBox.shrink(),
                             ),
                           ),

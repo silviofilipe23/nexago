@@ -102,7 +102,7 @@ class _AthleteDetailCard extends StatelessWidget {
                 imageUrl: null,
                 name: nameAsync.valueOrNull ?? '',
               ),
-              error: (_, __) => _DetailAvatar(
+              error: (_, _) => _DetailAvatar(
                 imageUrl: null,
                 name: nameAsync.valueOrNull ?? '',
               ),
@@ -129,7 +129,7 @@ class _AthleteDetailCard extends StatelessWidget {
                               color: context.themeColors.onSurfaceMuted,
                             ),
                           ),
-                          error: (_, __) => Text('Atleta'),
+                          error: (_, _) => Text('Atleta'),
                         ),
                       ),
                       historyAsync.maybeWhen(
@@ -164,7 +164,7 @@ class _AthleteDetailCard extends StatelessWidget {
                         color: context.themeColors.onSurfaceMuted,
                       ),
                     ),
-                    error: (_, __) => const SizedBox.shrink(),
+                    error: (_, _) => const SizedBox.shrink(),
                   ),
                 ],
               ),
@@ -305,8 +305,8 @@ class _DetailAvatar extends StatelessWidget {
             width: size,
             height: size,
             fit: BoxFit.cover,
-            placeholder: (_, __) => _initials(size, initials),
-            errorWidget: (_, __, ___) => _initials(size, initials),
+            placeholder: (_, _) => _initials(size, initials),
+            errorWidget: (_, _, _) => _initials(size, initials),
           ),
         ),
       );

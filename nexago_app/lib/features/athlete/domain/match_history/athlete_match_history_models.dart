@@ -42,8 +42,8 @@ class AthleteMatchHistoryItem {
   /// "com Ana · Segunda fase"; `null` quando não há nada a dizer.
   String? get lineupLine {
     final parts = [
-      if (partnerLabel case final partner?) partner,
-      if (stageLabel case final stage?) stage,
+      ?partnerLabel,
+      ?stageLabel,
     ];
     return parts.isEmpty ? null : parts.join(' · ');
   }

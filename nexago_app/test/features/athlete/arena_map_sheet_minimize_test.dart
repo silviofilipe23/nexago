@@ -46,7 +46,7 @@ final _callbacks = ArenaResultsCallbacks(
   onSignupTap: () {},
   onToggleFavorite: (_) {},
   onReserve: (_, _) {},
-  onContactUnclaimed: (_, __) {},
+  onContactUnclaimed: (_, _) {},
   onShowAllArenas: () {},
   onOpenFilters: () {},
 );

@@ -175,6 +175,6 @@ final athleteCourtCallMatchProvider =
       );
     },
     loading: () => Stream.value(null),
-    error: (_, __) => Stream.value(null),
+    error: (_, _) => Stream.value(null),
   );
 });

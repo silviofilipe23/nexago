@@ -37,17 +37,17 @@ Future<ProviderContainer> _pumpHub(
     routes: [
       GoRoute(
         path: '/',
-        builder: (_, __) => const Scaffold(body: JogarHubPage()),
+        builder: (_, _) => const Scaffold(body: JogarHubPage()),
       ),
       GoRoute(
         path: AppRoutes.favoriteArenas,
         name: AppRouteNames.favoriteArenas,
-        builder: (_, __) => const Scaffold(body: Text('todas as favoritas')),
+        builder: (_, _) => const Scaffold(body: Text('todas as favoritas')),
       ),
       GoRoute(
         path: AppRoutes.clubSessionsDiscovery,
         name: AppRouteNames.clubSessionsDiscovery,
-        builder: (_, __) => const Scaffold(body: Text('lista de clubinhos')),
+        builder: (_, _) => const Scaffold(body: Text('lista de clubinhos')),
       ),
     ],
   );

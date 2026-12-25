@@ -79,7 +79,7 @@ VotingStandings _st(
 
 class _FakeRepository implements TournamentVotingRepository {
   _FakeRepository({VotingStandings? standings, VotingBallot? ballot})
-      : _standings = {if (standings != null) _cat: standings},
+      : _standings = {_cat: ?standings},
         _ballot = ballot;
 
   Map<String, VotingStandings> _standings;

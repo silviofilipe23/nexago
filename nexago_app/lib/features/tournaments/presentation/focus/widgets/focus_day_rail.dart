@@ -130,7 +130,7 @@ class FocusDayRail extends StatelessWidget {
                 horizontal: AppSpacing.screenH,
               ),
               itemCount: items.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
               itemBuilder: (context, index) {
                 final item = items[index];
                 return _DayCard(

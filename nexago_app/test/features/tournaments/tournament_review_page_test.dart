@@ -42,7 +42,7 @@ void main() {
         GoRoute(
           path: '/torneios/:tournamentId',
           name: AppRouteNames.tournamentDetail,
-          builder: (_, __) => const Scaffold(body: Text('detalhe do torneio')),
+          builder: (_, _) => const Scaffold(body: Text('detalhe do torneio')),
           routes: [
             GoRoute(
               path: 'avaliar',

@@ -11,7 +11,7 @@ Map<String, String> _payload(String type, {String? contractId = 'c1'}) => {
       'type': type,
       'url': '/arena/a1',
       'arenaId': 'a1',
-      if (contractId != null) 'contractId': contractId,
+      'contractId': ?contractId,
       'invoiceUrl': 'https://www.asaas.com/i/crm1',
       'webUrl': 'https://www.asaas.com/i/crm1',
     };

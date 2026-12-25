@@ -50,8 +50,8 @@ class OrganizerProfileHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.themeColors;
     final metaParts = [
-      if (locationLine != null) locationLine!,
-      if (sinceLabel != null) sinceLabel!,
+      ?locationLine,
+      ?sinceLabel,
     ];
 
     return LayoutBuilder(

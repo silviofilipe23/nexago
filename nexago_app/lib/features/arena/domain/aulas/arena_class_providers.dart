@@ -46,7 +46,7 @@ final managedArenaClassesProvider =
       return ref.watch(arenaClassRepositoryProvider).watchClasses(arenaId);
     },
     loading: () => const Stream<List<ArenaClass>>.empty(),
-    error: (_, __) => Stream<List<ArenaClass>>.value(const []),
+    error: (_, _) => Stream<List<ArenaClass>>.value(const []),
   );
 });
 
@@ -64,7 +64,7 @@ final arenaClassSessionsOnDayProvider = StreamProvider.autoDispose
           .watchSessionsOn(arenaId, dateKey);
     },
     loading: () => const Stream<List<ArenaClassSession>>.empty(),
-    error: (_, __) => Stream<List<ArenaClassSession>>.value(const []),
+    error: (_, _) => Stream<List<ArenaClassSession>>.value(const []),
   );
 });
 

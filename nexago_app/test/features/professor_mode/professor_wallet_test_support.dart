@@ -409,12 +409,12 @@ List<RouteBase> get professorWalletRoutes => [
       GoRoute(
         path: AppRoutes.professorMore,
         name: AppRouteNames.professorMore,
-        builder: (_, __) => _stub('mais'),
+        builder: (_, _) => _stub('mais'),
       ),
       GoRoute(
         path: AppRoutes.home,
         name: AppRouteNames.home,
-        builder: (_, __) => _stub('home'),
+        builder: (_, _) => _stub('home'),
       ),
       GoRoute(
         path: AppRoutes.arenaDetail,
@@ -425,22 +425,22 @@ List<RouteBase> get professorWalletRoutes => [
       GoRoute(
         path: AppRoutes.professorPayoutAccount,
         name: AppRouteNames.professorPayoutAccount,
-        builder: (_, __) => const ProfessorPayoutAccountPage(),
+        builder: (_, _) => const ProfessorPayoutAccountPage(),
       ),
       GoRoute(
         path: AppRoutes.professorWalletPlans,
         name: AppRouteNames.professorWalletPlans,
-        builder: (_, __) => const ProfessorWalletPlansPage(),
+        builder: (_, _) => const ProfessorWalletPlansPage(),
       ),
       GoRoute(
         path: AppRoutes.professorWallet,
         name: AppRouteNames.professorWallet,
-        builder: (_, __) => const ProfessorWalletPage(),
+        builder: (_, _) => const ProfessorWalletPage(),
       ),
       GoRoute(
         path: AppRoutes.professorWalletAddStudent,
         name: AppRouteNames.professorWalletAddStudent,
-        builder: (_, __) => const ProfessorWalletAddStudentPage(),
+        builder: (_, _) => const ProfessorWalletAddStudentPage(),
       ),
       GoRoute(
         path: AppRoutes.professorWalletStudent,

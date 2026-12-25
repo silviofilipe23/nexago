@@ -36,7 +36,7 @@ Future<T> _settle<T>(
   ProviderContainer container,
   ProviderListenable<T> provider,
 ) async {
-  container.listen(provider, (_, __) {});
+  container.listen(provider, (_, _) {});
   for (var i = 0; i < 5; i++) {
     await Future<void>.delayed(Duration.zero);
   }

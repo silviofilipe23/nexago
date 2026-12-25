@@ -277,8 +277,8 @@ class OrganizerWalletRepository {
   }) async {
     final result = await _functions.httpsCallable('loadOrganizerWalletView').call(
       <String, dynamic>{
-        if (tournamentId != null) 'tournamentId': tournamentId,
-        if (ledgerLimit != null) 'ledgerLimit': ledgerLimit,
+        'tournamentId': ?tournamentId,
+        'ledgerLimit': ?ledgerLimit,
       },
     );
     return OrganizerWalletView.fromCallable(

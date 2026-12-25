@@ -395,7 +395,7 @@ class AnalyticsService {
     name: AnalyticsEvents.athletePlusWaitlistJoined,
     parameters: {
       'interests': interests.isEmpty ? 'none' : interests,
-      if (priceBand != null) 'price_band': priceBand,
+      'price_band': ?priceBand,
     },
   );
 

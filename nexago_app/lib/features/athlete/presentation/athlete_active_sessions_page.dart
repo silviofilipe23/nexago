@@ -82,7 +82,7 @@ class AthleteActiveSessionsPage extends ConsumerWidget {
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 32)
                         .add(EdgeInsets.symmetric(horizontal: inset)),
                     itemCount: state.tokens.length,
-                    separatorBuilder: (_, __) => SizedBox(height: 10),
+                    separatorBuilder: (_, _) => SizedBox(height: 10),
                     itemBuilder: (context, index) {
                       final token = state.tokens[index];
                       final updated = token.updatedAt != null

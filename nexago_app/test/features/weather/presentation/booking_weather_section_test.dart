@@ -29,7 +29,7 @@ Map<String, dynamic> booking({Map<String, dynamic>? release}) => {
       'endTime': '19:00',
       'status': 'active',
       'amountReais': 60,
-      if (release != null) 'weatherRelease': release,
+      'weatherRelease': ?release,
     };
 
 final pendingRelease = <String, dynamic>{
@@ -70,7 +70,7 @@ Future<FakeWeatherFunctions> pumpSection(
     'chooseArenaWeatherOption': {'kept': true},
     'requestArenaWeatherRelease': {'status': 'pending', 'weather': null},
     'withdrawArenaWeatherRequest': {'status': 'withdrawn'},
-    if (forecast != null) 'getBookingWeatherForecast': forecast,
+    'getBookingWeatherForecast': ?forecast,
   });
   await tester.pumpWidget(
     ProviderScope(

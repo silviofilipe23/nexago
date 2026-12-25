@@ -54,9 +54,9 @@ class OrganizerEventCover extends StatelessWidget {
       imageUrl: url,
       fit: BoxFit.cover,
       fadeInDuration: const Duration(milliseconds: 220),
-      placeholder: (_, __) =>
+      placeholder: (_, _) =>
           _OrganizerEventCoverPlaceholder(isLeague: isLeague),
-      errorWidget: (_, __, ___) =>
+      errorWidget: (_, _, _) =>
           _OrganizerEventCoverPlaceholder(isLeague: isLeague),
     );
   }
@@ -187,8 +187,9 @@ class OrganizerEventStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (isLive)
+    if (isLive) {
       return const OrganizerEventLiveBadge(label: 'Inscrições abertas');
+    }
     return switch (status) {
       'draft' ||
       'rascunho' =>

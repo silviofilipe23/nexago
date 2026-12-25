@@ -33,7 +33,7 @@ Map<String, Object?> _doc({
       'billingType': billingType,
       'paymentId': 'pay_e2e8x0q47c21',
       'paidAt': Timestamp.fromDate(_paidAt),
-      if (receipt != null) 'receipt': receipt,
+      'receipt': ?receipt,
     };
 
 LessonPayment _payment({

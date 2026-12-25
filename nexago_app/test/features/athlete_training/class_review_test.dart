@@ -218,12 +218,12 @@ void main() {
         GoRoute(
           path: AppRoutes.athleteTrainings,
           name: AppRouteNames.athleteTrainings,
-          builder: (_, __) => const Scaffold(body: Text('hub')),
+          builder: (_, _) => const Scaffold(body: Text('hub')),
         ),
         GoRoute(
           path: AppRoutes.athleteTrainingReviewStart,
           name: AppRouteNames.athleteTrainingReviewStart,
-          builder: (_, __) => const AthleteTrainingReviewStartPage(),
+          builder: (_, _) => const AthleteTrainingReviewStartPage(),
         ),
         GoRoute(
           path: AppRoutes.athleteTrainingReview,
@@ -236,7 +236,7 @@ void main() {
         GoRoute(
           path: AppRoutes.athleteTrainingReviews,
           name: AppRouteNames.athleteTrainingReviews,
-          builder: (_, __) => const AthleteTrainingReviewsPage(),
+          builder: (_, _) => const AthleteTrainingReviewsPage(),
         ),
       ],
     );

@@ -757,7 +757,7 @@ class _StepStatusBadge extends StatelessWidget {
         Icon(Icons.lock_rounded, size: 13, color: colors.onSurfaceMuted),
         const SizedBox(width: 4),
         Text(
-          '${minXp} XP',
+          '$minXp XP',
           style: AppTypography.mono(
             fontSize: 10,
             fontWeight: FontWeight.w700,

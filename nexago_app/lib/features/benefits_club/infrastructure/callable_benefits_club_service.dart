@@ -37,7 +37,7 @@ class CallableBenefitsClubService implements BenefitsClubService {
   }) async {
     await _functions.httpsCallable('trackBenefitEvent').call(<String, dynamic>{
       'type': type.key,
-      if (partnerId != null) 'partnerId': partnerId,
+      'partnerId': ?partnerId,
       'source': source.key,
       'surface': _surface,
       'platform': benefitsPlatform(),

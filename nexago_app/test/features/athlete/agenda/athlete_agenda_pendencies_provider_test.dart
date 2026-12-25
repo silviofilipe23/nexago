@@ -57,7 +57,7 @@ Future<List<AgendaPendency>> _read({
     ],
   );
   addTearDown(container.dispose);
-  final sub = container.listen(athleteAgendaPendenciesProvider, (_, __) {});
+  final sub = container.listen(athleteAgendaPendenciesProvider, (_, _) {});
   addTearDown(sub.close);
   await container.read(authProvider.future);
   await container.read(pendingTournamentPartnerInvitesProvider.future);

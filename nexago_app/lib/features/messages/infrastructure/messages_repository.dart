@@ -195,7 +195,7 @@ class FirebaseMessagesRepository implements MessagesRepository {
   Future<String> openArenaChannel(String arenaId, {String? professorUid}) =>
       _open('openArenaChannel', {
         'arenaId': arenaId,
-        if (professorUid != null) 'professorUid': professorUid,
+        'professorUid': ?professorUid,
       });
 
   @override

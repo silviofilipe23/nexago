@@ -75,7 +75,7 @@ class _TournamentReviewPageState extends ConsumerState<TournamentReviewPage> {
           padding: EdgeInsets.symmetric(horizontal: inset),
           child: inviteAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
-            error: (_, __) => const AppInlineErrorView(
+            error: (_, _) => const AppInlineErrorView(
               message: 'Não foi possível carregar a avaliação.',
             ),
             data: (invite) => _content(context, invite),

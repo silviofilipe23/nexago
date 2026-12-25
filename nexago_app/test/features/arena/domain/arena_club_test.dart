@@ -150,7 +150,7 @@ void main() {
 
   group('recurrenceLabel', () {
     ArenaClub weekly(int? weekday) => clubFrom({
-          if (weekday != null) 'weekday': weekday,
+          'weekday': ?weekday,
           'startTime': '15:00',
           'endTime': '19:00',
         });

@@ -120,7 +120,7 @@ void main() {
       routes: [
         GoRoute(
           path: '/lista',
-          builder: (_, __) => TournamentDiscoveryListPage(
+          builder: (_, _) => TournamentDiscoveryListPage(
             initialSearchOpen: searchOpen,
             initialQuery: query,
           ),

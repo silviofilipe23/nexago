@@ -87,7 +87,7 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (_, __) =>
+          builder: (_, _) =>
               const Scaffold(body: PendingTournamentInviteeInvitesSection()),
         ),
         GoRoute(

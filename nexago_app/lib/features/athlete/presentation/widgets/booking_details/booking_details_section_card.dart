@@ -47,7 +47,7 @@ class BookingDetailsSectionCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (titleTrailing != null) titleTrailing!,
+                  ?titleTrailing,
                 ],
               ),
               const SizedBox(height: 12),

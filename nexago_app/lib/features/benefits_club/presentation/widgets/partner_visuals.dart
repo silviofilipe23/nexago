@@ -126,8 +126,8 @@ class PartnerLogo extends StatelessWidget {
                   imageUrl: logoUrl,
                   fit: BoxFit.contain,
                   memCacheWidth: (size * 3).round(),
-                  placeholder: (_, __) => initials,
-                  errorWidget: (_, __, ___) => initials,
+                  placeholder: (_, _) => initials,
+                  errorWidget: (_, _, _) => initials,
                 ),
               ),
       ),
@@ -222,7 +222,8 @@ TextSpan boldSpans(
     );
     cursor = range.end;
   }
-  if (cursor < text.length)
+  if (cursor < text.length) {
     children.add(TextSpan(text: text.substring(cursor)));
+  }
   return TextSpan(style: style, children: children);
 }

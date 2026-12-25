@@ -56,7 +56,7 @@ class _ProfessorOwnClassPageState extends ConsumerState<ProfessorOwnClassPage> {
       cls: cls,
       students: [
         for (final id in added)
-          if (wallet[id] case final s?) s,
+          ?wallet[id],
       ],
       title: 'Cobrar mensalidade?',
       subtitle: 'Abra a cobrança mensal de '

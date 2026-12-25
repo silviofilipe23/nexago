@@ -25,7 +25,7 @@ final arenaManagedCourtsProvider =
       return ref.watch(courtsRepositoryProvider).watchCourts(arenaId);
     },
     loading: () => Stream<List<ArenaCourt>>.value(<ArenaCourt>[]),
-    error: (_, __) => Stream<List<ArenaCourt>>.value(<ArenaCourt>[]),
+    error: (_, _) => Stream<List<ArenaCourt>>.value(<ArenaCourt>[]),
   );
 });
 

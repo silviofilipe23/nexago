@@ -802,7 +802,7 @@ class AuthLogo extends StatelessWidget {
             height: size,
             fit: BoxFit.contain,
             filterQuality: FilterQuality.high,
-            errorBuilder: (_, __, ___) => Container(
+            errorBuilder: (_, _, _) => Container(
               width: size * 0.82,
               height: size * 0.82,
               decoration: BoxDecoration(

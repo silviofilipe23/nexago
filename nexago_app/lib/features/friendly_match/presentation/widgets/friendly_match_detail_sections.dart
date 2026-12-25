@@ -250,7 +250,7 @@ class _DetailAvatar extends StatelessWidget {
             ? Image.network(
                 url,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => AthleteProfileAvatarInitials(
+                errorBuilder: (_, _, _) => AthleteProfileAvatarInitials(
                   initials: initials,
                   size: 48,
                 ),

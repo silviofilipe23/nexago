@@ -91,7 +91,7 @@ String? _enrolledNote(
   final isWaitlist = confirmed.isEmpty;
   final names = <String>{
     for (final r in isWaitlist ? registrations : confirmed)
-      if (_registrationCategoryName(r, t) case final name?) name,
+      ?_registrationCategoryName(r, t),
   };
   if (names.isEmpty) return null;
   if (isWaitlist) {

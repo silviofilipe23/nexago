@@ -186,10 +186,10 @@ class _TournamentCreateIdentityPageState
           imageUrl: coverUrl,
           fit: BoxFit.cover,
           width: double.infinity,
-          placeholder: (_, __) => const Center(
+          placeholder: (_, _) => const Center(
             child: CircularProgressIndicator(strokeWidth: 2),
           ),
-          errorWidget: (_, __, ___) => _coverPlaceholder(context),
+          errorWidget: (_, _, _) => _coverPlaceholder(context),
         ),
       );
     }

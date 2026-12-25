@@ -116,7 +116,7 @@ class _CategoryTitle extends StatelessWidget {
       duration: AppMotion.fast,
       layoutBuilder: (current, previous) => Stack(
         alignment: Alignment.centerLeft,
-        children: [...previous, if (current != null) current],
+        children: [...previous, ?current],
       ),
       child: title,
     );

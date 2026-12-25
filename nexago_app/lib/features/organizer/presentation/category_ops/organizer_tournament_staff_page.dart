@@ -27,7 +27,7 @@ class OrganizerTournamentStaffPage extends ConsumerWidget {
     final currentUid = FirebaseAuth.instance.currentUser?.uid;
     final excludedUids = <String>{
       for (final member in staff) member.uid,
-      if (currentUid != null) currentUid,
+      ?currentUid,
     };
 
     final user = await showModalBottomSheet<AppUserProfile>(

@@ -501,7 +501,7 @@ class _AvatarCircle extends StatelessWidget {
                 width: _size,
                 height: _size,
                 fit: BoxFit.cover,
-                errorWidget: (_, __, ___) => _initials(),
+                errorWidget: (_, _, _) => _initials(),
               )
             : _initials(),
       ),

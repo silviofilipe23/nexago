@@ -197,9 +197,9 @@ class ArenaClubService {
         'priceReais': priceReais,
         'cancelWindowHours': cancelWindowHours,
         'allowOnsitePayment': allowOnsitePayment,
-        if (startDate != null) 'startDate': startDate,
-        if (endDate != null) 'endDate': endDate,
-        if (sessionDate != null) 'sessionDate': sessionDate,
+        'startDate': ?startDate,
+        'endDate': ?endDate,
+        'sessionDate': ?sessionDate,
       });
       return _parseUpsertResult(result.data);
     } on FirebaseFunctionsException catch (e) {
@@ -244,7 +244,7 @@ class ArenaClubService {
           'startTime': startTime,
           'endTime': endTime,
         },
-        if (capacity != null) 'capacity': capacity,
+        'capacity': ?capacity,
       });
       final data = result.data;
       if (data is! Map) {

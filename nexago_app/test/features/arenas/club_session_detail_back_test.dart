@@ -51,7 +51,7 @@ Future<void> _abrirComoPush(
     routes: [
       GoRoute(
         path: AppRoutes.home,
-        builder: (_, __) => const Scaffold(body: Text('HOME')),
+        builder: (_, _) => const Scaffold(body: Text('HOME')),
       ),
       GoRoute(
         path: AppRoutes.clubSession,

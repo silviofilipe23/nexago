@@ -289,7 +289,7 @@ class _AthleteCenterEnrollmentPageState
                                 ].join(' · '),
                                 [
                                   centerRequestStatusLabel(r),
-                                  if (centerRetainedDetail(r) case final d?) d,
+                                  ?centerRetainedDetail(r),
                                   if (r.status == 'rejected' &&
                                       r.decisionNote.isNotEmpty)
                                     r.decisionNote,

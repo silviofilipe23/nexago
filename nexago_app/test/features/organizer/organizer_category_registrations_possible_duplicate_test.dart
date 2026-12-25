@@ -140,7 +140,7 @@ void main() {
     addTearDown(container.dispose);
     container.listen(
       organizerCategoryRegistrationsProvider(key),
-      (_, __) {},
+      (_, _) {},
       fireImmediately: true,
     );
     return container.read(organizerCategoryRegistrationsProvider(key).future);

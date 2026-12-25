@@ -63,7 +63,7 @@ Future<BookingDetailsTeamState> _readTeam(
   String bookingId,
 ) async {
   final provider = bookingDetailsTeamProvider(bookingId);
-  final sub = container.listen(provider, (_, __) {});
+  final sub = container.listen(provider, (_, _) {});
   try {
     return await container.read(provider.future);
   } finally {

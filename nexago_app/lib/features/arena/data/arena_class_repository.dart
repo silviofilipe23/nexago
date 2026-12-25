@@ -156,7 +156,7 @@ class ArenaClassRepository {
         'sessionId': sessionId,
         'reason': reason.id,
         if (trimmedNote.isNotEmpty) 'note': trimmedNote,
-        if (generateCredits != null) 'generateCredits': generateCredits,
+        'generateCredits': ?generateCredits,
       });
       final data = result.data;
       final map = data is Map ? Map<String, dynamic>.from(data) : const {};
@@ -184,8 +184,8 @@ class ArenaClassRepository {
       final result = await _callables.httpsCallable('addArenaClassExtra').call({
         'sessionId': sessionId,
         'kind': kind.id,
-        if (creditId != null) 'creditId': creditId,
-        if (athleteId != null) 'athleteId': athleteId,
+        'creditId': ?creditId,
+        'athleteId': ?athleteId,
         if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
         if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
       });

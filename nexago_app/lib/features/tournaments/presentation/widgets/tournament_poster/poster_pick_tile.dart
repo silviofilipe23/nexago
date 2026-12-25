@@ -25,7 +25,7 @@ class PosterPickTile extends StatelessWidget {
 
   String _semanticLabel(PosterPickDetail detail) => [
     category.name,
-    if (category.chipLabel case final chip?) chip,
+    ?category.chipLabel,
     detail.text,
     '${category.priceLabel} ${category.priceCaption}'.trim(),
     category.spotsLabel,

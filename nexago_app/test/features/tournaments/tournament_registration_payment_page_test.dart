@@ -109,7 +109,7 @@ void main() {
       routes: [
         GoRoute(
           path: '/pagamento',
-          builder: (_, __) => TournamentRegistrationPaymentPage(
+          builder: (_, _) => TournamentRegistrationPaymentPage(
             tournamentId: 't1',
             registrationId: registrationId,
             categoryId: categoryId,
@@ -118,7 +118,7 @@ void main() {
         GoRoute(
           path: '/torneios/:tournamentId/inscricao',
           name: AppRouteNames.tournamentRegistration,
-          builder: (_, __) {
+          builder: (_, _) {
             rotasAbertas.add('inscrição');
             return const Scaffold(body: Text('inscrição'));
           },
@@ -126,7 +126,7 @@ void main() {
         GoRoute(
           path: '/torneios/:tournamentId/inscricao/pix',
           name: AppRouteNames.tournamentRegistrationPix,
-          builder: (_, __) {
+          builder: (_, _) {
             rotasAbertas.add('pix');
             return const Scaffold(body: Text('pix'));
           },
@@ -134,7 +134,7 @@ void main() {
         GoRoute(
           path: '/torneios/:tournamentId/inscricao/sucesso',
           name: AppRouteNames.tournamentRegistrationSuccess,
-          builder: (_, __) {
+          builder: (_, _) {
             rotasAbertas.add('sucesso');
             return const Scaffold(body: Text('sucesso'));
           },
@@ -142,7 +142,7 @@ void main() {
         GoRoute(
           path: '/torneios/:tournamentId',
           name: AppRouteNames.tournamentDetail,
-          builder: (_, __) {
+          builder: (_, _) {
             rotasAbertas.add('detalhe');
             return const Scaffold(body: Text('detalhe'));
           },
@@ -150,7 +150,7 @@ void main() {
         GoRoute(
           path: '/competir/meus-torneios',
           name: AppRouteNames.myTournaments,
-          builder: (_, __) {
+          builder: (_, _) {
             rotasAbertas.add('meus-torneios');
             return const Scaffold(body: Text('meus torneios'));
           },
@@ -303,7 +303,7 @@ void main() {
         routes: [
           GoRoute(
             path: '/pagamento',
-            builder: (_, __) => const TournamentRegistrationPaymentPage(
+            builder: (_, _) => const TournamentRegistrationPaymentPage(
               tournamentId: 't1',
               registrationId: 'reg-1',
               categoryId: 'masc',

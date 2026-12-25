@@ -916,7 +916,7 @@ void main() {
             'arenaId': 'arena-1',
             'professorUserId': 'prof-1',
             'status': 'ACTIVE',
-            if (raw != null) 'courtDiscountPercent': raw,
+            'courtDiscountPercent': ?raw,
           };
       expect(
         ArenaProfessorLink.fromMap('l', doc(20)).courtDiscountPercent,
@@ -942,8 +942,8 @@ void main() {
             'professorUserId': 'prof-1',
             'status': 'ACTIVE',
             'courtDiscountPercent': percent,
-            if (start != null) 'courtDiscountStartTime': start,
-            if (end != null) 'courtDiscountEndTime': end,
+            'courtDiscountStartTime': ?start,
+            'courtDiscountEndTime': ?end,
           });
       ({String? start, String? end}) window(ArenaProfessorLink l) =>
           (start: l.courtDiscountStartTime, end: l.courtDiscountEndTime);

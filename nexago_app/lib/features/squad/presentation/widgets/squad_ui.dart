@@ -483,8 +483,8 @@ class SquadAvatar extends StatelessWidget {
           : CachedNetworkImage(
               imageUrl: url,
               fit: BoxFit.cover,
-              placeholder: (_, __) => initials,
-              errorWidget: (_, __, ___) => initials,
+              placeholder: (_, _) => initials,
+              errorWidget: (_, _, _) => initials,
             ),
     );
   }

@@ -31,7 +31,7 @@ class SpotlightActionBar extends StatelessWidget {
         Expanded(
           child: Semantics(
             button: true,
-            label: [item.ctaLabel, if (detail != null) detail].join(', '),
+            label: [item.ctaLabel, ?detail].join(', '),
             onTap: onOpen,
             excludeSemantics: true,
             child: Material(

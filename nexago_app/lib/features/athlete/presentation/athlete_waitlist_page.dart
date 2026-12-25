@@ -343,7 +343,7 @@ class _WaitlistEntryCardState extends ConsumerState<WaitlistEntryCard> {
     final offer = entry.isNotified;
     final day = _day(entry.dateKey);
     final remaining = entry.remainingNotifyWindow;
-    final minutes = remaining == null ? null : remaining.inMinutes.clamp(0, 15);
+    final minutes = remaining?.inMinutes.clamp(0, 15);
     final accent = offer ? colors.win : colors.brandText;
 
     final leaveButton = TextButton(

@@ -30,7 +30,7 @@ Stream<T> _forManagedArena<T>(
             ? Stream<T>.value(empty)
             : build(ref.watch(arenaClassEnrollmentRepositoryProvider), arenaId),
         loading: () => Stream<T>.empty(),
-        error: (_, __) => Stream<T>.value(empty),
+        error: (_, _) => Stream<T>.value(empty),
       );
 }
 

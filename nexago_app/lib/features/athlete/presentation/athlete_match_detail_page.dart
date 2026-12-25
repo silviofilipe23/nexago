@@ -625,7 +625,7 @@ class _MatchDetailFullBleedBackground extends StatelessWidget {
           kMatchDetailLiveBackgroundAsset,
           fit: BoxFit.cover,
           alignment: Alignment.center,
-          errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black),
+          errorBuilder: (_, _, _) => const ColoredBox(color: Colors.black),
         ),
         DecoratedBox(
           decoration: BoxDecoration(
@@ -657,7 +657,7 @@ class _BrandFooter extends StatelessWidget {
         Image.asset(
           kNexagoLogoAsset,
           height: 22,
-          errorBuilder: (_, __, ___) => Text(
+          errorBuilder: (_, _, _) => Text(
             'nexaGO',
             style: Theme.of(context).textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w900,

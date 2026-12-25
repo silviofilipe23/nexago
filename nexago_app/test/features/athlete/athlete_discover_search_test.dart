@@ -10,7 +10,7 @@ Map<String, dynamic> _doc({
 }) {
   return {
     'fullName': fullName,
-    if (nickname != null) 'nickname': nickname,
+    'nickname': ?nickname,
     'hasAthleteRole': athlete,
     'keywords': generateKeywords([fullName, nickname ?? '']),
     'publicProfileEnabled': publicProfile,

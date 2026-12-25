@@ -232,7 +232,7 @@ class _TaskRow extends StatelessWidget {
             [
               if (one != null && one.customerName.trim().isNotEmpty)
                 one.customerName.trim(),
-              if (money != null) money,
+              ?money,
             ].join(' · '),
             muted,
           ),

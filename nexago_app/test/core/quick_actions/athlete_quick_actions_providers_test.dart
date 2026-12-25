@@ -63,7 +63,7 @@ Future<List<QuickActionItem>?> _settle(
   ProviderContainer container, {
   bool awaitAuth = true,
 }) async {
-  final sub = container.listen(athleteQuickActionsProvider, (_, __) {});
+  final sub = container.listen(athleteQuickActionsProvider, (_, _) {});
   addTearDown(sub.close);
   if (awaitAuth) await container.read(authProvider.future);
   // Deixa os providers assíncronos (sessão, Focus) resolverem.

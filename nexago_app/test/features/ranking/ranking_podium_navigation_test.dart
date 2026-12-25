@@ -63,7 +63,7 @@ void main() {
       routes: [
         GoRoute(
           path: '/ranking',
-          builder: (_, __) => const AthleteRankingPage(),
+          builder: (_, _) => const AthleteRankingPage(),
         ),
         GoRoute(
           path: AppRoutes.teamProfile,

@@ -59,7 +59,7 @@ class FirebaseStoreCustomizeService implements StoreCustomizeService {
           await _functions.httpsCallable('checkStoreCustomName').call<Object?>({
         'productId': productId,
         'text': text,
-        if (areaId != null) 'areaId': areaId,
+        'areaId': ?areaId,
       });
       final data = result.data is Map
           ? Map<String, Object?>.from(result.data as Map)

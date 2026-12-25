@@ -227,7 +227,7 @@ class LancarPlacarFooter extends StatelessWidget {
                       ),
               ),
             ),
-            if (secondary != null) secondary!,
+            ?secondary,
             if (caption != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),

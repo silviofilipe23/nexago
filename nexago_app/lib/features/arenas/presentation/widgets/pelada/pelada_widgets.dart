@@ -601,7 +601,7 @@ class PeladaFilterChips extends StatelessWidget {
               height: 34,
               child: _Chip(
                 key: Key(
-                  'pelada-filter-${f.pending ? 'pending' : f.arena == null ? 'all' : f.arena}',
+                  'pelada-filter-${f.pending ? 'pending' : f.arena ?? 'all'}',
                 ),
                 label: label,
                 count: count,

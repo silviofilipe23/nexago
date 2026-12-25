@@ -96,7 +96,7 @@ List<DiscoveryTournament> _tournamentsOf(
 ) =>
     [
       for (final id in stage.tournamentIds)
-        if (byId[id] case final tournament?) tournament,
+        ?byId[id],
     ];
 
 bool _isStageDone(

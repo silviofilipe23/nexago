@@ -40,7 +40,7 @@ class TournamentRegistrationRecentPartnersChips extends StatelessWidget {
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: partners.length,
-            separatorBuilder: (_, __) => SizedBox(width: 8),
+            separatorBuilder: (_, _) => SizedBox(width: 8),
             itemBuilder: (context, index) {
               final profile = partners[index];
               final selected = selectedUserId == profile.uid;

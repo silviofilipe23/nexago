@@ -94,7 +94,7 @@ class SeasonOtherTournaments extends StatelessWidget {
     return PosterPressable(
       onTap: () => onOpen(tournament.tournamentId),
       semanticLabel:
-          '${[tournament.name, if (detail != null) detail].join('. ')}. '
+          '${[tournament.name, ?detail].join('. ')}. '
           'Abrir torneio',
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 52),

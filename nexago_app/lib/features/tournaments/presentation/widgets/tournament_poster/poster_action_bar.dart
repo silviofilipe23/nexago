@@ -277,7 +277,7 @@ class _PriceSide extends StatelessWidget {
     return Semantics(
       container: true,
       liveRegion: true,
-      label: [if (caption != null) caption, if (value != null) value].join(' '),
+      label: [?caption, ?value].join(' '),
       excludeSemantics: true,
       child: inOneLine
           ? Row(
@@ -293,8 +293,8 @@ class _PriceSide extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (captionText != null) captionText,
-                if (valueText != null) valueText,
+                ?captionText,
+                ?valueText,
               ],
             ),
     );

@@ -301,17 +301,17 @@ List<RouteBase> get messagesRoutes => [
       GoRoute(
         path: AppRoutes.professorMessages,
         name: AppRouteNames.professorMessages,
-        builder: (_, __) => const MessagesInboxPage(professorMode: true),
+        builder: (_, _) => const MessagesInboxPage(professorMode: true),
       ),
       GoRoute(
         path: AppRoutes.professorMessageTemplates,
         name: AppRouteNames.professorMessageTemplates,
-        builder: (_, __) => const MessageTemplatesPage(),
+        builder: (_, _) => const MessageTemplatesPage(),
       ),
       GoRoute(
         path: AppRoutes.professorServiceHours,
         name: AppRouteNames.professorServiceHours,
-        builder: (_, __) => const ServiceHoursPage(),
+        builder: (_, _) => const ServiceHoursPage(),
       ),
       GoRoute(
         path: AppRoutes.professorConversation,
@@ -324,7 +324,7 @@ List<RouteBase> get messagesRoutes => [
       GoRoute(
         path: AppRoutes.athleteMessages,
         name: AppRouteNames.athleteMessages,
-        builder: (_, __) => const MessagesInboxPage(professorMode: false),
+        builder: (_, _) => const MessagesInboxPage(professorMode: false),
       ),
       GoRoute(
         path: AppRoutes.athleteConversation,

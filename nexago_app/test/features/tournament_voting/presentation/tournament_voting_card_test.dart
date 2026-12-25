@@ -50,8 +50,9 @@ class _FakeRepository implements TournamentVotingRepository {
   Stream<Map<String, VotingStandings>> watchStandings(String tournamentId) {
     if (standingsError) return Stream.error(StateError('permission-denied'));
     final s = standings;
-    if (s == null)
+    if (s == null) {
       return StreamController<Map<String, VotingStandings>>().stream;
+    }
     return Stream.value(s);
   }
 

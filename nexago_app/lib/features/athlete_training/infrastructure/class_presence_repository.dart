@@ -60,7 +60,7 @@ class ClassPresenceRepository {
             'sessionId': sessionId,
             'lat': lat,
             'lng': lng,
-            if (accuracy != null) 'accuracy': accuracy,
+            'accuracy': ?accuracy,
           },
           'Não foi possível fazer o check-in. Tente novamente.');
 

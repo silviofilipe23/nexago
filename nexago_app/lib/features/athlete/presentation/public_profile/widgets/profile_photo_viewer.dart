@@ -27,7 +27,7 @@ void openProfilePhotoViewer(
       barrierColor: Colors.black,
       transitionDuration: const Duration(milliseconds: 320),
       reverseTransitionDuration: const Duration(milliseconds: 240),
-      pageBuilder: (_, __, ___) => ProfilePhotoViewer(
+      pageBuilder: (_, _, _) => ProfilePhotoViewer(
         photoUrls: urls,
         initialIndex: initialIndex.clamp(0, urls.length - 1),
         name: name,

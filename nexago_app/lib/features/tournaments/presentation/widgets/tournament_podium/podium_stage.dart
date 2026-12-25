@@ -224,11 +224,11 @@ class _StepBeam extends StatelessWidget {
       tween: Tween(end: PodiumStepSlot.of(target.place, category).center),
       duration: duration,
       curve: _curve,
-      builder: (_, center, __) => TweenAnimationBuilder<Color?>(
+      builder: (_, center, _) => TweenAnimationBuilder<Color?>(
         tween: ColorTween(end: step == null ? tone.withValues(alpha: 0) : tone),
         duration: duration,
         curve: _curve,
-        builder: (_, color, __) => CustomPaint(
+        builder: (_, color, _) => CustomPaint(
           painter: PodiumBeamPainter(
             center: center * widthScale,
             width: _width * widthScale,

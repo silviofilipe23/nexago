@@ -55,7 +55,7 @@ class _BookingDetailsTeamSectionState
           ),
         ),
       ),
-      error: (_, __) => BookingDetailsSectionCard(
+      error: (_, _) => BookingDetailsSectionCard(
         title: 'Sua equipe',
         child: Text(
           'Não foi possível carregar a equipe.',

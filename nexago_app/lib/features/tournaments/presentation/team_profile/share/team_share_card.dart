@@ -301,8 +301,9 @@ class _Mosaic extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final members = data.members;
-    if (members.isEmpty)
+    if (members.isEmpty) {
       return const ColoredBox(color: TeamShareTokens.surface);
+    }
     final cols = members.length > 6 ? 3 : 2;
     final rows = <List<int>>[
       for (var i = 0; i < members.length; i += cols)

@@ -136,7 +136,7 @@ void main() {
       routes: [
         GoRoute(
           path: '/home',
-          builder: (_, __) => const Scaffold(body: Text('home stub')),
+          builder: (_, _) => const Scaffold(body: Text('home stub')),
         ),
         GoRoute(
           path: AppRoutes.organizerMatchLive,
@@ -150,12 +150,12 @@ void main() {
         GoRoute(
           path: AppRoutes.organizerMatchSummary,
           name: AppRouteNames.organizerMatchSummary,
-          builder: (_, __) => const Scaffold(body: Text('summary stub')),
+          builder: (_, _) => const Scaffold(body: Text('summary stub')),
         ),
         GoRoute(
           path: AppRoutes.organizerMatchValidate,
           name: AppRouteNames.organizerMatchValidate,
-          builder: (_, __) => const Scaffold(body: Text('validate stub')),
+          builder: (_, _) => const Scaffold(body: Text('validate stub')),
         ),
       ],
     );

@@ -121,22 +121,22 @@ List<RouteBase> get professorEarningsRoutes => [
       GoRoute(
         path: AppRoutes.professorEarnings,
         name: AppRouteNames.professorEarnings,
-        builder: (_, __) => const ProfessorEarningsPage(),
+        builder: (_, _) => const ProfessorEarningsPage(),
       ),
       GoRoute(
         path: AppRoutes.professorWithdraw,
         name: AppRouteNames.professorWithdraw,
-        builder: (_, __) => const ProfessorWithdrawPage(),
+        builder: (_, _) => const ProfessorWithdrawPage(),
       ),
       GoRoute(
         path: AppRoutes.professorPixKey,
         name: AppRouteNames.professorPixKey,
-        builder: (_, __) => const ProfessorPixKeyPage(),
+        builder: (_, _) => const ProfessorPixKeyPage(),
       ),
       GoRoute(
         path: AppRoutes.professorWithdrawals,
         name: AppRouteNames.professorWithdrawals,
-        builder: (_, __) => const ProfessorWithdrawalsPage(),
+        builder: (_, _) => const ProfessorWithdrawalsPage(),
       ),
     ];
 

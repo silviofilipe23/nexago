@@ -304,8 +304,8 @@ class MemberAvatar extends StatelessWidget {
                 imageUrl: url,
                 fit: BoxFit.cover,
                 memCacheWidth: (size * 3).round(),
-                placeholder: (_, __) => initials,
-                errorWidget: (_, __, ___) => initials,
+                placeholder: (_, _) => initials,
+                errorWidget: (_, _, _) => initials,
               ),
       ),
     );

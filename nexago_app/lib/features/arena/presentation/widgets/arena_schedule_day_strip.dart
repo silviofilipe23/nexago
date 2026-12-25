@@ -31,7 +31,7 @@ class ArenaScheduleDayStrip extends ConsumerWidget {
         physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.symmetric(horizontal: 4),
         itemCount: daysCount,
-        separatorBuilder: (_, __) => SizedBox(width: 8),
+        separatorBuilder: (_, _) => SizedBox(width: 8),
         itemBuilder: (context, index) {
           final day = today.add(Duration(days: index));
           final dOnly = arenaDateOnly(day);

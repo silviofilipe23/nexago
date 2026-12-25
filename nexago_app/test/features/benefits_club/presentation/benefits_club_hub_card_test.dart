@@ -34,7 +34,7 @@ Future<GoRouter> _pumpHub(
     routes: [
       GoRoute(
         path: '/',
-        builder: (_, __) => const Scaffold(body: TournamentDiscoveryPage()),
+        builder: (_, _) => const Scaffold(body: TournamentDiscoveryPage()),
       ),
       GoRoute(
         path: AppRoutes.benefitsClub,

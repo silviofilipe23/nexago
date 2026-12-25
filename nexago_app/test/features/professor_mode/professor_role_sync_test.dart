@@ -70,8 +70,8 @@ void main() {
   test('vínculo ativo sem a claim: renova o token e recarrega os papéis',
       () async {
     final c = container();
-    c.listen(availableMobileRolesProvider, (_, __) {});
-    c.listen(professorRoleSyncProvider, (_, __) {});
+    c.listen(availableMobileRolesProvider, (_, _) {});
+    c.listen(professorRoleSyncProvider, (_, _) {});
     await settle();
     expect(roleBuilds, 1);
 
@@ -88,7 +88,7 @@ void main() {
 
   test('sem vínculo ativo não renova nada', () async {
     final c = container();
-    c.listen(professorRoleSyncProvider, (_, __) {});
+    c.listen(professorRoleSyncProvider, (_, _) {});
     links.add([_link(ArenaProfessorLinkStatus.pending)]);
     await settle();
     expect(reads, [false]);

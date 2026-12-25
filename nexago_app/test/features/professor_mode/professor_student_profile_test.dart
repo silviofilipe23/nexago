@@ -143,7 +143,7 @@ Future<void> pumpProfile(
     routes: [
       GoRoute(
         path: '/perfil',
-        builder: (_, __) => professorView
+        builder: (_, _) => professorView
             ? const ProfessorStudentProfilePage(athleteId: 'ath-1')
             : const AthletePublicProfilePage(userId: 'ath-1'),
       ),

@@ -87,7 +87,7 @@ class ProfessorStudentPage extends ConsumerWidget {
       title: student.name,
       subtitle: [
         student.arenaName.toUpperCase(),
-        if (since != null) since,
+        ?since,
       ].join(' · '),
       onBack: () => _back(context),
       body: RefreshIndicator(

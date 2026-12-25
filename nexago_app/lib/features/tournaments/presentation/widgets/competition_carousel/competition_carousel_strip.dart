@@ -42,7 +42,7 @@ class CompetitionCarouselStrip extends StatelessWidget {
             ),
             itemCount: itemCount,
             separatorBuilder: separatorBuilder ??
-                (_, __) => const SizedBox(width: 12),
+                (_, _) => const SizedBox(width: 12),
             itemBuilder: itemBuilder,
           ),
           Positioned(

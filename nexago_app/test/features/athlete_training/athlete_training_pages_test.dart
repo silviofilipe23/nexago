@@ -143,7 +143,7 @@ Future<GoRouter> _pump(
     routes: [
       GoRoute(
         path: AppRoutes.home,
-        builder: (_, __) => const Scaffold(
+        builder: (_, _) => const Scaffold(
           body: SingleChildScrollView(child: AthleteTrainingHomeEntry()),
         ),
       ),
@@ -153,7 +153,7 @@ Future<GoRouter> _pump(
       GoRoute(
         path: AppRoutes.athletePrivateLessons,
         name: AppRouteNames.athletePrivateLessons,
-        builder: (_, __) => _stub('particulares'),
+        builder: (_, _) => _stub('particulares'),
         routes: [
           GoRoute(
             path: 'agendar/:professorUid',
@@ -182,7 +182,7 @@ Future<GoRouter> _pump(
       GoRoute(
         path: AppRoutes.athleteMessages,
         name: AppRouteNames.athleteMessages,
-        builder: (_, __) => _stub('mensagens'),
+        builder: (_, _) => _stub('mensagens'),
       ),
       GoRoute(
         path: AppRoutes.athleteBilling,

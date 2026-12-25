@@ -137,7 +137,7 @@ void main() {
       ],
     );
     // AutoDispose: sem ouvinte o notifier morre entre os `await`s.
-    container.listen(teamDiscoverProvider, (_, __) {});
+    container.listen(teamDiscoverProvider, (_, _) {});
     addTearDown(container.dispose);
   });
 

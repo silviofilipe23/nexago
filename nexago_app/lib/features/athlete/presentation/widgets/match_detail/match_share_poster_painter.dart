@@ -93,7 +93,7 @@ void drawMatchSharePoster(
   _drawHeader(canvas, data.tournamentName, assets.logo);
 
   // selo da fase
-  final badge = m.badge ?? '${data.phaseLabel.toUpperCase()}';
+  final badge = m.badge ?? data.phaseLabel.toUpperCase();
   final badgeStyle = _sora(700, 40);
   _drawPill(
     canvas,

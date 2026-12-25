@@ -35,7 +35,7 @@ class AthleteDiscoverSportChips extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
         itemCount: _options.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           final (id, fallbackLabel, icon) = _options[index];
           final label =

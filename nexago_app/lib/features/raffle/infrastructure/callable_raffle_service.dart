@@ -40,7 +40,7 @@ class CallableRaffleService implements RaffleService {
           .call(<String, dynamic>{
             'raffleId': raffleId,
             'declaredRequirementIds': declaredRequirementIds,
-            if (instagramHandle != null) 'instagramHandle': instagramHandle,
+            'instagramHandle': ?instagramHandle,
             if (ref != null && ref.isNotEmpty) 'ref': ref,
           });
       return JoinRaffleResult.fromMap(uid, result.data);

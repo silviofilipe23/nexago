@@ -174,8 +174,8 @@ String professorItemWhereLabel(ProfessorAgendaItem i) {
   final arena = i.arenaName ??
       (i.kind == ProfessorAgendaKind.privateLesson ? 'Pelo app' : null);
   return [
-    if (arena != null) arena,
-    if (court != null) court,
+    ?arena,
+    ?court,
   ].join(' · ').toUpperCase();
 }
 
@@ -183,7 +183,7 @@ String professorItemWhereLabel(ProfessorAgendaItem i) {
 String professorItemSummary(ProfessorAgendaItem i) => [
       i.typeLabel,
       '${i.startLabel}–${i.endLabel}',
-      if (professorStudentsLabel(i) case final s?) s,
+      ?professorStudentsLabel(i),
     ].join(' · ');
 
 /// Números do dia: aulas dadas / do dia e alunos somados.

@@ -1233,8 +1233,8 @@ class _ReviewAuthorAvatar extends StatelessWidget {
                 width: size,
                 height: size,
                 fit: BoxFit.cover,
-                errorWidget: (_, __, ___) => _initialsFallback(),
-                placeholder: (_, __) => _initialsFallback(),
+                errorWidget: (_, _, _) => _initialsFallback(),
+                placeholder: (_, _) => _initialsFallback(),
               )
             : _initialsFallback(),
       ),

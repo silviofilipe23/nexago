@@ -205,7 +205,7 @@ void main() {
         routes: [
           GoRoute(
             path: '/',
-            builder: (_, __) => const Scaffold(
+            builder: (_, _) => const Scaffold(
               body: AthleteHomeFollowingMatchesSection(),
             ),
           ),

@@ -227,7 +227,7 @@ class _AthleteNotificationsPageState
       ),
       body: notificationsAsync.when(
         loading: () => const NexaListSkeleton(count: 8),
-        error: (_, __) =>
+        error: (_, _) =>
             _EmptyState(message: 'Não foi possível carregar as notificações.'),
         data: (_) {
           return Column(

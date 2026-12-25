@@ -584,7 +584,7 @@ class StorePickupReadyCard extends StatelessWidget {
     final code = d.pickupCode ?? '—';
     final place = [
       d.placeName ?? 'Arena',
-      if (d.counter case final c?) c,
+      ?d.counter,
     ].join(' · ');
     final deadline = d.pickupDeadline;
     return Container(

@@ -171,7 +171,7 @@ Map<String, Object?> agreementJson({
       'title': audience == 'professor'
           ? 'Contrato de professor'
           : 'Contrato de aulas',
-      if (planName != null) 'planName': planName,
+      'planName': ?planName,
       'essentials': [
         {'label': 'Professor', 'value': 'Ana Lima'},
         {'label': 'Aulas', 'value': 'SEG 18:00 · TER 19:00'},
@@ -179,7 +179,7 @@ Map<String, Object?> agreementJson({
       'startDate': '2026-11-16',
       'endDate': '2027-11-15',
       'sentAt': '2026-11-09T12:00:00Z',
-      if (signedAt != null) 'signedAt': signedAt,
+      'signedAt': ?signedAt,
       'partyName': audience == 'professor' ? 'Ana Lima' : 'Carla Souza',
       'body': body,
       'sha256': sha,
@@ -450,11 +450,11 @@ Future<GoRouter> pumpClassAgreementsApp(
     routes: [
       GoRoute(
         path: AppRoutes.discover,
-        builder: (_, __) => _stub('descobrir'),
+        builder: (_, _) => _stub('descobrir'),
       ),
       GoRoute(
         path: AppRoutes.arenaDetail,
-        builder: (_, __) => _stub('arena'),
+        builder: (_, _) => _stub('arena'),
       ),
       GoRoute(
         path: AppRoutes.classPlanSignup,
@@ -467,7 +467,7 @@ Future<GoRouter> pumpClassAgreementsApp(
       GoRoute(
         path: AppRoutes.classAgreements,
         name: AppRouteNames.classAgreements,
-        builder: (_, __) => const ClassAgreementsPage(),
+        builder: (_, _) => const ClassAgreementsPage(),
       ),
       GoRoute(
         path: AppRoutes.classAgreement,
@@ -482,12 +482,12 @@ Future<GoRouter> pumpClassAgreementsApp(
       ),
       GoRoute(
         path: AppRoutes.athleteTrainingPlans,
-        builder: (_, __) => _stub('meus planos'),
+        builder: (_, _) => _stub('meus planos'),
       ),
       GoRoute(
         path: '/cobrancas',
         name: AppRouteNames.athleteBilling,
-        builder: (_, __) => _stub('cobranças'),
+        builder: (_, _) => _stub('cobranças'),
       ),
     ],
   );

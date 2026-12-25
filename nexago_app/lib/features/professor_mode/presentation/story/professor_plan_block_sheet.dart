@@ -252,7 +252,7 @@ class _ProfessorPlanBlockSheetState extends State<ProfessorPlanBlockSheet> {
                 const Expanded(child: _Kicker('O que foi feito')),
                 ValueListenableBuilder(
                   valueListenable: _label,
-                  builder: (_, value, __) => Text(
+                  builder: (_, value, _) => Text(
                     '${value.text.length}/$kClassStoryPlanLabelMax',
                     key: const Key('professor-plan-block-counter'),
                     style: AppTypography.mono(

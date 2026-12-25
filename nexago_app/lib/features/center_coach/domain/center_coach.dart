@@ -6,6 +6,7 @@
 /// o gatilho `onTrainingCenterSessionWritten` aplica pela chamada.
 ///
 /// Tudo neste arquivo é puro — os providers só entregam os documentos.
+library;
 
 enum CenterMark { present, excused, absent }
 

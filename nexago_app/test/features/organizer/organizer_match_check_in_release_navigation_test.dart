@@ -66,7 +66,7 @@ void main() {
       routes: [
         GoRoute(
           path: '/home',
-          builder: (_, __) => const Scaffold(body: Text('home stub')),
+          builder: (_, _) => const Scaffold(body: Text('home stub')),
         ),
         GoRoute(
           path: AppRoutes.organizerMatchCheckIn,

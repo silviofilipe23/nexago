@@ -50,11 +50,11 @@ Future<GoRouter> pumpAulas(
     initialLocation: '/',
     routes: [
       GoRoute(
-          path: '/', builder: (_, __) => const Scaffold(body: Text('raiz'))),
+          path: '/', builder: (_, _) => const Scaffold(body: Text('raiz'))),
       GoRoute(
         path: AppRoutes.arenaClasses,
         name: AppRouteNames.arenaClasses,
-        builder: (_, __) => const ArenaClassesPage(),
+        builder: (_, _) => const ArenaClassesPage(),
         routes: [
           GoRoute(
             path: 'session/:sessionId',
@@ -74,7 +74,7 @@ Future<GoRouter> pumpAulas(
           GoRoute(
             path: 'charges',
             name: AppRouteNames.arenaClassCharges,
-            builder: (_, __) => const ArenaClassChargesPage(),
+            builder: (_, _) => const ArenaClassChargesPage(),
           ),
           GoRoute(
             path: 'enroll',
@@ -88,7 +88,7 @@ Future<GoRouter> pumpAulas(
           GoRoute(
             path: 'messages',
             name: AppRouteNames.arenaClassMessages,
-            builder: (_, __) => const ArenaClassMessagesPage(),
+            builder: (_, _) => const ArenaClassMessagesPage(),
             routes: [
               GoRoute(
                 path: ':conversationId',

@@ -257,12 +257,12 @@ void main() {
         routes: [
           GoRoute(
             path: '/',
-            builder: (_, __) =>
+            builder: (_, _) =>
                 const SchedulePlanSignupPage(arenaId: 'a1', planId: 'p1'),
           ),
           GoRoute(
             path: AppRoutes.mySchedulePlans,
-            builder: (_, __) => const Text(
+            builder: (_, _) => const Text(
               'MEU PLANO',
               textDirection: TextDirection.ltr,
             ),
@@ -390,12 +390,12 @@ void main() {
         routes: [
           GoRoute(
             path: '/',
-            builder: (_, __) =>
+            builder: (_, _) =>
                 const SchedulePlanSignupPage(arenaId: 'a1', planId: 'p1'),
           ),
           GoRoute(
             path: AppRoutes.mySchedulePlans,
-            builder: (_, __) =>
+            builder: (_, _) =>
                 const Text('MEU PLANO', textDirection: TextDirection.ltr),
           ),
           GoRoute(
@@ -694,12 +694,12 @@ void main() {
         routes: [
           GoRoute(
             path: '/',
-            builder: (_, __) =>
+            builder: (_, _) =>
                 const SchedulePlanSignupPage(arenaId: 'a1', planId: 'p1'),
           ),
           GoRoute(
             path: AppRoutes.mySchedulePlans,
-            builder: (_, __) => const Text(
+            builder: (_, _) => const Text(
               'MEU PLANO',
               textDirection: TextDirection.ltr,
             ),
@@ -887,12 +887,12 @@ void main() {
         routes: [
           GoRoute(
             path: '/',
-            builder: (_, __) =>
+            builder: (_, _) =>
                 const SchedulePlanSignupPage(arenaId: 'a1', planId: 'p1'),
           ),
           GoRoute(
             path: AppRoutes.mySchedulePlans,
-            builder: (_, __) => const Text(
+            builder: (_, _) => const Text(
               'MEU PLANO',
               textDirection: TextDirection.ltr,
             ),

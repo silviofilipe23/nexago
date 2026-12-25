@@ -50,8 +50,8 @@ Map<String, dynamic> subscription({
       ],
       'paymentMethod': 'onsite',
       'status': 'active',
-      if (endsOn != null) 'endsOn': endsOn,
-      if (commitmentEndsOn != null) 'commitmentEndsOn': commitmentEndsOn,
+      'endsOn': ?endsOn,
+      'commitmentEndsOn': ?commitmentEndsOn,
       'charges': charges,
     };
 

@@ -178,7 +178,7 @@ class _ArenaClassAttendancePageState
                   ),
                   if (notice != null) const SizedBox(height: 12),
                 ],
-                if (notice != null) notice,
+                ?notice,
                 const SizedBox(height: 8),
                 if (roster.isEmpty)
                   const Padding(

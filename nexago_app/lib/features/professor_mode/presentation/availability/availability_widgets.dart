@@ -390,7 +390,7 @@ class OpenSlotDayTimePicker extends StatelessWidget {
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: days.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 6),
+            separatorBuilder: (_, _) => const SizedBox(width: 6),
             itemBuilder: (_, i) => AvailabilityChoiceChip(
               key: Key('$keyPrefix-day-${days[i].dateKey}'),
               label: professorDayLabel(days[i].dateKey, todayKey),

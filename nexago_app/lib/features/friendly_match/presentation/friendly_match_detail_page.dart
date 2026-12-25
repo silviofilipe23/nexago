@@ -202,7 +202,7 @@ class _FriendlyMatchDetailPageState
           padding: EdgeInsets.symmetric(horizontal: inset),
           child: matchAsync.when(
             loading: () => const AppLoadingView(),
-            error: (_, __) => const AppInlineErrorView(
+            error: (_, _) => const AppInlineErrorView(
                 message: 'Não foi possível carregar o jogo.'),
             data: (match) {
               if (match == null || !match.involves(uid)) {

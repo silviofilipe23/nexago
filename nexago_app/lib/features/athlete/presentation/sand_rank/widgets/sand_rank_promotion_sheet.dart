@@ -44,7 +44,7 @@ Future<void> showSandRankPromotionSheet(
         ),
       );
     },
-    pageBuilder: (context, _, __) => _SandRankPromotionDialog(
+    pageBuilder: (context, _, _) => _SandRankPromotionDialog(
       step: step,
       unseenRewards: unseenRewards,
       snackBarMessenger: snackBarMessenger,

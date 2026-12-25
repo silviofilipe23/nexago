@@ -27,7 +27,7 @@ void main() {
   test('pendentes: descarta convite com prazo vencido mesmo marcado pending', () async {
     final c = container(_FakeReviewService(
         pending: [invite('vencido', past), invite('aberto', future)]));
-    final sub = c.listen(pendingTournamentReviewsProvider, (_, __) {});
+    final sub = c.listen(pendingTournamentReviewsProvider, (_, _) {});
     addTearDown(sub.close);
     await c.read(authProvider.future);
 
@@ -39,7 +39,7 @@ void main() {
   test('avaliação própria: só lê depois de o convite dizer submitted', () async {
     final pendingService = _FakeReviewService(invite: invite('t1', future));
     final c1 = container(pendingService);
-    final s1 = c1.listen(tournamentReviewInviteProvider('t1'), (_, __) {});
+    final s1 = c1.listen(tournamentReviewInviteProvider('t1'), (_, _) {});
     addTearDown(s1.close);
     await c1.read(authProvider.future);
     await c1.read(tournamentReviewInviteProvider('t1').future);
@@ -49,7 +49,7 @@ void main() {
     final submittedService = _FakeReviewService(
         invite: invite('t1', future, TournamentReviewInviteStatus.submitted));
     final c2 = container(submittedService);
-    final s2 = c2.listen(tournamentReviewInviteProvider('t1'), (_, __) {});
+    final s2 = c2.listen(tournamentReviewInviteProvider('t1'), (_, _) {});
     addTearDown(s2.close);
     await c2.read(authProvider.future);
     await c2.read(tournamentReviewInviteProvider('t1').future);

@@ -52,7 +52,7 @@ Future<void> _pump(
     routes: [
       GoRoute(
         path: '/',
-        builder: (_, __) => Scaffold(
+        builder: (_, _) => Scaffold(
           body: MediaQuery(
             data: MediaQueryData(
               textScaler: appTextScale ? AppTextScaler(system) : system,
@@ -68,7 +68,7 @@ Future<void> _pump(
       GoRoute(
         path: '/squad',
         name: AppRouteNames.squad,
-        builder: (_, __) => const Text('tela squad'),
+        builder: (_, _) => const Text('tela squad'),
       ),
     ],
   );

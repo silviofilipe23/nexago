@@ -48,7 +48,7 @@ Widget _shell(
         Expanded(
           child: ValueListenableBuilder<int>(
             valueListenable: tab,
-            builder: (_, index, __) => IndexedStack(
+            builder: (_, index, _) => IndexedStack(
               index: index,
               children: [
                 Column(

@@ -11,7 +11,7 @@ import '../../../domain/aulas/arena_class_session.dart';
 /// (`TeacherClassAttendancePage`, vínculo com "Gerenciar as próprias aulas").
 
 class ArenaClassAttendanceSummaryCard extends StatelessWidget {
-  const ArenaClassAttendanceSummaryCard({
+  const ArenaClassAttendanceSummaryCard({super.key, 
     required this.summary,
     required this.onAllPresent,
     required this.allPresentLabel,
@@ -176,7 +176,7 @@ class ArenaClassAttendanceSummaryCard extends StatelessWidget {
 
 class ArenaClassAttendanceNotice extends StatelessWidget {
   const ArenaClassAttendanceNotice(
-      {required this.color, required this.icon, required this.text});
+      {super.key, required this.color, required this.icon, required this.text});
 
   final Color color;
   final IconData icon;
@@ -216,7 +216,7 @@ class ArenaClassAttendanceNotice extends StatelessWidget {
 /// Sem marca: dois botões (falta ✗ e presente ✓). Com marca: a etiqueta, que
 /// abre o menu para trocar (inclusive "Avisou") ou limpar.
 class ArenaClassMarkControl extends StatelessWidget {
-  const ArenaClassMarkControl({
+  const ArenaClassMarkControl({super.key, 
     required this.name,
     required this.mark,
     required this.onMark,
@@ -365,7 +365,7 @@ class _SquareButton extends StatelessWidget {
 }
 
 class ArenaClassAttendanceFooter extends StatelessWidget {
-  const ArenaClassAttendanceFooter({
+  const ArenaClassAttendanceFooter({super.key, 
     required this.label,
     required this.saving,
     required this.onPressed,

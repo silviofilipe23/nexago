@@ -69,8 +69,8 @@ class ArenaBookingCard extends ConsumerWidget {
     final payment = arenaBookingPaymentPill(booking);
     final presence = arenaBookingPresencePill(booking, now: clock);
     final pills = [
-      if (payment != null) payment,
-      if (presence != null) presence,
+      ?payment,
+      ?presence,
       ...arenaBookingTypePills(booking),
     ];
     final duration =
@@ -423,8 +423,8 @@ class _Avatar extends StatelessWidget {
             : CachedNetworkImage(
                 imageUrl: url,
                 fit: BoxFit.cover,
-                placeholder: (_, __) => fallback(),
-                errorWidget: (_, __, ___) => fallback(),
+                placeholder: (_, _) => fallback(),
+                errorWidget: (_, _, _) => fallback(),
               ),
       ),
     );

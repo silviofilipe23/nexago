@@ -85,7 +85,7 @@ Future<FakeWeatherFunctions> pumpChoice(
   addTearDown(tester.view.reset);
 
   final functions = FakeWeatherFunctions(responses: {
-    if (chooseResponse != null) 'chooseArenaWeatherOption': chooseResponse,
+    'chooseArenaWeatherOption': ?chooseResponse,
   });
   await tester.pumpWidget(
     ProviderScope(

@@ -178,7 +178,7 @@ class InviteBuilderSportChips extends StatelessWidget {
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: sports.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           final sport = sports[index];
           final label =
@@ -258,7 +258,7 @@ class InviteBuilderDateRow extends StatelessWidget {
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: days.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           final day = days[index];
           final selected = selectedDay != null &&
@@ -648,7 +648,7 @@ class _SelectedArenaCard extends StatelessWidget {
                   ? CachedNetworkImage(
                       imageUrl: imageUrl,
                       fit: BoxFit.cover,
-                      errorWidget: (_, __, ___) =>
+                      errorWidget: (_, _, _) =>
                           _ArenaImagePlaceholder(colors: colors),
                     )
                   : _ArenaImagePlaceholder(colors: colors),

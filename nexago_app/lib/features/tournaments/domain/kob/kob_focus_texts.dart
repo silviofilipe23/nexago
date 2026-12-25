@@ -111,14 +111,14 @@ List<String> kobStandingLines(KobAthleteFocus focus, KobWords words) {
   final standing = focus.standing;
   if (standing == null) return const [];
   return [
-    if (kobStandingSentence(standing) case final line?) line,
+    ?kobStandingSentence(standing),
     kobCutSentence(
       config: focus.config,
       stage: standing.stage,
       groupCount: standing.groupCount,
       words: words,
     ),
-    if (kobRestSentence(standing.pendingRests) case final line?) line,
+    ?kobRestSentence(standing.pendingRests),
   ];
 }
 

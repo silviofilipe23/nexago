@@ -119,7 +119,7 @@ void main() {
           'date': date,
           'startTime': '19:00',
           'status': status,
-          'attendance': {if (mark != null) 's1': mark},
+          'attendance': {'s1': ?mark},
         });
     final marks = centerStudentMarks([
       s('a', '2026-10-22', 'present'),

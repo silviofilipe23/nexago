@@ -331,7 +331,7 @@ class TournamentDetailBracketTab extends ConsumerWidget {
 /// Chips de navegação por fase da chave: Tudo · Grupos · 16avos → Oitavas →
 /// Quartas → Semi → Final (rótulos reais das rodadas publicadas).
 class BracketPhaseChips extends StatelessWidget {
-  const BracketPhaseChips({
+  const BracketPhaseChips({super.key, 
     required this.showGroups,
     required this.roundLabels,
     required this.selected,

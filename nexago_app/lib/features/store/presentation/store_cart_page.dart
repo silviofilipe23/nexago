@@ -406,7 +406,7 @@ class _StoreCartPageState extends ConsumerState<StoreCartPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(child: body),
-            if (bar != null) bar,
+            ?bar,
           ],
         ),
       ),

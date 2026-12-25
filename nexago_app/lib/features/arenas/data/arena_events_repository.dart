@@ -22,8 +22,7 @@ class ArenaEventsRepository {
         .map(
           (snap) => [
             for (final doc in snap.docs)
-              if (organizerEventFromMap(doc.id, doc.data()) case final event?)
-                event,
+              ?organizerEventFromMap(doc.id, doc.data()),
           ],
         );
   }

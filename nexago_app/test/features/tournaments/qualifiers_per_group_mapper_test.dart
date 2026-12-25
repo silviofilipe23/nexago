@@ -17,11 +17,10 @@ void main() {
           {
             'id': 'cat-1',
             'categoryName': 'Dupla Masculina',
-            if (categoryQualifiers != null)
-              'qualifiersPerGroup': categoryQualifiers,
+            'qualifiersPerGroup': ?categoryQualifiers,
           },
         ],
-        if (categoryOps != null) 'categoryOps': categoryOps,
+        'categoryOps': ?categoryOps,
       };
 
   int qualifiersOf(Map<String, dynamic> data) =>

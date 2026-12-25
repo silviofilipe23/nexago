@@ -41,13 +41,13 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (_, __) => const TournamentInviteAnnouncer(
+          builder: (_, _) => const TournamentInviteAnnouncer(
             child: Scaffold(body: Text('casca do atleta')),
           ),
         ),
         GoRoute(
           path: '/inscricao',
-          builder: (_, __) => const Scaffold(body: Text('inscrição')),
+          builder: (_, _) => const Scaffold(body: Text('inscrição')),
         ),
         GoRoute(
           path: '/torneios-convite/:inviteId',

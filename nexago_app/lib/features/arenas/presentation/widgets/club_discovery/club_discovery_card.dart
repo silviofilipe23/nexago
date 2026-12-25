@@ -124,8 +124,8 @@ class _Cover extends StatelessWidget {
             CachedNetworkImage(
               imageUrl: url,
               fit: BoxFit.cover,
-              placeholder: (_, __) => fallback,
-              errorWidget: (_, __, ___) => fallback,
+              placeholder: (_, _) => fallback,
+              errorWidget: (_, _, _) => fallback,
             ),
           DecoratedBox(
             decoration: BoxDecoration(
@@ -232,7 +232,7 @@ class _Info extends StatelessWidget {
     final courts = clubSessionCourtsLabel(session);
     final duration = clubSessionDurationLabel(session);
     final phoneLine = [
-      if (courts != null) courts,
+      ?courts,
       clubSessionEnrolledLabel(session),
     ].join(' · ');
 

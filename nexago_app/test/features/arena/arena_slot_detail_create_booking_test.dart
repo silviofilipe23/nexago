@@ -79,11 +79,11 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (_, __) => const Scaffold(body: Text('AGENDA')),
+          builder: (_, _) => const Scaffold(body: Text('AGENDA')),
           routes: [
             GoRoute(
               path: 'slot',
-              builder: (_, __) => ArenaSlotDetailPage(
+              builder: (_, _) => ArenaSlotDetailPage(
                 args: ArenaSlotDetailArgs(
                   slot: slotOverride ?? slot,
                   courtName: 'Quadra 1',

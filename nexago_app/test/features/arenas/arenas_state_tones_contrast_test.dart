@@ -238,7 +238,7 @@ List<Override> _clubOverrides(
       clubSessionProvider('s1').overrideWith((ref) => Stream.value(session)),
       myClubParticipantProvider('s1').overrideWith((ref) => Stream.value(me)),
       clubSessionParticipantsProvider('s1').overrideWith(
-        (ref) => Stream.value([if (me != null) me]),
+        (ref) => Stream.value([?me]),
       ),
       athleteProfileProvider.overrideWith((ref) => Stream.value(null)),
       cashbackConfigProvider.overrideWith(

@@ -36,9 +36,10 @@ class LadderMyGroupCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final g = group;
-    if (g != null)
+    if (g != null) {
       return _GroupCard(
           ladder: ladder, group: g, window: window, uid: uid, now: now);
+    }
     return NexaCard(
       child: Row(
         children: [

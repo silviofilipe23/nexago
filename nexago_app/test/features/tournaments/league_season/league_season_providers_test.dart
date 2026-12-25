@@ -48,7 +48,7 @@ class _FakeEnrichment implements TournamentMatchEnrichmentService {
     if (fails) throw StateError('sem rede');
     return {
       for (final id in teamIds)
-        if (fiTeamNames[id] case final name?) id: name,
+        id: ?fiTeamNames[id],
     };
   }
 

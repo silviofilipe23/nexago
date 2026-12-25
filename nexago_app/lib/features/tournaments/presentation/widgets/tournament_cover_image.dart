@@ -60,7 +60,7 @@ class TournamentCoverImage extends StatelessWidget {
       memCacheWidth: memCacheWidth,
       memCacheHeight: memCacheHeight,
       placeholder: (context, _) => placeholder(context),
-      errorWidget: (context, _, __) => _fallback(context),
+      errorWidget: (context, _, _) => _fallback(context),
     );
   }
 
@@ -71,7 +71,7 @@ class TournamentCoverImage extends StatelessWidget {
       asset,
       fit: fit,
       alignment: artAlignment,
-      errorBuilder: (context, _, __) => placeholder(context),
+      errorBuilder: (context, _, _) => placeholder(context),
     );
   }
 }

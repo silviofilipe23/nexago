@@ -473,7 +473,7 @@ class _OrganizerMatchLiveTablePageState
                         },
                       ),
                     Consumer(
-                      builder: (_, ref, __) => SwitchListTile(
+                      builder: (_, ref, _) => SwitchListTile(
                         key: const ValueKey('mesa-sun-menu-item'),
                         secondary: const Icon(Icons.wb_sunny_rounded),
                         title: const Text('Modo sol'),

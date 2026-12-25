@@ -35,7 +35,7 @@ class AthleteQuestPage extends ConsumerWidget {
       body: summaryAsync.when(
         loading: () =>
             Center(child: CircularProgressIndicator(color: AppColors.brand)),
-        error: (_, __) => const _ErrorState(),
+        error: (_, _) => const _ErrorState(),
         data: (summary) {
           if (questUi == null) {
             return Center(

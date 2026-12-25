@@ -61,7 +61,7 @@ class _NexaAppBarState extends State<NexaAppBar> {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
       valueListenable: nexaNativeLiquidGlassEnabled,
-      builder: (context, _, __) {
+      builder: (context, _, _) {
         final nativeConfig = _buildNativeConfig(context);
         if (nativeConfig != null) {
           return _NativeNexaAppBar(

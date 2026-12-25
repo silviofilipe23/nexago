@@ -160,7 +160,7 @@ class OrganizerMatchScheduleService {
     final result = await callable.call({
       'matchId': matchId.trim(),
       'sets': sets,
-      if (bestOf != null) 'bestOf': bestOf,
+      'bestOf': ?bestOf,
     });
     return Map<String, dynamic>.from(result.data as Map? ?? {});
   }

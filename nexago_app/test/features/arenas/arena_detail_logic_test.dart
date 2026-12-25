@@ -88,7 +88,7 @@ void main() {
         name: 'Arena',
         locationLabel: 'GO',
         pricePerHourReais: 80,
-        surfaces: const ['Saibro'],
+        surfaces: ['Saibro'],
       );
       final court = _court('1');
       expect(courtSurfaceBadgeLabel(arena, court), 'SAIBRO');

@@ -25,7 +25,7 @@ class CallablePrizeDrawService implements PrizeDrawService {
         'tournamentId': tournamentId,
         'prizeIds': prizeIds,
         'declaredRequirementIds': declaredRequirementIds,
-        if (instagramHandle != null) 'instagramHandle': instagramHandle,
+        'instagramHandle': ?instagramHandle,
       },
     );
     return JoinPrizeDrawResult.fromMap(result.data);

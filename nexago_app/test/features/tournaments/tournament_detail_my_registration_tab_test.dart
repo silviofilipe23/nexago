@@ -54,7 +54,7 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (_, __) => Scaffold(
+          builder: (_, _) => Scaffold(
             body: TournamentDetailMyRegistrationTab(
               tournamentId: tournamentId,
             ),

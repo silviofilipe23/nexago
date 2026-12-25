@@ -100,7 +100,7 @@ class _Face extends StatelessWidget {
               imageUrl: url,
               fit: BoxFit.cover,
               alignment: Alignment.topCenter,
-              errorWidget: (_, __, ___) => initial,
+              errorWidget: (_, _, _) => initial,
             ),
     );
   }

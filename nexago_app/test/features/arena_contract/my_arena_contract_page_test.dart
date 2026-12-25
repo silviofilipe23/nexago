@@ -32,11 +32,11 @@ Future<void> _pump(
     routes: [
       GoRoute(
         path: '/c',
-        builder: (_, __) => MyArenaContractPage(contractId: contractId),
+        builder: (_, _) => MyArenaContractPage(contractId: contractId),
       ),
       GoRoute(
         path: AppRoutes.athleteBilling,
-        builder: (_, __) => const Text('COBRANCAS'),
+        builder: (_, _) => const Text('COBRANCAS'),
       ),
       GoRoute(
         path: AppRoutes.arenaDetail,

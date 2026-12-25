@@ -1123,7 +1123,7 @@ class CenterContractSignedArgs {
   final DateTime? signedAt;
 
   Map<String, String> toQuery() => {
-        if (status != null) 'decisao': status!,
+        'decisao': ?status,
         if (number.isNotEmpty) 'numero': number,
         if (signedAt != null) 'em': signedAt!.toUtc().toIso8601String(),
       };

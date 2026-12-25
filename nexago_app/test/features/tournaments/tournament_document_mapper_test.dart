@@ -178,7 +178,7 @@ void main() {
           'name': 'Copa',
           'capacity': 16,
           'enrolledCount': 0,
-          if (raw != null) 'onlinePaymentMethods': raw,
+          'onlinePaymentMethods': ?raw,
         });
 
     expect(lido(['pix']).onlinePaymentMethods, [RegistrationPaymentMethod.pix]);

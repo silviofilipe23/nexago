@@ -86,7 +86,7 @@ class _LogoThumb extends StatelessWidget {
             ? Image.network(
                 url,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => _fallback(theme),
+                errorBuilder: (_, _, _) => _fallback(theme),
                 loadingBuilder: (context, child, progress) {
                   if (progress == null) return child;
                   return _fallback(theme);

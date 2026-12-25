@@ -169,7 +169,7 @@ class _RankingTile extends StatelessWidget {
           const NexaSkeleton(height: 12),
         ],
       ),
-      error: (_, __) => _message('Não foi possível carregar seu ranking.'),
+      error: (_, _) => _message('Não foi possível carregar seu ranking.'),
       data: (value) {
         if (value == null) {
           return _message('Jogue um torneio pra entrar no ranking');

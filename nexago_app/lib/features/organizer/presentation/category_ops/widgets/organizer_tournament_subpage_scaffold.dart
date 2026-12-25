@@ -88,7 +88,7 @@ class _SubpageToolbar extends StatelessWidget {
             ),
           ),
         ),
-        if (trailing != null) trailing!,
+        ?trailing,
       ],
     );
   }

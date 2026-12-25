@@ -639,7 +639,7 @@ String formatTeamRegistrationDate(DateTime date) {
 
 String teamSeedActionSubtitle(int? seedRank) {
   if (seedRank == null) return 'Definir ordem no chaveamento';
-  return 'Atual: ${seedRank}º cabeça da categoria';
+  return 'Atual: $seedRankº cabeça da categoria';
 }
 
 String teamPaymentActionSubtitle(OrganizerCategoryTeamRow team) {

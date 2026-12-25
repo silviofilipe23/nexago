@@ -146,7 +146,7 @@ class _Block extends StatelessWidget {
       tween: Tween(end: selected ? 1 : 0),
       duration: reduceMotion ? Duration.zero : AppMotion.base,
       curve: Curves.easeOut,
-      builder: (_, lit, __) => CustomPaint(
+      builder: (_, lit, _) => CustomPaint(
         painter: PodiumBlockPainter(
           face: tones.face,
           faceLit: tones.faceLit,

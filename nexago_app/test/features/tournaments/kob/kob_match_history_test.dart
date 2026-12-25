@@ -50,7 +50,7 @@ class _Teams extends Fake implements TournamentTeamsRepository {
   @override
   Future<Map<String, TournamentTeam>> getTeamsByIds(Set<String> ids) async => {
         for (final id in ids)
-          if (_teams[id] case final team?) id: team
+          id: ?_teams[id]
       };
 }
 

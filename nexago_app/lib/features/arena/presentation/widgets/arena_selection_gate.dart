@@ -104,7 +104,7 @@ class _ArenaList extends StatelessWidget {
     }
     return ListView.separated(
       itemCount: arenas.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
       itemBuilder: (context, i) {
         final a = arenas[i];
         return Material(

@@ -42,7 +42,7 @@ class PublicProfileHighlightsSection extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.only(right: 20),
               itemCount: photoUrls.length,
-              separatorBuilder: (_, __) => SizedBox(width: 10),
+              separatorBuilder: (_, _) => SizedBox(width: 10),
               itemBuilder: (context, index) => _HighlightThumb(
                 photoUrls: photoUrls,
                 index: index,
@@ -73,9 +73,9 @@ class _HighlightThumb extends StatelessWidget {
           child: CachedNetworkImage(
             imageUrl: photoUrls[index],
             fit: BoxFit.cover,
-            placeholder: (_, __) =>
+            placeholder: (_, _) =>
                 ColoredBox(color: context.themeColors.surfaceCard),
-            errorWidget: (_, __, ___) =>
+            errorWidget: (_, _, _) =>
                 ColoredBox(color: context.themeColors.surfaceCard),
           ),
         ),

@@ -45,7 +45,7 @@ bool needsAthleteOnboarding(AsyncValue<AthleteProfile?> profileAsync) {
   return profileAsync.when(
     data: (profile) => profile == null || !profile.onboardingCompleted,
     loading: () => false,
-    error: (_, __) => false,
+    error: (_, _) => false,
   );
 }
 

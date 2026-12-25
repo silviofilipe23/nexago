@@ -110,7 +110,7 @@ String professorStudentSubtitle(ProfessorStudent s, {bool withArena = false}) {
       : '${s.presenceRate}% presença';
   return [
     if (withArena) s.arenaName,
-    if (classPart != null) classPart,
+    ?classPart,
     presence,
   ].join(' · ');
 }

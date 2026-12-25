@@ -36,8 +36,9 @@ VotingScreenState votingScreenState({
     case VotingPhase.open:
     case VotingPhase.finalStretch:
       final valid = _ballotOnValidCandidate(standings, myBallot);
-      if (valid && myBallot!.pendingPhone)
+      if (valid && myBallot!.pendingPhone) {
         return VotingScreenState.pendingPhone;
+      }
       if (standings.phase == VotingPhase.finalStretch) {
         return VotingScreenState.finalStretch;
       }

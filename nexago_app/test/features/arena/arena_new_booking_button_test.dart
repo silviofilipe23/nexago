@@ -36,13 +36,13 @@ Future<ProviderContainer> _pump(
     routes: [
       GoRoute(
         path: '/',
-        builder: (_, __) => Scaffold(
+        builder: (_, _) => Scaffold(
           body: Center(child: ArenaNewBookingButton(day: day)),
         ),
       ),
       GoRoute(
         path: AppRoutes.arenaSchedule,
-        builder: (_, __) => const Scaffold(body: Text('agenda')),
+        builder: (_, _) => const Scaffold(body: Text('agenda')),
       ),
     ],
   );

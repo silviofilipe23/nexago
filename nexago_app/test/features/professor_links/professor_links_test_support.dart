@@ -402,7 +402,7 @@ Future<GoRouter> pumpProfessorLinksApp(
       GoRoute(
         path: AppRoutes.home,
         name: AppRouteNames.home,
-        builder: (_, __) => _stub('home'),
+        builder: (_, _) => _stub('home'),
       ),
       GoRoute(
         path: AppRoutes.discover,
@@ -411,7 +411,7 @@ Future<GoRouter> pumpProfessorLinksApp(
       ),
       GoRoute(
         path: professorTestArenaRoute,
-        builder: (_, __) => const _TestArenaPage(),
+        builder: (_, _) => const _TestArenaPage(),
       ),
       GoRoute(
         path: AppRoutes.arenaDetail,
@@ -428,7 +428,7 @@ Future<GoRouter> pumpProfessorLinksApp(
       GoRoute(
         path: AppRoutes.professorArenas,
         name: AppRouteNames.professorArenas,
-        builder: (_, __) => const ProfessorMyArenasPage(),
+        builder: (_, _) => const ProfessorMyArenasPage(),
       ),
       GoRoute(
         path: AppRoutes.professorArenaLink,

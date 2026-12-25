@@ -327,9 +327,9 @@ String discoverLevelDisplayLabel(
   final rank = AthleteProfileOptions.levelRank(code ?? profile.level);
   if (rank == null) {
     final label = resolveAthleteLevelLabel(profile, sportFirestoreId: sportId);
-    return label.isNotEmpty ? '$label' : '';
+    return label.isNotEmpty ? label : '';
   }
-  return '${AthleteProfileOptions.labelForRank(rank)}';
+  return AthleteProfileOptions.labelForRank(rank);
 }
 
 String discoverStatsLine({

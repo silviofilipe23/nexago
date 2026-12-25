@@ -292,8 +292,8 @@ class _Background extends StatelessWidget {
     return CachedNetworkImage(
       imageUrl: u,
       fit: BoxFit.cover,
-      placeholder: (_, __) => art,
-      errorWidget: (_, __, ___) => art,
+      placeholder: (_, _) => art,
+      errorWidget: (_, _, _) => art,
     );
   }
 }

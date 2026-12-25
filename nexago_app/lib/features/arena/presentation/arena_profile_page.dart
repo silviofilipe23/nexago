@@ -582,8 +582,8 @@ class _FollowerAvatar extends StatelessWidget {
                 ? CachedNetworkImage(
                     imageUrl: follower.avatarUrl!,
                     fit: BoxFit.cover,
-                    placeholder: (_, __) => const _AvatarSkeleton(),
-                    errorWidget: (_, __, ___) =>
+                    placeholder: (_, _) => const _AvatarSkeleton(),
+                    errorWidget: (_, _, _) =>
                         _initials(context, follower.name),
                   )
                 : _initials(context, follower.name),
@@ -675,8 +675,8 @@ class _CoverImage extends StatelessWidget {
       imageUrl: coverUrl!,
       fit: BoxFit.cover,
       fadeInDuration: const Duration(milliseconds: 280),
-      placeholder: (_, __) => fallback,
-      errorWidget: (_, __, ___) => fallback,
+      placeholder: (_, _) => fallback,
+      errorWidget: (_, _, _) => fallback,
     );
   }
 }
@@ -719,8 +719,8 @@ class _LogoBadge extends StatelessWidget {
               imageUrl: logoUrl!,
               fit: BoxFit.cover,
               fadeInDuration: const Duration(milliseconds: 220),
-              placeholder: (_, __) => _LogoGradient(monogram: monogram),
-              errorWidget: (_, __, ___) => _LogoGradient(monogram: monogram),
+              placeholder: (_, _) => _LogoGradient(monogram: monogram),
+              errorWidget: (_, _, _) => _LogoGradient(monogram: monogram),
             )
           : _LogoGradient(monogram: monogram),
     );

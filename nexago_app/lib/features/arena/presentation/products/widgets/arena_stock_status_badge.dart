@@ -9,11 +9,11 @@ class ArenaStockStatusBadge extends StatelessWidget {
     required this.color,
   });
 
-  const ArenaStockStatusBadge.outOfStock()
+  const ArenaStockStatusBadge.outOfStock({super.key})
       : label = 'Esgotado',
         color = AppColors.live;
 
-  const ArenaStockStatusBadge.lowStock()
+  const ArenaStockStatusBadge.lowStock({super.key})
       : label = 'Estoque baixo',
         color = AppColors.pending;
 

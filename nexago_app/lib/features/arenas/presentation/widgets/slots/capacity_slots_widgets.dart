@@ -198,7 +198,7 @@ class _DurationCard extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: [label, if (price != null) price].join(', '),
+      label: [label, ?price].join(', '),
       excludeSemantics: true,
       child: Material(
         color: selected ? AppColors.brand : colors.surfaceCard,

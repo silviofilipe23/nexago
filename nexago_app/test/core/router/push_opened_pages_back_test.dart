@@ -61,18 +61,18 @@ Future<void> _open(
     routes: [
       GoRoute(
         path: '/',
-        builder: (_, __) => const Scaffold(body: Text(_home)),
+        builder: (_, _) => const Scaffold(body: Text(_home)),
       ),
       GoRoute(
         path: '/antes',
-        builder: (context, __) => Scaffold(
+        builder: (context, _) => Scaffold(
           body: TextButton(
             onPressed: () => context.push(c.location),
             child: const Text(_before),
           ),
         ),
       ),
-      GoRoute(path: c.location, builder: (_, __) => c.page),
+      GoRoute(path: c.location, builder: (_, _) => c.page),
     ],
   );
   addTearDown(router.dispose);

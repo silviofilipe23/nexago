@@ -389,8 +389,8 @@ abstract final class TournamentCreateMapper {
           : 'none';
       return {
         'mode': mode,
-        if (min != null) 'minAge': min,
-        if (max != null) 'maxAge': max,
+        'minAge': ?min,
+        'maxAge': ?max,
         'reference': reference,
         'custom': true,
       };

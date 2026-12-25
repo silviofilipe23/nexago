@@ -29,9 +29,9 @@ class OrganizerKocOpsService {
     await _functions.httpsCallable('kocStartRound').call({
       'matchId': matchId.trim(),
       if (restart) 'restart': true,
-      if (teamIds != null) 'teamIds': teamIds,
-      if (durationSec != null) 'durationSec': durationSec,
-      if (qualifiersPerRound != null) 'qualifiersPerRound': qualifiersPerRound,
+      'teamIds': ?teamIds,
+      'durationSec': ?durationSec,
+      'qualifiersPerRound': ?qualifiersPerRound,
     });
   }
 
@@ -46,7 +46,7 @@ class OrganizerKocOpsService {
     await _functions.httpsCallable('kocRegisterRally').call({
       'matchId': matchId.trim(),
       'winner': outcome.wire,
-      if (expectedSeq != null) 'expectedSeq': expectedSeq,
+      'expectedSeq': ?expectedSeq,
     });
   }
 
@@ -60,7 +60,7 @@ class OrganizerKocOpsService {
     await _functions.httpsCallable('kocGoldenPoint').call({
       'matchId': matchId.trim(),
       'teamId': teamId.trim(),
-      if (expectedSeq != null) 'expectedSeq': expectedSeq,
+      'expectedSeq': ?expectedSeq,
     });
   }
 

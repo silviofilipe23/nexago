@@ -548,8 +548,8 @@ class _TabletServerPortrait extends StatelessWidget {
                   imageUrl: url,
                   fit: BoxFit.cover,
                   alignment: Alignment.topCenter,
-                  placeholder: (_, __) => fallback,
-                  errorWidget: (_, __, ___) => fallback,
+                  placeholder: (_, _) => fallback,
+                  errorWidget: (_, _, _) => fallback,
                 ),
               DecoratedBox(
                 decoration: BoxDecoration(

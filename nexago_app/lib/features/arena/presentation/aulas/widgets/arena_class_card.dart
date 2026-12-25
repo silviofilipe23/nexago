@@ -27,7 +27,7 @@ class ArenaClassCard extends StatelessWidget {
     final conflicts = arenaClassPendingConflicts(cls, todayKey);
     final sport = SportCatalog.labelOf(cls.sport);
     final details = [
-      if (sport != null) sport,
+      ?sport,
       cls.level.label,
     ].join(' · ');
 

@@ -69,7 +69,7 @@ void main() {
         owned: Stream.value(const <ArenaMembership>[]),
         staffStream: const Stream<List<ArenaMembership>>.empty(),
       );
-      container.listen(arenaMembershipsProvider, (_, __) {});
+      container.listen(arenaMembershipsProvider, (_, _) {});
       await Future<void>.delayed(Duration.zero);
       expect(container.read(arenaMembershipsProvider).isLoading, isTrue);
     });
@@ -80,7 +80,7 @@ void main() {
         staffStream:
             Stream.value([staff('a2', 'Areia Nobre', ArenaStaffRole.gestor)]),
       );
-      container.listen(arenaMembershipsProvider, (_, __) {});
+      container.listen(arenaMembershipsProvider, (_, _) {});
       await Future<void>.delayed(Duration.zero);
       final value = container.read(arenaMembershipsProvider).valueOrNull;
       expect(value?.map((m) => m.arenaId), ['a2', 'a1']);

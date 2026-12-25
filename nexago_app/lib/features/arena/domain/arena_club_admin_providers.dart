@@ -22,7 +22,7 @@ final managedArenaClubsProvider =
       return ref.watch(arenaClubServiceProvider).watchClubs(arenaId);
     },
     loading: () => Stream<List<ArenaClub>>.value(const []),
-    error: (_, __) => Stream<List<ArenaClub>>.value(const []),
+    error: (_, _) => Stream<List<ArenaClub>>.value(const []),
   );
 });
 

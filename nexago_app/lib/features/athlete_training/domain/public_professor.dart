@@ -2,6 +2,7 @@
 /// `getProfessorPublicProfile` (`functions/src/professor-public-profile.ts`).
 /// Só aparece quem escolheu "Aparecer no perfil da arena"; preço de
 /// particular só com a disponibilidade publicada no perfil.
+library;
 
 class PublicProfessorArena {
   const PublicProfessorArena({

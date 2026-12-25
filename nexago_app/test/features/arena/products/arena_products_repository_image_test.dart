@@ -169,6 +169,7 @@ class _DeletingStorage implements FirebaseStorage {
 class _DeletingRef implements Reference {
   _DeletingRef(this.storage, this.fullPath);
 
+  @override
   final _DeletingStorage storage;
 
   @override

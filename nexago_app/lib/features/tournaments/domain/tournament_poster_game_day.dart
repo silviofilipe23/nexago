@@ -122,7 +122,7 @@ String _versusLead(TournamentMatchCardTeamViewModel mine, String? athleteId) {
   final partners = [
     for (final (i, uid) in uids.indexed)
       if (uid != athleteId)
-        if (blankToNull(mine.rosterNames[i]) case final name?) name,
+        ?blankToNull(mine.rosterNames[i]),
   ];
   return partners.isEmpty
       ? fallback
@@ -245,7 +245,7 @@ List<PosterLiveMatch> buildPosterLiveMatches(PosterContext context) {
   final duels = [
     for (final match in context.liveMatches)
       if (match.isDuel)
-        if (cardById[match.id] case final card?) card,
+        ?cardById[match.id],
   ];
   bool isMine(TournamentMatchCardViewModel card) =>
       matchInvolvesAnyTeam(card.match, context.myTeamIds);

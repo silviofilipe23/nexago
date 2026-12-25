@@ -24,13 +24,13 @@ void main() {
     final router = GoRouter(routes: [
       GoRoute(
         path: '/',
-        builder: (_, __) =>
+        builder: (_, _) =>
             const Scaffold(body: TournamentReviewCta(tournamentId: 't1')),
       ),
       GoRoute(
         path: '/torneios/:tournamentId/avaliar',
         name: AppRouteNames.tournamentReview,
-        builder: (_, __) => const Scaffold(body: Text('formulário')),
+        builder: (_, _) => const Scaffold(body: Text('formulário')),
       ),
     ]);
     addTearDown(router.dispose);

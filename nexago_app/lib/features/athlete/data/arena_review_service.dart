@@ -128,7 +128,7 @@ class ArenaReviewService {
         // Opções marcadas como dado (somáveis no perfil e no painel); o texto
         // "Destaques: …" segue em `comment` para o portal e os apps antigos.
         if (tags.isNotEmpty) 'tags': ([...tags]..sort()),
-        if (onTime != null) 'onTime': onTime,
+        'onTime': ?onTime,
         'likesCount': 0,
         'reported': false,
         'createdAt': FieldValue.serverTimestamp(),

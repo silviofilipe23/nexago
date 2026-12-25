@@ -4,6 +4,7 @@
 /// Mede interesse antes de existir cobrança: o card da Início abre a folha,
 /// o atleta entra na lista ou dispensa. Uma gravação só por atleta
 /// (`athletePlusWaitlist/{uid}`); as rules não deixam regravar.
+library;
 
 /// O que o atleta fez com o convite.
 enum AthletePlusWaitlistStatus { joined, dismissed }

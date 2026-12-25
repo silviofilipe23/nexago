@@ -5,7 +5,7 @@ void main() {
   test('perfil privado só quando o atleta escolheu; sem o campo é público', () {
     bool isPrivate(Object? preferences) => AppUserProfile.fromMap('u', {
       'fullName': 'Ana Sá',
-      if (preferences != null) 'privacyPreferences': preferences,
+      'privacyPreferences': ?preferences,
     }).isProfilePrivate;
 
     expect(isPrivate({'profileVisibility': 'private'}), isTrue);

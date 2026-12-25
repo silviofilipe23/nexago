@@ -271,12 +271,12 @@ class _AvatarCircle extends StatelessWidget {
                 width: size,
                 height: size,
                 fit: BoxFit.cover,
-                errorWidget: (_, __, ___) => _InitialsAvatar(
+                errorWidget: (_, _, _) => _InitialsAvatar(
                   initials: initials,
                   color: color,
                   size: size,
                 ),
-                placeholder: (_, __) => _InitialsAvatar(
+                placeholder: (_, _) => _InitialsAvatar(
                   initials: initials,
                   color: color,
                   size: size,

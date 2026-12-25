@@ -25,7 +25,7 @@ class TournamentPosterNavigation {
     _context.pushNamed(
       AppRouteNames.tournamentRegistration,
       pathParameters: {'tournamentId': _tournamentId},
-      queryParameters: {if (categoryId != null) 'categoryId': categoryId},
+      queryParameters: {'categoryId': ?categoryId},
     );
   }
 

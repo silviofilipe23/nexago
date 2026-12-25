@@ -102,7 +102,7 @@ class TournamentRegistrationUniformStep extends StatelessWidget {
         if (!compact) SizedBox(height: 10),
         Text(
           'Camisa oficial do torneio. Você troca tamanho/número até '
-          '${kUniformChangeDeadlineDays} dias antes.',
+          '$kUniformChangeDeadlineDays dias antes.',
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
             color: context.themeColors.onSurfaceMuted,
             fontWeight: FontWeight.w500,

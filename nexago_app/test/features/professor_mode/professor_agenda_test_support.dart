@@ -240,7 +240,7 @@ List<RouteBase> get professorAgendaRoutes => [
       GoRoute(
         path: AppRoutes.professorAgenda,
         name: AppRouteNames.professorAgenda,
-        builder: (_, __) => const ProfessorAgendaPage(),
+        builder: (_, _) => const ProfessorAgendaPage(),
       ),
       GoRoute(
         path: AppRoutes.professorAgendaSession,
@@ -262,7 +262,7 @@ List<RouteBase> get professorAgendaRoutes => [
       GoRoute(
         path: AppRoutes.professorBlockNew,
         name: AppRouteNames.professorBlockNew,
-        builder: (_, __) => const ProfessorBlockPage(),
+        builder: (_, _) => const ProfessorBlockPage(),
       ),
       GoRoute(
         path: AppRoutes.professorBlockEdit,
@@ -273,7 +273,7 @@ List<RouteBase> get professorAgendaRoutes => [
       GoRoute(
         path: AppRoutes.professorCalendarSync,
         name: AppRouteNames.professorCalendarSync,
-        builder: (_, __) => const ProfessorCalendarSyncPage(),
+        builder: (_, _) => const ProfessorCalendarSyncPage(),
       ),
       GoRoute(
         path: AppRoutes.professorClassAttendance,

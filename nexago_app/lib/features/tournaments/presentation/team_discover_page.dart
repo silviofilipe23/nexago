@@ -337,7 +337,7 @@ List<Widget> _buildBodySlivers({
       ),
       sliver: SliverList.separated(
         itemCount: state.displayEntries.length + 1,
-        separatorBuilder: (_, __) => const SizedBox(height: 2),
+        separatorBuilder: (_, _) => const SizedBox(height: 2),
         itemBuilder: (context, index) {
           if (index == state.displayEntries.length) {
             if (state.isLoadingMore) {

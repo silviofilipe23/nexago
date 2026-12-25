@@ -38,11 +38,11 @@ Future<(WidgetRef, GoRouter)> _pumpApp(WidgetTester tester) async {
   Widget stub(String label) => Scaffold(body: Text(label));
   final router = GoRouter(
     routes: [
-      GoRoute(path: '/', builder: (_, __) => stub('Início')),
+      GoRoute(path: '/', builder: (_, _) => stub('Início')),
       GoRoute(
         path: AppRoutes.blog,
         name: AppRouteNames.blog,
-        builder: (_, __) => stub('feed do blog'),
+        builder: (_, _) => stub('feed do blog'),
       ),
       GoRoute(
         path: AppRoutes.blogPost,

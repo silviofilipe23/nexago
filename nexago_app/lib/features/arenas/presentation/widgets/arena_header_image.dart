@@ -44,7 +44,7 @@ class ArenaHeaderImage extends StatelessWidget {
                 fit: BoxFit.cover,
                 fadeInDuration: const Duration(milliseconds: 260),
                 placeholder: (context, _) => fallback,
-                errorWidget: (context, _, __) => fallback,
+                errorWidget: (context, _, _) => fallback,
               )
             else
               fallback,

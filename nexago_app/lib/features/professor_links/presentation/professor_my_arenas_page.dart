@@ -134,7 +134,7 @@ class _LinksList extends StatelessWidget {
     final invites = professorOpenInvites(links, now);
     final rows = professorLinkRows(links, now);
     final children = <Widget>[
-      if (header != null) header!,
+      ?header,
       // Contrato enviado pela arena esperando assinatura (some sem nenhum).
       const ProfessorPendingAgreementsCard(),
       for (final invite in invites)
@@ -155,7 +155,7 @@ class _LinksList extends StatelessWidget {
       builder: (context, inset) => ListView.separated(
         padding: EdgeInsets.fromLTRB(20 + inset, 4, 20 + inset, 32),
         itemCount: children.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 10),
+        separatorBuilder: (_, _) => const SizedBox(height: 10),
         itemBuilder: (_, i) => children[i],
       ),
     );

@@ -831,7 +831,7 @@ String tournamentExploreCategoriesSubtitle(TournamentDetailStats stats) {
   final count = stats.categoryCount;
   final catLabel = count == 1 ? '1 categoria' : '$count categorias';
   if (stats.spotsTotal <= 0) return catLabel;
-  return '$catLabel';
+  return catLabel;
 }
 
 String tournamentExploreBracketSubtitle(TournamentDetail tournament) {

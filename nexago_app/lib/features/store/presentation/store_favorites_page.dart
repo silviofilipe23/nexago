@@ -105,7 +105,7 @@ class _StoreFavoritesPageState extends ConsumerState<StoreFavoritesPage> {
     context.goNamed(
       AppRouteNames.store,
       queryParameters: {
-        if (categoryId != null) 'categoria': categoryId,
+        'categoria': ?categoryId,
         if (query.isNotEmpty) 'q': query,
       },
     );

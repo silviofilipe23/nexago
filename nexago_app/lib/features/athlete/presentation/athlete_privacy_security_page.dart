@@ -50,7 +50,7 @@ class _AthletePrivacySecurityPageState
     final sessionsSubtitle = sessionsAsync.when(
       data: (s) => s.sessionsSubtitle,
       loading: () => 'Carregando...',
-      error: (_, __) => 'Sessões ativas',
+      error: (_, _) => 'Sessões ativas',
     );
 
     return Scaffold(

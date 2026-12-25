@@ -213,8 +213,9 @@ WeatherBookingView resolveWeatherBookingView({
       break;
   }
 
-  if (policy == null || !policy.acceptsRequests)
+  if (policy == null || !policy.acceptsRequests) {
     return const WeatherViewHidden();
+  }
   if (!_requestableStatuses.contains(status)) return const WeatherViewHidden();
   if (_isRecurring(booking)) return const WeatherViewHidden();
   final courtId = (booking['courtId'] as String?)?.trim() ?? '';

@@ -116,7 +116,7 @@ class NexaListSkeleton extends StatelessWidget {
           physics: const NeverScrollableScrollPhysics(),
           padding: padding,
           itemCount: count,
-          separatorBuilder: (_, __) => SizedBox(height: gap),
+          separatorBuilder: (_, _) => SizedBox(height: gap),
           itemBuilder: (_, i) {
             final cardHeight = this.cardHeight;
             if (cardHeight != null) {

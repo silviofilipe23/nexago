@@ -154,7 +154,7 @@ void main() {
     final router = GoRouter(routes: [
       GoRoute(
         path: '/',
-        builder: (_, __) => const Scaffold(body: AthleteAgendaPage()),
+        builder: (_, _) => const Scaffold(body: AthleteAgendaPage()),
       ),
       GoRoute(
         path: AppRoutes.lessonPaymentConfirmed,

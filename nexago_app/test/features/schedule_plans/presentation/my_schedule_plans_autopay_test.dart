@@ -93,7 +93,7 @@ Map<String, dynamic> subMap({
           'payerAthleteId': 'u1',
           'billingMode': 'asaas',
           'asaas': {'groupId': 'g1', 'state': 'open'},
-          if (chargeAutopay != null) 'autopay': chargeAutopay,
+          'autopay': ?chargeAutopay,
         },
       ],
     };
@@ -115,7 +115,7 @@ Future<_FakeRepo> pump(
     routes: [
       GoRoute(
         path: AppRoutes.mySchedulePlans,
-        builder: (_, __) =>
+        builder: (_, _) =>
             MySchedulePlansPage(now: () => DateTime(2026, 11, 3, 10)),
       ),
       GoRoute(

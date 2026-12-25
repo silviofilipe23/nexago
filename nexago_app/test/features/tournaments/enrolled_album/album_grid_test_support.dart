@@ -67,8 +67,8 @@ EnrolledAlbumTile solo(EnrolledAlbumPerson member, {bool isMine = false}) =>
       registrationId: 'reg-${member.uid}',
       titleLines: [member.fullName],
       rosterLines: [
-        if (member.levelLabel case final level?) level,
-        if (member.city case final city?) city,
+        ?member.levelLabel,
+        ?member.city,
       ],
       openTitle: member.fullName,
       members: [member],

@@ -169,7 +169,7 @@ class _StoreProductPageState extends ConsumerState<StoreProductPage> {
     context.pushNamed(
       AppRouteNames.storeProductReviews,
       pathParameters: {'productId': product.id},
-      queryParameters: {if (size != null) 'tamanho': size},
+      queryParameters: {'tamanho': ?size},
     );
   }
 

@@ -34,7 +34,7 @@ class _AthleteMatchPlayByPlayPageState
           loading: () => Center(
             child: CircularProgressIndicator(color: AppColors.brand),
           ),
-          error: (_, __) => const _EmptyState(
+          error: (_, _) => const _EmptyState(
             message: 'Não foi possível carregar o histórico de pontos.',
           ),
           data: (detail) {

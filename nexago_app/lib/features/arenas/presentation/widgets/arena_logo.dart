@@ -42,7 +42,7 @@ class ArenaLogo extends StatelessWidget {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
               ),
-              errorWidget: (context, _, __) => const Icon(Icons.sports_volleyball_rounded),
+              errorWidget: (context, _, _) => const Icon(Icons.sports_volleyball_rounded),
             )
           : const Icon(Icons.sports_volleyball_rounded),
     );

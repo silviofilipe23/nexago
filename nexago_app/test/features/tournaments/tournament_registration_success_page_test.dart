@@ -161,7 +161,7 @@ void main() {
         GoRoute(
           path: '/torneios/:tournamentId',
           name: AppRouteNames.tournamentDetail,
-          builder: (_, __) {
+          builder: (_, _) {
             rotasAbertas.add('detalhe');
             return const Scaffold(body: Text('detalhe'));
           },

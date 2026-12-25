@@ -44,7 +44,7 @@ List<MatchDetailFormRow> buildKobFormRows({
   final info = match.kob;
   if (info == null) return const [];
   final others = [
-    if (info.partnerOf(myTeamId) case final partner?) partner,
+    ?info.partnerOf(myTeamId),
     ...info.opponentsOf(myTeamId),
   ];
 

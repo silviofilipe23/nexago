@@ -415,7 +415,7 @@ class _HeadBadges extends StatelessWidget {
       children: [
         if (isChampionMatch)
           const _Badge(label: 'VALE CAMPEÃO', color: AppColors.brand),
-        if (verdict != null) verdict,
+        ?verdict,
       ],
     );
   }

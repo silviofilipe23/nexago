@@ -104,7 +104,7 @@ final professorLessonPlanBookingClassIdsProvider =
           const [];
   return {
     for (final b in bookings)
-      if (b.professorClassId case final classId?) b.id: classId,
+      b.id: ?b.professorClassId,
   };
 });
 

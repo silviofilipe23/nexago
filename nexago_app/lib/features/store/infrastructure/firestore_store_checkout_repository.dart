@@ -58,7 +58,7 @@ class FirestoreStoreCheckoutRepository implements StoreCheckoutRepository {
       .map(
         (snap) => [
           for (final doc in snap.docs)
-            if (storeOrderViewFromMap(doc.id, doc.data()) case final o?) o,
+            ?storeOrderViewFromMap(doc.id, doc.data()),
         ],
       );
 

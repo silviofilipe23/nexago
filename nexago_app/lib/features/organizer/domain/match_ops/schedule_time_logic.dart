@@ -124,7 +124,7 @@ abstract final class ScheduleTimeLogic {
       minRestMin: minRestMin,
     );
     return [
-      if (overlap != null) overlap,
+      ?overlap,
       ...rest,
     ];
   }

@@ -7,7 +7,7 @@ ScheduleCharge chargeWith(Map<String, dynamic>? autopay) =>
     ScheduleCharge.fromMap({
       'chargeId': 'c1',
       'status': 'open',
-      if (autopay != null) 'autopay': autopay,
+      'autopay': ?autopay,
     });
 
 void main() {

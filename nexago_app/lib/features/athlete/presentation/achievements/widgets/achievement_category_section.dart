@@ -47,7 +47,7 @@ class AchievementCategorySection extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
             clipBehavior: Clip.none,
             itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (context, index) {
               return AchievementCard(viewModel: items[index]);
             },

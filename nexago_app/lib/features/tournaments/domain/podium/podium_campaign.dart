@@ -208,7 +208,7 @@ class _CampaignBuilder {
   List<_Stage> _kingOfBeachStages() {
     final phases = {
       for (final m in played)
-        if (m.kob?.stage case final stage?) stage,
+        ?m.kob?.stage,
     }.toList()..sort();
     final finals = [
       for (final m in played)

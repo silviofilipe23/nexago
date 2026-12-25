@@ -76,7 +76,7 @@ Future<({FakeWeatherFunctions functions, List<Object?> successExtras})>
 
   final functions = FakeWeatherFunctions(responses: {
     'quoteArenaBooking': quoteResponse,
-    if (createResponse != null) 'createArenaBooking': createResponse,
+    'createArenaBooking': ?createResponse,
     'notifyArenaBookingCreated': {'ok': true},
   });
   final successExtras = <Object?>[];

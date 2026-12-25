@@ -19,8 +19,8 @@ Map<String, dynamic> booking({
       'startTime': '18:00',
       'endTime': '19:00',
       'status': status,
-      if (release != null) 'weatherRelease': release,
-      if (cancelReason != null) 'cancelReason': cancelReason,
+      'weatherRelease': ?release,
+      'cancelReason': ?cancelReason,
       if (recurring) 'recurringBookingId': 'r1',
     };
 

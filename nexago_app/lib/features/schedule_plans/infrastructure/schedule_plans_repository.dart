@@ -106,7 +106,7 @@ class SchedulePlansRepository {
       {
         'subscriptionId': subscriptionId,
         'enabled': enabled,
-        if (consentText != null) 'consentText': consentText,
+        'consentText': ?consentText,
       },
       fallback: 'Não foi possível alterar o débito automático.',
     );
@@ -166,7 +166,7 @@ class SchedulePlansRepository {
     final data = await _call(
       'subscribeArenaSchedulePlan',
       {
-        if (dueDay != null) 'dueDay': dueDay,
+        'dueDay': ?dueDay,
         'arenaId': arenaId,
         'planId': planId,
         if (weekdays.isNotEmpty) 'weekdays': weekdays,
@@ -190,7 +190,7 @@ class SchedulePlansRepository {
     final data = await _call(
       'acceptArenaScheduleWaitlistOffer',
       {
-        if (dueDay != null) 'dueDay': dueDay,
+        'dueDay': ?dueDay,
         'entryId': entryId,
         'cycle': cycle.key,
         'paymentMethod': paymentMethod.key,

@@ -53,8 +53,8 @@ class EditProfileHighlightsGrid extends StatelessWidget {
                 child: CachedNetworkImage(
                   imageUrl: existingUrls[i],
                   fit: BoxFit.cover,
-                  placeholder: (_, __) => _Placeholder(),
-                  errorWidget: (_, __, ___) => _Placeholder(),
+                  placeholder: (_, _) => _Placeholder(),
+                  errorWidget: (_, _, _) => _Placeholder(),
                 ),
               ),
             for (var i = 0; i < pendingBytes.length; i++)

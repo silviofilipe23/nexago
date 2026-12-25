@@ -165,7 +165,7 @@ class _BookingReschedulePageState extends ConsumerState<BookingReschedulePage> {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: days.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (context, i) => _DayChip(
                 day: days[i],
                 selected: _sameDay(days[i], day),

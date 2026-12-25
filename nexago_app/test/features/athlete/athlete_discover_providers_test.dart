@@ -160,7 +160,7 @@ void main() {
     // Mantém o notifier vivo durante o teste: é AutoDispose, e sem nenhum
     // ouvinte ele é descartado entre os `await`s — cada `read` seguinte
     // recomeçaria de um estado zerado.
-    container.listen(athleteDiscoverProvider, (_, __) {});
+    container.listen(athleteDiscoverProvider, (_, _) {});
     addTearDown(container.dispose);
   });
 

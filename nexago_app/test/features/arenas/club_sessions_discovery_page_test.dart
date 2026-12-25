@@ -121,12 +121,12 @@ Future<GoRouter> _pumpPage(
     routes: [
       GoRoute(
         path: '/',
-        builder: (_, __) => const Scaffold(body: Text('início')),
+        builder: (_, _) => const Scaffold(body: Text('início')),
       ),
       GoRoute(
         path: AppRoutes.clubSessionsDiscovery,
         name: AppRouteNames.clubSessionsDiscovery,
-        builder: (_, __) => const ClubSessionsDiscoveryPage(),
+        builder: (_, _) => const ClubSessionsDiscoveryPage(),
       ),
       GoRoute(
         path: AppRoutes.clubSession,

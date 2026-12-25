@@ -664,11 +664,8 @@ class _ToleranceCardState extends State<_ToleranceCard> {
   @override
   Widget build(BuildContext context) {
     final schedule = widget.scheduleTime;
-    final remaining = schedule != null
-        ? schedule
-            .add(Duration(minutes: widget.toleranceMin))
-            .difference(nexagoEventNow())
-        : null;
+    final remaining = schedule?.add(Duration(minutes: widget.toleranceMin))
+            .difference(nexagoEventNow());
     final expired = remaining != null && remaining.inSeconds <= 0;
 
     final String label;

@@ -47,16 +47,16 @@ GoRouter _buildRouter(ProviderContainer container, Listenable refresh) {
       return null;
     },
     routes: [
-      GoRoute(path: AppRoutes.discover, builder: (_, __) => stub('descobrir')),
-      GoRoute(path: AppRoutes.login, builder: (_, __) => stub('login')),
+      GoRoute(path: AppRoutes.discover, builder: (_, _) => stub('descobrir')),
+      GoRoute(path: AppRoutes.login, builder: (_, _) => stub('login')),
       GoRoute(
         path: AppRoutes.authLoading,
-        builder: (_, __) => stub('carregando'),
+        builder: (_, _) => stub('carregando'),
       ),
-      GoRoute(path: AppRoutes.blogPost, builder: (_, __) => stub('post')),
+      GoRoute(path: AppRoutes.blogPost, builder: (_, _) => stub('post')),
       GoRoute(
         path: AppRoutes.tournamentPartnerInvite,
-        builder: (_, __) => stub('convite'),
+        builder: (_, _) => stub('convite'),
       ),
     ],
   );
@@ -83,7 +83,7 @@ Future<(WidgetRef, GoRouter)> _pumpApp(
   addTearDown(refresh.dispose);
   container.listen<AsyncValue<User?>>(
     authProvider,
-    (_, __) => refresh.bump(),
+    (_, _) => refresh.bump(),
     fireImmediately: true,
   );
 

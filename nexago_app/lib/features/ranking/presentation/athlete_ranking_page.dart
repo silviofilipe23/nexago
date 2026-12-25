@@ -270,7 +270,7 @@ class _AthleteRankingPageState extends ConsumerState<AthleteRankingPage>
   @override
   Widget build(BuildContext context) {
     final filter = ref.watch(rankingPageFilterProvider);
-    ref.listen(rankingPageFilterProvider, (_, __) => _rewindList());
+    ref.listen(rankingPageFilterProvider, (_, _) => _rewindList());
     final entriesAsync = ref.watch(rankingListEntriesProvider);
     final sportCode =
         ref.watch(rankingSportProvider).valueOrNull ?? kDefaultRankingSport;
@@ -279,7 +279,7 @@ class _AthleteRankingPageState extends ConsumerState<AthleteRankingPage>
     // `null` enquanto carrega ou com erro.
     final entries = entriesAsync.when<List<RankingListEntry>?>(
       loading: () => null,
-      error: (_, __) => null,
+      error: (_, _) => null,
       data: (entries) => entries,
     );
     // Quem tem mais de uma dupla no recorte compartilha a melhor.
@@ -508,7 +508,7 @@ class _AthleteRankingPageState extends ConsumerState<AthleteRankingPage>
             SliverFixedExtentList.builder(
               itemExtent: rowHeight,
               itemCount: _skeletonRows,
-              itemBuilder: (_, __) =>
+              itemBuilder: (_, _) =>
                   RankingRowSkeleton(horizontalPadding: side),
             ),
           ),

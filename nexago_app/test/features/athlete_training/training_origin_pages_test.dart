@@ -778,6 +778,10 @@ void main() {
         find.byKey(const Key('center-invite-accept-inv1')).last,
       );
       expect(repo.calls, ['invite inv1 true']);
+      // O "Pronto!" fica um instante no cartão antes de abrir o centro.
+      expect(find.text('Você agora é aluno do CT Vôlei Rio.'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 900));
+      await _settle(tester);
       expect(router.state.uri.path, '/treinos/centro/ct2');
     });
 
@@ -790,19 +794,24 @@ void main() {
         location: '/treinos/adicionar',
         repo: repo,
       );
+      await _tap(tester, find.byKey(const Key('training-add-pill-center')));
       await _tap(tester, find.byKey(const Key('training-add-code-toggle')));
       await tester.enterText(
         find.byKey(const Key('training-add-code-field')),
         'AAA-BBB',
       );
+      await tester.pump();
       await _tap(tester, find.byKey(const Key('training-add-code-join')));
       expect(find.text('Código não encontrado.'), findsOneWidget);
       await tester.enterText(
         find.byKey(const Key('training-add-code-field')),
         'XK7-Q2M',
       );
+      await tester.pump();
       await _tap(tester, find.byKey(const Key('training-add-code-join')));
       expect(repo.calls, ['join AAA-BBB', 'join XK7-Q2M']);
+      await tester.pump(const Duration(milliseconds: 900));
+      await _settle(tester);
       expect(router.state.uri.path, '/treinos/centro/ct1');
     });
 
@@ -815,7 +824,10 @@ void main() {
         ),
       );
       expect(find.byKey(const Key('center-invite-unverified')), findsOneWidget);
-      await _tap(tester, find.byKey(const Key('training-add-private')));
+      // "Entendi" passa para o próximo cartão, e o botão muda com ele.
+      await _tap(tester, find.byKey(const Key('training-add-email-ok')));
+      expect(find.byKey(const Key('training-add-private')), findsOneWidget);
+      await _tap(tester, find.text('Encontrar professor'));
       expect(find.text('encontrar'), findsOneWidget);
     });
   });

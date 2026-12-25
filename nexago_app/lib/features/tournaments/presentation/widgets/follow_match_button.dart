@@ -37,8 +37,10 @@ Future<FollowMatchOutcome> toggleFollowMatch(
   if (uid.isEmpty) {
     // Mesmo mecanismo do toque em push sem sessão: guarda o destino e o
     // router o consome ao sair do login.
-    ref.read(pendingDeepLinkPathProvider.notifier).state =
-        publicMatchLivePath(match.tournamentId, match.id);
+    ref.read(pendingDeepLinkPathProvider.notifier).state = publicMatchLivePath(
+      match.tournamentId,
+      match.id,
+    );
     context.go(AppRoutes.login);
     return FollowMatchOutcome.sentToLogin;
   }
@@ -58,6 +60,15 @@ Future<FollowMatchOutcome> toggleFollowMatch(
   }
 }
 
+/// O desenho do "seguir" quando a tela tem o próprio botão. [following] é o
+/// estado atual e [onToggle] alterna, com o aviso de falha já incluído.
+typedef FollowMatchButtonBuilder =
+    Widget Function(
+      BuildContext context, {
+      required bool following,
+      required VoidCallback onToggle,
+    });
+
 /// "Seguir partida": liga o placar ao vivo na tela bloqueada.
 ///
 /// Some em partida encerrada ou cancelada — seguir jogo que acabou não faz
@@ -72,9 +83,14 @@ class FollowMatchButton extends ConsumerWidget {
     super.key,
     required this.match,
     this.compact = false,
+    this.builder,
   });
 
   final TournamentMatch match;
+
+  /// Troca só o visual (o Modo Focus tem pílulas próprias). Quais partidas dá
+  /// para seguir e o que o toque faz continuam sendo daqui.
+  final FollowMatchButtonBuilder? builder;
 
   /// Só o ícone, para caber no card. `false` mostra ícone + rótulo.
   final bool compact;
@@ -100,6 +116,13 @@ class FollowMatchButton extends ConsumerWidget {
     if (!_isFollowable) return const SizedBox.shrink();
 
     final following = ref.watch(isFollowingMatchProvider(match.id));
+    if (builder case final builder?) {
+      return builder(
+        context,
+        following: following,
+        onToggle: () => _toggle(context, ref),
+      );
+    }
     final label = following ? 'Seguindo' : 'Seguir';
     if (compact) {
       return IconButton(
@@ -149,8 +172,9 @@ class UnfollowMatchButton extends ConsumerWidget {
       tooltip: 'Deixar de seguir',
       iconSize: compact ? 18 : null,
       padding: compact ? EdgeInsets.zero : null,
-      constraints:
-          compact ? const BoxConstraints.tightFor(width: 32, height: 32) : null,
+      constraints: compact
+          ? const BoxConstraints.tightFor(width: 32, height: 32)
+          : null,
       color: color ?? (compact ? context.themeColors.onSurfaceMuted : null),
       icon: const Icon(Icons.notifications_off_outlined),
       onPressed: () async {

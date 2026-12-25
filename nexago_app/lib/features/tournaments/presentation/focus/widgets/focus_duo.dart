@@ -79,9 +79,8 @@ class FocusDuo extends StatelessWidget {
 
     final content = Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: alignEnd
-          ? CrossAxisAlignment.end
-          : CrossAxisAlignment.start,
+      crossAxisAlignment:
+          alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
       children: [
         _Avatars(players: players, isMe: isMe, surface: surface),
         const SizedBox(height: 6),
@@ -274,9 +273,9 @@ class FocusDuoAvatars extends StatelessWidget {
       FocusDuoTone.me => const [AppColors.onSurface, FocusPalette.avatarMate],
       FocusDuoTone.rival => const [AppColors.invite, AppColors.squad],
       FocusDuoTone.neutral => const [
-        FocusPalette.avatarNeutral,
-        FocusPalette.avatarNeutralMate,
-      ],
+          FocusPalette.avatarNeutral,
+          FocusPalette.avatarNeutralMate,
+        ],
     };
     final shown = players.take(2).toList();
     final count = shown.isEmpty ? 1 : shown.length;
@@ -343,4 +342,14 @@ class FocusDuoAvatars extends StatelessWidget {
       errorWidget: (_, _, _) => initials,
     );
   }
+}
+
+/// A dupla em uma linha ou, com nomes longos, um atleta por linha: a mesma
+/// quebra do [FocusDuo], para quem mostra só os nomes (a Arena).
+List<String> focusDuoLines(
+  List<TournamentMatchCardPlayerViewModel> players, {
+  required String fallback,
+}) {
+  final lines = FocusDuo._duoLines(players);
+  return lines.isEmpty ? [focusDuoLabel(players, fallback: fallback)] : lines;
 }

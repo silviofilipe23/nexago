@@ -37,4 +37,8 @@ abstract final class FocusPalette {
   /// Avatares das duplas que não são a do atleta nem a próxima adversária.
   static const Color avatarNeutral = Color(0xFF3A3A42);
   static const Color avatarNeutralMate = Color(0xFF2A2A31);
+
+  /// Quadra com câmera no ar (Arena): o cartão e o botão redondo sobre ele.
+  static const Color cameraSurface = Color(0xFF35110E);
+  static const Color cameraRaised = Color(0xFF54201B);
 }

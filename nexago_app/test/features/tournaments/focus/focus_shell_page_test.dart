@@ -171,7 +171,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(FocusArenaSection), findsOneWidget);
-    expect(find.text('AO VIVO NA ARENA'), findsOneWidget);
+    expect(find.text('Nenhum jogo agora'), findsOneWidget);
     expect(find.textContaining('o grupo e a chave dela'), findsNothing);
   });
 

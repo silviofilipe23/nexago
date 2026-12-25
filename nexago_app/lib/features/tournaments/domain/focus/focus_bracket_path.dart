@@ -3,14 +3,17 @@ import '../tournament_match.dart';
 import '../tournament_match_display.dart';
 import '../tournament_match_status.dart';
 import '../tournament_matches_logic.dart';
+import 'campaign_share_data.dart';
 import 'focus_journey_logic.dart';
 
 /// O que a seção "Chave" do Focus conta sobre o atleta: quantas vitórias faltam,
 /// por onde passa o caminho e em que pé ele está.
 ///
-/// Módulo puro, e sem conta própria: o número é o de [winsToTitleOf] e o caminho
-/// é o de [happyPathOf]. O que entra aqui é a decisão de quando NÃO repetir o
-/// que eles dizem.
+/// Módulo puro. O número é o de [winsToTitleOf], o caminho é o de [happyPathOf]
+/// e a colocação é a de [campaignPlacementOf]; aqui se decide quando NÃO repetir
+/// o que eles dizem. De conta própria há só o que nenhum deles responde: as
+/// vitórias já feitas na chave, a próxima partida quando a fiação não chega à
+/// final, as fases de uma chave sem fiação e o 4º lugar.
 
 enum FocusBracketStage {
   /// Categoria sem partida nenhuma, ou formato sem mata-mata.
@@ -89,8 +92,10 @@ class FocusBracketView {
   final FocusBracketOutcome? outcome;
 }
 
-bool isThirdPlaceMatch(TournamentMatch m) =>
-    m.matchType.trim().toLowerCase().contains('third');
+bool isThirdPlaceMatch(TournamentMatch m) {
+  final type = m.matchType.trim().toLowerCase();
+  return type.contains('third') || type.contains('3rd');
+}
 
 bool _isPending(TournamentMatch m) =>
     !TournamentMatchStatus.isCompleted(m.status) &&
@@ -130,7 +135,7 @@ FocusBracketView focusBracketViewOf({
   if (wins == 0) {
     return FocusBracketView(
       stage: FocusBracketStage.ended,
-      outcome: _outcomeOf(mine, category, myTeamIds),
+      outcome: _outcomeOf(mine, category, categoryId, myTeamIds),
     );
   }
 
@@ -166,7 +171,7 @@ FocusBracketView focusBracketViewOf({
   }
 
   if (mine.isNotEmpty) {
-    final outcome = _outcomeOf(mine, category, myTeamIds);
+    final outcome = _outcomeOf(mine, category, categoryId, myTeamIds);
     // Na dupla eliminação uma derrota só não encerra nada: a vaga na
     // repescagem é que ainda não foi preenchida.
     final ended = campaignEnded || (outcome != null && outcome.place != null);
@@ -222,6 +227,7 @@ TournamentMatch? _nextWithoutPath(
 FocusBracketOutcome? _outcomeOf(
   List<TournamentMatch> mine,
   List<TournamentMatch> category,
+  String categoryId,
   Set<String> myTeamIds,
 ) {
   final decided = mine.where(_isDecided).toList();
@@ -232,17 +238,22 @@ FocusBracketOutcome? _outcomeOf(
         phaseLabel: focusBracketPhaseLabel(m, category),
       );
 
-  final grandFinal = decided.where(isFinalMatchTypeOf).firstOrNull;
-  if (grandFinal != null) {
-    return outcome(
-      grandFinal,
-      matchWonByAnyTeam(grandFinal, myTeamIds) ? 1 : 2,
-    );
+  TournamentMatch lastWhere(bool Function(TournamentMatch) test) =>
+      decided.lastWhere(test);
+  // A colocação é a mesma que a arte da campanha estampa.
+  switch (campaignPlacementOf(category, categoryId, myTeamIds)) {
+    case CampaignPlacement.champion:
+      return outcome(lastWhere(isFinalMatchTypeOf), 1);
+    case CampaignPlacement.runnerUp:
+      return outcome(lastWhere(isFinalMatchTypeOf), 2);
+    case CampaignPlacement.third:
+      return outcome(lastWhere(isThirdPlaceMatch), 3);
+    case CampaignPlacement.none:
+      break;
   }
+  // Ela não distingue o 4º lugar de quem parou antes.
   final third = decided.where(isThirdPlaceMatch).firstOrNull;
-  if (third != null) {
-    return outcome(third, matchWonByAnyTeam(third, myTeamIds) ? 3 : 4);
-  }
+  if (third != null) return outcome(third, 4);
   final loss = decided
       .where((m) => !matchWonByAnyTeam(m, myTeamIds))
       .lastOrNull;
@@ -401,26 +412,27 @@ class FocusBracketRound {
   final int total;
 }
 
-/// A rodada do atleta ou, sem partida dele, a primeira ainda em aberto.
+/// A rodada de [mine] (a próxima partida do atleta, ou a que encerrou a
+/// campanha) ou, sem ela, a primeira ainda em aberto.
 ///
 /// Rodada grande sai em blocos de [limit], e o bloco é o do atleta: são os
 /// vizinhos dele na chave, de onde vêm os próximos adversários.
 FocusBracketRound? focusCurrentRoundOf(
   List<TournamentMatch> bracket,
-  TournamentMatch? next, {
+  TournamentMatch? mine, {
   int limit = 4,
 }) {
   final rounds = groupBracketMatchesByRound(bracket);
   if (rounds.isEmpty) return null;
   final round =
       rounds
-          .where((r) => next != null && r.matches.any((m) => m.id == next.id))
+          .where((r) => mine != null && r.matches.any((m) => m.id == mine.id))
           .firstOrNull ??
       rounds.where((r) => r.matches.any(_isPlayable)).firstOrNull ??
       rounds.last;
-  final index = next == null
+  final index = mine == null
       ? 0
-      : round.matches.indexWhere((m) => m.id == next.id);
+      : round.matches.indexWhere((m) => m.id == mine.id);
   final start = index <= 0 ? 0 : index ~/ limit * limit;
   return FocusBracketRound(
     label: focusBracketPhaseLabel(round.matches.first, bracket),

@@ -81,6 +81,7 @@ List<TournamentMatchCardViewModel> chaveSimples({
   List<String?> quarters = const [null, null, null, null],
   List<String?> semis = const [null, null],
   String? finalWinner,
+  String? thirdWinner,
   bool seated = true,
   bool wired = true,
   Map<String, List<String>> duos = chaveDuos,
@@ -161,12 +162,47 @@ List<TournamentMatchCardViewModel> chaveSimples({
       b: semis[1] == null ? '' : semiLoser(1),
       slotA: 'Perdedor Jogo #29',
       slotB: 'Perdedor Jogo #30',
+      winner: thirdWinner,
+      sets: score(thirdWinner, semis[0] == null ? '' : semiLoser(0)),
       at: hojeAs(18, 30),
       court: 'Quadra 1',
       duos: duos,
     ),
   ];
 }
+
+/// Seis duplas: o atleta e outra folgam na primeira rodada. Como o gerador
+/// grava: o bye é partida de verdade, `Scheduled` para sempre, e a dupla já
+/// aparece na semifinal.
+List<TournamentMatchCardViewModel> chaveComBye() => [
+  chaveMatch(1, a: myTeam, winnerTo: 5, winnerSlot: 'A'),
+  chaveMatch(2, a: 't-vini', b: 't-bruno', winnerTo: 5, winnerSlot: 'B'),
+  chaveMatch(3, a: 't-pedro', winnerTo: 6, winnerSlot: 'A'),
+  chaveMatch(4, a: 't-zeca', b: 't-igor', winnerTo: 6, winnerSlot: 'B'),
+  chaveMatch(
+    5,
+    round: 2,
+    a: myTeam,
+    slotB: 'Vencedor Jogo #2',
+    winnerTo: 7,
+    winnerSlot: 'A',
+    loserTo: 8,
+    loserSlot: 'A',
+    at: hojeAs(17),
+  ),
+  chaveMatch(
+    6,
+    round: 2,
+    a: 't-pedro',
+    slotB: 'Vencedor Jogo #4',
+    winnerTo: 7,
+    winnerSlot: 'B',
+    loserTo: 8,
+    loserSlot: 'B',
+  ),
+  chaveMatch(7, type: 'Final', round: 3, at: hojeAs(19)),
+  chaveMatch(8, type: 'Third Place', round: 3),
+];
 
 /// Dupla eliminação de 4 duplas. O atleta joga a WB1; [lostFirst] o manda para
 /// a repescagem.

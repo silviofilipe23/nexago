@@ -75,6 +75,59 @@ void main() {
       expect(v.steps, isEmpty);
     });
 
+    test('bye na primeira rodada não conta como vitória nem como próxima', () {
+      final v = _view(chaveComBye());
+      expect(v.next?.matchNumber, 5);
+      expect((v.winsToTitle, v.winsDone), (2, 0));
+      expect(v.steps.map((s) => s.label), ['Final']);
+    });
+
+    test('a disputa de 3º lugar não entra na conta do título', () {
+      for (final wired in [true, false]) {
+        for (final quarters in [
+          const [null, null, null, null],
+          const [null, null, myTeam, null],
+        ]) {
+          final cards = chaveSimples(quarters: quarters, wired: wired);
+          final withThird = _view(cards);
+          final without = _view([
+            for (final c in cards)
+              if (!isThirdPlaceMatch(c.match)) c,
+          ]);
+          final expected = quarters[2] == null ? 3 : 2;
+          expect(withThird.winsToTitle, expected);
+          expect(without.winsToTitle, expected);
+          expect(
+            withThird.steps.map((s) => s.match?.id),
+            without.steps.map((s) => s.match?.id),
+          );
+          expect(
+            withThird.steps.where(
+              (s) => s.match != null && isThirdPlaceMatch(s.match!),
+            ),
+            isEmpty,
+          );
+        }
+      }
+    });
+
+    test('3º e 4º lugar saem da disputa, sem número do título', () {
+      for (final (winner, place) in [(myTeam, 3), ('t-bruno', 4)]) {
+        final v = _view(
+          chaveSimples(
+            quarters: _quarters,
+            semis: const ['t-pedro', 't-zeca'],
+            thirdWinner: winner,
+          ),
+          ended: true,
+        );
+        expect(v.stage, FocusBracketStage.ended);
+        expect(v.outcome?.place, place);
+        expect(v.outcome?.match?.matchNumber, 32);
+        expect(v.winsToTitle, isNull);
+      }
+    });
+
     test('eliminado, vice e campeão', () {
       final out = _view(
         chaveSimples(quarters: const [null, null, 't-marcos', null]),

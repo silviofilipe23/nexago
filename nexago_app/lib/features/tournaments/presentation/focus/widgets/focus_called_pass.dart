@@ -44,6 +44,13 @@ class FocusCalledPass extends StatelessWidget {
         color: AppColors.canvas,
       );
 
+  /// Sem o espaço de ascendente e descendente, que dígito não usa: a caixa do
+  /// texto fica do tamanho do que se vê.
+  static TextStyle _digits(double size) => _sora(
+    size,
+    height: 0.76,
+  ).copyWith(leadingDistribution: TextLeadingDistribution.even);
+
   @override
   Widget build(BuildContext context) {
     final court = focusCourtShortLabelOf(view?.courtLabel);
@@ -53,10 +60,15 @@ class FocusCalledPass extends StatelessWidget {
       ringGap: 12,
       child: Semantics(
         // A chamada tem que ser falada na hora em que chega, onde quer que o
-        // foco do leitor de tela esteja.
+        // foco do leitor de tela esteja. O rótulo mora no mesmo nó do
+        // `liveRegion`: num filho, a região anunciaria vazio.
+        container: true,
+        explicitChildNodes: true,
         liveRegion: true,
+        label: view?.courtLabel == null
+            ? 'Você foi chamado. Vá até a mesa agora.'
+            : 'Você foi chamado. ${view!.courtLabel} liberada. Vai agora.',
         child: FocusPass(
-          semanticLabel: 'Você foi chamado',
           minHeight: minHeight,
           gradient: const LinearGradient(
             begin: Alignment.topCenter,
@@ -81,17 +93,20 @@ class FocusCalledPass extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: AppSpacing.xl),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'VOCÊ FOI\nCHAMADO',
-                  textScaler: TextScaler.noScaling,
-                  style: _sora(40, spacing: -1.4, height: 1.05),
+              // Manchete e quadra já são o rótulo do passe.
+              ExcludeSemantics(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'VOCÊ FOI\nCHAMADO',
+                    textScaler: TextScaler.noScaling,
+                    style: _sora(40, spacing: -1.4, height: 1.05),
+                  ),
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              Expanded(child: _court(court)),
+              Expanded(child: ExcludeSemantics(child: _court(context, court))),
             ],
           ),
           body: ConstrainedBox(
@@ -105,72 +120,104 @@ class FocusCalledPass extends StatelessWidget {
     );
   }
 
-  Widget _court(String? court) {
-    final go = Text(
-      court == null ? 'Vá até a mesa agora.' : 'Liberada. Vai agora.',
-      style: AppTypography.soraRegular(
+  static double _widthOf(String text, TextStyle style, TextScaler scaler) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width.ceilToDouble();
+  }
+
+  Widget _court(BuildContext context, String? court) {
+    final goStyle = DefaultTextStyle.of(context).style.merge(
+      AppTypography.soraRegular(
         fontSize: 14,
         height: 20 / 14,
         color: AppColors.canvas,
       ),
     );
+    final go = Text(
+      court == null ? 'Vá até a mesa agora.' : 'Liberada. Vai agora.',
+      style: goStyle,
+    );
+    final titleStyle = _sora(32, spacing: -1);
     final title = Text(
       'QUADRA',
+      maxLines: 1,
+      softWrap: false,
       textScaler: TextScaler.noScaling,
-      style: _sora(32, spacing: -1),
+      style: titleStyle,
     );
 
-    if (court != null && court.length <= 2) {
-      return Row(
+    if (court != null && court.length == 1) {
+      // A coluna da palavra tem largura fixa, a de "QUADRA", e o resto do passe
+      // é do número: a legenda cresce com a fonte do sistema e não pode
+      // tomar o lugar dele. Quando nem "Liberada." cabe na coluna, ela desce
+      // para baixo dos dois.
+      final wordWidth = _widthOf(
+        'QUADRA',
+        DefaultTextStyle.of(context).style.merge(titleStyle),
+        TextScaler.noScaling,
+      );
+      final goBeside =
+          _widthOf('Liberada.', goStyle, MediaQuery.textScalerOf(context)) <=
+          wordWidth;
+      final row = Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          // Largura da palavra: a legenda quebra embaixo dela e o resto do
-          // passe fica para o número.
-          IntrinsicWidth(
+          SizedBox(
+            width: wordWidth,
             child: Column(
               mainAxisAlignment: MainAxisAlignment.end,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 title,
-                const SizedBox(height: AppSpacing.xs),
-                go,
+                if (goBeside) ...[const SizedBox(height: AppSpacing.xs), go],
               ],
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
-            child: Semantics(
-              label: court,
-              excludeSemantics: true,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.bottomRight,
-                child: Text(
-                  court,
-                  textScaler: TextScaler.noScaling,
-                  style: _sora(
-                    250,
-                    height: 0.76,
-                  ).copyWith(leadingDistribution: TextLeadingDistribution.even),
-                ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.bottomRight,
+              child: Text(
+                court,
+                textScaler: TextScaler.noScaling,
+                style: _digits(250),
               ),
             ),
           ),
         ],
       );
+      if (goBeside) return row;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: row),
+          const SizedBox(height: AppSpacing.md),
+          go,
+        ],
+      );
     }
-    // Quadra com nome ("Central") ou ainda sem quadra: a palavra ocupa a
-    // largura toda no lugar do número.
+    // Dois dígitos, quadra com nome ("Central") ou ainda sem quadra: ao lado de
+    // "QUADRA" ficaria miúdo, então ocupa a largura toda embaixo dela.
+    final twoDigits = court != null && court.length == 2;
     return Column(
       mainAxisAlignment: MainAxisAlignment.end,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (court != null) title,
+        if (twoDigits) const SizedBox(height: AppSpacing.sm),
         FocusBigNumber(
           court ?? 'SUA QUADRA',
-          height: 88,
-          style: _sora(88, spacing: -3, height: 1),
+          height: twoDigits ? 152 : 88,
+          style: twoDigits ? _digits(200) : _sora(88, spacing: -3, height: 1),
         ),
+        if (twoDigits) const SizedBox(height: AppSpacing.sm),
         go,
       ],
     );

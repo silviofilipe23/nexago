@@ -54,14 +54,18 @@ Widget _app({
 }) {
   return ProviderScope(
     overrides: [
-      tournamentDetailProvider('t1')
-          .overrideWith((ref) => Stream.value(_tournament(offers))),
-      tournamentMatchCardsProvider('t1')
-          .overrideWith((ref) => Stream.value(const [])),
-      tournamentUserTeamIdsByCategoryProvider('t1')
-          .overrideWith((ref) => Stream.value(teams)),
-      myTournamentPredictionEntryProvider('t1')
-          .overrideWith((ref) async => null),
+      tournamentDetailProvider(
+        't1',
+      ).overrideWith((ref) => Stream.value(_tournament(offers))),
+      tournamentMatchCardsProvider(
+        't1',
+      ).overrideWith((ref) => Stream.value(const [])),
+      tournamentUserTeamIdsByCategoryProvider(
+        't1',
+      ).overrideWith((ref) => Stream.value(teams)),
+      myTournamentPredictionEntryProvider(
+        't1',
+      ).overrideWith((ref) async => null),
     ],
     child: MaterialApp(
       theme: ThemeData(platform: TargetPlatform.iOS),
@@ -117,8 +121,9 @@ void main() {
     expect(find.byKey(const Key('focus-category-pill')), findsNothing);
   });
 
-  testWidgets('quem joga duas troca a categoria pelo cabeçalho',
-      (tester) async {
+  testWidgets('quem joga duas troca a categoria pelo cabeçalho', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       _app(
         offers: const [_masculina, _misto],
@@ -128,7 +133,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Sem partida nenhuma, a automática é a primeira do torneio.
-    expect(find.text('MASCULINA A'), findsOneWidget);
+    expect(find.text('Masculina A'), findsOneWidget);
     expect(find.byTooltip('Trocar categoria'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('focus-category-pill')));
@@ -139,8 +144,8 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('focus-category-cat-b')));
     await tester.pumpAndSettle();
-    expect(find.text('MISTO B'), findsOneWidget);
-    expect(find.text('MASCULINA A'), findsNothing);
+    expect(find.text('Misto B'), findsOneWidget);
+    expect(find.text('Masculina A'), findsNothing);
 
     final container = ProviderScope.containerOf(
       tester.element(find.byType(FocusShellPage)),
@@ -153,6 +158,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('focus-category-cat-a')));
     await tester.pumpAndSettle();
     expect(container.read(focusCategoryChoiceProvider('t1')), isNull);
-    expect(find.text('MASCULINA A'), findsOneWidget);
+    expect(find.text('Masculina A'), findsOneWidget);
   });
 }

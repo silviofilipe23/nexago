@@ -1,0 +1,33 @@
+import 'package:flutter/painting.dart';
+
+/// Tons do visual "Passe" que não existem em `AppColors`.
+///
+/// O Focus é sempre escuro, nos dois temas do app: é lido na areia, com o
+/// brilho no máximo, e a cor carrega sentido (laranja é você, branco é agir).
+/// Por isso os widgets dele leem `AppColors` e esta paleta direto, sem passar
+/// por `context.themeColors`.
+abstract final class FocusPalette {
+  FocusPalette._();
+
+  /// Aba do baralho colada no passe; as mais distantes usam `surfaceSheet`.
+  static const Color deckNear = Color(0xFF232328);
+
+  /// Trilho vazio da barra do dia.
+  static const Color track = Color(0xFF34343B);
+  static const Color divider = Color(0xFF2A2A31);
+
+  /// Tracejado do picote e da borda dos passes bloqueados.
+  static const Color dash = Color(0xFF4A4A54);
+
+  /// Derrota: o vermelho cru é do "ao vivo" e da chamada. Um jogo perdido não
+  /// pode gritar igual a uma quadra esperando.
+  static const Color lossTrack = Color(0xFFC4574F);
+  static const Color lossText = Color(0xFFFF8A80);
+  static const Color liveText = Color(0xFFFF6961);
+
+  /// Fundo da faixa "Check-in liberado".
+  static const Color winSurface = Color(0xFF12301F);
+
+  /// Segundo avatar da dupla do atleta (o primeiro é `onSurface`).
+  static const Color avatarMate = Color(0xFFC9C9D1);
+}

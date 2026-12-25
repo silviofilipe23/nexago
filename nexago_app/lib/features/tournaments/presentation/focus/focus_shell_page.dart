@@ -1,19 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/layout/nexa_bottom_nav_bar.dart';
-import '../../../../core/layout/nexa_shell_scaffold.dart';
 import '../../../../core/live_activity/next_match_live_activity_service.dart';
-import '../../../../core/layout/nexa_bottom_nav_models.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_typography.dart';
-import 'package:nexago_app/core/theme/app_theme_colors.dart';
-import 'package:nexago_app/core/ui/nexa_icon_square_button.dart';
+import '../../../../core/theme/system_ui_overlay_style.dart';
 import '../../../professor_links/presentation/widgets/professor_links_ui.dart';
 import '../../data/tournament_announcements_repository.dart';
 import '../../data/tournament_inscriptions_repository.dart';
@@ -28,6 +26,7 @@ import '../../domain/tournament_match.dart';
 import '../../domain/tournament_matches_logic.dart';
 import '../tournament_predictions_page.dart';
 import 'focus_bottom_clearance.dart';
+import 'focus_primary_action.dart';
 import 'focus_section.dart';
 import 'sections/focus_agora_section.dart';
 import 'sections/focus_arena_section.dart';
@@ -35,13 +34,24 @@ import 'sections/focus_chave_section.dart';
 import 'sections/focus_fases_section.dart';
 import 'sections/focus_grupo_section.dart';
 import 'widgets/focus_boot_loader.dart';
-import 'widgets/focus_now_hero.dart';
+import 'widgets/focus_dock.dart';
+import 'widgets/focus_header.dart';
 
-/// Casca do Modo Focus: cabeçalho, corpo e a navegação inferior das seções.
+/// Casca do Modo Focus, no visual "Passe": fundo preto em todas as seções, o
+/// [FocusHeader] com a barra do dia, o corpo e o [FocusDock] com a pílula da
+/// ação principal.
 ///
-/// A nav é INFERIOR, como nos protótipos — não chips no topo. É a mesma
-/// `NexaBottomNavBar` do resto do app, então o gesto de trocar de seção dentro
-/// do Focus é o mesmo que o atleta já usa fora dele.
+/// A AÇÃO PRINCIPAL tem um lugar só na tela, a pílula branca sobre o dock, e
+/// quem a preenche é a seção corrente. A casca não conhece ação nenhuma: cada
+/// seção envolve o conteúdo num [FocusPrimaryActionPublisher] com a
+/// [FocusPrimaryAction] do estado dela (ou `null`, e a pílula some). Hoje só o
+/// Agora publica. Grupo, Chave e Arena vão publicar "Quadra N", o atalho para a
+/// quadra da próxima partida; o exemplo está no publicador. O conteúdo de toda
+/// seção termina em [focusBottomClearance], que já conta a pílula.
+///
+/// SEMPRE ESCURO, qualquer que seja o tema do app: as seções ainda leem
+/// `context.themeColors`, então a casca troca o tema da subárvore em vez de
+/// pedir que cada uma saiba disso.
 ///
 /// UMA rota com [IndexedStack], não as quatro aninhadas do portal: lá uma seção
 /// sem rota irmã ejeta o atleta para o painel sem erro no console. O
@@ -82,6 +92,12 @@ class _FocusShellPageState extends ConsumerState<FocusShellPage> {
   Timer? _holdTimer;
   Timer? _deadlineTimer;
 
+  /// `AppTheme.dark` monta o tema a cada leitura; a casca reconstrói demais para
+  /// pagar isso.
+  static final ThemeData _dark = AppTheme.dark;
+
+  final _actions = FocusPrimaryActionController();
+
   /// A Live Activity da próxima partida é pedida uma vez por abertura do Focus.
   bool _liveActivityRequested = false;
 
@@ -107,6 +123,7 @@ class _FocusShellPageState extends ConsumerState<FocusShellPage> {
   void dispose() {
     _holdTimer?.cancel();
     _deadlineTimer?.cancel();
+    _actions.dispose();
     super.dispose();
   }
 
@@ -116,10 +133,9 @@ class _FocusShellPageState extends ConsumerState<FocusShellPage> {
     if (teamIds.isEmpty) return;
     _liveActivityRequested = true;
     unawaited(
-      ref.read(nextMatchLiveActivityServiceProvider).startForFocus(
-            tournamentId: widget.tournamentId,
-            teamIds: teamIds,
-          ),
+      ref
+          .read(nextMatchLiveActivityServiceProvider)
+          .startForFocus(tournamentId: widget.tournamentId, teamIds: teamIds),
     );
   }
 
@@ -136,6 +152,7 @@ class _FocusShellPageState extends ConsumerState<FocusShellPage> {
   /// A da próxima partida é marcada e escolhê-la volta à escolha automática —
   /// assim o Focus segue a próxima partida de novo quando ela mudar.
   Future<void> _chooseCategory(
+    BuildContext context,
     List<TournamentCategoryOffer> categories,
     String? currentId,
   ) async {
@@ -146,7 +163,8 @@ class _FocusShellPageState extends ConsumerState<FocusShellPage> {
       context,
       builder: (sheetContext) => ProfessorLinksSheetBody(
         title: 'Ver categoria',
-        subtitle: 'O grupo, a chave e as partidas do Focus seguem a '
+        subtitle:
+            'O grupo, a chave e as partidas do Focus seguem a '
             'categoria escolhida.',
         children: [
           for (final category in categories)
@@ -179,9 +197,6 @@ class _FocusShellPageState extends ConsumerState<FocusShellPage> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    final topInset = MediaQuery.paddingOf(context).top;
-
     // As mesmas famílias que as seções observam — o Riverpod compartilha a
     // assinatura, então observar aqui não abre um segundo listener no Firestore.
     final detailAsync = ref.watch(
@@ -230,8 +245,10 @@ class _FocusShellPageState extends ConsumerState<FocusShellPage> {
     final isDouble =
         offer != null && isDoubleEliminationBracketFormat(offer.bracketFormat);
     final cards =
-        ref.watch(tournamentMatchCardsProvider(widget.tournamentId)).valueOrNull ??
-            const [];
+        ref
+            .watch(tournamentMatchCardsProvider(widget.tournamentId))
+            .valueOrNull ??
+        const [];
     final categoryMatches = categoryId == null
         ? const <TournamentMatch>[]
         : [
@@ -239,11 +256,11 @@ class _FocusShellPageState extends ConsumerState<FocusShellPage> {
               if (c.match.categoryId == categoryId) c.match,
           ];
     final groupsComplete = categoryGroupStageComplete(categoryMatches);
-    final hasKnockout = categoryId != null &&
-        bracketMatchesForCategory(
-          [for (final c in cards) c.match],
-          categoryId,
-        ).isNotEmpty;
+    final hasKnockout =
+        categoryId != null &&
+        bracketMatchesForCategory([
+          for (final c in cards) c.match,
+        ], categoryId).isNotEmpty;
     final sections = visibleFocusSections(
       isDoubleElimination: isDouble,
       groupsComplete: groupsComplete,
@@ -256,147 +273,134 @@ class _FocusShellPageState extends ConsumerState<FocusShellPage> {
     // primeira, em vez de mostrar uma aba que a nav não tem.
     final current = sections.contains(_section) ? _section : sections.first;
 
-    final showPhotoBackdrop = !unavailable &&
-        !showBoot &&
-        tournament != null &&
-        (current == FocusSection.agora ||
-            current == FocusSection.grupo ||
-            current == FocusSection.chave ||
-            current == FocusSection.arena ||
-            current == FocusSection.palpites);
-
-    return NexaShellScaffold(
-      backgroundColor: showPhotoBackdrop ? Colors.black : colors.canvas,
-      extendBody: true,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (showPhotoBackdrop && current == FocusSection.agora)
-            FocusAgoraScreenBackground(
-              eliminated: ref.watch(
-                focusAgoraEliminatedProvider(widget.tournamentId),
-              ),
-            ),
-          if (showPhotoBackdrop && current == FocusSection.grupo)
-            const FocusGrupoScreenBackground(),
-          if (showPhotoBackdrop && current == FocusSection.chave)
-            const FocusChaveScreenBackground(),
-          if (showPhotoBackdrop && current == FocusSection.arena)
-            const FocusArenaScreenBackground(),
-          if (showPhotoBackdrop && current == FocusSection.palpites)
-            const FocusPalpitesScreenBackground(),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(height: topInset + AppSpacing.xs),
-              _Header(
-                isDoubleElimination: isDouble,
-                onExit: _exit,
-                // Só para quem joga duas ou mais categorias neste torneio.
-                category: registeredCategories.length >= 2 ? offer : null,
-                onCategoryTap: registeredCategories.length >= 2
-                    ? () => _chooseCategory(registeredCategories, categoryId)
-                    : null,
-              ),
-              Expanded(
-                child: switch ((unavailable, showBoot, tournament)) {
-                  (true, _, _) => const _TournamentUnavailable(),
-                  (_, _, null) || (_, true, _) => FocusBootLoader(
-                    progress: progress,
-                    tournamentName: tournament?.name,
-                  ),
-                  (_, _, final TournamentDetail loaded) => IndexedStack(
-                    index: sections.indexOf(current),
-                    sizing: StackFit.expand,
+    final canSwitchCategory = registeredCategories.length >= 2;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: systemUiOverlayForBrightness(Brightness.dark),
+      child: Theme(
+        data: _dark.copyWith(platform: Theme.of(context).platform),
+        child: FocusPrimaryActionScope(
+          controller: _actions,
+          // O contexto de dentro do tema: a folha "Ver categoria" abre escura.
+          child: Builder(
+            builder: (context) => Scaffold(
+              backgroundColor: AppColors.canvas,
+              extendBody: true,
+              // O `Scaffold` zera o `viewPadding` de baixo do corpo quando há
+              // barra inferior, e `focusBottomClearance` precisa dele: sem
+              // isto a folga sai menor que a pílula em aparelho com home
+              // indicator.
+              body: Builder(
+                builder: (inner) => MediaQuery(
+                  data: MediaQuery.of(
+                    inner,
+                  ).copyWith(viewPadding: MediaQuery.viewPaddingOf(context)),
+                  child: Stack(
+                    fit: StackFit.expand,
                     children: [
-                      for (final section in sections)
-                        _sectionBody(
-                          section,
-                          loaded,
-                          categoryId,
-                          athleteTeamIds,
+                      Padding(
+                        padding: EdgeInsets.only(
+                          top: FocusHeader.heightOf(context),
                         ),
+                        child: switch ((unavailable, showBoot, tournament)) {
+                          (true, _, _) => const _TournamentUnavailable(),
+                          (_, _, null) || (_, true, _) => FocusBootLoader(
+                            progress: progress,
+                            tournamentName: tournament?.name,
+                          ),
+                          (_, _, final TournamentDetail loaded) => IndexedStack(
+                            index: sections.indexOf(current),
+                            sizing: StackFit.expand,
+                            children: [
+                              for (final section in sections)
+                                // As seções escondidas continuam montadas; sem isto
+                                // o halo do Agora pediria quadros na Arena.
+                                TickerMode(
+                                  enabled: section == current,
+                                  child: _sectionBody(
+                                    context,
+                                    section,
+                                    loaded,
+                                    categoryId,
+                                    athleteTeamIds,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        },
+                      ),
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        right: 0,
+                        child: FocusHeader(
+                          tournament: tournament,
+                          tournamentId: widget.tournamentId,
+                          athleteTeamIds: athleteTeamIds,
+                          categoryName: offer?.name,
+                          onExit: _exit,
+                          onCategoryTap: canSwitchCategory
+                              ? () => _chooseCategory(
+                                  context,
+                                  registeredCategories,
+                                  categoryId,
+                                )
+                              : null,
+                        ),
+                      ),
                     ],
                   ),
-                },
+                ),
               ),
-            ],
-          ),
-        ],
-      ),
-      bottomNavigationBar: NexaBottomNavBar(
-        currentIndex: sections.indexOf(current),
-        onTap: (index) => setState(() => _section = sections[index]),
-        items: [
-          for (final section in sections)
-            NexaBottomNavItem(
-              label: section.label,
-              icon: _iconOf(section),
-              selectedIcon: _selectedIconOf(section),
-              // O SF Symbol é OBRIGATÓRIO na prática: sem ele a barra nativa
-              // cai no `iconData` e desenha o ícone fora de escala (era o que
-              // acontecia — só o troféu saía certo, porque é o único destes
-              // que o `materialIconToSfSymbol` conhece).
-              sfSymbol: _sfSymbolOf(section),
-              selectedSfSymbol: _selectedSfSymbolOf(section),
+              bottomNavigationBar: FocusDock(
+                sections: sections,
+                current: current,
+                onSelect: (section) => setState(() => _section = section),
+                actions: _actions,
+              ),
             ),
-        ],
-        uppercaseLabels: true,
+          ),
+        ),
       ),
     );
   }
 
-  IconData _iconOf(FocusSection section) => switch (section) {
-    FocusSection.agora => Icons.local_fire_department_outlined,
-    FocusSection.grupo => Icons.table_rows_outlined,
-    FocusSection.chave => Icons.account_tree_outlined,
-    FocusSection.fases => Icons.format_list_numbered_rounded,
-    FocusSection.arena => Icons.place_outlined,
-    FocusSection.palpites => Icons.casino_outlined,
-  };
-
-  IconData _selectedIconOf(FocusSection section) => switch (section) {
-    FocusSection.agora => Icons.local_fire_department_rounded,
-    FocusSection.grupo => Icons.table_rows_rounded,
-    FocusSection.chave => Icons.account_tree_rounded,
-    FocusSection.fases => Icons.format_list_numbered_rounded,
-    FocusSection.arena => Icons.place_rounded,
-    FocusSection.palpites => Icons.casino_rounded,
-  };
-
-  String _sfSymbolOf(FocusSection section) => switch (section) {
-    FocusSection.agora => 'flame',
-    FocusSection.grupo => 'tablecells',
-    FocusSection.chave => 'arrow.triangle.branch',
-    FocusSection.fases => 'list.number',
-    FocusSection.arena => 'mappin.and.ellipse',
-    FocusSection.palpites => 'die.face.5',
-  };
-
-  String _selectedSfSymbolOf(FocusSection section) => switch (section) {
-    FocusSection.agora => 'flame.fill',
-    FocusSection.grupo => 'tablecells.fill',
-    // Sem variante preenchida no SF; repete a de contorno em vez de cair
-    // no `iconData`, que é o caminho que quebra a escala.
-    FocusSection.chave => 'arrow.triangle.branch',
-    // Também sem variante preenchida no SF.
-    FocusSection.fases => 'list.number',
-    FocusSection.arena => 'mappin.and.ellipse',
-    FocusSection.palpites => 'die.face.5.fill',
-  };
-
   Widget _sectionBody(
+    BuildContext context,
+    FocusSection section,
+    TournamentDetail tournament,
+    String? categoryId,
+    Set<String> athleteTeamIds,
+  ) {
+    // O Agora já se afasta do cabeçalho; as outras começam coladas no topo e
+    // ficariam sob o degradê dele.
+    if (section != FocusSection.agora) {
+      return Padding(
+        padding: const EdgeInsets.only(top: AppSpacing.md),
+        child: _plainSectionBody(
+          context,
+          section,
+          tournament,
+          categoryId,
+          athleteTeamIds,
+        ),
+      );
+    }
+    return FocusAgoraSection(
+      tournament: tournament,
+      categoryId: categoryId,
+      athleteTeamIds: athleteTeamIds,
+    );
+  }
+
+  Widget _plainSectionBody(
+    BuildContext context,
     FocusSection section,
     TournamentDetail tournament,
     String? categoryId,
     Set<String> athleteTeamIds,
   ) {
     return switch (section) {
-      FocusSection.agora => FocusAgoraSection(
-        tournament: tournament,
-        categoryId: categoryId,
-        athleteTeamIds: athleteTeamIds,
-      ),
+      FocusSection.agora => const SizedBox.shrink(),
       FocusSection.grupo =>
         categoryId == null
             ? const _NoCategory()
@@ -435,147 +439,6 @@ class _FocusShellPageState extends ConsumerState<FocusShellPage> {
   }
 }
 
-/// "× | ● FOCUS / DUPLA ELIMINATÓRIA".
-///
-/// Sem nome do torneio: o protótipo deixa o hero e a nav carregarem o
-/// contexto. A categoria só aparece — como seletor, à direita — para quem
-/// joga mais de uma: o Focus escolhe sozinho pela próxima partida, e sem o
-/// seletor a outra categoria ficava inalcançável.
-class _Header extends StatelessWidget {
-  const _Header({
-    required this.isDoubleElimination,
-    required this.onExit,
-    this.category,
-    this.onCategoryTap,
-  });
-
-  final bool isDoubleElimination;
-  final VoidCallback onExit;
-  final TournamentCategoryOffer? category;
-  final VoidCallback? onCategoryTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.xs,
-        0,
-        AppSpacing.screenH,
-        AppSpacing.md,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          NexaIconSquareButton(
-            icon: Icons.close_rounded,
-            tooltip: 'Sair do Modo Focus',
-            onTap: onExit,
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: const BoxDecoration(
-                        color: AppColors.brand,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      'FOCUS',
-                      style: AppTypography.eyebrow.copyWith(
-                        color: AppColors.brand,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
-                if (isDoubleElimination)
-                  Text(
-                    'DUPLA ELIMINATÓRIA',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.bodyS.copyWith(
-                      color: colors.onSurface,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (category case final category?)
-            if (onCategoryTap case final onTap?) ...[
-              const SizedBox(width: AppSpacing.sm),
-              _CategoryPill(name: category.name, onTap: onTap),
-            ],
-        ],
-      ),
-    );
-  }
-}
-
-/// Pílula da categoria em foco, com ⌄: abre a folha "Ver categoria".
-class _CategoryPill extends StatelessWidget {
-  const _CategoryPill({required this.name, required this.onTap});
-
-  final String name;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    return Tooltip(
-      message: 'Trocar categoria',
-      child: Material(
-        key: const Key('focus-category-pill'),
-        color: colors.surfaceRaised,
-        shape: const StadiumBorder(),
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const StadiumBorder(),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 40, maxWidth: 170),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 8, 0),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      name.toUpperCase(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.eyebrow.copyWith(
-                        color: colors.onSurface,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  Icon(
-                    Icons.expand_more_rounded,
-                    size: 20,
-                    color: colors.onSurface,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// O torneio assentou sem dado: id errado, removido ou regra negada.
 ///
 /// A saída é o × do cabeçalho, que continua na tela durante todo o Focus — por
@@ -586,8 +449,6 @@ class _TournamentUnavailable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.themeColors;
-
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.xxl),
       child: Center(
@@ -595,7 +456,7 @@ class _TournamentUnavailable extends StatelessWidget {
           'Não foi possível carregar este torneio. Toque no × para voltar e '
           'tentar de novo.',
           textAlign: TextAlign.center,
-          style: AppTypography.bodyM.copyWith(color: colors.onSurfaceMuted),
+          style: AppTypography.bodyM.copyWith(color: AppColors.onSurfaceMuted),
         ),
       ),
     );
@@ -609,15 +470,13 @@ class _NoCategory extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.themeColors;
-
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.xxl),
       child: Text(
         'Assim que você tiver partida numa categoria, o grupo e a chave dela '
         'aparecem aqui.',
         textAlign: TextAlign.center,
-        style: AppTypography.bodyM.copyWith(color: colors.onSurfaceMuted),
+        style: AppTypography.bodyM.copyWith(color: AppColors.onSurfaceMuted),
       ),
     );
   }

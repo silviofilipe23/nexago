@@ -80,65 +80,9 @@ int _comparePredictionCards(
   return a.match.id.compareTo(b.match.id);
 }
 
-/// Os dois blocos da lista de palpites.
-enum PredictionSectionKind {
-  /// Ainda dá pra palpitar (`Scheduled`, com os dois lados definidos).
-  open,
-
-  /// Palpite travado — a partida começou, terminou ou foi cancelada.
-  locked,
-}
-
-/// Um bloco da lista de palpites, com os cards que caem nele.
-class PredictionCardSection {
-  const PredictionCardSection({required this.kind, required this.cards});
-
-  final PredictionSectionKind kind;
-  final List<TournamentMatchCardViewModel> cards;
-}
-
-/// Corta a lista já ordenada por [predictableMatchCards] no ponto em que ela
-/// passa das partidas abertas para as travadas, pra a tela poder marcar essa
-/// fronteira — sem o rótulo, a mudança de cor do card é a única pista.
-///
-/// CORTA, não reagrupa: a ordem continua sendo decisão de
-/// [_comparePredictionCards], e só dele. Uma versão que reparticionasse a
-/// lista por conta própria devolveria os blocos certos mesmo com o
-/// comparador quebrado — e esconderia a regressão de quem testa pela tela.
-/// Exige, portanto, a lista como [predictableMatchCards] a devolve.
-List<PredictionCardSection> predictionCardSections(
-  List<TournamentMatchCardViewModel> cards,
-) {
-  if (cards.isEmpty) return const [];
-
-  final firstLocked =
-      cards.indexWhere((card) => isPredictionLockedForMatch(card.match));
-  if (firstLocked < 0) {
-    return [
-      PredictionCardSection(kind: PredictionSectionKind.open, cards: cards),
-    ];
-  }
-  if (firstLocked == 0) {
-    return [
-      PredictionCardSection(kind: PredictionSectionKind.locked, cards: cards),
-    ];
-  }
-
-  return [
-    PredictionCardSection(
-      kind: PredictionSectionKind.open,
-      cards: cards.sublist(0, firstLocked),
-    ),
-    PredictionCardSection(
-      kind: PredictionSectionKind.locked,
-      cards: cards.sublist(firstLocked),
-    ),
-  ];
-}
-
 /// Quantas partidas ainda abertas para palpite não têm escolha no draft.
 ///
-/// Só conta `Scheduled` com lados definidos (as do bloco [PredictionSectionKind.open]).
+/// Só conta `Scheduled` com lados definidos (as que ainda aceitam palpite).
 int unpickedOpenPredictionCount({
   required List<TournamentMatchCardViewModel> cards,
   required Map<String, String> draftPicks,

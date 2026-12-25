@@ -33,7 +33,7 @@ import 'widgets/tournament_detail/tournament_matches_filter_toggle.dart';
 import '../domain/tournament_detail_tabs_logic.dart';
 import '../domain/tournament_discovery_providers.dart';
 import 'widgets/tournament_detail/tournament_detail_bracket_tab.dart';
-import 'widgets/tournament_detail/tournament_detail_groups_tab.dart';
+import 'widgets/groups_deck/tournament_category_groups_view.dart';
 import 'widgets/kob/kob_phases_panel.dart';
 import 'widgets/kob/kob_standings_panel.dart';
 import 'widgets/tournament_match_card.dart';
@@ -62,7 +62,7 @@ class _TournamentCategoryViewPageState
     extends ConsumerState<TournamentCategoryViewPage> {
   /// Segmento escolhido; `null` = seguir a default (jogos quando existem).
   TournamentCategoryView? _selected;
-  late String _categoryId = widget.categoryId;
+  String get _categoryId => widget.categoryId;
   TournamentMatchesFilter _filter = TournamentMatchesFilter.all;
 
   /// Sem novo filtro por categoria: a lista já vem só com as partidas dela, e
@@ -323,14 +323,17 @@ class _TournamentCategoryViewPageState
                     athleteTeamIds: athleteTeamIds,
                     isRegistered: isRegistered,
                   ),
-                TournamentCategoryView.grupos => TournamentDetailGroupsTab(
-                    tournament: tournament,
-                    categoryId: _categoryId,
-                    filter: _filter,
-                    showCategoryChips: false,
-                    onCategorySelected: (id) =>
-                        setState(() => _categoryId = id),
-                    onFilterChanged: (f) => setState(() => _filter = f),
+                // Grupos no desenho Deslize: um grupo por página, com o
+                // trilho das letras logo acima da doca.
+                TournamentCategoryView.grupos => MediaQuery.removePadding(
+                    context: context,
+                    // A área segura de baixo já é da doca.
+                    removeBottom: true,
+                    child: TournamentCategoryGroupsView(
+                      tournament: tournament,
+                      categoryId: _categoryId,
+                      onOpenMatch: _openMatchDetail,
+                    ),
                   ),
                 TournamentCategoryView.tabela => KobStandingsPanel(
                     offer: offer,

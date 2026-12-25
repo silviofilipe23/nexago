@@ -1,9 +1,8 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../../core/layout/nexa_content_width.dart';
 import '../../../../../core/router/routes.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_spacing.dart';
@@ -266,7 +265,7 @@ class _FocusChaveSectionState extends ConsumerState<FocusChaveSection> {
   );
 
   /// Em tablet o passe não estica, igual ao Agora.
-  static double _gutterOf(double width) => math.max(0, (width - 560) / 2);
+  static double _gutterOf(double width) => NexaContentWidth.insetFor(width);
 
   Widget _nextPass(
     TournamentMatch next,

@@ -79,8 +79,9 @@ class FocusDuo extends StatelessWidget {
 
     final content = Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment:
-          alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      crossAxisAlignment: alignEnd
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
       children: [
         _Avatars(players: players, isMe: isMe, surface: surface),
         const SizedBox(height: 6),
@@ -273,9 +274,9 @@ class FocusDuoAvatars extends StatelessWidget {
       FocusDuoTone.me => const [AppColors.onSurface, FocusPalette.avatarMate],
       FocusDuoTone.rival => const [AppColors.invite, AppColors.squad],
       FocusDuoTone.neutral => const [
-          FocusPalette.avatarNeutral,
-          FocusPalette.avatarNeutralMate,
-        ],
+        FocusPalette.avatarNeutral,
+        FocusPalette.avatarNeutralMate,
+      ],
     };
     final shown = players.take(2).toList();
     final count = shown.isEmpty ? 1 : shown.length;

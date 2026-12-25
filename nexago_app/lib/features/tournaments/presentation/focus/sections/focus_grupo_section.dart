@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../../core/layout/nexa_content_width.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_motion.dart';
 import '../../../../../core/theme/app_spacing.dart';
@@ -310,8 +311,8 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        // Em tablet as fitas não esticam: ficam na largura de um celular grande.
-        final gutter = math.max(0.0, (constraints.maxWidth - 560) / 2);
+        // Em tablet as fitas não esticam: a mesma coluna do Agora e do dock.
+        final gutter = NexaContentWidth.insetFor(constraints.maxWidth);
         return ListView(
           // O que rola some no degradê do cabeçalho, sem corte reto.
           clipBehavior: Clip.none,

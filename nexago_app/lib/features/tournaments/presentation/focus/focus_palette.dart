@@ -30,4 +30,11 @@ abstract final class FocusPalette {
 
   /// Segundo avatar da dupla do atleta (o primeiro é `onSurface`).
   static const Color avatarMate = Color(0xFFC9C9D1);
+
+  /// Fundo do meio-cartão "PERDE" (o par do [winSurface]).
+  static const Color lossSurface = Color(0xFF2B1413);
+
+  /// Avatares das duplas que não são a do atleta nem a próxima adversária.
+  static const Color avatarNeutral = Color(0xFF3A3A42);
+  static const Color avatarNeutralMate = Color(0xFF2A2A31);
 }

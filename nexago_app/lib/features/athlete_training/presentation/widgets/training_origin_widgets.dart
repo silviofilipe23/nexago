@@ -24,6 +24,16 @@ Color trainingOriginColor(TrainingOrigin o) => switch (o) {
   TrainingOrigin.center => trainingCenterColor,
 };
 
+/// Cor da origem como texto, ícone ou contorno sobre as superfícies do tema:
+/// no claro, o azul e o lilás crus somem no fundo.
+Color trainingOriginTone(TrainingOrigin o, AppThemeColors colors) =>
+    switch (o) {
+      TrainingOrigin.arena => colors.brandText,
+      _ when colors.isDark => trainingOriginColor(o),
+      TrainingOrigin.private => AppColors.inviteLight,
+      TrainingOrigin.center => AppColors.squadLight,
+    };
+
 Color trainingLinkNoticeColor(TrainingLinkNoticeTone tone) => switch (tone) {
   TrainingLinkNoticeTone.info => ProfessorLinksStyle.blue,
   TrainingLinkNoticeTone.warning => AppColors.pending,
@@ -427,160 +437,6 @@ class TrainingOriginHeader extends StatelessWidget {
             ],
           ),
           if (extra != null) ...[const SizedBox(height: 12), extra!],
-        ],
-      ),
-    );
-  }
-}
-
-/// Linha de "Onde eu treino" no hub: marca, nome, linha, etiqueta e os
-/// quadros "Próxima" e "quem cobra".
-class TrainingOriginLinkCard extends StatelessWidget {
-  const TrainingOriginLinkCard({
-    super.key,
-    required this.origin,
-    required this.name,
-    required this.subtitle,
-    required this.next,
-    required this.plan,
-    this.notice,
-    this.noticeColor,
-    this.onTap,
-  });
-
-  final TrainingOrigin origin;
-  final String name;
-  final String subtitle;
-  final String next;
-  final String plan;
-  final String? notice;
-  final Color? noticeColor;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    Widget box(String kicker, String value) => Expanded(
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
-        decoration: BoxDecoration(
-          color: colors.surfaceRaised,
-          borderRadius: BorderRadius.circular(11),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              kicker.toUpperCase(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: ProfessorLinksStyle.mono(
-                8.5,
-                color: ProfessorLinksStyle.dim(colors),
-              ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              value,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.bodyS.copyWith(
-                fontSize: 11.5,
-                height: 1.3,
-                color: colors.onSurface,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    final noticeTone = colors.readableTone(
-      noticeColor ?? ProfessorLinksStyle.blue,
-    );
-    return ProfessorLinksCard(
-      onTap: onTap,
-      padding: const EdgeInsets.all(13),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              TrainingOriginMark(origin: origin, name: name),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: ProfessorLinksStyle.display(
-                        14.5,
-                        weight: FontWeight.w700,
-                        color: colors.onSurface,
-                      ),
-                    ),
-                    if (subtitle.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTypography.bodyS.copyWith(
-                          fontSize: 11.5,
-                          color: ProfessorLinksStyle.dim(colors),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              TrainingOriginTag(origin),
-            ],
-          ),
-          const SizedBox(height: 11),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              box('Próxima', next),
-              const SizedBox(width: 8),
-              box(trainingOriginPayerLabel(origin), plan),
-            ],
-          ),
-          if (notice != null) ...[
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Container(
-                  width: 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: noticeTone,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    notice!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.bodyS.copyWith(
-                      fontSize: 11.5,
-                      color: noticeTone,
-                    ),
-                  ),
-                ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 16,
-                  color: ProfessorLinksStyle.dim(colors),
-                ),
-              ],
-            ),
-          ],
         ],
       ),
     );

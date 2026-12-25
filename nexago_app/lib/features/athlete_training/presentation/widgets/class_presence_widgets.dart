@@ -301,27 +301,34 @@ class _CreditInfo extends StatelessWidget {
   }
 }
 
-/// Botão de presença do cartão "Próximo treino" (T1/T2): "Fazer check-in"
-/// na janela da aula, "Confirmar presença" ↔ "✓ Vou", "Não vou" (tocar
-/// desfaz) e "Presença registrada" depois do check-in.
-class TrainingPresenceButton extends ConsumerStatefulWidget {
-  const TrainingPresenceButton({super.key, required this.training});
+/// O que a presença do treino pede agora e o que o toque faz: abre o
+/// check-in, confirma ("Vou", inclusive de volta de um "Não vou") ou, já
+/// confirmada, abre a folha do "Não vou". O desenho é de quem usa.
+class TrainingPresenceBuilder extends ConsumerStatefulWidget {
+  const TrainingPresenceBuilder({
+    super.key,
+    required this.training,
+    required this.builder,
+  });
 
   final TrainingSession training;
 
-  /// Tem o que mostrar para este treino?
-  static bool appliesTo(TrainingSession t, DateTime now) =>
-      trainingCheckedIn(t) ||
-      trainingCanCheckIn(t, now) ||
-      trainingCanRespond(t, now);
+  /// `status` nulo = este treino não tem presença pelo app; `onTap` nulo =
+  /// nada a fazer agora (check-in feito ou resposta sendo enviada).
+  final Widget Function(
+    BuildContext context,
+    TrainingPresenceStatus? status,
+    VoidCallback? onTap,
+    bool busy,
+  ) builder;
 
   @override
-  ConsumerState<TrainingPresenceButton> createState() =>
-      _TrainingPresenceButtonState();
+  ConsumerState<TrainingPresenceBuilder> createState() =>
+      _TrainingPresenceBuilderState();
 }
 
-class _TrainingPresenceButtonState
-    extends ConsumerState<TrainingPresenceButton> {
+class _TrainingPresenceBuilderState
+    extends ConsumerState<TrainingPresenceBuilder> {
   bool _busy = false;
 
   Future<void> _confirm() async {
@@ -332,123 +339,19 @@ class _TrainingPresenceButtonState
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.themeColors;
     final t = widget.training;
     final now = ref.watch(professorLinksClockProvider)();
-    if (trainingCheckedIn(t)) {
-      return _StateButton(
-        key: const Key('training-presence-checked-in'),
-        label: 'Presente',
-        icon: Icons.check_rounded,
-        color: colors.win,
-        onTap: null,
-      );
-    }
-    if (trainingCanCheckIn(t, now)) {
-      return ProfessorLinksPrimaryButton(
-        key: const Key('training-presence-checkin'),
-        label: 'Fazer check-in',
-        height: 44,
-        onPressed: () => openTrainingCheckIn(context, t),
-      );
-    }
-    return switch (trainingRsvp(t)) {
-      ClassRsvp.going => _StateButton(
-          key: const Key('training-presence-going'),
-          label: 'Vou',
-          icon: Icons.check_rounded,
-          color: colors.win,
-          onTap: () => showTrainingNotGoingSheet(context, t),
-        ),
-      ClassRsvp.notGoing => _StateButton(
-          key: const Key('training-presence-not-going'),
-          label: 'Não vou',
-          icon: Icons.close_rounded,
-          color: colors.live,
-          loading: _busy,
-          onTap: _busy ? null : _confirm,
-        ),
-      null => _StateButton(
-          key: const Key('training-presence-confirm'),
-          label: 'Confirmar presença',
-          color: AppColors.brand,
-          filled: true,
-          loading: _busy,
-          onTap: _busy ? null : _confirm,
-        ),
+    final status = trainingPresenceStatus(t, now);
+    final onTap = switch (status) {
+      null || TrainingPresenceStatus.checkedIn => null,
+      TrainingPresenceStatus.checkIn => () => openTrainingCheckIn(context, t),
+      TrainingPresenceStatus.going => () =>
+          showTrainingNotGoingSheet(context, t),
+      TrainingPresenceStatus.notGoing ||
+      TrainingPresenceStatus.awaiting =>
+        _busy ? null : _confirm,
     };
-  }
-}
-
-/// Botão de estado (verde "Vou", vermelho "Não vou").
-class _StateButton extends StatelessWidget {
-  const _StateButton({
-    super.key,
-    required this.label,
-    required this.color,
-    required this.onTap,
-    this.icon,
-    this.filled = false,
-    this.loading = false,
-  });
-
-  final String label;
-  final IconData? icon;
-  final Color color;
-  final VoidCallback? onTap;
-
-  /// Fundo cheio (laranja do "Confirmar presença").
-  final bool filled;
-  final bool loading;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    final fg =
-        filled ? ProfessorLinksStyle.onBrand : colors.readableTone(color);
-    return Material(
-      color: filled ? color : color.withValues(alpha: 0.12),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: filled
-            ? BorderSide.none
-            : BorderSide(color: color.withValues(alpha: 0.45)),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: SizedBox(
-          height: 44,
-          child: Center(
-            child: loading
-                ? SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: fg),
-                  )
-                : Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (icon != null) ...[
-                            Icon(icon, size: 16, color: fg),
-                            const SizedBox(width: 6),
-                          ],
-                          Text(
-                            label,
-                            style: AppTypography.labelL
-                                .copyWith(fontSize: 13.5, color: fg),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-          ),
-        ),
-      ),
-    );
+    return widget.builder(context, status, onTap, _busy);
   }
 }
 

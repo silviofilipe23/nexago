@@ -8,6 +8,9 @@ import '../../../domain/tournament_discovery_models.dart';
 import '../../../domain/tournament_discovery_providers.dart';
 import '../../widgets/kob/kob_phases_panel.dart';
 import '../focus_bottom_clearance.dart';
+import '../focus_court_action.dart';
+import '../focus_primary_action.dart';
+import '../focus_section.dart';
 
 /// Seção "Fases" do Focus, só no Rei/Rainha da Praia: a tabela individual e as
 /// rodadas de cada fase, com a linha do atleta em destaque.
@@ -43,18 +46,26 @@ class FocusFasesSection extends ConsumerWidget {
         const [];
 
     // Sem recuo próprio no topo: a casca já afasta as seções do cabeçalho.
-    return KobPhasesPanel(
-      offer: offer,
-      categoryCards: [
-        for (final card in cards)
-          if (card.match.categoryId == categoryId) card,
-      ],
-      athleteTeamIds: athleteTeamIds,
-      bottomPadding: focusBottomClearance(context),
-      onOpenMatch: (matchId) => context.pushNamed(
-        AppRouteNames.athleteMatchDetail,
-        pathParameters: {'matchId': matchId},
-        queryParameters: {AppRoutes.matchDetailFromTournamentQuery: '1'},
+    return FocusPrimaryActionPublisher(
+      section: FocusSection.fases,
+      action: focusCourtActionOf(
+        tournament: tournament,
+        cards: cards,
+        athleteTeamIds: athleteTeamIds,
+      ),
+      child: KobPhasesPanel(
+        offer: offer,
+        categoryCards: [
+          for (final card in cards)
+            if (card.match.categoryId == categoryId) card,
+        ],
+        athleteTeamIds: athleteTeamIds,
+        bottomPadding: focusBottomClearance(context),
+        onOpenMatch: (matchId) => context.pushNamed(
+          AppRouteNames.athleteMatchDetail,
+          pathParameters: {'matchId': matchId},
+          queryParameters: {AppRoutes.matchDetailFromTournamentQuery: '1'},
+        ),
       ),
     );
   }

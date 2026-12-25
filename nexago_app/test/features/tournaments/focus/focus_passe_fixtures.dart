@@ -184,6 +184,7 @@ Widget passeApp(
   double textScale = 1,
   bool disableAnimations = true,
   ThemeData? theme,
+  Map<String, String> teamIds = const {'cat': myTeam},
 }) => ProviderScope(
   overrides: [
     tournamentDetailProvider(
@@ -194,7 +195,7 @@ Widget passeApp(
     ).overrideWith((ref) => Stream.value(cards)),
     tournamentUserTeamIdsByCategoryProvider(
       't1',
-    ).overrideWith((ref) => Stream.value(const {'cat': myTeam})),
+    ).overrideWith((ref) => Stream.value(teamIds)),
     tournamentAnnouncementsProvider(
       't1',
     ).overrideWith((ref) => Stream.value(notices)),

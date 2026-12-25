@@ -213,6 +213,25 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
             extraQualifiers: isExtra ? extraQualifiers : 0,
           );
 
+    String? destinationOf(int place) => knockoutDestinationOf(
+      matches: [
+        for (final m in categoryMatches)
+          if (!TournamentMatchStatus.isCompleted(m.status) &&
+              !TournamentMatchStatus.isCanceled(m.status))
+            m,
+      ],
+      categoryId: widget.categoryId,
+      place: place,
+      poolId: poolId,
+      nameOf: rosters.nameOf,
+      phaseLabelOf: (m) => m.matchType == 'Third Place'
+          // "3º lugar contra…" soaria como resultado, e ainda é um jogo.
+          ? 'Disputa de 3º lugar'
+          : matchPhaseDisplayLabel(m, categoryMatches: categoryMatches),
+      timeLabelOf: (m) =>
+          m.scheduleTime == null ? null : matchTimeLabelForCard(m),
+    );
+
     // "1º do grupo · quartas às 14:30 contra o 2º Grupo A": o destino sai da
     // fiação declarada da chave. Sem slot correspondente o texto encolhe para a
     // posição — nunca aponta um cruzamento inventado.
@@ -230,19 +249,7 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
                   isOverall ||
                   (isExtra && s.rank == qualifiers)
               ? null
-              : knockoutDestinationOf(
-                  matches: categoryMatches,
-                  categoryId: widget.categoryId,
-                  place: s.rank!,
-                  poolId: poolId,
-                  nameOf: rosters.nameOf,
-                  phaseLabelOf: (m) => matchPhaseDisplayLabel(
-                    m,
-                    categoryMatches: categoryMatches,
-                  ),
-                  timeLabelOf: (m) =>
-                      m.scheduleTime == null ? null : matchTimeLabelForCard(m),
-                ),
+              : destinationOf(s.rank!),
         ),
     ];
 
@@ -281,9 +288,19 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
             myTeamId,
             extraQualifiers: isExtra ? extraQualifiers : 0,
           );
+    // A nota afirma o avanço quando nada está pendente, e jogo cancelado não
+    // está. No título, só com o grupo completo como o servidor exige.
+    final groupComplete = focusGroupIsComplete(myPoolMatches);
     final advanced =
         status == OverallQualification.qualified ||
-        groupNote?.tone == QualificationTone.win;
+        (groupComplete && groupNote?.tone == QualificationTone.win);
+    // Fora das vagas, mas com a disputa de 3º pela frente.
+    final placement =
+        groupComplete &&
+            myRank != null &&
+            groupNote?.tone == QualificationTone.neutral
+        ? destinationOf(myRank)
+        : null;
 
     final rule = isOverall
         ? overallQualifiersRuleText(overallQualifiers)
@@ -299,7 +316,27 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
         ? rule
         : advanced
         ? 'Você avançou para o mata-mata.'
-        : focusGroupVerdictOf(scenarios) ?? rule;
+        : focusGroupVerdictOf(
+                scenarios,
+                holds: ({required won}) =>
+                    myPending != null &&
+                    myTeamId != null &&
+                    focusAdvanceHoldsOnWalkover(
+                      poolMatches: myPoolMatches,
+                      mine: myPending,
+                      myTeamId: myTeamId,
+                      won: won,
+                      directSlots: isExtra ? qualifiers - 1 : qualifiers,
+                    ),
+              ) ??
+              rule;
+
+    final cuts = focusGroupCutsOf(
+      rowCount: visibleGroup?.rows.length ?? 0,
+      qualifiersPerGroup: qualifiers,
+      overallQualifiers: overallQualifiers,
+      extraQualifiers: isExtra ? extraQualifiers : 0,
+    );
 
     void step(int delta) {
       final target = standingsGroups.elementAtOrNull(
@@ -392,7 +429,11 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
                     else if (entries.isEmpty && groupNote != null)
                       Padding(
                         padding: const EdgeInsets.only(top: AppSpacing.xs),
-                        child: _Note(groupNote.text),
+                        child: _Note(
+                          placement == null || myRank == null
+                              ? groupNote.text
+                              : focusGroupPlacementNoteOf(myRank, placement),
+                        ),
                       ),
                   ],
                 ],
@@ -428,12 +469,7 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
                     ),
                     playersOf: rosters.playersOf,
                     nextRivalId: _rivalOf(myPending, myTeamId),
-                    cuts: focusGroupCutsOf(
-                      rowCount: visibleGroup.rows.length,
-                      qualifiersPerGroup: qualifiers,
-                      overallQualifiers: overallQualifiers,
-                      extraQualifiers: isExtra ? extraQualifiers : 0,
-                    ),
+                    cuts: cuts,
                   ),
                 ),
               ),
@@ -450,6 +486,9 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
             if (visibleGroup != null)
               _Legend(
                 group: visibleGroup,
+                hasConfirmed: visibleGroup.rows.any(
+                  (r) => focusGroupSlotConfirmed(visibleGroup, r, cuts),
+                ),
                 detailOpen: visibleGroup.rows.any(
                   (r) => r.teamId == _openTeamId,
                 ),
@@ -622,9 +661,8 @@ class _Rounds extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final total = poolTotalRounds(matches);
+    final (closed: played, :total) = focusGroupRoundsOf(matches);
     if (total == 0) return const SizedBox.shrink();
-    final played = focusGroupClosedRoundsOf(matches);
     final number = AppTypography.mono(fontSize: 13, color: AppColors.onSurface);
 
     return Text.rich(
@@ -651,12 +689,16 @@ class _Legend extends StatelessWidget {
     required this.group,
     required this.rule,
     required this.detailOpen,
+    required this.hasConfirmed,
   });
 
   final TournamentPoolStandingsGroup group;
 
   /// Com uma fita aberta, o rodapé explica também o que ela revelou.
   final bool detailOpen;
+
+  /// Alguma fita com o check da vaga confirmada.
+  final bool hasConfirmed;
   final String rule;
 
   @override
@@ -676,6 +718,7 @@ class _Legend extends StatelessWidget {
         ' · ${count(group.matchCount, 'jogo', 'jogos')}.\n'
         '$rule V vitórias, D derrotas; o número maior é o saldo de '
         '$unit.'
+        '${hasConfirmed ? ' O check na colocação é vaga confirmada.' : ''}'
         '${detailOpen ? ' ${unit.toUpperCase()} feitos e tomados; '
                   'PTS pontos na classificação.' : ''}',
       ),

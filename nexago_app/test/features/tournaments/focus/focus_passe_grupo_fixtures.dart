@@ -68,6 +68,9 @@ TournamentMatchCardViewModel groupGame(
   DateTime? at,
   String? descA,
   String? descB,
+  String? type,
+  int bestOf = 3,
+  bool walkover = false,
   Map<String, List<String>> names = const {},
 }) {
   final setsA = sets.where((s) => s.$1 > s.$2).length;
@@ -80,19 +83,25 @@ TournamentMatchCardViewModel groupGame(
       tournamentId: 't1',
       categoryId: 'cat',
       round: round,
-      matchType: pool.isEmpty ? 'knockout' : 'Group',
+      matchType: type ?? (pool.isEmpty ? 'knockout' : 'Group'),
       poolId: pool,
       teamAId: a,
       teamBId: b,
       teamADescription: descA,
       teamBDescription: descB,
-      status: status ?? (sets.isEmpty ? 'Scheduled' : 'Completed'),
-      resultA: '',
-      resultB: '',
+      status: status ?? (sets.isEmpty && !walkover ? 'Scheduled' : 'Completed'),
+      // Como `walkoverFields` grava: sem sets, vitória do lado A.
+      resultA: walkover ? 'W.O.' : '',
+      resultB: walkover ? '0' : '',
       isGroupMatch: pool.isNotEmpty,
       matchNumber: number,
       sets: [for (final s in sets) TournamentMatchSet(a: s.$1, b: s.$2)],
-      winnerId: sets.isEmpty || status != null ? null : (setsA > setsB ? a : b),
+      bestOf: bestOf,
+      winnerId: walkover
+          ? a
+          : sets.isEmpty || status != null
+          ? null
+          : (setsA > setsB ? a : b),
       courtName: court,
       scheduleTime: at?.toUtc(),
       matchEndedAt: sets.isEmpty || status != null
@@ -136,6 +145,119 @@ List<TournamentMatchCardViewModel> grupoB({
     court: 'Quadra 3',
     at: DateTime.now().add(const Duration(minutes: 42)),
   ),
+];
+
+/// Um grupo como o gerador grava (`roundRobinRounds(...).flat()` em
+/// `category-bracket-builders.ts`): `round: 0` em TODO jogo, a rodada só existe
+/// na ordem de `matchNumber`. Em [results], por número de jogo, os sets; em
+/// [canceled], os cancelados.
+List<TournamentMatchCardViewModel> generatedGroup(
+  List<String> teams, {
+  String pool = 'B',
+  Map<int, List<(int, int)>> results = const {},
+  Set<int> canceled = const {},
+  int bestOf = 3,
+  int from = 0,
+  String? court,
+}) {
+  final order = [...teams, if (teams.length.isOdd) ''];
+  final n = order.length;
+  final cards = <TournamentMatchCardViewModel>[];
+  for (var r = 0; r < n - 1; r++) {
+    for (var i = 0; i < n ~/ 2; i++) {
+      final (a, b) = (order[i], order[n - 1 - i]);
+      if (a.isEmpty || b.isEmpty) continue;
+      final number = cards.length + 1;
+      final off = canceled.contains(number);
+      cards.add(
+        groupGame(
+          a,
+          b,
+          number: from + number,
+          round: 0,
+          type: 'group',
+          pool: pool,
+          bestOf: bestOf,
+          sets: off ? const [] : results[number] ?? const [],
+          status: off ? 'Canceled' : null,
+          court: court,
+        ),
+      );
+    }
+    order.insert(1, order.removeLast());
+  }
+  return cards;
+}
+
+/// "Todos contra todos" de quatro duplas em que perder a última deixa o atleta
+/// em 3º: fora da final, mas com a disputa de 3º pela frente.
+List<TournamentMatchCardViewModel> allPlayAll({
+  List<(int, int)> mine = const [],
+}) => [
+  ...generatedGroup(
+    const ['bd', 'rl', 'tg', myTeam],
+    results: {
+      1: const [(21, 15), (21, 15)],
+      2: const [(15, 21), (15, 21)],
+      3: const [(21, 15), (21, 15)],
+      4: const [(21, 15), (21, 15)],
+      5: const [(21, 15), (21, 15)],
+      6: mine,
+    },
+    court: 'Quadra 3',
+  ),
+  ...roundRobinFinals(),
+];
+
+/// Grupo de 3 com um jogo cancelado: o servidor não fecha a tabela.
+List<TournamentMatchCardViewModel> groupWithCanceled({bool mineDone = true}) =>
+    generatedGroup(
+      const [myTeam, 'rl', 'bd'],
+      canceled: const {1},
+      results: {
+        2: const [(21, 15), (21, 15)],
+        if (mineDone) 3: const [(21, 15), (21, 15)],
+      },
+    );
+
+/// Set único em que vencer por 2 pontos dá o 2º lugar e vencer por W.O., que
+/// não soma saldo, deixa o atleta em último.
+List<TournamentMatchCardViewModel> walkoverTrap() => generatedGroup(
+  const ['bd', 'tg', myTeam, 'rl'],
+  bestOf: 1,
+  results: const {
+    1: [(21, 16)],
+    2: [(21, 19)],
+    3: [(21, 19)],
+    4: [(21, 18)],
+    5: [(21, 19)],
+  },
+);
+
+/// A final e a disputa de 3º que o "todos contra todos" cria em cima da tabela.
+List<TournamentMatchCardViewModel> roundRobinFinals({
+  String pool = 'B',
+  bool thirdPlace = true,
+}) => [
+  groupGame(
+    '',
+    '',
+    number: 90,
+    pool: '',
+    type: 'Final',
+    descA: '1º Grupo $pool',
+    descB: '2º Grupo $pool',
+  ),
+  if (thirdPlace)
+    groupGame(
+      '',
+      '',
+      number: 91,
+      pool: '',
+      type: 'Third Place',
+      descA: '3º Grupo $pool',
+      descB: '4º Grupo $pool',
+    ),
 ];
 
 /// Um grupo de quatro duplas sem ninguém conhecido.

@@ -1,5 +1,4 @@
-import 'dart:math' as math;
-
+import '../tournament_group_standings_logic.dart';
 import '../tournament_match.dart';
 import '../tournament_match_display.dart';
 import '../tournament_match_status.dart';
@@ -8,11 +7,16 @@ import 'focus_scenarios.dart';
 /// A frase grande da seção Grupo, quando a partida que falta já permite uma:
 /// "Vença e você avança.".
 ///
-/// Só repete o que [roundScenariosOf] afirmou. `null` quando vencer não garante
+/// Só repete o que [roundScenariosOf] afirmou, e só se [holds] confirmar o
+/// desfecho (ver [focusAdvanceHoldsOnWalkover]). `null` quando vencer não garante
 /// nada: aí quem fala é a regra do grupo ("Dois avançam.").
-String? focusGroupVerdictOf(List<RoundScenario> scenarios) {
+String? focusGroupVerdictOf(
+  List<RoundScenario> scenarios, {
+  bool Function({required bool won})? holds,
+}) {
   bool advances({required bool won}) =>
-      scenarios.any((s) => s.won == won && s.qualifies == true);
+      scenarios.any((s) => s.won == won && s.qualifies == true) &&
+      (holds?.call(won: won) ?? true);
 
   if (!advances(won: true)) return null;
   // A quebra é do desenho: a consequência fica inteira na segunda linha.
@@ -20,6 +24,71 @@ String? focusGroupVerdictOf(List<RoundScenario> scenarios) {
       ? 'Você avança\nde qualquer jeito.'
       : 'Vença e\nvocê avança.';
 }
+
+/// Se o grupo terminou pelo critério do servidor, que só preenche a chave com
+/// TODOS os jogos completos e com vencedor. Um jogo cancelado não está pendente,
+/// mas também não fecha a tabela.
+bool focusGroupIsComplete(List<TournamentMatch> poolMatches) =>
+    poolMatches.isNotEmpty &&
+    isPoolRoundRobinComplete(
+      poolMatches.first.poolId.trim(),
+      teamIdsInPool(poolMatches),
+      poolMatches,
+    );
+
+/// Se a dupla ainda fica entre as [directSlots] primeiras, com o grupo completo,
+/// quando [mine] termina por W.O.
+///
+/// O W.O. apaga os sets e não soma saldo, e os extremos simulados por
+/// [roundScenariosOf] são todos de jogo jogado: em set único, a vitória mais
+/// apertada vale +2 e a por W.O. vale 0. Num empate decidido por saldo a
+/// colocação prometida cai.
+bool focusAdvanceHoldsOnWalkover({
+  required List<TournamentMatch> poolMatches,
+  required TournamentMatch mine,
+  required String myTeamId,
+  required bool won,
+  required int directSlots,
+}) {
+  final rival = mine.teamAId == myTeamId ? mine.teamBId : mine.teamAId;
+  final simulated = [
+    for (final m in poolMatches)
+      if (m.id != mine.id)
+        m
+      else
+        TournamentMatch(
+          id: m.id,
+          tournamentId: m.tournamentId,
+          categoryId: m.categoryId,
+          round: m.round,
+          matchType: m.matchType,
+          poolId: m.poolId,
+          teamAId: m.teamAId,
+          teamBId: m.teamBId,
+          status: TournamentMatchStatus.completed,
+          resultA: '',
+          resultB: '',
+          isGroupMatch: m.isGroupMatch,
+          matchNumber: m.matchNumber,
+          winnerId: won ? myTeamId : rival,
+          bestOf: m.bestOf,
+          scoringProfile: m.scoringProfile,
+        ),
+  ];
+  if (!focusGroupIsComplete(simulated)) return false;
+  final order = computePoolStandings(
+    mine.poolId.trim(),
+    teamIdsInPool(simulated),
+    simulated,
+  );
+  final index = order.indexOf(myTeamId);
+  return index >= 0 && index < directSlots;
+}
+
+/// O fim de grupo de quem ficou fora das vagas mas ainda joga: a disputa de 3º
+/// do "todos contra todos".
+String focusGroupPlacementNoteOf(int rank, String destination) =>
+    'Grupo encerrado em $rankº. Você ainda joga: ${destination.trim()}.';
 
 /// O texto de um meio-cartão VENCE/PERDE: o desfecho em cima, o detalhe embaixo.
 ({String title, String detail}) focusScenarioFaceOf(
@@ -48,6 +117,10 @@ String? focusGroupVerdictOf(List<RoundScenario> scenarios) {
         detail: _capitalized(target),
       );
     case false:
+      // Sem vaga entre os que avançam, mas com jogo pela frente (3º × 4º).
+      if (target.isNotEmpty) {
+        return (title: 'Termina em $rankº', detail: _capitalized(target));
+      }
       return (title: 'Fica fora', detail: scenario.text);
     case null:
       // "2º do grupo · a vaga depende…": posição certa, vaga não.
@@ -116,25 +189,38 @@ List<FocusGroupCut> focusGroupCutsOf({
   ];
 }
 
-/// Quantas rodadas do grupo fecharam, com TODOS os jogos encerrados.
+/// Se a vaga de [row] já é dela, para a fita dizer isso: a colocação só confirma
+/// com o grupo completo; antes, só a vaga que a posição não explica (veio da
+/// comparação com os outros grupos ou da chave já montada).
+bool focusGroupSlotConfirmed(
+  TournamentPoolStandingsGroup group,
+  TournamentPoolStandingsRow row,
+  List<FocusGroupCut> cuts,
+) {
+  if (!row.qualifies) return false;
+  if (group.isComplete || cuts.isEmpty) return true;
+  return cuts.any((c) => c.disputed && c.after == row.rank);
+}
+
+/// Quantas rodadas do grupo fecharam e quantas são.
 ///
-/// `poolCompletedRounds` conta a rodada assim que um jogo dela acaba, e a tela
-/// diria "3 de 3 rodadas" acima de "Vença e você avança.".
-int focusGroupClosedRoundsOf(List<TournamentMatch> poolMatches) {
-  final closed = <int, bool>{};
+/// Conta própria porque as compartilhadas erram aqui: `poolCompletedRounds` conta
+/// uma rodada gravada assim que um jogo dela acaba, e `poolTotalRounds` diz
+/// "times − 1", mas grupo ímpar tem uma rodada por time (sempre alguém folga).
+/// As duas saem de [poolRoundDisplayNumberOf], então todo jogo está em alguma
+/// rodada, e uma rodada só fecha com todos COMPLETOS: com jogo pendente ou
+/// cancelado nunca dá "3 de 3".
+({int closed, int total}) focusGroupRoundsOf(
+  List<TournamentMatch> poolMatches,
+) {
+  final rounds = <int, bool>{};
   for (final m in poolMatches) {
-    final over =
-        TournamentMatchStatus.isCompleted(m.status) ||
-        TournamentMatchStatus.isCanceled(m.status);
-    closed.update(
+    final over = TournamentMatchStatus.isCompleted(m.status);
+    rounds.update(
       poolRoundDisplayNumberOf(poolMatches, m),
       (soFar) => soFar && over,
       ifAbsent: () => over,
     );
   }
-  // Em grupo ímpar sem rodadas gravadas os blocos podem passar do total.
-  return math.min(
-    closed.values.where((c) => c).length,
-    poolTotalRounds(poolMatches),
-  );
+  return (closed: rounds.values.where((c) => c).length, total: rounds.length);
 }

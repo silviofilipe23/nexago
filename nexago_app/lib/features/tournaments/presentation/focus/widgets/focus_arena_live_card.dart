@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../../../core/theme/app_colors.dart';
@@ -7,6 +9,7 @@ import '../../../../../core/theme/app_typography.dart';
 import '../../../domain/focus/focus_arena_logic.dart';
 import '../../../domain/focus/focus_live_board.dart';
 import '../../../domain/focus/focus_views_logic.dart';
+import '../../../domain/tournament_match.dart';
 import '../../../domain/tournament_match_card_row.dart';
 import '../../../domain/tournament_match_card_view_model.dart';
 import '../../../domain/tournament_match_display.dart';
@@ -45,10 +48,40 @@ class FocusArenaLiveCard extends StatelessWidget {
   final VoidCallback onWatch;
   final VoidCallback onTap;
 
-  /// O cabeçalho é a única parte que cresce com a fonte do sistema; placar e
-  /// botões têm altura fixa e encolhem o que não couber.
-  static double heightOf(BuildContext context) =>
-      180 + MediaQuery.textScalerOf(context).scale(44);
+  static String _titleOf(TournamentMatch match) {
+    final court = matchCourtLabelForCard(match);
+    return court.isEmpty ? 'Em quadra' : court;
+  }
+
+  /// Altura comum dos cartões de [matches], com [width] de largura cada.
+  ///
+  /// O cabeçalho é a única parte que cresce, com a fonte do sistema e com o nome
+  /// de quadra que pede a segunda linha; placar e botões têm altura fixa.
+  static double heightOf(
+    BuildContext context, {
+    required double width,
+    required List<TournamentMatch> matches,
+  }) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final stacked = focusArenaStacksText(context);
+    final titleWidth =
+        width -
+        AppSpacing.lg * 2 -
+        (stacked ? 0 : AppSpacing.sm + _LivePill.width);
+    var title = 0.0;
+    for (final match in matches) {
+      final painter = TextPainter(
+        text: TextSpan(text: _titleOf(match), style: _Head.titleStyle),
+        textDirection: Directionality.of(context),
+        textScaler: scaler,
+        maxLines: _Head.titleMaxLines,
+      )..layout(maxWidth: titleWidth);
+      title = math.max(title, painter.height);
+      painter.dispose();
+    }
+    final pill = stacked ? _LivePill.height + AppSpacing.xs : 0;
+    return 184 + pill + (title + scaler.scale(12) * 1.3).ceilToDouble();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -60,8 +93,7 @@ class FocusArenaLiveCard extends StatelessWidget {
         ? null
         : focusLiveBoardOf(match, iAmA: aOnTop);
 
-    final court = matchCourtLabelForCard(match);
-    final title = court.isEmpty ? 'Em quadra' : court;
+    final title = _titleOf(match);
     final category = [
       if (categoryName.trim().isNotEmpty) categoryName.trim(),
       if (phase.isNotEmpty && !match.isPoolMatch && !match.isKingOfCourt) phase,
@@ -198,6 +230,15 @@ class _Head extends StatelessWidget {
   final String set;
   final TournamentMatchRowStage? stage;
 
+  static const int titleMaxLines = 2;
+  static final TextStyle titleStyle = AppTypography.soraRegular(
+    fontSize: 18,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.3,
+    height: 1.25,
+    color: AppColors.onSurface,
+  );
+
   @override
   Widget build(BuildContext context) {
     final meta = AppTypography.soraRegular(
@@ -206,66 +247,64 @@ class _Head extends StatelessWidget {
       height: 1.3,
       color: FocusPalette.avatarMate,
     );
-    return Row(
+    final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        Text(
+          title,
+          maxLines: titleMaxLines,
+          overflow: TextOverflow.ellipsis,
+          style: titleStyle,
+        ),
+        const SizedBox(height: 2),
+        LayoutBuilder(
+          builder: (context, constraints) => Row(
             children: [
-              // Encolhe: "Quadra…" cortado não diz qual é a quadra.
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  style: AppTypography.soraRegular(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.3,
-                    height: 1.25,
-                    color: AppColors.onSurface,
+              // Quem encolhe é a categoria: o set diz em que pé está o jogo.
+              if (category.isNotEmpty)
+                Flexible(
+                  child: Text(
+                    category,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: meta.copyWith(
+                      color: switch (stage) {
+                        TournamentMatchRowStage.grandFinal => kMatchCardGold,
+                        TournamentMatchRowStage.thirdPlace => kMatchCardBronze,
+                        null => null,
+                      },
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              LayoutBuilder(
-                builder: (context, constraints) => Row(
-                  children: [
-                    // Quem encolhe é a categoria: o set diz em que pé está o jogo.
-                    if (category.isNotEmpty)
-                      Flexible(
-                        child: Text(
-                          category,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: meta.copyWith(
-                            color: switch (stage) {
-                              TournamentMatchRowStage.grandFinal =>
-                                kMatchCardGold,
-                              TournamentMatchRowStage.thirdPlace =>
-                                kMatchCardBronze,
-                              null => null,
-                            },
-                          ),
-                        ),
-                      ),
-                    if (set.isNotEmpty)
-                      ConstrainedBox(
-                        constraints: constraints,
-                        child: Text(
-                          category.isEmpty ? set : ' · $set',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: meta,
-                        ),
-                      ),
-                  ],
+              if (set.isNotEmpty)
+                ConstrainedBox(
+                  constraints: constraints,
+                  child: Text(
+                    category.isEmpty ? set : ' · $set',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: meta,
+                  ),
                 ),
-              ),
             ],
           ),
         ),
+      ],
+    );
+    if (focusArenaStacksText(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _LivePill(),
+          const SizedBox(height: AppSpacing.xs),
+          text,
+        ],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: text),
         const SizedBox(width: AppSpacing.sm),
         const _LivePill(),
       ],
@@ -276,30 +315,38 @@ class _Head extends StatelessWidget {
 class _LivePill extends StatelessWidget {
   const _LivePill();
 
+  /// Fixa, para a altura do cartão saber quanto sobra para o nome da quadra.
+  static const double width = 84;
+  static const double height = 24;
+
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 24,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
+      height: height,
+      width: width,
       decoration: const BoxDecoration(
         color: AppColors.live,
         borderRadius: AppRadii.pillAll,
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const TournamentMatchCardLiveDot(color: AppColors.canvas),
-          const SizedBox(width: 6),
-          Text(
-            'AO VIVO',
-            textScaler: TextScaler.noScaling,
-            style: AppTypography.soraRegular(
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              color: AppColors.canvas,
+      alignment: Alignment.center,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const TournamentMatchCardLiveDot(color: AppColors.canvas),
+            const SizedBox(width: 6),
+            Text(
+              'AO VIVO',
+              textScaler: TextScaler.noScaling,
+              style: AppTypography.soraRegular(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                color: AppColors.canvas,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

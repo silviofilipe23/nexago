@@ -13,11 +13,12 @@ import '../focus_palette.dart';
 class FocusArenaCarousel extends StatelessWidget {
   const FocusArenaCarousel({
     super.key,
-    required this.height,
+    required this.heightOf,
     required this.children,
   });
 
-  final double height;
+  /// Altura comum dos cartões, dada a largura de cada um.
+  final double Function(double cardWidth) heightOf;
 
   /// Cada cartão com `key` própria: a ordem muda quando um jogo termina.
   final List<Widget> children;
@@ -26,15 +27,18 @@ class FocusArenaCarousel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (children.length == 1) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
-        child: SizedBox(height: height, child: children.single),
-      );
-    }
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
+        if (children.length == 1) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
+            child: SizedBox(
+              height: heightOf(width - AppSpacing.screenH * 2),
+              child: children.single,
+            ),
+          );
+        }
         // Em tela estreita a ponta encolhe para o placar não perder espaço.
         final peek = width < 360 ? 36.0 : 64.0;
         final viewport = width - AppSpacing.screenH - _gap;
@@ -42,7 +46,7 @@ class FocusArenaCarousel extends StatelessWidget {
         return _Pager(
           // Outra largura (girou, dobrou) pede outro controlador.
           key: ValueKey(fraction),
-          height: height,
+          height: heightOf(viewport * fraction - _gap),
           viewportFraction: fraction,
           gap: _gap,
           children: children,

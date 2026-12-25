@@ -44,6 +44,54 @@ class FocusArenaQueueStrip extends StatelessWidget {
         final labeled =
             highlighted &&
             constraints.maxWidth >= scaler.scale(_labeledMinWidth);
+        final timeView = ExcludeSemantics(
+          child: _Time(
+            time: time,
+            big: highlighted,
+            color: isMine && !highlighted ? AppColors.brand : foreground,
+          ),
+        );
+        final matchup = ExcludeSemantics(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                text.title,
+                // Quatro nomes compridos em 320 px: a fita cresce,
+                // porque cortar esconderia justamente o adversário.
+                maxLines: 6,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.soraRegular(
+                  fontSize: highlighted ? 15 : 13,
+                  height: 1.3,
+                  color: foreground,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                text.meta,
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.soraRegular(
+                  fontSize: 12,
+                  height: 1.3,
+                  fontWeight: highlighted ? FontWeight.w600 : FontWeight.w400,
+                  color: highlighted
+                      ? AppColors.canvas
+                      : AppColors.onSurfaceMuted,
+                ),
+              ),
+            ],
+          ),
+        );
+        final bell = FocusArenaBell(
+          match: match,
+          labeled: labeled,
+          compactWhenFollowing: highlighted,
+          spokenMatch: text.meta,
+          color: highlighted ? AppColors.canvas : FocusPalette.deckNear,
+        );
         return FocusArenaSurface(
           semanticLabel: [
             if (isMine) 'Sua partida',
@@ -68,66 +116,30 @@ class FocusArenaQueueStrip extends StatelessWidget {
                 10,
                 AppSpacing.sm,
               ),
-              child: Row(
-                children: [
-                  ExcludeSemantics(
-                    child: _Time(
-                      time: time,
-                      big: highlighted,
-                      color: isMine && !highlighted
-                          ? AppColors.brand
-                          : foreground,
+              child: focusArenaStacksText(context)
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Flexible(child: timeView),
+                            bell,
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        matchup,
+                      ],
+                    )
+                  : Row(
+                      children: [
+                        timeView,
+                        const SizedBox(width: 14),
+                        Expanded(child: matchup),
+                        bell,
+                      ],
                     ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: ExcludeSemantics(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            text.title,
-                            // Quatro nomes compridos em 320 px: a fita cresce,
-                            // porque cortar esconderia justamente o adversário.
-                            maxLines: 6,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.soraRegular(
-                              fontSize: highlighted ? 15 : 13,
-                              height: 1.3,
-                              color: foreground,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            text.meta,
-                            maxLines: 4,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.soraRegular(
-                              fontSize: 12,
-                              height: 1.3,
-                              fontWeight: highlighted
-                                  ? FontWeight.w600
-                                  : FontWeight.w400,
-                              color: highlighted
-                                  ? AppColors.canvas
-                                  : AppColors.onSurfaceMuted,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  FocusArenaBell(
-                    match: match,
-                    labeled: labeled,
-                    spokenMatch: text.meta,
-                    color: highlighted
-                        ? AppColors.canvas
-                        : FocusPalette.deckNear,
-                  ),
-                ],
-              ),
             ),
           ),
         );

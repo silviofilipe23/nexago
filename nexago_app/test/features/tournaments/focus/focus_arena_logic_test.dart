@@ -173,6 +173,14 @@ void main() {
       );
     });
 
+    test('transmissão no ar sem jogo: é a arena que está ao vivo', () {
+      expect(focusArenaTitle(const [], streaming: true), 'Arena ao vivo');
+      expect(
+        focusArenaTitle([_match(id: 'a', courtName: '1')], streaming: true),
+        '1 quadra ao vivo',
+      );
+    });
+
     test('dois jogos abertos na mesma quadra são uma quadra', () {
       expect(
         focusArenaTitle([

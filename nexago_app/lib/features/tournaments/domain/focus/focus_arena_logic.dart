@@ -11,7 +11,10 @@ import '../tournament_matches_logic.dart';
 /// Conta QUADRAS, não partidas: se o dado trouxer dois jogos abertos na mesma
 /// quadra (a mesa esqueceu de encerrar um), o título não inventa uma quadra a
 /// mais. Jogo sem quadra marcada conta como uma, porque em alguma ele está.
-String focusArenaTitle(List<TournamentMatch> live) {
+///
+/// Com a transmissão no ar ([streaming]) e nenhum jogo em quadra, "Nenhum jogo"
+/// em cima do vídeo AO VIVO pareceria erro: o que está ao vivo é a arena.
+String focusArenaTitle(List<TournamentMatch> live, {bool streaming = false}) {
   final courts = <String>{};
   var unknown = 0;
   for (final m in live) {
@@ -24,7 +27,7 @@ String focusArenaTitle(List<TournamentMatch> live) {
     }
   }
   return switch (courts.length + unknown) {
-    0 => 'Nenhum jogo agora',
+    0 => streaming ? 'Arena ao vivo' : 'Nenhum jogo agora',
     1 => '1 quadra ao vivo',
     final n => '$n quadras ao vivo',
   };

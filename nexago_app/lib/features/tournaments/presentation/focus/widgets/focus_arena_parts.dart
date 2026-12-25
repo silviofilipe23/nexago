@@ -13,6 +13,11 @@ import 'focus_glyph.dart';
 
 /// Peças que o cartão de quadra e a fita da fila dividem na seção Arena.
 
+/// Fonte do sistema grande a ponto de partir palavras no meio se o texto dividir
+/// a linha com selo, hora ou sino: aí ele ganha a largura inteira.
+bool focusArenaStacksText(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(10) > 15;
+
 /// O nome de um lado, ou `null` sem dupla definida.
 ///
 /// Slot do mata-mata com origem conhecida mostra a origem ("Vencedor do jogo
@@ -35,7 +40,8 @@ List<String>? focusArenaSideLines(
   return lines.first.isEmpty ? null : lines;
 }
 
-/// Pílula ou círculo de 44 px dentro de um alvo de toque de 48.
+/// Pílula ou círculo de 44 px dentro de um alvo de toque de 48. O círculo [big]
+/// ocupa o alvo inteiro.
 class FocusArenaButton extends StatelessWidget {
   const FocusArenaButton({
     super.key,
@@ -69,6 +75,7 @@ class FocusArenaButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = label;
+    final inset = big && text == null ? 0.0 : 2.0;
     final content = Row(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -108,15 +115,15 @@ class FocusArenaButton extends StatelessWidget {
           customBorder: const StadiumBorder(),
           child: Padding(
             padding: EdgeInsets.symmetric(
-              vertical: 2,
-              horizontal: text == null ? 2 : 0,
+              vertical: inset,
+              horizontal: text == null ? inset : 0,
             ),
             child: Ink(
-              height: 44,
+              height: 48 - inset * 2,
               width: expand
                   ? double.infinity
                   : text == null
-                  ? 44
+                  ? 48 - inset * 2
                   : null,
               padding: EdgeInsets.symmetric(horizontal: text == null ? 0 : 14),
               decoration: BoxDecoration(
@@ -148,6 +155,7 @@ class FocusArenaBell extends StatelessWidget {
     required this.match,
     required this.color,
     this.labeled = false,
+    this.compactWhenFollowing = false,
     this.spokenMatch = '',
     this.leadingGap = AppSpacing.sm,
   });
@@ -157,6 +165,10 @@ class FocusArenaBell extends StatelessWidget {
 
   /// Com "Seguir"/"Seguindo" ao lado do sino.
   final bool labeled;
+
+  /// Já seguindo, o rótulo cumpriu o papel e devolve o espaço ao confronto: fica
+  /// só o sino cheio, num círculo maior.
+  final bool compactWhenFollowing;
 
   /// De que partida é o sino, para o leitor de tela ("Quadra 1 · Jogo 15"): numa
   /// lista, dez botões "Seguir partida" iguais não dizem nada.
@@ -168,12 +180,20 @@ class FocusArenaBell extends StatelessWidget {
     return FollowMatchButton(
       match: match,
       builder: (context, {required following, required onToggle}) {
-        final action = following ? 'Deixar de seguir' : 'Seguir partida';
+        final compact = following && compactWhenFollowing;
+        final action = compact
+            ? 'Seguindo, toque para deixar de seguir'
+            : following
+            ? 'Deixar de seguir'
+            : 'Seguir partida';
         return Padding(
           padding: EdgeInsets.only(left: leadingGap),
           child: FocusArenaButton(
             glyph: following ? FocusGlyph.bellOn : FocusGlyph.bell,
-            label: labeled ? (following ? 'Seguindo' : 'Seguir') : null,
+            big: compact,
+            label: labeled && !compact
+                ? (following ? 'Seguindo' : 'Seguir')
+                : null,
             color: color,
             foreground: AppColors.onSurface,
             tooltip: action,

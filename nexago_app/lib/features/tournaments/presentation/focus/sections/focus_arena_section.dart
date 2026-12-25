@@ -1,9 +1,8 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../../core/layout/nexa_content_width.dart';
 import '../../../../../core/router/routes.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_motion.dart';
@@ -239,15 +238,16 @@ class _FocusArenaSectionState extends ConsumerState<FocusArenaSection> {
       _playerOpen = true;
     }
 
-    return LayoutBuilder(
-      builder: (context, constraints) => ListView(
+    // Dentro de uma casca que já limite a largura, a folga aqui é zero.
+    return NexaReadableInset(
+      builder: (context, inset) => ListView(
         controller: _scroll,
         // Sem corte reto no topo: quem apaga o que sobe é o degradê do cabeçalho.
         clipBehavior: Clip.none,
         padding: EdgeInsets.fromLTRB(
-          _gutterOf(constraints.maxWidth),
+          inset,
           0,
-          _gutterOf(constraints.maxWidth),
+          inset,
           focusBottomClearance(context),
         ),
         children: [
@@ -255,7 +255,7 @@ class _FocusArenaSectionState extends ConsumerState<FocusArenaSection> {
             child: Semantics(
               header: true,
               child: Text(
-                focusArenaTitle(live),
+                focusArenaTitle(live, streaming: stream != null),
                 style: AppTypography.displayL.copyWith(
                   color: AppColors.onSurface,
                 ),
@@ -292,7 +292,11 @@ class _FocusArenaSectionState extends ConsumerState<FocusArenaSection> {
               )
             else
               FocusArenaCarousel(
-                height: FocusArenaLiveCard.heightOf(context),
+                heightOf: (cardWidth) => FocusArenaLiveCard.heightOf(
+                  context,
+                  width: cardWidth,
+                  matches: live,
+                ),
                 children: [
                   for (final match in live)
                     FocusArenaLiveCard(
@@ -364,9 +368,6 @@ class _FocusArenaSectionState extends ConsumerState<FocusArenaSection> {
   ) => stream.courtLabel(
     all.map((m) => (courtId: m.courtId, courtName: m.courtName)),
   );
-
-  /// Em tablet a coluna fica na largura de um celular grande, como no Agora.
-  static double _gutterOf(double width) => math.max(0, (width - 560) / 2);
 }
 
 class _Inset extends StatelessWidget {

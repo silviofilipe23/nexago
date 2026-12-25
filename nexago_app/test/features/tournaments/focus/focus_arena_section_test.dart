@@ -1,12 +1,15 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nexago_app/core/auth/auth_providers.dart';
+import 'package:nexago_app/core/layout/nexa_breakpoints.dart';
 import 'package:nexago_app/core/router/routes.dart';
 import 'package:nexago_app/features/tournaments/data/followed_matches_repository.dart';
 import 'package:nexago_app/features/tournaments/domain/followed_match.dart';
@@ -19,6 +22,7 @@ import 'package:nexago_app/features/tournaments/presentation/focus/focus_primary
 import 'package:nexago_app/features/tournaments/presentation/focus/sections/focus_arena_section.dart';
 import 'package:nexago_app/features/tournaments/presentation/focus/widgets/focus_arena_live_card.dart';
 import 'package:nexago_app/features/tournaments/presentation/focus/widgets/focus_arena_queue_strip.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_match_live_badge.dart';
 
 import 'focus_passe_arena_fixtures.dart';
 import 'focus_passe_fixtures.dart';
@@ -66,8 +70,47 @@ class _FakeFollows implements FollowedMatchesRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _VideoProbe extends StatefulWidget {
+  const _VideoProbe(this.log);
+
+  final List<String> log;
+
+  @override
+  State<_VideoProbe> createState() => _VideoProbeState();
+}
+
+class _VideoProbeState extends State<_VideoProbe> {
+  @override
+  void initState() {
+    super.initState();
+    widget.log.add('abre');
+  }
+
+  @override
+  void dispose() {
+    widget.log.add('fecha');
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox(height: 200);
+}
+
 void main() {
-  setUpAll(() => initializeDateFormatting('pt_BR'));
+  // Com as fontes de verdade: a de teste é quadrada, e "cabe numa linha" ou "não
+  // estoura" medido nela não diz nada sobre o aparelho.
+  setUpAll(() async {
+    await initializeDateFormatting('pt_BR');
+    for (final (family, file) in const [
+      ('Sora', 'Sora/Sora-Variable'),
+      ('JetBrains Mono', 'JetBrainsMono/JetBrainsMono-ExtraBold'),
+    ]) {
+      final bytes = File('assets/fonts/$file.ttf').readAsBytesSync();
+      await (FontLoader(
+        family,
+      )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+    }
+  });
 
   testWidgets('o sino segue de verdade; o toque no cartão e na fita abre a '
       'partida', (tester) async {
@@ -280,6 +323,77 @@ void main() {
     });
   });
 
+  group('transmissão e o resto do Focus', () {
+    testWidgets('sem jogo em quadra, o título é da arena', (tester) async {
+      await pumpPasse(tester, arenaApp(arenaQueue(), stream: arenaStream));
+
+      expect(find.text('Arena ao vivo'), findsOneWidget);
+      expect(find.text('Nenhum jogo agora'), findsNothing);
+      expect(
+        tester
+            .getTopLeft(find.text('Nenhuma partida em quadra neste momento.'))
+            .dy,
+        greaterThan(tester.getBottomLeft(find.byKey(arenaVideoKey)).dy),
+      );
+    });
+
+    // Trocar de aba nunca desmontou o player: a casca guarda as seções vivas,
+    // e a volta não recomeça o vídeo nem cria outro.
+    testWidgets('trocar de aba com o vídeo aberto mantém o MESMO player', (
+      tester,
+    ) async {
+      final log = <String>[];
+      await pumpPasse(
+        tester,
+        arenaApp(
+          [liveCentral, ...arenaQueue()],
+          stream: arenaStream,
+          video: (_) => _VideoProbe(log),
+        ),
+      );
+      await tester.tap(find.text('Assistir'));
+      await _settle(tester);
+      expect(log, ['abre']);
+
+      await tester.tap(find.byKey(const ValueKey('focus-dock-agora')));
+      await _settle(tester);
+      expect(find.byType(_VideoProbe), findsNothing);
+      expect(find.byType(_VideoProbe, skipOffstage: false), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('focus-dock-arena')));
+      await _settle(tester);
+      expect(find.byType(_VideoProbe), findsOneWidget);
+      expect(log, ['abre']);
+
+      await tester.tap(find.text('Fechar vídeo'));
+      await _settle(tester);
+      expect(log, ['abre', 'fecha']);
+    });
+  });
+
+  testWidgets(
+    'tela larga: coluna de leitura do app; aninhada, sem folga extra',
+    (tester) async {
+      await pumpPasse(
+        tester,
+        arenaApp([liveCourt1]),
+        size: const Size(1000, 1100),
+      );
+      expect(
+        tester.getSize(_live('q1')).width,
+        NexaBreakpoints.readableContentWidth - 40,
+      );
+
+      await tester.pumpWidget(const SizedBox());
+      await pumpPasse(
+        tester,
+        Center(child: SizedBox(width: 560, child: arenaApp([liveCourt1]))),
+        size: const Size(1000, 1100),
+      );
+      expect(tester.getSize(_live('q1')).width, 520);
+    },
+  );
+
   group('a seguir', () {
     testWidgets('a do atleta é a fita dele; as outras, compactas', (
       tester,
@@ -317,13 +431,27 @@ void main() {
 
     testWidgets('sino: seguindo muda o rótulo e o anúncio', (tester) async {
       final semantics = tester.ensureSemantics();
-      await pumpPasse(tester, arenaApp(arenaQueue(), following: {'mine'}));
+      await pumpPasse(
+        tester,
+        arenaApp(arenaQueue(), following: {'mine', 's15'}),
+      );
 
-      expect(find.text('Seguindo'), findsOneWidget);
+      // Na fita do atleta o rótulo sai para o confronto caber numa linha.
+      const label = 'Seguindo, toque para deixar de seguir';
+      expect(find.text('Seguindo'), findsNothing);
+      expect(find.byTooltip(label), findsOneWidget);
+      expect(
+        tester.getSize(find.bySemanticsLabel('$label. Quadra 3, Jogo 14')),
+        const Size(48, 48),
+      );
+      expect(
+        tester.getSize(find.text('Você × Rafa\u00A0&\u00A0Leo')).height,
+        lessThan(24),
+      );
       expect(find.byTooltip('Deixar de seguir'), findsOneWidget);
-      expect(find.byTooltip('Seguir partida'), findsNWidgets(2));
+      expect(find.byTooltip('Seguir partida'), findsOneWidget);
       final bell = find.bySemanticsLabel(
-        'Seguir partida. Quadra 1, Jogo 15, Masculino C',
+        'Deixar de seguir. Quadra 1, Jogo 15, Masculino C',
       );
       expect(tester.getSize(bell).height, greaterThanOrEqualTo(48));
       expect(tester.getSize(bell).width, greaterThanOrEqualTo(48));
@@ -447,7 +575,7 @@ void main() {
     expect(find.text('A definir'), findsNothing);
   });
 
-  for (final scale in [1.0, 1.3]) {
+  for (final scale in [1.0, 1.3, 2.0]) {
     testWidgets('320 px com nomes longos, texto em ${scale}x', (tester) async {
       const a = ['Maria Eduarda', 'Ana Carolina'];
       const b = ['Fernanda Beatriz', 'Júlia Gabriela'];
@@ -475,8 +603,20 @@ void main() {
         size: const Size(320, 640),
       );
       expect(find.text('12 quadras ao vivo'), findsOneWidget);
-      await tester.dragFrom(const Offset(160, 160), const Offset(0, -900));
-      await _settle(tester);
+      // Duas linhas no tamanho pedido pelo sistema, com o selo no topo.
+      final court = find.text('Quadra Central Patrocinador 0');
+      expect(
+        tester.getRect(court).height,
+        moreOrLessEquals(2 * 18 * 1.25 * scale, epsilon: 1.5),
+      );
+      expect(
+        tester.getTopLeft(find.byType(TournamentMatchCardLiveDot).first).dy,
+        lessThan(tester.getTopLeft(court).dy + 24),
+      );
+      for (var i = 0; i < 4; i++) {
+        await tester.dragFrom(const Offset(160, 160), const Offset(0, -900));
+        await _settle(tester);
+      }
       expect(tester.takeException(), isNull);
       // A última fita termina acima da pílula e do dock.
       expect(tester.getBottomLeft(_next('s2')).dy, lessThan(640 - 34 - 72));

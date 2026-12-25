@@ -157,6 +157,7 @@ Widget arenaApp(
   Set<String> following = const {},
   Map<String, String> myTeams = const {'cat': myTeam},
   double textScale = 1,
+  Widget Function(bool autoplay)? video,
 }) => ProviderScope(
   overrides: [
     tournamentDetailProvider(
@@ -176,11 +177,13 @@ Widget arenaApp(
       isFollowingMatchProvider(id).overrideWith((ref) => true),
     // O player real é uma WebView, que não existe no teste de widget.
     liveStreamVideoBuilderProvider.overrideWithValue(
-      (context, {required videoId, required autoplay}) => ColoredBox(
-        key: arenaVideoKey,
-        color: Colors.black,
-        child: Text('vídeo${autoplay ? ' autoplay' : ''}'),
-      ),
+      (context, {required videoId, required autoplay}) =>
+          video?.call(autoplay) ??
+          ColoredBox(
+            key: arenaVideoKey,
+            color: Colors.black,
+            child: Text('vídeo${autoplay ? ' autoplay' : ''}'),
+          ),
     ),
   ],
   child: MaterialApp(

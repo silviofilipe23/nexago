@@ -395,12 +395,23 @@ void main() {
     await pumpGrupo(tester, groupWithCanceled(mineDone: false));
     expect(find.textContaining('avança.'), findsNothing);
     expect(find.text('Dois avançam.'), findsOneWidget);
+    expect(find.textContaining('Avança em'), findsNothing);
+    expect(find.text('Em aberto'), findsNWidgets(2));
   });
 
-  testWidgets('vitória por W.O. perderia a vaga: não promete', (tester) async {
+  testWidgets('vitória por W.O. perderia a vaga: nem título nem cartão '
+      'prometem', (tester) async {
     await pumpGrupo(tester, walkoverTrap());
     expect(find.text('Vença e\nvocê avança.'), findsNothing);
     expect(find.text('Dois avançam.'), findsOneWidget);
+    expect(find.text('Avança em 2º'), findsNothing);
+    expect(find.text('Em aberto'), findsOneWidget);
+    expect(
+      find.text('Depende do placar: por W.O. a vaga não é garantida.'),
+      findsOneWidget,
+    );
+    // Perder deixa em último de qualquer forma: o cartão segue afirmando.
+    expect(find.text('Fica fora'), findsOneWidget);
   });
 
   testWidgets('vaga confirmada tem um sinal além da cor', (tester) async {

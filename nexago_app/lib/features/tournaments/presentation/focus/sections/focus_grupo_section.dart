@@ -201,13 +201,22 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
               .toList();
 
     final myPending = _myPendingMatch(myPoolMatches, myTeamId);
-    final scenarios = myPending == null
+    // O título e os cartões leem a mesma lista, para não se contradizerem.
+    final scenarios = myPending == null || myTeamId == null
         ? const <RoundScenario>[]
-        : roundScenariosOf(
-            matches: categoryMatches,
-            poolId: poolId,
+        : focusScenariosCheckedByWalkover(
+            roundScenariosOf(
+              matches: categoryMatches,
+              poolId: poolId,
+              myTeamId: myTeamId,
+              myMatchId: myPending.id,
+              qualifiersPerGroup: qualifiers,
+              overallQualifiers: overallQualifiers,
+              extraQualifiers: isExtra ? extraQualifiers : 0,
+            ),
+            poolMatches: myPoolMatches,
+            mine: myPending,
             myTeamId: myTeamId,
-            myMatchId: myPending.id,
             qualifiersPerGroup: qualifiers,
             overallQualifiers: overallQualifiers,
             extraQualifiers: isExtra ? extraQualifiers : 0,
@@ -316,20 +325,7 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
         ? rule
         : advanced
         ? 'Você avançou para o mata-mata.'
-        : focusGroupVerdictOf(
-                scenarios,
-                holds: ({required won}) =>
-                    myPending != null &&
-                    myTeamId != null &&
-                    focusAdvanceHoldsOnWalkover(
-                      poolMatches: myPoolMatches,
-                      mine: myPending,
-                      myTeamId: myTeamId,
-                      won: won,
-                      directSlots: isExtra ? qualifiers - 1 : qualifiers,
-                    ),
-              ) ??
-              rule;
+        : focusGroupVerdictOf(scenarios) ?? rule;
 
     final cuts = focusGroupCutsOf(
       rowCount: visibleGroup?.rows.length ?? 0,

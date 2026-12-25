@@ -7,16 +7,12 @@ import 'focus_scenarios.dart';
 /// A frase grande da seção Grupo, quando a partida que falta já permite uma:
 /// "Vença e você avança.".
 ///
-/// Só repete o que [roundScenariosOf] afirmou, e só se [holds] confirmar o
-/// desfecho (ver [focusAdvanceHoldsOnWalkover]). `null` quando vencer não garante
-/// nada: aí quem fala é a regra do grupo ("Dois avançam.").
-String? focusGroupVerdictOf(
-  List<RoundScenario> scenarios, {
-  bool Function({required bool won})? holds,
-}) {
+/// Só repete o que os cenários afirmam, já conferidos por
+/// [focusScenariosCheckedByWalkover], os mesmos dos cartões. `null` quando
+/// vencer não garante nada: aí quem fala é a regra do grupo ("Dois avançam.").
+String? focusGroupVerdictOf(List<RoundScenario> scenarios) {
   bool advances({required bool won}) =>
-      scenarios.any((s) => s.won == won && s.qualifies == true) &&
-      (holds?.call(won: won) ?? true);
+      scenarios.any((s) => s.won == won && s.qualifies == true);
 
   if (!advances(won: true)) return null;
   // A quebra é do desenho: a consequência fica inteira na segunda linha.
@@ -36,54 +32,93 @@ bool focusGroupIsComplete(List<TournamentMatch> poolMatches) =>
       poolMatches,
     );
 
-/// Se a dupla ainda fica entre as [directSlots] primeiras, com o grupo completo,
-/// quando [mine] termina por W.O.
+/// Os cenários de [roundScenariosOf] conferidos contra o desfecho que ele não
+/// simula: a partida [mine] decidida por W.O.
 ///
-/// O W.O. apaga os sets e não soma saldo, e os extremos simulados por
-/// [roundScenariosOf] são todos de jogo jogado: em set único, a vitória mais
-/// apertada vale +2 e a por W.O. vale 0. Num empate decidido por saldo a
-/// colocação prometida cai.
-bool focusAdvanceHoldsOnWalkover({
+/// O W.O. apaga os sets e não soma saldo, e os extremos simulados lá são todos
+/// de jogo jogado: em set único, a vitória mais apertada vale +2 e a por W.O.
+/// vale 0. Num empate decidido por saldo a colocação prometida cai. Aí o cenário
+/// perde a posição e, se a vaga também muda, volta a ficar em aberto.
+///
+/// Também não afirma nada quando nem esta partida completa o grupo (há jogo
+/// cancelado): o servidor não fecha a tabela.
+List<RoundScenario> focusScenariosCheckedByWalkover(
+  List<RoundScenario> scenarios, {
   required List<TournamentMatch> poolMatches,
   required TournamentMatch mine,
   required String myTeamId,
-  required bool won,
-  required int directSlots,
+  required int qualifiersPerGroup,
+  int overallQualifiers = 0,
+  int extraQualifiers = 0,
 }) {
-  final rival = mine.teamAId == myTeamId ? mine.teamBId : mine.teamAId;
-  final simulated = [
-    for (final m in poolMatches)
-      if (m.id != mine.id)
-        m
-      else
-        TournamentMatch(
-          id: m.id,
-          tournamentId: m.tournamentId,
-          categoryId: m.categoryId,
-          round: m.round,
-          matchType: m.matchType,
-          poolId: m.poolId,
-          teamAId: m.teamAId,
-          teamBId: m.teamBId,
-          status: TournamentMatchStatus.completed,
-          resultA: '',
-          resultB: '',
-          isGroupMatch: m.isGroupMatch,
-          matchNumber: m.matchNumber,
-          winnerId: won ? myTeamId : rival,
-          bestOf: m.bestOf,
-          scoringProfile: m.scoringProfile,
-        ),
-  ];
-  if (!focusGroupIsComplete(simulated)) return false;
-  final order = computePoolStandings(
-    mine.poolId.trim(),
-    teamIdsInPool(simulated),
-    simulated,
-  );
-  final index = order.indexOf(myTeamId);
-  return index >= 0 && index < directSlots;
+  // A mesma régua de `roundScenariosOf`: `null` = depende dos outros grupos.
+  bool? qualifiesAt(int rank) {
+    if (overallQualifiers > 0) return null;
+    if (extraQualifiers > 0 && qualifiersPerGroup >= 2) {
+      return rank == qualifiersPerGroup ? null : rank < qualifiersPerGroup;
+    }
+    return rank <= qualifiersPerGroup;
+  }
+
+  RoundScenario check(RoundScenario s) {
+    if (s.rank == null) return s;
+    RoundScenario without({bool? qualifies, required String text}) =>
+        RoundScenario(won: s.won, rank: null, qualifies: qualifies, text: text);
+
+    final simulated = [
+      for (final m in poolMatches)
+        m.id == mine.id ? _asWalkover(m, myTeamId, won: s.won) : m,
+    ];
+    if (!focusGroupIsComplete(simulated)) {
+      return without(
+        text: 'O grupo tem jogo sem resultado: a posição ainda pode mudar.',
+      );
+    }
+    final rank =
+        computePoolStandings(
+          mine.poolId.trim(),
+          teamIdsInPool(simulated),
+          simulated,
+        ).indexOf(myTeamId) +
+        1;
+    if (rank == s.rank) return s;
+
+    if (s.qualifies == true && qualifiesAt(rank) == true) {
+      return without(qualifies: true, text: 'A posição depende do placar.');
+    }
+    // Sem vaga garantida, nem "fica fora": o 3º ou o 4º pode ainda ter jogo.
+    return without(
+      text: s.qualifies == true
+          ? 'Depende do placar: por W.O. a vaga não é garantida.'
+          : 'Depende do placar: por W.O. a posição muda.',
+    );
+  }
+
+  return [for (final s in scenarios) check(s)];
 }
+
+TournamentMatch _asWalkover(
+  TournamentMatch m,
+  String myTeamId, {
+  required bool won,
+}) => TournamentMatch(
+  id: m.id,
+  tournamentId: m.tournamentId,
+  categoryId: m.categoryId,
+  round: m.round,
+  matchType: m.matchType,
+  poolId: m.poolId,
+  teamAId: m.teamAId,
+  teamBId: m.teamBId,
+  status: TournamentMatchStatus.completed,
+  resultA: '',
+  resultB: '',
+  isGroupMatch: m.isGroupMatch,
+  matchNumber: m.matchNumber,
+  winnerId: (m.teamAId == myTeamId) == won ? m.teamAId : m.teamBId,
+  bestOf: m.bestOf,
+  scoringProfile: m.scoringProfile,
+);
 
 /// O fim de grupo de quem ficou fora das vagas mas ainda joga: a disputa de 3º
 /// do "todos contra todos".
@@ -103,7 +138,8 @@ String focusGroupPlacementNoteOf(int rank, String destination) =>
       '',
     );
     return (
-      title: 'Em aberto',
+      // A vaga pode ser certa e só a posição variar.
+      title: scenario.qualifies == true ? 'Avança' : 'Em aberto',
       detail: text.isEmpty ? '' : text[0].toUpperCase() + text.substring(1),
     );
   }

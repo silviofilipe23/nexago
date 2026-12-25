@@ -60,18 +60,6 @@ void main() {
     });
   });
 
-  test('focusGroupVerdictOf só promete o desfecho confirmado', () {
-    final both = [
-      _s(won: true, rank: 1, qualifies: true),
-      _s(won: false, rank: 2, qualifies: true),
-    ];
-    expect(focusGroupVerdictOf(both, holds: ({required won}) => false), isNull);
-    expect(
-      focusGroupVerdictOf(both, holds: ({required won}) => won),
-      'Vença e\nvocê avança.',
-    );
-  });
-
   group('focusScenarioFaceOf', () {
     test('avança, com e sem destino declarado', () {
       final s = _s(won: true, rank: 1, qualifies: true, text: '1º do grupo');
@@ -110,6 +98,14 @@ void main() {
         ),
         (title: '2º do grupo', detail: 'A vaga depende da classificação geral'),
       );
+    });
+
+    test('vaga certa, posição não', () {
+      const text = 'A posição depende do placar.';
+      expect(focusScenarioFaceOf(_s(won: true, qualifies: true, text: text)), (
+        title: 'Avança',
+        detail: text,
+      ));
     });
 
     test('posição em aberto', () {
@@ -208,29 +204,52 @@ void main() {
     expect(complete(groupWithCanceled()), isFalse);
   });
 
-  test('focusAdvanceHoldsOnWalkover', () {
-    bool holds(
+  test('focusScenariosCheckedByWalkover', () {
+    List<(bool, int?, bool?, String)> checked(
       List<TournamentMatchCardViewModel> cards, {
-      bool won = true,
       int slots = 2,
+      int overall = 0,
+      int extra = 0,
     }) {
       final pool = _matches(cards);
-      return focusAdvanceHoldsOnWalkover(
-        poolMatches: pool,
-        mine: pool.last,
-        myTeamId: myTeam,
-        won: won,
-        directSlots: slots,
-      );
+      return [
+        for (final s in focusScenariosCheckedByWalkover(
+          roundScenariosOf(
+            matches: pool,
+            poolId: 'B',
+            myTeamId: myTeam,
+            myMatchId: pool.last.id,
+            qualifiersPerGroup: slots,
+            overallQualifiers: overall,
+            extraQualifiers: extra,
+          ),
+          poolMatches: pool,
+          mine: pool.last,
+          myTeamId: myTeam,
+          qualifiersPerGroup: slots,
+          overallQualifiers: overall,
+          extraQualifiers: extra,
+        ))
+          (s.won, s.rank, s.qualifies, s.text),
+      ];
     }
 
-    expect(holds(grupoB()), isTrue);
-    expect(holds(grupoB(), won: false), isFalse);
-    expect(holds(grupoB(), won: false, slots: 3), isTrue);
-    // Outro jogo cancelado: vencer não completa o grupo.
-    expect(holds(groupWithCanceled(mineDone: false)), isFalse);
+    // O W.O. não muda nada: os cenários passam como vieram.
+    expect(checked(grupoB()), [
+      (true, 2, true, '2º do grupo'),
+      (false, 3, false, '3º do grupo'),
+    ]);
 
-    // Os extremos jogados concordam no 2º lugar; o W.O. derruba para fora.
+    // Outro jogo cancelado: nem vencer completa o grupo.
+    const noResult =
+        'O grupo tem jogo sem resultado: a posição ainda pode mudar.';
+    expect(checked(groupWithCanceled(mineDone: false)), [
+      (true, null, null, noResult),
+      // Já vinha em aberto do domínio.
+      (false, null, null, 'Perdendo, sua posição depende do placar.'),
+    ]);
+
+    // Os extremos jogados concordam no 2º lugar; o W.O. derruba para o 4º.
     final trap = _matches(walkoverTrap());
     final win = roundScenariosOf(
       matches: trap,
@@ -240,7 +259,27 @@ void main() {
       qualifiersPerGroup: 2,
     ).first;
     expect((win.won, win.rank, win.qualifies), (true, 2, true));
-    expect(holds(walkoverTrap()), isFalse);
+    expect(checked(walkoverTrap()), [
+      (true, null, null, 'Depende do placar: por W.O. a vaga não é garantida.'),
+      (false, 4, false, '4º do grupo'),
+    ]);
+    // Só a posição muda, a vaga não.
+    const rankOnly = 'A posição depende do placar.';
+    expect(checked(walkoverTrap(), slots: 4).first, (
+      true,
+      null,
+      true,
+      rankOnly,
+    ));
+    // Sem vaga, ou vaga que depende dos outros grupos: nada fica certo.
+    const moved = 'Depende do placar: por W.O. a posição muda.';
+    for (final s in [
+      checked(walkoverTrap(), slots: 1).first,
+      checked(walkoverTrap(), overall: 8).first,
+      checked(walkoverTrap(), extra: 1).first,
+    ]) {
+      expect(s, (true, null, null, moved));
+    }
 
     // O placar que `walkoverFields` grava dá a mesma tabela da simulação.
     final recorded = [

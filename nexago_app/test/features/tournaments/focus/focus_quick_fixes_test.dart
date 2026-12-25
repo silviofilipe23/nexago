@@ -72,7 +72,7 @@ void main() {
     });
   });
 
-  testWidgets('abas de grupo: botão, selecionada, "o seu" e alvo de 44', (
+  testWidgets('abas de grupo: botão, selecionada, "o seu" e alvo de 48', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
@@ -101,7 +101,7 @@ void main() {
       tester.getSemantics(find.byKey(const ValueKey('focus-group-tab-B'))),
       containsSemantics(label: 'Grupo B', isButton: true, isSelected: false),
     );
-    expect(tester.getSize(tabA).height, greaterThanOrEqualTo(44));
+    expect(tester.getSize(tabA).height, greaterThanOrEqualTo(48));
 
     await tester.tap(find.byKey(const ValueKey('focus-group-tab-B')));
     expect(chosen, 1);

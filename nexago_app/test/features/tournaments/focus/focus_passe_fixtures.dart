@@ -191,6 +191,7 @@ Widget passeApp(
   ThemeData? theme,
   Stream<List<TournamentMatchCardViewModel>>? cardsStream,
   String? focusedCategoryId,
+  Map<String, String> teamIds = const {'cat': myTeam},
 }) => ProviderScope(
   overrides: [
     // A escolhida no cabeçalho; sem isto o Focus segue a da próxima partida.
@@ -204,7 +205,7 @@ Widget passeApp(
     ).overrideWith((ref) => cardsStream ?? Stream.value(cards)),
     tournamentUserTeamIdsByCategoryProvider(
       't1',
-    ).overrideWith((ref) => Stream.value(const {'cat': myTeam})),
+    ).overrideWith((ref) => Stream.value(teamIds)),
     tournamentAnnouncementsProvider(
       't1',
     ).overrideWith((ref) => Stream.value(notices)),

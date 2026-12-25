@@ -240,3 +240,107 @@ class _Avatars extends StatelessWidget {
     );
   }
 }
+
+/// De quem são os avatares: cor só para o atleta e para quem ele enfrenta.
+enum FocusDuoTone { me, rival, neutral }
+
+/// Os avatares de uma dupla sem o nome embaixo, para as listas.
+class FocusDuoAvatars extends StatelessWidget {
+  const FocusDuoAvatars({
+    super.key,
+    required this.players,
+    this.tone = FocusDuoTone.neutral,
+    this.surface = AppColors.surfaceRaised,
+    this.size = 32,
+  });
+
+  final List<TournamentMatchCardPlayerViewModel> players;
+  final FocusDuoTone tone;
+
+  /// Cor atrás dos avatares: o anel que separa um do outro.
+  final Color surface;
+  final double size;
+
+  static const double _overlap = 4;
+  static const double _ring = 2;
+
+  /// Largura de uma dupla, para a lista alinhar os nomes mesmo quando o elenco
+  /// veio com um atleta só.
+  static double widthOf(double size) => size * 2 - _overlap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = switch (tone) {
+      FocusDuoTone.me => const [AppColors.onSurface, FocusPalette.avatarMate],
+      FocusDuoTone.rival => const [AppColors.invite, AppColors.squad],
+      FocusDuoTone.neutral => const [
+        FocusPalette.avatarNeutral,
+        FocusPalette.avatarNeutralMate,
+      ],
+    };
+    final shown = players.take(2).toList();
+    final count = shown.isEmpty ? 1 : shown.length;
+
+    return SizedBox(
+      width: widthOf(size),
+      height: size,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          for (var i = 0; i < count; i++)
+            Positioned(
+              left: i * (size - _overlap) - _ring,
+              top: -_ring,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: surface,
+                  shape: BoxShape.circle,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(_ring),
+                  child: ClipOval(
+                    child: SizedBox.square(
+                      dimension: size,
+                      child: _face(shown.elementAtOrNull(i), colors[i]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _face(TournamentMatchCardPlayerViewModel? player, Color color) {
+    final initials = ColoredBox(
+      color: color,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xs),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              player?.initials ?? '?',
+              textScaler: TextScaler.noScaling,
+              style: AppTypography.soraRegular(
+                fontSize: 11,
+                color: tone == FocusDuoTone.neutral
+                    ? AppColors.onSurface
+                    : AppColors.canvas,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final url = player?.avatarUrl?.trim() ?? '';
+    if (url.isEmpty) return initials;
+    return CachedNetworkImage(
+      imageUrl: url,
+      fit: BoxFit.cover,
+      placeholder: (_, _) => initials,
+      errorWidget: (_, _, _) => initials,
+    );
+  }
+}

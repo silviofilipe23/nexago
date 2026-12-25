@@ -1,38 +1,45 @@
-import 'dart:ui';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../../core/theme/app_colors.dart';
+import '../../../../../core/theme/app_motion.dart';
 import '../../../../../core/theme/app_spacing.dart';
 import '../../../../../core/theme/app_typography.dart';
-import 'package:nexago_app/core/theme/app_theme_colors.dart';
+import '../../../domain/extra_qualifiers_logic.dart';
+import '../../../domain/focus/focus_group_view.dart';
 import '../../../domain/focus/focus_journey_view.dart';
 import '../../../domain/focus/focus_scenarios.dart';
-import '../../../domain/extra_qualifiers_logic.dart';
+import '../../../domain/focus/focus_views_logic.dart';
 import '../../../domain/overall_qualifiers_logic.dart';
 import '../../../domain/tournament_detail_model.dart';
 import '../../../domain/tournament_discovery_models.dart';
 import '../../../domain/tournament_discovery_providers.dart';
 import '../../../domain/tournament_group_standings_logic.dart';
 import '../../../domain/tournament_match.dart';
+import '../../../domain/tournament_match_card_view_model.dart';
 import '../../../domain/tournament_match_display.dart';
 import '../../../domain/tournament_match_status.dart';
-import '../../../domain/tournament_match_card_view_model.dart';
-import '../../widgets/nexa_duo_avatars.dart';
-import '../../widgets/tournament_detail/tournament_pool_standings_widgets.dart';
 import '../focus_bottom_clearance.dart';
+import '../focus_court_action.dart';
+import '../focus_primary_action.dart';
 import '../focus_rosters.dart';
+import '../focus_section.dart';
 import '../focus_section_header.dart';
+import '../widgets/focus_group_cards.dart';
+import '../widgets/focus_group_tabs.dart';
+import '../widgets/focus_standings_ribbons.dart';
 
-/// Seção "Grupo": a classificação do atleta, o que a rodada decide, o cruzamento
-/// no mata-mata e o que está em quadra na categoria.
+export '../widgets/focus_group_tabs.dart' show FocusStandingsGroupChips;
+
+/// Seção "Grupo": o que o atleta precisa fazer para passar, a classificação em
+/// fitas, o cruzamento no mata-mata e o que está em quadra na categoria.
 ///
-/// A tabela é a mesma [TournamentPoolStandingsCard] do detalhe do torneio —
-/// mesmo motor ([buildPoolStandingsGroups]) e mesmo desenho, para o Focus não
-/// discordar do que o atleta vê fora do Modo Focus. Com vários grupos na
-/// categoria, a classificação vira carrossel (chips + PageView), começando no
-/// grupo do atleta.
+/// A classificação sai do mesmo motor da tabela do detalhe do torneio
+/// ([buildPoolStandingsGroups]), para o Focus não discordar do que o atleta vê
+/// fora dele. Com vários grupos, a pílula (ou o arrasto na horizontal) troca de
+/// grupo; o veredito e os cenários são do atleta e só aparecem no grupo dele.
 ///
 /// A categoria vem travada de fora: `poolId` só é único DENTRO da categoria —
 /// os grupos são 'A', 'B', 'C'… em todas elas.
@@ -53,8 +60,16 @@ class FocusGrupoSection extends ConsumerStatefulWidget {
 }
 
 class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
-  PageController? _standingsController;
-  int _standingsPage = 0;
+  /// `null` = o grupo do atleta.
+  String? _pickedPoolId;
+
+  /// A dupla com o detalhe aberto: uma por vez.
+  String? _openTeamId;
+
+  void _pick(String poolId) => setState(() {
+    _pickedPoolId = poolId;
+    _openTeamId = null;
+  });
 
   TournamentCategoryOffer? get _offer {
     for (final offer in widget.tournament.categoryOffers) {
@@ -64,40 +79,54 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
   }
 
   @override
-  void dispose() {
-    _standingsController?.dispose();
-    super.dispose();
-  }
-
-  void _ensureStandingsController(int initialPage) {
-    if (_standingsController != null) return;
-    _standingsPage = initialPage;
-    _standingsController = PageController(
-      initialPage: initialPage,
-      viewportFraction: 0.92,
-    );
+  void didUpdateWidget(FocusGrupoSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.categoryId != widget.categoryId) {
+      _pickedPoolId = null;
+      _openTeamId = null;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    final cards =
-        ref
-            .watch(tournamentMatchCardsProvider(widget.tournament.id))
-            .valueOrNull ??
-        const [];
-    final all = [for (final c in cards) c.match];
-    final categoryMatches = all
-        .where((m) => m.categoryId == widget.categoryId)
-        .toList();
+    final async = ref.watch(tournamentMatchCardsProvider(widget.tournament.id));
+    final cards = async.valueOrNull;
+
+    return FocusPrimaryActionPublisher(
+      section: FocusSection.grupo,
+      action: focusCourtActionOf(
+        tournament: widget.tournament,
+        cards: cards ?? const [],
+        athleteTeamIds: widget.athleteTeamIds,
+      ),
+      child: switch (cards) {
+        final List<TournamentMatchCardViewModel> loaded => _body(
+          context,
+          loaded,
+        ),
+        null when async.hasError => const _Message(
+          'Não foi possível carregar o seu grupo.',
+        ),
+        null => const Center(
+          child: CircularProgressIndicator(color: AppColors.brand),
+        ),
+      },
+    );
+  }
+
+  Widget _body(BuildContext context, List<TournamentMatchCardViewModel> cards) {
+    final categoryMatches = [
+      for (final c in cards)
+        if (c.match.categoryId == widget.categoryId) c.match,
+    ];
 
     final rosters = FocusRosters.fromCards(cards);
 
     final myTeamId = _myTeamId(categoryMatches);
     final poolId = _myPoolId(categoryMatches, myTeamId);
     if (poolId == null) {
-      return _Empty(
-        text: 'Sua classificação aparece aqui quando o grupo for sorteado.',
+      return const _Message(
+        'Sua classificação aparece aqui quando o grupo for sorteado.',
       );
     }
 
@@ -147,33 +176,28 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
           ? knockoutTeamIdsOf(categoryMatches)
           : const {},
     );
+    final myGroup = standingsGroups
+        .where((g) => g.poolId == poolId)
+        .firstOrNull;
     // Rank do atleta no próprio grupo — a nota das vagas extras só aparece
     // para quem está exatamente na colocação disputada.
-    final myRank = standingsGroups
-        .where((g) => g.poolId == poolId)
-        .expand((g) => g.rows)
+    final myRank = myGroup?.rows
         .where((r) => r.isAthleteTeam)
         .map((r) => r.rank)
         .firstOrNull;
 
-    final myGroupIndex = standingsGroups.indexWhere((g) => g.poolId == poolId);
-    final initialPage = myGroupIndex < 0 ? 0 : myGroupIndex;
-    if (standingsGroups.length > 1) {
-      _ensureStandingsController(initialPage);
-    }
-
-    final visibleIndex = standingsGroups.isEmpty
-        ? 0
-        : _standingsPage.clamp(0, standingsGroups.length - 1);
-    final visibleGroup = standingsGroups.isEmpty
-        ? null
-        : standingsGroups[visibleIndex];
+    final myIndex = standingsGroups.indexWhere((g) => g.poolId == poolId);
+    final pickedIndex = standingsGroups.indexWhere(
+      (g) => g.poolId == _pickedPoolId,
+    );
+    final visibleIndex = pickedIndex >= 0 ? pickedIndex : math.max(0, myIndex);
+    final visibleGroup = standingsGroups.elementAtOrNull(visibleIndex);
+    final showsMine = visibleGroup == null || visibleGroup.poolId == poolId;
     final visiblePoolMatches = visibleGroup == null
         ? myPoolMatches
         : categoryMatches
-              .where((m) => m.poolId == visibleGroup.poolId)
+              .where((m) => m.poolId.trim() == visibleGroup.poolId)
               .toList();
-    final kickerPoolId = visibleGroup?.poolId ?? poolId;
 
     final myPending = _myPendingMatch(myPoolMatches, myTeamId);
     final scenarios = myPending == null
@@ -191,7 +215,7 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
     // "1º do grupo · quartas às 14:30 contra o 2º Grupo A": o destino sai da
     // fiação declarada da chave. Sem slot correspondente o texto encolhe para a
     // posição — nunca aponta um cruzamento inventado.
-    final scenariosComDestino = [
+    final entries = <FocusScenarioEntry>[
       for (final s in scenarios)
         (
           scenario: s,
@@ -199,7 +223,8 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
           // chave ("3ª melhor campanha" só se resolve com todos os grupos).
           // Vagas extras: a Q-ésima entra pela vaga "3º · 2ª melhor
           // campanha", que só se resolve com todos os grupos.
-          destination: s.rank == null ||
+          destination:
+              s.rank == null ||
                   poolId.isEmpty ||
                   isOverall ||
                   (isExtra && s.rank == qualifiers)
@@ -225,124 +250,249 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
         .toList();
     final crossing = crossingRowsOf(categoryMatches, widget.categoryId);
 
-    return ListView(
-      padding: EdgeInsets.only(
-        top: AppSpacing.xs,
-        bottom: focusBottomClearance(context),
-      ),
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _kicker(kickerPoolId, visiblePoolMatches),
-                style: AppTypography.eyebrow.copyWith(color: AppColors.brand),
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                isOverall
-                    ? overallQualifiersRuleText(overallQualifiers)
-                    : isExtra
-                    ? extraQualifiersRuleText(
-                        qualifiersPerGroup: qualifiers,
-                        extraQualifiers: extraQualifiers,
-                      )
-                    : qualifiers == 1
-                        ? 'Um avança.'
-                        : '$_qualifiersWord avançam.',
-                style: AppTypography.displayL.copyWith(color: colors.onSurface),
-              ),
-              if (isOverall) ...[
-                const SizedBox(height: AppSpacing.xs),
-                FocusOverallQualificationNote(
-                  status: overallQualificationOf(
-                    categoryMatches: categoryMatches,
-                    myTeamIds: widget.athleteTeamIds,
-                  ),
-                  overallQualifiers: overallQualifiers,
-                ),
-              ],
-              if (isExtra && myRank == qualifiers) ...[
-                const SizedBox(height: AppSpacing.xs),
-                FocusOverallQualificationNote(
-                  status: extraQualificationOf(
-                    categoryMatches: categoryMatches,
-                    myTeamIds: widget.athleteTeamIds,
-                    qualifiersPerGroup: qualifiers,
-                    extraQualifiers: extraQualifiers,
-                  ),
-                  overallQualifiers: overallQualifiers,
-                  openText: extraQualificationOpenText(
-                    qualifiersPerGroup: qualifiers,
-                    extraQualifiers: extraQualifiers,
-                  ),
-                  closedText: extraQualificationClosedText(
-                    qualifiersPerGroup: qualifiers,
-                    extraQualifiers: extraQualifiers,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const FocusSectionHeader(label: 'CLASSIFICAÇÃO'),
-        if (standingsGroups.length > 1) ...[
-          FocusStandingsGroupChips(
-            groups: standingsGroups,
-            selectedIndex: visibleIndex,
-            athletePoolId: poolId,
-            onSelected: (i) {
-              setState(() => _standingsPage = i);
-              _standingsController?.animateToPage(
-                i,
-                duration: const Duration(milliseconds: 280),
-                curve: Curves.easeOutCubic,
-              );
-            },
-          ),
-          const SizedBox(height: 4),
-        ],
-        if (standingsGroups.isNotEmpty)
-          _StandingsCarousel(
-            groups: standingsGroups,
+    // A situação do atleta. Nos modos em que a vaga depende dos outros grupos,
+    // quem responde é a comparação entre eles.
+    final status = isOverall
+        ? overallQualificationOf(
+            categoryMatches: categoryMatches,
+            myTeamIds: widget.athleteTeamIds,
+          )
+        : isExtra && myRank == qualifiers
+        ? extraQualificationOf(
+            categoryMatches: categoryMatches,
+            myTeamIds: widget.athleteTeamIds,
             qualifiersPerGroup: qualifiers,
-            overallQualifiers: overallQualifiers,
-            extraQualifiers: isExtra ? extraQualifiers : 0,
-            controller: standingsGroups.length > 1 ? _standingsController : null,
-            onPageChanged: (i) => setState(() => _standingsPage = i),
-          ),
-        if (scenariosComDestino.isNotEmpty)
-          _ScenariosCard(
-            scenarios: scenariosComDestino,
-            scenarioRound: myPending == null
-                ? null
-                : poolRoundDisplayNumberOf(myPoolMatches, myPending),
-          ),
-        if (crossing.isNotEmpty) ...[
-          const FocusSectionHeader(label: 'CRUZAMENTO NO MATA-MATA'),
-          _CrossingBracket(rows: crossing),
-        ],
-        if (live.isNotEmpty) ...[
-          const FocusSectionHeader(label: 'AO VIVO NA CATEGORIA', live: true),
-          for (final m in live)
-            _LiveRow(
-              nameA: rosters.nameOf(m.teamAId),
-              nameB: rosters.nameOf(m.teamBId),
-              playersA: rosters.playersOf(m.teamAId),
-              playersB: rosters.playersOf(m.teamBId),
-              context: [
-                if (m.poolId.isNotEmpty) poolLabelForId(m.poolId),
-                if (matchCourtLabelForCard(m).trim().isNotEmpty)
-                  matchCourtLabelForCard(m),
-              ].join(' · '),
-              score: matchGroupLiveScoreLabel(m),
+            extraQualifiers: extraQualifiers,
+          )
+        : null;
+    final groupNote = status != null
+        ? null
+        : qualificationNoteOf(
+            FocusViewContext(
+              matches: categoryMatches,
+              myTeamIds: widget.athleteTeamIds,
+              duoNameOf: rosters.nameOf,
+              standingsOf: (_) => myGroup?.rows ?? const [],
+              nextMatch: myPending,
             ),
-        ],
-      ],
+            poolId,
+            qualifiers,
+            myTeamId,
+            extraQualifiers: isExtra ? extraQualifiers : 0,
+          );
+    final advanced =
+        status == OverallQualification.qualified ||
+        groupNote?.tone == QualificationTone.win;
+
+    final rule = isOverall
+        ? overallQualifiersRuleText(overallQualifiers)
+        : isExtra
+        ? extraQualifiersRuleText(
+            qualifiersPerGroup: qualifiers,
+            extraQualifiers: extraQualifiers,
+          )
+        : qualifiers == 1
+        ? 'Um avança.'
+        : '$_qualifiersWord avançam.';
+    final headline = !showsMine
+        ? rule
+        : advanced
+        ? 'Você avançou para o mata-mata.'
+        : focusGroupVerdictOf(scenarios) ?? rule;
+
+    void step(int delta) {
+      final target = standingsGroups.elementAtOrNull(
+        math.max(0, visibleIndex + delta),
+      );
+      if (target == null || target.poolId == visibleGroup?.poolId) return;
+      _pick(target.poolId);
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Em tablet as fitas não esticam: ficam na largura de um celular grande.
+        final gutter = math.max(0.0, (constraints.maxWidth - 560) / 2);
+        return ListView(
+          // O que rola some no degradê do cabeçalho, sem corte reto.
+          clipBehavior: Clip.none,
+          padding: EdgeInsets.fromLTRB(
+            gutter,
+            0,
+            gutter,
+            focusBottomClearance(context),
+          ),
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.screenH,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: standingsGroups.length > 1
+                              ? FocusStandingsGroupChips(
+                                  groups: standingsGroups,
+                                  selectedIndex: visibleIndex,
+                                  athletePoolId: poolId,
+                                  onSelected: (i) =>
+                                      _pick(standingsGroups[i].poolId),
+                                )
+                              : ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minHeight: 48,
+                                  ),
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    widthFactor: 1,
+                                    heightFactor: 1,
+                                    child: Text(
+                                      poolLabelForId(poolId),
+                                      style: AppTypography.titleM.copyWith(
+                                        color: AppColors.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      _Rounds(matches: visiblePoolMatches),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  _Headline(headline),
+                  if (showsMine && !advanced) ...[
+                    if (status != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xs),
+                        child: FocusOverallQualificationNote(
+                          status: status,
+                          overallQualifiers: overallQualifiers,
+                          openText: isExtra
+                              ? extraQualificationOpenText(
+                                  qualifiersPerGroup: qualifiers,
+                                  extraQualifiers: extraQualifiers,
+                                )
+                              : null,
+                          closedText: isExtra
+                              ? extraQualificationClosedText(
+                                  qualifiersPerGroup: qualifiers,
+                                  extraQualifiers: extraQualifiers,
+                                )
+                              : null,
+                        ),
+                      )
+                    // Com partida pela frente quem explica são os cartões.
+                    else if (entries.isEmpty && groupNote != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xs),
+                        child: _Note(groupNote.text),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            if (visibleGroup != null)
+              GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onHorizontalDragEnd: standingsGroups.length < 2
+                    ? null
+                    : (details) {
+                        final velocity = details.primaryVelocity ?? 0;
+                        if (velocity.abs() < 200) return;
+                        step(velocity < 0 ? 1 : -1);
+                      },
+                child: AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : AppMotion.base,
+                  switchInCurve: AppMotion.curve,
+                  layoutBuilder: (current, previous) => Stack(
+                    alignment: Alignment.topCenter,
+                    clipBehavior: Clip.none,
+                    children: [...previous, ?current],
+                  ),
+                  child: FocusStandingsRibbons(
+                    key: ValueKey('focus-standings-${visibleGroup.poolId}'),
+                    group: visibleGroup,
+                    openTeamId: _openTeamId,
+                    onToggle: (teamId) => setState(
+                      () => _openTeamId = _openTeamId == teamId ? null : teamId,
+                    ),
+                    playersOf: rosters.playersOf,
+                    nextRivalId: _rivalOf(myPending, myTeamId),
+                    cuts: focusGroupCutsOf(
+                      rowCount: visibleGroup.rows.length,
+                      qualifiersPerGroup: qualifiers,
+                      overallQualifiers: overallQualifiers,
+                      extraQualifiers: isExtra ? extraQualifiers : 0,
+                    ),
+                  ),
+                ),
+              ),
+            if (showsMine && entries.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: FocusScenarioCards(
+                  entries: entries,
+                  round: myPending == null
+                      ? null
+                      : poolRoundDisplayNumberOf(myPoolMatches, myPending),
+                ),
+              ),
+            if (visibleGroup != null)
+              _Legend(
+                group: visibleGroup,
+                detailOpen: visibleGroup.rows.any(
+                  (r) => r.teamId == _openTeamId,
+                ),
+                rule: groupQualificationRuleText(
+                  qualifiersPerGroup: qualifiers,
+                  overallQualifiers: overallQualifiers,
+                  extraQualifiers: extraQualifiers,
+                ),
+              ),
+            if (crossing.isNotEmpty) ...[
+              const FocusSectionHeader(label: 'CRUZAMENTO NO MATA-MATA'),
+              FocusCrossingCard(rows: crossing, athletePoolId: poolId),
+            ],
+            if (live.isNotEmpty) ...[
+              const FocusSectionHeader(
+                label: 'AO VIVO NA CATEGORIA',
+                live: true,
+              ),
+              for (final m in live)
+                FocusLiveRibbon(
+                  nameA: rosters.nameOf(m.teamAId),
+                  nameB: rosters.nameOf(m.teamBId),
+                  playersA: rosters.playersOf(m.teamAId),
+                  playersB: rosters.playersOf(m.teamBId),
+                  place: [
+                    if (m.poolId.isNotEmpty) poolLabelForId(m.poolId),
+                    if (matchCourtLabelForCard(m).trim().isNotEmpty)
+                      matchCourtLabelForCard(m),
+                  ].join(' · '),
+                  score: matchGroupLiveScoreLabel(m),
+                ),
+            ],
+          ],
+        );
+      },
     );
   }
+
+  static String? _rivalOf(TournamentMatch? match, String? myTeamId) =>
+      match == null
+      ? null
+      : match.teamAId == myTeamId
+      ? match.teamBId
+      : match.teamAId;
 
   String get _qualifiersWord {
     final n = _offer?.qualifiersPerGroup ?? 2;
@@ -352,15 +502,6 @@ class _FocusGrupoSectionState extends ConsumerState<FocusGrupoSection> {
       4 => 'Quatro',
       _ => '$n',
     };
-  }
-
-  /// "GRUPO B · APÓS 2 DE 3 RODADAS".
-  String _kicker(String poolId, List<TournamentMatch> poolMatches) {
-    final rounds = poolTotalRounds(poolMatches);
-    final played = poolCompletedRounds(poolMatches);
-    final label = poolLabelForId(poolId).toUpperCase();
-    if (rounds == 0) return label;
-    return '$label · APÓS $played DE $rounds RODADAS';
   }
 
   String? _myTeamId(List<TournamentMatch> matches) {
@@ -425,812 +566,147 @@ class FocusOverallQualificationNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.themeColors;
     final (text, color) = switch (status) {
       OverallQualification.qualified => (
-          'Você avançou para o mata-mata.',
-          colors.win,
-        ),
+        'Você avançou para o mata-mata.',
+        AppColors.win,
+      ),
       OverallQualification.eliminated => (
-          closedText ?? overallQualificationClosedText(overallQualifiers),
-          colors.onSurfaceMuted,
-        ),
+        closedText ?? overallQualificationClosedText(overallQualifiers),
+        AppColors.onSurfaceMuted,
+      ),
       OverallQualification.open => (
-          openText ?? kOverallQualificationOpenText,
-          colors.onSurfaceMuted,
-        ),
+        openText ?? kOverallQualificationOpenText,
+        AppColors.onSurfaceMuted,
+      ),
     };
     return Text(text, style: AppTypography.bodyS.copyWith(color: color));
   }
 }
 
-/// Chips A/B/C… — atalho pro carrossel (além do swipe).
-@visibleForTesting
-class FocusStandingsGroupChips extends StatelessWidget {
-  const FocusStandingsGroupChips({
-    required this.groups,
-    required this.selectedIndex,
-    required this.athletePoolId,
-    required this.onSelected,
-  });
-
-  final List<TournamentPoolStandingsGroup> groups;
-  final int selectedIndex;
-  final String athletePoolId;
-  final ValueChanged<int> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    // 44 de altura para o toque (o chip continua desenhado em 36, centrado):
-    // em 36 o alvo ficava abaixo do mínimo de toque.
-    return SizedBox(
-      height: 44,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
-        itemCount: groups.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, i) {
-          final group = groups[i];
-          final selected = i == selectedIndex;
-          final isMine = group.poolId == athletePoolId;
-          final letter = _groupLetter(group);
-          // Botão de verdade para o leitor de tela: "Grupo B, o seu,
-          // selecionado" — antes era só um GestureDetector mudo.
-          return Semantics(
-            key: ValueKey('focus-group-tab-$letter'),
-            button: true,
-            selected: selected,
-            label: isMine ? 'Grupo $letter, o seu' : 'Grupo $letter',
-            excludeSemantics: true,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onSelected(i),
-              child: Center(
-                child: AnimatedContainer(
-                  height: 36,
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? AppColors.brand
-                        : Colors.white.withValues(alpha: 0.06),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: selected
-                          ? AppColors.brand
-                          : Colors.white.withValues(alpha: 0.12),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        letter,
-                        style: AppTypography.soraRegular(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          color: selected ? AppColors.black : Colors.white,
-                        ),
-                      ),
-                      if (isMine) ...[
-                        const SizedBox(width: 6),
-                        Text(
-                          'SEU',
-                          style: AppTypography.mono(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.4,
-                            color: selected
-                                ? AppColors.black.withValues(alpha: 0.7)
-                                : AppColors.brand,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  static String _groupLetter(TournamentPoolStandingsGroup group) {
-    final label = group.poolLabel.trim();
-    final lower = label.toLowerCase();
-    if (lower.startsWith('grupo ')) {
-      final parts = label.split(' ');
-      if (parts.length >= 2) return parts.last.toUpperCase();
-    }
-    return (group.poolId.isNotEmpty ? group.poolId : label).toUpperCase();
-  }
-}
-
-/// Carrossel das classificações — um card por grupo, começa no do atleta.
-class _StandingsCarousel extends StatelessWidget {
-  const _StandingsCarousel({
-    required this.groups,
-    required this.qualifiersPerGroup,
-    required this.onPageChanged,
-    this.overallQualifiers = 0,
-    this.extraQualifiers = 0,
-    this.controller,
-  });
-
-  final List<TournamentPoolStandingsGroup> groups;
-  final int qualifiersPerGroup;
-  final int overallQualifiers;
-  final int extraQualifiers;
-  final ValueChanged<int> onPageChanged;
-  final PageController? controller;
-
-  @override
-  Widget build(BuildContext context) {
-    if (groups.length == 1) {
-      return TournamentPoolStandingsCard(
-        group: groups.first,
-        qualifiersPerGroup: qualifiersPerGroup,
-        overallQualifiers: overallQualifiers,
-        extraQualifiers: extraQualifiers,
-        showFooter: true,
-      );
-    }
-
-    final height = groups
-        .map(_estimateHeight)
-        .reduce((a, b) => a > b ? a : b);
-
-    return Column(
-      children: [
-        SizedBox(
-          height: height,
-          child: PageView.builder(
-            controller: controller,
-            itemCount: groups.length,
-            onPageChanged: onPageChanged,
-            itemBuilder: (context, i) {
-              return TournamentPoolStandingsCard(
-                group: groups[i],
-                qualifiersPerGroup: qualifiersPerGroup,
-                overallQualifiers: overallQualifiers,
-                extraQualifiers: extraQualifiers,
-                showFooter: true,
-                padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 10),
-        _StandingsDots(
-          count: groups.length,
-          controller: controller,
-        ),
-      ],
-    );
-  }
-
-  /// Altura estável pro PageView: cabeçalho + linhas (até 2 linhas de nome) +
-  /// rodapé da legenda.
-  static double _estimateHeight(TournamentPoolStandingsGroup group) {
-    const chrome = 14.0 * 2 + 52 + 12 + 20 + 12 + 52;
-    return chrome + group.rows.length * 48.0;
-  }
-}
-
-class _StandingsDots extends StatelessWidget {
-  const _StandingsDots({required this.count, required this.controller});
-
-  final int count;
-  final PageController? controller;
-
-  @override
-  Widget build(BuildContext context) {
-    if (controller == null || count <= 1) return const SizedBox.shrink();
-
-    return AnimatedBuilder(
-      animation: controller!,
-      builder: (context, _) {
-        final page = controller!.hasClients
-            ? (controller!.page ?? controller!.initialPage.toDouble())
-            : controller!.initialPage.toDouble();
-        return Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            for (var i = 0; i < count; i++) ...[
-              if (i > 0) const SizedBox(width: 6),
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                width: (page - i).abs() < 0.5 ? 16 : 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  color: (page - i).abs() < 0.5
-                      ? AppColors.brand
-                      : Colors.white.withValues(alpha: 0.28),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-              ),
-            ],
-          ],
-        );
-      },
-    );
-  }
-}
-
-/// O que a rodada decide — fica sob a tabela compartilhada, não embutido nela.
-class _ScenariosCard extends StatelessWidget {
-  const _ScenariosCard({required this.scenarios, required this.scenarioRound});
-
-  final List<({RoundScenario scenario, String? destination})> scenarios;
-  final int? scenarioRound;
-
-  static const _radius = 16.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.screenH,
-        AppSpacing.md,
-        AppSpacing.screenH,
-        0,
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(_radius),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(_radius),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  scenarioRound != null
-                      ? 'EM JOGO NA RODADA $scenarioRound'
-                      : 'EM JOGO NESTA RODADA',
-                  style: AppTypography.monoMeta.copyWith(
-                    color: colors.onSurfaceMuted,
-                    fontSize: 10,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                for (final entry in scenarios)
-                  _ScenarioRow(
-                    scenario: entry.scenario,
-                    destination: entry.destination,
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// "VENCE 1º do grupo" / "PERDE 2º do grupo" — o que a rodada decide.
-class _ScenarioRow extends StatelessWidget {
-  const _ScenarioRow({required this.scenario, required this.destination});
-
-  final RoundScenario scenario;
-
-  /// "quartas às 14:30 contra o 2º Grupo A". `null` quando a chave ainda não
-  /// declara para onde aquela colocação leva.
-  final String? destination;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    final tag = scenario.won ? 'VENCE' : 'PERDE';
-    final tagColor = scenario.won ? colors.win : AppColors.pending;
-    final icon = scenario.won
-        ? Icons.trending_up_rounded
-        : Icons.trending_down_rounded;
-
-    // Sem padding horizontal extra: o card pai já tem o recuo.
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 28,
-            height: 28,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: tagColor.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: tagColor.withValues(alpha: 0.35)),
-            ),
-            child: Icon(icon, size: 16, color: tagColor),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          SizedBox(
-            width: 52,
-            child: Padding(
-              padding: const EdgeInsets.only(top: 5),
-              child: Text(
-                tag,
-                style: AppTypography.eyebrow.copyWith(color: tagColor),
-              ),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                [
-                  scenario.text,
-                  if (destination != null && destination!.trim().isNotEmpty)
-                    destination!.trim(),
-                ].join(' · '),
-                style: AppTypography.bodyS.copyWith(color: colors.onSurface),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LiveRow extends StatelessWidget {
-  const _LiveRow({
-    required this.nameA,
-    required this.nameB,
-    required this.playersA,
-    required this.playersB,
-    required this.context,
-    required this.score,
-  });
-
-  final String nameA;
-  final String nameB;
-  final List<TournamentMatchCardPlayerViewModel> playersA;
-  final List<TournamentMatchCardPlayerViewModel> playersB;
-  final String context;
-  final String score;
-
-  @override
-  Widget build(BuildContext ctx) {
-    final colors = ctx.themeColors;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.screenH,
-        0,
-        AppSpacing.screenH,
-        AppSpacing.sm,
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        decoration: BoxDecoration(
-          color: colors.surfaceCard,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: colors.outline),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 7,
-              height: 7,
-              decoration: const BoxDecoration(
-                color: AppColors.live,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            NexaDuoAvatars(players: playersA, size: 22),
-            const SizedBox(width: 4),
-            NexaDuoAvatars(players: playersB, size: 22),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '$nameA vs $nameB',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.bodyM.copyWith(
-                      color: colors.onSurface,
-                    ),
-                  ),
-                  if (context.trim().isNotEmpty)
-                    Text(
-                      context.toUpperCase(),
-                      style: AppTypography.eyebrow.copyWith(
-                        color: colors.onSurfaceMuted,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            if (score.trim().isNotEmpty)
-              Text(
-                score,
-                style: AppTypography.monoMeta.copyWith(color: colors.onSurface),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Cruzamento em 3 colunas (protótipo): seeds à esquerda, troféu + fase no
-/// centro, adversários à direita, com linhas de chave convergindo.
-/// Cruzamento em 3 colunas. Em cada lado, os slots vêm **dois a dois** por
-/// jogo: cards 1–2 = equipes do 1º confronto, 3–4 = do 2º, etc.
-class _CrossingBracket extends StatelessWidget {
-  const _CrossingBracket({required this.rows});
-
-  final List<CrossingRow> rows;
-
-  static const _slotHeight = 36.0;
-  static const _slotGap = 10.0;
-  static const _hubWidth = 64.0;
-  static const _gutterWidth = 28.0;
-
-  /// Metade esquerda / direita dos confrontos; cada confronto vira 2 slots
-  /// (1º em cima, 2º embaixo na coluna).
-  static List<String> _slotsForHalf(List<CrossingRow> matches) {
-    final slots = <String>[];
-    for (final row in matches) {
-      final sides = crossingBracketSides(row);
-      slots.add(_compactCrossingSlot(sides.left));
-      slots.add(_compactCrossingSlot(sides.right));
-    }
-    return slots;
-  }
-
-  static double _heightForSlotCount(int n) {
-    if (n == 0) return 0;
-    return n * _slotHeight + (n - 1) * _slotGap;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (rows.length == 1) {
-      return _CrossingTile(row: rows.first);
-    }
-
-    final colors = context.themeColors;
-    final phase = rows.first.label.trim().toUpperCase();
-    final lineColor = Colors.white.withValues(alpha: 0.22);
-
-    // Metade dos jogos à esquerda, metade à direita — assim o 1º e o 2º card
-    // da coluna esquerda são as duas equipes do primeiro confronto.
-    final split = (rows.length + 1) ~/ 2;
-    final leftSlots = _slotsForHalf(rows.sublist(0, split));
-    final rightSlots = _slotsForHalf(rows.sublist(split));
-    final columnHeight = _heightForSlotCount(
-      leftSlots.length > rightSlots.length
-          ? leftSlots.length
-          : rightSlots.length,
-    );
-
-    Widget slotColumn(List<String> slots) {
-      return Column(
-        children: [
-          for (var i = 0; i < slots.length; i++) ...[
-            if (i > 0) const SizedBox(height: _slotGap),
-            _CrossingSlot(label: slots[i], height: _slotHeight),
-          ],
-        ],
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.screenH,
-        0,
-        AppSpacing.screenH,
-        AppSpacing.md,
-      ),
-      child: SizedBox(
-        height: columnHeight,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(child: slotColumn(leftSlots)),
-            SizedBox(
-              width: _gutterWidth,
-              child: CustomPaint(
-                painter: _CrossingSidePainter(
-                  slotCount: leftSlots.length,
-                  slotHeight: _slotHeight,
-                  slotGap: _slotGap,
-                  color: lineColor,
-                  towardCenter: true,
-                ),
-              ),
-            ),
-            SizedBox(
-              width: _hubWidth,
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.emoji_events_rounded,
-                      color: AppColors.brand,
-                      size: 28,
-                      shadows: [
-                        Shadow(
-                          color: AppColors.brand.withValues(alpha: 0.55),
-                          blurRadius: 12,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      phase.replaceAll(' ', '\n'),
-                      textAlign: TextAlign.center,
-                      style: AppTypography.mono(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: colors.onSurfaceMuted,
-                        letterSpacing: 0.6,
-                        height: 1.25,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            SizedBox(
-              width: _gutterWidth,
-              child: CustomPaint(
-                painter: _CrossingSidePainter(
-                  slotCount: rightSlots.length,
-                  slotHeight: _slotHeight,
-                  slotGap: _slotGap,
-                  color: lineColor,
-                  towardCenter: false,
-                ),
-              ),
-            ),
-            Expanded(child: slotColumn(rightSlots)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// "1º do Grupo A" → "1º Grupo A" (como no protótipo).
-String _compactCrossingSlot(String raw) =>
-    raw.replaceAll(' do ', ' ').replaceAll(' Do ', ' ').trim();
-
-class _CrossingSlot extends StatelessWidget {
-  const _CrossingSlot({required this.label, required this.height});
-
-  final String label;
-  final double height;
-
-  static const _radius = 10.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-
-    return SizedBox(
-      height: height,
-      width: double.infinity,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(_radius),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(_radius),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.soraRegular(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: colors.onSurface,
-                    ),
-                  ),
-                ),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 16,
-                  color: colors.onSurfaceMuted,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Linhas no vão entre slots e hub: pares → nível seguinte → centro.
-class _CrossingSidePainter extends CustomPainter {
-  const _CrossingSidePainter({
-    required this.slotCount,
-    required this.slotHeight,
-    required this.slotGap,
-    required this.color,
-    required this.towardCenter,
-  });
-
-  final int slotCount;
-  final double slotHeight;
-  final double slotGap;
-  final Color color;
-
-  /// `true` = coluna esquerda (linhas correm para a direita / hub).
-  final bool towardCenter;
-
-  double _slotCenterY(int index) =>
-      index * (slotHeight + slotGap) + slotHeight / 2;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (slotCount < 2) return;
-
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 1.2
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final startX = towardCenter ? 0.0 : size.width;
-    final endX = towardCenter ? size.width : 0.0;
-    final joinX = towardCenter ? size.width * 0.45 : size.width * 0.55;
-
-    void pairBracket(double y1, double y2, double outX) {
-      final midY = (y1 + y2) / 2;
-      final path = Path()
-        ..moveTo(startX, y1)
-        ..lineTo(joinX, y1)
-        ..lineTo(joinX, y2)
-        ..moveTo(startX, y2)
-        ..lineTo(joinX, y2)
-        ..moveTo(joinX, midY)
-        ..lineTo(outX, midY);
-      canvas.drawPath(path, paint);
-    }
-
-    final pairMids = <double>[];
-    for (var i = 0; i + 1 < slotCount; i += 2) {
-      final y1 = _slotCenterY(i);
-      final y2 = _slotCenterY(i + 1);
-      final outX = slotCount <= 2
-          ? endX
-          : (towardCenter ? size.width * 0.72 : size.width * 0.28);
-      pairBracket(y1, y2, outX);
-      pairMids.add((y1 + y2) / 2);
-    }
-
-    if (slotCount.isOdd) {
-      final y = _slotCenterY(slotCount - 1);
-      canvas.drawLine(Offset(startX, y), Offset(endX, y), paint);
-    }
-
-    if (pairMids.length >= 2) {
-      final y1 = pairMids[0];
-      final y2 = pairMids[1];
-      final midY = (y1 + y2) / 2;
-      final level2X = towardCenter ? size.width * 0.72 : size.width * 0.28;
-      final path = Path()
-        ..moveTo(level2X, y1)
-        ..lineTo(level2X, y2)
-        ..moveTo(level2X, midY)
-        ..lineTo(endX, midY);
-      canvas.drawPath(path, paint);
-    } else if (pairMids.length == 1 && slotCount > 2) {
-      canvas.drawLine(
-        Offset(joinX, pairMids.first),
-        Offset(endX, pairMids.first),
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _CrossingSidePainter oldDelegate) =>
-      oldDelegate.slotCount != slotCount ||
-      oldDelegate.slotHeight != slotHeight ||
-      oldDelegate.slotGap != slotGap ||
-      oldDelegate.color != color ||
-      oldDelegate.towardCenter != towardCenter;
-}
-
-class _CrossingTile extends StatelessWidget {
-  const _CrossingTile({required this.row});
-
-  final CrossingRow row;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.screenH,
-        0,
-        AppSpacing.screenH,
-        AppSpacing.sm,
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-          child: Container(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  row.label,
-                  style: AppTypography.eyebrow.copyWith(
-                    color: colors.onSurfaceMuted,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  '${_compactCrossingSlot(crossingBracketSides(row).left)}  ×  '
-                  '${_compactCrossingSlot(crossingBracketSides(row).right)}',
-                  style: AppTypography.bodyM.copyWith(color: colors.onSurface),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty({required this.text});
+/// A frase grande do topo.
+class _Headline extends StatelessWidget {
+  const _Headline(this.text);
 
   final String text;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.themeColors;
-
-    return Padding(
-      padding: const EdgeInsets.all(AppSpacing.xxl),
+    // O veredito é curto e vai no tamanho do desenho; a regra das melhores
+    // campanhas é uma frase inteira e tomaria a tela.
+    final big = text.length <= 24;
+    return Semantics(
+      container: true,
+      header: true,
+      label: text.replaceAll('\n', ' '),
+      excludeSemantics: true,
       child: Text(
         text,
-        textAlign: TextAlign.center,
-        style: AppTypography.bodyM.copyWith(color: colors.onSurfaceMuted),
+        style: AppTypography.displayL.copyWith(
+          fontSize: big ? 38 : 30,
+          letterSpacing: big ? -1.2 : -0.8,
+          height: big ? 48 / 38 : 1.2,
+          color: AppColors.onSurface,
+        ),
       ),
     );
   }
+}
+
+/// "2 de 3 rodadas".
+class _Rounds extends StatelessWidget {
+  const _Rounds({required this.matches});
+
+  final List<TournamentMatch> matches;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = poolTotalRounds(matches);
+    if (total == 0) return const SizedBox.shrink();
+    final played = focusGroupClosedRoundsOf(matches);
+    final number = AppTypography.mono(fontSize: 13, color: AppColors.onSurface);
+
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: '$played', style: number),
+          const TextSpan(text: ' de '),
+          TextSpan(text: '$total', style: number),
+          TextSpan(text: total == 1 ? ' rodada' : ' rodadas'),
+        ],
+      ),
+      style: AppTypography.soraRegular(
+        fontSize: 13,
+        fontWeight: FontWeight.w400,
+        color: AppColors.onSurfaceMuted,
+      ),
+    );
+  }
+}
+
+/// O rodapé que decifra as fitas: tamanho do grupo, regra e siglas.
+class _Legend extends StatelessWidget {
+  const _Legend({
+    required this.group,
+    required this.rule,
+    required this.detailOpen,
+  });
+
+  final TournamentPoolStandingsGroup group;
+
+  /// Com uma fita aberta, o rodapé explica também o que ela revelou.
+  final bool detailOpen;
+  final String rule;
+
+  @override
+  Widget build(BuildContext context) {
+    String count(int n, String one, String many) => '$n ${n == 1 ? one : many}';
+    final unit = group.isGames ? 'games' : 'pontos';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.screenH,
+        AppSpacing.lg,
+        AppSpacing.screenH,
+        0,
+      ),
+      child: _Note(
+        '${group.poolLabel} ${group.isComplete ? 'finalizado' : 'em andamento'}'
+        ' · ${count(group.teamCount, 'dupla', 'duplas')}'
+        ' · ${count(group.matchCount, 'jogo', 'jogos')}.\n'
+        '$rule V vitórias, D derrotas; o número maior é o saldo de '
+        '$unit.'
+        '${detailOpen ? ' ${unit.toUpperCase()} feitos e tomados; '
+                  'PTS pontos na classificação.' : ''}',
+      ),
+    );
+  }
+}
+
+class _Note extends StatelessWidget {
+  const _Note(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: AppTypography.bodyS.copyWith(color: AppColors.onSurfaceMuted),
+  );
+}
+
+/// Uma frase no lugar da seção: grupo não sorteado, falha ao carregar.
+class _Message extends StatelessWidget {
+  const _Message(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(AppSpacing.xxl),
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: AppTypography.bodyM.copyWith(color: AppColors.onSurfaceMuted),
+    ),
+  );
 }

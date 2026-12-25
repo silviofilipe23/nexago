@@ -3,12 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../../core/router/routes.dart';
-import '../../../../../core/theme/app_spacing.dart';
 import '../../../domain/tournament_detail_model.dart';
 import '../../../domain/tournament_discovery_models.dart';
 import '../../../domain/tournament_discovery_providers.dart';
 import '../../widgets/kob/kob_phases_panel.dart';
 import '../focus_bottom_clearance.dart';
+import '../focus_court_action.dart';
+import '../focus_primary_action.dart';
+import '../focus_section.dart';
 
 /// Seção "Fases" do Focus, só no Rei/Rainha da Praia: a tabela individual e as
 /// rodadas de cada fase, com a linha do atleta em destaque.
@@ -41,10 +43,16 @@ class FocusFasesSection extends ConsumerWidget {
 
     final cards =
         ref.watch(tournamentMatchCardsProvider(tournament.id)).valueOrNull ??
-            const [];
+        const [];
 
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.md),
+    // Sem recuo próprio no topo: a casca já afasta as seções do cabeçalho.
+    return FocusPrimaryActionPublisher(
+      section: FocusSection.fases,
+      action: focusCourtActionOf(
+        tournament: tournament,
+        cards: cards,
+        athleteTeamIds: athleteTeamIds,
+      ),
       child: KobPhasesPanel(
         offer: offer,
         categoryCards: [

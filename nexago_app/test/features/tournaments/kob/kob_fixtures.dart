@@ -35,6 +35,7 @@ TournamentMatch kobMatch({
   String? descriptionB,
   String categoryId = kobCategoryId,
   DateTime? scheduleTime,
+  String? courtName,
 }) {
   final keyA = kobSideKey(sideA);
   final keyB = kobSideKey(sideB);
@@ -62,6 +63,7 @@ TournamentMatch kobMatch({
     teamADescription: descriptionA ?? sideA.join(' / '),
     teamBDescription: descriptionB ?? sideB.join(' / '),
     scheduleTime: scheduleTime,
+    courtName: courtName,
     kob: KobMatchInfo(
       stage: isFinal ? null : stage,
       groupId: isFinal ? 'F' : groupId,

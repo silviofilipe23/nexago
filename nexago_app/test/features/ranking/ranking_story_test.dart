@@ -17,6 +17,7 @@ import 'package:nexago_app/features/ranking/domain/ranking_providers.dart';
 import 'package:nexago_app/features/ranking/domain/ranking_story.dart';
 import 'package:nexago_app/features/ranking/presentation/athlete_ranking_page.dart';
 import 'package:nexago_app/features/ranking/presentation/ranking_story_page.dart';
+import 'package:nexago_app/features/ranking/presentation/widgets/ranking_dock.dart';
 import 'package:nexago_app/features/ranking/presentation/widgets/ranking_story_card.dart';
 import 'package:nexago_app/features/tournaments/domain/team_discover_models.dart';
 import 'package:nexago_app/features/tournaments/domain/team_profile/team_public_profile_models.dart';
@@ -638,7 +639,10 @@ void main() {
       final button = find.byKey(const Key('ranking-share-position'));
       expect(button, findsOneWidget);
       expect(
-        find.descendant(of: button, matching: find.text('2º')),
+        find.descendant(
+          of: find.byType(RankingDock),
+          matching: find.text('Você · 2º'),
+        ),
         findsOneWidget,
       );
 

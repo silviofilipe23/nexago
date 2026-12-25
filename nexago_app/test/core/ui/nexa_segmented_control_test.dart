@@ -24,4 +24,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(selected, 'b');
   });
+
+  testWidgets('tom neutro não usa o laranja; o toque vale na altura toda',
+      (tester) async {
+    String? picked;
+    await tester.pumpWidget(wrap(Align(
+      alignment: Alignment.topLeft,
+      child: NexaSegmentedControl<String>(
+        segments: const [
+          NexaSegment(value: 'a', label: 'A'),
+          NexaSegment(value: 'b', label: 'B'),
+        ],
+        selected: 'a',
+        tone: NexaSegmentedTone.neutral,
+        onChanged: (v) => picked = v,
+      ),
+    )));
+    final pill = tester.widget<AnimatedContainer>(
+      find.byType(AnimatedContainer).first,
+    );
+    expect(
+      (pill.decoration! as BoxDecoration).color,
+      AppTheme.dark.colorScheme.onSurface.withValues(alpha: 0.16),
+    );
+    final size = tester.getSize(find.byType(NexaSegmentedControl<String>));
+    await tester.tapAt(Offset(size.width * 0.75, 1));
+    expect(picked, 'b');
+  });
 }

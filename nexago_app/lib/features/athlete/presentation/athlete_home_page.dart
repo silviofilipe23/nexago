@@ -344,12 +344,22 @@ class _HomeRegistrationTrackerSectionState
           .read(tournamentPartnerInviteServiceProvider)
           .cancelRegistration(item.registrationId);
       if (!mounted) return;
-      showAppSnackBar(context, 'Inscrição cancelada.');
+      showAppSnackBar(
+        context,
+        'Inscrição cancelada',
+        body: 'Vaga liberada para outro atleta.',
+        tone: AppToastTone.success,
+      );
       ref.invalidate(myTournamentRegistrationsProvider);
       ref.invalidate(athleteHomeInProgressRegistrationsProvider);
     } on TournamentPartnerInviteException catch (e) {
       if (!mounted) return;
-      showAppSnackBar(context, e.message, isError: true);
+      showAppSnackBar(
+        context,
+        'Não deu para cancelar',
+        body: e.message,
+        tone: AppToastTone.error,
+      );
     } finally {
       if (mounted) setState(() => _cancelling = false);
     }

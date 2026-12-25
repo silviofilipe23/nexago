@@ -27,6 +27,7 @@ class FocusLivePass extends StatefulWidget {
     required this.minHeight,
     required this.onOpenMatch,
     this.partnerName,
+    this.leadIn,
   });
 
   final NextMatchView view;
@@ -38,6 +39,9 @@ class FocusLivePass extends StatefulWidget {
   final double minHeight;
   final VoidCallback onOpenMatch;
   final String? partnerName;
+
+  /// O que está em jogo ("Ainda dá título…"), embaixo do placar.
+  final String? leadIn;
 
   @override
   State<FocusLivePass> createState() => _FocusLivePassState();
@@ -75,6 +79,7 @@ class _FocusLivePassState extends State<FocusLivePass> {
     final rivalTeam = sideAIsMine ? widget.card?.teamB : widget.card?.teamA;
 
     return _FlipIn(
+      matchId: view.matchId,
       child: FocusHalo(
         period: const Duration(milliseconds: 2400),
         child: FocusPass(
@@ -157,6 +162,15 @@ class _FocusLivePassState extends State<FocusLivePass> {
                   ),
                 ),
               ),
+              if (widget.leadIn case final text?) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  text,
+                  style: AppTypography.bodyS.copyWith(
+                    color: AppColors.onSurfaceMuted,
+                  ),
+                ),
+              ],
             ],
           ),
           body: Column(
@@ -170,7 +184,19 @@ class _FocusLivePassState extends State<FocusLivePass> {
                   set: set,
                 ),
               const SizedBox(height: AppSpacing.sm),
-              FocusPassLabel(widget.kicker, maxLines: 2),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: AppSpacing.md,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  FocusPassLabel(widget.kicker, maxLines: 2),
+                  if (view.checkedIn)
+                    const FocusPassLabel(
+                      'CHECK-IN LIBERADO',
+                      color: AppColors.win,
+                    ),
+                ],
+              ),
             ],
           ),
         ),
@@ -282,14 +308,35 @@ class _FocusLivePassState extends State<FocusLivePass> {
 }
 
 /// O cartão "vira" ao entrar: o passe laranja vira placar.
-class _FlipIn extends StatelessWidget {
-  const _FlipIn({required this.child});
+///
+/// Uma vez por partida. A lista da seção descarta o passe quando ele sai da
+/// tela, então quem lembra que ele já virou é o [PageStorage] da rota.
+class _FlipIn extends StatefulWidget {
+  const _FlipIn({required this.matchId, required this.child});
 
+  final String matchId;
   final Widget child;
 
   @override
+  State<_FlipIn> createState() => _FlipInState();
+}
+
+class _FlipInState extends State<_FlipIn> {
+  late final bool _alreadyIn;
+
+  @override
+  void initState() {
+    super.initState();
+    final storage = PageStorage.maybeOf(context);
+    final id = ('focus-live-flip', widget.matchId);
+    _alreadyIn = storage?.readState(context, identifier: id) == true;
+    storage?.writeState(context, true, identifier: id);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (MediaQuery.disableAnimationsOf(context)) return child;
+    final child = widget.child;
+    if (_alreadyIn || MediaQuery.disableAnimationsOf(context)) return child;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 50 * math.pi / 180, end: 0),
       duration: AppMotion.slow,

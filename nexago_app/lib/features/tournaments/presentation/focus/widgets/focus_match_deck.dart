@@ -109,11 +109,18 @@ class FocusMatchDeck extends StatefulWidget {
   State<FocusMatchDeck> createState() => _FocusMatchDeckState();
 }
 
-class _FocusMatchDeckState extends State<FocusMatchDeck> {
+class _FocusMatchDeckState extends State<FocusMatchDeck>
+    with AutomaticKeepAliveClientMixin {
   bool _expanded = false;
+
+  /// Aberto, sobrevive a sair da tela: a lista da seção o descartaria e o
+  /// atleta voltaria para um baralho fechado.
+  @override
+  bool get wantKeepAlive => _expanded;
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final past = widget.past;
     final folded = !_expanded && past.length > FocusMatchDeck.maxPastTabs;
     final shown = folded
@@ -149,7 +156,10 @@ class _FocusMatchDeckState extends State<FocusMatchDeck> {
                 spoken: 'Mostrar mais $hidden jogos seus que já terminaram',
                 depth: above,
                 below: false,
-                onTap: () => setState(() => _expanded = true),
+                onTap: () {
+                  setState(() => _expanded = true);
+                  updateKeepAlive();
+                },
               ),
             for (var i = 0; i < shown.length; i++)
               _DeckTab.match(

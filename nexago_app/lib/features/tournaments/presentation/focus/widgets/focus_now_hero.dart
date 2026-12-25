@@ -103,6 +103,7 @@ class FocusNowHero extends StatelessWidget {
           kicker: kicker,
           minHeight: fillHeight,
           partnerName: partnerName,
+          leadIn: leadIn,
           onOpenMatch: onOpenMatch,
         );
       case FocusNowState.next:

@@ -11,7 +11,8 @@ import '../../../core/theme/system_ui_overlay_style.dart';
 import '../domain/predictions/ranking/prediction_ranking_providers.dart';
 import '../domain/predictions/tournament_predictions_providers.dart';
 import 'focus/widgets/focus_now_hero.dart';
-import 'widgets/predictions/predictions_picks_section.dart';
+import 'widgets/predictions_duel/duel_section.dart';
+import 'widgets/predictions_duel/duel_section_veil.dart';
 import 'widgets/predictions_ranking/ranking_body_parts.dart';
 import 'widgets/predictions_ranking/ranking_palette.dart';
 import 'widgets/predictions_ranking/ranking_section.dart';
@@ -40,10 +41,10 @@ class TournamentPredictionsPage extends ConsumerStatefulWidget {
   /// de fundo, cabeçalho com a área segura e saída.
   final bool embedded;
 
-  /// Folga no fim da rolagem, para quando a casca que embute esta tela tem uma
-  /// nav flutuando POR CIMA do corpo — é o caso do Modo Focus, que usa
-  /// `extendBody: true`. Sem ela a ação do Ranking e o fim da lista terminam
-  /// atrás do vidro. Na rota própria vale 0.
+  /// Folga no pé, para quando a casca que embute esta tela tem uma nav
+  /// flutuando por cima do corpo: é o caso do Modo Focus, que usa
+  /// `extendBody: true`. Sem ela a folha de resultados e a ação do Ranking
+  /// terminam atrás do vidro. Na rota própria vale 0.
   final double bottomPadding;
 
   @override
@@ -53,32 +54,42 @@ class TournamentPredictionsPage extends ConsumerStatefulWidget {
 
 class _TournamentPredictionsPageState
     extends ConsumerState<TournamentPredictionsPage> {
-  /// Respiro entre a barra e o primeiro rótulo de "Meus palpites".
-  static const double _picksTopGap = 18;
-
   PredictionsSection _section = PredictionsSection.picks;
   bool _sharing = false;
+
+  /// O Focus monta todas as abas ao abrir: o ranking traz os palpites do
+  /// torneio inteiro, e só é lido quando esta aba é visitada.
+  bool _wasSeen = false;
 
   /// Há palpite gravado que o Ranking ainda não viu.
   bool _savedSinceRanking = false;
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _wasSeen = _wasSeen || Visibility.of(context);
+  }
+
   void _select(PredictionsSection section) {
     if (section == _section) return;
     setState(() => _section = section);
-    if (section == PredictionsSection.ranking) _refreshMyEntry();
+    if (section == PredictionsSection.ranking) _refreshRanking();
   }
 
   void _onSaved() {
     _savedSinceRanking = true;
     // A gravação pode terminar com o Ranking já aberto.
-    if (_section == PredictionsSection.ranking) _refreshMyEntry();
+    if (_section == PredictionsSection.ranking) _refreshRanking();
   }
 
-  /// O ranking já é refeito a cada gravação; o meu palpite só aqui, com "Meus
-  /// palpites" fora da vista (ver `PredictionsPicksSection`).
-  void _refreshMyEntry() {
+  /// Relê o ranking e o meu palpite uma vez só, por mais palpites que eu tenha
+  /// dado: a leitura traz os palpites do torneio inteiro.
+  void _refreshRanking() {
     if (!_savedSinceRanking) return;
     _savedSinceRanking = false;
+    ref.invalidate(
+      tournamentPredictionLeaderboardProvider(widget.tournamentId),
+    );
     ref.invalidate(myTournamentPredictionEntryProvider(widget.tournamentId));
   }
 
@@ -122,6 +133,7 @@ class _TournamentPredictionsPageState
 
   @override
   Widget build(BuildContext context) {
+    if (!_wasSeen) return const SizedBox.shrink();
     if (widget.embedded) return _content(context, safeTop: 0);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       // A foto é escura nos dois temas.
@@ -142,8 +154,8 @@ class _TournamentPredictionsPageState
   Widget _content(BuildContext context, {required double safeTop}) {
     final barBottom = RankingTopBar.heightFor(safeTop);
     final showsRanking = _section == PredictionsSection.ranking;
-    // A foto de fundo é escura nos dois temas: com o tema claro, os nomes dos
-    // cartões e a barra sairiam escuros sobre ela.
+    // A foto de fundo é escura nos dois temas: com o tema claro, os nomes e a
+    // barra sairiam escuros sobre ela.
     return Theme(
       data: AppTheme.dark,
       child: _sections(context, safeTop, barBottom, showsRanking),
@@ -159,20 +171,19 @@ class _TournamentPredictionsPageState
     return Stack(
       fit: StackFit.expand,
       children: [
-        // Montada mesmo fora da vista: guarda o rascunho e a rolagem.
+        // Montada mesmo fora da vista: guarda o rascunho e o lugar na fila.
         Visibility(
           visible: !showsRanking,
           maintainState: true,
-          child: RankingReadingOrder(
-            1,
-            child: _SideSafeArea(
-              child: PredictionsPicksSection(
-                tournamentId: widget.tournamentId,
-                topPadding: barBottom + _picksTopGap,
-                bottomPadding: widget.bottomPadding,
-                onSaved: _onSaved,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              DuelSectionVeil(fadeTop: widget.embedded),
+              RankingReadingOrder(
+                1,
+                child: _SideSafeArea(child: _picks(context, barBottom)),
               ),
-            ),
+            ],
           ),
         ),
         if (showsRanking) ...[
@@ -187,15 +198,14 @@ class _TournamentPredictionsPageState
             1,
             child: _SideSafeArea(child: _ranking(context, barBottom)),
           ),
-        ] else
-          _BarScrim(height: barBottom + _picksTopGap, fadeIn: widget.embedded),
+        ],
         Positioned(
           top: 0,
           left: 0,
           right: 0,
           child: RankingReadingOrder(
             0,
-            // No tablet, a mesma coluna dos cartões.
+            // No tablet, a mesma coluna do conteúdo.
             child: _SideSafeArea(
               child: NexaContentWidth(child: _topBar(context, safeTop)),
             ),
@@ -205,31 +215,39 @@ class _TournamentPredictionsPageState
     );
   }
 
+  Widget _picks(BuildContext context, double barBottom) =>
+      PredictionsDuelSection(
+        tournamentId: widget.tournamentId,
+        topInset: barBottom,
+        bottomInset: _bottomInset(context),
+        onSaved: _onSaved,
+        onOpenRanking: () => _select(PredictionsSection.ranking),
+      );
+
   Widget _ranking(BuildContext context, double barBottom) => RankingSection(
     tournamentId: widget.tournamentId,
     topInset: barBottom,
-    bottomInset: widget.embedded
-        ? widget.bottomPadding
-        : MediaQuery.viewPaddingOf(context).bottom,
+    bottomInset: _bottomInset(context),
     sharing: _sharing,
     onShare: () => unawaited(_share()),
     onGivePicks: () => _select(PredictionsSection.picks),
     fadeTop: widget.embedded,
   );
 
+  double _bottomInset(BuildContext context) => widget.embedded
+      ? widget.bottomPadding
+      : MediaQuery.viewPaddingOf(context).bottom;
+
   Widget _topBar(BuildContext context, double safeTop) => RankingTopBar(
     section: _section,
     onSection: _select,
     onBack: widget.embedded ? null : () => tournamentDetailSubpageBack(context),
     onShare: () => unawaited(_share()),
-    // Só observa com o Ranking à vista: "Meus palpites" não o carrega.
-    canShare:
-        _section == PredictionsSection.ranking &&
-        ref.watch(
-          predictionRankingViewProvider(
-            widget.tournamentId,
-          ).select((ranking) => ranking.hasValue),
-        ),
+    canShare: ref.watch(
+      predictionRankingViewProvider(
+        widget.tournamentId,
+      ).select((ranking) => ranking.hasValue),
+    ),
     sharing: _sharing,
     safeTop: safeTop,
   );
@@ -245,42 +263,4 @@ class _SideSafeArea extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       SafeArea(top: false, bottom: false, child: child);
-}
-
-/// Escurece o que passa por baixo da barra em "Meus palpites".
-class _BarScrim extends StatelessWidget {
-  const _BarScrim({required this.height, required this.fadeIn});
-
-  static const double _strength = 0.88;
-  static const double _solidUntil = 0.62;
-  static const double _fadeInUntil = 0.36;
-
-  final double height;
-
-  /// No Focus há foto e cabeçalho logo acima: o escuro também nasce suave.
-  final bool fadeIn;
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = RankingPalette.ground.withValues(alpha: _strength);
-    final clear = RankingPalette.ground.withValues(alpha: 0);
-    return Positioned(
-      top: 0,
-      left: 0,
-      right: 0,
-      height: height,
-      child: IgnorePointer(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [fadeIn ? clear : dark, dark, dark, clear],
-              stops: const [0, _fadeInUntil, _solidUntil, 1],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

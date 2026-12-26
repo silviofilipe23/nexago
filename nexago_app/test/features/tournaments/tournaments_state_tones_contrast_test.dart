@@ -85,7 +85,6 @@ import 'package:nexago_app/features/tournaments/presentation/widgets/my_tourname
 import 'package:nexago_app/features/tournaments/presentation/widgets/my_tournaments_home_section.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/pending_tournament_invitee_invites_section.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/pending_tournament_inviter_invites_section.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/predictions/prediction_match_pick_card.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/registration_wizard/registration_wizard_notice.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/registration_wizard/registration_wizard_pill.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/registration_wizard/registration_wizard_spec_row.dart';
@@ -1415,21 +1414,6 @@ final _screens = <_Screen>[
     ),
     find.byType(SquadAppliedCodeCard),
     [Icons.check_rounded, '${squadPercent(10)} OFF nesta inscrição'],
-  ),
-  _Screen(
-    'Palpites: você acertou',
-    (tester, theme) => _pumpPiece(
-      tester,
-      theme,
-      PredictionMatchPickCard(
-        viewModel: _vm(_doneMatch),
-        selectedTeamId: 'team-a',
-        locked: true,
-        wasCorrect: true,
-      ),
-    ),
-    find.byType(PredictionMatchPickCard),
-    ['VOCÊ ACERTOU', 'ENCERRADA'],
   ),
   _Screen(
     'Home: convite de dupla recebido',

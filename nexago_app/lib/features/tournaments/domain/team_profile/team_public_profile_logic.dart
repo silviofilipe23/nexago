@@ -117,36 +117,17 @@ String formatTeamTogetherLabel(DateTime? createdAt) {
 
 String formatTeamFormedLabel(DateTime? createdAt) {
   if (createdAt == null) return '';
-  return DateFormat('MMM/yyyy', 'pt_BR').format(createdAt).toLowerCase();
+  // O `intl` abrevia com ponto ("mar."), que antes da barra vira ruído.
+  return DateFormat(
+    'MMM/yyyy',
+    'pt_BR',
+  ).format(createdAt).toLowerCase().replaceAll('.', '');
 }
 
 String teamProfileLocationLabel(AthleteProfile? player1, AthleteProfile? player2) {
   final profile = player1 ?? player2;
   if (profile == null) return '';
   return athleteLocationLabel(profile);
-}
-
-List<String> teamProfileTagLabels(
-  AthleteProfile? player1,
-  AthleteProfile? player2, {
-  List<AthleteProfile> roster = const [],
-}) {
-  final tags = <String>[];
-  final category = player1?.category?.trim() ?? player2?.category?.trim() ?? '';
-  if (category.isNotEmpty) tags.add(category);
-
-  final age = athleteAgeCategoryLabel(player1?.birthDate ?? player2?.birthDate);
-  if (age.isNotEmpty) tags.add(age);
-
-  final gender = roster.isNotEmpty
-      ? teamProfileGenderLabel(roster)
-      : athleteGenderShortLabel(player1?.gender ?? player2?.gender);
-  if (gender.isNotEmpty) tags.add(gender);
-
-  final location = teamProfileLocationLabel(player1, player2);
-  if (location.isNotEmpty) tags.add(location);
-
-  return tags;
 }
 
 TeamProfileStats buildTeamProfileStats({
@@ -342,11 +323,12 @@ String _campaignResultLabel({
 
 String _abbreviateRoundLabel(String label) {
   final normalized = label.trim().toLowerCase();
-  if (normalized.contains('final') && !normalized.contains('semi')) return 'F';
   if (normalized.contains('semi')) return 'SF';
   if (normalized.contains('quart')) return 'QF';
   if (normalized.contains('oitav')) return 'O16';
   if (normalized.contains('32')) return 'R32';
+  // Por último: "Quartas de final" e "Oitavas de final" também têm "final".
+  if (normalized.contains('final')) return 'F';
   if (normalized == '1º' || normalized == '1o') return '1º';
   return label.length <= 4 ? label.toUpperCase() : label;
 }

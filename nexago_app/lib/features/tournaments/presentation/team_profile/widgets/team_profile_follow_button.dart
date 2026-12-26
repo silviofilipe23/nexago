@@ -4,33 +4,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../../core/auth/auth_providers.dart';
 import '../../../../../core/theme/app_colors.dart';
-import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../../../../core/theme/app_typography.dart';
 import '../../../../../core/ui/app_snackbar.dart';
 import '../../../domain/team_follow_logic.dart';
 import '../../../domain/team_follow_providers.dart';
 import '../../../domain/tournament_team.dart';
+import 'team_profile_metrics.dart';
+import 'team_profile_palette.dart';
 
-/// Botão de follow para o perfil público da dupla (sem estado do discover).
+/// Seguir / Seguindo na doca do perfil da equipe: a ação principal de quem
+/// visita.
 class TeamProfileFollowButton extends ConsumerStatefulWidget {
   const TeamProfileFollowButton({
     super.key,
     required this.teamId,
     required this.team,
     required this.isFollowing,
-    required this.isCurrentUserTeam,
-    this.followLabel = 'Seguir',
-    this.followingLabel = 'Seguindo',
-    this.onFollowStateChanged,
+    required this.onFollowStateChanged,
   });
 
   final String teamId;
   final TournamentTeam team;
   final bool isFollowing;
-  final bool isCurrentUserTeam;
-  final String followLabel;
-  final String followingLabel;
-  final VoidCallback? onFollowStateChanged;
+  final VoidCallback onFollowStateChanged;
 
   @override
   ConsumerState<TeamProfileFollowButton> createState() =>
@@ -90,7 +86,7 @@ class _TeamProfileFollowButtonState
   }
 
   Future<void> _toggle() async {
-    if (widget.isCurrentUserTeam || _loading) return;
+    if (_loading) return;
 
     final uid = ref.read(authProvider).valueOrNull?.uid.trim();
     if (uid == null || uid.isEmpty) {
@@ -114,7 +110,7 @@ class _TeamProfileFollowButtonState
       if (mounted && _animationsEnabled) {
         HapticFeedback.lightImpact();
       }
-      widget.onFollowStateChanged?.call();
+      widget.onFollowStateChanged();
     } catch (e) {
       if (mounted) {
         setState(() => _following = !follow);
@@ -127,60 +123,83 @@ class _TeamProfileFollowButtonState
 
   @override
   Widget build(BuildContext context) {
-    if (widget.isCurrentUserTeam) return const SizedBox.shrink();
+    final palette = TeamProfilePalette.of(context);
+    final duration = _animationsEnabled
+        ? const Duration(milliseconds: 220)
+        : Duration.zero;
 
-    final bgColor =
-        _following ? context.themeColors.surfaceRaised : AppColors.brand;
-    final fgColor =
-        _following ? context.themeColors.onSurfaceMuted : AppColors.black;
-
-    return GestureDetector(
-      onTapDown: (_) => _setPressed(true),
-      onTapUp: (_) => _setPressed(false),
-      onTapCancel: () => _setPressed(false),
-      onTap: _loading ? null : _toggle,
-      child: ScaleTransition(
-        scale:
-            _animationsEnabled ? _pressScale : const AlwaysStoppedAnimation(1),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          height: 48,
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Center(
-            child: _loading
-                ? SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: fgColor,
-                    ),
-                  )
-                : AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 180),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeInCubic,
-                    transitionBuilder: (child, animation) {
-                      return FadeTransition(opacity: animation, child: child);
-                    },
-                    child: Text(
-                      _following ? widget.followingLabel : widget.followLabel,
-                      key: ValueKey(_following),
+    // O estado muda na hora do toque; se a gravação falhar, volta.
+    return Semantics(
+      container: true,
+      button: true,
+      toggled: _following,
+      label: _following ? 'Seguindo' : 'Seguir',
+      onTap: _toggle,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTapDown: (_) => _setPressed(true),
+        onTapUp: (_) => _setPressed(false),
+        onTapCancel: () => _setPressed(false),
+        onTap: _toggle,
+        child: ScaleTransition(
+          scale: _animationsEnabled
+              ? _pressScale
+              : const AlwaysStoppedAnimation(1),
+          child: AnimatedContainer(
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            height: TeamProfileMetrics.dockButton,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: ShapeDecoration(
+              color: _following ? palette.quiet : AppColors.brand,
+              shape: const StadiumBorder(),
+            ),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_following) ...[
+                      _FollowingCheck(
+                        color: palette.win,
+                        animate: _animationsEnabled,
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Text(
+                      _following ? 'Seguindo' : 'Seguir',
                       style: AppTypography.soraRegular(
-                        fontSize: 15,
+                        fontSize: 17,
                         fontWeight: FontWeight.w800,
-                        color: fgColor,
+                        letterSpacing: -0.4,
+                        color: _following ? palette.ink : AppColors.canvas,
                       ),
                     ),
-                  ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// O visto que salta ao seguir.
+class _FollowingCheck extends StatelessWidget {
+  const _FollowingCheck({required this.color, required this.animate});
+
+  final Color color;
+  final bool animate;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: animate ? 0.4 : 1, end: 1),
+    duration: const Duration(milliseconds: 360),
+    curve: const Cubic(0.2, 1.5, 0.4, 1),
+    builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
+    child: Icon(Icons.check_rounded, size: 22, color: color),
+  );
 }

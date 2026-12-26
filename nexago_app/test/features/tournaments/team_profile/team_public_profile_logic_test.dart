@@ -140,6 +140,35 @@ void main() {
       expect(campaigns.last.resultLabel, 'SF');
       expect(campaigns.last.recordLabel, '0V · 1D');
     });
+
+    // "Quartas de final" e "Oitavas de final" têm "final" no nome: a queda ali
+    // já saiu como "F", de vice.
+    for (final (type, label) in [
+      ('Final', 'F'),
+      ('Semi-Final', 'SF'),
+      ('Quarter-Final', 'QF'),
+      ('Round of 16', 'O16'),
+      ('Round of 32', 'R32'),
+    ]) {
+      test('derrota em $type vira $label', () {
+        final campaigns = buildTeamCampaigns(
+          teamId: ourTeamId,
+          tournamentNames: const {},
+          matches: [
+            _match(
+              id: 'm1',
+              tournamentId: 't1',
+              teamAId: ourTeamId,
+              teamBId: opponentId,
+              status: TournamentMatchStatus.completed,
+              winnerId: opponentId,
+              matchType: type,
+            ),
+          ],
+        );
+        expect(campaigns.single.resultLabel, label);
+      });
+    }
   });
 
   group('buildTeamHeadToHead', () {

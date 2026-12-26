@@ -3,23 +3,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../../core/auth/active_role_providers.dart';
+import '../../../../../core/auth/auth_providers.dart';
 import '../../../../../core/formatting/app_currency_format.dart';
 import '../../../../../core/observability/analytics_log.dart';
 import '../../../../../core/router/routes.dart';
-import '../../../../arena_contract/application/arena_contract_providers.dart';
-import '../../../../athlete_billing/application/athlete_billing_providers.dart';
 import '../../../../athlete_billing/domain/athlete_billing.dart';
-import '../../../../auth/presentation/role_selection_page.dart';
-import '../../../../professor_links/presentation/widgets/professor_links_ui.dart';
+import '../athlete_account/athlete_account_central_sheet.dart';
+import '../athlete_account/athlete_account_stage.dart';
+import '../athlete_settings/athlete_appearance_sheet.dart';
 
-enum AthleteAccountAction { profile, billing, contract, settings, switchRole }
+export '../athlete_account/athlete_account_central_sheet.dart'
+    show
+        AthleteAccountAction,
+        AthleteAccountChoice,
+        AthleteAccountIdentityView,
+        athleteAccountIdentityProvider;
 
 /// O que o leitor de tela anuncia na entrada do menu da conta.
 const athleteAccountMenuSemanticLabel =
     'Sua conta: perfil, cobranças, configurações e trocar papel';
 
-/// Menu do avatar da Home do atleta: Meu perfil, Configurações e — com mais
-/// de um papel — Trocar papel. Mesmo padrão da folha do modo Professor.
+/// Central da conta: abre do avatar da Início do atleta. Perfil, cobranças,
+/// contrato, configurações, convite, troca de papel e sair — tudo a um toque.
 ///
 /// A folha só devolve a escolha; quem navega é o [context]/[ref] da Home, que
 /// continuam vivos depois que a folha fecha.
@@ -32,11 +37,27 @@ Future<void> openAthleteAccountMenu(
   required String origin,
 }) async {
   logAnalytics(ref, (a) => a.logAccountMenuOpened(origin));
-  final action = await showProfessorLinksSheet<AthleteAccountAction>(
-    context,
-    builder: (_) => const _AthleteAccountSheet(),
-  );
+  // Enquanto a folha está aberta a tela de trás recua ([AccountCentralStage]).
+  // O notifier é do container: continua valendo se a Home sair de cena.
+  final stage = ref.read(athleteAccountCentralOpenProvider.notifier);
+  stage.state = true;
+  final AthleteAccountChoice? choice;
+  try {
+    choice = await showModalBottomSheet<AthleteAccountChoice>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      barrierColor: Colors.black.withValues(alpha: 0.6),
+      builder: (_) => const AthleteAccountCentralSheet(),
+    );
+  } finally {
+    stage.state = false;
+  }
   if (!context.mounted) return;
+  final action = choice?.action;
   logAnalytics(
     ref,
     (a) => a.logAccountMenuAction(
@@ -46,6 +67,11 @@ Future<void> openAthleteAccountMenu(
         AthleteAccountAction.billing => 'cobrancas',
         AthleteAccountAction.contract => 'meu_contrato',
         AthleteAccountAction.settings => 'configuracoes',
+        AthleteAccountAction.invite => 'convidar_amigos',
+        AthleteAccountAction.editProfile => 'editar_perfil',
+        AthleteAccountAction.appearance => 'aparencia',
+        AthleteAccountAction.help => 'ajuda',
+        AthleteAccountAction.signOut => 'sair',
         AthleteAccountAction.switchRole => 'trocar_papel',
         null => 'fechou',
       },
@@ -61,71 +87,27 @@ Future<void> openAthleteAccountMenu(
       context.pushNamed(AppRouteNames.myArenaContract);
     case AthleteAccountAction.settings:
       context.pushNamed(AppRouteNames.athleteSettings);
+    case AthleteAccountAction.invite:
+      context.pushNamed(AppRouteNames.athleteReferral);
+    case AthleteAccountAction.editProfile:
+      context.pushNamed(AppRouteNames.athleteProfileEdit);
+    case AthleteAccountAction.appearance:
+      await showAthleteAppearanceSheet(context);
+    case AthleteAccountAction.help:
+      context.pushNamed(AppRouteNames.appGuide);
+    case AthleteAccountAction.signOut:
+      await ref.read(appSignOutProvider)();
     case AthleteAccountAction.switchRole:
-      await navigateToRoleSelection(context, ref);
+      final role = choice?.role;
+      if (role == null) return;
+      await ref.read(activeMobileRoleProvider.notifier).confirmRole(role: role);
+      if (!context.mounted) return;
+      context.go(role.homeRoute);
   }
 }
 
-class _AthleteAccountSheet extends ConsumerWidget {
-  const _AthleteAccountSheet();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final canSwitchRole = ref.watch(hasMultipleMobileRolesProvider);
-    final billing = ref.watch(athleteChargesSummaryProvider);
-    final hasContract = ref.watch(hasArenaContractProvider).valueOrNull == true;
-    void choose(AthleteAccountAction a) => Navigator.of(context).pop(a);
-    // O corpo da folha já põe 12 entre os itens: espaçador aqui somava 34.
-    return ProfessorLinksSheetBody(
-      title: 'Sua conta',
-      children: [
-        ProfessorLinksSheetRow(
-          key: const Key('athlete-account-profile'),
-          icon: Icons.person_outline_rounded,
-          title: 'Meu perfil',
-          subtitle: 'Seus dados, níveis e histórico',
-          onTap: () => choose(AthleteAccountAction.profile),
-        ),
-        // Tudo que o atleta paga num lugar só: aqui, ao lado do perfil, é
-        // onde a conta dele já mora — e o menu abre de qualquer aba.
-        ProfessorLinksSheetRow(
-          key: const Key('athlete-account-billing'),
-          icon: Icons.receipt_long_outlined,
-          title: 'Cobranças',
-          subtitle: athleteBillingMenuSubtitle(billing),
-          onTap: () => choose(AthleteAccountAction.billing),
-        ),
-        // Só para quem a arena registrou como mensalista (espelho do CRM).
-        if (hasContract)
-          ProfessorLinksSheetRow(
-            key: const Key('athlete-account-contract'),
-            icon: Icons.card_membership_outlined,
-            title: 'Meu contrato',
-            subtitle: 'Plano, parcelas e banco de horas',
-            onTap: () => choose(AthleteAccountAction.contract),
-          ),
-        ProfessorLinksSheetRow(
-          key: const Key('athlete-account-settings'),
-          icon: Icons.settings_outlined,
-          title: 'Configurações',
-          subtitle: 'Conta, notificações e privacidade',
-          onTap: () => choose(AthleteAccountAction.settings),
-        ),
-        if (canSwitchRole) ...[
-          ProfessorLinksSheetRow(
-            key: const Key('athlete-account-switch-role'),
-            icon: Icons.swap_horiz_rounded,
-            title: 'Trocar papel',
-            subtitle: 'Professor, gestor de arena ou organizador',
-            onTap: () => choose(AthleteAccountAction.switchRole),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-/// Linha de apoio de "Cobranças" no menu: o que está em aberto agora.
+/// Resumo das cobranças numa linha — o que está em aberto agora. A Central
+/// mostra isso em bloco; a linha continua servindo o leitor de tela e listas.
 String athleteBillingMenuSubtitle(AthleteChargesSummary? s) {
   if (s == null || s.isEmpty) return 'Aulas, horário fixo, reservas e torneios';
   final total = formatBRL(s.total);

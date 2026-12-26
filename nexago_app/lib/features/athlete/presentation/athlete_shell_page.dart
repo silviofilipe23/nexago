@@ -21,6 +21,7 @@ import 'widgets/gamification_feedback_sheet.dart';
 import 'athlete_agenda_page.dart';
 import 'athlete_community_page.dart';
 import 'athlete_home_page.dart';
+import 'widgets/athlete_account/athlete_account_stage.dart';
 import '../../tournaments/presentation/tournament_discovery_page.dart'
     show TournamentDiscoveryPage;
 import '../../tournaments/presentation/widgets/tournament_invite_accept_coordinator.dart';
@@ -136,102 +137,106 @@ class _AthleteShellPageState extends ConsumerState<AthleteShellPage> {
         child: FocusDayAnnouncer(
           child: AppNewsStoriesAnnouncer(
             child: AthleteHomeTourAnnouncer(
-              child: NexaShellScaffold(
-                extendBody: true,
-                backgroundColor: theme.colorScheme.surfaceContainerLowest,
-                body: ShellTabBarCollapseListener(
-                  controller: scrollRegistry.tabBarCollapse,
-                  child: IndexedStack(
-                    index: _index,
-                    children: [
-                      const AthleteHomePage(),
-                      const AthleteAgendaPage(),
-                      const JogarTabPage(),
-                      const TournamentDiscoveryPage(),
-                      if (!storeTab)
-                        const AthleteCommunityPage()
-                      else if (_storeVisited)
-                        StorePage(
-                          tabScrollController: scrollRegistry
-                              .controllerFor(athleteShellStoreTabIndex),
-                        )
-                      else
-                        const SizedBox.shrink(),
-                    ],
-                  ),
-                ),
-                bottomNavigationBar: ListenableBuilder(
-                  listenable: scrollRegistry.tabBarCollapse,
-                  builder: (context, _) => NexaBottomNavBar(
-                    // O tour da Início recorta a cápsula exata (e as fatias
-                    // de cada aba dentro dela).
-                    capsuleBuilder: (capsule) => AthleteHomeTourAnchor(
-                      target: AthleteHomeTourTarget.navBar,
-                      child: capsule,
+              // A Central da conta abre por cima: a casca recua atrás dela.
+              child: AccountCentralStage(
+                child: NexaShellScaffold(
+                  extendBody: true,
+                  backgroundColor: theme.colorScheme.surfaceContainerLowest,
+                  body: ShellTabBarCollapseListener(
+                    controller: scrollRegistry.tabBarCollapse,
+                    child: IndexedStack(
+                      index: _index,
+                      children: [
+                        const AthleteHomePage(),
+                        const AthleteAgendaPage(),
+                        const JogarTabPage(),
+                        const TournamentDiscoveryPage(),
+                        if (!storeTab)
+                          const AthleteCommunityPage()
+                        else if (_storeVisited)
+                          StorePage(
+                            tabScrollController: scrollRegistry
+                                .controllerFor(athleteShellStoreTabIndex),
+                          )
+                        else
+                          const SizedBox.shrink(),
+                      ],
                     ),
-                    collapseProgress: scrollRegistry.tabBarCollapse.progress,
-                    isScrolling: scrollRegistry.tabBarCollapse.isScrolling,
-                    currentIndex: _index,
-                    onTap: (i) {
-                      // Tocar de novo em Jogar volta do mapa para o hub, como
-                      // a rolagem ao topo das outras abas.
-                      if (i == athleteShellJogarTabIndex && i == _index) {
-                        ref.read(jogarTabViewProvider.notifier).state =
-                            JogarTabView.hub;
-                      }
-                      ref.read(athleteShellTabIndexProvider.notifier).state = i;
-                      setState(() => _index = i);
-                      scrollRegistry.tabBarCollapse.expand();
-                      ref
-                          .read(athleteShellScrollRegistryProvider)
-                          .scrollToTop(i);
-                    },
-                    items: [
-                      const NexaBottomNavItem(
-                        label: 'Início',
-                        icon: Icons.home_outlined,
-                        selectedIcon: Icons.home,
-                        sfSymbol: 'house',
-                        selectedSfSymbol: 'house.fill',
+                  ),
+                  bottomNavigationBar: ListenableBuilder(
+                    listenable: scrollRegistry.tabBarCollapse,
+                    builder: (context, _) => NexaBottomNavBar(
+                      // O tour da Início recorta a cápsula exata (e as fatias
+                      // de cada aba dentro dela).
+                      capsuleBuilder: (capsule) => AthleteHomeTourAnchor(
+                        target: AthleteHomeTourTarget.navBar,
+                        child: capsule,
                       ),
-                      const NexaBottomNavItem(
-                        label: 'Agenda',
-                        icon: Icons.calendar_today_outlined,
-                        selectedIcon: Icons.calendar_today,
-                        sfSymbol: 'calendar',
-                        selectedSfSymbol: 'calendar',
-                      ),
-                      const NexaBottomNavItem(
-                        label: 'Jogar',
-                        icon: Icons.stadium_outlined,
-                        selectedIcon: Icons.stadium,
-                        sfSymbol: 'sportscourt',
-                        selectedSfSymbol: 'sportscourt.fill',
-                      ),
-                      const NexaBottomNavItem(
-                        label: 'Hub',
-                        icon: Icons.emoji_events_outlined,
-                        selectedIcon: Icons.emoji_events,
-                        sfSymbol: 'trophy',
-                        selectedSfSymbol: 'trophy.fill',
-                      ),
-                      if (storeTab)
+                      collapseProgress: scrollRegistry.tabBarCollapse.progress,
+                      isScrolling: scrollRegistry.tabBarCollapse.isScrolling,
+                      currentIndex: _index,
+                      onTap: (i) {
+                        // Tocar de novo em Jogar volta do mapa para o hub, como
+                        // a rolagem ao topo das outras abas.
+                        if (i == athleteShellJogarTabIndex && i == _index) {
+                          ref.read(jogarTabViewProvider.notifier).state =
+                              JogarTabView.hub;
+                        }
+                        ref.read(athleteShellTabIndexProvider.notifier).state =
+                            i;
+                        setState(() => _index = i);
+                        scrollRegistry.tabBarCollapse.expand();
+                        ref
+                            .read(athleteShellScrollRegistryProvider)
+                            .scrollToTop(i);
+                      },
+                      items: [
                         const NexaBottomNavItem(
-                          label: 'Loja',
-                          icon: Icons.shopping_bag_outlined,
-                          selectedIcon: Icons.shopping_bag,
-                          sfSymbol: 'bag',
-                          selectedSfSymbol: 'bag.fill',
-                        )
-                      else
-                        const NexaBottomNavItem(
-                          label: 'Comunidade',
-                          icon: Icons.diversity_2_outlined,
-                          selectedIcon: Icons.diversity_2_rounded,
-                          sfSymbol: 'person.2',
-                          selectedSfSymbol: 'person.2.fill',
+                          label: 'Início',
+                          icon: Icons.home_outlined,
+                          selectedIcon: Icons.home,
+                          sfSymbol: 'house',
+                          selectedSfSymbol: 'house.fill',
                         ),
-                    ],
+                        const NexaBottomNavItem(
+                          label: 'Agenda',
+                          icon: Icons.calendar_today_outlined,
+                          selectedIcon: Icons.calendar_today,
+                          sfSymbol: 'calendar',
+                          selectedSfSymbol: 'calendar',
+                        ),
+                        const NexaBottomNavItem(
+                          label: 'Jogar',
+                          icon: Icons.stadium_outlined,
+                          selectedIcon: Icons.stadium,
+                          sfSymbol: 'sportscourt',
+                          selectedSfSymbol: 'sportscourt.fill',
+                        ),
+                        const NexaBottomNavItem(
+                          label: 'Hub',
+                          icon: Icons.emoji_events_outlined,
+                          selectedIcon: Icons.emoji_events,
+                          sfSymbol: 'trophy',
+                          selectedSfSymbol: 'trophy.fill',
+                        ),
+                        if (storeTab)
+                          const NexaBottomNavItem(
+                            label: 'Loja',
+                            icon: Icons.shopping_bag_outlined,
+                            selectedIcon: Icons.shopping_bag,
+                            sfSymbol: 'bag',
+                            selectedSfSymbol: 'bag.fill',
+                          )
+                        else
+                          const NexaBottomNavItem(
+                            label: 'Comunidade',
+                            icon: Icons.diversity_2_outlined,
+                            selectedIcon: Icons.diversity_2_rounded,
+                            sfSymbol: 'person.2',
+                            selectedSfSymbol: 'person.2.fill',
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),

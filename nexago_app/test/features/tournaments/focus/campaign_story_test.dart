@@ -18,7 +18,10 @@ import 'package:nexago_app/features/tournaments/domain/tournament_match_card_vie
 import 'package:nexago_app/features/tournaments/domain/tournament_match_set.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_match_status.dart';
 import 'package:nexago_app/features/tournaments/presentation/focus/campaign_story_page.dart';
+import 'package:nexago_app/features/tournaments/presentation/focus/focus_primary_action.dart';
+import 'package:nexago_app/features/tournaments/presentation/focus/focus_section.dart';
 import 'package:nexago_app/features/tournaments/presentation/focus/sections/focus_agora_section.dart';
+import 'package:nexago_app/features/tournaments/presentation/focus/widgets/focus_dock.dart';
 import 'package:nexago_app/features/tournaments/presentation/focus/widgets/campaign_story_card.dart';
 
 /// PNG 1×1 transparente.
@@ -46,7 +49,8 @@ CampaignShareData campaign({
     setsWon: 7,
     setsLost: 3,
     winRateLabel: 'Aprov. 75%',
-    rows: rows ??
+    rows:
+        rows ??
         const [
           CampaignGroupRow(wins: 2, losses: 1, games: 3),
           CampaignMatchRow(
@@ -65,33 +69,33 @@ CampaignShareData campaign({
 }
 
 CampaignStoryData story({CampaignShareData? c}) => CampaignStoryData(
-      campaign: c ?? campaign(),
-      people: const [
-        BookingStoryPerson(firstName: 'Ana', initials: 'AS'),
-        BookingStoryPerson(firstName: 'Bia', initials: 'BL'),
-      ],
-      sportLabel: 'Beach Tennis',
-    );
+  campaign: c ?? campaign(),
+  people: const [
+    BookingStoryPerson(firstName: 'Ana', initials: 'AS'),
+    BookingStoryPerson(firstName: 'Bia', initials: 'BL'),
+  ],
+  sportLabel: 'Beach Tennis',
+);
 
 /// O pior caso da arte: pódio, seis linhas de mata-mata, nomes compridos.
 CampaignStoryData longest() => story(
-      c: campaign(
-        placement: CampaignPlacement.third,
-        teamName: 'Maria Eduarda Albuquerque / Ana Carolina Vasconcelos',
-        tournamentName: 'Circuito Estadual de Beach Tennis — Etapa Final 2026',
-        rows: [
-          for (var i = 0; i < kCampaignMaxRows; i++)
-            CampaignMatchRow(
-              won: i.isEven,
-              isGroup: false,
-              phaseLabel: 'Oitavas de final',
-              opponentName: 'Fernanda Rodrigues / Juliana Castro Mendes',
-              setScore: '2–1',
-              partials: const ['6-4', '3-6', '10-8'],
-            ),
-        ],
-      ),
-    );
+  c: campaign(
+    placement: CampaignPlacement.third,
+    teamName: 'Maria Eduarda Albuquerque / Ana Carolina Vasconcelos',
+    tournamentName: 'Circuito Estadual de Beach Tennis — Etapa Final 2026',
+    rows: [
+      for (var i = 0; i < kCampaignMaxRows; i++)
+        CampaignMatchRow(
+          won: i.isEven,
+          isGroup: false,
+          phaseLabel: 'Oitavas de final',
+          opponentName: 'Fernanda Rodrigues / Juliana Castro Mendes',
+          setScore: '2–1',
+          partials: const ['6-4', '3-6', '10-8'],
+        ),
+    ],
+  ),
+);
 
 Future<void> pumpCard(
   WidgetTester tester,
@@ -187,23 +191,35 @@ Future<void> pumpAgora(
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
 
+  final actions = FocusPrimaryActionController();
+  addTearDown(actions.dispose);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         tournamentMatchCardsProvider('t1').overrideWith(
           (ref) => Stream.value([for (final m in matches) card(m)]),
         ),
-        tournamentAnnouncementsProvider('t1').overrideWith(
-          (ref) => Stream.value(const []),
-        ),
+        tournamentAnnouncementsProvider(
+          't1',
+        ).overrideWith((ref) => Stream.value(const [])),
       ],
       child: MaterialApp(
         theme: AppTheme.dark,
-        home: Scaffold(
-          body: FocusAgoraSection(
-            tournament: tournament,
-            categoryId: 'c1',
-            athleteTeamIds: const {'meu'},
+        // O botão do story é a pílula da casca: a seção só publica a ação.
+        home: FocusPrimaryActionScope(
+          controller: actions,
+          child: Scaffold(
+            body: FocusAgoraSection(
+              tournament: tournament,
+              categoryId: 'c1',
+              athleteTeamIds: const {'meu'},
+            ),
+            bottomNavigationBar: FocusDock(
+              sections: const [FocusSection.agora],
+              current: FocusSection.agora,
+              onSelect: (_) {},
+              actions: actions,
+            ),
           ),
         ),
       ),
@@ -244,7 +260,9 @@ void main() {
     });
 
     test('sem trajetória nem nome de equipe, os chips somem', () {
-      final data = story(c: campaign(rows: const [], teamName: ''));
+      final data = story(
+        c: campaign(rows: const [], teamName: ''),
+      );
       expect(campaignStoryInfosFor(data), [
         CampaignStoryInfo.record,
         CampaignStoryInfo.event,
@@ -418,37 +436,29 @@ void main() {
   });
 
   group('Agora do Focus', () {
-    testWidgets('campanha encerrada: "Postar campanha no story" abre o editor',
-        (
-      tester,
-    ) async {
-      await pumpAgora(tester, [
-        match(id: 'g1', number: 1, winnerId: 'meu', poolId: 'p1'),
-        match(id: 'k1', number: 2, winnerId: 'rival-k1'),
-      ]);
+    testWidgets(
+      'campanha encerrada: "Postar campanha no story" abre o editor',
+      (tester) async {
+        await pumpAgora(tester, [
+          match(id: 'g1', number: 1, winnerId: 'meu', poolId: 'p1'),
+          match(id: 'k1', number: 2, winnerId: 'rival-k1'),
+        ]);
 
-      final button = find.byKey(const Key('focus-share-campaign-story'));
-      await tester.scrollUntilVisible(
-        button,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(button);
-      await tester.pumpAndSettle();
+        final button = find.byKey(const Key('focus-share-campaign-story'));
+        await tester.tap(button);
+        await tester.pumpAndSettle();
 
-      expect(find.byType(CampaignStoryPage), findsOneWidget);
-      expect(find.text('CAMPANHA'), findsOneWidget);
-      expect(find.text('BEACH TENNIS'), findsOneWidget);
-      expect(find.text('Ana / Bia'), findsOneWidget);
-      expect(find.text('vs Rival k1'), findsOneWidget);
-    });
+        expect(find.byType(CampaignStoryPage), findsOneWidget);
+        expect(find.text('CAMPANHA'), findsOneWidget);
+        expect(find.text('BEACH TENNIS'), findsOneWidget);
+        expect(find.text('Ana / Bia'), findsOneWidget);
+        expect(find.text('vs Rival k1'), findsOneWidget);
+      },
+    );
 
     testWidgets('sem partida encerrada não oferece o story', (tester) async {
       await pumpAgora(tester, const []);
-      expect(
-        find.byKey(const Key('focus-share-campaign-story')),
-        findsNothing,
-      );
+      expect(find.byKey(const Key('focus-share-campaign-story')), findsNothing);
     });
   });
 }

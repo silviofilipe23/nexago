@@ -10,7 +10,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/system_ui_overlay_style.dart';
 import '../domain/predictions/ranking/prediction_ranking_providers.dart';
 import '../domain/predictions/tournament_predictions_providers.dart';
-import 'focus/widgets/focus_now_hero.dart';
+import 'focus/widgets/focus_photo_background.dart';
 import 'widgets/predictions_duel/duel_section.dart';
 import 'widgets/predictions_duel/duel_section_veil.dart';
 import 'widgets/predictions_ranking/ranking_body_parts.dart';

@@ -113,7 +113,8 @@ TournamentMatchRow buildTournamentMatchRow({
     athleteTeamIds: athleteTeamIds,
   );
 
-  final showPills = state == TournamentMatchRowState.done ||
+  final showPills =
+      state == TournamentMatchRowState.done ||
       state == TournamentMatchRowState.live;
 
   return TournamentMatchRow(
@@ -124,7 +125,7 @@ TournamentMatchRow buildTournamentMatchRow({
     ].join(' · '),
     state: state,
     stateLabel: timeInChip ? timeLabel : _stateLabel(state),
-    stage: _stageOf(match),
+    stage: tournamentMatchStageOf(match),
     sideA: sideA,
     sideB: sideB,
     pills: showPills
@@ -160,7 +161,7 @@ String _stateLabel(TournamentMatchRowState state) {
 }
 
 /// Só no mata-mata: numa chave de grupos ninguém é "a final".
-TournamentMatchRowStage? _stageOf(TournamentMatch match) {
+TournamentMatchRowStage? tournamentMatchStageOf(TournamentMatch match) {
   if (match.poolId.trim().isNotEmpty) return null;
   return switch (matchRoundLabel(match)) {
     'Final' || 'Grand Final' => TournamentMatchRowStage.grandFinal,

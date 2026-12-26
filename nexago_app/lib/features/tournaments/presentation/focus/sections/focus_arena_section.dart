@@ -2,21 +2,31 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../../core/layout/nexa_content_width.dart';
 import '../../../../../core/router/routes.dart';
 import '../../../../../core/theme/app_colors.dart';
+import '../../../../../core/theme/app_motion.dart';
 import '../../../../../core/theme/app_spacing.dart';
 import '../../../../../core/theme/app_typography.dart';
-import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../../domain/focus/focus_arena_logic.dart';
+import '../../../domain/focus/focus_now_state.dart';
 import '../../../domain/tournament_detail_model.dart';
 import '../../../domain/tournament_detail_tabs_logic.dart';
 import '../../../domain/tournament_discovery_providers.dart';
+import '../../../domain/tournament_live_stream.dart';
+import '../../../domain/tournament_match.dart';
 import '../../../domain/tournament_match_card_view_model.dart';
-import '../../widgets/live_stream/tournament_live_stream_section.dart';
+import '../../../domain/tournament_matches_logic.dart';
+import '../../widgets/live_stream/tournament_live_stream_player.dart';
 import '../focus_bottom_clearance.dart';
-import '../focus_section_header.dart';
-import '../widgets/focus_match_card.dart';
-import '../../widgets/follow_match_button.dart';
+import '../focus_court_action.dart';
+import '../focus_primary_action.dart';
+import '../focus_section.dart';
+import '../widgets/focus_arena_carousel.dart';
+import '../widgets/focus_arena_live_card.dart';
+import '../widgets/focus_arena_parts.dart';
+import '../widgets/focus_arena_queue_strip.dart';
+import '../widgets/focus_glyph.dart';
 
 /// Seção "Arena": o que está acontecendo no torneio INTEIRO, não só na
 /// categoria do atleta.
@@ -25,6 +35,9 @@ import '../../widgets/follow_match_button.dart';
 /// única que continua útil para quem já foi eliminado ou ainda não entrou em
 /// quadra. O atleta vem aqui para acompanhar a categoria do parceiro, o jogo do
 /// amigo, ou só para saber quanto falta para a arena chegar nele.
+///
+/// As quadras ao vivo e a fila ficam na mesma rolagem: o carrossel ocupa um
+/// cartão de altura, então ninguém precisa escolher qual das duas listas ver.
 class FocusArenaSection extends ConsumerStatefulWidget {
   const FocusArenaSection({
     super.key,
@@ -40,11 +53,25 @@ class FocusArenaSection extends ConsumerStatefulWidget {
 }
 
 class _FocusArenaSectionState extends ConsumerState<FocusArenaSection> {
-  /// Nulo enquanto o atleta não escolher: aí vale [focusArenaInitialSegment],
-  /// que depende do dado. Guardar a escolha é o que impede o segmento de pular
-  /// sozinho para "Ao vivo" no instante em que a mesa inicia um jogo enquanto o
-  /// atleta lê a fila.
-  FocusArenaSegment? _chosen;
+  final _scroll = ScrollController();
+
+  /// O vídeo está aberto. Uma vez aberto, só o atleta ou o fim da live fecham:
+  /// quem assiste à quadra vazia não pode perder o player porque o próximo jogo
+  /// começou e a partida ganhou cartão.
+  bool _playerOpen = false;
+
+  /// O atleta fechou o vídeo. Vale enquanto a seção viver: o intervalo entre dois
+  /// jogos da quadra transmitida não reabre o que ele fechou.
+  bool _closedByTap = false;
+
+  /// Aberto pelo "Assistir": aí o vídeo já entra tocando (mudo).
+  bool _openedByTap = false;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   void _openMatch(String matchId) {
     final id = matchId.trim();
@@ -54,6 +81,21 @@ class _FocusArenaSectionState extends ConsumerState<FocusArenaSection> {
       pathParameters: {'matchId': id},
       queryParameters: {AppRoutes.matchDetailFromTournamentQuery: '1'},
     );
+  }
+
+  void _toggleWatch() {
+    setState(() {
+      _playerOpen = !_playerOpen;
+      _openedByTap = _playerOpen;
+      _closedByTap = !_playerOpen;
+    });
+    if (!_playerOpen || !_scroll.hasClients) return;
+    // O vídeo entra acima do cartão tocado.
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scroll.jumpTo(0);
+    } else {
+      _scroll.animateTo(0, duration: AppMotion.slow, curve: AppMotion.curve);
+    }
   }
 
   /// Nome da categoria pela oferta do torneio. Categoria fora das ofertas
@@ -67,270 +109,337 @@ class _FocusArenaSectionState extends ConsumerState<FocusArenaSection> {
     return '';
   }
 
+  FocusArenaQueueText _queueTextOf(
+    TournamentMatchCardViewModel card, {
+    required String phase,
+  }) {
+    final match = card.match;
+    // Dupla curta não se parte: com pouco espaço a quebra cai no "×". As longas,
+    // ou com a fonte do sistema grande, quebram onde couber.
+    final keepsTogether = MediaQuery.textScalerOf(context).scale(10) <= 11;
+    String? side(bool isA) {
+      final name = focusArenaSideLines(
+        match,
+        isA ? card.teamA : card.teamB,
+        isA: isA,
+      )?.join(' ').replaceAll('\u00A0', ' ');
+      return name != null && keepsTogether && name.length <= 12
+          ? name.replaceAll(' ', '\u00A0')
+          : name;
+    }
+
+    var a = side(true);
+    var b = side(false);
+    // No Rei/Rainha da Praia a dupla muda a cada rodada: "Você" esconderia com
+    // quem o atleta joga.
+    if (!match.isKingOfBeach) {
+      switch (matchSideOfAnyTeam(match, widget.athleteTeamIds)) {
+        case 'A':
+          a = 'Você';
+        case 'B':
+          (a, b) = ('Você', a);
+      }
+    }
+    // Com uma inscrição só, a fita do atleta não precisa dizer a categoria.
+    final ownOnlyCategory =
+        widget.athleteTeamIds.length == 1 &&
+        matchInvolvesAnyTeam(match, widget.athleteTeamIds);
+    return focusArenaQueueTextOf(
+      match,
+      sideA: a,
+      sideB: b,
+      categoryName: ownOnlyCategory && !match.isKingOfCourt
+          ? ''
+          : _categoryNameOf(match.categoryId),
+      phase: phase,
+      isMine: matchInvolvesAnyTeam(match, widget.athleteTeamIds),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    final cardsAsync =
-        ref.watch(tournamentMatchCardsProvider(widget.tournament.id));
+    final cardsAsync = ref.watch(
+      tournamentMatchCardsProvider(widget.tournament.id),
+    );
 
-    return cardsAsync.when(
-      loading: () => const Center(
-        child: Padding(
-          padding: EdgeInsets.only(top: 60),
-          child: CircularProgressIndicator(color: AppColors.brand),
-        ),
+    return FocusPrimaryActionPublisher(
+      section: FocusSection.arena,
+      action: focusCourtActionOf(
+        tournament: widget.tournament,
+        cards: cardsAsync.valueOrNull ?? const [],
+        athleteTeamIds: widget.athleteTeamIds,
       ),
-      error: (error, stackTrace) => Padding(
-        padding: const EdgeInsets.all(AppSpacing.xxl),
-        child: Text(
-          'Não foi possível carregar o que está acontecendo na arena.',
-          textAlign: TextAlign.center,
-          style: AppTypography.bodyM.copyWith(color: colors.onSurfaceMuted),
+      child: cardsAsync.when(
+        loading: () => const Center(
+          child: Padding(
+            padding: EdgeInsets.only(top: 60),
+            child: CircularProgressIndicator(color: AppColors.brand),
+          ),
         ),
+        error: (error, stackTrace) => const Padding(
+          padding: EdgeInsets.all(AppSpacing.xxl),
+          child: Center(
+            child: _Note(
+              'Não foi possível carregar o que está acontecendo na arena.',
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ),
+        data: _body,
       ),
-      data: _body,
     );
   }
 
   Widget _body(List<TournamentMatchCardViewModel> cards) {
-    final colors = context.themeColors;
     final byId = {for (final c in cards) c.match.id: c};
     final all = [for (final c in cards) c.match];
     final now = DateTime.now();
+    final stream = widget.tournament.liveStream;
 
-    final live = liveTournamentMatches(all);
+    final live = focusArenaLiveOrder(
+      liveTournamentMatches(all),
+      stream: stream,
+      myTeamIds: widget.athleteTeamIds,
+    );
     final upcoming = upcomingTournamentMatches(
       all,
       now,
       tournamentRunningToday: tournamentIsEventToday(widget.tournament, now),
     );
+    // A fita laranja é a MESMA partida da pílula: chamado fora de ordem, o
+    // atleta não pode ler uma quadra na fita e outra no botão. Só com a dele já
+    // em jogo (fora da fila) a fita passa para a seguinte.
+    final next = pickAthleteFocusNextMatch(all, widget.athleteTeamIds);
+    final myNextId = upcoming.any((m) => m.id == next?.id)
+        ? next?.id
+        : upcoming
+              .where((m) => matchInvolvesAnyTeam(m, widget.athleteTeamIds))
+              .firstOrNull
+              ?.id;
 
-    final segment = _chosen ??
-        focusArenaInitialSegment(
-          liveCount: live.length,
-          upcomingCount: upcoming.length,
-        );
-    final listed =
-        segment == FocusArenaSegment.live ? live : upcoming;
+    String phaseOf(TournamentMatch m) => focusArenaPhaseLabel(
+      m,
+      categoryMatches: [
+        for (final o in all)
+          if (o.categoryId == m.categoryId) o,
+      ],
+    );
 
-    return ListView(
-      padding: EdgeInsets.only(
-        top: AppSpacing.md,
-        bottom: focusBottomClearance(context),
-      ),
-      children: [
-        _Hero(
-          headline: focusArenaHeadline(live.length),
-          liveCount: live.length,
-          upcomingCount: upcoming.length,
-          segment: segment,
-          onSelect: (value) => setState(() => _chosen = value),
+    // Sem cartão que leve à live (quadra entre jogos, ou live do torneio
+    // inteiro), o player abre sozinho: senão a transmissão ficaria sem entrada.
+    final hasCameraCard = live.any((m) => focusArenaIsOnCamera(stream, m));
+    if (stream == null) {
+      _playerOpen = false;
+      _openedByTap = false;
+    } else if (!hasCameraCard && !_closedByTap) {
+      _playerOpen = true;
+    }
+
+    final courts = [
+      for (final (i, match) in live.indexed)
+        FocusArenaLiveCard(
+          key: ValueKey('focus-arena-live-${match.id}'),
+          card: byId[match.id]!,
+          // A seção é do torneio inteiro: a categoria é o que distingue um jogo
+          // do outro.
+          categoryName: _categoryNameOf(match.categoryId),
+          phase: phaseOf(match),
+          position: live.length > 1 ? (i + 1, live.length) : null,
+          athleteTeamIds: widget.athleteTeamIds,
+          onCamera: focusArenaIsOnCamera(stream, match),
+          watching: _playerOpen,
+          onWatch: _toggleWatch,
+          onTap: () => _openMatch(match.id),
         ),
-        // A live vale pra quem está no torneio todo — por isso mora na única
-        // seção do Focus sem recorte de categoria.
-        TournamentLiveStreamSection(tournament: widget.tournament),
-        if (live.isEmpty && upcoming.isEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.screenH,
-              AppSpacing.xl,
-              AppSpacing.screenH,
-              0,
-            ),
-            child: Text(
-              'Nada em quadra e nada na fila por enquanto. Assim que a mesa '
-              'liberar os jogos, eles aparecem aqui.',
-              style: AppTypography.bodyM.copyWith(color: colors.onSurfaceMuted),
-            ),
-          )
-        else ...[
-          FocusSectionHeader(
-            label: segment == FocusArenaSegment.live
-                ? 'AO VIVO AGORA'
-                : 'A SEGUIR',
-            live: segment == FocusArenaSegment.live,
-          ),
-          if (listed.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.screenH,
-                vertical: AppSpacing.sm,
-              ),
+    ];
+
+    // Dentro de uma casca que já limite a largura, a folga aqui é zero.
+    return NexaReadableInset(
+      builder: (context, inset) => ListView(
+        controller: _scroll,
+        // Sem corte reto no topo: quem apaga o que sobe é o degradê do cabeçalho.
+        clipBehavior: Clip.none,
+        padding: EdgeInsets.fromLTRB(
+          inset,
+          0,
+          inset,
+          focusBottomClearance(context),
+        ),
+        children: [
+          _Inset(
+            child: Semantics(
+              header: true,
               child: Text(
-                segment == FocusArenaSegment.live
-                    ? 'Nenhuma partida em quadra neste momento.'
-                    : 'Nenhuma partida na fila para hoje.',
-                style:
-                    AppTypography.bodyM.copyWith(color: colors.onSurfaceMuted),
+                focusArenaTitle(live, streaming: stream != null),
+                style: AppTypography.displayL.copyWith(
+                  color: AppColors.onSurface,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          if (stream != null && _playerOpen)
+            Padding(
+              key: const Key('focus-arena-stream'),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.screenH,
+                0,
+                AppSpacing.screenH,
+                AppSpacing.sm,
+              ),
+              child: _KeepAlive(
+                child: TournamentLiveStreamPlayer(
+                  stream: stream,
+                  caption: _captionOf(stream, all),
+                  autoplay: _openedByTap,
+                ),
               ),
             )
-          else
-            for (final match in listed)
-              if (byId[match.id] != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.screenH,
-                    0,
-                    AppSpacing.screenH,
-                    AppSpacing.lg,
-                  ),
-                  child: FocusMatchCard(
-                    viewModel: byId[match.id]!,
-                    athleteTeamIds: widget.athleteTeamIds,
-                    // A lista é do torneio inteiro: a categoria é o que
-                    // distingue um "#14" do outro.
-                    categoryName: _categoryNameOf(match.categoryId),
-                    avatarSize: 56,
-                    nameFontSize: 11,
-                    namesOnePerLine: true,
-                    glass: true,
-                    onTap: () => _openMatch(match.id),
-                    followAction: FollowMatchButton(
-                      match: byId[match.id]!.match,
-                      compact: true,
+          else if (stream != null && !hasCameraCard)
+            Padding(
+              key: const Key('focus-arena-reopen'),
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.screenH,
+                0,
+                AppSpacing.screenH,
+                AppSpacing.lg,
+              ),
+              child: FocusArenaButton(
+                glyph: FocusGlyph.play,
+                label: 'Assistir transmissão',
+                semanticLabel: 'Assistir transmissão',
+                color: AppColors.live,
+                foreground: AppColors.canvas,
+                expand: true,
+                big: true,
+                onTap: _toggleWatch,
+              ),
+            ),
+          if (live.isEmpty && upcoming.isEmpty)
+            const _Inset(
+              child: _Note(
+                'Nada em quadra e nada na fila por enquanto. Assim que a mesa '
+                'liberar os jogos, eles aparecem aqui.',
+              ),
+            )
+          else ...[
+            if (live.isEmpty)
+              const _Inset(
+                child: _Note('Nenhuma partida em quadra neste momento.'),
+              )
+            else
+              FocusArenaCarousel(
+                // O bloco do vídeo entra e sai acima dele: sem chave fixa o
+                // carrossel seria refeito e voltaria ao primeiro cartão.
+                key: const Key('focus-arena-carousel'),
+                heightOf: (cardWidth) => FocusArenaLiveCard.heightOf(
+                  context,
+                  width: cardWidth,
+                  cards: courts,
+                ),
+                children: courts,
+              ),
+            _Inset(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  // Os pontos do carrossel já afastam o título.
+                  top: live.length > 1 ? AppSpacing.md : AppSpacing.xxl,
+                  bottom: AppSpacing.sm,
+                ),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    'A seguir',
+                    style: AppTypography.soraRegular(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.3,
+                      height: 28 / 18,
+                      color: AppColors.onSurface,
                     ),
                   ),
                 ),
-        ],
-      ],
-    );
-  }
-}
-
-/// "AO VIVO NA ARENA / 4 partidas em quadra agora." e os dois chips.
-class _Hero extends StatelessWidget {
-  const _Hero({
-    required this.headline,
-    required this.liveCount,
-    required this.upcomingCount,
-    required this.segment,
-    required this.onSelect,
-  });
-
-  final String headline;
-  final int liveCount;
-  final int upcomingCount;
-  final FocusArenaSegment segment;
-  final ValueChanged<FocusArenaSegment> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'AO VIVO NA ARENA',
-            style: AppTypography.eyebrow.copyWith(color: AppColors.live),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            headline,
-            style: AppTypography.displayL.copyWith(color: colors.onSurface),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          // `Wrap`, não `Row`: os rótulos carregam contagem, e um torneio
-          // grande ("12 EM QUADRA" + "24 A SEGUIR") estoura a linha num
-          // aparelho estreito. Aqui o segundo chip desce em vez de truncar —
-          // truncar um rótulo que é só número e duas palavras seria pior.
-          Wrap(
-            spacing: AppSpacing.sm,
-            runSpacing: AppSpacing.sm,
-            children: [
-              _SegmentChip(
-                label: focusArenaSegmentLabel(
-                  FocusArenaSegment.live,
-                  liveCount,
-                ),
-                selected: segment == FocusArenaSegment.live,
-                live: true,
-                onTap: () => onSelect(FocusArenaSegment.live),
               ),
-              _SegmentChip(
-                label: focusArenaSegmentLabel(
-                  FocusArenaSegment.upcoming,
-                  upcomingCount,
-                ),
-                selected: segment == FocusArenaSegment.upcoming,
-                live: false,
-                onTap: () => onSelect(FocusArenaSegment.upcoming),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SegmentChip extends StatelessWidget {
-  const _SegmentChip({
-    required this.label,
-    required this.selected,
-    required this.live,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-
-  /// O chip do ao vivo acende em vermelho e ganha o ponto; o da fila é neutro.
-  final bool live;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    final accent = live ? AppColors.live : colors.onSurface;
-
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
-            vertical: AppSpacing.sm + 2,
-          ),
-          decoration: BoxDecoration(
-            color: selected ? accent : Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: selected ? accent : colors.outline,
             ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (live && selected) ...[
-                Container(
-                  width: 7,
-                  height: 7,
-                  decoration: BoxDecoration(
-                    color: colors.canvas,
-                    shape: BoxShape.circle,
+            if (upcoming.isEmpty)
+              const _Inset(child: _Note('Nenhuma partida na fila para hoje.'))
+            else
+              for (final match in upcoming)
+                Padding(
+                  key: ValueKey('focus-arena-next-${match.id}'),
+                  padding: EdgeInsets.fromLTRB(
+                    match.id == myNextId ? AppSpacing.md : AppSpacing.screenH,
+                    0,
+                    match.id == myNextId ? AppSpacing.md : AppSpacing.screenH,
+                    AppSpacing.sm,
+                  ),
+                  child: FocusArenaQueueStrip(
+                    match: match,
+                    text: _queueTextOf(byId[match.id]!, phase: phaseOf(match)),
+                    isMine: matchInvolvesAnyTeam(match, widget.athleteTeamIds),
+                    highlighted: match.id == myNextId,
+                    onTap: () => _openMatch(match.id),
                   ),
                 ),
-                const SizedBox(width: AppSpacing.sm - 2),
-              ],
-              Text(
-                label,
-                style: AppTypography.mono(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.1,
-                  color: selected ? colors.canvas : colors.onSurfaceMuted,
-                ),
-              ),
-            ],
-          ),
-        ),
+          ],
+        ],
       ),
     );
   }
+
+  static String _captionOf(
+    TournamentLiveStream stream,
+    List<TournamentMatch> all,
+  ) => stream.courtLabel(
+    all.map((m) => (courtId: m.courtId, courtName: m.courtName)),
+  );
+}
+
+/// Segura o player montado fora da tela: descartado pela lista, ele voltaria
+/// recomeçando a live, muda. Fechar o vídeo tira o widget e a WebView junto.
+class _KeepAlive extends StatefulWidget {
+  const _KeepAlive({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_KeepAlive> createState() => _KeepAliveState();
+}
+
+class _KeepAliveState extends State<_KeepAlive>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
+}
+
+class _Inset extends StatelessWidget {
+  const _Inset({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
+    child: child,
+  );
+}
+
+class _Note extends StatelessWidget {
+  const _Note(this.text, {this.textAlign});
+
+  final String text;
+  final TextAlign? textAlign;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    textAlign: textAlign,
+    style: AppTypography.bodyM.copyWith(color: AppColors.onSurfaceMuted),
+  );
 }

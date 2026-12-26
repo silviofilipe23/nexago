@@ -10,6 +10,8 @@ import 'package:nexago_app/features/tournaments/domain/tournament_discovery_mode
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_match.dart';
 import 'package:nexago_app/features/tournaments/presentation/focus/sections/focus_agora_section.dart';
+import 'package:nexago_app/features/tournaments/presentation/focus/widgets/focus_kob_cards.dart';
+import 'package:nexago_app/features/tournaments/presentation/focus/widgets/focus_live_pass.dart';
 
 import 'kob_fixtures.dart';
 import 'kob_stage_fixtures.dart';
@@ -103,9 +105,40 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('com Atleta 11'), findsWidgets);
+    expect(find.byType(FocusKobStandingCard), findsOneWidget);
+    expect(find.byType(FocusKobHero), findsNothing);
     expect(find.text('Você folga na rodada 1.'), findsOneWidget);
     expect(
       find.text('Passam as 2 primeiras de cada grupo para a segunda fase.'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ao vivo: o placar continua dizendo com quem e contra quem',
+      (tester) async {
+    final kob = scheduled.first.kob!;
+    await _pumpAgora(
+      tester,
+      me: kob.sideA.first,
+      matches: [
+        kobMatch(
+          id: scheduled.first.id,
+          sideA: kob.sideA,
+          sideB: kob.sideB,
+          sitsOut: kob.sitsOut,
+          status: 'In Progress',
+        ),
+        ...scheduled.skip(1),
+      ],
+      kob: state,
+    );
+
+    expect(
+      find.descendant(
+        of: find.byType(FocusLivePass),
+        matching: find.textContaining('Você joga com Atleta'),
+      ),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
@@ -115,6 +148,8 @@ void main() {
       (tester) async {
     await _pumpAgora(tester, me: 's25', matches: played, kob: state);
 
+    expect(find.byType(FocusKobHero), findsOneWidget);
+    expect(find.byType(FocusKobStandingCard), findsNothing);
     expect(find.text('Sua campanha terminou'), findsOneWidget);
     expect(find.textContaining('em 3º lugar no Grupo E'), findsOneWidget);
     expect(find.textContaining('SUA DUPLA'), findsNothing);

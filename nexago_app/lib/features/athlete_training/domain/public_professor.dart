@@ -4,6 +4,8 @@
 /// particular só com a disponibilidade publicada no perfil.
 library;
 
+import 'package:intl/intl.dart';
+
 class PublicProfessorArena {
   const PublicProfessorArena({
     required this.arenaId,
@@ -124,26 +126,28 @@ class PublicProfessor {
   final bool contactRequested;
 
   PublicProfessor copyWith({bool? contactRequested}) => PublicProfessor(
-        professorUid: professorUid,
-        name: name,
-        photoUrl: photoUrl,
-        modalities: modalities,
-        arenas: arenas,
-        rating: rating,
-        ratingCount: ratingCount,
-        priceFromReais: priceFromReais,
-        acceptsPrivate: acceptsPrivate,
-        nearestKm: nearestKm,
-        since: since,
-        plans: plans,
-        isMyProfessor: isMyProfessor,
-        contactRequested: contactRequested ?? this.contactRequested,
-      );
+    professorUid: professorUid,
+    name: name,
+    photoUrl: photoUrl,
+    modalities: modalities,
+    arenas: arenas,
+    rating: rating,
+    ratingCount: ratingCount,
+    priceFromReais: priceFromReais,
+    acceptsPrivate: acceptsPrivate,
+    nearestKm: nearestKm,
+    since: since,
+    plans: plans,
+    isMyProfessor: isMyProfessor,
+    contactRequested: contactRequested ?? this.contactRequested,
+  );
 }
 
 class ProfessorSearchResult {
-  const ProfessorSearchResult(
-      {this.items = const [], this.modalities = const []});
+  const ProfessorSearchResult({
+    this.items = const [],
+    this.modalities = const [],
+  });
 
   factory ProfessorSearchResult.fromMap(Map<String, Object?> m) {
     final items = m['items'];
@@ -175,10 +179,17 @@ typedef ProfessorSearchQuery = ({
 
 // ── rótulos ──────────────────────────────────────────────────────────────
 
+/// Número e unidade separados, para o desenho que dá pesos diferentes a cada
+/// um: ("2,1", "km") ou ("800", "m").
+({String value, String unit}) professorDistanceParts(double km) {
+  if (km < 1) return (value: '${(km * 1000).round()}', unit: 'm');
+  return (value: km.toStringAsFixed(1).replaceAll('.', ','), unit: 'km');
+}
+
 /// "2,1 km" (ou "800 m").
 String professorDistanceLabel(double km) {
-  if (km < 1) return '${(km * 1000).round()} m';
-  return '${km.toStringAsFixed(1).replaceAll('.', ',')} km';
+  final d = professorDistanceParts(km);
+  return '${d.value} ${d.unit}';
 }
 
 /// "4,8".
@@ -194,6 +205,39 @@ String professorSinceLabel(String dateKey) {
     'jul', 'ago', 'set', 'out', 'nov', 'dez',
   ];
   return 'desde ${months[d.month - 1]} ${d.year}';
+}
+
+/// "avaliações de aula" (ou "avaliação de aula"), sem o número.
+String professorRatingCountNoun(int count) =>
+    count == 1 ? 'avaliação de aula' : 'avaliações de aula';
+
+/// O nome na capa: primeira palavra em cima, o resto embaixo ("" quando o
+/// nome tem uma palavra só).
+({String first, String rest}) professorNameLines(String name) {
+  final words = name.trim().split(RegExp(r'\s+'));
+  return (first: words.first, rest: words.skip(1).join(' '));
+}
+
+/// Apoio do plano: "1 aula", "4 aulas", "8 aulas por mês", "por mês" ou "".
+/// A contagem some quando o nome do plano já a diz ("Pacote 4 aulas").
+String professorPlanSupport(PublicProfessorPlan plan) {
+  final n = plan.classes ?? 0;
+  final count = n <= 0 ? '' : (n == 1 ? '1 aula' : '$n aulas');
+  // `(?<!\d)` e `\b`: "4 aulas" não casa com "14 aulas", nem "1 aula" com
+  // "1 aulas".
+  final inName =
+      count.isNotEmpty &&
+      RegExp('(?<!\\d)$count\\b', caseSensitive: false).hasMatch(plan.name);
+  return [
+    if (count.isNotEmpty && !inName) count,
+    if (plan.kind == 'monthly') 'por mês',
+  ].join(' ');
+}
+
+/// Valor do plano sem o "R\$": "90", "1.250" ou "89,90".
+String professorPlanPrice(double reais) {
+  final whole = (reais * 100).round() % 100 == 0;
+  return NumberFormat(whole ? '#,##0' : '#,##0.00', 'pt_BR').format(reais);
 }
 
 // ── auxiliares ───────────────────────────────────────────────────────────

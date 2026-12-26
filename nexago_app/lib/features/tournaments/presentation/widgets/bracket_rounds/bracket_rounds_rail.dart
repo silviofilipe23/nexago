@@ -11,6 +11,12 @@ import '../../../domain/tournament_bracket_rounds.dart';
 import '../tournament_match_card_premium_skin.dart';
 import '../tournament_match_live_badge.dart';
 
+extension BracketRoundsPhaseSpeech on BracketRoundsPhase {
+  /// O nome inteiro, para leitor de tela: "Repescagem, rodada 2".
+  String get spokenLabel =>
+      track == null ? label : '${track!.label}, ${label.toLowerCase()}';
+}
+
 /// Trilho de fases, na altura do polegar: uma pílula por fase, com o marcador
 /// deslizando junto com o arrasto da chave.
 class BracketRoundsRail extends StatefulWidget {
@@ -60,7 +66,8 @@ class _BracketRoundsRailState extends State<BracketRoundsRail> {
       oldWidget.position.removeListener(_follow);
       widget.position.addListener(_follow);
     }
-    if (oldWidget.phases.length != widget.phases.length) {
+    if (oldWidget.phases.length != widget.phases.length ||
+        oldWidget.position != widget.position) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _follow();
       });
@@ -293,7 +300,7 @@ class _BracketRoundsRailState extends State<BracketRoundsRail> {
         ),
       BracketRoundsPhaseStatus.live => (
           'ao vivo',
-          const _RailLiveDot(color: _mask),
+          const BracketRoundsLiveDot(color: _mask),
           colors.live,
           liveOnThumb,
         ),
@@ -335,7 +342,7 @@ class _BracketRoundsRailState extends State<BracketRoundsRail> {
       button: true,
       selected: active > 0.5,
       label: [
-        phase.label,
+        phase.spokenLabel,
         stateLabel,
         if (phase.hasAthleteMatch) 'você joga nesta fase',
       ].join(', '),
@@ -372,8 +379,8 @@ class _BracketRoundsRailState extends State<BracketRoundsRail> {
 
 /// Ao vivo no trilho: o ponto fica sempre cheio e só o halo pulsa. O ponto que
 /// pulsa por inteiro cai a 35% e some sobre a pílula selecionada.
-class _RailLiveDot extends StatelessWidget {
-  const _RailLiveDot({required this.color});
+class BracketRoundsLiveDot extends StatelessWidget {
+  const BracketRoundsLiveDot({super.key, required this.color});
 
   final Color color;
 

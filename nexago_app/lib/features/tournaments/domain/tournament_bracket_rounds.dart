@@ -1,3 +1,4 @@
+import 'tournament_bracket_tracks.dart';
 import 'tournament_bracket_trail.dart';
 import 'tournament_match.dart';
 import 'tournament_match_type.dart';
@@ -9,12 +10,19 @@ import 'tournament_matches_logic.dart';
 /// O domínio entrega as fases já ordenadas, o estado de cada uma, a ordem das
 /// partidas alinhada com a fase seguinte e a fiação entre elas; o widget só
 /// pagina e desenha os conectores.
+///
+/// Na dupla eliminação a chave vira DUAS sequências, uma por chave
+/// ([BracketRounds.tracks]): as rodadas da principal ou da repescagem,
+/// seguidas das semifinais e da decisão, que são as mesmas nas duas. Assim a
+/// página vizinha é sempre a fase para onde o vencedor vai. Intercalar as duas
+/// chaves numa fila só, como elas são jogadas, deixava "Principal R2" ao lado
+/// de "Repescagem R2", para onde vão os perdedores.
 
 enum BracketRoundsPhaseKind {
   /// Fase de grupos: [BracketRoundsPhase.pools] preenchido.
   groups,
 
-  /// Rodada do mata-mata (Oitavas, Quartas, WB2, LB1…).
+  /// Rodada do mata-mata (Oitavas, Quartas, rodada 2 da repescagem…).
   knockout,
 
   /// Página de decisão: Final (e Grand Final) seguidas do 3º lugar.
@@ -34,18 +42,31 @@ class BracketRoundsPhase {
     required this.advanceIndex,
     required this.hasAthleteMatch,
     this.pools = const [],
+    this.track,
   }) : assert(advanceIndex.length == matches.length);
 
   /// Estável entre rebuilds (para manter a página ao chegar dado novo).
-  /// Grupos usa [groupsKey]; mata-mata usa `bracketGroupKey`; a decisão,
-  /// [finalsKey].
+  /// Grupos usa [groupsKey]; mata-mata usa `bracketGroupKey`; as semifinais
+  /// da dupla eliminação, [semifinalsKey]; a decisão, [finalsKey].
   final String key;
 
-  /// Título da página: "Fase de grupos", "Oitavas de final", "Final".
+  /// Título da página: "Fase de grupos", "Oitavas de final", "Final". Numa
+  /// sequência da dupla eliminação a rodada vem sem a chave ("Rodada 2"): quem
+  /// diz se é principal ou repescagem é [track].
   final String label;
 
-  /// Rótulo do trilho, curto: "Grupos", "Oitavas", "Quartas", "Semi", "Final".
+  /// Rótulo do trilho, curto: "Grupos", "Oitavas", "Quartas", "Semi", "Final",
+  /// "R2".
   final String shortLabel;
+
+  /// A chave da dupla eliminação a que a fase pertence. `null` nas fases
+  /// comuns às duas (grupos, semifinais, decisão) e fora da dupla eliminação.
+  final BracketTrack? track;
+
+  /// O nome da fase longe da página dela (atalho "Meu jogo", leitor de tela):
+  /// "Quartas", "Semi", "Repescagem R2".
+  String get standaloneLabel =>
+      track == null ? shortLabel : '${track!.label} $shortLabel';
 
   final BracketRoundsPhaseKind kind;
 
@@ -76,6 +97,7 @@ class BracketRoundsPhase {
   int get liveCount => matches.where((m) => m.isInProgress).length;
 
   static const groupsKey = '__grupos__';
+  static const semifinalsKey = '__semifinais__';
   static const finalsKey = '__decisao__';
 }
 
@@ -84,9 +106,25 @@ class BracketRounds {
     required this.phases,
     required this.initialPhaseIndex,
     this.athleteMatchId,
+    this.track,
+    this.tracks = const {},
   });
 
+  /// As fases desta sequência. Na dupla eliminação, as da chave [track]: as
+  /// rodadas dela, depois as semifinais e a decisão.
   final List<BracketRoundsPhase> phases;
+
+  /// A chave desta sequência; `null` fora da dupla eliminação.
+  final BracketTrack? track;
+
+  /// Dupla eliminação: a sequência de cada chave. A de [track] é este próprio
+  /// conteúdo ([phases], [initialPhaseIndex]), que é a chave em que a tela
+  /// abre: a do jogo atual do atleta; sem ele, a de onde há jogo em quadra ou,
+  /// na falta, a da primeira partida em aberto. Vazio fora da dupla
+  /// eliminação — e nas sequências de dentro do mapa.
+  final Map<BracketTrack, BracketRounds> tracks;
+
+  bool get hasTracks => tracks.isNotEmpty;
 
   /// Página em que a chave abre: a fase da partida atual do atleta; sem
   /// atleta, a primeira fase ao vivo; senão a primeira não encerrada; com
@@ -100,10 +138,25 @@ class BracketRounds {
 
   bool get isEmpty => phases.isEmpty;
 
-  /// Índice da fase que contém [matchId], ou `null`.
+  /// Índice da fase que contém [matchId] NESTA sequência, ou `null`.
   int? phaseIndexOfMatch(String matchId) {
     for (var i = 0; i < phases.length; i++) {
       if (phases[i].matches.any((m) => m.id == matchId)) return i;
+    }
+    return null;
+  }
+
+  /// A chave em que [matchId] deve ser mostrada: a da rodada dele ou, numa
+  /// semifinal, a chave de onde a partida vem (a final da repescagem aparece
+  /// ligada à repescagem). `null` quando tanto faz (grupos, Final, 3º lugar),
+  /// fora da dupla eliminação ou se a partida não está na chave.
+  BracketTrack? trackOfMatch(String matchId) {
+    for (final sequence in tracks.values) {
+      for (final phase in sequence.phases) {
+        for (final m in phase.matches) {
+          if (m.id == matchId) return phase.track ?? bracketTrackOf(m);
+        }
+      }
     }
     return null;
   }
@@ -130,80 +183,122 @@ BracketRounds buildBracketRounds({
       ? groupMatchesByPool(poolMatchesForCategory(duels, ''))
       : const <TournamentMatchPoolGroup>[];
   final bracket = bracketMatchesForCategory(duels, '');
-  final drafts = _knockoutDrafts(bracket);
-  final links = _linkMatches(drafts);
-  _alignWithNextPhases(drafts, links);
+  final groupMatches = [for (final pool in pools) ...pool.matches];
 
   bool isMine(TournamentMatch m) => matchInvolvesAnyTeam(m, athleteTeamIds);
-
-  final phases = <BracketRoundsPhase>[];
-  if (pools.isNotEmpty) {
-    final matches = [for (final pool in pools) ...pool.matches];
-    phases.add(
-      BracketRoundsPhase(
-        key: BracketRoundsPhase.groupsKey,
-        label: 'Fase de grupos',
-        shortLabel: 'Grupos',
-        kind: BracketRoundsPhaseKind.groups,
-        status: _statusOf(matches, bracket),
-        matches: matches,
-        advanceIndex: List.filled(matches.length, null),
-        hasAthleteMatch: matches.any(isMine),
-        pools: pools,
-      ),
-    );
-  }
-  for (var i = 0; i < drafts.length; i++) {
-    final draft = drafts[i];
-    final next = i + 1 < drafts.length ? drafts[i + 1].matches : null;
-    phases.add(
-      BracketRoundsPhase(
-        key: draft.key,
-        label: draft.label,
-        shortLabel: _shortLabelOf(draft.label),
-        kind: draft.kind,
-        status: _statusOf(draft.matches, bracket),
-        matches: draft.matches,
-        advanceIndex: [
-          for (final m in draft.matches) _indexIn(next, links[m.id]?.target),
-        ],
-        hasAthleteMatch: draft.matches.any(isMine),
-      ),
-    );
-  }
-  if (phases.isEmpty) {
-    return const BracketRounds(phases: [], initialPhaseIndex: 0);
-  }
 
   // Só o que está nas páginas: com os grupos escondidos, "Meu jogo" não pode
   // apontar para uma partida sem página.
   final trail = buildBracketTrail(
-    categoryMatches: [for (final phase in phases) ...phase.matches],
+    categoryMatches: [...groupMatches, ...bracket],
     athleteTeamIds: athleteTeamIds,
   );
   final current = trail?.current?.match;
   final lastPlayed =
       trail?.played.where((s) => s.match.isCompleted).lastOrNull ??
           trail?.played.lastOrNull;
+  final athleteMatchId = current?.id ?? lastPlayed?.match.id;
 
+  BracketRounds sequence(BracketTrack? track) {
+    final drafts = _knockoutDrafts(bracket, track);
+    final links = _linkMatches(drafts);
+    _alignWithNextPhases(drafts, links);
+    if (track != null) _putFedSemifinalFirst(drafts, links);
+
+    final phases = <BracketRoundsPhase>[
+      if (pools.isNotEmpty)
+        BracketRoundsPhase(
+          key: BracketRoundsPhase.groupsKey,
+          label: 'Fase de grupos',
+          shortLabel: 'Grupos',
+          kind: BracketRoundsPhaseKind.groups,
+          status: _statusOf(groupMatches, bracket),
+          matches: groupMatches,
+          advanceIndex: List.filled(groupMatches.length, null),
+          hasAthleteMatch: groupMatches.any(isMine),
+          pools: pools,
+        ),
+      for (var i = 0; i < drafts.length; i++)
+        BracketRoundsPhase(
+          key: drafts[i].key,
+          label: drafts[i].label,
+          shortLabel: drafts[i].shortLabel,
+          kind: drafts[i].kind,
+          status: _statusOf(drafts[i].matches, bracket),
+          matches: drafts[i].matches,
+          advanceIndex: [
+            for (final m in drafts[i].matches)
+              _indexIn(
+                i + 1 < drafts.length ? drafts[i + 1].matches : null,
+                links[m.id]?.target,
+              ),
+          ],
+          hasAthleteMatch: drafts[i].matches.any(isMine),
+          track: drafts[i].track,
+        ),
+    ];
+    if (phases.isEmpty) {
+      return const BracketRounds(phases: [], initialPhaseIndex: 0);
+    }
+    return BracketRounds(
+      phases: phases,
+      initialPhaseIndex: _initialPhaseIndex(phases, current),
+      athleteMatchId: athleteMatchId,
+      track: track,
+    );
+  }
+
+  if (!hasBothBracketTracks(bracket)) return sequence(null);
+
+  final tracks = {
+    for (final track in BracketTrack.values) track: sequence(track)
+  };
+  final initial = tracks[_initialTrack(bracket, current)]!;
   return BracketRounds(
-    phases: phases,
-    initialPhaseIndex: _initialPhaseIndex(phases, current),
-    athleteMatchId: current?.id ?? lastPlayed?.match.id,
+    phases: initial.phases,
+    initialPhaseIndex: initial.initialPhaseIndex,
+    athleteMatchId: athleteMatchId,
+    track: initial.track,
+    tracks: tracks,
   );
+}
+
+/// A chave em que a dupla eliminação abre.
+BracketTrack _initialTrack(
+  List<TournamentMatch> bracket,
+  TournamentMatch? athleteCurrent,
+) {
+  final mine = athleteCurrent == null ? null : bracketTrackOf(athleteCurrent);
+  if (mine != null) return mine;
+  // Sem jogo do atleta numa das chaves: onde há jogo em quadra; na falta, a
+  // partida em aberto mais antiga (`bracket` vem na ordem das rodadas).
+  final focus = bracket.where((m) => m.isInProgress).firstOrNull ??
+      bracket
+          .where(
+            (m) =>
+                !m.isCompleted &&
+                !m.isCanceled &&
+                !isConsumedBracketBye(m, bracket),
+          )
+          .firstOrNull;
+  return (focus == null ? null : bracketTrackOf(focus)) ?? BracketTrack.winners;
 }
 
 class _PhaseDraft {
   _PhaseDraft({
     required this.key,
     required this.label,
+    required this.shortLabel,
     required this.kind,
     required this.matches,
+    this.track,
   });
 
   final String key;
   final String label;
+  final String shortLabel;
   final BracketRoundsPhaseKind kind;
+  final BracketTrack? track;
   List<TournamentMatch> matches;
 }
 
@@ -212,8 +307,19 @@ class _PhaseDraft {
 typedef _Link = ({TournamentMatch target, int slot});
 
 /// Fases do mata-mata na ordem da tela, com a decisão reunida na última.
-List<_PhaseDraft> _knockoutDrafts(List<TournamentMatch> bracket) {
+///
+/// Com [track], a sequência de uma chave da dupla eliminação: só as rodadas
+/// dela, e as partidas que valem vaga na Final reunidas em "Semifinais".
+List<_PhaseDraft> _knockoutDrafts(
+  List<TournamentMatch> bracket,
+  BracketTrack? track,
+) {
   final title = decisiveBracketMatch(bracket);
+  final labels = bracketPhaseLabels(bracket, title: title);
+  final semifinalIds = track == null
+      ? const <String>{}
+      : doubleEliminationSemifinalIds(bracket, title);
+  final semifinals = <TournamentMatch>[];
   final finals = <TournamentMatch>[];
   final thirdPlace = <TournamentMatch>[];
   final drafts = <_PhaseDraft>[];
@@ -221,30 +327,82 @@ List<_PhaseDraft> _knockoutDrafts(List<TournamentMatch> bracket) {
     final first = group.matches.first;
     if (isBracketThirdPlaceType(first)) {
       thirdPlace.addAll(group.matches);
-    } else if (isBracketFinalType(first) || first.id == title?.id) {
-      finals.addAll(group.matches);
-    } else {
-      drafts.add(
-        _PhaseDraft(
-          key: bracketGroupKey(first),
-          label: group.roundLabel,
-          kind: BracketRoundsPhaseKind.knockout,
-          matches: group.matches,
-        ),
-      );
+      continue;
     }
+    if (isBracketFinalType(first) || first.id == title?.id) {
+      finals.addAll(group.matches);
+      continue;
+    }
+    final own = <TournamentMatch>[];
+    for (final m in group.matches) {
+      (semifinalIds.contains(m.id) ? semifinals : own).add(m);
+    }
+    if (own.isEmpty) continue;
+    // Tipo fora das duas chaves no meio de uma dupla eliminação não é de
+    // nenhuma planta; se aparecer, fica nas duas sequências em vez de sumir.
+    final groupTrack = track == null ? null : bracketTrackOf(first);
+    if (groupTrack != null && groupTrack != track) continue;
+    final label = groupTrack == null
+        ? labels[first.id] ?? group.roundLabel
+        : first.round > 0
+            ? 'Rodada ${first.round}'
+            : groupTrack.label;
+    drafts.add(
+      _PhaseDraft(
+        key: bracketGroupKey(first),
+        label: label,
+        shortLabel: groupTrack != null && first.round > 0
+            ? 'R${first.round}'
+            : _shortLabelOf(label),
+        kind: BracketRoundsPhaseKind.knockout,
+        matches: own,
+        track: groupTrack,
+      ),
+    );
+  }
+  if (semifinals.isNotEmpty) {
+    drafts.add(
+      _PhaseDraft(
+        key: BracketRoundsPhase.semifinalsKey,
+        label: 'Semifinais',
+        shortLabel: 'Semi',
+        kind: BracketRoundsPhaseKind.knockout,
+        matches: semifinals
+          ..sort((a, b) => a.matchNumber.compareTo(b.matchNumber)),
+      ),
+    );
   }
   if (finals.isNotEmpty || thirdPlace.isNotEmpty) {
     drafts.add(
       _PhaseDraft(
         key: BracketRoundsPhase.finalsKey,
         label: finals.isEmpty ? '3º lugar' : 'Final',
+        shortLabel: finals.isEmpty ? '3º lugar' : 'Final',
         kind: BracketRoundsPhaseKind.finals,
         matches: [...finals, ...thirdPlace],
       ),
     );
   }
   return drafts;
+}
+
+/// Na sequência de uma chave, a semifinal que recebe o vencedor da rodada
+/// anterior vem primeiro: é a que tem conector, e a outra (alimentada pela
+/// outra chave) fica embaixo, solta.
+void _putFedSemifinalFirst(List<_PhaseDraft> drafts, Map<String, _Link> links) {
+  final at = drafts.indexWhere(
+    (d) => d.key == BracketRoundsPhase.semifinalsKey,
+  );
+  if (at <= 0) return;
+  final fed = {
+    for (final m in drafts[at - 1].matches)
+      if (links[m.id] case final link?) link.target.id,
+  };
+  final semifinals = drafts[at].matches;
+  drafts[at].matches = [
+    ...semifinals.where((m) => fed.contains(m.id)),
+    ...semifinals.where((m) => !fed.contains(m.id)),
+  ];
 }
 
 /// Ligação vencedor → partida seguinte, por id da partida de origem.
@@ -386,7 +544,7 @@ int _initialPhaseIndex(
   return open >= 0 ? open : phases.length - 1;
 }
 
-/// Rótulo do trilho. O que não é fase nomeada (WB2, LB1, "3 jogos") já é curto.
+/// Rótulo do trilho. O que não é fase nomeada ("3 jogos") já é curto.
 String _shortLabelOf(String label) => switch (label) {
       '32 avos de final' => '32 avos',
       'Oitavas de final' => 'Oitavas',

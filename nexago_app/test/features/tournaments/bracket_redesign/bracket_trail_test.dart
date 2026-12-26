@@ -281,8 +281,14 @@ void main() {
         false,
         false,
       ]);
-      expect(trail.steps[1].phaseLabel, 'LB1');
-      expect(trail.steps[2].phaseLabel, 'WB2');
+      // Sem sigla: principal e repescagem, com a rodada gravada.
+      expect([for (final s in trail.steps) s.phaseLabel], [
+        'Principal R1',
+        'Repescagem R1',
+        'Principal R2',
+        'Semifinais',
+        'Final',
+      ]);
       // Os dois adversários possíveis saem do MESMO jogo: vencedor ou perdedor.
       expect(trail.steps[1].opponentFeeder?.matchNumber, 2);
       expect(trail.steps[2].opponentFeeder?.matchNumber, 2);

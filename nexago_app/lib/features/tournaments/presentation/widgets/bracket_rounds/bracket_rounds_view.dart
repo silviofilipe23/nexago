@@ -10,6 +10,7 @@ import '../../../../../core/theme/app_theme_colors.dart';
 import '../../../../../core/theme/app_typography.dart';
 import '../../../../../core/ui/app_status_views.dart';
 import '../../../domain/tournament_bracket_rounds.dart';
+import '../../../domain/tournament_bracket_tracks.dart';
 import '../../../domain/tournament_match.dart';
 import '../../../domain/tournament_match_card_row.dart';
 import '../../../domain/tournament_match_card_view_model.dart';
@@ -19,6 +20,7 @@ import 'bracket_rounds_cards.dart';
 import 'bracket_rounds_connectors.dart';
 import 'bracket_rounds_layout.dart';
 import 'bracket_rounds_rail.dart';
+import 'bracket_rounds_track_tabs.dart';
 
 /// "Chave completa": uma fase por página, a próxima em fatia à direita, com os
 /// cotovelos ligando cada par ao jogo seguinte.
@@ -28,6 +30,9 @@ import 'bracket_rounds_rail.dart';
 /// dedo anda. É UMA superfície — rolagem vertical por fora, horizontal com
 /// física de página por dentro — e a posição de cada card é calculada a partir
 /// da página fracionária (ver `bracket_rounds_layout.dart`).
+///
+/// Na dupla eliminação há uma dessas superfícies por chave, uma de cada vez,
+/// com as abas Principal / Repescagem em cima.
 class BracketRoundsView extends StatefulWidget {
   const BracketRoundsView({
     super.key,
@@ -67,7 +72,7 @@ class BracketRoundsView extends StatefulWidget {
 }
 
 class _BracketRoundsViewState extends State<BracketRoundsView>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   static const _sidePadding = 16.0;
   static const _columnGap = 32.0;
 
@@ -81,6 +86,10 @@ class _BracketRoundsViewState extends State<BracketRoundsView>
   static const _maxRail = 520.0;
   static const _pageCurve = Cubic(0.32, 0.72, 0, 1);
   static const _pageDuration = Duration(milliseconds: 450);
+
+  /// Respiro acima do título: maior sob o fio das abas de chave. Rola junto,
+  /// para o conteúdo sumir no próprio fio.
+  double get _titleTop => widget.rounds.hasTracks ? 10 : 4;
   static const _fabHeight = 46.0;
 
   /// Onde o conteúdo se apaga, logo acima do atalho. Entra na reserva de
@@ -97,6 +106,18 @@ class _BracketRoundsViewState extends State<BracketRoundsView>
     animationBehavior: AnimationBehavior.preserve,
   );
 
+  /// Entrada da outra chave, na troca pelas abas.
+  late final AnimationController _entrance = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+    value: 1,
+  );
+
+  /// A chave da dupla eliminação em cena; `null` fora dela.
+  BracketTrack? _track;
+
+  /// Jogo pedido para quando as rolagens da sequência atual nascerem.
+  String? _openingFocus;
   String? _highlightedId;
   late int _lastPage;
   double _stride = 1;
@@ -110,18 +131,29 @@ class _BracketRoundsViewState extends State<BracketRoundsView>
   bool _userScrollsVertically = false;
   bool _syncing = false;
 
-  BracketRounds get _rounds => widget.rounds;
+  /// A sequência em cena.
+  BracketRounds get _rounds => _sequenceIn(widget.rounds);
+
+  BracketRounds _sequenceIn(BracketRounds all) => all.tracks[_track] ?? all;
 
   @override
   void initState() {
     super.initState();
+    final focus = _openingFocus = widget.initialFocusMatchId;
+    _track = _openingTrack();
     _lastPage = _openingPage();
-    final focus = widget.initialFocusMatchId;
     if (focus != null && _rounds.phaseIndexOfMatch(focus) != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _flash(focus);
       });
     }
+  }
+
+  BracketTrack? _openingTrack() {
+    final all = widget.rounds;
+    if (!all.hasTracks) return null;
+    final focus = widget.initialFocusMatchId;
+    return (focus == null ? null : all.trackOfMatch(focus)) ?? all.track;
   }
 
   int _openingPage() {
@@ -135,7 +167,11 @@ class _BracketRoundsViewState extends State<BracketRoundsView>
   @override
   void didUpdateWidget(BracketRoundsView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.rounds != widget.rounds) _keepPhase(oldWidget.rounds);
+    if (oldWidget.rounds != widget.rounds) {
+      final old = _sequenceIn(oldWidget.rounds);
+      if (!widget.rounds.tracks.containsKey(_track)) _track = _openingTrack();
+      _keepPhase(old);
+    }
 
     final focus = widget.initialFocusMatchId;
     if (focus != null && focus != oldWidget.initialFocusMatchId) {
@@ -170,6 +206,7 @@ class _BracketRoundsViewState extends State<BracketRoundsView>
     _horizontal?.dispose();
     _vertical?.dispose();
     _highlight.dispose();
+    _entrance.dispose();
     super.dispose();
   }
 
@@ -342,7 +379,54 @@ class _BracketRoundsViewState extends State<BracketRoundsView>
     _goTo(page);
   }
 
+  /// Mostra a outra chave. Numa fase comum às duas (semifinais, decisão) fica
+  /// nela; de uma rodada, que não tem equivalente do outro lado, vai para onde
+  /// a outra chave está.
+  void _showTrack(BracketTrack track, {String? focusMatchId}) {
+    if (track == _track) return;
+    final current = _rounds.phases[_lastPage];
+    final next = widget.rounds.tracks[track]!;
+    var page = focusMatchId == null
+        ? current.track == null
+            ? next.phases.indexWhere((p) => p.key == current.key)
+            : -1
+        : next.phaseIndexOfMatch(focusMatchId) ?? -1;
+    if (page < 0) page = next.initialPhaseIndex;
+
+    HapticFeedback.selectionClick();
+    // As duas sequências têm tamanhos diferentes: rolagens novas já nascem no
+    // lugar certo. As antigas ainda estão presas aos widgets deste quadro.
+    final horizontal = _horizontal;
+    final vertical = _vertical;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      horizontal?.dispose();
+      vertical?.dispose();
+    });
+    setState(() {
+      _track = track;
+      _lastPage = page.clamp(0, next.phases.length - 1);
+      _openingFocus = focusMatchId;
+      _horizontal = null;
+      _vertical = null;
+      _anchors.clear();
+      _glide = null;
+      _userScrollsVertically = false;
+    });
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _entrance.value = 1;
+    } else {
+      _entrance.forward(from: 0);
+    }
+  }
+
   void _focusMatch(String matchId) {
+    if (_rounds.phaseIndexOfMatch(matchId) == null) {
+      final track = widget.rounds.trackOfMatch(matchId);
+      if (track == null) return;
+      _showTrack(track, focusMatchId: matchId);
+      _flash(matchId);
+      return;
+    }
     final scene = _scene;
     final page = _rounds.phaseIndexOfMatch(matchId);
     if (page == null || scene == null) return;
@@ -381,7 +465,7 @@ class _BracketRoundsViewState extends State<BracketRoundsView>
       MediaQuery.textScalerOf(context),
     );
 
-    return LayoutBuilder(
+    final surface = LayoutBuilder(
       builder: (context, constraints) {
         final viewport = constraints.biggest;
         final scene = _scene = _buildScene(
@@ -392,6 +476,7 @@ class _BracketRoundsViewState extends State<BracketRoundsView>
         _attachControllers(scene);
         final colors = context.themeColors;
         final motion = Listenable.merge([_horizontal, _vertical]);
+        final athletePhase = _athletePhase();
 
         return Stack(
           fit: StackFit.expand,
@@ -404,15 +489,19 @@ class _BracketRoundsViewState extends State<BracketRoundsView>
               ),
             NotificationListener<ScrollNotification>(
               onNotification: _onScrollNotification,
-              child: SingleChildScrollView(
-                controller: _vertical,
+              child: FadeTransition(
+                opacity: _entrance.drive(CurveTween(curve: Curves.easeOut)),
                 child: SingleChildScrollView(
-                  controller: _horizontal,
-                  scrollDirection: Axis.horizontal,
-                  physics: BracketRoundsPagePhysics(stride: () => _stride),
-                  child: ListenableBuilder(
-                    listenable: _horizontal!,
-                    builder: (context, _) => _buildCanvas(context, scene),
+                  key: ValueKey('bracket-surface-${_track?.name}'),
+                  controller: _vertical,
+                  child: SingleChildScrollView(
+                    controller: _horizontal,
+                    scrollDirection: Axis.horizontal,
+                    physics: BracketRoundsPagePhysics(stride: () => _stride),
+                    child: ListenableBuilder(
+                      listenable: _horizontal!,
+                      builder: (context, _) => _buildCanvas(context, scene),
+                    ),
                   ),
                 ),
               ),
@@ -440,7 +529,7 @@ class _BracketRoundsViewState extends State<BracketRoundsView>
               ),
             ),
             if (_rounds.athleteMatchId case final id?)
-              if (_rounds.phaseIndexOfMatch(id) case final phase?)
+              if (athletePhase != null)
                 Positioned(
                   left: 0,
                   right: 0,
@@ -449,7 +538,7 @@ class _BracketRoundsViewState extends State<BracketRoundsView>
                   child: ListenableBuilder(
                     listenable: motion,
                     builder: (context, _) => _MyMatchCover(
-                      isVisible: _directionOf(id, phase, scene) != null,
+                      isVisible: _wayTo(id, scene) != null,
                       fade: _fabFade,
                     ),
                   ),
@@ -485,17 +574,17 @@ class _BracketRoundsViewState extends State<BracketRoundsView>
               ),
             ),
             if (_rounds.athleteMatchId case final id?)
-              if (_rounds.phaseIndexOfMatch(id) case final phase?)
+              if (athletePhase != null)
                 Positioned(
-                  left: 0,
-                  right: 0,
+                  left: 12,
+                  right: 12,
                   bottom: railBottom + railHeight + 12,
                   child: Center(
                     child: ListenableBuilder(
                       listenable: motion,
                       builder: (context, _) => _MyMatchButton(
-                        phaseLabel: _rounds.phases[phase].shortLabel,
-                        direction: _directionOf(id, phase, scene),
+                        phaseLabel: athletePhase.standaloneLabel,
+                        icon: _wayTo(id, scene),
                         minHeight: _fabHeight,
                         onTap: () => _focusMatch(id),
                       ),
@@ -506,6 +595,37 @@ class _BracketRoundsViewState extends State<BracketRoundsView>
         );
       },
     );
+    if (!widget.rounds.hasTracks) return surface;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        BracketRoundsTrackTabs(
+          rounds: widget.rounds,
+          selected: _track,
+          onSelect: _showTrack,
+        ),
+        Expanded(child: surface),
+      ],
+    );
+  }
+
+  /// As sequências da categoria, com a que está em cena na frente.
+  Iterable<BracketRounds> get _sequences sync* {
+    final current = _rounds;
+    yield current;
+    yield* widget.rounds.tracks.values.where((s) => !identical(s, current));
+  }
+
+  /// Fase do jogo do atleta, nesta chave ou na outra.
+  BracketRoundsPhase? _athletePhase() {
+    final id = _rounds.athleteMatchId;
+    if (id == null) return null;
+    for (final sequence in _sequences) {
+      if (sequence.phaseIndexOfMatch(id) case final phase?) {
+        return sequence.phases[phase];
+      }
+    }
+    return null;
   }
 
   /// Quanto da página de decisão está em cena (0 a 1).
@@ -516,7 +636,17 @@ class _BracketRoundsViewState extends State<BracketRoundsView>
     final stride = scene.stride;
     if (_horizontal == null) {
       _stride = stride;
-      final focus = widget.initialFocusMatchId ?? _rounds.athleteMatchId;
+      // Sem jogo pedido, o do atleta; sem ele nesta fase, o que está em quadra:
+      // foi por causa dele que a chave abriu aqui.
+      final athleteMatch = _rounds.athleteMatchId;
+      final focus = _openingFocus ??
+          (athleteMatch != null &&
+                  _rounds.phaseIndexOfMatch(athleteMatch) == _lastPage
+              ? athleteMatch
+              : _rounds.phases[_lastPage].matches
+                  .where((m) => m.isInProgress)
+                  .firstOrNull
+                  ?.id);
       final hasFocus =
           focus != null && _rounds.phaseIndexOfMatch(focus) == _lastPage;
       _horizontal = ScrollController(initialScrollOffset: _lastPage * stride)
@@ -527,7 +657,7 @@ class _BracketRoundsViewState extends State<BracketRoundsView>
                 focus,
                 _lastPage,
                 // O próprio jogo já à vista não justifica abrir rolado.
-                onlyIfHidden: widget.initialFocusMatchId == null,
+                onlyIfHidden: _openingFocus == null,
               )
             : 0,
       )..addListener(_onVertical);
@@ -540,6 +670,20 @@ class _BracketRoundsViewState extends State<BracketRoundsView>
         _horizontal!.position.correctPixels(page * stride);
       }
     }
+  }
+
+  /// Ícone do caminho até a partida do atleta: a seta do lado em que ela está
+  /// ou, na outra chave, o de troca. `null` com ela em foco.
+  IconData? _wayTo(String matchId, _Scene scene) {
+    final phase = _rounds.phaseIndexOfMatch(matchId);
+    if (phase == null) return Icons.swap_horiz_rounded;
+    return switch (_directionOf(matchId, phase, scene)) {
+      AxisDirection.left => Icons.arrow_back_rounded,
+      AxisDirection.right => Icons.arrow_forward_rounded,
+      AxisDirection.up => Icons.arrow_upward_rounded,
+      AxisDirection.down => Icons.arrow_downward_rounded,
+      null => null,
+    };
   }
 
   /// `null` com a partida do atleta em foco; senão, para que lado ela está.
@@ -630,7 +774,8 @@ class _BracketRoundsViewState extends State<BracketRoundsView>
       lastColumnWidth: whole > 1
           ? columnWidth
           : math.min(_maxLastColumn, viewport.width - _sidePadding * 2),
-      titleHeight: metrics.line(28, 1.2) + metrics.line(13, 1.4) + 24,
+      titleHeight:
+          _titleTop + metrics.line(28, 1.2) + metrics.line(13, 1.4) + 20,
       chrome: chrome,
       fabReserve: _rounds.athleteMatchId == null ? 0 : _fabHeight + _fabFade,
       metrics: metrics,
@@ -640,22 +785,27 @@ class _BracketRoundsViewState extends State<BracketRoundsView>
     );
   }
 
+  Set<TournamentMatch> get _allMatches => {
+        for (final sequence in _sequences)
+          for (final phase in sequence.phases) ...phase.matches,
+      };
+
   Map<String, BracketRoundsCardDataSource> _resolveCards() {
     final reference = widget.now();
     return {
-      for (final phase in _rounds.phases)
-        for (final match in phase.matches)
-          match.id: () {
-            final viewModel = _viewModelOf(match);
-            return (
+      // As duas chaves: quem alimenta um jogo daqui pode vir da outra.
+      for (final match in _allMatches)
+        match.id: () {
+          final viewModel = _viewModelOf(match);
+          return (
+            viewModel: viewModel,
+            row: buildTournamentMatchRow(
               viewModel: viewModel,
-              row: buildTournamentMatchRow(
-                viewModel: viewModel,
-                athleteTeamIds: widget.athleteTeamIds,
-                reference: reference,
-              ),
-            );
-          }(),
+              athleteTeamIds: widget.athleteTeamIds,
+              reference: reference,
+            ),
+          );
+        }(),
     };
   }
 
@@ -682,17 +832,22 @@ class _BracketRoundsViewState extends State<BracketRoundsView>
   /// Jogos que o atleta ainda alcança vencendo, a partir da partida dele.
   Set<String> _athletePath(Map<String, BracketRoundsCardDataSource> cards) {
     final id = _rounds.athleteMatchId;
-    final start = id == null ? null : _rounds.phaseIndexOfMatch(id);
-    if (id == null || start == null) return const {};
+    // Pela chave dele: nas semifinais e na decisão, comuns às duas, o caminho
+    // aparece igual visto da outra.
+    final home = id == null
+        ? null
+        : _sequences.where((s) => s.phaseIndexOfMatch(id) != null).firstOrNull;
+    if (id == null || home == null) return const {};
+    final start = home.phaseIndexOfMatch(id)!;
     final row = cards[id]!.row;
     if (row.state == TournamentMatchRowState.canceled) return const {};
     final mine = row.sideA.mine ? row.sideA : row.sideB;
     if (mine.lost) return const {};
     final path = <String>{};
-    var index = _rounds.phases[start].matches.indexWhere((m) => m.id == id);
-    for (var p = start; p + 1 < _rounds.phases.length; p++) {
-      final next = _rounds.phases[p].advanceIndex[index];
-      final matches = _rounds.phases[p + 1].matches;
+    var index = home.phases[start].matches.indexWhere((m) => m.id == id);
+    for (var p = start; p + 1 < home.phases.length; p++) {
+      final next = home.phases[p].advanceIndex[index];
+      final matches = home.phases[p + 1].matches;
       if (next == null || next < 0 || next >= matches.length) break;
       path.add(matches[next].id);
       index = next;
@@ -710,8 +865,8 @@ class _BracketRoundsViewState extends State<BracketRoundsView>
     final phase = _rounds.phases[p];
     final match = phase.matches[i];
     final (:viewModel, :row) = cards[match.id]!;
-    final feederA = _feederOf(p, i, match, isA: true);
-    final feederB = _feederOf(p, i, match, isA: false);
+    final feederA = _feederOf(match, isA: true);
+    final feederB = _feederOf(match, isA: false);
     final isFinal = phase.kind == BracketRoundsPhaseKind.finals &&
         row.stage == TournamentMatchRowStage.grandFinal;
 
@@ -773,15 +928,39 @@ class _BracketRoundsViewState extends State<BracketRoundsView>
         : _Entry(match, data(kind));
   }
 
-  /// Jogo da fase anterior que preenche o lado A ou B de uma partida.
-  TournamentMatch? _feederOf(
-    int p,
-    int index,
-    TournamentMatch match, {
+  /// Jogo que preenche o lado A ou B de uma partida: o da fase anterior, nesta
+  /// chave ou na outra, ou aquele cujo PERDEDOR desce para cá.
+  TournamentMatch? _feederOf(TournamentMatch match, {required bool isA}) {
+    for (final sequence in _sequences) {
+      final p = sequence.phaseIndexOfMatch(match.id);
+      if (p == null || p == 0) continue;
+      final index = sequence.phases[p].matches.indexWhere(
+        (m) => m.id == match.id,
+      );
+      final feeder = _winnerFeeder(sequence.phases[p - 1], index, isA: isA);
+      if (feeder != null) return feeder;
+    }
+    if (!widget.rounds.hasTracks || match.matchNumber <= 0) return null;
+    final slot = isA ? 'A' : 'B';
+    for (final m in _allMatches) {
+      // O vencedor também entra aqui: a prévia da planta de 25 alimenta um jogo
+      // da própria rodada, e não há fase anterior em que procurar.
+      final feeds = (m.winnerAdvanceMatchNumber == match.matchNumber &&
+              m.winnerAdvanceSlot?.trim().toUpperCase() == slot) ||
+          (m.loserAdvanceMatchNumber == match.matchNumber &&
+              m.loserAdvanceSlot?.trim().toUpperCase() == slot);
+      if (feeds) {
+        return m;
+      }
+    }
+    return null;
+  }
+
+  TournamentMatch? _winnerFeeder(
+    BracketRoundsPhase previous,
+    int index, {
     required bool isA,
   }) {
-    if (p == 0) return null;
-    final previous = _rounds.phases[p - 1];
     final feeders = [
       for (var i = 0; i < previous.matches.length; i++)
         if (previous.advanceIndex[i] == index) previous.matches[i],
@@ -886,7 +1065,7 @@ class _BracketRoundsViewState extends State<BracketRoundsView>
               Positioned(
                 key: ValueKey('title-${columns[p].phase.key}'),
                 left: scene.leftOf(p),
-                top: 4,
+                top: _titleTop,
                 width: scene.widthOf(p),
                 child: _PhaseTitle(
                   phase: columns[p].phase,
@@ -944,7 +1123,7 @@ class _BracketRoundsViewState extends State<BracketRoundsView>
     BracketRoundsCard card(BracketRoundsCardData data) => BracketRoundsCard(
           data: data,
           metrics: scene.metrics,
-          phaseLabel: scene.columns[p].phase.label,
+          phaseLabel: scene.columns[p].phase.spokenLabel,
           now: widget.now,
           onTap: () => _tapMatch(entry.match.id, p),
         );
@@ -1626,7 +1805,7 @@ class _MyMatchCover extends StatelessWidget {
 class _MyMatchButton extends StatefulWidget {
   const _MyMatchButton({
     required this.phaseLabel,
-    required this.direction,
+    required this.icon,
     required this.minHeight,
     required this.onTap,
   });
@@ -1634,7 +1813,7 @@ class _MyMatchButton extends StatefulWidget {
   final String phaseLabel;
 
   /// `null` esconde o atalho.
-  final AxisDirection? direction;
+  final IconData? icon;
   final double minHeight;
   final VoidCallback onTap;
 
@@ -1644,23 +1823,18 @@ class _MyMatchButton extends StatefulWidget {
 
 class _MyMatchButtonState extends State<_MyMatchButton> {
   /// Enquanto some, a seta continua apontando para onde apontava.
-  AxisDirection _shown = AxisDirection.right;
+  IconData _shown = Icons.arrow_forward_rounded;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
-    final visible = widget.direction != null;
-    _shown = widget.direction ?? _shown;
+    final visible = widget.icon != null;
+    _shown = widget.icon ?? _shown;
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 220);
     final arrow = Icon(
-      switch (_shown) {
-        AxisDirection.left => Icons.arrow_back_rounded,
-        AxisDirection.right => Icons.arrow_forward_rounded,
-        AxisDirection.up => Icons.arrow_upward_rounded,
-        AxisDirection.down => Icons.arrow_downward_rounded,
-      },
+      _shown,
       size: 19,
       color: colors.black,
     );
@@ -1705,12 +1879,17 @@ class _MyMatchButtonState extends State<_MyMatchButton> {
                       children: [
                         arrow,
                         const SizedBox(width: 8),
-                        Text(
-                          'Meu jogo · ${widget.phaseLabel}',
-                          maxLines: 1,
-                          style: AppTypography.soraRegular(
-                            fontSize: 14,
-                            color: colors.black,
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'Meu jogo · ${widget.phaseLabel}',
+                              maxLines: 1,
+                              style: AppTypography.soraRegular(
+                                fontSize: 14,
+                                color: colors.black,
+                              ),
+                            ),
                           ),
                         ),
                       ],

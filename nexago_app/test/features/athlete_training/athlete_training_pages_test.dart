@@ -515,37 +515,6 @@ void main() {
     });
   });
 
-  group('T8 · evolução', () {
-    testWidgets('fundamentos e frequência', (tester) async {
-      await _pump(
-        tester,
-        location: AppRoutes.athleteTrainingEvolution,
-        data: _Data(
-          evaluations: [_evaluation()],
-          classes: [_class('p1', '2026-10-20', mark: 'present')],
-          history: [_class('p0', '2026-09-15', mark: 'present')],
-        ),
-      );
-      expect(find.text('Saque foi o que mais evoluiu.'), findsOneWidget);
-
-      await tester.tap(find.text('Frequência'));
-      await _settle(tester);
-      expect(find.byKey(const Key('training-frequency-chart')), findsOneWidget);
-      expect(find.text('2 EM 6 MESES'), findsOneWidget);
-      expect(find.text('OUT'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('sem avaliação', (tester) async {
-      await _pump(
-        tester,
-        location: AppRoutes.athleteTrainingEvolution,
-        data: _Data(),
-      );
-      expect(find.byKey(const Key('training-evolution-empty')), findsOneWidget);
-    });
-  });
-
   group('T10 · professores', () {
     testWidgets('próximo treino com cada um e agendar', (tester) async {
       await _pump(

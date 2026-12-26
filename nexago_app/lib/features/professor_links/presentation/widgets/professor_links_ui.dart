@@ -101,10 +101,14 @@ class ProfessorLinksScaffold extends StatelessWidget {
     this.trailing,
     this.onBack,
     this.showBack = true,
+    this.subtitleStyle,
   });
 
   final String title;
   final String? subtitle;
+
+  /// Estilo do subtítulo quando ele é uma frase (padrão: mono miúdo).
+  final TextStyle? subtitleStyle;
   final Widget? trailing;
   final Widget body;
   final VoidCallback? onBack;
@@ -149,12 +153,14 @@ class ProfessorLinksScaffold extends StatelessWidget {
                       const SizedBox(height: 3),
                       Text(
                         subtitle!,
-                        maxLines: 1,
+                        // A frase quebra com fonte grande em vez de cortar.
+                        maxLines: subtitleStyle == null ? 1 : 2,
                         overflow: TextOverflow.ellipsis,
-                        style: ProfessorLinksStyle.mono(
-                          10.5,
-                          color: ProfessorLinksStyle.dim(colors),
-                        ).copyWith(letterSpacing: 0.8),
+                        style: subtitleStyle ??
+                            ProfessorLinksStyle.mono(
+                              10.5,
+                              color: ProfessorLinksStyle.dim(colors),
+                            ).copyWith(letterSpacing: 0.8),
                       ),
                     ],
                   ],

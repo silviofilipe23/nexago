@@ -464,33 +464,60 @@ class TrainingReviewTile extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              for (var n = 1; n <= 5; n++)
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    label: 'Dar nota $n de 5',
-                    child: InkResponse(
-                      key: Key('training-hub-review-star-$n'),
-                      onTap: () =>
-                          openClassReview(context, first.key, stars: n),
-                      radius: 28,
-                      child: SizedBox(
-                        height: 48,
-                        child: Icon(
-                          Icons.star_outline_rounded,
-                          size: 38,
-                          color: colors.onSurfaceMuted,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+          TrainingReviewStars(
+            reviewKey: first.key,
+            keyPrefix: 'training-hub-review-star',
+            color: colors.onSurfaceMuted,
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Cinco estrelas vazias: tocar abre o formulário já com a nota marcada (nada
+/// é gravado aqui).
+class TrainingReviewStars extends StatelessWidget {
+  const TrainingReviewStars({
+    super.key,
+    required this.reviewKey,
+    required this.keyPrefix,
+    required this.color,
+    this.size = 38,
+    this.height = 48,
+  });
+
+  final String reviewKey;
+  final String keyPrefix;
+  final Color color;
+  final double size;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (var n = 1; n <= 5; n++)
+          Expanded(
+            child: Semantics(
+              button: true,
+              label: 'Dar nota $n de 5',
+              child: InkResponse(
+                key: Key('$keyPrefix-$n'),
+                onTap: () => openClassReview(context, reviewKey, stars: n),
+                radius: 28,
+                child: SizedBox(
+                  height: height,
+                  child: Icon(
+                    Icons.star_outline_rounded,
+                    size: size,
+                    color: color,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

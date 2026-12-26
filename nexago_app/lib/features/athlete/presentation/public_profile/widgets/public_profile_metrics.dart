@@ -37,7 +37,7 @@ class PublicProfileMetrics {
   /// A capa passa por baixo dos cantos da folha.
   static const double _coverUnderSheet = 96;
 
-  /// Do pé da folha para cima: fita social e linha do apelido.
+  /// Do pé da folha para cima: fita social e linha do nome completo.
   static const double captionFoot = 17;
   static const double captionGap = 14;
   static const double _captionText = 62;
@@ -85,7 +85,7 @@ class PublicProfileMetrics {
   /// Área em que o conteúdo da folha rola, com ela expandida.
   double get contentHeight => height - expandedTop - headHeight;
 
-  /// Alto do bloco apelido + fita social, que cresce com a fonte do sistema.
+  /// Alto do bloco nome completo + fita social, que cresce com a fonte do sistema.
   double get captionTop =>
       restTop - captionFoot - captionGap - _captionText * textScale;
 

@@ -42,6 +42,7 @@ class PublicProfileStage extends StatelessWidget {
 
   static const double _rankSize = 68;
   static const double _barRankSize = 14;
+  static const double _captionRankSize = 13;
   static const double _maxRankWidth = 150;
 
   static final _rankStyle = AppTypography.mono(
@@ -111,11 +112,25 @@ class PublicProfileStage extends StatelessWidget {
         if (identity.elo case final elo?)
           Positioned(
             left: metrics.inset + 23 + 89 * k,
+            // Com o título em uma linha, a pílula divide a altura com o rótulo
+            // do ranking: em tela estreita ela encolhe antes de encostar nele.
+            right: rank == null || name.second != null
+                ? null
+                : metrics.inset +
+                    _gutter +
+                    _RankLabel.widthOf(_captionRankSize) +
+                    AppSpacing.sm,
             top: nameTop - 24 * k - 13,
             child: _Caption(
               sheet: sheet,
               travel: metrics.range,
-              child: _EloPill(label: sandRankLabel(elo)),
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: _EloPill(label: sandRankLabel(elo)),
+                ),
+              ),
             ),
           ),
         Positioned.fill(
@@ -127,7 +142,7 @@ class PublicProfileStage extends StatelessWidget {
               excludeSemantics: true,
               child: _StageNamePieces(
                 name: name,
-                fullName: identity.name,
+                title: identity.name,
                 sheet: sheet,
                 left: metrics.inset + _nameLeft,
                 top: nameTop,
@@ -148,7 +163,10 @@ class PublicProfileStage extends StatelessWidget {
             child: _Caption(
               sheet: sheet,
               travel: metrics.range,
-              child: const _RankLabel(size: 13, color: _stageInk),
+              child: const _RankLabel(
+                size: _captionRankSize,
+                color: _stageInk,
+              ),
             ),
           ),
           _rankNumber(rank, rankText, rankWidth, rankScale),
@@ -179,7 +197,7 @@ class PublicProfileStage extends StatelessWidget {
     );
   }
 
-  /// Sem apelido e sem cidade, o nome desce para o lugar da linha que falta.
+  /// Sem nome completo e sem cidade, o título desce para o lugar da linha que falta.
   double get _nameBottom =>
       metrics.nameBottom +
       (identity.caption.isEmpty
@@ -289,7 +307,7 @@ double _smooth(double value, double from, double to) {
 class _StageNamePieces extends StatelessWidget {
   const _StageNamePieces({
     required this.name,
-    required this.fullName,
+    required this.title,
     required this.sheet,
     required this.left,
     required this.top,
@@ -301,7 +319,7 @@ class _StageNamePieces extends StatelessWidget {
   });
 
   final PublicProfileStageName name;
-  final String fullName;
+  final String title;
   final PublicProfileSheetController sheet;
   final double left;
   final double top;
@@ -348,7 +366,7 @@ class _StageNamePieces extends StatelessWidget {
               sheet: sheet,
               from: 0.6,
               child: Text(
-                fullName,
+                title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textScaler: TextScaler.noScaling,
@@ -573,21 +591,26 @@ class _EloPill extends StatelessWidget {
 class _RankLabel extends StatelessWidget {
   const _RankLabel({required this.size, required this.color});
 
+  static const String _text = 'Ranking BR';
+
   final double size;
   final Color color;
+
+  static double widthOf(double size) => stageTextWidth(_text, _style(size));
+
+  static TextStyle _style(double size) => AppTypography.soraRegular(
+        fontSize: size,
+        fontWeight: FontWeight.w600,
+        height: 18 / 13,
+      );
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
         child: Text(
-          'Ranking BR',
+          _text,
           maxLines: 1,
           textScaler: TextScaler.noScaling,
-          style: AppTypography.soraRegular(
-            fontSize: size,
-            fontWeight: FontWeight.w600,
-            height: 18 / 13,
-            color: color,
-          ),
+          style: _style(size).copyWith(color: color),
         ),
       );
 }

@@ -54,7 +54,7 @@ void main() {
       tester,
     ) async {
       start(tester);
-      await page.open();
+      await page.open(profile: testProfile(nickname: null));
       final restTabs = tester.getTopLeft(_tabBar).dy;
       final restAvatar = tester.getRect(find.byType(PublicProfileAvatar));
       expect(page.sheet.progress, 0);
@@ -83,6 +83,33 @@ void main() {
       await tester.dragFrom(const Offset(195, 600), const Offset(0, -300));
       await page.settle();
       expect(tester.getTopLeft(_tabBar).dy, barTabs);
+    });
+
+    testWidgets('apelido no título; nome completo só na linha pequena', (
+      tester,
+    ) async {
+      start(tester);
+      await page.open();
+      final title = find.text('Rafa');
+      final caption = find.text('Rafael Monteiro · Porto Alegre · RS');
+      expect(find.textContaining('Rafael Monteiro'), findsOneWidget);
+      // Título de uma linha: o avatar desce junto e a linha vem logo abaixo.
+      final rect = tester.getRect(title);
+      final avatar = tester.getRect(find.byType(PublicProfileAvatar));
+      expect(rect.top - avatar.bottom, inInclusiveRange(4, 20));
+      expect(tester.getRect(caption).top - rect.bottom, inInclusiveRange(0, 12));
+
+      // Na barra fica só o apelido.
+      await page.toggleSheet();
+      expect(title, findsOneWidget);
+      expect(
+        tester
+            .widget<Opacity>(
+              find.ancestor(of: caption, matching: find.byType(Opacity)).first,
+            )
+            .opacity,
+        0,
+      );
     });
 
     testWidgets('arrastar para baixo devolve a folha ao repouso', (
@@ -348,7 +375,7 @@ void main() {
     expect(
       shared.single,
       contains(
-        'Confira o perfil de rafamonteiro no NexaGO. '
+        'Confira o perfil de Rafa no NexaGO. '
         '${athletePublicProfileUrl(testProfile())}',
       ),
     );
@@ -458,7 +485,7 @@ void main() {
       start(tester);
       await page.open(profile: testProfile(privacy: _private()));
       expect(find.text('Este perfil é privado.'), findsOneWidget);
-      expect(find.text('Rafael'), findsNothing);
+      expect(find.text('Rafa'), findsNothing);
       expect(_tabBar, findsNothing);
       await tester.tap(find.byTooltip('Voltar'));
       await page.settle();
@@ -499,6 +526,19 @@ void main() {
       expect(find.bySemanticsLabel('Ranking BR: 12º'), findsOneWidget);
       expect(find.text('Elo Desafiante II'), findsOneWidget);
       expect(find.byTooltip('Elo Desafiante II'), findsOneWidget);
+    });
+
+    testWidgets('a pílula do elo não encosta no rótulo do ranking', (
+      tester,
+    ) async {
+      for (final (width, scale) in [(320.0, 1.0), (320.0, 2.0), (390.0, 2.0)]) {
+        start(tester, size: Size(width, 640), textScale: scale);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await page.open();
+        final pill = tester.getRect(find.text('Elo Desafiante II'));
+        final label = tester.getRect(find.text('Ranking BR').first);
+        expect(pill.right, lessThan(label.left), reason: '$width × $scale');
+      }
     });
 
     testWidgets('ouro, prata e bronze só no pódio', (tester) async {
@@ -622,6 +662,7 @@ void main() {
         await page.open(
           profile: testProfile(
             name: 'Maria Fernanda de Albuquerque Cavalcanti',
+            nickname: null,
           ),
           isFollowing: true,
         );

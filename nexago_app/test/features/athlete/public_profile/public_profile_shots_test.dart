@@ -169,11 +169,17 @@ void main() {
   shot('sem-fotos', profile: testProfile);
   shot(
     'nome-longo',
-    profile: () => testProfile(name: 'Maria Fernanda de Albuquerque Cavalcanti'),
+    profile: () => testProfile(
+      name: 'Maria Fernanda de Albuquerque Cavalcanti',
+      nickname: null,
+    ),
   );
   shot(
     'nome-longo-aberto',
-    profile: () => testProfile(name: 'Maria Fernanda de Albuquerque Cavalcanti'),
+    profile: () => testProfile(
+      name: 'Maria Fernanda de Albuquerque Cavalcanti',
+      nickname: null,
+    ),
     isFollowing: true,
     expanded: true,
   );

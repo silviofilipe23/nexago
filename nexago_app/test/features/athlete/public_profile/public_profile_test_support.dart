@@ -81,7 +81,7 @@ void usePublicProfileScreen(
 /// O atleta do desenho.
 AthleteProfile testProfile({
   String name = 'Rafael Monteiro',
-  String? nickname = 'rafamonteiro',
+  String? nickname = 'Rafa',
   String? avatarUrl,
   String? coverPhotoUrl,
   List<String> highlights = const [],

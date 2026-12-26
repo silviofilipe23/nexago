@@ -30,7 +30,7 @@ class PublicProfileCover extends StatelessWidget {
   /// Folga para a foto subir sem mostrar o fundo.
   static const double _bleed = 17;
 
-  /// Cama do nome, do ranking e do apelido, brancos nos dois temas.
+  /// Cama do título, do ranking e do nome completo, brancos nos dois temas.
   static const footGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,

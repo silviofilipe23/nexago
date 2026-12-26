@@ -1,4 +1,5 @@
 import '../../../../../core/profiles/app_user_profile.dart';
+import '../../../../../core/text/safe_display_text.dart';
 import '../../../domain/athlete_display_name.dart';
 import '../../../domain/athlete_profile.dart';
 import '../../../domain/athlete_public_profile_models.dart';
@@ -29,22 +30,25 @@ class PublicProfileIdentity {
   /// Moldura equipada: anel ao redor do avatar.
   final String? sandRankFrameId;
 
-  /// Nome completo, com o filtro de nomes do app; sem um legível, o nome
-  /// exibido no resto do app.
-  String get name {
-    final full = resolveAppUserDisplayName(
-      AppUserProfile(uid: profile.id, fullName: profile.name),
-    );
-    return full.isEmpty ? athleteDisplayName(profile) : full;
-  }
+  /// O título: apelido e, sem ele, o nome completo.
+  String get name => athleteDisplayName(profile);
 
-  /// "@apelido · Cidade · UF", sem o que faltar.
-  String get caption => [
-        ?athletePublicHandle(profile),
-        if (athleteLocationLabel(profile) case final place
-            when place.isNotEmpty)
-          place,
-      ].join(' · ');
+  /// "Nome completo · Cidade · UF", sem o que faltar.
+  String get caption => sanitizeUtf16(
+        [
+          ?_fullName,
+          if (athleteLocationLabel(profile) case final place
+              when place.isNotEmpty)
+            place,
+        ].join(' · '),
+      );
+
+  /// Nome completo, só quando não repete o título.
+  String? get _fullName {
+    final full = readableNameCandidate(athleteSecondaryLine(profile));
+    // O título já vem sanitizado: compara igual com igual.
+    return full == null || sanitizeUtf16(full) == name ? null : full;
+  }
 
   String get initials => athleteInitials(profile);
 

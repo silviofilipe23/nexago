@@ -103,7 +103,7 @@ void main() {
       // A identidade é branca e fica no pé da capa. O véu é quem garante a
       // leitura, então ele tem de estar escuro em cada linha de texto mesmo
       // sobre a foto mais clara possível (branca).
-      testWidgets('nome, apelido, cidade e ranking legíveis sobre a capa', (
+      testWidgets('apelido, nome completo, cidade e ranking legíveis sobre a capa', (
         tester,
       ) async {
         usePublicProfileScreen(tester);
@@ -121,9 +121,8 @@ void main() {
         final veilRect = tester.getRect(veilFinder);
 
         for (final text in [
-          'Maria',
-          'Alves',
-          '@mari · Goiânia · GO',
+          'Mari',
+          'Maria Alves · Goiânia · GO',
           'Ranking BR',
           '#12',
           'seguidores',

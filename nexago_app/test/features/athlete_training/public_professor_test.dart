@@ -5,10 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:nexago_app/core/router/routes.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
+import 'package:nexago_app/core/ui/toast/app_toast_dock.dart';
 import 'package:nexago_app/features/athlete_training/application/athlete_training_providers.dart';
 import 'package:nexago_app/features/athlete_training/domain/public_professor.dart';
 import 'package:nexago_app/features/athlete_training/infrastructure/class_presence_repository.dart';
 import 'package:nexago_app/features/athlete_training/infrastructure/public_professor_repository.dart';
+import 'package:nexago_app/features/athlete/presentation/public_profile/widgets/profile_photo_viewer.dart';
 import 'package:nexago_app/features/athlete_training/presentation/athlete_training_find_professor_page.dart';
 import 'package:nexago_app/features/athlete_training/presentation/athlete_training_professor_profile_page.dart';
 
@@ -32,7 +34,11 @@ const _ju = PublicProfessor(
   plans: [
     PublicProfessorPlan(name: 'Avulsa', kind: 'single', priceReais: 120),
     PublicProfessorPlan(
-        name: 'Pacote 4', kind: 'package', priceReais: 440, classes: 4),
+      name: 'Pacote 4',
+      kind: 'package',
+      priceReais: 440,
+      classes: 4,
+    ),
   ],
 );
 
@@ -84,9 +90,11 @@ class _FakeRepo implements PublicProfessorRepository {
   }
 
   @override
-  Future<PublicProfessor> profile(String professorUid,
-          {double? lat, double? lng}) =>
-      throw UnimplementedError();
+  Future<PublicProfessor> profile(
+    String professorUid, {
+    double? lat,
+    double? lng,
+  }) => throw UnimplementedError();
 
   @override
   Future<ProfessorSearchResult> search(ProfessorSearchQuery q) =>
@@ -131,7 +139,7 @@ void main() {
           'arenaId': 'cfc',
           'arenaName': 'Arena CFC',
           'relationshipType': 'INDEPENDENT',
-          'distanceKm': 2.1
+          'distanceKm': 2.1,
         },
       ],
       'rating': 4.5,
@@ -148,6 +156,49 @@ void main() {
     expect(professorDistanceLabel(0.45), '450 m');
     expect(professorRatingLabel(4.8), '4,8');
     expect(professorSinceLabel('2025-03-01'), 'desde mar 2025');
+    expect(professorRatingCountNoun(1), 'avaliação de aula');
+    expect(professorRatingCountNoun(0), 'avaliações de aula');
+  });
+
+  test('nome em duas linhas', () {
+    expect(professorNameLines('Bruna Azevedo'), (
+      first: 'Bruna',
+      rest: 'Azevedo',
+    ));
+    expect(professorNameLines(' Ana  de Souza Lima '), (
+      first: 'Ana',
+      rest: 'de Souza Lima',
+    ));
+    expect(professorNameLines('Bruna'), (first: 'Bruna', rest: ''));
+  });
+
+  test('apoio do plano não repete o nome', () {
+    String support(String name, String kind, [int? classes]) =>
+        professorPlanSupport(
+          PublicProfessorPlan(
+            name: name,
+            kind: kind,
+            priceReais: 1,
+            classes: classes,
+          ),
+        );
+    expect(support('Aula avulsa', 'single', 1), '1 aula');
+    expect(support('Pacote', 'package', 4), '4 aulas');
+    expect(support('Mensal', 'monthly', 8), '8 aulas por mês');
+    expect(support('Mensal', 'monthly'), 'por mês');
+    expect(support('Avulsa', 'single'), '');
+    expect(support('Pacote 4 aulas', 'package', 4), '');
+    expect(support('PACOTE 4 AULAS', 'package', 4), '');
+    expect(support('Plano 8 aulas', 'monthly', 8), 'por mês');
+    // "14 aulas" não diz "4 aulas".
+    expect(support('De 14 aulas', 'package', 4), '4 aulas');
+  });
+
+  test('valor do plano', () {
+    expect(professorPlanPrice(90), '90');
+    expect(professorPlanPrice(89.9), '89,90');
+    expect(professorPlanPrice(1250), '1.250');
+    expect(professorPlanPrice(1250.5), '1.250,50');
   });
 
   Future<(GoRouter, _FakeRepo)> pump(
@@ -159,6 +210,7 @@ void main() {
     Size size = const Size(400, 1200),
     double textScale = 1,
     Future<ProfessorSearchResult> Function(ProfessorSearchQuery q)? search,
+    ThemeData? theme,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -182,6 +234,12 @@ void main() {
           ),
         ),
         GoRoute(
+          path: AppRoutes.arenaDetail,
+          name: AppRouteNames.arenaDetail,
+          builder: (_, s) =>
+              Scaffold(body: Text('arena ${s.pathParameters['arenaId']}')),
+        ),
+        GoRoute(
           path: AppRoutes.athletePrivateLessonBook,
           name: AppRouteNames.athletePrivateLessonBook,
           builder: (_, s) => Scaffold(
@@ -199,7 +257,10 @@ void main() {
         publicProfessorProvider.overrideWith((ref, id) async => profile),
         publicProfessorRepositoryProvider.overrideWithValue(fake),
       ],
-      child: MaterialApp.router(theme: AppTheme.dark, routerConfig: router),
+      child: MaterialApp.router(
+        theme: theme ?? AppTheme.dark,
+        routerConfig: router,
+      ),
     ));
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 50));
@@ -623,20 +684,30 @@ void main() {
     }
   });
 
-  testWidgets('T11 · quem não é aluno pede contato com mensagem',
-      (tester) async {
+  testWidgets('T11 · quem não é aluno pede contato com mensagem', (
+    tester,
+  ) async {
     final (_, repo) = await pump(tester, location: '/treinos/professor/uJu');
-    expect(find.text('Juliana Rocha'), findsOneWidget);
+    expect(find.text('Juliana'), findsOneWidget);
+    expect(find.text('Rocha'), findsOneWidget);
+    expect(find.text('4,8'), findsOneWidget);
+    expect(find.text('avaliações de aula'), findsOneWidget);
+    expect(find.text('2,1'), findsOneWidget);
+    expect(find.text('EQUIPE DA ARENA'), findsOneWidget);
     expect(find.text('Beach Tennis · desde mar 2025'), findsOneWidget);
     expect(
-        find.byKey(const Key('professor-profile-arena-cfc')), findsOneWidget);
+      find.byKey(const Key('professor-profile-arena-cfc')),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('professor-profile-plans')), findsOneWidget);
     expect(find.byKey(const Key('professor-profile-message')), findsNothing);
 
     await tester.tap(find.byKey(const Key('professor-profile-contact')));
     await settle(tester);
     await tester.enterText(
-        find.byKey(const Key('professor-contact-message')), 'Quero aula');
+      find.byKey(const Key('professor-contact-message')),
+      'Quero aula',
+    );
     await tester.tap(find.byKey(const Key('professor-contact-send')));
     await settle(tester);
     expect(repo.contacts, [('uJu', 'Quero aula')]);
@@ -649,10 +720,217 @@ void main() {
       location: '/treinos/professor/uJu',
       profile: _ju.copyWith(contactRequested: true),
     );
-    final button = tester
-        .widget<Widget>(find.byKey(const Key('professor-profile-contact')));
-    expect(button, isNotNull);
     expect(find.text('Contato pedido'), findsOneWidget);
+    expect(find.text('Pedir contato'), findsNothing);
+    await tester.tap(find.byKey(const Key('professor-profile-contact')));
+    await settle(tester);
+    expect(find.byKey(const Key('professor-contact-send')), findsNothing);
+  });
+
+  testWidgets('T11 · o aviso do app pousa acima dos botões da doca', (
+    tester,
+  ) async {
+    await pump(tester, location: '/treinos/professor/uJu');
+    // Botão de 58 e 16 de respiro até a base, sem área segura no teste.
+    expect(AppToastDock.instance.barTopFromBottom, 74);
+
+    // Com a folha por cima, os botões deixam de ser a referência.
+    await tester.tap(find.byKey(const Key('professor-profile-contact')));
+    await settle(tester);
+    expect(AppToastDock.instance.barTopFromBottom, isNull);
+  });
+
+  testWidgets('T11 · servidor diz que já foi pedido: marca como pedido', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      location: '/treinos/professor/uJu',
+      repo: _FakeRepo()..alreadyRequested = true,
+    );
+    await tester.tap(find.byKey(const Key('professor-profile-contact')));
+    await settle(tester);
+    await tester.tap(find.byKey(const Key('professor-contact-send')));
+    await settle(tester);
+    expect(find.text('Você já pediu contato.'), findsOneWidget);
+    expect(find.text('Contato pedido'), findsOneWidget);
+  });
+
+  testWidgets('T11 · com "reduzir movimento" a folha abre e envia', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    final (_, repo) = await pump(tester, location: '/treinos/professor/uJu');
+    await tester.tap(find.byKey(const Key('professor-profile-contact')));
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('professor-contact-send')));
+    await settle(tester);
+    expect(repo.contacts, [('uJu', '')]);
+    expect(find.text('Contato pedido'), findsOneWidget);
+  });
+
+  testWidgets('T11 · o teclado não cobre o botão de enviar', (tester) async {
+    await pump(
+      tester,
+      location: '/treinos/professor/uJu',
+      size: const Size(390, 700),
+    );
+    await tester.tap(find.byKey(const Key('professor-profile-contact')));
+    await settle(tester);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await settle(tester);
+    final send = tester.getRect(
+      find.byKey(const Key('professor-contact-send')),
+    );
+    expect(send.bottom, lessThanOrEqualTo(400));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('T11 · ao rolar, a capa vira barra com nome e nota', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      location: '/treinos/professor/uJu',
+      size: const Size(390, 844),
+    );
+    const barName = Key('professor-profile-bar-name');
+    double pillOpacity() => tester
+        .widget<Opacity>(
+          find
+              .ancestor(
+                of: find.byKey(const Key('professor-profile-bar-rating')),
+                matching: find.byType(Opacity),
+              )
+              .first,
+        )
+        .opacity;
+    expect(find.byKey(barName), findsNothing);
+    expect(pillOpacity(), 0);
+    final open = tester.getRect(
+      find.byKey(const Key('professor-profile-rating')),
+    );
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -420));
+    await settle(tester);
+    expect(tester.widget<Text>(find.byKey(barName)).data, 'Juliana Rocha');
+    expect(find.text('Juliana'), findsNothing);
+    expect(pillOpacity(), 1);
+    // A nota da capa encolheu e pousou dentro do selo.
+    final landed = tester.getRect(
+      find.byKey(const Key('professor-profile-rating')),
+    );
+    final pill = tester.getRect(
+      find.byKey(const Key('professor-profile-bar-rating')),
+    );
+    expect(landed.height, lessThan(open.height / 4));
+    expect(pill.contains(landed.center), isTrue);
+  });
+
+  testWidgets('T11 · toque na arena abre a arena', (tester) async {
+    final (router, _) = await pump(tester, location: '/treinos/professor/uJu');
+    await tester.tap(find.byKey(const Key('professor-profile-arena-cfc')));
+    await settle(tester);
+    expect(router.state.uri.path, '/arena/cfc');
+  });
+
+  testWidgets(
+    'T11 · arena sem distância mostra a cidade; sem as duas, só ela',
+    (tester) async {
+      await pump(
+        tester,
+        location: '/treinos/professor/uJu',
+        theme: AppTheme.light,
+        profile: const PublicProfessor(
+          professorUid: 'uJu',
+          name: 'Ju',
+          arenas: [
+            PublicProfessorArena(
+              arenaId: 'a',
+              arenaName: 'Arena A',
+              city: 'Goiânia',
+            ),
+            PublicProfessorArena(
+              arenaId: 'b',
+              arenaName: 'Arena B',
+              independent: true,
+            ),
+          ],
+        ),
+      );
+      expect(find.text('Goiânia'), findsOneWidget);
+      expect(find.text('km'), findsNothing);
+      expect(find.text('INDEPENDENTE'), findsOneWidget);
+      // Sem a coluna da esquerda, o nome encosta na margem da seção.
+      expect(
+        tester.getTopLeft(find.text('Arena B')).dx,
+        tester.getTopLeft(find.text('Onde dá aula')).dx,
+      );
+      expect(find.byKey(const Key('professor-profile-plans')), findsNothing);
+    },
+  );
+
+  testWidgets('T11 · toque na foto amplia', (tester) async {
+    await pump(
+      tester,
+      location: '/treinos/professor/uJu',
+      profile: const PublicProfessor(
+        professorUid: 'uJu',
+        name: 'Juliana Rocha',
+        photoUrl: 'https://exemplo.test/ju.png',
+      ),
+    );
+    await tester.tapAt(
+      tester.getCenter(find.bySemanticsLabel('Ver foto de Juliana Rocha')),
+    );
+    await settle(tester);
+    expect(find.byType(ProfilePhotoViewer), findsOneWidget);
+  });
+
+  testWidgets('T11 · nome longo e letra em 200% não estouram a tela', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await pump(
+      tester,
+      location: '/treinos/professor/uJu',
+      size: const Size(320, 640),
+      profile: PublicProfessor(
+        professorUid: 'uJu',
+        name: 'Maximiliano Cavalcanti de Albuquerque',
+        modalities: const ['Vôlei de Praia', 'Beach Tennis'],
+        arenas: _ju.arenas,
+        plans: _ju.plans,
+        rating: 5,
+        ratingCount: 1,
+        since: '2025-03-01',
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -420));
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('T11 · aluno sem particular aberta só vê Mensagem', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      location: '/treinos/professor/uJu',
+      profile: const PublicProfessor(
+        professorUid: 'uJu',
+        name: 'Juliana Rocha',
+        isMyProfessor: true,
+      ),
+    );
+    expect(find.byKey(const Key('professor-profile-message')), findsOneWidget);
+    expect(find.byKey(const Key('professor-profile-book')), findsNothing);
+    expect(find.byKey(const Key('professor-profile-contact')), findsNothing);
   });
 
   testWidgets('T11 · aluno vê Mensagem e Agendar', (tester) async {
@@ -669,6 +947,8 @@ void main() {
     expect(find.byKey(const Key('professor-profile-mine')), findsOneWidget);
     expect(find.byKey(const Key('professor-profile-contact')), findsNothing);
     expect(find.text('Sem avaliações ainda'), findsOneWidget);
+    expect(find.byKey(const Key('professor-profile-bar-rating')), findsNothing);
+    expect(find.byKey(const Key('professor-profile-message')), findsOneWidget);
     await tester.tap(find.byKey(const Key('professor-profile-book')));
     await settle(tester);
     expect(router.state.uri.path, '/particulares/agendar/uJu');

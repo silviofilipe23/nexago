@@ -5,6 +5,7 @@ import 'package:native_liquid_glass/native_liquid_glass.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_theme_colors.dart';
+import '../ui/toast/app_toast_dock.dart';
 import 'nexa_bottom_nav_models.dart';
 import 'nexa_liquid_glass_tab_bar.dart';
 import 'nexa_native_liquid_glass.dart';
@@ -118,7 +119,7 @@ class NexaBottomNavBar extends StatelessWidget {
       horizontalMargin: horizontalMargin,
       bottomMargin: bottomMargin,
       collapseProgress: t,
-      capsuleBuilder: capsuleBuilder,
+      capsuleBuilder: _dockCapsule,
       child: LiquidGlassTabBar(
         width: barWidth,
         items: glassItems,
@@ -139,6 +140,13 @@ class NexaBottomNavBar extends StatelessWidget {
     );
   }
 
+  /// A cápsula é a âncora dos avisos do app, que pousam logo acima dela
+  /// enquanto não há modal por cima.
+  Widget _dockCapsule(Widget capsule) => AppToastDockAnchor(
+        enabled: nexaPopupRouteDepth.value == 0,
+        child: capsuleBuilder?.call(capsule) ?? capsule,
+      );
+
   Widget _buildGlassBar(BuildContext context, double collapseProgress) {
     final muted = unselectedItemColor ?? context.themeColors.onSurfaceMuted;
 
@@ -155,7 +163,7 @@ class NexaBottomNavBar extends StatelessWidget {
       bottomMargin: bottomMargin,
       collapseProgress: collapseProgress,
       isScrolling: isScrolling,
-      capsuleBuilder: capsuleBuilder,
+      capsuleBuilder: _dockCapsule,
     );
   }
 }

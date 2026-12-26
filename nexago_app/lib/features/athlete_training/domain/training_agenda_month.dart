@@ -223,7 +223,7 @@ String agendaWeekdayName(String dateKey) =>
     _weekdayNames[agendaWeekdayIndex(dateKey)];
 
 /// "Hoje, quinta 14", "Amanhã, sexta 15" ou "Sábado 16".
-String trainingDayTitle(String dateKey, String todayKey) {
+String agendaDayTitle(String dateKey, String todayKey) {
   final name = agendaWeekdayName(dateKey);
   final day = _date(dateKey).day;
   return switch (agendaDaysBetween(todayKey, dateKey)) {

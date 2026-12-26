@@ -277,7 +277,7 @@ class _AthleteTrainingAgendaPageState
         if (t.dateKey == day) t,
     ];
     final title = _DayTitle(
-      title: trainingDayTitle(day, todayKey),
+      title: agendaDayTitle(day, todayKey),
       caption: trainingDayCaption(ofDay.length, day, todayKey),
     );
     if (loading) {

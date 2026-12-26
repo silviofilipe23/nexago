@@ -202,10 +202,10 @@ void main() {
 
   group('rótulos', () {
     test('título do dia', () {
-      expect(trainingDayTitle(_today, _today), 'Hoje, quinta 14');
-      expect(trainingDayTitle('2027-01-15', _today), 'Amanhã, sexta 15');
-      expect(trainingDayTitle('2027-01-13', _today), 'Quarta 13');
-      expect(trainingDayTitle('2027-01-16', _today), 'Sábado 16');
+      expect(agendaDayTitle(_today, _today), 'Hoje, quinta 14');
+      expect(agendaDayTitle('2027-01-15', _today), 'Amanhã, sexta 15');
+      expect(agendaDayTitle('2027-01-13', _today), 'Quarta 13');
+      expect(agendaDayTitle('2027-01-16', _today), 'Sábado 16');
     });
 
     test('contagem e distância', () {

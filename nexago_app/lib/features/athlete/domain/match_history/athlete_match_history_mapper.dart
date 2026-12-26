@@ -90,6 +90,8 @@ AthleteMatchHistoryItem? mapMatchToHistoryItem({
     setsDisplay: setsDisplay.isEmpty ? null : setsDisplay,
     partnerLabel: kobNames?.partnerLabel,
     stageLabel: kob == null ? null : kobPhaseLabel(kob),
+    teamLabel: kob == null ? context.teamDisplayNames[athleteTeamId] : null,
+    phaseLabel: kob == null ? matchRoundLabel(match) : null,
   );
 }
 

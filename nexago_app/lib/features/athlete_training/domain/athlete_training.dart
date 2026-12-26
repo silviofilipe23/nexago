@@ -587,6 +587,34 @@ String trainingWeekdayDay(String dateKey) {
   return '${arenaClassWeekdayShort(w)} ${d.day}'.toUpperCase();
 }
 
+/// "Sábado" para `YYYY-MM-DD` ("" se a data não der para ler).
+String trainingWeekdayName(String dateKey) {
+  final w = arenaClassDateKeyWeekday(dateKey);
+  return w == null ? '' : _weekdayNames[w - 1];
+}
+
+/// "Hoje", "Amanhã" ou "Sábado, 14".
+String trainingDayTitle(String dateKey, String todayKey) {
+  final r = trainingRelativeDay(dateKey, todayKey);
+  final name = trainingWeekdayName(dateKey);
+  if (r == 'Hoje' || r == 'Amanhã' || name.isEmpty) return r;
+  return '$name, ${DateTime.parse(dateKey).day}';
+}
+
+/// Nome do treino por extenso: "Turma Intermediário B", "Particular com
+/// Paula".
+String trainingHeadline(TrainingSession t) {
+  if (t.isPrivate) {
+    final first = trainingFirstName(t.professorName);
+    return first.isEmpty ? t.title : '${t.title} com $first';
+  }
+  final isClass =
+      t.source == TrainingSource.arenaClass && trainingTypeLabel(t) == 'Turma';
+  return isClass && !t.title.toLowerCase().startsWith('turma')
+      ? 'Turma ${t.title}'
+      : t.title;
+}
+
 /// Rótulo curto do estado (pílula mono).
 String trainingStateLabel(TrainingSession t) => switch (t.state) {
       TrainingState.scheduled => t.isPrivate ||
@@ -619,6 +647,10 @@ String trainingTypeLabel(TrainingSession t) {
 }
 
 // ── auxiliares ───────────────────────────────────────────────────────────
+
+const List<String> _weekdayNames = [
+  'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo', //
+];
 
 const List<String> _monthShort = [
   'JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', //

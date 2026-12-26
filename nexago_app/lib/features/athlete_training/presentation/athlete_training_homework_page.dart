@@ -36,6 +36,41 @@ void openTrainingHomework(BuildContext context, String viewId) {
   );
 }
 
+/// Grava as séries feitas hoje e avisa o resultado; `false` = não gravou.
+Future<bool> saveHomeworkSets(
+  BuildContext context,
+  WidgetRef ref, {
+  required String viewId,
+  required int setsDone,
+  required int sets,
+}) async {
+  try {
+    await ref
+        .read(homeworkProgressRepositoryProvider)
+        .save(viewId: viewId, setsDone: setsDone);
+    if (context.mounted) {
+      showAppSnackBar(
+        context,
+        setsDone >= sets
+            ? 'Dia concluído! O professor vê seu progresso.'
+            : 'Treino salvo.',
+      );
+    }
+    return true;
+  } catch (e) {
+    if (context.mounted) {
+      showAppSnackBar(
+        context,
+        e is ClassPresenceException
+            ? e.message
+            : 'Não deu certo agora. Tente de novo.',
+        isError: true,
+      );
+    }
+    return false;
+  }
+}
+
 /// Abre o vídeo do exercício fora do app. Injetável em teste.
 final homeworkVideoLauncherProvider = Provider<Future<bool> Function(Uri)>(
   (ref) => (uri) => launchUrl(uri, mode: LaunchMode.externalApplication),
@@ -63,29 +98,18 @@ class _AthleteTrainingHomeworkPageState
 
   Future<void> _save(int setsDone, int sets) async {
     setState(() => _saving = true);
-    try {
-      await ref
-          .read(homeworkProgressRepositoryProvider)
-          .save(viewId: widget.viewId, setsDone: setsDone);
-      if (!mounted) return;
-      setState(() => _draft = null);
-      showAppSnackBar(
-        context,
-        setsDone >= sets
-            ? 'Dia concluído! O professor vê seu progresso.'
-            : 'Treino salvo.',
-      );
-    } catch (e) {
-      if (!mounted) return;
-      showAppSnackBar(
-        context,
-        e is ClassPresenceException
-            ? e.message
-            : 'Não deu certo agora. Tente de novo.',
-        isError: true,
-      );
-    }
-    if (mounted) setState(() => _saving = false);
+    final saved = await saveHomeworkSets(
+      context,
+      ref,
+      viewId: widget.viewId,
+      setsDone: setsDone,
+      sets: sets,
+    );
+    if (!mounted) return;
+    setState(() {
+      if (saved) _draft = null;
+      _saving = false;
+    });
   }
 
   Future<void> _message(String professorUid) async {
@@ -247,12 +271,9 @@ class _AthleteTrainingHomeworkPageState
                                     onTap: _saving
                                         ? null
                                         : () => setState(
-                                              // Toque marca até aquela série; tocar na
-                                              // última feita desmarca ela.
                                               () => _draft =
-                                                  i < today && i == today - 1
-                                                      ? i
-                                                      : i + 1,
+                                                  homeworkSetsAfterTap(
+                                                      today, i),
                                             ),
                                   ),
                                 ),

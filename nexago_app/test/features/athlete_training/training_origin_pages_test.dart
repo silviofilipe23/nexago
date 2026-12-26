@@ -400,7 +400,7 @@ void main() {
       expect(find.text('Local muda Seg 26'), findsOneWidget);
 
       // Só o centro: some o particular e a arena.
-      await _tap(tester, find.byKey(const Key('training-origin-center')));
+      await _tap(tester, find.byKey(const Key('training-hub-filter-center-ct1')));
       expect(
         find.byKey(const Key('training-hub-link-arena-ae1')),
         findsNothing,

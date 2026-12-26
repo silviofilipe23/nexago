@@ -406,7 +406,7 @@ void main() {
       expect(find.text('100%'), findsOneWidget);
       expect(find.byKey(const Key('training-hub-latest-feedback')),
           findsOneWidget);
-      expect(find.text('Tarefa: Lançamento + flexão'), findsOneWidget);
+      expect(find.text('Lançamento + flexão'), findsOneWidget);
       expect(find.byKey(const Key('training-hub-evaluation')), findsOneWidget);
       // Próximas: a particular pendente e a terça.
       expect(find.byKey(const Key('training-hub-row-l1')), findsOneWidget);

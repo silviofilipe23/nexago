@@ -2,20 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../domain/training_plans.dart';
-
 import '../../../core/layout/nexa_content_width.dart';
-import '../../../core/theme/app_typography.dart';
-
-import '../../../core/theme/app_theme_colors.dart';
-
-import '../../../core/formatting/app_currency_format.dart';
-
 import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/time/nexago_event_timezone.dart';
 import '../../athlete/domain/agenda/athlete_agenda_providers.dart';
+import '../../athlete/domain/agenda/class_charge_entry.dart';
+import '../../athlete_billing/presentation/widgets/athlete_billing_widgets.dart'
+    show openTrainingCharges;
 import '../../messages/application/messages_providers.dart';
 import '../../professor_links/application/professor_links_providers.dart';
 import '../../professor_links/presentation/widgets/professor_links_ui.dart';
@@ -26,24 +21,23 @@ import '../../professor_mode/domain/professor_lesson_plans.dart';
 import '../../professor_mode/presentation/lesson_plans/athlete_lesson_plan_pages.dart'
     show openAthleteLessonPlan;
 import '../../professor_mode/presentation/widgets/professor_students_widgets.dart';
-import '../../athlete_billing/presentation/widgets/athlete_billing_widgets.dart'
-    show openTrainingCharges;
 import '../application/athlete_training_providers.dart';
 import '../domain/athlete_training.dart';
 import '../domain/class_presence.dart';
-import 'widgets/class_presence_widgets.dart';
-import 'athlete_training_homework_page.dart' show openTrainingHomework;
-import 'widgets/training_origin_widgets.dart';
-import 'widgets/training_widgets.dart';
-import 'widgets/class_review_widgets.dart';
 import '../domain/class_review.dart';
 import '../domain/training_origin_links.dart';
+import '../domain/training_plans.dart';
 import 'athlete_training_add_page.dart' show CenterInviteCard;
 import 'training_shell_page.dart';
+import 'widgets/class_presence_widgets.dart' show openTrainingMakeup;
+import 'widgets/training_hub_panel_widgets.dart';
+import 'widgets/training_hub_tiles.dart';
+import 'widgets/training_origin_widgets.dart' show openTrainingOriginLink;
+import 'widgets/training_widgets.dart' show TrainingBadge, openTraining;
 
-/// T2 · Meus treinos — o hub do aluno: próximo treino, números do mês, o que
-/// o professor mandou, a semana e os atalhos para aulas, feedbacks,
-/// evolução, professores e particulares.
+/// T2 · Meus treinos — o painel do aluno: seletor de vínculos, próximo
+/// treino, números do mês, próximos dias, o que o professor mandou, planos e
+/// onde treina.
 class AthleteTrainingHubPage extends ConsumerStatefulWidget {
   const AthleteTrainingHubPage({super.key});
 
@@ -54,8 +48,8 @@ class AthleteTrainingHubPage extends ConsumerStatefulWidget {
 
 class _AthleteTrainingHubPageState
     extends ConsumerState<AthleteTrainingHubPage> {
-  /// Filtro Particular · Arena · Centro (`null` = todos).
-  TrainingOrigin? _origin;
+  /// Vínculo escolhido no seletor (`null` = todos).
+  (TrainingOrigin, String)? _linkId;
 
   @override
   Widget build(BuildContext context) {
@@ -90,21 +84,29 @@ class _AthleteTrainingHubPageState
       credits: credits,
       todayKey: todayKey,
     );
-    final origins = {
-      ...trainingOriginsOf(trainings ?? const []),
-      for (final l in links) l.origin,
-    }.toList()
-      ..sort((a, b) => a.index.compareTo(b.index));
-    final origin = origins.contains(_origin) ? _origin : null;
+    // Com um vínculo só não há o que escolher.
+    final multi = links.length > 1;
+    final link = multi
+        ? links.where((l) => (l.origin, l.id) == _linkId).firstOrNull
+        : null;
     final upcoming = [
       for (final t in allUpcoming)
-        if (trainingMatchesOrigin(t, origin)) t,
+        if (link == null || trainingBelongsToLink(t, link, links)) t,
     ];
-    final next = upcoming.isEmpty ? null : upcoming.first;
-    final multi = origins.length > 1;
+    final next = upcoming.firstOrNull;
     final stats = trainings == null ? null : trainingMonthStats(trainings, now);
     final streak =
         trainings == null ? 0 : trainingCurrentStreak(trainings, now);
+    final showStats =
+        link == null && stats != null && (stats.attended > 0 || streak > 0);
+    final reviews = [
+      for (final r in pendingReviews)
+        if (link == null || trainingBelongsToLink(r.training, link, links)) r,
+    ];
+    final linkCredits = [
+      for (final c in credits)
+        if (link == null || creditBelongsToLink(c, link)) c,
+    ];
     final subtitle = [
       if (links.length > 1)
         '${links.length} VÍNCULOS'
@@ -124,13 +126,6 @@ class _AthleteTrainingHubPageState
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          ProfessorLinksRoundButton(
-            key: const Key('training-hub-add'),
-            icon: Icons.add_rounded,
-            semanticLabel: 'Adicionar treino',
-            onTap: () => context.pushNamed(AppRouteNames.athleteTrainingAdd),
-          ),
-          const SizedBox(width: 8),
           Stack(
             clipBehavior: Clip.none,
             children: [
@@ -147,6 +142,13 @@ class _AthleteTrainingHubPageState
                   child: TrainingBadge(count: unread),
                 ),
             ],
+          ),
+          const SizedBox(width: 8),
+          ProfessorLinksRoundButton(
+            key: const Key('training-hub-add'),
+            icon: Icons.add_rounded,
+            semanticLabel: 'Adicionar treino',
+            onTap: () => context.pushNamed(AppRouteNames.athleteTrainingAdd),
           ),
         ],
       ),
@@ -177,11 +179,13 @@ class _AthleteTrainingHubPageState
               const SizedBox(height: 12),
             ],
             if (multi) ...[
-              TrainingOriginFilter(
+              TrainingLinkSelector(
                 key: const Key('training-hub-origin-filter'),
-                origins: origins,
-                selected: origin,
-                onChanged: (o) => setState(() => _origin = o),
+                links: links,
+                selected: link,
+                onChanged: (l) => setState(
+                  () => _linkId = l == null ? null : (l.origin, l.id),
+                ),
               ),
               const SizedBox(height: 12),
             ],
@@ -193,137 +197,70 @@ class _AthleteTrainingHubPageState
                 ),
               )
             else if (next != null)
-              TrainingNextCard(
+              TrainingHeroCard(
+                key: ValueKey('training-hub-next-${next.id}'),
                 training: next,
                 todayKey: todayKey,
-                big: true,
                 plan: lessonPlanViewFor(views, next.planKind, next.id),
-                primaryLabel: 'Detalhes',
-                onPrimary: () => openTraining(context, next),
-                presence: TrainingPresenceButton.appliesTo(next, now)
-                    ? TrainingPresenceButton(training: next)
-                    : null,
+                onDetails: () => openTraining(context, next),
               )
             else
               _NoNextTraining(
                 canBook: professors != null && professors.isNotEmpty,
               ),
-            if (stats != null && (stats.attended > 0 || streak > 0)) ...[
-              const SizedBox(height: 12),
-              TrainingStatRow(
-                children: [
-                  TrainingStatTile(
-                    key: const Key('training-stat-presence'),
-                    value: stats.presencePercent == null
-                        ? '—'
-                        : '${stats.presencePercent}%',
-                    label: 'presença no mês',
-                  ),
-                  TrainingStatTile(
-                    key: const Key('training-stat-streak'),
-                    value: '$streak',
-                    label: streak == 1 ? 'treino seguido' : 'treinos seguidos',
-                  ),
-                  TrainingStatTile(
-                    key: const Key('training-stat-month'),
-                    value: '${stats.attended}',
-                    label: stats.attended == 1
-                        ? 'treino no mês'
-                        : 'treinos no mês',
-                    color: ProfessorLinksStyle.blue,
-                  ),
-                ],
+            if (showStats) ...[
+              const SizedBox(height: 10),
+              TrainingPanelPair(
+                TrainingStreakTile(
+                  key: const Key('training-stat-streak'),
+                  streak: streak,
+                ),
+                TrainingPresenceTile(
+                  key: const Key('training-stat-presence'),
+                  percent: stats.presencePercent,
+                ),
+                stackable: false,
               ),
             ],
-            if (pendingReviews.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              ReviewPromptCard(pending: pendingReviews),
+            if (reviews.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              TrainingReviewTile(pending: reviews, todayKey: todayKey),
             ],
-            if (credits.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              TrainingTilesBlock(
-                children: [
-                  TrainingListTile(
-                    key: const Key('training-hub-credits'),
-                    icon: Icons.autorenew_rounded,
-                    highlight: true,
-                    title: credits.length == 1
-                        ? '1 crédito de reposição'
-                        : '${credits.length} créditos de reposição',
-                    subtitle: 'Válido até '
-                        '${classDayMonthLabel(credits.first.expiresOn)} · '
-                        'escolher horário',
-                    onTap: () => openTrainingMakeup(
-                      context,
-                      creditId: credits.first.creditId,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-            if (links.any((l) => trainingMatchesOriginLink(l, origin))) ...[
-              const TrainingSectionTitle('Onde eu treino'),
-              for (final l in links)
-                if (trainingMatchesOriginLink(l, origin)) ...[
-                  TrainingOriginLinkCard(
-                    key: Key('training-hub-link-${l.origin.name}-${l.id}'),
-                    origin: l.origin,
-                    name: l.name,
-                    subtitle: l.subtitle,
-                    next: l.next,
-                    plan: l.plan,
-                    notice: l.notice,
-                    noticeColor: trainingLinkNoticeColor(l.noticeTone),
-                    onTap: () => openTrainingOriginLink(context, l),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-            ],
-            if (origin == null)
-              ..._fromProfessor(context, views, evaluations, now),
+            ..._monthAndCredits(
+              context,
+              attended: showStats ? stats.attended : null,
+              credits: linkCredits,
+            ),
             if (upcoming.length > 1) ...[
-              TrainingSectionTitle(
+              TrainingPanelTitle(
                 'Próximos dias',
                 action: 'Agenda completa',
                 onAction: () =>
                     context.goNamed(AppRouteNames.athleteTrainingAgenda),
               ),
-              for (final t in upcoming.skip(1).take(3)) ...[
-                TrainingRow(
-                  key: Key('training-hub-row-${t.id}'),
-                  training: t,
-                  showOrigin: multi && origin == null,
-                  onTap: () => openTraining(context, t),
-                ),
-                const SizedBox(height: 8),
-              ],
-            ],
-            if (charges.isNotEmpty ||
-                (plans != null && plans.activeCount > 0)) ...[
-              TrainingSectionTitle(
-                'Meus planos',
-                action: 'Cobranças',
-                onAction: () => openTrainingCharges(context),
+              TrainingDayCards(
+                trainings: upcoming.skip(1).take(3).toList(),
+                onOpen: (t) => openTraining(context, t),
               ),
-              if (charges.isNotEmpty) ...[
-                TrainingTilesBlock(
-                  children: [
-                    TrainingListTile(
-                      key: const Key('training-hub-charges'),
-                      icon: Icons.receipt_long_outlined,
-                      title: charges.length == 1
-                          ? '1 mensalidade em aberto'
-                          : '${charges.length} mensalidades em aberto',
-                      subtitle: charges.first.description,
-                      highlight: charges.any((c) => c.overdue),
-                      onTap: () => openTrainingCharges(context),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
+            ],
+            if (link == null)
+              ..._fromProfessor(context, views, evaluations, now),
+            ..._plans(
+              context,
+              charges: [
+                for (final c in charges)
+                  if (link == null || chargeBelongsToLink(c, link)) c,
               ],
-              if (plans != null && plans.activeCount > 0)
-                _PlanMiniRow(plans: plans),
+              plans: plans,
+              link: link,
+            ),
+            if (links.isNotEmpty) ...[
+              const TrainingPanelTitle('Onde eu treino'),
+              TrainingLinksBlock(
+                links: link == null ? links : [link],
+                todayKey: todayKey,
+                onOpen: (l) => openTrainingOriginLink(context, l),
+              ),
             ],
           ],
         )),
@@ -331,61 +268,138 @@ class _AthleteTrainingHubPageState
     );
   }
 
-  /// "Do professor pra você": feedback mais recente, tarefa e avaliação.
+  /// Treinos no mês e crédito de reposição, lado a lado quando há os dois.
+  List<Widget> _monthAndCredits(
+    BuildContext context, {
+    required int? attended,
+    required List<ClassMakeupCredit> credits,
+  }) {
+    final month = attended == null
+        ? null
+        : TrainingMonthTile(
+            key: const Key('training-stat-month'),
+            attended: attended,
+            wide: credits.isEmpty,
+          );
+    final credit = credits.isEmpty
+        ? null
+        : TrainingCreditTile(
+            key: const Key('training-hub-credits'),
+            credits: credits,
+            onTap: () => openTrainingMakeup(
+              context,
+              creditId: credits.first.creditId,
+            ),
+          );
+    return _pair([?month, ?credit]);
+  }
+
+  /// Um bloco na largura toda ou dois lado a lado, com o respiro em cima.
+  List<Widget> _pair(List<Widget> tiles) => switch (tiles) {
+        [final a, final b] => [
+            const SizedBox(height: 10),
+            TrainingPanelPair(a, b),
+          ],
+        [final a] => [const SizedBox(height: 10), a],
+        _ => const [],
+      };
+
+  /// "Do professor pra você": tarefa, feedback mais recente e avaliação.
   List<Widget> _fromProfessor(
     BuildContext context,
     List<LessonPlanView> views,
     List<ProfessorEvaluation> evaluations,
     DateTime now,
   ) {
-    final feedbacks = trainingFeedbacks(views);
-    final latest = feedbacks.isEmpty ? null : feedbacks.first;
+    final latest = trainingFeedbacks(views).firstOrNull;
     final homework = latestTrainingHomework(views);
-    final evaluation = evaluations.isEmpty ? null : evaluations.first;
-    final tiles = <Widget>[
+    final evaluation = evaluations.firstOrNull;
+    final homeworkTile = homework == null
+        ? null
+        : TrainingHomeworkTile(
+            key: const Key('training-hub-homework'),
+            view: homework,
+            now: now,
+          );
+    final received = <Widget>[
       if (latest != null)
-        TrainingListTile(
+        TrainingFeedbackTile(
           key: const Key('training-hub-latest-feedback'),
-          icon: Icons.sticky_note_2_outlined,
-          title: 'Feedback · ${latest.lessonTitle}',
-          subtitle: [
-            trainingFirstName(latest.professorName),
-            if (latest.feedback?.sentAt != null)
-              lessonRelativeAgo(latest.feedback!.sentAt!, now),
-          ].join(' · '),
-          highlight: trainingFeedbackIsNew(latest, now),
+          view: latest,
+          now: now,
           onTap: () => openAthleteLessonPlan(context, latest.id),
         ),
-      if (homework != null)
-        TrainingListTile(
-          key: const Key('training-hub-homework'),
-          icon: Icons.play_circle_outline_rounded,
-          title: 'Tarefa: ${homework.feedback!.homework!.name}',
-          subtitle: homework.feedback!.homework!.detail.isEmpty
-              ? trainingFirstName(homework.professorName)
-              : homework.feedback!.homework!.detail,
-          highlight: trainingFeedbackIsNew(homework, now),
-          onTap: () => openTrainingHomework(context, homework.id),
-        ),
       if (evaluation != null)
-        TrainingListTile(
+        TrainingEvaluationTile(
           key: const Key('training-hub-evaluation'),
-          icon: Icons.trending_up_rounded,
-          title: 'Avaliação de ${evaluationPeriodLabel(evaluation.period)}',
-          subtitle: evaluation.delta == null
-              ? 'Média ${evaluationScoreLabel(evaluation.overall)}'
-              : 'Média ${evaluationScoreLabel(evaluation.overall)} · '
-                  '${evaluationDeltaLabel(evaluation.delta!)}',
+          evaluation: evaluation,
+          now: now,
           onTap: () => context.pushNamed(
             AppRouteNames.athleteEvaluation,
             pathParameters: {'evaluationId': evaluation.id},
           ),
         ),
     ];
-    if (tiles.isEmpty) return const [];
+    if (homeworkTile == null && received.isEmpty) return const [];
     return [
-      const TrainingSectionTitle('Do professor pra você'),
-      TrainingTilesBlock(children: tiles),
+      const TrainingPanelTitle('Do professor pra você'),
+      if (homeworkTile != null && received.length == 2)
+        TrainingPanelPair(
+          homeworkTile,
+          received.first,
+          below: received.last,
+        )
+      else
+        ..._pair([
+          ?homeworkTile,
+          ...received,
+        ]).skip(1),
+    ];
+  }
+
+  /// "Meus planos": mensalidades em aberto e até dois planos ativos.
+  List<Widget> _plans(
+    BuildContext context, {
+    required List<ClassChargeEntry> charges,
+    required MyTrainingPlans? plans,
+    required TrainingOriginLink? link,
+  }) {
+    bool shows(TrainingOrigin origin, String id) =>
+        link == null || (link.origin == origin && link.id == id);
+    void open() => context.pushNamed(AppRouteNames.athleteTrainingPlans);
+    final tiles = <Widget>[
+      if (plans != null) ...[
+        for (final p in plans.arenaPlans)
+          if (shows(TrainingOrigin.arena, p.enrollmentId))
+            TrainingPlanTile.arena(
+              p,
+              key: Key('training-hub-plan-${p.enrollmentId}'),
+              onTap: open,
+            ),
+        for (final p in plans.professorPlans)
+          if (shows(TrainingOrigin.private, p.professorUid))
+            TrainingPlanTile.professor(
+              p,
+              key: Key('training-hub-plan-${p.professorUid}'),
+              onTap: open,
+            ),
+      ],
+    ].take(2).toList();
+    if (charges.isEmpty && tiles.isEmpty) return const [];
+    return [
+      TrainingPanelTitle(
+        'Meus planos',
+        action: 'Cobranças',
+        onAction: () => openTrainingCharges(context),
+      ),
+      if (charges.isNotEmpty)
+        TrainingChargeTile(
+          key: const Key('training-hub-charges'),
+          charges: charges,
+          onTap: () => openTrainingCharges(context),
+        ),
+      // Sem mensalidade em cima, os planos colam no título.
+      ..._pair(tiles).skip(charges.isEmpty ? 1 : 0),
     ];
   }
 }
@@ -398,9 +412,9 @@ class _NoNextTraining extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ProfessorLinksCard(
+    return TrainingPanelTile(
       key: const Key('training-hub-empty'),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -420,151 +434,6 @@ class _NoNextTraining extends StatelessWidget {
                   context.pushNamed(AppRouteNames.athletePrivateLessons),
             ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-/// "Meus planos" no hub: até dois cartões lado a lado (arena e professor).
-class _PlanMiniRow extends StatelessWidget {
-  const _PlanMiniRow({required this.plans});
-
-  final MyTrainingPlans plans;
-
-  @override
-  Widget build(BuildContext context) {
-    final cards = <Widget>[
-      for (final p in plans.arenaPlans)
-        _PlanMini(
-          key: Key('training-hub-plan-${p.enrollmentId}'),
-          color: AppColors.brand,
-          payer: 'Pago à ${p.arenaName}',
-          title: p.slots.isEmpty
-              ? p.planName
-              : 'Turma ${p.slots.first.className}',
-          subtitle: p.isPackage && p.expiresOn != null
-              ? '${p.planName} · até ${trainingPlanShortDate(p.expiresOn!)}'
-              : p.planName,
-          usage: p.isPackage && p.credits != null && p.creditsLeft != null
-              ? (p.credits! - p.creditsLeft!, p.credits!)
-              : null,
-          footer: arenaPlanScheduleLabel(p.slots).toUpperCase(),
-        ),
-      for (final p in plans.professorPlans)
-        _PlanMini(
-          key: Key('training-hub-plan-${p.professorUid}'),
-          color: ProfessorLinksStyle.blue,
-          payer: 'Pago ao professor',
-          title: p.planName ?? 'Particular ${p.professorName.split(' ').first}',
-          subtitle: p.recurringReais != null
-              ? '${formatBRL(p.recurringReais!)}/mês'
-              : trainingPlanKindLabel(p.kind),
-          footer: p.professorName.toUpperCase(),
-        ),
-    ].take(2).toList();
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => context.pushNamed(AppRouteNames.athleteTrainingPlans),
-      child: TrainingStatRow(children: cards),
-    );
-  }
-}
-
-class _PlanMini extends StatelessWidget {
-  const _PlanMini({
-    super.key,
-    required this.color,
-    required this.payer,
-    required this.title,
-    required this.subtitle,
-    required this.footer,
-    this.usage,
-  });
-
-  final Color color;
-  final String payer;
-  final String title;
-  final String subtitle;
-  final String footer;
-  final (int, int)? usage;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    final tone = colors.readableTone(color);
-    return ProfessorLinksCard(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            payer.toUpperCase(),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: ProfessorLinksStyle.mono(9, color: tone)
-                .copyWith(letterSpacing: 0.3),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: ProfessorLinksStyle.display(
-              13,
-              weight: FontWeight.w700,
-              color: colors.onSurface,
-            ).copyWith(height: 1.25),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTypography.bodyS.copyWith(
-              fontSize: 11,
-              color: ProfessorLinksStyle.dim(colors),
-            ),
-          ),
-          const Spacer(),
-          const SizedBox(height: 8),
-          if (usage != null && usage!.$2 > 0)
-            Row(
-              children: [
-                for (var i = 0; i < usage!.$2; i++) ...[
-                  if (i > 0) const SizedBox(width: 2),
-                  Expanded(
-                    child: Container(
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: i < usage!.$1 ? color : colors.surfaceRaised,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            )
-          else
-            Container(
-              height: 4,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.5),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          const SizedBox(height: 6),
-          Text(
-            usage != null
-                ? '${usage!.$2 - usage!.$1} RESTANTES'
-                : footer,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: ProfessorLinksStyle.mono(
-              9.5,
-              color: ProfessorLinksStyle.mute(colors),
-            ),
-          ),
         ],
       ),
     );

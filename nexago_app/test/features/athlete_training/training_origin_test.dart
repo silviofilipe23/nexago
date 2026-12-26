@@ -331,6 +331,131 @@ void main() {
     });
   });
 
+  group('treino ↔ vínculo', () {
+    ClassAgendaEntry classOf(
+      String id, {
+      String arenaId = 'a1',
+      String arenaName = 'Arena CFC',
+      String classId = 'c1',
+      String className = 'Intermediário B',
+      String kind = 'regular',
+    }) => ClassAgendaEntry(
+      sessionId: id,
+      arenaId: arenaId,
+      arenaName: arenaName,
+      classId: classId,
+      className: className,
+      teacherName: 'Juliana Rocha',
+      courtName: 'Quadra 2',
+      date: '2026-10-22',
+      startTime: '19:00',
+      endTime: '20:00',
+      startAt: null,
+      status: 'scheduled',
+      role: 'student',
+      kind: kind,
+    );
+    PrivateLesson privateOf(String id, String uid) => PrivateLesson(
+      id: id,
+      professorUid: uid,
+      professorName: 'Prof $uid',
+      athleteId: 'me',
+      athleteName: 'Eu',
+      startAt: DateTime.utc(2026, 10, 24, 12),
+      endAt: DateTime.utc(2026, 10, 24, 13),
+      durationMin: 60,
+      status: PrivateLessonStatus.confirmed,
+    );
+    ArenaTrainingPlan planOf(String id, String classId, String className) =>
+        ArenaTrainingPlan(
+          enrollmentId: id,
+          arenaId: 'a1',
+          arenaName: 'Arena CFC',
+          planName: 'Mensal',
+          kind: 'monthly',
+          priceReais: 100,
+          slots: [
+            ArenaPlanSlot(
+              classId: classId,
+              className: className,
+              weekday: 4,
+              startTime: '19:00',
+            ),
+          ],
+        );
+
+    test('casa por professor, turma da matrícula e centro', () {
+      final center = trainingCentersFromResponse(centerResponse()).single;
+      final trainings = upcomingTrainings(
+        buildTrainings(
+          classes: [
+            classOf('turma'),
+            classOf('outra', classId: 'c2', className: 'Avançado'),
+            classOf('repor', classId: 'c9', className: 'X', kind: 'makeup'),
+            classOf('longe', arenaId: 'a7', arenaName: 'Arena 7', classId: 'z'),
+          ],
+          privateLessons: [privateOf('p1', 'tm'), privateOf('p2', 'pm')],
+          centers: [center],
+          now: _now,
+        ),
+        _now,
+      );
+      final links = trainingOriginLinks(
+        upcoming: trainings,
+        plans: MyTrainingPlans(
+          arenaPlans: [
+            planOf('ae1', 'c1', 'Intermediário B'),
+            planOf('ae2', 'c2', 'Avançado'),
+          ],
+        ),
+        centers: [center],
+        credits: const [],
+        todayKey: '2026-10-21',
+      );
+      Set<String> of(String linkId) {
+        final link = links.firstWhere((l) => l.id == linkId);
+        return {
+          for (final t in trainings)
+            if (trainingBelongsToLink(t, link, links)) t.id,
+        };
+      }
+
+      // Dois professores não se misturam, mesmo com a mesma origem.
+      expect(of('tm'), {'p1'});
+      expect(of('pm'), {'p2'});
+      // Duas turmas na mesma arena: cada uma com a sua; a reposição não é de
+      // nenhuma e vale para as duas; outra arena fica de fora.
+      expect(of('ae1'), {'turma', 'repor'});
+      expect(of('ae2'), {'outra', 'repor'});
+      expect(of('ct1'), {'k1_2026-10-23', 'k1_2026-10-26'});
+      expect(links.firstWhere((l) => l.id == 'pm').nextTraining?.id, 'p2');
+    });
+
+    test('nome curto e iniciais da marca', () {
+      TrainingOriginLink link(TrainingOrigin o, String name) =>
+          TrainingOriginLink(
+            origin: o,
+            id: 'x',
+            name: name,
+            subtitle: '',
+            next: '',
+            plan: '',
+          );
+      (String, String) of(TrainingOrigin o, String name) {
+        final l = link(o, name);
+        return (trainingLinkShortName(l), trainingLinkInitials(l));
+      }
+
+      expect(of(TrainingOrigin.private, 'Paula Menezes'), ('Paula', 'PM'));
+      expect(of(TrainingOrigin.arena, 'Arena Beira-Mar'), ('Beira-Mar', 'BM'));
+      expect(of(TrainingOrigin.arena, 'Arena CFC'), ('CFC', 'CF'));
+      expect(
+        of(TrainingOrigin.center, 'CT Areia Forte'),
+        ('Areia Forte', 'AF'),
+      );
+    });
+  });
+
   group('push do centro', () {
     test('aula abre a aula do centro', () {
       expect(

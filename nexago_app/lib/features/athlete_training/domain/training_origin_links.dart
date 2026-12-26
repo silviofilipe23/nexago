@@ -1,4 +1,6 @@
 import '../../../core/formatting/app_currency_format.dart';
+import '../../arena/domain/aulas/arena_class_logic.dart';
+import '../../athlete/domain/agenda/class_charge_entry.dart';
 import 'athlete_training.dart';
 import 'class_presence.dart';
 import 'training_center.dart';
@@ -18,6 +20,8 @@ class TrainingOriginLink {
     required this.subtitle,
     required this.next,
     required this.plan,
+    this.nextTraining,
+    this.arenaPlan,
     this.notice,
     this.noticeTone = TrainingLinkNoticeTone.info,
   });
@@ -30,12 +34,89 @@ class TrainingOriginLink {
   final String subtitle;
   final String next;
   final String plan;
+
+  /// A aula de [next] (`null` = sem aula marcada).
+  final TrainingSession? nextTraining;
+
+  /// Só na origem arena: a matrícula, para casar aula, crédito e cobrança.
+  final ArenaTrainingPlan? arenaPlan;
   final String? notice;
   final TrainingLinkNoticeTone noticeTone;
 }
 
-bool trainingMatchesOriginLink(TrainingOriginLink l, TrainingOrigin? origin) =>
-    origin == null || l.origin == origin;
+/// O treino é deste vínculo? Particular casa pelo professor, centro pelo
+/// centro e arena pela turma da matrícula. A aula de arena que não é de
+/// nenhuma matrícula de [links] (reposição, experimental) vale para os
+/// vínculos da mesma arena.
+bool trainingBelongsToLink(
+  TrainingSession t,
+  TrainingOriginLink l,
+  Iterable<TrainingOriginLink> links,
+) {
+  if (t.origin != l.origin) return false;
+  switch (l.origin) {
+    case TrainingOrigin.private:
+      return t.professorUid == l.id;
+    case TrainingOrigin.center:
+      return t.centerId == l.id;
+    case TrainingOrigin.arena:
+      final plan = l.arenaPlan;
+      return plan != null &&
+          _trainingFitsArenaPlan(t, plan, [
+            for (final o in links)
+              if (o.arenaPlan != null) o.arenaPlan!,
+          ]);
+  }
+}
+
+bool _trainingFitsArenaPlan(
+  TrainingSession t,
+  ArenaTrainingPlan plan,
+  List<ArenaTrainingPlan> all,
+) {
+  if (trainingBelongsToArenaPlan(t, plan)) return true;
+  final e = t.classEntry;
+  if (e == null || !_sameArena(plan, e.arenaId, e.arenaName)) return false;
+  return !all.any((p) => trainingBelongsToArenaPlan(t, p));
+}
+
+bool _sameArena(ArenaTrainingPlan p, String arenaId, String arenaName) =>
+    p.arenaId.isEmpty || arenaId.isEmpty
+    ? p.arenaName == arenaName
+    : p.arenaId == arenaId;
+
+/// O crédito de reposição vale na arena deste vínculo?
+bool creditBelongsToLink(ClassMakeupCredit c, TrainingOriginLink l) {
+  final plan = l.arenaPlan;
+  return plan != null && _sameArena(plan, c.arenaId, c.arenaName);
+}
+
+/// A mensalidade em aberto é deste vínculo? A do professor não traz o uid
+/// (só "Prof. Fulano"), então vale para qualquer particular.
+bool chargeBelongsToLink(ClassChargeEntry c, TrainingOriginLink l) {
+  if (c.isProfessorCharge) return l.origin == TrainingOrigin.private;
+  final plan = l.arenaPlan;
+  return plan != null && _sameArena(plan, c.arenaId, c.arenaName);
+}
+
+/// Nome curto do vínculo ("Paula", "Beira-Mar", "Areia Forte").
+String trainingLinkShortName(TrainingOriginLink l) {
+  if (l.origin == TrainingOrigin.private) return trainingFirstName(l.name);
+  final short = l.name.trim().replaceFirst(
+    RegExp(r'^(arena|ct|centro de treinamento)\s+', caseSensitive: false),
+    '',
+  );
+  return short.isEmpty ? l.name : short;
+}
+
+/// Iniciais da marca: do nome inteiro do professor; do nome curto da arena e
+/// do centro ("Arena Beira-Mar" → "BM", e não "AB").
+String trainingLinkInitials(TrainingOriginLink l) {
+  if (l.origin == TrainingOrigin.private) return arenaClassInitials(l.name);
+  final short = trainingLinkShortName(l).replaceAll('-', ' ').trim();
+  if (short.contains(' ') || short.length < 2) return arenaClassInitials(short);
+  return short.substring(0, 2).toUpperCase();
+}
 
 /// Monta os vínculos na ordem Particular · Arena · Centro. [upcoming] já vem
 /// em ordem cronológica e sem cancelados.
@@ -70,6 +151,7 @@ List<TrainingOriginLink> trainingOriginLinks({
         name: p?.professorName ?? privateNames[uid] ?? 'Professor',
         subtitle: 'Professor particular · independente',
         next: _nextLabel(next, todayKey),
+        nextTraining: next,
         plan: p == null
             ? 'Por aula'
             : p.recurringReais != null
@@ -83,13 +165,13 @@ List<TrainingOriginLink> trainingOriginLinks({
     );
   }
 
-  for (final p in plans?.arenaPlans ?? const <ArenaTrainingPlan>[]) {
-    final next = _first(upcoming, (t) => trainingBelongsToArenaPlan(t, p));
-    final mine = credits.where(
-      (c) => p.arenaId.isEmpty
-          ? c.arenaName == p.arenaName
-          : c.arenaId == p.arenaId,
+  final arenaPlans = plans?.arenaPlans ?? const <ArenaTrainingPlan>[];
+  for (final p in arenaPlans) {
+    final next = _first(
+      upcoming,
+      (t) => _trainingFitsArenaPlan(t, p, arenaPlans),
     );
+    final mine = credits.where((c) => _sameArena(p, c.arenaId, c.arenaName));
     final teacher = p.slots
         .map((s) => s.teacherName)
         .firstWhere((n) => n.isNotEmpty, orElse: () => '');
@@ -105,6 +187,8 @@ List<TrainingOriginLink> trainingOriginLinks({
           if (teacher.isNotEmpty) 'Prof. ${trainingFirstName(teacher)}',
         ].join(' · '),
         next: _nextLabel(next, todayKey),
+        nextTraining: next,
+        arenaPlan: p,
         plan: [p.planName, if (schedule.isNotEmpty) schedule].join(' · '),
         notice: mine.isEmpty
             ? null
@@ -160,6 +244,7 @@ List<TrainingOriginLink> trainingOriginLinks({
             'Prof. ${trainingFirstName(c.coachNames.first)}',
         ].join(' · '),
         next: _nextLabel(next, todayKey),
+        nextTraining: next,
         plan: e == null
             ? 'Sem matrícula ativa'
             : '${centerPlanSummary(e)} · '

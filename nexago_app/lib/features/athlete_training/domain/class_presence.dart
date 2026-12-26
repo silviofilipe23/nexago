@@ -65,6 +65,35 @@ bool trainingCanCheckIn(TrainingSession t, DateTime now) {
   return !now.isAfter(t.endAt);
 }
 
+/// O que a presença pede agora no próximo treino.
+enum TrainingPresenceStatus {
+  /// Já fez check-in.
+  checkedIn,
+
+  /// Janela do check-in aberta.
+  checkIn,
+  going,
+  notGoing,
+
+  /// Ainda sem resposta.
+  awaiting,
+}
+
+/// `null` = não há presença para tratar neste treino pelo app.
+TrainingPresenceStatus? trainingPresenceStatus(
+  TrainingSession t,
+  DateTime now,
+) {
+  if (trainingCheckedIn(t)) return TrainingPresenceStatus.checkedIn;
+  if (trainingCanCheckIn(t, now)) return TrainingPresenceStatus.checkIn;
+  if (!trainingCanRespond(t, now)) return null;
+  return switch (trainingRsvp(t)) {
+    ClassRsvp.going => TrainingPresenceStatus.going,
+    ClassRsvp.notGoing => TrainingPresenceStatus.notGoing,
+    null => TrainingPresenceStatus.awaiting,
+  };
+}
+
 /// Prefixo do QR de check-in impresso por quadra (`arena-court-checkin-qr.ts`).
 /// O resto é um token aleatório que só o servidor conhece.
 const String kCourtQrPrefix = 'nexago-checkin:v1:';

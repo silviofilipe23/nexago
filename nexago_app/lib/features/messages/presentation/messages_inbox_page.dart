@@ -2,10 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../athlete_training/application/athlete_training_providers.dart'
-    show athleteTrainingCentersProvider;
-import '../../athlete_training/domain/training_center.dart'
-    show TrainingCenterLink;
 import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/layout/nexa_list_detail_layout.dart';
 import '../../../core/layout/nexa_page_header.dart';
@@ -20,20 +16,24 @@ import '../../professor_links/application/professor_links_providers.dart';
 import '../../professor_links/domain/arena_professor_link.dart';
 import '../../professor_links/domain/professor_link_rules.dart';
 import '../../professor_links/presentation/widgets/professor_links_ui.dart';
+import '../../professor_mode/application/professor_availability_providers.dart'
+    show athletePrivateLessonsProvider;
 import '../../professor_mode/application/professor_students_providers.dart';
 import '../../professor_mode/application/professor_wallet_providers.dart';
 import '../../professor_mode/presentation/professor_shell_page.dart';
 import '../../professor_mode/presentation/widgets/professor_students_widgets.dart';
 import '../application/messages_providers.dart';
 import '../domain/messages.dart';
-import 'center_chat_contacts_sheet.dart';
 import 'conversation_page.dart';
 import 'messages_widgets.dart';
+import 'widgets/roda_inbox.dart';
+import 'widgets/roda_new_message_sheet.dart';
 
 /// D1 Caixa de entrada — do professor (aba Mensagens) e do aluno
 /// (`/mensagens`, modo Atleta). Busca, chips Todas/Não lidas/Turmas/Arenas e
 /// "+" para começar uma conversa (D5). O canal com a gestão da arena (D4)
-/// chega pela mesma consulta de `memberIds`.
+/// chega pela mesma consulta de `memberIds`. O professor vê a lista daqui; o
+/// atleta, a [RodaInbox] — dados, filtro e navegação são os mesmos.
 class MessagesInboxPage extends ConsumerStatefulWidget {
   const MessagesInboxPage({super.key, required this.professorMode});
 
@@ -79,9 +79,6 @@ class _MessagesInboxPageState extends ConsumerState<MessagesInboxPage> {
     );
   }
 
-  void _new() => widget.professorMode
-      ? showProfessorNewMessageSheet(context)
-      : showStudentNewMessageSheet(context);
 
   @override
   Widget build(BuildContext context) {
@@ -90,7 +87,9 @@ class _MessagesInboxPageState extends ConsumerState<MessagesInboxPage> {
       builder: (context, constraints) {
         final twoPane =
             NexaListDetailLayout.showsTwoPanes(constraints.maxWidth);
-        final inbox = _buildInbox(context, twoPane: twoPane);
+        final inbox = widget.professorMode
+            ? _buildInbox(context, twoPane: twoPane)
+            : _buildAthleteInbox(twoPane: twoPane);
         if (!twoPane) return inbox;
         final selectedId = _selectedId;
         return NexaListDetailLayout(
@@ -112,6 +111,27 @@ class _MessagesInboxPageState extends ConsumerState<MessagesInboxPage> {
     );
   }
 
+  /// Modo Atleta: a caixa em roda.
+  Widget _buildAthleteInbox({required bool twoPane}) {
+    final uid = ref.watch(messagesUidProvider);
+    final async = ref.watch(inboxProvider);
+    return RodaInbox(
+      conversations: async.valueOrNull,
+      failed: async.hasError && !async.isLoading,
+      viewerUid: uid,
+      now: ref.watch(professorLinksClockProvider)(),
+      filter: ref.watch(inboxFilterProvider),
+      lessons: ref.watch(athletePrivateLessonsProvider).valueOrNull ?? const [],
+      selectedId: twoPane ? _selectedId : null,
+      onFilter: (f) => ref.read(inboxFilterProvider.notifier).state = f,
+      onOpen: (c) => _open(c, uid, twoPane: twoPane),
+      onNew: () => showStudentNewMessageSheet(context),
+      onBack: () => popOrGo(context, AppRoutes.home),
+      onRefresh: () => ref.invalidate(inboxProvider),
+    );
+  }
+
+  /// Modo Professor (aba Mensagens).
   Widget _buildInbox(BuildContext context, {required bool twoPane}) {
     final colors = context.themeColors;
     final uid = ref.watch(messagesUidProvider);
@@ -119,14 +139,11 @@ class _MessagesInboxPageState extends ConsumerState<MessagesInboxPage> {
     final all = async.valueOrNull;
     final filter = ref.watch(inboxFilterProvider);
     final now = ref.watch(professorLinksClockProvider)();
-    final walletIds = widget.professorMode
-        ? {
-            for (final s
-                in ref.watch(professorWalletStudentsProvider).valueOrNull ??
-                    const [])
-              if (s.active) s.athleteId,
-          }
-        : const <String>{};
+    final walletIds = {
+      for (final s
+          in ref.watch(professorWalletStudentsProvider).valueOrNull ?? const [])
+        if (s.active) s.athleteId,
+    };
     final unreadConvs = all == null ? 0 : unreadConversations(all, uid);
     final visible = all == null
         ? null
@@ -149,28 +166,27 @@ class _MessagesInboxPageState extends ConsumerState<MessagesInboxPage> {
     final actions = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (widget.professorMode)
-          PopupMenuButton<String>(
-            key: const Key('messages-menu'),
-            icon: const Icon(Icons.more_horiz_rounded),
-            onSelected: (v) => context.pushNamed(v),
-            itemBuilder: (_) => const [
-              PopupMenuItem(
-                value: AppRouteNames.professorMessageTemplates,
-                child: Text('Respostas rápidas'),
-              ),
-              PopupMenuItem(
-                value: AppRouteNames.professorServiceHours,
-                child: Text('Horário de atendimento'),
-              ),
-            ],
-          ),
+        PopupMenuButton<String>(
+          key: const Key('messages-menu'),
+          icon: const Icon(Icons.more_horiz_rounded),
+          onSelected: (v) => context.pushNamed(v),
+          itemBuilder: (_) => const [
+            PopupMenuItem(
+              value: AppRouteNames.professorMessageTemplates,
+              child: Text('Respostas rápidas'),
+            ),
+            PopupMenuItem(
+              value: AppRouteNames.professorServiceHours,
+              child: Text('Horário de atendimento'),
+            ),
+          ],
+        ),
         ProfessorLinksRoundButton(
           key: const Key('messages-new'),
           icon: Icons.add_rounded,
           filled: true,
           semanticLabel: 'Nova mensagem',
-          onTap: _new,
+          onTap: () => showProfessorNewMessageSheet(context),
         ),
       ],
     );
@@ -182,7 +198,7 @@ class _MessagesInboxPageState extends ConsumerState<MessagesInboxPage> {
         20 + inset,
         8,
         20 + inset,
-        widget.professorMode ? professorShellBottomPadding(context) : 40,
+        professorShellBottomPadding(context),
       ),
       children: [
         TextField(
@@ -218,9 +234,7 @@ class _MessagesInboxPageState extends ConsumerState<MessagesInboxPage> {
                 unreadConvs == 0 ? 'Não lidas' : 'Não lidas · $unreadConvs',
               ),
               (InboxFilter.classes, 'Turmas'),
-              if (widget.professorMode ||
-                  (all ?? const <Conversation>[]).any((c) => c.isArena))
-                (InboxFilter.arenas, 'Arenas'),
+              (InboxFilter.arenas, 'Arenas'),
             ])
               ArenaClassChip(
                 key: Key('messages-filter-${f.name}'),
@@ -250,12 +264,9 @@ class _MessagesInboxPageState extends ConsumerState<MessagesInboxPage> {
               key: const Key('messages-empty'),
               child: ProfessorMutedText(
                 (all ?? const []).isEmpty
-                    ? (widget.professorMode
-                        ? 'Nenhuma conversa ainda. Toque em "+" para falar com '
-                            'um aluno, o grupo de uma turma ou a gestão de '
-                            'uma arena.'
-                        : 'Nenhuma conversa ainda. Toque em "+" para falar com '
-                            'seu professor.')
+                    ? 'Nenhuma conversa ainda. Toque em "+" para falar com '
+                        'um aluno, o grupo de uma turma ou a gestão de '
+                        'uma arena.'
                     : 'Nada por aqui.',
               ),
             ),
@@ -304,18 +315,6 @@ class _MessagesInboxPageState extends ConsumerState<MessagesInboxPage> {
       ),
     );
 
-    if (!widget.professorMode) {
-      return ProfessorLinksScaffold(
-        title: 'Mensagens',
-        subtitle: subtitle.data,
-        onBack: () => popOrGo(context, AppRoutes.home),
-        trailing: actions,
-        body: RefreshIndicator(
-          onRefresh: () async => ref.invalidate(inboxProvider),
-          child: list,
-        ),
-      );
-    }
     return Scaffold(
       backgroundColor: colors.canvas,
       body: NexaPageHeader(
@@ -520,95 +519,6 @@ class _ProfessorNewMessageSheetState
   }
 }
 
-/// Aluno: os professores dele (`getMyProfessors`).
-Future<void> showStudentNewMessageSheet(BuildContext context) =>
-    showProfessorLinksSheet<void>(
-      context,
-      builder: (_) => const _StudentNewMessageSheet(),
-    );
-
-class _StudentNewMessageSheet extends ConsumerWidget {
-  const _StudentNewMessageSheet();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(myProfessorsProvider);
-    final list = async.valueOrNull;
-    final repo = ref.read(messagesRepositoryProvider);
-    // Centros de treinamento do aluno: falar com a recepção ou o professor.
-    final centers =
-        ref.watch(athleteTrainingCentersProvider).valueOrNull ??
-        const <TrainingCenterLink>[];
-    return ProfessorLinksSheetBody(
-      title: 'Nova mensagem',
-      subtitle: 'Para um professor das suas aulas',
-      children: [
-        for (final c in centers)
-          _PickRow(
-            key: Key('new-message-center-${c.centerId}'),
-            name: c.name,
-            sub: 'Centro de treinamento · recepção ou professor',
-            arena: true,
-            onTap: () {
-              final outer = Navigator.of(context).context;
-              Navigator.of(context).pop();
-              showCenterChatContactsSheet(outer, centerId: c.centerId);
-            },
-          ),
-        const SizedBox(height: 12),
-        if (list == null && async.hasError)
-          const ProfessorMutedText(
-              'Não foi possível carregar seus professores.')
-        else if (list == null)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(
-              child: CircularProgressIndicator(color: AppColors.brand),
-            ),
-          )
-        else if (list.isEmpty)
-          const ProfessorMutedText(
-            'Você ainda não tem professor no nexaGO. Quando entrar numa turma '
-            'ou na carteira de um professor, ele aparece aqui.',
-          )
-        else
-          for (final p in list)
-            _PickRow(
-              key: Key('new-message-professor-${p.professorUid}'),
-              name: p.name,
-              photoUrl: p.photoUrl,
-              sub: 'Professor',
-              onTap: () {
-                final outer = Navigator.of(context).context;
-                Navigator.of(context).pop();
-                openConversationWith(
-                  outer,
-                  () => repo.openStudentConversation(p.professorUid),
-                  professorMode: false,
-                );
-              },
-              // Fase 10: agendar particular com o professor.
-              trailing: IconButton(
-                key: Key('new-message-book-${p.professorUid}'),
-                tooltip: 'Agendar particular',
-                icon: const Icon(Icons.event_available_outlined, size: 20),
-                color: AppColors.brandHover,
-                onPressed: () {
-                  final outer = Navigator.of(context).context;
-                  Navigator.of(context).pop();
-                  outer.pushNamed(
-                    AppRouteNames.athletePrivateLessonBook,
-                    pathParameters: {'professorUid': p.professorUid},
-                    extra: p.name,
-                  );
-                },
-              ),
-            ),
-      ],
-    );
-  }
-}
-
 class _PickRow extends StatelessWidget {
   const _PickRow({
     super.key,
@@ -619,14 +529,11 @@ class _PickRow extends StatelessWidget {
     this.group = false,
     this.arena = false,
     this.avatarName,
-    this.trailing,
   });
 
   final String name;
   final String sub;
 
-  /// Ação à direita (agendar particular).
-  final Widget? trailing;
   final String? photoUrl;
   final bool group;
   final bool arena;
@@ -674,7 +581,6 @@ class _PickRow extends StatelessWidget {
                 ],
               ),
             ),
-            ?trailing,
           ],
         ),
       ),

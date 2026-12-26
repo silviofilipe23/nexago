@@ -38,42 +38,61 @@ class RescheduleCardView extends ConsumerStatefulWidget {
   ConsumerState<RescheduleCardView> createState() => _RescheduleCardViewState();
 }
 
-class _RescheduleCardViewState extends ConsumerState<RescheduleCardView> {
-  bool _busy = false;
+/// Respostas do cartão, iguais nos dois visuais (este e o da conversa do
+/// atleta).
+mixin RescheduleCardActions<T extends ConsumerStatefulWidget>
+    on ConsumerState<T> {
+  RescheduleCard get card;
+  String get viewerUid;
+  String get professorUid;
+
+  /// Uma ação em andamento por vez.
+  bool busy = false;
 
   Future<void> _run(Future<bool> Function() action) async {
-    if (_busy) return;
-    setState(() => _busy = true);
+    if (busy) return;
+    setState(() => busy = true);
     await action();
-    if (mounted) setState(() => _busy = false);
+    if (mounted) setState(() => busy = false);
   }
 
-  void _respond(bool accept) => _run(
+  void respond(bool accept) => _run(
         () => respondLessonRescheduleFlow(
           context,
           ref,
-          lessonId: widget.card.lessonId,
+          lessonId: card.lessonId,
           accept: accept,
         ),
       );
 
-  void _suggest() => _run(
+  void suggest() => _run(
         () => requestLessonRescheduleFlow(
           context,
           ref,
-          lessonId: widget.card.lessonId,
-          professorUid: widget.professorUid,
-          currentStartAt: widget.card.fromStartAt,
-          successMessage: widget.viewerUid == widget.professorUid
+          lessonId: card.lessonId,
+          professorUid: professorUid,
+          currentStartAt: card.fromStartAt,
+          successMessage: viewerUid == professorUid
               ? 'Pedido enviado ao aluno'
               : 'Pedido enviado ao professor',
         ),
       );
+}
+
+class _RescheduleCardViewState extends ConsumerState<RescheduleCardView>
+    with RescheduleCardActions {
+  @override
+  RescheduleCard get card => widget.card;
+
+  @override
+  String get viewerUid => widget.viewerUid;
+
+  @override
+  String get professorUid => widget.professorUid;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
-    final card = widget.card;
     final id = widget.messageId;
     final yellow = colors.readableTone(AppColors.pending);
     final green = colors.readableTone(AppColors.win);
@@ -91,8 +110,8 @@ class _RescheduleCardViewState extends ConsumerState<RescheduleCardView> {
                   key: Key('reschedule-accept-$id'),
                   label: 'Aceitar',
                   height: 36,
-                  loading: _busy,
-                  onPressed: () => _respond(true),
+                  loading: busy,
+                  onPressed: () => respond(true),
                 ),
               ),
               const SizedBox(width: 8),
@@ -101,7 +120,7 @@ class _RescheduleCardViewState extends ConsumerState<RescheduleCardView> {
                   key: Key('reschedule-suggest-$id'),
                   label: 'Sugerir outro',
                   height: 36,
-                  onPressed: _busy ? null : _suggest,
+                  onPressed: busy ? null : suggest,
                 ),
               ),
             ],
@@ -109,7 +128,7 @@ class _RescheduleCardViewState extends ConsumerState<RescheduleCardView> {
           Align(
             child: TextButton(
               key: Key('reschedule-decline-$id'),
-              onPressed: _busy ? null : () => _respond(false),
+              onPressed: busy ? null : () => respond(false),
               style: TextButton.styleFrom(
                 foregroundColor: dim,
                 minimumSize: const Size(0, 32),

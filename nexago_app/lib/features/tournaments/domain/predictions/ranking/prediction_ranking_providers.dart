@@ -22,7 +22,7 @@ import 'prediction_ranking_view_logic.dart';
 final predictionRankingViewProvider = Provider.autoDispose
     .family<AsyncValue<PredictionRankingView>, String>(
       (ref, tournamentId) => ref
-          .watch(_predictionRankingBoardProvider(tournamentId))
+          .watch(predictionRankingBoardProvider(tournamentId))
           .whenData(buildPredictionRankingView),
     );
 
@@ -33,14 +33,15 @@ typedef PredictionPersonSheetKey = ({String tournamentId, String userId});
 final predictionPersonSheetProvider = Provider.autoDispose
     .family<PredictionPersonSheet?, PredictionPersonSheetKey>((ref, key) {
       final board = ref
-          .watch(_predictionRankingBoardProvider(key.tournamentId))
+          .watch(predictionRankingBoardProvider(key.tournamentId))
           .valueOrNull;
       return board == null
           ? null
           : buildPredictionPersonSheet(board, userId: key.userId);
     });
 
-final _predictionRankingBoardProvider = Provider.autoDispose
+/// O quadro do ranking já cruzado, que a seção "Meus palpites" também lê.
+final predictionRankingBoardProvider = Provider.autoDispose
     .family<AsyncValue<PredictionRankingBoard>, String>((ref, tournamentId) {
       final entriesAsync = ref.watch(
         tournamentPredictionLeaderboardProvider(tournamentId),

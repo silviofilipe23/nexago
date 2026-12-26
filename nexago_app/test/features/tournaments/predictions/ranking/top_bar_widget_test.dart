@@ -35,7 +35,7 @@ void main() {
     expect(chosen, [PredictionsSection.picks, PredictionsSection.ranking]);
   });
 
-  testWidgets('compartilhar só aparece no Ranking e o seletor não se mexe', (
+  testWidgets('compartilhar vale nas duas seções e o seletor não se mexe', (
     tester,
   ) async {
     var shares = 0;
@@ -45,11 +45,15 @@ void main() {
 
     await pumpRanking(
       tester,
-      bar(section: PredictionsSection.picks, onBack: () {}),
+      bar(
+        section: PredictionsSection.picks,
+        onBack: () {},
+        onShare: () => shares++,
+      ),
     );
+    await tester.tap(find.bySemanticsLabel('Compartilhar o ranking'));
 
-    expect(shares, 1);
-    expect(find.bySemanticsLabel('Compartilhar o ranking'), findsNothing);
+    expect(shares, 2);
     final inPicks = tester.getRect(find.text('Meus palpites'));
     expect(
       inPicks.center.dx,

@@ -1,3 +1,4 @@
+import 'package:firebase_auth_mocks/firebase_auth_mocks.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,7 @@ import 'package:nexago_app/features/tournaments/data/tournament_inscriptions_rep
 import 'package:nexago_app/features/tournaments/domain/tournament_detail_model.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_models.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_providers.dart';
+import 'package:nexago_app/core/auth/auth_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_match.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_match_card_view_model.dart';
 import 'package:nexago_app/features/tournaments/presentation/focus/focus_shell_page.dart';
@@ -47,7 +49,7 @@ double _dockAndPillHeight(WidgetTester tester) =>
     FocusDockMetrics.pillBottom +
     FocusDockMetrics.pillHeightEmphasized;
 
-Widget _app() {
+Widget _app({VoidCallback? onLeaderboardRead}) {
   return ProviderScope(
     overrides: [
       tournamentDetailProvider(
@@ -63,6 +65,14 @@ Widget _app() {
       myTournamentPredictionEntryProvider(
         't1',
       ).overrideWith((ref) async => null),
+      tournamentPredictionLeaderboardProvider('t1').overrideWith((ref) async {
+        onLeaderboardRead?.call();
+        return const [];
+      }),
+      tournamentPredictionLeaderboardProfilesProvider(
+        't1',
+      ).overrideWith((ref) async => const {}),
+      firebaseAuthProvider.overrideWithValue(MockFirebaseAuth()),
     ],
     child: MaterialApp(
       theme: ThemeData(platform: TargetPlatform.iOS),
@@ -278,6 +288,21 @@ void main() {
     expect(find.textContaining('o grupo e a chave dela'), findsNothing);
   });
 
+  // A leitura traz os palpites do torneio inteiro: abrir o Focus para ver o
+  // próximo jogo não pode pagar por ela.
+  testWidgets('o ranking dos palpites só é lido ao visitar a aba', (
+    tester,
+  ) async {
+    var reads = 0;
+    await tester.pumpWidget(_app(onLeaderboardRead: () => reads++));
+    await tester.pumpAndSettle();
+    expect(reads, 0);
+
+    await tester.tap(_dock('palpites'));
+    await tester.pumpAndSettle();
+    expect(reads, 1);
+  });
+
   // A tela de palpites tem scaffold próprio na rota `/palpites`. Dentro do
   // Focus ela entra `embedded`, senão viria com cabeçalho e botão de voltar
   // por cima da casca imersiva.
@@ -298,7 +323,7 @@ void main() {
   });
 
   // Mesmo motivo do teste da seção Agora: com `extendBody: true` a nav flutua
-  // por cima, e sem folga o botão "Salvar palpites" termina atrás do vidro.
+  // por cima, e sem folga a folha de resultados termina atrás do vidro.
   testWidgets('a aba Palpites deixa folga para a nav flutuante', (
     tester,
   ) async {

@@ -400,7 +400,7 @@ void main() {
       expect(find.text('Local muda Seg 26'), findsOneWidget);
 
       // Só o centro: some o particular e a arena.
-      await _tap(tester, find.byKey(const Key('training-origin-center')));
+      await _tap(tester, find.byKey(const Key('training-hub-filter-center-ct1')));
       expect(
         find.byKey(const Key('training-hub-link-arena-ae1')),
         findsNothing,
@@ -445,21 +445,15 @@ void main() {
   });
 
   group('O2 · agenda unificada', () {
-    testWidgets('semana com as três origens, filtro e dia', (tester) async {
+    testWidgets('mês com as três origens, dia e filtro', (tester) async {
       await _pump(tester, location: AppRoutes.athleteTrainingAgenda);
-      expect(find.byKey(const Key('training-agenda-row-s1')), findsOneWidget);
-      expect(find.byKey(const Key('training-agenda-row-p1')), findsOneWidget);
-      expect(
-        find.byKey(const Key('training-agenda-row-k1_2026-10-23')),
-        findsOneWidget,
-      );
-      expect(find.text('LOCAL DIFERENTE NESTA AULA'), findsOneWidget);
-
-      await _tap(tester, find.byKey(const Key('training-origin-arena')));
+      // Hoje (qua 21) está livre; o próximo é a turma de amanhã.
+      expect(find.text('Hoje, quarta 21'), findsOneWidget);
+      expect(find.byKey(const Key('training-agenda-empty')), findsOneWidget);
+      await _tap(tester, find.byKey(const Key('training-agenda-next-training')));
       expect(find.byKey(const Key('training-agenda-row-s1')), findsOneWidget);
       expect(find.byKey(const Key('training-agenda-row-p1')), findsNothing);
 
-      await _tap(tester, find.byKey(const Key('training-origin-all')));
       await _tap(
         tester,
         find.byKey(const Key('training-agenda-day-2026-10-24')),
@@ -467,10 +461,45 @@ void main() {
       expect(find.byKey(const Key('training-agenda-row-p1')), findsOneWidget);
       expect(find.byKey(const Key('training-agenda-row-s1')), findsNothing);
 
-      // Semana seguinte: só a aula do centro em outro local (seg 26) cabe na
-      // primeira; na segunda semana não há nada.
-      await _tap(tester, find.byKey(const Key('training-agenda-next')));
-      expect(find.byKey(const Key('training-agenda-empty')), findsOneWidget);
+      await _tap(
+        tester,
+        find.byKey(const Key('training-agenda-day-2026-10-26')),
+      );
+      expect(
+        find.byKey(const Key('training-agenda-row-k1_2026-10-26')),
+        findsOneWidget,
+      );
+      expect(find.text('LOCAL DIFERENTE NESTA AULA'), findsOneWidget);
+
+      // Só a arena: o dia do centro fica sem treino.
+      await _tap(tester, find.byKey(const Key('training-origin-arena')));
+      expect(find.text('Sem treino'), findsOneWidget);
+      await _tap(tester, find.byKey(const Key('training-agenda-show-all')));
+      expect(
+        find.byKey(const Key('training-agenda-row-k1_2026-10-26')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('card expande e leva à aula do centro', (tester) async {
+      final router = await _pump(
+        tester,
+        location: AppRoutes.athleteTrainingAgenda,
+      );
+      await _tap(
+        tester,
+        find.byKey(const Key('training-agenda-day-2026-10-23')),
+      );
+      await _tap(
+        tester,
+        find.byKey(const Key('training-agenda-toggle-k1_2026-10-23')),
+      );
+      expect(find.text('07:00 às 08:30'), findsOneWidget);
+      await _tap(
+        tester,
+        find.byKey(const Key('training-agenda-open-k1_2026-10-23')),
+      );
+      expect(router.state.uri.path, '/treinos/centro/ct1/aula/k1_2026-10-23');
     });
   });
 
@@ -778,6 +807,10 @@ void main() {
         find.byKey(const Key('center-invite-accept-inv1')).last,
       );
       expect(repo.calls, ['invite inv1 true']);
+      // O "Pronto!" fica um instante no cartão antes de abrir o centro.
+      expect(find.text('Você agora é aluno do CT Vôlei Rio.'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 900));
+      await _settle(tester);
       expect(router.state.uri.path, '/treinos/centro/ct2');
     });
 
@@ -790,19 +823,24 @@ void main() {
         location: '/treinos/adicionar',
         repo: repo,
       );
+      await _tap(tester, find.byKey(const Key('training-add-pill-center')));
       await _tap(tester, find.byKey(const Key('training-add-code-toggle')));
       await tester.enterText(
         find.byKey(const Key('training-add-code-field')),
         'AAA-BBB',
       );
+      await tester.pump();
       await _tap(tester, find.byKey(const Key('training-add-code-join')));
       expect(find.text('Código não encontrado.'), findsOneWidget);
       await tester.enterText(
         find.byKey(const Key('training-add-code-field')),
         'XK7-Q2M',
       );
+      await tester.pump();
       await _tap(tester, find.byKey(const Key('training-add-code-join')));
       expect(repo.calls, ['join AAA-BBB', 'join XK7-Q2M']);
+      await tester.pump(const Duration(milliseconds: 900));
+      await _settle(tester);
       expect(router.state.uri.path, '/treinos/centro/ct1');
     });
 
@@ -815,7 +853,10 @@ void main() {
         ),
       );
       expect(find.byKey(const Key('center-invite-unverified')), findsOneWidget);
-      await _tap(tester, find.byKey(const Key('training-add-private')));
+      // "Entendi" passa para o próximo cartão, e o botão muda com ele.
+      await _tap(tester, find.byKey(const Key('training-add-email-ok')));
+      expect(find.byKey(const Key('training-add-private')), findsOneWidget);
+      await _tap(tester, find.text('Encontrar professor'));
       expect(find.text('encontrar'), findsOneWidget);
     });
   });

@@ -18,14 +18,11 @@ void main() {
     rankingPosition: rank,
   );
 
-  Widget wrap(
-    List<AthletePublicSportEntry> sports, {
-    VoidCallback? onCompete,
-  }) => MaterialApp(
+  Widget wrap(List<AthletePublicSportEntry> sports) => MaterialApp(
     theme: AppTheme.dark,
     home: Scaffold(
       body: SingleChildScrollView(
-        child: PublicProfileSportsSection(sports: sports, onCompete: onCompete),
+        child: PublicProfileSportsSection(sports: sports),
       ),
     ),
   );
@@ -35,27 +32,39 @@ void main() {
     expect(tester.getSize(find.byType(PublicProfileSportsSection)), Size.zero);
   });
 
-  testWidgets('mostra o primeiro esporte e troca ao tocar na aba', (
+  testWidgets('um cartão por esporte, e só o principal leva o selo', (
     tester,
   ) async {
     await tester.pumpWidget(
       wrap([e('Vôlei de praia', primary: true), e('Futebol')]),
     );
 
-    // O selo PRINCIPAL é do card, não da aba: prova qual está selecionado.
-    expect(find.text('PRINCIPAL'), findsOneWidget);
+    // Todos à vista na tira: não há mais aba para escolher o esporte.
+    expect(find.text('Vôlei de praia'), findsOneWidget);
+    expect(find.text('Futebol'), findsOneWidget);
+    expect(find.text('Principal'), findsOneWidget);
+    expect(
+      tester.getCenter(find.text('Principal')).dy,
+      moreOrLessEquals(
+        tester.getCenter(find.text('Vôlei de praia')).dy,
+        epsilon: 2,
+      ),
+    );
+    expect(
+      tester.getTopLeft(find.text('Vôlei de praia')).dx,
+      lessThan(tester.getTopLeft(find.text('Futebol')).dx),
+    );
+  });
 
-    await tester.tap(find.text('Futebol'));
-    await tester.pumpAndSettle();
-
-    // Futebol não é principal, então o selo some — o card trocou mesmo.
-    expect(find.text('PRINCIPAL'), findsNothing);
+  testWidgets('sem esporte principal não há selo', (tester) async {
+    await tester.pumpWidget(wrap([e('Futebol')]));
+    expect(find.text('Principal'), findsNothing);
   });
 
   testWidgets('ELO sem posição mostra travessão, não zero', (tester) async {
     await tester.pumpWidget(wrap([e('Vôlei de praia')]));
 
-    expect(find.text('RANKING'), findsOneWidget);
+    expect(find.text('Ranking'), findsOneWidget);
     expect(find.text('—'), findsOneWidget);
   });
 
@@ -65,27 +74,19 @@ void main() {
     expect(find.text('#1240'), findsOneWidget);
   });
 
-  testWidgets('COMPETIR só aparece com callback', (tester) async {
-    await tester.pumpWidget(wrap([e('Vôlei de praia')]));
-    expect(find.text('COMPETIR'), findsNothing);
-
-    await tester.pumpWidget(wrap([e('Vôlei de praia')], onCompete: () {}));
-    expect(find.text('COMPETIR'), findsOneWidget);
-  });
-
-  testWidgets('lista encolhida não deixa a seleção apontar para fora', (
+  testWidgets('lista encolhida não deixa a rolagem apontar para fora', (
     tester,
   ) async {
     await tester.pumpWidget(wrap([e('A'), e('B'), e('C')]));
-    await tester.tap(find.text('C'));
+    await tester.drag(find.text('A'), const Offset(-2000, 0));
     await tester.pumpAndSettle();
 
-    // O perfil recarrega com menos esportes: o índice 2 não existe mais.
+    // O perfil recarrega com menos esportes: o terceiro cartão não existe mais.
     await tester.pumpWidget(wrap([e('A')]));
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    expect(find.text('A'), findsWidgets);
+    expect(find.text('A').hitTestable(), findsOneWidget);
   });
 
   testWidgets('três esportes de nome longo não estouram', (tester) async {
@@ -93,7 +94,7 @@ void main() {
       wrap([
         e('Vôlei de praia', primary: true),
         e('Vôlei de quadra'),
-        e('Futebol de areia'),
+        e('Futebol de areia de nome comprido demais'),
       ]),
     );
 

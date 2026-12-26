@@ -38,6 +38,7 @@ import 'core/theme/theme_preferences_repository.dart';
 import 'core/auth/role_preferences_repository.dart';
 import 'core/auth/active_role_providers.dart';
 import 'core/theme/app_text_scaler.dart';
+import 'core/ui/toast/app_toast_host.dart';
 import 'features/tournaments/data/tournament_registration_success_preferences_repository.dart';
 import 'features/tournaments/domain/followed_matches_providers.dart';
 import 'features/tournaments/domain/tournament_registration_success_preferences_providers.dart';
@@ -299,7 +300,10 @@ class _NexagoAppState extends ConsumerState<NexagoApp> {
             return AnnotatedRegion<SystemUiOverlayStyle>(
               value: systemUiOverlayForBrightness(brightness),
               // Texto do app inteiro em 90%, sem descer de 11px.
-              child: AppTextScale(child: child ?? const SizedBox.shrink()),
+              child: AppTextScale(
+                // Avisos do app por cima de qualquer tela, modais inclusive.
+                child: AppToastHost(child: child ?? const SizedBox.shrink()),
+              ),
             );
           },
           localizationsDelegates: const [

@@ -8,7 +8,7 @@ import {
 import * as logger from "firebase-functions/logger";
 
 import {artifactsMatchesPath, getFirebaseProjectId} from "./firebase-paths";
-import {isKingOfBeachMatch, isMatchScheduled} from "./match-status";
+import {isFixedTeamDuelMatch, isKingOfBeachMatch, isMatchScheduled} from "./match-status";
 import {isFinalMatchType} from "./tournament-completion";
 import {
   parseGamificationSummary,
@@ -26,6 +26,10 @@ import {CLIENT_FACING_REGIONS} from "./function-regions";
  * `picks[matchId]` grava o id do "time" (`teamAId`/`teamBId` da partida —
  * em jogo simples o "time" É o próprio atleta) escolhido como vencedor
  * previsto, o mesmo valor que `winnerId` assume quando a partida termina.
+ *
+ * O bônus de campeão sai do palpite dado em cada final (`picks[finalId]`).
+ * `championPick` continua aceito e gravado, porque app e portal o enviam, mas
+ * só decide o bônus quando a entrada não tem palpite naquela final.
  */
 
 export const MATCH_PICK_POINTS = 1;
@@ -255,19 +259,52 @@ export function computeMatchPickPoints(
 }
 
 /**
- * +3 quando a partida concluída é a grande final (`matchType === "Final"`,
- * ver `isFinalMatchType`/`tournament-completion.ts`) e o `championPick` da
- * entrada bate com quem venceu essa final.
+ * Quem a entrada aponta como campeão DESTA final: o palpite dado nela.
+ *
+ * Torneio com várias categorias tem uma final por categoria, e `championPick`
+ * guarda um palpite só (app e portal gravam nele o de UMA das finais). Por isso
+ * ele só vale quando não há palpite nesta partida.
+ */
+function championPickForFinal(entry: PredictionScoringEntry, matchId: string): string {
+  const finalPick = entry.picks?.[matchId];
+  if (typeof finalPick === "string" && finalPick.trim()) return finalPick.trim();
+  const savedChampion = entry.championPick;
+  return typeof savedChampion === "string" ? savedChampion.trim() : "";
+}
+
+/**
+ * +3 quando a partida concluída é uma grande final (`matchType === "Final"`,
+ * ver `isFinalMatchType`/`tournament-completion.ts`) e o palpite da entrada
+ * nessa final bate com quem a venceu. Vale em cada final do torneio.
  */
 export function computeChampionPickPoints(
   entry: PredictionScoringEntry,
+  matchId: string,
   isFinalMatch: boolean,
   winnerId: string,
 ): number {
   if (!isFinalMatch) return 0;
-  const pick = entry.championPick;
-  if (typeof pick !== "string" || !pick.trim()) return 0;
-  return pick.trim() === winnerId.trim() ? CHAMPION_PICK_POINTS : 0;
+  const pick = championPickForFinal(entry, matchId);
+  if (!pick) return 0;
+  return pick === winnerId.trim() ? CHAMPION_PICK_POINTS : 0;
+}
+
+/** O que a partida já pagou a um usuário, lido do evento de crédito. */
+interface PaidPredictionCredit {
+  scorePoints: number;
+  xp: number;
+}
+
+/**
+ * `null` quando o evento não registra o valor pago: sem saber o que já entrou,
+ * qualquer complemento seria um chute e poderia pagar em dobro.
+ */
+function paidCreditOf(event: Record<string, unknown> | undefined): PaidPredictionCredit | null {
+  const scorePoints = event?.scorePoints;
+  const xp = event?.xp;
+  if (typeof scorePoints !== "number" || typeof xp !== "number") return null;
+  if (!Number.isFinite(scorePoints) || !Number.isFinite(xp)) return null;
+  return {scorePoints: Math.max(0, scorePoints), xp: Math.max(0, xp)};
 }
 
 /**
@@ -277,6 +314,12 @@ export function computeChampionPickPoints(
  * `parseGamificationSummary` para computar xp/level exatamente como
  * `awardTournamentMatchWinXpToUser`. Evita contagem dupla em reentregas do
  * trigger (at-least-once) do Cloud Functions.
+ *
+ * `scorePoints` e `xp` são o TOTAL que a partida vale para o usuário. O evento
+ * guarda quanto já foi pago, e só a diferença entra: repetir a chamada não
+ * paga de novo, e a partida que pagou menos do que vale hoje (final pontuada
+ * quando o bônus de campeão saía em uma final só) é completada ao ser
+ * repontuada. Nunca tira o que já foi pago.
  */
 export async function awardBracketPredictionCredit(
   db: Firestore,
@@ -309,12 +352,17 @@ export async function awardBracketPredictionCredit(
 
   return db.runTransaction(async (tx) => {
     const eventSnap = await tx.get(eventRef);
-    if (eventSnap.exists) return false;
+    const paid = eventSnap.exists ? paidCreditOf(eventSnap.data()) : {scorePoints: 0, xp: 0};
+    if (!paid) return false;
 
-    if (params.xp > 0) {
+    const missingPoints = Math.max(0, params.scorePoints - paid.scorePoints);
+    const missingXp = Math.max(0, params.xp - paid.xp);
+    if (missingPoints <= 0 && missingXp <= 0) return false;
+
+    if (missingXp > 0) {
       const summarySnap = await tx.get(summaryRef);
       const current = parseGamificationSummary(summarySnap.data());
-      const nextXp = current.xp + params.xp;
+      const nextXp = current.xp + missingXp;
       const nextLevel = Math.floor(nextXp / 100);
       tx.set(
         summaryRef,
@@ -328,26 +376,30 @@ export async function awardBracketPredictionCredit(
       );
     }
 
-    if (params.scorePoints > 0) {
+    if (missingPoints > 0) {
       tx.set(
         entryRef,
         {
-          score: FieldValue.increment(params.scorePoints),
+          score: FieldValue.increment(missingPoints),
           updatedAt: FieldValue.serverTimestamp(),
         },
         {merge: true},
       );
     }
 
+    // O evento guarda o total pago: é dele que `revokeBracketPredictionCredit`
+    // lê o quanto desfazer.
     tx.set(
       eventRef,
       {
         type: BRACKET_PREDICTION_XP_REASON,
         matchId,
         tournamentId,
-        xp: params.xp,
-        scorePoints: params.scorePoints,
-        createdAt: FieldValue.serverTimestamp(),
+        xp: paid.xp + missingXp,
+        scorePoints: paid.scorePoints + missingPoints,
+        ...(eventSnap.exists ?
+          {updatedAt: FieldValue.serverTimestamp()} :
+          {createdAt: FieldValue.serverTimestamp()}),
       },
       {merge: true},
     );
@@ -518,6 +570,10 @@ export async function processBracketPredictionScoring(params: {
   const tournamentId = stringField(params.match["tournamentId"]);
   const winnerId = stringField(params.match["winnerId"]);
   if (!tournamentId || !winnerId) return;
+  // Mesma guarda do trigger (`shouldProcessTournamentMatchXp`), repetida aqui
+  // porque o script de repontuação chama esta função direto: Rei/Rainha da
+  // Praia e rodada KOTC não recebem palpite, então também não pontuam.
+  if (!isFixedTeamDuelMatch(params.match["matchType"])) return;
 
   const isFinal = isFinalMatchType(stringField(params.match["matchType"]));
 
@@ -542,7 +598,7 @@ export async function processBracketPredictionScoring(params: {
     entriesSnap.docs.map(async (doc) => {
       const data = doc.data() as PredictionScoringEntry;
       const matchPoints = computeMatchPickPoints(data, params.matchId, winnerId);
-      const championPoints = computeChampionPickPoints(data, isFinal, winnerId);
+      const championPoints = computeChampionPickPoints(data, params.matchId, isFinal, winnerId);
       const scorePoints = matchPoints + championPoints;
       if (scorePoints <= 0) return;
 

@@ -340,7 +340,9 @@ class AnalyticsService {
         parameters: {'origem': origin},
       );
 
-  /// [action]: `perfil` · `configuracoes` · `trocar_papel` · `fechou`.
+  /// [action]: `perfil` · `cobrancas` · `meu_contrato` · `configuracoes` ·
+  /// `convidar_amigos` · `editar_perfil` · `aparencia` · `ajuda` · `sair` ·
+  /// `trocar_papel` · `fechou`.
   Future<void> logAccountMenuAction({
     required String origin,
     required String action,

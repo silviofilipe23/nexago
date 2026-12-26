@@ -152,51 +152,6 @@ void main() {
     });
   });
 
-  group('predictionCardSections', () {
-    test('separa abertas de travadas, preservando a ordem recebida', () {
-      final cards = predictableMatchCards([
-        _card(_match(id: 'quartas', matchNumber: 30)),
-        _card(_match(
-          id: 'grupo',
-          matchNumber: 1,
-          status: TournamentMatchStatus.completed,
-        )),
-      ]);
-
-      final sections = predictionCardSections(cards);
-      expect(sections.map((s) => s.kind), [
-        PredictionSectionKind.open,
-        PredictionSectionKind.locked,
-      ]);
-      expect(sections.first.cards.map((c) => c.match.id), ['quartas']);
-      expect(sections.last.cards.map((c) => c.match.id), ['grupo']);
-    });
-
-    test('devolve um bloco só quando todas as partidas estão abertas', () {
-      final sections = predictionCardSections([
-        _card(_match(id: 'm1', matchNumber: 1)),
-        _card(_match(id: 'm2', matchNumber: 2)),
-      ]);
-
-      expect(sections, hasLength(1));
-      expect(sections.single.kind, PredictionSectionKind.open);
-      expect(sections.single.cards, hasLength(2));
-    });
-
-    test('devolve um bloco só quando todas as partidas estão travadas', () {
-      final sections = predictionCardSections([
-        _card(_match(id: 'm1', status: TournamentMatchStatus.completed)),
-      ]);
-
-      expect(sections, hasLength(1));
-      expect(sections.single.kind, PredictionSectionKind.locked);
-    });
-
-    test('lista vazia não gera seção nenhuma', () {
-      expect(predictionCardSections(const []), isEmpty);
-    });
-  });
-
   group('isChampionDecidingMatch', () {
     test('só a Final decide o campeão', () {
       expect(isChampionDecidingMatch(_match(matchType: 'Final')), isTrue);

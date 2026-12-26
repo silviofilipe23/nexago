@@ -2,45 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexago_app/core/theme/app_spacing.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
-import 'package:nexago_app/features/athlete/domain/athlete_profile.dart';
-import 'package:nexago_app/features/tournaments/domain/team_profile/team_public_profile_models.dart';
-import 'package:nexago_app/features/tournaments/domain/tournament_team.dart';
-import 'package:nexago_app/features/tournaments/presentation/team_profile/widgets/team_profile_header.dart';
+import 'package:nexago_app/features/tournaments/presentation/team_profile/widgets/team_profile_cover.dart';
+import 'package:nexago_app/features/tournaments/presentation/team_profile/widgets/team_profile_dock.dart';
+import 'package:nexago_app/features/tournaments/presentation/team_profile/widgets/team_profile_stage.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/registration_wizard/registration_wizard_scaffold.dart';
+
+import 'team_profile/team_profile_test_support.dart';
 
 void _useWindow(WidgetTester tester, Size size) {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 }
-
-TeamPublicProfile _profile() {
-  AthleteProfile athlete(String id) => AthleteProfile(
-        id: id,
-        name: 'Atleta $id',
-        sport: 'Beach tennis',
-        level: 'INICIANTE',
-        city: 'Goiânia',
-        primarySportFirestoreId: 'BEACH_TENNIS',
-      );
-  return TeamPublicProfile(
-    team: TournamentTeam(
-      id: 't1',
-      player1Id: 'u1',
-      player2Id: 'u2',
-      memberUids: const ['u1', 'u2'],
-    ),
-    members: [
-      for (final uid in ['u1', 'u2'])
-        TeamMemberEntry(uid: uid, profile: athlete(uid)),
-    ],
-  );
-}
-
-Finder _boxWithHeight(double height) => find.byWidgetPredicate(
-      (w) => w is SizedBox && w.height == height,
-      description: 'SizedBox(height: $height)',
-    );
 
 Widget _wizard() {
   return MaterialApp(
@@ -54,29 +27,25 @@ Widget _wizard() {
 }
 
 void main() {
-  group('capa da dupla', () {
-    testWidgets('segue a largura do cabeçalho, não a da tela', (tester) async {
+  setUpAll(setUpTeamProfileTests);
+
+  group('perfil da equipe', () {
+    testWidgets('capa e folha seguem a coluna, não a tela', (tester) async {
       _useWindow(tester, const Size(1180, 820));
 
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.dark,
-          home: Scaffold(
-            body: Center(
-              child: SizedBox(
-                width: 720,
-                child: SingleChildScrollView(
-                  child: TeamProfileHeader(profile: _profile(), onBack: () {}),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
+      await TeamProfileHarness(tester).open(profile: duoProfile());
 
-      // 720 / (4/3) = 540; com a largura da tela seriam 885.
-      expect(_boxWithHeight(540), findsOneWidget);
-      expect(_boxWithHeight(885), findsNothing);
+      // (1180 - 720) / 2 = 230 de cada lado.
+      final stage = tester.getRect(find.byType(TeamProfileStage));
+      expect(stage.left, 230);
+      expect(stage.width, 720);
+      expect(tester.getRect(find.byType(TeamProfileDock)).width, 720);
+      // A foto enche a coluna: nem sobra faixa vazia, nem sai pela largura da
+      // tela.
+      final photo = tester.getRect(find.byType(TeamProfileCoverImage).first);
+      expect(photo.left, lessThanOrEqualTo(230));
+      expect(photo.right, greaterThanOrEqualTo(950));
+      expect(photo.width, lessThan(768 * 1180 / 390));
     });
   });
 

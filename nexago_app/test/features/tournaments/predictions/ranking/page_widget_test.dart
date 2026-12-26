@@ -3,11 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
+import 'package:nexago_app/features/tournaments/domain/predictions/duel/prediction_duel_view.dart';
 import 'package:nexago_app/features/tournaments/domain/predictions/ranking/prediction_ranking_view.dart';
 import 'package:nexago_app/features/tournaments/domain/predictions/tournament_prediction_entry.dart';
 import 'package:nexago_app/features/tournaments/presentation/focus/widgets/focus_photo_background.dart';
 import 'package:nexago_app/features/tournaments/presentation/tournament_predictions_page.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/predictions/prediction_match_pick_card.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/predictions_duel/duel_court_touch.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/predictions_duel/duel_segments.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/predictions_duel/duel_stage.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/predictions_ranking/ranking_body.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/predictions_ranking/ranking_dock.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/predictions_ranking/ranking_section.dart';
@@ -41,16 +44,19 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('começa em Meus palpites, com o primeiro cartão sob a barra', (
+  Future<void> tapSideA(WidgetTester tester) =>
+      tester.tap(find.byType(DuelSideTouch).first);
+
+  testWidgets('começa em Meus palpites, com o palco sob a barra', (
     tester,
   ) async {
     await pumpPredictions(tester, page);
 
-    expect(find.byType(PredictionMatchPickCard), findsOneWidget);
+    expect(find.byType(DuelStage), findsOneWidget);
     expect(find.byType(RankingSection), findsNothing);
     final bar = tester.getRect(find.bySemanticsLabel('Ranking'));
-    final label = tester.getRect(find.textContaining('ABERTAS PARA PALPITE'));
-    expect(label.top, greaterThan(bar.bottom));
+    final segments = tester.getRect(find.byType(DuelSegments));
+    expect(segments.top, greaterThanOrEqualTo(bar.bottom));
   });
 
   testWidgets('trocar para Ranking mostra a seção e o seletor não se mexe', (
@@ -62,7 +68,7 @@ void main() {
     await openRanking(tester);
 
     expect(find.byType(RankingBody), findsOneWidget);
-    expect(find.byType(PredictionMatchPickCard), findsNothing);
+    expect(find.byType(DuelStage), findsNothing);
     expect(tester.getRect(find.bySemanticsLabel('Ranking')), before);
   });
 
@@ -73,14 +79,14 @@ void main() {
     tester.widget<RankingDock>(find.byType(RankingDock)).onAction();
     await tester.pumpAndSettle();
 
-    expect(find.byType(PredictionMatchPickCard), findsOneWidget);
+    expect(find.byType(DuelStage), findsOneWidget);
     expect(find.byType(RankingSection), findsNothing);
   });
 
   testWidgets('o rascunho sobrevive à ida ao Ranking', (tester) async {
     final repository = FakePredictionsRepository();
     await pumpPredictions(tester, page, repository: repository);
-    await tester.tap(find.text('m1 A'));
+    await tapSideA(tester);
     await tester.pumpAndSettle();
 
     await openRanking(tester);
@@ -91,10 +97,8 @@ void main() {
       {'m1': 'm1-a'},
     ]);
     expect(
-      tester
-          .widget<PredictionMatchPickCard>(find.byType(PredictionMatchPickCard))
-          .selectedTeamId,
-      'm1-a',
+      tester.widget<DuelStage>(find.byType(DuelStage)).view.current?.pick,
+      PredictionDuelSide.a,
     );
   });
 
@@ -108,7 +112,7 @@ void main() {
 
     await tester.tap(find.bySemanticsLabel('Meus palpites'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('m1 A'));
+    await tapSideA(tester);
     await tester.pumpAndSettle();
     expect(repository.entryReads, 1);
 
@@ -183,13 +187,13 @@ void main() {
     });
   }
 
-  testWidgets('no tema claro, os cartões seguem escuros sobre a foto', (
+  testWidgets('no tema claro, o palco segue escuro sobre a foto', (
     tester,
   ) async {
     await pumpPredictions(tester, page, theme: AppTheme.light);
 
-    final card = tester.element(find.byType(PredictionMatchPickCard).first);
-    expect(Theme.of(card).brightness, Brightness.dark);
+    final stage = tester.element(find.byType(DuelStage).first);
+    expect(Theme.of(stage).brightness, Brightness.dark);
   });
 
   testWidgets('deitado, o conteúdo desvia do recorte e a foto sangra', (
@@ -207,10 +211,7 @@ void main() {
 
     double left(Finder finder) => tester.getTopLeft(finder).dx;
     expect(left(find.bySemanticsLabel('Voltar')), greaterThanOrEqualTo(cutout));
-    expect(
-      left(find.byType(PredictionMatchPickCard)),
-      greaterThanOrEqualTo(cutout),
-    );
+    expect(left(find.byType(DuelStage)), greaterThanOrEqualTo(cutout));
     expect(
       tester.getRect(find.byType(FocusPalpitesScreenBackground)),
       Offset.zero & size,

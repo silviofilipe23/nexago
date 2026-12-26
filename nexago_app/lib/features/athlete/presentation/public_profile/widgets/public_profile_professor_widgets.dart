@@ -10,41 +10,44 @@ import '../../../domain/athlete_public_profile_models.dart';
 import '../../../domain/athlete_public_profile_providers.dart';
 import '../../../domain/public_profile_game_summary.dart';
 import '../../widgets/athlete_profile_avatar.dart';
+import 'public_profile_palette.dart';
 
 /// Regra fixa da visão do professor (I2/I6).
 const kPublicProfileProfessorRule =
     'Ser professor não libera dados que o atleta ocultou. Você vê o mesmo '
     'que qualquer pessoa no app.';
 
-/// Faixa "visto como professor" logo abaixo do cabeçalho (I2).
+/// "Visto como professor", na doca, no lugar da ação social (I2).
 class PublicProfileProfessorBanner extends StatelessWidget {
   const PublicProfileProfessorBanner({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    return Padding(
+    final ink = PublicProfilePalette.of(context).ink;
+    return Center(
       key: const Key('public-profile-professor-banner'),
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-      child: Row(
-        children: [
-          Icon(
-            Icons.visibility_outlined,
-            size: 15,
-            color: colors.onSurfaceMuted,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'PERFIL PÚBLICO · VISTO COMO PROFESSOR',
-              style: AppTypography.mono(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: colors.onSurfaceMuted,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.visibility_outlined, size: 18, color: ink),
+              const SizedBox(width: 8),
+              Text(
+                'Perfil público · Visto como professor',
+                maxLines: 1,
+                style: AppTypography.soraRegular(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.3,
+                  color: ink,
+                ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

@@ -13,10 +13,15 @@ class AthleteProfileCoverImage extends StatelessWidget {
     super.key,
     required this.coverPhotoUrl,
     required this.sportFirestoreId,
+    this.artAlignment = Alignment.center,
   });
 
   final String? coverPhotoUrl;
   final String? sportFirestoreId;
+
+  /// Enquadramento da arte do esporte. A foto do atleta fica no centro do
+  /// recorte que ele mesmo fez.
+  final Alignment artAlignment;
 
   @override
   Widget build(BuildContext context) {
@@ -26,6 +31,7 @@ class AthleteProfileCoverImage extends StatelessWidget {
     // pintado, que continua sendo o último recurso.
     final fallback = _CoverFallback(
       art: SportArtCatalog.assetFor(sportFirestoreId),
+      alignment: artAlignment,
     );
     final url = coverPhotoUrl?.trim() ?? '';
     if (url.isEmpty) return fallback;
@@ -88,9 +94,10 @@ class _CoverPhotoSkeletonState extends State<_CoverPhotoSkeleton>
 /// Capa de quem não enviou a sua: a arte do esporte principal, ou o fundo
 /// pintado quando nem isso existe.
 class _CoverFallback extends StatelessWidget {
-  const _CoverFallback({required this.art});
+  const _CoverFallback({required this.art, required this.alignment});
 
   final String? art;
+  final Alignment alignment;
 
   @override
   Widget build(BuildContext context) {
@@ -100,6 +107,7 @@ class _CoverFallback extends StatelessWidget {
     return Image.asset(
       asset,
       fit: BoxFit.cover,
+      alignment: alignment,
       // Decorativa: quem carrega o significado é o nome, logo abaixo.
       excludeFromSemantics: true,
       // Se o asset sumir do bundle, o fundo pintado assume em vez de a tela

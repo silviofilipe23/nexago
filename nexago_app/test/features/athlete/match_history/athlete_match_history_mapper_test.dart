@@ -43,6 +43,8 @@ void main() {
     expect(item.opponentLabel, 'Rival 1 / Rival 2');
     expect(item.competitionLabel, 'Copa Praia · Masculino B');
     expect(item.scoreDisplay, '21-19, 15-13');
+    expect(item.teamLabel, 'Eu / Parceiro');
+    expect(item.phaseLabel, 'Fase de Grupos');
     expect(item.playedAt, DateTime(2025, 8, 10, 14, 0));
   });
 

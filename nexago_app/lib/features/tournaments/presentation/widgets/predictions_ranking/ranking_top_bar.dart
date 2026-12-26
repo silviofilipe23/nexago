@@ -99,7 +99,7 @@ class RankingTopBar extends StatelessWidget {
 
   Widget? _share() {
     final onShare = this.onShare;
-    if (section != PredictionsSection.ranking || onShare == null) return null;
+    if (onShare == null) return null;
     if (sharing) return const _SharingDisc();
     final button = SpotlightGlassButton(
       icon: Icons.ios_share_rounded,

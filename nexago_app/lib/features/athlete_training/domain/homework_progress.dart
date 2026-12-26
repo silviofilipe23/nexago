@@ -63,6 +63,11 @@ bool homeworkOpenOn(DateTime sentAt, String todayKey) {
       todayKey.compareTo(window.last) <= 0;
 }
 
+/// Séries feitas depois de tocar na série [index]: marca até ela; tocar na
+/// última feita desmarca.
+int homeworkSetsAfterTap(int done, int index) =>
+    index == done - 1 ? index : index + 1;
+
 /// Tarefa da visão (feedback com exercício) ou `null`.
 LessonHomework? homeworkOf(LessonPlanView view) => view.feedback?.homework;
 

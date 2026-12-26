@@ -7,16 +7,13 @@ import '../../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../../athlete/domain/athlete_public_profile_providers.dart';
 import '../../domain/team_follow_providers.dart';
-import '../../domain/team_profile/team_public_profile_logic.dart';
+import '../../domain/team_profile/team_profile_insights.dart';
 import '../../domain/team_profile/team_public_profile_models.dart';
 import '../../domain/team_profile/team_public_profile_providers.dart';
 import '../../domain/team_profile/team_share_card.dart';
 import 'share/team_share_card_page.dart';
-import 'widgets/team_profile_action_row.dart';
-import 'widgets/team_profile_athletes_section.dart';
-import 'widgets/team_profile_header.dart';
-import 'widgets/team_profile_stats_row.dart';
-import 'widgets/team_profile_tabs.dart';
+import 'widgets/team_profile_body.dart';
+import 'widgets/team_profile_palette.dart';
 
 class TeamPublicProfilePage extends ConsumerStatefulWidget {
   const TeamPublicProfilePage({super.key, required this.teamId});
@@ -29,8 +26,6 @@ class TeamPublicProfilePage extends ConsumerStatefulWidget {
 }
 
 class _TeamPublicProfilePageState extends ConsumerState<TeamPublicProfilePage> {
-  TeamProfileTab _tab = TeamProfileTab.overview;
-
   Future<void> _refresh() async {
     ref.invalidate(teamPublicProfileProvider(widget.teamId));
     ref.invalidate(teamMatchHistoryProvider(widget.teamId));
@@ -66,12 +61,6 @@ class _TeamPublicProfilePageState extends ConsumerState<TeamPublicProfilePage> {
             member.uid: teamShareMemberRankDetail(ranking),
       };
 
-  void _onChallenge() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Desafiar equipe — em breve.')),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final profileAsync = ref.watch(teamPublicProfileProvider(widget.teamId));
@@ -79,7 +68,11 @@ class _TeamPublicProfilePageState extends ConsumerState<TeamPublicProfilePage> {
     final isFollowingAsync = ref.watch(teamIsFollowedProvider(widget.teamId));
 
     return Scaffold(
-      backgroundColor: context.themeColors.canvas,
+      // No tablet, a capa escura continua nas margens da coluna: a hora do
+      // sistema, em branco, fica legível também no tema claro.
+      backgroundColor: profileAsync.valueOrNull == null
+          ? context.themeColors.canvas
+          : TeamProfileStageColors.ground,
       body: NexaReadableInset(
         builder: (_, inset) => Padding(
           padding: EdgeInsets.symmetric(horizontal: inset),
@@ -107,102 +100,42 @@ class _TeamPublicProfilePageState extends ConsumerState<TeamPublicProfilePage> {
                 );
               }
 
-              final history = historyAsync.valueOrNull;
-              final campaigns = history == null
-                  ? const <TeamCampaignEntry>[]
-                  : buildTeamCampaigns(
-                      matches: history.matches,
-                      teamId: widget.teamId,
-                      tournamentNames: history.tournamentNames,
-                    );
-              final stats = history == null
-                  ? TeamProfileStats(points: profile.ranking.points)
-                  : buildTeamProfileStats(
-                      matches: history.matches,
-                      teamId: widget.teamId,
-                      rankingPoints: profile.ranking.points,
-                    );
-              final headToHead = history == null
-                  ? const <TeamHeadToHeadEntry>[]
-                  : buildTeamHeadToHead(
-                      matches: history.matches,
-                      teamId: widget.teamId,
-                      teamDisplayNames: history.teamDisplayNames,
-                    );
-              final formedLabel = formatTeamFormedLabel(profile.team.createdAt);
-              final isFollowing = isFollowingAsync.valueOrNull ?? false;
-
-              return RefreshIndicator(
-                color: AppColors.brand,
+              return TeamProfileBody(
+                key: ValueKey(widget.teamId),
+                profile: profile,
+                history: _historyView(profile, historyAsync),
+                isFollowing: isFollowingAsync.valueOrNull ?? false,
+                onFollowStateChanged: () =>
+                    ref.invalidate(teamIsFollowedProvider(widget.teamId)),
+                onBack: () => context.pop(),
+                onShare:
+                    profile.isLookingForPartner ? null : () => _share(profile),
                 onRefresh: _refresh,
-                child: CustomScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(
-                    parent: BouncingScrollPhysics(),
-                  ),
-                  slivers: [
-                    SliverToBoxAdapter(
-                      child: TeamProfileHeader(
-                        profile: profile,
-                        onBack: () => context.pop(),
-                        onShare: profile.isLookingForPartner
-                            ? null
-                            : () => _share(profile),
-                      ),
-                    ),
-                    SliverToBoxAdapter(
-                      child: TeamProfileActionRow(
-                        teamId: widget.teamId,
-                        team: profile.team,
-                        isFollowing: isFollowing,
-                        isCurrentUserTeam: profile.isCurrentUserTeam,
-                        onFollowStateChanged: () {
-                          ref.invalidate(teamIsFollowedProvider(widget.teamId));
-                        },
-                        onChallenge: _onChallenge,
-                      ),
-                    ),
-                    SliverToBoxAdapter(
-                        child: TeamProfileStatsRow(stats: stats)),
-                    SliverToBoxAdapter(
-                      child: TeamProfileAthletesSection(profile: profile),
-                    ),
-                    SliverToBoxAdapter(
-                      child: TeamProfileTabBar(
-                        selected: _tab,
-                        onChanged: (tab) => setState(() => _tab = tab),
-                      ),
-                    ),
-                    SliverToBoxAdapter(
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 220),
-                        switchInCurve: Curves.easeOutCubic,
-                        switchOutCurve: Curves.easeInCubic,
-                        child: switch (_tab) {
-                          TeamProfileTab.overview => TeamProfileOverviewTab(
-                              key: const ValueKey('overview'),
-                              campaigns: campaigns,
-                              formedLabel: formedLabel,
-                            ),
-                          TeamProfileTab.history => TeamProfileHistoryTab(
-                              key: const ValueKey('history'),
-                              campaigns: campaigns,
-                              formedLabel: formedLabel,
-                            ),
-                          TeamProfileTab.headToHead => TeamProfileHeadToHeadTab(
-                              key: const ValueKey('h2h'),
-                              entries: headToHead,
-                            ),
-                        },
-                      ),
-                    ),
-                    const SliverToBoxAdapter(child: SizedBox(height: 32)),
-                  ],
-                ),
               );
             },
           ),
         ),
       ),
+    );
+  }
+
+  /// Um erro numa atualização não apaga o histórico que já estava na tela.
+  TeamProfileHistoryView _historyView(
+    TeamPublicProfile profile,
+    AsyncValue<TeamMatchHistoryBundle> historyAsync,
+  ) {
+    final points = profile.ranking.points;
+    final history = historyAsync.valueOrNull;
+    if (history == null) {
+      return TeamProfileHistoryView.pending(
+        rankingPoints: points,
+        failed: historyAsync.hasError && !historyAsync.isLoading,
+      );
+    }
+    return TeamProfileHistoryView.from(
+      history: history,
+      teamId: widget.teamId,
+      rankingPoints: points,
     );
   }
 }

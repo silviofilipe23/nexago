@@ -81,8 +81,8 @@ void main() {
     expect(find.text('Bruno Reis'), findsOneWidget);
     expect(find.text('Carla Dias'), findsOneWidget);
     expect(find.text('Atleta'), findsOneWidget);
-    expect(find.text('4 · FEMININO'), findsOneWidget);
-    expect(find.text('CAPITÃO'), findsOneWidget);
+    expect(find.text('4 · Feminino'), findsOneWidget);
+    expect(find.text('Capitão'), findsOneWidget);
   });
 
   testWidgets('dupla continua com dois atletas e sem selo de capitão',
@@ -109,7 +109,7 @@ void main() {
 
     expect(find.text('Ana Lima'), findsOneWidget);
     expect(find.text('Bia Souza'), findsOneWidget);
-    expect(find.text('2 · FEMININO'), findsOneWidget);
-    expect(find.text('CAPITÃO'), findsNothing);
+    expect(find.text('2 · Feminino'), findsOneWidget);
+    expect(find.text('Capitão'), findsNothing);
   });
 }

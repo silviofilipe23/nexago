@@ -40,7 +40,6 @@ import 'package:nexago_app/features/tournaments/domain/my_tournaments_models.dar
 import 'package:nexago_app/features/tournaments/domain/registration_payment_method.dart';
 import 'package:nexago_app/features/tournaments/domain/team_discover_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/team_follow_providers.dart';
-import 'package:nexago_app/features/tournaments/domain/team_profile/team_public_profile_models.dart';
 import 'package:nexago_app/features/tournaments/domain/team_profile/team_public_profile_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_detail_logic.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_detail_model.dart';
@@ -65,7 +64,6 @@ import 'package:nexago_app/features/tournaments/presentation/registration_wizard
 import 'package:nexago_app/features/tournaments/presentation/registration_wizard/registration_terms_page.dart';
 import 'package:nexago_app/features/tournaments/presentation/team_discover_page.dart';
 import 'package:nexago_app/features/tournaments/presentation/team_profile/team_public_profile_page.dart';
-import 'package:nexago_app/features/tournaments/presentation/team_profile/widgets/team_profile_tabs.dart';
 import 'package:nexago_app/features/tournaments/presentation/tournament_registration_detail_page.dart';
 import 'package:nexago_app/features/tournaments/presentation/tournament_registration_pix_page.dart';
 import 'package:nexago_app/features/tournaments/presentation/tournament_substitution_pick_page.dart';
@@ -1483,27 +1481,6 @@ final _screens = <_Screen>[
     ),
     find.byType(PartnerInviteHeroCard),
     ['CONFIRMADO'],
-  ),
-  _Screen(
-    'Equipe: campanha campeã no histórico',
-    (tester, theme) => _pumpPiece(
-      tester,
-      theme,
-      const TeamProfileHistoryTab(
-        campaigns: [
-          TeamCampaignEntry(
-            tournamentId: 't1',
-            tournamentName: 'Copa Sol',
-            resultLabel: '1º',
-            wins: 4,
-            losses: 0,
-          ),
-        ],
-        formedLabel: '',
-      ),
-    ),
-    find.byType(TeamProfileHistoryTab),
-    ['1º'],
   ),
   _Screen(
     'Competir: card do ranking',

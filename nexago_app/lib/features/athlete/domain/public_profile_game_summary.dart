@@ -1,3 +1,4 @@
+import '../../../core/time/nexago_event_timezone.dart';
 import 'athlete_privacy_preferences.dart';
 import 'athlete_public_profile_models.dart';
 import 'match_history/athlete_match_history_models.dart';
@@ -53,6 +54,24 @@ PublicProfileGameSummary summarizePublicProfileGames({
     ],
   );
 }
+
+/// Os mesmos números só com as partidas de [year], no calendário do evento.
+PublicProfileGameSummary summarizePublicProfileSeason(
+  AthleteMatchHistoryBundle? history,
+  int year,
+) =>
+    summarizePublicProfileGames(
+      history: history == null
+          ? null
+          : AthleteMatchHistoryBundle(
+              matches: [
+                for (final m in history.matches)
+                  if (toNexagoEventLocal(m.playedAt).year == year) m,
+              ],
+              tournaments: history.tournaments,
+              seasonSummary: history.seasonSummary,
+            ),
+    );
 
 /// Linha de prévia do card "Perfil público" na página do aluno:
 /// `"34 jogos · 2 torneios · #38 no ranking"`. Vazia sem nenhum número.

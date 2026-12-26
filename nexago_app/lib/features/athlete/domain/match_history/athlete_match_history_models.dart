@@ -18,6 +18,8 @@ class AthleteMatchHistoryItem {
     this.setsDisplay,
     this.partnerLabel,
     this.stageLabel,
+    this.teamLabel,
+    this.phaseLabel,
     this.isMvp = false,
   });
 
@@ -35,6 +37,13 @@ class AthleteMatchHistoryItem {
 
   /// Rei/Rainha da Praia: a fase pelo nome do formato ("Segunda fase").
   final String? stageLabel;
+
+  /// Nome da equipe do atleta ("Rafael M./Bruno L."). `null` no Rei/Rainha, em
+  /// que a dupla muda a cada jogo, e quando o nome não foi resolvido.
+  final String? teamLabel;
+
+  /// Fase da partida em dupla fixa ("Final", "Fase de Grupos").
+  final String? phaseLabel;
   final bool isMvp;
 
   bool get isWin => result == AthleteMatchResult.win;

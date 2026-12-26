@@ -9,6 +9,7 @@ import '../../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../domain/athlete_follow_providers.dart';
 import '../../domain/athlete_display_name.dart';
+import '../../domain/athlete_profile.dart';
 import '../../domain/athlete_profile_providers.dart';
 import '../../domain/athlete_public_profile_models.dart';
 import '../../domain/athlete_public_profile_providers.dart';
@@ -18,19 +19,16 @@ import '../../domain/sand_rank/sand_rank_providers.dart';
 import '../../../arenas/domain/booking_result_record.dart';
 import '../../../arenas/domain/booking_result_record_providers.dart';
 import '../../../arenas/domain/pelada.dart';
-import 'widgets/public_profile_achievements_tab.dart';
-import 'widgets/public_profile_peladas_tab.dart';
-import 'widgets/public_profile_about_section.dart';
-import 'widgets/public_profile_action_row.dart';
-import 'widgets/public_profile_header.dart';
-import 'widgets/public_profile_highlights_section.dart';
-import 'widgets/public_profile_professor_widgets.dart';
-import 'widgets/public_profile_sports_section.dart';
-import 'widgets/public_profile_stats_row.dart';
-import 'widgets/public_profile_tabs.dart';
-import 'widgets/public_profile_tournaments_tab.dart';
 import '../../../../core/errors/friendly_error_message.dart';
-import '../../../../core/layout/nexa_content_width.dart';
+import 'widgets/public_profile_achievements_tab.dart';
+import 'widgets/public_profile_body.dart';
+import 'widgets/public_profile_identity.dart';
+import 'widgets/public_profile_matches_tab.dart';
+import 'widgets/public_profile_overview_tab.dart';
+import 'widgets/public_profile_peladas_tab.dart';
+import 'widgets/public_profile_professor_widgets.dart';
+import 'widgets/public_profile_tab_bar.dart';
+import 'widgets/public_profile_tournaments_tab.dart';
 
 class AthletePublicProfilePage extends ConsumerStatefulWidget {
   const AthletePublicProfilePage({
@@ -59,7 +57,6 @@ class AthletePublicProfilePage extends ConsumerStatefulWidget {
 
 class _AthletePublicProfilePageState
     extends ConsumerState<AthletePublicProfilePage> {
-  PublicProfileTab _tab = PublicProfileTab.overview;
   var _followLoading = false;
 
   Future<void> _toggleFollow() async {
@@ -212,180 +209,99 @@ class _AthletePublicProfilePageState
                   .valueOrNull
               : null;
 
-          return RefreshIndicator(
-            color: AppColors.brand,
-            onRefresh: () async {
-              ref.invalidate(athleteProfileByIdProvider(widget.userId));
-              ref.invalidate(
-                gamificationSummaryByUserIdProvider(widget.userId),
-              );
-              ref.invalidate(athletePublicRankingProvider(widget.userId));
-              ref.invalidate(athletePublicPartnersProvider(widget.userId));
-              ref.invalidate(athletePublicMatchHistoryProvider(widget.userId));
-            },
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-                SliverToBoxAdapter(
-                  child: PublicProfileHeader(
-                    profile: profile,
-                    ranking: ranking,
-                    onBack: () => context.pop(),
-                    sandRank: sandRankInfo?.rank,
-                    sandRankFrameId: sandRankInfo?.cosmetics.frameId,
+          final tabs = PublicProfileTab.visible(
+            showPeladas: showPeladas,
+            showTournaments: widget.professorView,
+          );
+          final viewer = widget.professorView
+              ? PublicProfileViewer.professor
+              : isSelf
+                  ? PublicProfileViewer.owner
+                  : PublicProfileViewer.visitor;
+          final identity = PublicProfileIdentity(
+            profile: profile,
+            ranking: ranking,
+            followers: followers,
+            following: following,
+            partners: partners,
+            sandRank: sandRankInfo?.rank,
+            sandRankFrameId: sandRankInfo?.cosmetics.frameId,
+          );
+
+          return PublicProfileBody(
+            identity: identity,
+            viewer: viewer,
+            tabs: tabs,
+            isFollowing: isFollowing,
+            isFollowLoading: _followLoading,
+            onFollow: _toggleFollow,
+            onEdit: () => context.pushNamed(AppRouteNames.athleteProfileEdit),
+            onShare: () => _share(profile),
+            onBack: () => context.pop(),
+            onRefresh: _refresh,
+            tabBuilder: (tab) => switch (tab) {
+              PublicProfileTab.overview => PublicProfileOverviewTab(
+                  userId: widget.userId,
+                  ranking: ranking,
+                  sports: sports,
+                  highlightPhotoUrls: profile.highlightPhotoUrls,
+                  bio: profile.bio ?? '',
+                  partners: partners,
+                  arePartnersHidden:
+                      widget.professorView && !visibility.showPartners,
+                  professorSummary: widget.professorView
+                      ? PublicProfileProfessorSummary(
+                          userId: widget.userId,
+                          ranking: ranking,
+                          onEvaluate: widget.onProfessorEvaluate,
+                        )
+                      : null,
+                  onPartnerTap: (uid) => context.pushNamed(
+                    AppRouteNames.athleteProfile,
+                    queryParameters: {'userId': uid},
                   ),
                 ),
-                for (final sliver in [
-                  if (widget.professorView)
-                    const SliverToBoxAdapter(
-                      child: PublicProfileProfessorBanner(),
-                    )
-                  else
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 16),
-                        child: PublicProfileActionRow(
-                          isFollowing: isFollowing,
-                          isSelf: isSelf,
-                          followLoading: _followLoading,
-                          onFollow: _toggleFollow,
-                          onInvite: () {
-                            if (isSelf) {
-                              context
-                                  .pushNamed(AppRouteNames.athleteProfileEdit);
-                              return;
-                            }
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Convite para dupla em breve.'),
-                              ),
-                            );
-                          },
-                          onShare: () {
-                            final nome = athleteDisplayName(profile);
-                            final url = athletePublicProfileUrl(profile);
-                            // Segue por `nexaShareText`, e não por `nexaShareUri`,
-                            // porque é ele quem acrescenta a hashtag da campanha.
-                            nexaShareText(
-                              context,
-                              'Confira o perfil de $nome no NexaGO. $url',
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                  SliverToBoxAdapter(
-                    child: PublicProfileStatsRow(
-                      followers: followers,
-                      following: following,
-                      mutualPartners: partners,
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: PublicProfileSportsSection(sports: sports),
-                  ),
-                  SliverToBoxAdapter(
-                    child: PublicProfileHighlightsSection(
-                      photoUrls: profile.highlightPhotoUrls,
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: PublicProfileAboutSection(bio: profile.bio ?? ''),
-                  ),
-                  SliverToBoxAdapter(
-                    child: PublicProfileTabBar(
-                      selected: _tab,
-                      showPeladas: showPeladas,
-                      showTournaments: widget.professorView,
-                      onChanged: (tab) => setState(() => _tab = tab),
-                    ),
-                  ),
-                  SliverToBoxAdapter(
-                    child: _buildTabContent(
-                      partners: partners,
-                      ranking: ranking,
-                      isSelf: isSelf,
-                      peladas: showPeladas ? peladas : null,
-                      partnersHidden: !visibility.showPartners,
-                    ),
-                  ),
-                  const SliverToBoxAdapter(child: SizedBox(height: 32)),
-                ])
-                  SliverNexaContentWidth(sliver: sliver),
-              ],
-            ),
+              PublicProfileTab.matches => PublicProfileMatchesTab(
+                  userId: widget.userId,
+                  athleteName: athleteDisplayName(profile),
+                  onMatchTap: isSelf ? _openMatch : null,
+                ),
+              PublicProfileTab.tournaments =>
+                PublicProfileTournamentsTab(userId: widget.userId),
+              PublicProfileTab.peladas => PublicProfilePeladasTab(
+                  userId: widget.userId,
+                  peladas: peladas,
+                ),
+              PublicProfileTab.achievements =>
+                PublicProfileAchievementsTab(userId: widget.userId),
+            },
           );
         },
       ),
     );
   }
 
-  Widget _buildTabContent({
-    required List<AthletePublicPartnerEntry> partners,
-    required AthletePublicRankingSnapshot ranking,
-    required bool isSelf,
-    List<SavedBookingResult>? peladas,
-    bool partnersHidden = false,
-  }) {
-    // A aba some se as peladas somem (ou ainda não chegaram): volta ao início.
-    final tab = (_tab == PublicProfileTab.peladas && peladas == null) ||
-            (_tab == PublicProfileTab.tournaments && !widget.professorView)
-        ? PublicProfileTab.overview
-        : _tab;
-    switch (tab) {
-      case PublicProfileTab.overview:
-        final overview = PublicProfileOverviewTab(
-          ranking: ranking,
-          partners: partners,
-          onPartnerTap: (uid) {
-            context.pushNamed(
-              AppRouteNames.athleteProfile,
-              queryParameters: {'userId': uid},
-            );
-          },
-        );
-        if (!widget.professorView) return overview;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            PublicProfileProfessorSummary(
-              userId: widget.userId,
-              ranking: ranking,
-              onEvaluate: widget.onProfessorEvaluate,
-            ),
-            overview,
-            if (partnersHidden)
-              const Padding(
-                key: Key('public-profile-partners-hidden'),
-                padding: EdgeInsets.fromLTRB(20, 20, 20, 0),
-                child: PublicProfileHiddenSection(
-                  message: 'Parceiros frequentes ocultos pelo atleta.',
-                ),
-              ),
-          ],
-        );
-      case PublicProfileTab.tournaments:
-        return PublicProfileTournamentsTab(userId: widget.userId);
-      case PublicProfileTab.matches:
-        return PublicProfileMatchesTab(
-          userId: widget.userId,
-          onMatchTap: isSelf
-              ? (matchId) {
-                  context.pushNamed(
-                    AppRouteNames.athleteMatchDetail,
-                    pathParameters: {'matchId': matchId},
-                  );
-                }
-              : null,
-        );
-      case PublicProfileTab.peladas:
-        return PublicProfilePeladasTab(
-          userId: widget.userId,
-          peladas: peladas ?? const [],
-        );
-      case PublicProfileTab.achievements:
-        return PublicProfileAchievementsTab(userId: widget.userId);
-    }
+  void _openMatch(String matchId) => context.pushNamed(
+        AppRouteNames.athleteMatchDetail,
+        pathParameters: {'matchId': matchId},
+      );
+
+  void _share(AthleteProfile profile) {
+    final nome = athleteDisplayName(profile);
+    final url = athletePublicProfileUrl(profile);
+    // Segue por `nexaShareText`, e não por `nexaShareUri`, porque é ele quem
+    // acrescenta a hashtag da campanha.
+    nexaShareText(context, 'Confira o perfil de $nome no NexaGO. $url');
+  }
+
+  Future<void> _refresh() async {
+    ref.invalidate(athleteProfileByIdProvider(widget.userId));
+    ref.invalidate(gamificationSummaryByUserIdProvider(widget.userId));
+    ref.invalidate(athletePublicRankingProvider(widget.userId));
+    ref.invalidate(athletePublicPartnersProvider(widget.userId));
+    ref.invalidate(athletePublicMatchHistoryProvider(widget.userId));
+    // O indicador gira até o perfil chegar; o resto preenche em seguida.
+    await ref.read(athleteProfileByIdProvider(widget.userId).future);
   }
 }
 

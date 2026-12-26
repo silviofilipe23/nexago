@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nexago_app/core/theme/app_spacing.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
 import 'package:nexago_app/features/athlete/domain/athlete_podiums.dart';
 import 'package:nexago_app/features/athlete/domain/athlete_public_profile_providers.dart';
@@ -75,14 +74,18 @@ Future<void> _pump(
   await tester.pump();
 }
 
+/// Textos com trechos coloridos ("Destaque · Copa…") são um [Text.rich].
+Finder _rich(String text) => find.text(text, findRichText: true);
+
+Finder _inSummary(String text) => find.descendant(
+      of: find.byKey(PublicProfileAchievementsTab.summaryKey),
+      matching: find.text(text),
+    );
+
 /// Distância entre o resumo e o primeiro pódio.
 double _gapToFirstPodium(WidgetTester tester) {
   final summary = find.byKey(PublicProfileAchievementsTab.summaryKey);
-  final firstTile = find.ancestor(
-    of: find.text('Circuito de Inverno'),
-    matching: find.byType(Material),
-  );
-  return tester.getTopLeft(firstTile.first).dy -
+  return tester.getTopLeft(find.text('Circuito de Inverno')).dy -
       tester.getBottomLeft(summary).dy;
 }
 
@@ -93,26 +96,30 @@ void main() {
     await _pump(tester);
 
     expect(find.text(_elected), findsNothing);
-    expect(find.text('DESTAQUE'), findsNothing);
-    expect(find.byIcon(Icons.emoji_events_rounded), findsNWidgets(3));
-    expect(find.text('CAMPEÃO'), findsOneWidget);
-    expect(find.text('VICE'), findsOneWidget);
-    expect(find.text('3º LUGAR'), findsOneWidget);
-    expect(_gapToFirstPodium(tester), AppSpacing.xl);
+    expect(find.text('Destaque'), findsNothing);
+    expect(_inSummary('Campeão'), findsOneWidget);
+    expect(_inSummary('Vice'), findsOneWidget);
+    expect(_inSummary('3º lugar'), findsOneWidget);
+    // Um campeão, um vice, nenhum terceiro.
+    expect(_inSummary('1'), findsNWidgets(2));
+    expect(_inSummary('0'), findsOneWidget);
   });
 
   testWidgets('prêmios com erro ou carregando não mexem nos pódios', (
     tester,
   ) async {
+    await _pump(tester);
+    final gap = _gapToFirstPodium(tester);
+
     await _pump(tester, awards: () => Future.error(StateError('rules')));
     expect(find.text(_elected), findsNothing);
     expect(find.text('Circuito de Inverno'), findsOneWidget);
-    expect(_gapToFirstPodium(tester), AppSpacing.xl);
+    expect(_gapToFirstPodium(tester), gap);
 
     await _pump(tester, awards: () => Future.delayed(const Duration(days: 1)));
     expect(find.text(_elected), findsNothing);
     expect(find.text('Circuito de Inverno'), findsOneWidget);
-    expect(_gapToFirstPodium(tester), AppSpacing.xl);
+    expect(_gapToFirstPodium(tester), gap);
   });
 
   testWidgets('1 prêmio: título, torneio · categoria · ano, eleito e contador',
@@ -121,26 +128,34 @@ void main() {
 
     expect(find.text('Melhor jogador da competição'), findsOneWidget);
     expect(
-      find.text('Copa Areia Dourada · Iniciante Masculino · 2027'),
+      _rich('Destaque · Copa Areia Dourada · Iniciante Masculino · 2027'),
       findsOneWidget,
     );
     expect(find.text(_elected), findsOneWidget);
-    expect(find.text('Prêmio dividido'), findsNothing);
-    expect(find.text('DESTAQUE'), findsOneWidget);
-    // Os pódios continuam, depois do selo.
+    expect(find.textContaining('Prêmio dividido'), findsNothing);
+    expect(_inSummary('Destaque'), findsOneWidget);
+    // Os pódios continuam, antes do destaque.
     expect(find.text('Circuito de Inverno'), findsOneWidget);
     expect(
       tester.getTopLeft(find.text(_elected)).dy,
-      lessThan(tester.getTopLeft(find.text('Circuito de Inverno')).dy),
+      greaterThan(tester.getTopLeft(find.text('Circuito de Inverno')).dy),
     );
   });
 
-  testWidgets('prêmio dividido: o selo diz "Prêmio dividido"', (tester) async {
+  testWidgets('prêmio dividido: a linha diz "Prêmio dividido"', (tester) async {
     await _pump(tester, awards: () async => [_award(sharedPrize: true)]);
-    expect(find.text('$_elected · Prêmio dividido'), findsOneWidget);
+    expect(
+      _rich('Prêmio dividido · Copa Areia Dourada · Iniciante Masculino · 2027'),
+      findsOneWidget,
+    );
+    // O leitor de tela ouve também que foi eleito.
+    expect(
+      find.bySemanticsLabel(RegExp('$_elected · Prêmio dividido')),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('um card por prêmio; contador soma todos', (tester) async {
+  testWidgets('uma linha por prêmio; contador soma todos', (tester) async {
     await _pump(
       tester,
       awards: () async => [
@@ -148,15 +163,13 @@ void main() {
         _award(id: 'a2', tournamentName: 'Open de Verão', year: null),
       ],
     );
-    expect(find.text(_elected), findsNWidgets(2));
-    expect(find.text('Open de Verão · Iniciante Masculino'), findsOneWidget);
+    expect(find.text(_elected), findsOneWidget);
+    expect(find.text('Melhor jogador da competição'), findsNWidgets(2));
     expect(
-      find.descendant(
-        of: find.byKey(PublicProfileAchievementsTab.summaryKey),
-        matching: find.text('2'),
-      ),
+      _rich('Destaque · Open de Verão · Iniciante Masculino'),
       findsOneWidget,
     );
+    expect(_inSummary('2'), findsOneWidget);
   });
 
   testWidgets('prêmio sem pódio: mostra o selo, sem o aviso de vazio', (
@@ -165,7 +178,7 @@ void main() {
     await _pump(tester, podiums: const [], awards: () async => [_award()]);
     expect(find.text(_elected), findsOneWidget);
     expect(find.text(_empty), findsNothing);
-    expect(find.text('DESTAQUE'), findsOneWidget);
+    expect(_inSummary('Destaque'), findsOneWidget);
   });
 
   testWidgets('sem pódio e sem prêmio: o aviso de hoje', (tester) async {

@@ -382,8 +382,10 @@ void main() {
       await pumpProfile(tester, athlete());
       expect(find.byKey(const Key('public-profile-professor-banner')),
           findsOneWidget);
-      // Sem seguir/convidar na visão do professor.
+      // Sem seguir/convidar/compartilhar na visão do professor.
+      expect(find.text('Seguir'), findsNothing);
       expect(find.text('Convidar'), findsNothing);
+      expect(find.byTooltip('Compartilhar'), findsNothing);
       final stats = find.byKey(const Key('public-profile-professor-stats'));
       for (final v in ['4', '75%', '#38', '1']) {
         expect(find.descendant(of: stats, matching: find.text(v)),

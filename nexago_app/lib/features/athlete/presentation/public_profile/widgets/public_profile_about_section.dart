@@ -1,20 +1,13 @@
 import 'package:flutter/material.dart';
 
-import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../../../../core/theme/app_spacing.dart';
 import '../../../../../core/theme/app_typography.dart';
+import 'public_profile_palette.dart';
+import 'public_profile_section_parts.dart';
 
-/// Seção "Sobre" do perfil público: a bio do atleta sob um título.
+/// Seção "Sobre": a bio do atleta sob um título, sem cartão.
 ///
-/// A bio morava solta no header, centralizada sob a identidade. Aqui ela ganha
-/// rótulo (o leitor sabe o que está lendo) e alinhamento à esquerda, que é como
-/// texto corrido se lê.
-///
-/// Sem card: é um bloco de leitura no fluxo da página, não um objeto destacado
-/// dela.
-///
-/// Não renderiza nada quando a bio é vazia — mesmo critério das outras seções
-/// do perfil, que não mostram placeholder para o que o atleta não preencheu.
+/// Não aparece com a bio vazia, como as outras seções do perfil.
 class PublicProfileAboutSection extends StatelessWidget {
   const PublicProfileAboutSection({super.key, required this.bio});
 
@@ -24,36 +17,25 @@ class PublicProfileAboutSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = bio.trim();
     if (text.isEmpty) return const SizedBox.shrink();
-
-    final colors = context.themeColors;
-
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.screenH,
-        AppSpacing.xl,
-        AppSpacing.screenH,
-        0,
-      ),
+      padding: const EdgeInsets.only(top: kPublicProfileSectionGap),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Sobre',
-            style: AppTypography.soraRegular(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: colors.onSurface,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm + 2),
-          Text(
-            text,
-            style: AppTypography.soraRegular(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              height: 1.5,
-              color: colors.onSurfaceMuted,
+          const PublicProfileSectionTitle('Sobre'),
+          const SizedBox(height: AppSpacing.sm),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenH),
+            child: Text(
+              text,
+              style: AppTypography.soraRegular(
+                fontSize: 16,
+                fontWeight: FontWeight.w400,
+                letterSpacing: -0.2,
+                height: 25 / 16,
+                color: PublicProfilePalette.of(context).softInk,
+              ),
             ),
           ),
         ],

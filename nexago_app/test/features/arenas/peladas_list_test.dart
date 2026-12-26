@@ -11,7 +11,7 @@ import 'package:nexago_app/features/athlete/domain/match_history/athlete_match_h
 import 'package:nexago_app/features/athlete/domain/match_history/athlete_match_history_providers.dart';
 import 'package:nexago_app/features/athlete/presentation/athlete_match_history_page.dart';
 import 'package:nexago_app/features/athlete/presentation/public_profile/widgets/public_profile_peladas_tab.dart';
-import 'package:nexago_app/features/athlete/presentation/public_profile/widgets/public_profile_tabs.dart';
+import 'package:nexago_app/features/athlete/presentation/public_profile/widgets/public_profile_tab_bar.dart';
 
 import 'fake_booking_result_repository.dart';
 
@@ -232,7 +232,7 @@ void main() {
         ),
       );
 
-      expect(find.text('HORÁRIOS'), findsOneWidget);
+      expect(find.text('Horários'), findsOneWidget);
       expect(find.text('4'), findsOneWidget);
       expect(find.byKey(const Key('pelada-row-p4')), findsOneWidget);
       expect(find.byKey(const Key('pelada-row-p1')), findsNothing);

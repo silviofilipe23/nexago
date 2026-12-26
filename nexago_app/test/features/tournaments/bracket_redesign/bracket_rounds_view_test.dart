@@ -337,44 +337,6 @@ BracketRoundsPhase _groups() {
   );
 }
 
-BracketRounds _doubleElim() {
-  var number = 100;
-  List<TournamentMatch> make(int count, String type, int round) => [
-        for (var i = 0; i < count; i++)
-          _simple(
-            number,
-            a: round == 1 ? _names[number % 6] : 'Vencedor Jogo #${number - 4}',
-            b: round == 1
-                ? _names[(number++ + 1) % 6]
-                : 'Perdedor Jogo #${number++ - 6}',
-            type: type,
-            round: round,
-            time: DateTime.utc(2026, 12, 27, 15 + round),
-            court: 'Quadra ${i + 1}',
-          ),
-      ];
-  return BracketRounds(
-    phases: [
-      _phase('WB1', 'WB1', 'WB1', make(4, 'WB', 1), const [0, 0, 1, 1]),
-      _phase('LB1', 'LB1', 'LB1', make(2, 'LB', 1), const [null, null]),
-      _phase('WB2', 'WB2', 'WB2', make(2, 'WB', 2), const [null, null]),
-      _phase('LB2', 'LB2', 'LB2', make(2, 'LB', 2), const [0, 1]),
-      _phase('LB3', 'LB3', 'LB3', make(2, 'LB', 3), const [null, null]),
-      _phase('WB3', 'WB3', 'WB3', make(1, 'WB', 3), const [null]),
-      _phase('LB4', 'LB4', 'LB4', make(1, 'LB', 4), const [null]),
-      _phase(
-        BracketRoundsPhase.finalsKey,
-        'Grand Final',
-        'Grand Final',
-        make(1, 'Grand Final', 5),
-        const [null],
-        kind: BracketRoundsPhaseKind.finals,
-      ),
-    ],
-    initialPhaseIndex: 0,
-  );
-}
-
 void main() {
   setUpAll(loadBracketRedesignFonts);
 
@@ -605,37 +567,6 @@ void main() {
       ),
     );
     await _shot(tester, 'rounds_grupos_fim');
-  });
-
-  testWidgets('dupla eliminação: sem fiação, trilho rolável e árvore', (
-    tester,
-  ) async {
-    var tree = 0;
-    final rounds = _doubleElim();
-    await pumpBracketFrame(
-      tester,
-      _view(rounds, cards: _cardsOf(rounds), onTree: () => tree++),
-    );
-    await _settle(tester);
-    await tester.tap(find.byKey(const ValueKey('bracket-open-interactive')));
-    expect(tree, 1);
-
-    await tester.tap(_rail('LB2'));
-    await _settle(tester);
-    await _shot(tester, 'rounds_double_elim');
-
-    for (var i = 0; i < 4; i++) {
-      await tester.flingFrom(
-          const Offset(330, 400), const Offset(-120, 0), 900);
-      await _settle(tester);
-    }
-    expect(_isSelected(tester, BracketRoundsPhase.finalsKey), isTrue);
-    // O trilho rolou sozinho até a pílula ativa.
-    expect(
-      tester.getRect(_rail(BracketRoundsPhase.finalsKey)).right,
-      lessThanOrEqualTo(320),
-    );
-    await _shot(tester, 'rounds_double_elim_final');
   });
 
   testWidgets('espectador: sem "Meu jogo"', (tester) async {

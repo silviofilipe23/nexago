@@ -1,4 +1,5 @@
 import 'athlete_tournament_day_logic.dart';
+import 'tournament_bracket_tracks.dart';
 import 'tournament_match.dart';
 import 'tournament_match_type.dart';
 import 'tournament_matches_logic.dart';
@@ -56,7 +57,8 @@ class BracketTrailStep {
 
   final TournamentMatch match;
 
-  /// "Grupo A", "Oitavas de final", "Semifinais", "Final", "3º lugar", "LB2".
+  /// "Grupo A", "Oitavas de final", "Semifinais", "Final", "3º lugar" e, na
+  /// dupla eliminação, "Principal R2" / "Repescagem R1".
   final String phaseLabel;
 
   final BracketTrailStepKind kind;
@@ -277,11 +279,7 @@ class _TrailBuilder {
         _labels[m.id] = group.poolLabel;
       }
     }
-    for (final group in groupBracketMatchesByRound(bracket)) {
-      for (final m in group.matches) {
-        _labels[m.id] = group.roundLabel;
-      }
-    }
+    _labels.addAll(bracketPhaseLabels(bracket, title: decisive));
     // Final gravada como `knockout`: o rótulo por contagem diria
     // "Eliminatórias" justo no jogo do título.
     final title = decisive;

@@ -76,7 +76,7 @@ class TrailOutcomeHero extends StatelessWidget {
         ),
       BracketTrailOutcome.eliminated => _Look(
           eyebrow: 'Fim da campanha',
-          // "Parou em" + a fase solta: serve a "Quartas de final", "LB1" ou
+          // "Parou em" + a fase solta: serve a "Quartas de final", "Repescagem R2" ou
           // "Fase de grupos" sem precisar concordar com nenhuma.
           lead: stoppedAt.isEmpty ? null : 'Parou em',
           title: stoppedAt.isEmpty ? 'Sem próximos jogos' : stoppedAt,

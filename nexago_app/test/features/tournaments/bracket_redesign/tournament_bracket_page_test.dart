@@ -9,6 +9,7 @@ import 'package:nexago_app/core/router/routes.dart';
 import 'package:nexago_app/core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
 import 'package:nexago_app/features/tournaments/data/tournament_inscriptions_repository.dart';
+import 'package:nexago_app/features/tournaments/domain/tournament_bracket_tracks.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_detail_model.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_models.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_providers.dart';
@@ -23,6 +24,7 @@ import 'package:nexago_app/features/tournaments/presentation/widgets/bracket_rou
 import 'package:nexago_app/features/tournaments/presentation/widgets/bracket_trail/bracket_trail_view.dart';
 
 import '../podium/podium_view_fixtures.dart' show tournamentOf;
+import 'bracket_plant_simulation.dart';
 import 'bracket_redesign_fixtures.dart';
 
 const _masc = TournamentCategoryOffer(
@@ -105,6 +107,7 @@ Future<List<Uri>> _open(
   double textScale = 1,
   bool disableAnimations = false,
   bool settle = true,
+  DateTime? now,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -127,7 +130,7 @@ Future<List<Uri>> _open(
         path: AppRoutes.tournamentBracket,
         builder: (_, state) => TournamentBracketPage(
           tournamentId: state.pathParameters['tournamentId']!,
-          now: () => bracketSampleNow,
+          now: () => now ?? bracketSampleNow,
         ),
       ),
       target(AppRouteNames.athleteMatchDetail, AppRoutes.athleteMatchDetail),
@@ -562,8 +565,7 @@ void main() {
   });
 
   testWidgets('árvore interativa só na dupla eliminação', (tester) async {
-    BracketRoundsView view() =>
-        tester.widget(find.byType(BracketRoundsView));
+    BracketRoundsView view() => tester.widget(find.byType(BracketRoundsView));
 
     final visited = await _open(
       tester,
@@ -728,4 +730,118 @@ void main() {
       semantics.dispose();
     });
   }
+
+  group('dupla eliminação com planta real', () {
+    const offer = TournamentCategoryOffer(
+      id: plantSimulationCategoryId,
+      name: 'Masculino C',
+      entryFee: 0,
+      bracketFormat: 'double elimination',
+    );
+
+    Future<void> open(
+      WidgetTester tester,
+      PlantSimulation sim, {
+      bool plays = true,
+      Size size = bracketFrameSize,
+      EdgeInsets safeArea = const EdgeInsets.only(top: 47, bottom: 34),
+      double textScale = 1,
+    }) =>
+        _open(
+          tester,
+          offers: const [offer],
+          cards: sim.cardsById.values.toList(),
+          teamIds:
+              plays ? {plantSimulationCategoryId: plantTeamId(1)} : const {},
+          now: sim.now,
+          size: size,
+          safeArea: safeArea,
+          textScale: textScale,
+        );
+
+    bool isSelected(WidgetTester tester, BracketTrack track) => tester
+        .widget<Semantics>(
+          find
+              .descendant(
+                of: find.byKey(ValueKey('bracket-track-${track.name}')),
+                matching: find.byType(Semantics),
+              )
+              .first,
+        )
+        .properties
+        .selected!;
+
+    testWidgets('abre na trilha e o "se perder" leva à repescagem', (
+      tester,
+    ) async {
+      final sim = simulatePlant(16, playedThrough: 12);
+      await open(tester, sim);
+      expect(find.byType(BracketTrailView), findsOneWidget);
+      await saveBracketSnapshot(tester, 'page_de_trilha');
+
+      final step = find.textContaining('Repescagem R2', findRichText: true);
+      await tester.ensureVisible(step.first);
+      await _settle(tester);
+      await saveBracketSnapshot(tester, 'page_de_trilha_se_perder');
+      await tester.tap(step.first);
+      await _settle(tester);
+
+      expect(isSelected(tester, BracketTrack.losers), isTrue);
+      final focus = tester
+          .widget<BracketRoundsView>(find.byType(BracketRoundsView))
+          .initialFocusMatchId;
+      // Para onde a planta manda quem perde a #13.
+      expect(focus, 'm${sim.match(13).loserAdvanceMatchNumber}');
+      final card = find.byKey(ValueKey('bracket-card-$focus'));
+      expect(card.hitTestable(), findsOneWidget);
+      expect(tester.getTopLeft(card).dx, moreOrLessEquals(16));
+      expect(find.text('Meu jogo · Principal R2'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await saveBracketSnapshot(tester, 'page_de_repescagem');
+
+      // Pelo segmentado, sem jogo pedido, volta à chave do atleta.
+      await tester.tap(find.text('Minha trilha'));
+      await _settle(tester);
+      await tester.tap(find.text('Chave completa'));
+      await _settle(tester);
+      expect(isSelected(tester, BracketTrack.winners), isTrue);
+      await saveBracketSnapshot(tester, 'page_de_principal');
+    });
+
+    testWidgets('quem não joga abre onde há jogo em quadra', (tester) async {
+      final sim = simulatePlant(16, playedThrough: 8, live: {10});
+      await open(tester, sim, plays: false);
+      expect(find.byType(BracketTrailView), findsNothing);
+      expect(bracketTrackOf(sim.match(10)), BracketTrack.losers);
+      expect(isSelected(tester, BracketTrack.losers), isTrue);
+      expect(
+        find.byKey(const ValueKey('bracket-card-m10')).hitTestable(),
+        findsOneWidget,
+      );
+      await saveBracketSnapshot(tester, 'page_de_espectador');
+    });
+
+    testWidgets('320×568 com texto a 130%: ainda cabe um jogo', (tester) async {
+      await open(
+        tester,
+        simulatePlant(16, playedThrough: 12),
+        size: const Size(320, 568),
+        safeArea: const EdgeInsets.only(top: 20),
+        textScale: 1.3,
+      );
+      // Nesta largura o segmentado encurta os rótulos.
+      await tester.tap(find.text('Chave'));
+      await _settle(tester);
+      expect(tester.takeException(), isNull);
+      expect(
+        find.byKey(const ValueKey('bracket-card-m13')).hitTestable(),
+        findsOneWidget,
+      );
+      await saveBracketSnapshot(tester, 'page_de_320');
+      await tester.tap(find.byKey(const ValueKey('bracket-track-losers')));
+      await _settle(tester);
+      expect(tester.takeException(), isNull);
+      await saveBracketSnapshot(tester, 'page_de_320_repescagem');
+    });
+  });
 }

@@ -1,3 +1,5 @@
+import com.android.build.api.variant.LibraryAndroidComponentsExtension
+
 allprojects {
     repositories {
         google()
@@ -30,6 +32,30 @@ rootProject.layout.buildDirectory.value(newBuildDir)
 subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
+}
+// O `mapbox_maps_flutter` 2.x supoe que AGP 9 sempre traz o Kotlin embutido e nao
+// aplica o plugin do Kotlin. Como o app usa `android.builtInKotlin=false` (outros
+// plugins ainda dependem do `kotlin-android`), aplicamos aqui so para ele.
+subprojects {
+    if (name == "mapbox_maps_flutter") {
+        pluginManager.withPlugin("com.android.library") {
+            pluginManager.apply("org.jetbrains.kotlin.android")
+        }
+    }
+}
+// Alguns plugins fixam `compileSdk` 34/35, mas dependem de bibliotecas que exigem 36.
+// Sobe so a API de compilacao deles; minSdk e targetSdk continuam os do app.
+val minPluginCompileSdk = 36
+subprojects {
+    pluginManager.withPlugin("com.android.library") {
+        extensions.configure<LibraryAndroidComponentsExtension>("androidComponents") {
+            finalizeDsl { library ->
+                if ((library.compileSdk ?: 0) < minPluginCompileSdk) {
+                    library.compileSdk = minPluginCompileSdk
+                }
+            }
+        }
+    }
 }
 subprojects {
     project.evaluationDependsOn(":app")

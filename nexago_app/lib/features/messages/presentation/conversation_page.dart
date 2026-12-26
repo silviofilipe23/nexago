@@ -20,10 +20,12 @@ import '../../professor_mode/presentation/availability/reschedule_widgets.dart';
 import '../../professor_mode/presentation/evaluations/professor_evaluations_page.dart'
     show openProfessorEvaluate;
 import '../application/messages_providers.dart';
+import '../domain/inbox_sections.dart';
 import '../domain/messages.dart';
 import '../infrastructure/messages_repository.dart';
 import 'messages_widgets.dart';
 import 'reschedule_card.dart';
+import 'widgets/roda_conversation.dart';
 
 /// D2 Grupo da turma / D3 conversa com aluno (e o lado do aluno): bolhas,
 /// separador de dia e composer. Envio por callable
@@ -161,10 +163,59 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
     ref.read(messagesRepositoryProvider).countTemplateUse(uid, t).ignore();
   }
 
+  /// Tela do atleta: só apresentação própria ([RodaConversation]). As
+  /// equipes (arena, centro, Aulas) e o professor seguem com a de sempre.
+  bool _athleteLook(Conversation? c, String uid) =>
+      !widget.professorMode &&
+      widget.arenaLinkId == null &&
+      widget.centerId == null &&
+      !widget.arenaClassesSide &&
+      !(c != null && (c.viewedByStaff(uid) || c.viewedByArenaStaff(uid)));
+
+  Widget _athleteConversation({
+    required Conversation? conversation,
+    required bool missing,
+    required String uid,
+    required DateTime now,
+    required AsyncValue<List<ChatMessage>> messages,
+    required VoidCallback onBack,
+  }) {
+    final lessons = conversation == null
+        ? const <PrivateLesson>[]
+        : conversationLessons(
+            conversation,
+            ref.watch(athletePrivateLessonsProvider).valueOrNull ?? const [],
+            now,
+          );
+    return RodaConversation(
+      conversation: conversation,
+      missing: missing,
+      viewerUid: uid,
+      now: now,
+      messages: messages.valueOrNull,
+      failed: messages.hasError && !messages.isLoading,
+      sending: _pending,
+      controller: _text,
+      lessons: lessons,
+      onRetry: () =>
+          ref.invalidate(conversationMessagesProvider(widget.conversationId)),
+      onSend: _send,
+      onBack: widget.embedded ? null : onBack,
+      onReschedule: () => rescheduleOneOfLessonsFlow(
+        context,
+        ref,
+        lessons: lessons,
+        successMessage: 'Pedido enviado ao professor',
+      ),
+    );
+  }
+
   /// Atalhos da conversa direta (D3): o professor remarca, cobra e avalia
-  /// o aluno; o aluno remarca. Só aparece o que se aplica.
+  /// o aluno. Só aparece o que se aplica. (O aluno remarca pela faixa da
+  /// particular, em [RodaConversation].)
   List<Widget> _actionChips(Conversation c, String uid, DateTime now) {
-    if (c.isGroup ||
+    if (!widget.professorMode ||
+        c.isGroup ||
         c.isArena ||
         c.isCenter ||
         c.isCenterDesk ||
@@ -180,57 +231,22 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
             onTap: onTap,
           ),
         );
-    if (widget.professorMode) {
-      final athleteId = c.athleteUid ?? c.otherUid(uid) ?? '';
-      if (athleteId.isEmpty) return const [];
-      final lessons = [
-        for (final l
-            in ref.watch(professorPrivateLessonsProvider).valueOrNull ??
-                const <PrivateLesson>[])
-          if (l.athleteId == athleteId && l.canRescheduleAt(now)) l,
-      ];
-      final walletActive = (ref
-                  .watch(professorWalletStudentsProvider)
-                  .valueOrNull ??
-              const [])
-          .any((s) => s.active && s.athleteId == athleteId);
-      final evaluable = ref
-          .watch(evaluableStudentsProvider)
-          .any((s) => s.athleteId == athleteId);
-      return [
-        if (lessons.isNotEmpty)
-          chip(
-            'reschedule',
-            'Remarcar',
-            () => rescheduleOneOfLessonsFlow(
-              context,
-              ref,
-              lessons: lessons,
-              successMessage: 'Pedido enviado ao aluno',
-            ),
-          ),
-        if (walletActive)
-          chip(
-            'charge',
-            'Cobrar',
-            () => context.pushNamed(
-              AppRouteNames.professorWalletCharge,
-              pathParameters: {'athleteId': athleteId},
-            ),
-          ),
-        if (evaluable)
-          chip(
-            'evaluate',
-            'Enviar avaliação',
-            () => openProfessorEvaluate(context, athleteId),
-          ),
-      ];
-    }
+    final athleteId = c.athleteUid ?? c.otherUid(uid) ?? '';
+    if (athleteId.isEmpty) return const [];
     final lessons = [
-      for (final l in ref.watch(athletePrivateLessonsProvider).valueOrNull ??
-          const <PrivateLesson>[])
-        if (l.professorUid == c.professorUid && l.canRescheduleAt(now)) l,
-    ]..sort((a, b) => a.startAt.compareTo(b.startAt));
+      for (final l
+          in ref.watch(professorPrivateLessonsProvider).valueOrNull ??
+              const <PrivateLesson>[])
+        if (l.athleteId == athleteId && l.canRescheduleAt(now)) l,
+    ];
+    final walletActive = (ref
+                .watch(professorWalletStudentsProvider)
+                .valueOrNull ??
+            const [])
+        .any((s) => s.active && s.athleteId == athleteId);
+    final evaluable = ref
+        .watch(evaluableStudentsProvider)
+        .any((s) => s.athleteId == athleteId);
     return [
       if (lessons.isNotEmpty)
         chip(
@@ -240,8 +256,23 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
             context,
             ref,
             lessons: lessons,
-            successMessage: 'Pedido enviado ao professor',
+            successMessage: 'Pedido enviado ao aluno',
           ),
+        ),
+      if (walletActive)
+        chip(
+          'charge',
+          'Cobrar',
+          () => context.pushNamed(
+            AppRouteNames.professorWalletCharge,
+            pathParameters: {'athleteId': athleteId},
+          ),
+        ),
+      if (evaluable)
+        chip(
+          'evaluate',
+          'Enviar avaliação',
+          () => openProfessorEvaluate(context, athleteId),
         ),
     ];
   }
@@ -284,6 +315,17 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
                   ? AppRoutes.professorMessages
                   : AppRoutes.athleteMessages,
         );
+
+    if (_athleteLook(conversation, uid)) {
+      return _athleteConversation(
+        conversation: conversation,
+        missing: convAsync.hasValue || convAsync.hasError,
+        uid: uid,
+        now: now,
+        messages: msgsAsync,
+        onBack: back,
+      );
+    }
 
     if (conversation == null) {
       return ProfessorLinksScaffold(

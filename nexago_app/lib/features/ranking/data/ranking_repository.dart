@@ -137,6 +137,7 @@ class RankingRepository {
           tournamentName: info[r.tournamentId]?.name ?? 'Torneio',
           place: r.finalPlace,
           year: r.year,
+          categoryId: r.categoryId,
           sportCode: info[r.tournamentId]?.sportCode,
           completedAt: r.completedAt,
         ),

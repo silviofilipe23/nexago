@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/time/nexago_event_timezone.dart';
 import '../../ranking/domain/ranking_providers.dart';
 import '../data/my_tournament_registrations_repository.dart';
 import 'my_tournaments_logic.dart';
@@ -42,3 +43,7 @@ final myTournamentsPageStateProvider =
     ),
   );
 });
+
+/// Relógio da tela Meus torneios ("9 dias", "Hoje"); os testes o fixam.
+final myTournamentsClockProvider =
+    Provider<DateTime Function()>((ref) => nexagoEventNow);

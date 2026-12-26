@@ -35,7 +35,6 @@ import 'package:nexago_app/features/tournaments/domain/followed_matches_provider
 import 'package:nexago_app/features/tournaments/domain/league_ranking_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/league_season/league_season_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/match_win_probability_providers.dart';
-import 'package:nexago_app/features/tournaments/domain/my_tournaments_logic.dart';
 import 'package:nexago_app/features/tournaments/domain/my_tournaments_models.dart';
 import 'package:nexago_app/features/tournaments/domain/registration_payment_method.dart';
 import 'package:nexago_app/features/tournaments/domain/team_discover_providers.dart';
@@ -77,9 +76,7 @@ import 'package:nexago_app/features/tournaments/presentation/widgets/compete_hub
 import 'package:nexago_app/features/tournaments/presentation/widgets/compete_hub/compete_hub_ranking_card.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/follow_match_button.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/match_card_symmetric_parts.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/my_tournaments/my_tournaments_completed_stats.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/my_tournaments/my_tournaments_empty_suggested_card.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/my_tournaments/my_tournaments_ongoing_card.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/my_tournaments/my_tournaments_rows.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/my_tournaments_home_section.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/pending_tournament_invitee_invites_section.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/pending_tournament_inviter_invites_section.dart';
@@ -846,65 +843,32 @@ final _screens = <_Screen>[
     ['AO VIVO', 'AGUARDANDO PAGAMENTO'],
   ),
   _Screen(
-    'Meus torneios: em andamento',
+    'Meus torneios: linhas em andamento',
     (tester, theme) => _pumpPiece(
       tester,
       theme,
       Column(
         children: [
-          MyTournamentsOngoingCard(
-            enrollment: MyTournamentEnrollment(
-              registration: _registration(
-                statusLabel: 'Inscrito',
-                listingStatus: TournamentListingStatus.open,
+          for (final status in ['Confirmado', 'Pagamento pendente'])
+            MyTournamentsRegistrationRow(
+              enrollment: MyTournamentEnrollment(
+                registration: _registration(
+                  statusLabel: status,
+                  listingStatus: TournamentListingStatus.open,
+                ),
               ),
+              openRow: ValueNotifier(null),
+              onOpen: () {},
+              onMore: () {},
+              onAction: () {},
             ),
-            onTap: () {},
-          ),
-          MyTournamentsOngoingCard(
-            enrollment: MyTournamentEnrollment(
-              registration: _registration(
-                statusLabel: 'Inscrito',
-                listingStatus: TournamentListingStatus.live,
-              ),
-            ),
-            onTap: () {},
-          ),
         ],
       ),
-      // O card já traz o recuo de 20 da lista.
       padding: EdgeInsets.zero,
     ),
     _pieceFinder,
-    ['INSCRITO', '• DIA DO EVENTO'],
-  ),
-  _Screen(
-    'Meus torneios: números dos encerrados',
-    (tester, theme) => _pumpPiece(
-      tester,
-      theme,
-      const MyTournamentsCompletedStats(
-        titlesDisplay: '2',
-        podiumsDisplay: '5',
-        rankingPointsDisplay: '1.240',
-      ),
-    ),
-    find.byType(MyTournamentsCompletedStats),
-    ['1.240'],
-  ),
-  _Screen(
-    'Meus torneios: sugestão com vagas',
-    (tester, theme) => _pumpPiece(
-      tester,
-      theme,
-      MyTournamentsEmptySuggestedCard(
-        tournament: _discovery(),
-        onTap: () {},
-        onRegisterTap: () {},
-      ),
-    ),
-    find.byType(MyTournamentsEmptySuggestedCard),
-    [openTournamentSpotsPriceLabel(_discovery())],
+    // O texto é neutro; só o ponto leva o tom.
+    ['marca'],
   ),
   _Screen(
     'Inscrição: aguardando o parceiro',

@@ -1,16 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
 import 'tournament_discovery_labels.dart';
 import 'tournament_discovery_models.dart';
 import 'tournament_listing_status.dart';
-
-/// Destaque visual do card na lista (protótipo A1).
-enum MyTournamentCardAccent {
-  live,
-  enrolled,
-  neutral,
-}
 
 /// Inscrição do atleta enriquecida com dados do torneio (discovery).
 class MyTournamentEnrollment {
@@ -44,26 +36,6 @@ class MyTournamentEnrollment {
     final start = startDate;
     if (start == null || isCompleted) return false;
     return isTournamentEventDay(startAt: start, endAt: endDate);
-  }
-
-  MyTournamentCardAccent get cardAccent {
-    if (listingStatus == TournamentListingStatus.live || isEventDay) {
-      return MyTournamentCardAccent.live;
-    }
-    if (listingStatus == TournamentListingStatus.open ||
-        listingStatus == TournamentListingStatus.bracketsReady ||
-        listingStatus == TournamentListingStatus.almostFull) {
-      return MyTournamentCardAccent.enrolled;
-    }
-    return MyTournamentCardAccent.neutral;
-  }
-
-  Color get borderColor {
-    return switch (cardAccent) {
-      MyTournamentCardAccent.live => AppColors.live,
-      MyTournamentCardAccent.enrolled => MyTournamentsTokens.gold,
-      MyTournamentCardAccent.neutral => AppColors.surfaceRaised,
-    };
   }
 
   String get statusChipLabel {
@@ -113,7 +85,7 @@ class MyTournamentEnrollment {
       !registration.isPaid && !registration.hasPartialPayment;
 }
 
-/// Tokens visuais da tela Meus torneios (protótipo).
+/// Tokens visuais da tela Meus torneios.
 abstract final class MyTournamentsTokens {
   MyTournamentsTokens._();
 

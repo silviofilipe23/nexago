@@ -1,3 +1,4 @@
+import '../../../core/search/search_keywords.dart';
 import 'tournament_discovery_models.dart';
 import 'tournament_listing_status.dart';
 import 'my_tournaments_models.dart';
@@ -154,15 +155,16 @@ List<MyTournamentEnrollment> sortOngoingEnrollments(
   return copy;
 }
 
-/// Filtro local por nome do torneio.
+/// Filtro local por nome do torneio, sem distinguir acento nem caixa.
 List<MyTournamentEnrollment> filterEnrollmentsByQuery(
   List<MyTournamentEnrollment> enrollments,
   String query,
 ) {
-  final q = query.trim().toLowerCase();
-  if (q.isEmpty) return enrollments;
+  if (query.trim().isEmpty) return enrollments;
+  final q = normalizeSearchTerm(query);
+  if (q.isEmpty) return const [];
   return enrollments
-      .where((e) => e.displayName.toLowerCase().contains(q))
+      .where((e) => normalizeSearchTerm(e.displayName).contains(q))
       .toList();
 }
 

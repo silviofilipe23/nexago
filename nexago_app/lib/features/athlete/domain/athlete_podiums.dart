@@ -10,6 +10,7 @@ class AthletePodium {
     required this.tournamentName,
     required this.place,
     required this.year,
+    this.categoryId,
     this.categoryName,
     this.sportCode,
     this.completedAt,
@@ -22,6 +23,9 @@ class AthletePodium {
   final int place;
 
   final int year;
+
+  /// Categoria do resultado (`tournamentCategoryResults.categoryId`).
+  final String? categoryId;
   final String? categoryName;
   final String? sportCode;
   final DateTime? completedAt;

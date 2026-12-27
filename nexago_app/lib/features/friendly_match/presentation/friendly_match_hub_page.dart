@@ -1,23 +1,36 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:nexago_app/core/layout/nexa_content_width.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:nexago_app/core/layout/nexa_app_bar.dart';
-import 'package:nexago_app/core/theme/app_theme_colors.dart';
-import 'package:nexago_app/core/theme/app_typography.dart';
-import 'package:nexago_app/core/ui/app_snackbar.dart';
-import 'package:nexago_app/core/ui/app_status_views.dart';
 
 import '../../../core/auth/auth_providers.dart';
-import '../../../core/observability/analytics_service.dart';
+import '../../../core/layout/nexa_content_width.dart';
+import '../../../core/router/navigation_helpers.dart';
 import '../../../core/router/routes.dart';
-import '../domain/friendly_match_logic.dart';
-import '../domain/friendly_match_models.dart';
+import '../../../core/theme/app_theme_colors.dart';
+import '../../../core/theme/system_ui_overlay_style.dart';
 import '../domain/friendly_match_providers.dart';
-import 'widgets/friendly_match_card.dart';
-import 'widgets/friendly_match_hub_tabs.dart';
+import '../domain/hub/invite_hub_clock.dart';
+import '../domain/hub/invite_ticket_view.dart';
+import 'widgets/hub_ticket/hub_actions.dart';
+import 'widgets/hub_ticket/hub_backdrop.dart';
+import 'widgets/hub_ticket/hub_group_page.dart';
+import 'widgets/hub_ticket/hub_header.dart';
+import 'widgets/hub_ticket/hub_metrics.dart';
+import 'widgets/hub_ticket/hub_motion.dart';
+import 'widgets/hub_ticket/hub_scroll.dart';
+import 'widgets/hub_ticket/hub_snapshot.dart';
+import 'widgets/hub_ticket/hub_ticket_flow.dart';
+import 'widgets/hub_ticket/hub_ticket_slot.dart';
+import 'widgets/hub_ticket/ticket_card.dart';
+import 'widgets/hub_ticket/ticket_mini.dart';
 
-/// Hub de convites: Recebidos / Enviados / Jogos / Histórico.
+/// Hub de convites no desenho "Bilhete": Recebidos, Enviados, Jogos e
+/// Histórico lado a lado, cada um com a sua rolagem, sob um cabeçalho que
+/// condensa.
 class FriendlyMatchHubPage extends ConsumerStatefulWidget {
   const FriendlyMatchHubPage({super.key});
 
@@ -27,301 +40,211 @@ class FriendlyMatchHubPage extends ConsumerStatefulWidget {
 }
 
 class _FriendlyMatchHubPageState extends ConsumerState<FriendlyMatchHubPage>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
-  String? _busyMatchId;
+    with HubTicketActions {
+  final _scroll = HubScroll();
+
+  /// Âncoras para o "próximo" achar o bilhete na lista.
+  final _anchors = <String, GlobalKey>{};
+  late final Timer _clock;
+  Timer? _highlightTimer;
+  String? _highlighted;
+  String? _lastVisited;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
-    _tabController.addListener(_onTabChanged);
-  }
-
-  void _onTabChanged() {
-    if (!_tabController.indexIsChanging) {
-      setState(() {});
-    }
+    // Os prazos ("restam 2h20") andam mesmo sem nada mudar no servidor.
+    _clock = Timer.periodic(HubMotion.clockTick, (_) => setState(() {}));
   }
 
   @override
   void dispose() {
-    _tabController.removeListener(_onTabChanged);
-    _tabController.dispose();
+    _clock.cancel();
+    _highlightTimer?.cancel();
+    _scroll.dispose();
     super.dispose();
   }
 
-  FriendlyMatchHubTab get _selectedTab =>
-      FriendlyMatchHubTab.values[_tabController.index];
-
-  Future<void> _runMatchAction(
-    FriendlyMatch match,
-    Future<void> Function() action, {
-    String? success,
-  }) async {
-    setState(() => _busyMatchId = match.id);
-    try {
-      await action();
-      if (mounted && success != null) showAppSnackBar(context, success);
-    } on FriendlyMatchActionException catch (e) {
-      if (mounted) showAppSnackBar(context, e.message, isError: true);
-    } catch (_) {
-      if (mounted) {
-        showAppSnackBar(
-          context,
-          'Não foi possível concluir a ação.',
-          isError: true,
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busyMatchId = null);
-    }
-  }
-
-  Future<void> _acceptInvite(FriendlyMatch match) =>
-      _runMatchAction(match, () async {
-        await ref.read(friendlyMatchServiceProvider).acceptInvite(match.id);
-        await ref.read(analyticsServiceProvider).logFriendlyMatchInviteAccepted(
-              wasCounter: match.isCountered,
-            );
-      }, success: friendlyMatchAcceptSuccessMessage(match));
-
-  Future<void> _declineInvite(FriendlyMatch match) => _runMatchAction(
-        match,
-        () => ref.read(friendlyMatchServiceProvider).declineInvite(match.id),
-        success: 'Convite recusado.',
-      );
-
   @override
   Widget build(BuildContext context) {
-    final uid = ref.watch(authProvider).value?.uid ?? '';
-    final theme = Theme.of(context);
-    final receivedCount =
-        ref.watch(friendlyMatchInboxProvider).valueOrNull?.length ?? 0;
-    final sentCount =
-        ref.watch(friendlyMatchOutboxProvider).valueOrNull?.length ?? 0;
-    final gamesCount =
-        ref.watch(friendlyMatchActiveProvider).valueOrNull?.length ?? 0;
-
-    return Scaffold(
-      backgroundColor: context.themeColors.canvas,
-      appBar: NexaAppBar(
-        backgroundColor: context.themeColors.canvas,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        leading: Padding(
-          padding: const EdgeInsets.only(left: 12),
-          child: Center(
-            child: Material(
-              color: context.themeColors.surfaceRaised,
-              borderRadius: BorderRadius.circular(12),
-              child: InkWell(
-                onTap: () => context.pop(),
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
-                  width: 40,
-                  height: 40,
-                  child: Icon(
-                    Icons.chevron_left_rounded,
-                    color: context.themeColors.onSurface,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        centerTitle: false,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'CONVITES PARA JOGAR',
-              style: AppTypography.mono(
-                fontSize: 10,
-                fontWeight: FontWeight.w500,
-                color: context.themeColors.brand,
-                letterSpacing: 1,
-              ),
-            ),
-            Text(
-              'Convites',
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: context.themeColors.onSurface,
-                letterSpacing: -0.3,
-              ),
-            ),
-          ],
-        ),
+    ref.listen(friendlyMatchInboxProvider, (_, next) {
+      final received = next.valueOrNull;
+      if (received != null) pruneFlow(received);
+    });
+    final snapshot = _watchSnapshot();
+    final colors = context.themeColors;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: systemUiOverlayForBrightness(
+        colors.isDark ? Brightness.dark : Brightness.light,
       ),
-      body: NexaReadableInset(
-        builder: (_, inset) => Padding(
-          padding: EdgeInsets.symmetric(horizontal: inset),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              FriendlyMatchHubTabs(
-                controller: _tabController,
-                selected: _selectedTab,
-                receivedCount: receivedCount,
-                sentCount: sentCount,
-                gamesCount: gamesCount,
-                onSelected: (tab) =>
-                    setState(() => _tabController.index = tab.index),
-              ),
-              Expanded(
-                child: TabBarView(
-                  controller: _tabController,
-                  children: [
-                    _MatchListTab(
-                      uid: uid,
-                      sectionTitle: 'NOVO CONVITE',
-                      matchesAsync: ref.watch(friendlyMatchInboxProvider),
-                      emptyIcon: Icons.inbox_rounded,
-                      emptyTitle: 'Nenhum convite por aqui',
-                      emptySubtitle:
-                          'Quando alguém te chamar para jogar, o convite aparece aqui.',
-                      emptyActionLabel: 'Encontrar atletas',
-                      onEmptyAction: () =>
-                          context.push(AppRoutes.athleteDiscover),
-                      highlightPending: true,
-                      showInviteActions: true,
-                      busyMatchId: _busyMatchId,
-                      onAccept: _acceptInvite,
-                      onDecline: _declineInvite,
-                    ),
-                    _MatchListTab(
-                      uid: uid,
-                      sectionTitle: 'AGUARDANDO RESPOSTA',
-                      matchesAsync: ref.watch(friendlyMatchOutboxProvider),
-                      emptyIcon: Icons.send_outlined,
-                      emptyTitle: 'Nenhum convite enviado',
-                      emptySubtitle:
-                          'Encontre um atleta do seu nível e chame para jogar.',
-                      emptyActionLabel: 'Encontrar atletas',
-                      onEmptyAction: () =>
-                          context.push(AppRoutes.athleteDiscover),
-                    ),
-                    _MatchListTab(
-                      uid: uid,
-                      sectionTitle: 'JOGOS MARCADOS',
-                      matchesAsync: ref.watch(friendlyMatchActiveProvider),
-                      emptyIcon: Icons.event_available_outlined,
-                      emptyTitle: 'Nenhum jogo marcado',
-                      emptySubtitle:
-                          'Convites aceitos viram jogos e aparecem aqui e na sua agenda.',
-                      emptyActionLabel: 'Encontrar atletas',
-                      onEmptyAction: () =>
-                          context.push(AppRoutes.athleteDiscover),
-                    ),
-                    _MatchListTab(
-                      uid: uid,
-                      sectionTitle: 'HISTÓRICO',
-                      matchesAsync: ref.watch(friendlyMatchHistoryProvider),
-                      emptyIcon: Icons.history_rounded,
-                      emptyTitle: 'Sem histórico ainda',
-                      emptySubtitle:
-                          'Seus jogos concluídos ficam registrados aqui.',
-                    ),
-                  ],
-                ),
-              ),
-            ],
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: HubMetrics.maxTextScale,
+        child: Scaffold(
+          backgroundColor: colors.canvas,
+          body: NexaReadableInset(
+            builder: (context, inset) => _layers(context, snapshot, inset),
           ),
         ),
       ),
     );
   }
-}
 
-class _MatchListTab extends StatelessWidget {
-  const _MatchListTab({
-    required this.uid,
-    required this.matchesAsync,
-    required this.emptyIcon,
-    required this.emptyTitle,
-    required this.emptySubtitle,
-    this.sectionTitle,
-    this.emptyActionLabel,
-    this.onEmptyAction,
-    this.highlightPending = false,
-    this.showInviteActions = false,
-    this.busyMatchId,
-    this.onAccept,
-    this.onDecline,
-  });
+  HubSnapshot _watchSnapshot() => HubSnapshot.build(
+        matches: {
+          InviteHubGroup.received: ref.watch(friendlyMatchInboxProvider),
+          InviteHubGroup.sent: ref.watch(friendlyMatchOutboxProvider),
+          InviteHubGroup.games: ref.watch(friendlyMatchActiveProvider),
+          InviteHubGroup.history: ref.watch(friendlyMatchHistoryProvider),
+        },
+        flow: flow,
+        uid: ref.watch(authProvider).valueOrNull?.uid ?? '',
+        now: ref.watch(inviteHubClockProvider)(),
+        submittedReviews: ref.watch(friendlyMatchSubmittedReviewsProvider),
+      );
 
-  final String uid;
-  final String? sectionTitle;
-  final AsyncValue<List<FriendlyMatch>> matchesAsync;
-  final IconData emptyIcon;
-  final String emptyTitle;
-  final String emptySubtitle;
-  final String? emptyActionLabel;
-  final VoidCallback? onEmptyAction;
-  final bool highlightPending;
-  final bool showInviteActions;
-  final String? busyMatchId;
-  final Future<void> Function(FriendlyMatch match)? onAccept;
-  final Future<void> Function(FriendlyMatch match)? onDecline;
+  Widget _layers(BuildContext context, HubSnapshot snapshot, double inset) {
+    final top = MediaQuery.paddingOf(context).top;
+    final pending = snapshot.pending;
+    return Stack(
+      children: [
+        HubGlow(scroll: _scroll, topInset: top),
+        Positioned.fill(child: _pages(snapshot, inset)),
+        const HubBottomFade(),
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          child: HubTopVeil(scroll: _scroll, topInset: top),
+        ),
+        Positioned(
+          left: inset,
+          right: inset,
+          top: top,
+          height: HubMetrics.contentTop,
+          child: HubHeader(
+            scroll: _scroll,
+            tabs: snapshot.tabs,
+            pendingCount: pending.length,
+            // Aberta pelo push, pode ser a única tela da pilha.
+            onBack: () => popOrGo(context, AppRoutes.home),
+            onNext: () => _goToNext(pending),
+            onSelect: _select,
+          ),
+        ),
+      ],
+    );
+  }
 
-  @override
-  Widget build(BuildContext context) {
-    return matchesAsync.when(
-      loading: () => const AppLoadingView(),
-      error: (error, _) => const AppInlineErrorView(
-        message: 'Não foi possível carregar os convites.',
-      ),
-      data: (matches) {
-        if (matches.isEmpty) {
-          return AppEmptyView(
-            icon: emptyIcon,
-            title: emptyTitle,
-            subtitle: emptySubtitle,
-            actionLabel: emptyActionLabel,
-            onAction: onEmptyAction,
-          );
-        }
-
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+  Widget _pages(HubSnapshot snapshot, double inset) =>
+      NotificationListener<ScrollMetricsNotification>(
+        onNotification: (_) {
+          _scroll.refresh();
+          return false;
+        },
+        child: PageView(
+          controller: _scroll.pages,
+          physics: const ClampingScrollPhysics(),
           children: [
-            if (sectionTitle != null) ...[
-              Text(
-                sectionTitle!,
-                style: AppTypography.mono(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.1,
-                  color: context.themeColors.onSurfaceMuted,
-                ),
+            for (final group in InviteHubGroup.values)
+              HubGroupPage(
+                key: Key('hub-page-${group.name}'),
+                data: snapshot.of(group),
+                controller: _scroll.listOf(group),
+                sideInset: inset,
+                showHowItWorks:
+                    group == InviteHubGroup.received && snapshot.isBlank,
+                onFindAthletes: () => context.push(AppRoutes.athleteDiscover),
+                ticketBuilder: _slot,
               ),
-              const SizedBox(height: 12),
-            ],
-            for (var i = 0; i < matches.length; i++) ...[
-              if (i > 0) const SizedBox(height: 10),
-              FriendlyMatchCard(
-                match: matches[i],
-                currentUid: uid,
-                highlightPending: highlightPending,
-                busy: busyMatchId == matches[i].id,
-                onTap: () => context.push(
-                  AppRoutes.friendlyMatchDetail.replaceFirst(
-                    ':matchId',
-                    matches[i].id,
-                  ),
-                ),
-                onAccept: showInviteActions && onAccept != null
-                    ? () => onAccept!(matches[i])
-                    : null,
-                onDecline: showInviteActions && onDecline != null
-                    ? () => onDecline!(matches[i])
-                    : null,
-              ),
-            ],
           ],
-        );
-      },
+        ),
+      );
+
+  Widget _slot(HubTicketEntry entry, int index) {
+    final group = entry.view.group;
+    final path = '${group.name}-${entry.id}';
+    return KeyedSubtree(
+      key: _anchors.putIfAbsent(path, GlobalKey.new),
+      child: HubTicketSlot(
+        key: Key('hub-slot-$path'),
+        stage: flow.stageOf(entry.id),
+        child: group == InviteHubGroup.history
+            ? InviteMiniTicket(view: entry.view, onOpen: () => _open(entry))
+            : _ticket(entry, index),
+      ),
+    );
+  }
+
+  Widget _ticket(HubTicketEntry entry, int index) {
+    final stage = flow.stageOf(entry.id);
+    final answered = stage != null && stage != HubTicketStage.sending;
+    return InviteTicket(
+      view: entry.view,
+      onOpen: () => _open(entry),
+      onAccept: () => acceptInvite(entry, index),
+      onDecline: () => declineInvite(entry, index),
+      onAlternative: () => suggestTime(entry, index),
+      onAction: () => runAction(entry),
+      busy: flow.isBusy(entry.id),
+      phase: answered && stage != HubTicketStage.leavingDismissed
+          ? InviteTicketPhase.confirmed
+          : InviteTicketPhase.idle,
+      highlighted: _highlighted == entry.id,
+    );
+  }
+
+  void _open(HubTicketEntry entry) => context.push(
+        AppRoutes.friendlyMatchDetail.replaceFirst(':matchId', entry.id),
+      );
+
+  Future<void> _select(InviteHubGroup group) =>
+      _scroll.goTo(group, animate: !HubMotion.reduced(context));
+
+  /// Vai ao item seguinte da fila, em ciclo: troca de grupo, rola até o
+  /// bilhete e acende o contorno dele.
+  Future<void> _goToNext(List<InviteHubPendingItem> queue) async {
+    if (queue.isEmpty) return;
+    final last = queue.indexWhere((item) => item.matchId == _lastVisited);
+    final next = queue[(last + 1) % queue.length];
+    _lastVisited = next.matchId;
+    await _select(next.group);
+    if (!mounted) return;
+    // O grupo que acabou de entrar só tem medidas depois de desenhado.
+    WidgetsBinding.instance.scheduleFrame();
+    await WidgetsBinding.instance.endOfFrame;
+    // No meio do caminho o dedo pode ter ido para outro grupo.
+    if (!mounted || _scroll.selected != next.group) return;
+    _reveal(next);
+    _highlight(next.matchId);
+  }
+
+  void _reveal(InviteHubPendingItem item) {
+    final anchor = _anchors['${item.group.name}-${item.matchId}'];
+    final box = anchor?.currentContext?.findRenderObject();
+    final list = _scroll.listOf(item.group);
+    if (box == null || !box.attached || !list.hasClients) return;
+    final viewport = RenderAbstractViewport.of(box);
+    final landing = MediaQuery.paddingOf(context).top + HubMetrics.landingTop;
+    final wanted = viewport.getOffsetToReveal(box, 0).offset - landing;
+    final target = wanted < HubMetrics.minLandingScroll
+        ? 0.0
+        : wanted.clamp(0.0, list.position.maxScrollExtent);
+    if (HubMotion.reduced(context)) return list.jumpTo(target);
+    unawaited(
+      list.animateTo(
+        target,
+        duration: HubMotion.reveal,
+        curve: HubMotion.ease,
+      ),
+    );
+  }
+
+  void _highlight(String matchId) {
+    _highlightTimer?.cancel();
+    setState(() => _highlighted = matchId);
+    _highlightTimer = Timer(
+      HubMotion.highlight,
+      () => setState(() => _highlighted = null),
     );
   }
 }

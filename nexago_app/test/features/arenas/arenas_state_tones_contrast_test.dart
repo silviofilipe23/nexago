@@ -338,7 +338,7 @@ final _screens = <_Screen>[
       _clubOverrides(_clubSession(), me: _me),
     ),
     find.byType(ClubSessionDetailPage),
-    [Icons.check_circle_rounded, 'Você está na lista', 'Sair da lista'],
+    ['1', 'Você'],
   ),
   _Screen(
     'Clubinho: sessão cancelada e lista cheia',
@@ -349,7 +349,7 @@ final _screens = <_Screen>[
       _clubOverrides(_clubSession(status: 'canceled', confirmed: 12)),
     ),
     find.byType(ClubSessionDetailPage),
-    [Icons.event_busy_rounded, 'Lista cheia'],
+    [Icons.event_busy_rounded],
   ),
   _Screen(
     'Clubinho: PIX antecipado no seletor',

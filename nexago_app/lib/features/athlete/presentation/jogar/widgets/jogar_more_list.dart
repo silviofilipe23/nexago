@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../../../../../core/theme/app_borders.dart';
+import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_radii.dart';
 import '../../../../../core/theme/app_spacing.dart';
 import '../../../../../core/theme/app_theme_colors.dart';
 import '../../../../../core/theme/app_typography.dart';
+import 'jogar_look.dart';
+
+const double _rowMinHeight = 64;
+const double _iconBox = 40;
+const double _iconGap = 14;
 
 /// Uma linha da lista "Mais jeitos de jogar".
 class JogarMoreItem {
@@ -13,7 +19,7 @@ class JogarMoreItem {
     required this.title,
     required this.description,
     required this.icon,
-    required this.accent,
+    required this.fill,
     required this.onTap,
   });
 
@@ -21,7 +27,9 @@ class JogarMoreItem {
   final String title;
   final String description;
   final IconData icon;
-  final Color accent;
+
+  /// Cor cheia do quadrado do ícone.
+  final Color fill;
   final VoidCallback onTap;
 }
 
@@ -35,15 +43,8 @@ class JogarMoreList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.themeColors;
     if (grid) return _MoreGrid(items: items);
-    return Material(
-      color: colors.surfaceCard,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: AppRadii.lgAll,
-        side: AppBorders.baseSide(colors),
-      ),
+    return _MoreCard(
       child: Column(
         children: [
           for (var i = 0; i < items.length; i++) ...[
@@ -51,12 +52,33 @@ class JogarMoreList extends StatelessWidget {
               Divider(
                 height: 1,
                 thickness: 1,
-                indent: 64,
-                color: AppBorders.baseSide(colors).color,
+                indent: AppSpacing.lg + _iconBox + _iconGap,
+                endIndent: AppSpacing.lg,
+                color: AppBorders.baseSide(context.themeColors).color,
               ),
             _MoreRow(item: items[i]),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _MoreCard extends StatelessWidget {
+  const _MoreCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    return CustomPaint(
+      foregroundPainter: JogarEdgeLight.card(colors),
+      child: Material(
+        color: JogarLook.card(colors),
+        clipBehavior: Clip.antiAlias,
+        borderRadius: BorderRadius.circular(JogarLook.cardRadius),
+        child: child,
       ),
     );
   }
@@ -71,17 +93,8 @@ class _MoreGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.themeColors;
     Widget card(JogarMoreItem item) => Expanded(
-          child: Material(
-            color: colors.surfaceCard,
-            clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(
-              borderRadius: AppRadii.xlAll,
-              side: AppBorders.baseSide(colors),
-            ),
-            child: _MoreRow(item: item, roomy: true),
-          ),
+          child: _MoreCard(child: Center(child: _MoreRow(item: item))),
         );
 
     return Column(
@@ -108,10 +121,9 @@ class _MoreGrid extends StatelessWidget {
 }
 
 class _MoreRow extends StatelessWidget {
-  const _MoreRow({required this.item, this.roomy = false});
+  const _MoreRow({required this.item});
 
   final JogarMoreItem item;
-  final bool roomy;
 
   @override
   Widget build(BuildContext context) {
@@ -119,58 +131,75 @@ class _MoreRow extends StatelessWidget {
     return InkWell(
       key: item.key,
       onTap: item.onTap,
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: roomy ? AppSpacing.lg : AppSpacing.md + 2,
-          vertical: roomy ? AppSpacing.lg : AppSpacing.md,
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: item.accent.withValues(alpha: 0.14),
-                borderRadius: AppRadii.mdAll,
-              ),
-              child: Icon(item.icon, color: item.accent, size: 19),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.title,
-                    style: AppTypography.titleS.copyWith(
-                      fontSize: 15,
-                      color: colors.onSurface,
-                      height: 1.2,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: _rowMinHeight),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.md,
+          ),
+          child: Row(
+            children: [
+              _MoreIcon(icon: item.icon, fill: item.fill),
+              const SizedBox(width: _iconGap),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.title,
+                      style: AppTypography.titleM.copyWith(
+                        height: 1.25,
+                        fontWeight: FontWeight.w600,
+                        color: colors.onSurface,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    item.description,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.bodyS.copyWith(
-                      fontSize: 12,
-                      height: 1.3,
-                      color: colors.onSurfaceMuted,
+                    const SizedBox(height: 2),
+                    Text(
+                      item.description,
+                      style: AppTypography.bodyS.copyWith(
+                        letterSpacing: 0,
+                        fontSize: 13,
+                        height: 1.3,
+                        color: colors.onSurfaceMuted,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 20,
-              color: colors.onSurfaceMuted,
-            ),
-          ],
+              const SizedBox(width: AppSpacing.sm),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 20,
+                color: colors.onSurfaceMuted,
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+}
+
+class _MoreIcon extends StatelessWidget {
+  const _MoreIcon({required this.icon, required this.fill});
+
+  final IconData icon;
+  final Color fill;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: _iconBox,
+        height: _iconBox,
+        decoration: BoxDecoration(
+          borderRadius: AppRadii.mdAll,
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color.lerp(fill, AppColors.white, 0.22)!, fill],
+            stops: const [0, 0.6],
+          ),
+        ),
+        child: Icon(icon, size: 22, color: JogarLook.onVivid),
+      );
 }

@@ -4,6 +4,8 @@ import 'package:nexago_app/core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import 'package:nexago_app/features/arenas/domain/pelada.dart';
 import 'package:nexago_app/features/arenas/presentation/widgets/pelada/pelada_widgets.dart';
+import 'package:nexago_app/features/arenas/presentation/widgets/pelada/sumula/sumula_look.dart';
+import 'package:nexago_app/features/arenas/presentation/widgets/pelada/sumula/sumula_marks.dart';
 
 import '../../core/theme/state_tone_contrast.dart';
 
@@ -100,6 +102,17 @@ List<String> expectPeladaMarksVisible(WidgetTester tester, Finder within) {
 
   if (colors.isDark) return checked;
   final border = PeladaStyle.pendingBorder(colors);
+  void expectBorder(Color stroke, Color inside, Color outside) {
+    for (final (where, bg) in [('card', inside), ('fundo', outside)]) {
+      expect(
+        contrastRatio(stroke, bg),
+        greaterThanOrEqualTo(3.0),
+        reason: 'Borda pendente ($stroke) contra o $where $bg',
+      );
+    }
+    checked.add('borda pendente');
+  }
+
   for (final material in find
       .descendant(of: within, matching: find.byType(Material))
       .evaluate()) {
@@ -109,14 +122,54 @@ List<String> expectPeladaMarksVisible(WidgetTester tester, Finder within) {
     final outside = backdropOf(material);
     final inside = Color.alphaBlend(widget.color!, outside);
     final stroke = Color.alphaBlend(border, inside);
-    for (final (where, bg) in [('card', inside), ('fundo', outside)]) {
-      expect(
-        contrastRatio(stroke, bg),
-        greaterThanOrEqualTo(3.0),
-        reason: 'Borda pendente ($stroke) contra o $where $bg',
-      );
+    expectBorder(stroke, inside, outside);
+  }
+  // Na lista (súmula) o contorno é desenhado por cima do cartão.
+  for (final paint in find
+      .descendant(of: within, matching: find.byType(CustomPaint))
+      .evaluate()) {
+    final edge = (paint.widget as CustomPaint).foregroundPainter;
+    if (edge is! SumulaEdge || edge.top != border) continue;
+    expect(edge.bottom, border, reason: 'A borda é igual em toda a volta');
+    final outside = backdropOf(paint);
+    final inside = SumulaLook.card(colors);
+    expectBorder(Color.alphaBlend(border, inside), inside, outside);
+  }
+  return checked;
+}
+
+/// Confere todo texto sob [within] contra o fundo em que está, a 4,5:1,
+/// qualquer que seja a cor. Ficam de fora os ícones e as iniciais dos avatares
+/// (a cor sai do id de cada pessoa, igual no app inteiro). Devolve os trechos
+/// conferidos.
+List<String> expectSumulaTextLegible(WidgetTester tester, Finder within) {
+  final checked = <String>[];
+  for (final rich in find
+      .descendant(of: within, matching: find.byType(RichText))
+      .evaluate()) {
+    if (rich.findAncestorWidgetOfExactType<Icon>() != null ||
+        rich.findAncestorWidgetOfExactType<SumulaFace>() != null) {
+      continue;
     }
-    checked.add('borda pendente');
+    final bg = backdropOf(rich);
+    void visit(InlineSpan span, Color? inherited) {
+      final color = span.style?.color ?? inherited;
+      if (span is! TextSpan) return;
+      final text = span.text ?? '';
+      if (text.trim().isNotEmpty) {
+        expect(
+          contrastRatio(color!, bg),
+          greaterThanOrEqualTo(4.5),
+          reason: '"$text" ($color) sobre $bg',
+        );
+        checked.add(text);
+      }
+      for (final child in span.children ?? const <InlineSpan>[]) {
+        visit(child, color);
+      }
+    }
+
+    visit((rich.widget as RichText).text, null);
   }
   return checked;
 }

@@ -8,6 +8,8 @@ import 'package:nexago_app/core/time/nexago_event_timezone.dart';
 import 'package:nexago_app/features/arenas/domain/booking_result_record.dart';
 import 'package:nexago_app/features/arenas/domain/booking_result_record_providers.dart';
 import 'package:nexago_app/features/arenas/domain/pelada.dart';
+import 'package:nexago_app/features/arenas/presentation/peladas_list.dart';
+import 'package:nexago_app/features/arenas/presentation/widgets/pelada/sumula/peladas_month_header.dart';
 import 'package:nexago_app/features/athlete/domain/match_history/athlete_match_history_models.dart';
 import 'package:nexago_app/features/athlete/domain/match_history/athlete_match_history_providers.dart';
 import 'package:nexago_app/features/athlete/presentation/athlete_match_history_page.dart';
@@ -213,10 +215,12 @@ void main() {
         expect(
           checked,
           containsAll([
-            for (final s in peladas) peladaStatusTag(s).label,
+            // O selo sai só da confirmada: é nas outras que ele diz algo.
+            for (final s in peladas.skip(1)) peladaStatusTag(s).label,
             '${peladaMineOf(peladas.first, 'u1')!.wins}V',
           ]),
         );
+        expect(find.text(peladaStatusTag(peladas.first).label), findsNothing);
         // Pendente e contestada ganham a borda; no escuro ela fica de fora
         // da conta (amarela a 25%, como sempre foi).
         expect(
@@ -243,14 +247,20 @@ void main() {
           ],
         );
 
-        final header = find.byType(MatchHistoryMonthHeader);
+        final header = find.byType(PeladasMonthHeader);
         expect(header, findsOneWidget);
-        final title = tester.widget<MatchHistoryMonthHeader>(header).title;
-        _expectLegible(
-          _richTextColor(tester, find.text(title)),
-          _pageBackground(tester),
-          'Título do mês das peladas',
-        );
+        for (final text in tester.widgetList<RichText>(
+          find.descendant(of: header, matching: find.byType(RichText)),
+        )) {
+          text.text.visitChildren((span) {
+            _expectLegible(
+              span.style?.color ?? text.text.style!.color!,
+              _pageBackground(tester),
+              'Cabeçalho do mês das peladas',
+            );
+            return true;
+          });
+        }
       });
 
       testWidgets('aba Peladas: vazio legível sobre o fundo', (tester) async {
@@ -286,14 +296,25 @@ void main() {
         expect(
           checked,
           containsAll([
-            // Resumo do ano (sobre o gradiente) e as caixas de números.
-            'horário jogado · ${peladaHoursLabel(saved.minutes)} em quadra',
+            '${mine.wins}V',
+          ]),
+        );
+        // O resto da súmula não usa os tons de [PeladaStyle]: confere tudo.
+        expect(
+          expectSumulaTextLegible(tester, find.byType(PeladasListContent)),
+          containsAll([
+            // Resumo do ano.
+            'horário jogado',
+            peladaHoursLabel(saved.minutes),
+            'em quadra',
+            'Jogos',
             'Mais jogada: ',
-            'JOGOS',
             // Linha da pelada.
-            peladaDayParts(saved).weekday,
-            '${peladaTimeRange(saved)} · Quadra 1',
-            'saldo ${peladaBalanceLabel(mine.balance)}',
+            '${peladaDayParts(saved).weekday} ${peladaDayParts(saved).day}',
+            peladaTimeRange(saved),
+            ' · Quadra 1',
+            'saldo ',
+            peladaBalanceLabel(mine.balance),
             'de ${mine.teamsCount}',
           ]),
         );

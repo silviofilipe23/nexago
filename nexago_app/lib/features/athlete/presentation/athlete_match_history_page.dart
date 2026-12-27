@@ -128,28 +128,45 @@ class _ReadyBody extends ConsumerWidget {
             year: DateTime.now().year,
           ).sessions;
 
+    // As Peladas vão de borda a borda (o vidro do filtro delas também) e
+    // cuidam das próprias margens; o resto fica nas margens da lista.
+    const side = 20.0;
+    const bottom = 32.0;
+    final isPeladas = tab == MatchHistoryTab.peladas;
+
     return NexaReadableInset(
         builder: (_, inset) => ListView(
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 32)
-                  .add(EdgeInsets.symmetric(horizontal: inset)),
+              padding: EdgeInsets.fromLTRB(
+                isPeladas ? 0 : side + inset,
+                8,
+                isPeladas ? 0 : side + inset,
+                bottom,
+              ),
               children: [
-                MatchHistoryTabSwitcher(
-                  tab: tab,
-                  matchCount: derived.matchCount,
-                  tournamentCount: derived.tournamentCount,
-                  peladaCount: peladaCount,
-                  onTabChanged: (t) {
-                    ref.read(matchHistoryTabProvider.notifier).state = t;
-                    if (t == MatchHistoryTab.peladas) {
-                      logPelada(ref, (a) => a.logPeladasTabViewed());
-                    }
-                  },
+                Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: isPeladas ? side + inset : 0,
+                  ),
+                  child: MatchHistoryTabSwitcher(
+                    tab: tab,
+                    matchCount: derived.matchCount,
+                    tournamentCount: derived.tournamentCount,
+                    peladaCount: peladaCount,
+                    onTabChanged: (t) {
+                      ref.read(matchHistoryTabProvider.notifier).state = t;
+                      if (t == MatchHistoryTab.peladas) {
+                        logPelada(ref, (a) => a.logPeladasTabViewed());
+                      }
+                    },
+                  ),
                 ),
                 SizedBox(height: 16),
-                if (tab == MatchHistoryTab.peladas)
+                if (isPeladas)
                   MyPeladasTab(
-                      onReserve: () =>
-                          openDiscoverReservarTab(context, ref: ref))
+                    inset: inset,
+                    trailing: bottom,
+                    onReserve: () => openDiscoverReservarTab(context, ref: ref),
+                  )
                 else if (tab == MatchHistoryTab.matches) ...[
                   MatchHistorySeasonCard(summary: bundle.seasonSummary),
                   SizedBox(height: 16),

@@ -16,9 +16,9 @@ import '../domain/booking_result_record.dart';
 import '../domain/booking_result_record_providers.dart';
 import '../domain/booking_social_unlock.dart';
 import '../domain/pelada.dart';
-import 'booking_result_page.dart';
 import 'lancar_placar/lancar_placar_page.dart';
 import 'pelada_analytics.dart';
+import 'pelada_share.dart';
 import 'widgets/booking_story/booking_story_editor.dart';
 import 'widgets/pelada/pelada_widgets.dart';
 
@@ -103,18 +103,8 @@ class _PeladaDetailPageState extends ConsumerState<PeladaDetailPage> {
     }
   }
 
-  void _share(SavedBookingResult saved) {
-    logPelada(ref, (a) => a.logPeladaShared());
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute<void>(
-        builder: (_) => BookingResultPage(
-          args: saved.toStoryArgs(),
-          presetResult: saved.result,
-          presetSport: saved.sport,
-        ),
-      ),
-    );
-  }
+  void _share(SavedBookingResult saved) =>
+      sharePeladaResult(context, ref, saved);
 
   void _openBooking(SavedBookingResult saved) {
     final start = saved.playedAt;

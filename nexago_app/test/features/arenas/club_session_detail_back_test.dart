@@ -90,7 +90,7 @@ void main() {
     await _abrirComoPush(tester, session: _sessao());
     expect(find.text('Clubinho da Manhã'), findsWidgets);
 
-    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.tap(find.byTooltip('Voltar'));
     await tester.pumpAndSettle();
 
     expect(find.text('HOME'), findsOneWidget);

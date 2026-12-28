@@ -108,6 +108,24 @@ Color jogarDestinationAccent(BuildContext context, JogarDestination d) {
   };
 }
 
+/// Cor cheia do quadrado do ícone na lista "Mais jeitos de jogar". A mesma nos
+/// dois temas: quem precisa de contraste é o ícone escuro por cima dela, não o
+/// card.
+Color jogarDestinationFill(JogarDestination d) => switch (d) {
+      JogarDestination.courts ||
+      JogarDestination.peladas ||
+      JogarDestination.favoriteArenas =>
+        AppColors.brand,
+      JogarDestination.clubinho ||
+      JogarDestination.schedulePlans =>
+        AppColors.win,
+      JogarDestination.tournaments ||
+      JogarDestination.waitlist =>
+        AppColors.pending,
+      JogarDestination.boraJogar => _boraJogarDark,
+      JogarDestination.classes => _classesDark,
+    };
+
 /// Abre o jeito de jogar. Reservar quadra troca a vista da própria aba (o
 /// mapa mora nela); o resto empilha a tela que já existe.
 void openJogarDestination(

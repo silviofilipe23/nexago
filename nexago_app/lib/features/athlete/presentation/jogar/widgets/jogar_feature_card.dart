@@ -1,138 +1,108 @@
 import 'package:flutter/material.dart';
 
 import '../../../../../core/theme/app_colors.dart';
-import '../../../../../core/theme/app_motion.dart';
-import '../../../../../core/theme/app_radii.dart';
+import '../../../../../core/theme/app_spacing.dart';
 import '../../../../../core/theme/app_typography.dart';
 import 'jogar_badge_pill.dart';
+import 'jogar_look.dart';
+import 'jogar_pressable.dart';
 
-/// A foto sempre fica escura por baixo do texto, nos dois temas: o card lê
-/// como uma capa, não como superfície do tema.
-const _scrim = Color(0xFF0E0E11);
-const _onPhoto = Color(0xFFF4F4F6);
-const _onPhotoMuted = Color(0xFFA1A1AE);
-const _chipOnPhoto = Color(0xFF24242A);
-const double _pressedScale = 0.97;
-const double _padding = 16;
+/// Fundo sob a foto. O card fica escuro nos dois temas: lê como uma capa, não
+/// como superfície do tema.
+const Color _ground = Color(0xFF17130F);
 
-/// Card com foto do hub Jogar (Reservar quadra, Torneios e ligas): ícone e
-/// selo em cima, título e descrição embaixo, seta à direita.
-class JogarFeatureCard extends StatefulWidget {
+/// Enquadramento da foto em pé (2:3), presa à direita: a taça inteira ao lado
+/// do texto.
+const double _photoWidth = 280;
+const double _photoTop = -40;
+const double _photoRight = -84;
+
+/// Card com foto da superfície (Torneios e ligas): ícone e selo em cima,
+/// título e descrição embaixo, foto à direita.
+class JogarFeatureCard extends StatelessWidget {
   const JogarFeatureCard({
     super.key,
     required this.title,
     required this.description,
     required this.icon,
     required this.imageAsset,
-    required this.height,
     required this.onTap,
+    this.minHeight = 146,
     this.badge,
-    this.highlighted = false,
-    this.largeTitle = false,
   });
 
   final String title;
   final String description;
   final IconData icon;
   final String imageAsset;
-  final double height;
   final VoidCallback onTap;
+
+  /// Mínima: com fonte grande o card cresce em vez de cortar o texto.
+  final double minHeight;
   final String? badge;
-
-  /// O card principal (Reservar quadra): ícone laranja cheio, contorno
-  /// laranja, seta laranja e selo verde com ponto ("agora").
-  final bool highlighted;
-
-  /// Título maior no tablet, onde o card é mais alto.
-  final bool largeTitle;
-
-  @override
-  State<JogarFeatureCard> createState() => _JogarFeatureCardState();
-}
-
-class _JogarFeatureCardState extends State<JogarFeatureCard> {
-  bool _pressed = false;
-
-  void _setPressed(bool value) {
-    if (_pressed == value) return;
-    setState(() => _pressed = value);
-  }
 
   @override
   Widget build(BuildContext context) {
-    final highlighted = widget.highlighted;
-    final badge = widget.badge;
-
-    return Semantics(
-      button: true,
-      label: badge == null
-          ? '${widget.title}. ${widget.description}'
-          : '${widget.title}, $badge. ${widget.description}',
-      excludeSemantics: true,
-      onTap: widget.onTap,
-      child: AnimatedScale(
-        scale: _pressed ? _pressedScale : 1,
-        duration: AppMotion.fast,
-        curve: AppMotion.curve,
-        child: SizedBox(
-          height: widget.height,
-          child: Material(
-            color: _scrim,
-            clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(
-              borderRadius: AppRadii.xlAll,
-              side: BorderSide(
-                color: highlighted
-                    ? AppColors.brand.withValues(alpha: 0.3)
-                    : _onPhoto.withValues(alpha: 0.1),
+    final badge = this.badge;
+    return JogarPressable(
+      semanticLabel: jogarDoorSemanticLabel(
+        title: title,
+        description: description,
+        badge: badge,
+      ),
+      onTap: onTap,
+      edge: JogarEdgeLight(
+        radius: BorderRadius.circular(JogarLook.cardRadius),
+        top: AppColors.white.withValues(alpha: 0.13),
+        bottom: AppColors.white.withValues(alpha: 0.05),
+      ),
+      background: _Photo(asset: imageAsset),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: minHeight),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Icon(icon, size: 24, color: AppColors.pending),
+                  if (badge != null) ...[
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: JogarBadgePill(
+                        label: badge,
+                        color: AppColors.pending,
+                      ),
+                    ),
+                  ],
+                ],
               ),
-            ),
-            child: Ink(
-              decoration: BoxDecoration(
-                image: DecorationImage(
-                  image: AssetImage(widget.imageAsset),
-                  fit: BoxFit.cover,
-                ),
-              ),
-              child: InkWell(
-                onTap: widget.onTap,
-                onHighlightChanged: _setPressed,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.bottomCenter,
-                      end: Alignment.topCenter,
-                      colors: [
-                        _scrim,
-                        _scrim.withValues(alpha: 0.7),
-                        _scrim.withValues(alpha: 0.3),
-                      ],
+              const SizedBox(height: AppSpacing.md),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AppTypography.displayL.copyWith(
+                      fontSize: 25,
+                      height: 1.2,
+                      color: JogarLook.onPhoto,
                     ),
                   ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(_padding),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        _TopRow(
-                          large: widget.largeTitle,
-                          icon: widget.icon,
-                          badge: badge,
-                          highlighted: highlighted,
-                        ),
-                        _BottomRow(
-                          title: widget.title,
-                          description: widget.description,
-                          highlighted: highlighted,
-                          largeTitle: widget.largeTitle,
-                        ),
-                      ],
+                  const SizedBox(height: 3),
+                  Text(
+                    description,
+                    style: AppTypography.bodyM.copyWith(
+                      letterSpacing: 0,
+                      height: 1.35,
+                      color: JogarLook.onPhotoMuted,
                     ),
                   ),
-                ),
+                ],
               ),
-            ),
+            ],
           ),
         ),
       ),
@@ -140,113 +110,51 @@ class _JogarFeatureCardState extends State<JogarFeatureCard> {
   }
 }
 
-class _TopRow extends StatelessWidget {
-  const _TopRow({
-    required this.large,
-    required this.icon,
-    required this.badge,
-    required this.highlighted,
-  });
+class _Photo extends StatelessWidget {
+  const _Photo({required this.asset});
 
-  final bool large;
-  final IconData icon;
-  final String? badge;
-  final bool highlighted;
+  final String asset;
 
   @override
   Widget build(BuildContext context) {
-    final badge = this.badge;
-    return Row(
+    final growth =
+        (MediaQuery.textScalerOf(context).scale(10) / 10 - 1).clamp(0.0, 0.6);
+    return Stack(
+      clipBehavior: Clip.none,
       children: [
-        Container(
-          width: large ? 40 : 36,
-          height: large ? 40 : 36,
-          decoration: BoxDecoration(
-            color: highlighted ? AppColors.brand : _chipOnPhoto,
-            borderRadius: AppRadii.mdAll,
-            border: highlighted
-                ? null
-                : Border.all(color: _onPhoto.withValues(alpha: 0.1)),
-          ),
-          child: Icon(
-            icon,
-            size: large ? 21 : 19,
-            color: highlighted ? const Color(0xFF1A0700) : AppColors.brand,
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Align(
-            alignment: Alignment.centerRight,
-            heightFactor: 1,
-            child: badge == null
-                ? null
-                : JogarBadgePill(
-                    label: badge,
-                    color: highlighted ? AppColors.win : AppColors.brand,
-                    background: _scrim.withValues(alpha: 0.8),
-                    showDot: highlighted,
-                  ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _BottomRow extends StatelessWidget {
-  const _BottomRow({
-    required this.title,
-    required this.description,
-    required this.highlighted,
-    required this.largeTitle,
-  });
-
-  final String title;
-  final String description;
-  final bool highlighted;
-  final bool largeTitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.titleM.copyWith(
-                  fontSize: largeTitle ? 22 : 18,
-                  height: 1.25,
-                  fontWeight: FontWeight.w700,
-                  color: _onPhoto,
-                ),
+        const Positioned.fill(child: ColoredBox(color: _ground)),
+        Positioned(
+          top: _photoTop,
+          right: _photoRight,
+          width: _photoWidth,
+          // A foto nasce do fundo pela esquerda. Com fonte grande o selo
+          // entra nela, então ela demora mais a aparecer.
+          child: DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [_ground, _ground.withValues(alpha: 0)],
+                stops: [growth, (0.36 + growth * 1.2).clamp(0, 1)],
               ),
-              const SizedBox(height: 2),
-              Text(
-                description,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTypography.bodyS.copyWith(
-                  fontSize: 13,
-                  height: 1.35,
-                  color: _onPhotoMuted,
-                ),
-              ),
-            ],
+            ),
+            child: Image.asset(asset, excludeFromSemantics: true),
           ),
         ),
-        const SizedBox(width: 8),
-        Icon(
-          Icons.arrow_forward_rounded,
-          size: 20,
-          color: highlighted ? AppColors.brand : _onPhotoMuted,
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.bottomCenter,
+                end: Alignment.topCenter,
+                colors: [
+                  _ground.withValues(alpha: 0.9),
+                  _ground.withValues(alpha: 0.45),
+                  _ground.withValues(alpha: 0),
+                ],
+                stops: const [0, 0.4, 0.7],
+              ),
+            ),
+          ),
         ),
       ],
     );

@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
 
-import '../../../../../core/theme/app_borders.dart';
-import '../../../../../core/theme/app_motion.dart';
-import '../../../../../core/theme/app_radii.dart';
+import '../../../../../core/theme/app_spacing.dart';
 import '../../../../../core/theme/app_theme_colors.dart';
 import '../../../../../core/theme/app_typography.dart';
 import 'jogar_badge_pill.dart';
+import 'jogar_look.dart';
+import 'jogar_pressable.dart';
 
-const double _pressedScale = 0.97;
+const double _minHeight = 116;
+const double _iconSize = 30;
 
-/// Card compacto do hub Jogar (Clubinho, Bora Jogar): ícone com a cor do
-/// jeito de jogar e selo em cima, título e descrição embaixo.
-class JogarCompactCard extends StatefulWidget {
+/// Mancha de cor atrás do ícone.
+const double _glowRadius = 130;
+
+/// Card compacto do hub Jogar (Clubinho, Bora Jogar): fundo tingido pela cor
+/// do jeito de jogar, ícone e selo em cima, título e descrição embaixo.
+class JogarCompactCard extends StatelessWidget {
   const JogarCompactCard({
     super.key,
     required this.title,
@@ -20,7 +24,7 @@ class JogarCompactCard extends StatefulWidget {
     required this.accent,
     required this.onTap,
     this.badge,
-    this.roomy = false,
+    this.badgeFilled = false,
   });
 
   final String title;
@@ -30,135 +34,107 @@ class JogarCompactCard extends StatefulWidget {
   final VoidCallback onTap;
   final String? badge;
 
-  /// Tablet: mais respiro, descrição em duas linhas e seta à direita.
-  final bool roomy;
-
-  @override
-  State<JogarCompactCard> createState() => _JogarCompactCardState();
-}
-
-class _JogarCompactCardState extends State<JogarCompactCard> {
-  bool _pressed = false;
-
-  void _setPressed(bool value) {
-    if (_pressed == value) return;
-    setState(() => _pressed = value);
-  }
+  /// Selo em pílula cheia: o que espera ação do atleta.
+  final bool badgeFilled;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
-    final badge = widget.badge;
-    final roomy = widget.roomy;
-    final padding = roomy ? 16.0 : 12.0;
+    final badge = this.badge;
 
-    return Semantics(
-      button: true,
-      label: badge == null
-          ? '${widget.title}. ${widget.description}'
-          : '${widget.title}, $badge. ${widget.description}',
-      excludeSemantics: true,
-      onTap: widget.onTap,
-      child: AnimatedScale(
-        scale: _pressed ? _pressedScale : 1,
-        duration: AppMotion.fast,
-        curve: AppMotion.curve,
-        child: Material(
-          color: colors.surfaceCard,
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: AppRadii.xlAll,
-            side: AppBorders.baseSide(colors),
+    return JogarPressable(
+      semanticLabel: jogarDoorSemanticLabel(
+        title: title,
+        description: description,
+        badge: badge,
+      ),
+      onTap: onTap,
+      edge: JogarEdgeLight.card(colors),
+      background: _Tint(accent: accent),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: _minHeight),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: 14,
           ),
-          child: InkWell(
-            onTap: widget.onTap,
-            onHighlightChanged: _setPressed,
-            child: Padding(
-              padding: EdgeInsets.all(padding),
-              child: Column(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Icon(icon, size: _iconSize, color: accent),
+                  const SizedBox(width: AppSpacing.sm),
+                  if (badge != null)
+                    Expanded(
+                      child: JogarBadgePill(
+                        label: badge,
+                        alignment: Alignment.centerRight,
+                        color: badgeFilled ? _onAccent(colors) : accent,
+                        fill: badgeFilled ? accent : null,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: roomy ? 40 : 36,
-                        height: roomy ? 40 : 36,
-                        decoration: BoxDecoration(
-                          color: widget.accent.withValues(alpha: 0.15),
-                          borderRadius: AppRadii.mdAll,
-                        ),
-                        child: Icon(
-                          widget.icon,
-                          size: roomy ? 21 : 19,
-                          color: widget.accent,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          heightFactor: 1,
-                          child: badge == null
-                              ? null
-                              : JogarBadgePill(
-                                  label: badge,
-                                  color: widget.accent,
-                                  // Celular: só o número colorido, como no
-                                  // protótipo; tablet: pílula.
-                                  background: roomy
-                                      ? widget.accent.withValues(alpha: 0.12)
-                                      : Colors.transparent,
-                                  dense: !roomy,
-                                ),
-                        ),
-                      ),
-                    ],
+                  Text(
+                    title,
+                    style: AppTypography.titleM.copyWith(
+                      fontSize: 17,
+                      height: 1.25,
+                      color: colors.onSurface,
+                    ),
                   ),
-                  SizedBox(height: roomy ? 16 : 12),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              widget.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.titleS.copyWith(
-                                fontSize: roomy ? 18 : 16,
-                                height: 1.25,
-                                fontWeight: FontWeight.w700,
-                                color: colors.onSurface,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              widget.description,
-                              maxLines: roomy ? 2 : 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.bodyS.copyWith(
-                                fontSize: 13,
-                                height: 1.35,
-                                color: colors.onSurfaceMuted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (roomy) ...[
-                        const SizedBox(width: 8),
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          size: 20,
-                          color: colors.onSurfaceMuted,
-                        ),
-                      ],
-                    ],
+                  const SizedBox(height: 3),
+                  Text(
+                    description,
+                    style: AppTypography.bodyS.copyWith(
+                      letterSpacing: 0,
+                      fontSize: 13,
+                      color: colors.onSurfaceMuted,
+                    ),
                   ),
                 ],
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// No escuro a cor do destino é clara; no claro, profunda.
+  static Color _onAccent(AppThemeColors colors) =>
+      colors.isDark ? JogarLook.onVivid : colors.white;
+}
+
+class _Tint extends StatelessWidget {
+  const _Tint({required this.accent});
+
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.themeColors;
+    final strength = colors.isDark ? 0.30 : 0.18;
+    return LayoutBuilder(
+      builder: (context, constraints) => ColoredBox(
+        color: JogarLook.card(colors),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: const Alignment(-0.66, -0.55),
+              radius: _glowRadius / constraints.biggest.shortestSide,
+              colors: [
+                accent.withValues(alpha: strength),
+                accent.withValues(alpha: strength * 0.3),
+                accent.withValues(alpha: 0),
+              ],
+              stops: const [0, 0.55, 1],
             ),
           ),
         ),

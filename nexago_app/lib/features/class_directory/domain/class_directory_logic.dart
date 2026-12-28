@@ -114,6 +114,14 @@ bool directoryLevelMatches(String level, Set<String> codes) {
   return codes.any((c) => folded == c || folded.startsWith(c));
 }
 
+/// A turma é do nível do atleta? [athleteLevel] é o código de turma
+/// (`intermediario`); `null` = atleta sem nível no perfil.
+bool isAthleteClassLevel(String level, String? athleteLevel) {
+  // Sem código, `directoryLevelMatches` casaria com qualquer turma.
+  final code = athleteLevel?.trim() ?? '';
+  return code.isNotEmpty && directoryLevelMatches(level, {code});
+}
+
 /// Esporte da turma casa com o chip? Compara sem acento (a arena grava o
 /// rótulo, o CT às vezes o código).
 bool directorySportMatches(List<String> sports, String? sport) {

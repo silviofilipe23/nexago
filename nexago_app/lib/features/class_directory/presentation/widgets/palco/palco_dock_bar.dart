@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_theme_colors.dart';
-import '../../../../arenas/presentation/widgets/pelada/sumula/peladas_glass.dart';
 import '../../../../arenas/presentation/widgets/pelada/sumula/sumula_look.dart'
     show SumulaType, sumulaTextWidth;
 import '../../../../arenas/presentation/widgets/pelada/sumula/sumula_pressable.dart';
 import '../../../../athlete/presentation/jogar/widgets/jogar_look.dart';
 import '../../../domain/class_provider_palco.dart';
 import '../imersiva/class_look.dart';
+import 'palco_dock_glass.dart';
 import 'palco_glyph.dart';
 import 'palco_look.dart';
 import 'palco_text.dart';
@@ -43,7 +43,7 @@ class PalcoDockBar extends StatelessWidget {
   static const double _titleShrink = 0.85;
 
   @override
-  Widget build(BuildContext context) => _DockGlass(
+  Widget build(BuildContext context) => PalcoDockGlass(
         child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: PalcoLook.maxFixedTextScale,
           child: LayoutBuilder(
@@ -109,93 +109,6 @@ class PalcoDockBar extends StatelessWidget {
           ],
         ),
       );
-}
-
-/// Vidro com o fio de luz, e a sombra só por fora: por baixo ela sujaria o
-/// desfoque.
-class _DockGlass extends StatelessWidget {
-  const _DockGlass({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    final radius = BorderRadius.circular(PalcoLook.dockRadius);
-    Color white(double alpha) =>
-        AppColors.white.withValues(alpha: colors.isDark ? alpha : 0);
-    return CustomPaint(
-      painter: _DockShadow(
-        AppColors.black.withValues(alpha: colors.isDark ? 0.55 : 0.18),
-      ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: BackdropFilter(
-          filter: PeladasGlass.blur(1),
-          child: CustomPaint(
-            foregroundPainter: PalcoLook.edge(
-              colors,
-              radius: PalcoLook.dockRadius,
-              top: 0.28,
-              bottom: 0.11,
-            ),
-            child: ColoredBox(
-              color: PalcoLook.dock(colors),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: const Alignment(-0.6, -3),
-                    end: const Alignment(0.6, 3),
-                    colors: [white(0.15), white(0.05)],
-                    stops: const [0, 0.55],
-                  ),
-                ),
-                child: child,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DockShadow extends CustomPainter {
-  const _DockShadow(this.color);
-
-  final Color color;
-
-  static const double _drop = 18;
-  static const double _blur = 40;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final dock = RRect.fromRectAndRadius(
-      Offset.zero & size,
-      const Radius.circular(PalcoLook.dockRadius),
-    );
-    canvas
-      ..save()
-      ..clipPath(
-        Path()
-          ..fillType = PathFillType.evenOdd
-          ..addRect(dock.outerRect.inflate(2 * _blur))
-          ..addRRect(dock),
-      )
-      ..drawRRect(
-        dock.shift(const Offset(0, _drop)),
-        Paint()
-          ..color = color
-          ..maskFilter = MaskFilter.blur(
-            BlurStyle.normal,
-            Shadow.convertRadiusToSigma(_blur),
-          ),
-      )
-      ..restore();
-  }
-
-  @override
-  bool shouldRepaint(_DockShadow old) => old.color != color;
 }
 
 /// "Vôlei Intermediário A" e "Seg 19:00 · Experimental grátis". Ao trocar de

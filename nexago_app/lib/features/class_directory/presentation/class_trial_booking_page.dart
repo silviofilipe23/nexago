@@ -2,47 +2,57 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/layout/nexa_content_width.dart';
+import '../../../core/errors/friendly_error_message.dart';
 import '../../../core/links/open_external_url.dart';
 import '../../../core/router/routes.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme_colors.dart';
-import '../../../core/theme/app_typography.dart';
-import '../../arena/domain/aulas/arena_class_logic.dart';
+import '../../../core/time/nexago_event_timezone.dart';
+import '../../../core/ui/app_snackbar.dart';
 import '../../arenas/domain/arena_booking_success_actions.dart';
+import '../../arenas/presentation/widgets/pelada/sumula/sumula_look.dart'
+    show SumulaTextScale;
 import '../../athlete_training/application/athlete_training_providers.dart';
-import '../../athlete_training/domain/class_presence.dart' show classLevelLabel;
-import '../../professor_links/presentation/widgets/professor_links_ui.dart';
-import '../../professor_mode/presentation/widgets/professor_students_widgets.dart'
-    show ProfessorMutedText;
 import '../application/class_directory_providers.dart';
 import '../domain/class_directory.dart';
-import '../domain/class_directory_logic.dart';
 import '../domain/class_trial.dart';
+import '../domain/class_trial_sheet.dart';
 import '../infrastructure/class_directory_repository.dart';
 import 'class_provider_detail_page.dart' show classDirectoryContactMessage;
+import 'widgets/imersiva/class_look.dart';
+import 'widgets/trial_sheet/trial_booked.dart';
+import 'widgets/trial_sheet/trial_card_type.dart';
+import 'widgets/trial_sheet/trial_dock.dart';
+import 'widgets/trial_sheet/trial_error_band.dart';
+import 'widgets/trial_sheet/trial_info_lines.dart';
+import 'widgets/trial_sheet/trial_message_body.dart';
+import 'widgets/trial_sheet/trial_sheet_body.dart';
+import 'widgets/trial_sheet/trial_sheet_header.dart';
+import 'widgets/trial_sheet/trial_sheet_look.dart';
+import 'widgets/trial_sheet/trial_sheet_route.dart';
+import 'widgets/trial_sheet/trial_stage.dart';
+import 'widgets/trial_sheet/trial_week_rail.dart';
 
-/// Abre o calendário da experimental do local.
+/// Abre a folha da experimental sobre o detalhe do local.
 Future<void> openClassTrialBooking(
   BuildContext context,
   ClassProviderDetail detail, {
   String? classId,
 }) =>
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
+    Navigator.of(context, rootNavigator: true).push(
+      TrialSheetRoute<void>(
+        still: MediaQuery.disableAnimationsOf(context),
         builder: (_) => ClassTrialBookingPage(detail: detail, classId: classId),
       ),
     );
 
-/// "Agendar experimental": dias com aula e vaga, os horários do dia e o
-/// confirmar. Arena marca pelo app (encaixe experimental); CT confirma pelo
-/// WhatsApp já com a aula escolhida.
+/// "Agendar experimental": a aula, a régua das semanas e a doca numa folha só,
+/// que se transforma na marcada. Arena confirma na hora; CT responde depois.
 class ClassTrialBookingPage extends ConsumerStatefulWidget {
   const ClassTrialBookingPage({super.key, required this.detail, this.classId});
 
   final ClassProviderDetail detail;
 
-  /// Turma escolhida no detalhe — começa nela.
+  /// Turma escolhida no detalhe: a folha abre nela.
   final String? classId;
 
   @override
@@ -50,563 +60,474 @@ class ClassTrialBookingPage extends ConsumerStatefulWidget {
       _ClassTrialBookingPageState();
 }
 
+/// O que está em curso no servidor; enquanto dura, a folha não fecha.
+enum _Busy { none, booking, canceling }
+
 class _ClassTrialBookingPageState extends ConsumerState<ClassTrialBookingPage> {
+  static const String _whatsAppFailed = 'Não foi possível abrir o WhatsApp.';
+  static const String _cancelFailedText =
+      'Não foi possível desmarcar a experimental';
+  static const double _daySlide = 28;
+
   String? _day;
-  String? _selected;
-  bool _saving = false;
-  String? _error;
+  String? _sessionId;
+  _Busy _busy = _Busy.none;
 
+  /// O que sobrou de desmarcar: a aula volta oferecida.
+  String? _offeredId;
+
+  /// A última falha, até o atleta escolher outra aula.
+  TrialFailure? _failure;
+  int _round = 0;
+
+  /// Aulas que falharam e a resposta em que ainda apareciam: somem dela até o
+  /// servidor mandar outra. Se ele não mandar, voltam.
+  Set<String> _hidden = const {};
+  ClassTrialOptions? _hiddenIn;
+
+  /// O que estava na tela ao tocar em Agendar: enquanto salva, a lista que
+  /// chegar não troca a aula debaixo do botão.
+  ({ClassTrialOptions data, List<ClassTrialOption> options})? _held;
+
+  /// Recém-agendada, até o servidor devolvê-la.
+  ClassTrialOption? _justBooked;
+  TrialBirth? _birth;
+
+  /// Resposta de antes de desmarcar: ainda traz a marcada, não vale mais.
+  ClassTrialOptions? _staleData;
+  bool _asking = false;
+  String? _cancelError;
+
+  /// De que lado entram as aulas do dia tocado; zero antes do primeiro toque.
+  double _from = 0;
+
+  ClassProviderDetail get _detail => widget.detail;
   ({ClassProviderKind kind, String id}) get _key =>
-      (kind: widget.detail.kind, id: widget.detail.id);
+      (kind: _detail.kind, id: _detail.id);
+  AutoDisposeFutureProvider<ClassTrialOptions> get _provider =>
+      classTrialOptionsProvider(_key);
+  bool get _locked => _busy != _Busy.none;
 
-  Future<void> _openWhatsApp(String message) async {
-    final url = ArenaBookingSuccessActions.buildWhatsAppUrl(
-      phone: widget.detail.contactPhone,
-      message: message,
-    );
+  // ── ações ──────────────────────────────────────────────────────────────
+
+  Future<void> _openUrl(String? url, String failed) async {
     final ok = url != null && await openExternalUrl(url);
-    if (!ok && mounted) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(content: Text('Não foi possível abrir o WhatsApp.')),
-      );
-    }
+    if (!ok && mounted) showAppSnackBar(context, failed, isError: true);
   }
 
-  Future<void> _submit(ClassTrialOptions data, ClassTrialOption o) async {
+  Future<void> _openWhatsApp(String message) => _openUrl(
+        ArenaBookingSuccessActions.buildWhatsAppUrl(
+          phone: _detail.contactPhone,
+          message: message,
+        ),
+        _whatsAppFailed,
+      );
+
+  VoidCallback? get _onContact => _detail.contactPhone == null
+      ? null
+      : () => _openWhatsApp(classDirectoryContactMessage(_detail, null));
+
+  void _pickDay(
+    List<ClassTrialOption> options,
+    TrialChoice choice,
+    String day,
+    String? level,
+  ) {
+    final o = trialPickOn(options, day, level);
+    if (o == null || day == choice.day) return;
+    setState(() {
+      _from = day.compareTo(choice.day ?? day) * _daySlide;
+      _choose(o);
+    });
+  }
+
+  void _choose(ClassTrialOption o) {
+    _day = o.date;
+    _sessionId = o.sessionId;
+    _offeredId = null;
+    _failure = null;
+  }
+
+  Future<void> _submit(
+    ClassTrialOptions data,
+    List<ClassTrialOption> options,
+    TrialChoice choice,
+  ) async {
+    final o = choice.selected;
+    if (o == null || _locked) return;
     if (!data.bookInApp) {
-      await _openWhatsApp(classTrialContactMessage(widget.detail, o));
+      await _openWhatsApp(classTrialContactMessage(_detail, o));
       return;
     }
+    final birth = _birthOf(choice);
     setState(() {
-      _saving = true;
-      _error = null;
+      _busy = _Busy.booking;
+      _held = (data: data, options: options);
+      _failure = null;
     });
-    final center = widget.detail.isCenter;
     try {
-      final repo = ref.read(classDirectoryRepositoryProvider);
-      if (center) {
-        await repo.bookCenterTrial(widget.detail.id, o.sessionId);
-        // A experimental do CT entra na agenda pelo `getMyTrainingCenters`.
-        refreshAthleteTrainingCenters(ref);
-      } else {
-        await repo.bookArenaTrial(o.sessionId);
-        refreshAthleteClassPresence(ref);
-      }
-      ref.invalidate(classTrialOptionsProvider(_key));
+      await _book(o);
       if (!mounted) return;
-      ScaffoldMessenger.maybeOf(context)
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-          content: Text(
-            center
-                ? 'Experimental agendada: ${trialOptionWhen(o)}. '
-                    'O centro vai confirmar.'
-                : 'Experimental marcada: ${trialOptionWhen(o)}. '
-                    'Ela aparece nos seus treinos.',
-          ),
-        ));
-    } on ClassDirectoryException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      _justBooked = o;
+      _birth = birth;
+    } on Exception catch (e) {
+      if (!mounted) return;
+      _hideFailed(o);
+      _fail(e, o, 'Não foi possível agendar a experimental');
     } finally {
-      if (mounted) setState(() => _saving = false);
+      _settle();
+    }
+    ref.invalidate(_provider);
+  }
+
+  /// Fim da espera, dê no que der: a folha nunca fica travada.
+  void _settle() {
+    if (!mounted) return;
+    setState(() {
+      _busy = _Busy.none;
+      _held = null;
+    });
+  }
+
+  void _fail(Exception e, ClassTrialOption o, String action) {
+    _failure = TrialFailure(
+      message: _messageOf(e, action),
+      option: o,
+      unanswered: !_isRefusal(e),
+    );
+    _round++;
+    _day = o.date;
+    _sessionId = null;
+    _offeredId = null;
+  }
+
+  /// Tira a aula da resposta que está na tela, até o servidor mandar outra.
+  void _hideFailed(ClassTrialOption o) {
+    final shown = ref.read(_provider).valueOrNull;
+    _hidden = {if (identical(shown, _hiddenIn)) ..._hidden, o.sessionId};
+    _hiddenIn = shown;
+  }
+
+  /// Os horários não recarregaram: tenta de novo com as aulas à vista.
+  void _retryReload() {
+    setState(() => _hidden = const {});
+    ref.invalidate(_provider);
+  }
+
+  Future<void> _book(ClassTrialOption o) async {
+    final repo = ref.read(classDirectoryRepositoryProvider);
+    if (_detail.isCenter) {
+      await repo.bookCenterTrial(_detail.id, o.sessionId);
+      // A experimental do CT entra na agenda pelo `getMyTrainingCenters`.
+      if (mounted) refreshAthleteTrainingCenters(ref);
+    } else {
+      await repo.bookArenaTrial(o.sessionId);
+      if (mounted) refreshAthleteClassPresence(ref);
     }
   }
 
-  Future<void> _cancel(String bookingId) async {
+  /// O cartão da marcada cresce de onde estava o curto escolhido.
+  TrialBirth? _birthOf(TrialChoice choice) {
+    final count = choice.options.length;
+    // Com três ou mais eles rolam: não há um lugar certo de onde sair.
+    if (count != 2) return null;
+    final height = TrialCardType.of(context).compact();
+    final index = choice.options.indexWhere((o) => o == choice.selected);
+    return (top: index * (height + TrialSheetLook.cardGap), height: height);
+  }
+
+  Future<void> _cancel(TrialBooking booking) async {
+    if (_locked) return;
     setState(() {
-      _saving = true;
-      _error = null;
+      _busy = _Busy.canceling;
+      _cancelError = null;
     });
     try {
+      final (:data, :bookingId) = await _pending();
       await ref
           .read(classDirectoryRepositoryProvider)
-          .cancelCenterTrial(widget.detail.id, bookingId);
-      refreshAthleteTrainingCenters(ref);
-      ref.invalidate(classTrialOptionsProvider(_key));
+          .cancelCenterTrial(_detail.id, bookingId);
       if (!mounted) return;
-      ScaffoldMessenger.maybeOf(context)
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('Experimental desmarcada.')),
-        );
-    } on ClassDirectoryException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      refreshAthleteTrainingCenters(ref);
+      _staleData = data;
+      await _reload();
+      if (!mounted) return;
+      _release(booking.option);
+    } on Exception catch (e) {
+      if (!mounted) return;
+      await _cancelFailed(e, booking.option);
     } finally {
-      if (mounted) setState(() => _saving = false);
+      _asking = false;
+      _settle();
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final d = widget.detail;
-    final async = ref.watch(classTrialOptionsProvider(_key));
-    final data = async.valueOrNull;
-    final options = data?.options ?? const <ClassTrialOption>[];
-    final days = trialDays(options);
-    final initial = initialTrialOption(options, widget.classId);
-    final day = _day != null && days.contains(_day)
-        ? _day!
-        : (initial?.date ?? (days.isEmpty ? null : days.first));
-    final dayOptions =
-        day == null ? const <ClassTrialOption>[] : trialOptionsOn(options, day);
-    ClassTrialOption? picked;
-    for (final o in dayOptions) {
-      if (o.sessionId == (_selected ?? initial?.sessionId)) picked = o;
+  /// Recém-agendada, o número do pedido chega com a lista nova. Se ela falhou
+  /// ou veio sem ele, busca outra: o provider guardaria o erro.
+  Future<({ClassTrialOptions data, String bookingId})> _pending() async {
+    final known = ref.read(_provider);
+    final arriving = known.isLoading && !known.hasError;
+    if (!arriving && (known.hasError || known.value?.bookingId == null)) {
+      ref.invalidate(_provider);
     }
-    picked ??= dayOptions.firstOrNull;
-    final booked = data?.booked;
-
-    return ProfessorLinksScaffold(
-      title: 'Agendar experimental',
-      subtitle:
-          '${d.name} · ${d.trial == null ? '' : directoryTrialLabel(d.trial!)}'
-              .toUpperCase(),
-      onBack: () => Navigator.of(context).maybePop(),
-      body: Column(
-        children: [
-          Expanded(
-            child: NexaReadableInset(
-              builder: (context, inset) => ListView(
-                key: const Key('class-trial-booking'),
-                padding: EdgeInsets.fromLTRB(20 + inset, 8, 20 + inset, 24),
-                children: [
-                  if (data == null && async.hasError)
-                    _LoadError(
-                      message: async.error is ClassDirectoryException
-                          ? '${async.error}'
-                          : 'Não foi possível carregar os horários.',
-                      onRetry: () =>
-                          ref.invalidate(classTrialOptionsProvider(_key)),
-                      onContact: d.contactPhone == null
-                          ? null
-                          : () => _openWhatsApp(
-                                classDirectoryContactMessage(d, null),
-                              ),
-                    )
-                  else if (data == null)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 40),
-                      child: Center(
-                        child:
-                            CircularProgressIndicator(color: AppColors.brand),
-                      ),
-                    )
-                  else if (booked != null)
-                    _Booked(
-                      option: booked,
-                      pending: data.awaitingConfirmation,
-                      saving: _saving,
-                      error: _error,
-                      onCancel: d.isCenter && data.bookingId != null
-                          ? () => _cancel(data.bookingId!)
-                          : null,
-                    )
-                  else ...[
-                    Text(
-                      !data.bookInApp
-                          ? 'Escolha o dia e o horário. Você confirma com o '
-                              'centro pelo WhatsApp.'
-                          : d.isCenter
-                              ? 'Escolha o dia e o horário. A vaga fica '
-                                  'reservada e o centro confirma o agendamento.'
-                              : 'Escolha o dia e o horário. A vaga fica '
-                                  'reservada para você na turma.',
-                      style: AppTypography.bodyS.copyWith(
-                        fontSize: 12.5,
-                        height: 1.45,
-                        color: ProfessorLinksStyle.dim(context.themeColors),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    if (days.isEmpty)
-                      const ProfessorLinksCard(
-                        key: Key('class-trial-empty'),
-                        child: ProfessorMutedText(
-                          'Nenhuma aula com vaga nas próximas semanas. '
-                          'Fale com o local para combinar outro horário.',
-                        ),
-                      )
-                    else ...[
-                      _DayStrip(
-                        days: days,
-                        value: day!,
-                        onChanged: (v) => setState(() {
-                          _day = v;
-                          _selected = null;
-                        }),
-                      ),
-                      const SizedBox(height: 16),
-                      for (final o in dayOptions) ...[
-                        _OptionRow(
-                          option: o,
-                          selected: o.sessionId == picked?.sessionId,
-                          onTap: () => setState(() {
-                            _day = o.date;
-                            _selected = o.sessionId;
-                          }),
-                        ),
-                        const SizedBox(height: 8),
-                      ],
-                    ],
-                    if (d.trial?.note.isNotEmpty == true) ...[
-                      const SizedBox(height: 8),
-                      ProfessorLinksNote(d.trial!.note),
-                    ],
-                    if (_error != null) ...[
-                      const SizedBox(height: 8),
-                      ProfessorLinksNote(_error!,
-                          tone: ProfessorLinksNoteTone.red),
-                    ],
-                  ],
-                ],
-              ),
-            ),
-          ),
-          if (data != null && booked == null && picked != null)
-            NexaContentWidth(
-              child: SafeArea(
-                top: false,
-                minimum: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                child: ProfessorLinksPrimaryButton(
-                  key: const Key('class-trial-submit'),
-                  label: data.bookInApp
-                      ? 'Agendar ${trialOptionWhen(picked)}'
-                      : 'Confirmar pelo WhatsApp',
-                  loading: _saving,
-                  onPressed: !data.bookInApp && d.contactPhone == null
-                      ? null
-                      : () => _submit(data, picked!),
-                ),
-              ),
-            ),
-        ],
-      ),
+    final data = await ref.read(_provider.future);
+    final bookingId = data.bookingId;
+    if (bookingId != null) return (data: data, bookingId: bookingId);
+    throw const ClassDirectoryException(
+      '$_cancelFailedText. Tente de novo em instantes.',
+      code: 'unavailable',
     );
   }
-}
 
-class _LoadError extends StatelessWidget {
-  const _LoadError({
-    required this.message,
-    required this.onRetry,
-    required this.onContact,
-  });
+  /// Não desmarcou, ou não se sabe: quem diz se ela ainda existe é o servidor.
+  Future<void> _cancelFailed(Exception e, ClassTrialOption o) async {
+    await _reload();
+    if (!mounted) return;
+    final now = ref.read(_provider);
+    final gone = !now.hasError &&
+        trialBookingOf(_detail, now.valueOrNull, justBooked: null) == null;
+    if (!gone) {
+      _cancelError = _messageOf(e, _cancelFailedText);
+      return;
+    }
+    refreshAthleteTrainingCenters(ref);
+    _release(o);
+    // Sem resposta, mas saiu: o pedido de desmarcar valeu. Recusado, o centro
+    // encerrou antes, e o atleta precisa saber.
+    if (_isRefusal(e)) _fail(e, o, _cancelFailedText);
+  }
 
-  final String message;
-  final VoidCallback onRetry;
-  final VoidCallback? onContact;
+  /// Volta a escolher, com a aula que era a marcada oferecida.
+  void _release(ClassTrialOption o) {
+    _justBooked = null;
+    _birth = null;
+    _failure = null;
+    _day = o.date;
+    _sessionId = null;
+    _offeredId = o.sessionId;
+  }
 
-  @override
-  Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ProfessorLinksNote(message, tone: ProfessorLinksNoteTone.red),
-          const SizedBox(height: 12),
-          ProfessorLinksGhostButton(
-              label: 'Tentar de novo', onPressed: onRetry),
-          if (onContact != null) ...[
-            const SizedBox(height: 8),
-            ProfessorLinksGhostButton(
-              key: const Key('class-trial-contact'),
-              label: 'Falar pelo WhatsApp',
-              onPressed: onContact,
-            ),
-          ],
-        ],
-      );
-}
+  /// Espera a lista nova. Se ela falhar, quem mostra é a própria folha.
+  Future<void> _reload() async {
+    try {
+      ref.invalidate(_provider);
+      await ref.read(_provider.future);
+    } on Exception catch (_) {
+      // O provider guarda o erro, e o corpo da folha vira "Tentar de novo".
+    }
+  }
 
-class _Booked extends StatelessWidget {
-  const _Booked({
-    required this.option,
-    required this.pending,
-    required this.saving,
-    required this.error,
-    required this.onCancel,
-  });
+  static bool _isRefusal(Exception e) =>
+      e is ClassDirectoryException && e.isRefusal;
 
-  final ClassTrialOption option;
+  static String _messageOf(Exception e, String action) =>
+      e is ClassDirectoryException
+          ? e.message
+          : friendlyErrorMessage(e, action: action, logReason: 'class_trial');
 
-  /// CT ainda não confirmou.
-  final bool pending;
-  final bool saving;
-  final String? error;
+  void _openTrainings() {
+    final router = GoRouter.maybeOf(context);
+    Navigator.of(context).pop();
+    router?.push(AppRoutes.athleteTrainingClasses);
+  }
 
-  /// CT: desmarcar o pedido. Arena desmarca em Treinos ("Não vou").
-  final VoidCallback? onCancel;
+  // ── a folha ────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
+    final async = ref.watch(_provider);
+    final loaded = async.valueOrNull;
+    final data = identical(loaded, _staleData) ? null : loaded;
+    final level = ref.watch(athleteClassLevelProvider)?.code;
+    final today = nexagoEventDayKey(ref.watch(classDirectoryClockProvider)());
+    // Enquanto desmarca, a marcada continua à vista.
+    final booking = trialBookingOf(
+      _detail,
+      _busy == _Busy.canceling ? loaded : data,
+      justBooked: _justBooked,
+    );
     final colors = context.themeColors;
-    final o = option;
-    final tone = pending ? colors.pending : colors.win;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ProfessorLinksCard(
-          key: const Key('class-trial-booked'),
-          borderColor: tone.withValues(alpha: 0.4),
+    final tone = ClassOriginTone.of(_detail.kind, colors);
+
+    return PopScope(
+      canPop: !_locked,
+      child: SumulaTextScale(
+        child: TrialSheetFrame(
+          key: const Key('class-trial-booking'),
+          glow: booking != null && !booking.pending ? colors.win : tone.base,
+          locked: _locked,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                pending
-                    ? 'AGUARDANDO CONFIRMAÇÃO DO CENTRO'
-                    : 'EXPERIMENTAL CONFIRMADA',
-                style: ProfessorLinksStyle.mono(
-                  10,
-                  color: colors.readableTone(tone),
-                ),
+              TrialSheetHeader(
+                detail: _detail,
+                title: trialSheetTitle(_detail, booking),
+                subtitle: trialSheetSubtitle(_detail),
+                tone: tone,
+                onClose:
+                    _locked ? null : () => Navigator.of(context).maybePop(),
               ),
-              const SizedBox(height: 6),
-              Text(
-                trialOptionWhen(o),
-                style: ProfessorLinksStyle.display(
-                  18,
-                  weight: FontWeight.w700,
-                  color: colors.onSurface,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                [o.className, o.teacherName, o.place]
-                    .where((s) => s.isNotEmpty)
-                    .join(' · '),
-                style: AppTypography.bodyS.copyWith(
-                  fontSize: 12.5,
-                  color: ProfessorLinksStyle.dim(colors),
-                ),
+              Flexible(
+                child: booking != null
+                    ? _booked(booking, today, level)
+                    : data == null
+                        ? _waiting(async)
+                        : _choosing(async, data, today, level, tone),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 10),
-        ProfessorMutedText(
-          onCancel != null
-              ? pending
-                  ? 'A vaga já está reservada. Você recebe um aviso quando o '
-                      'centro confirmar.'
-                  : 'Se não puder ir, desmarque aqui — a vaga volta para a '
-                      'turma.'
-              : 'Se não puder ir, desmarque em Treinos com “Não vou” — a vaga '
-                  'volta para a turma.',
-        ),
-        if (error != null) ...[
-          const SizedBox(height: 10),
-          ProfessorLinksNote(error!, tone: ProfessorLinksNoteTone.red),
-        ],
-        const SizedBox(height: 14),
-        if (onCancel != null)
-          ProfessorLinksGhostButton(
-            key: const Key('class-trial-cancel'),
-            label: 'Desmarcar experimental',
-            loading: saving,
-            color: colors.live,
-            onPressed: onCancel,
-          )
-        else
-          ProfessorLinksGhostButton(
-            key: const Key('class-trial-open-trainings'),
-            label: 'Ver nos meus treinos',
-            onPressed: () => context.push(AppRoutes.athleteTrainingClasses),
-          ),
-      ],
-    );
-  }
-}
-
-class _DayStrip extends StatelessWidget {
-  const _DayStrip({
-    required this.days,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final List<String> days;
-  final String value;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    return SizedBox(
-      height: 64,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        clipBehavior: Clip.none,
-        itemCount: days.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, i) {
-          final key = days[i];
-          final date = DateTime.tryParse(key);
-          final weekday = arenaClassDateKeyWeekday(key);
-          final on = key == value;
-          return Semantics(
-            selected: on,
-            button: true,
-            child: InkWell(
-              key: Key('class-trial-day-$key'),
-              borderRadius: BorderRadius.circular(14),
-              onTap: () => onChanged(key),
-              child: Container(
-                width: 52,
-                decoration: BoxDecoration(
-                  color: on ? colors.onSurface : colors.surfaceRaised,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: on
-                        ? colors.onSurface
-                        : ProfessorLinksStyle.line2(colors),
-                  ),
-                ),
-                alignment: Alignment.center,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      weekday == null
-                          ? ''
-                          : arenaClassWeekdayShort(weekday).toUpperCase(),
-                      style: ProfessorLinksStyle.mono(
-                        9.5,
-                        color: on
-                            ? colors.canvas
-                            : ProfessorLinksStyle.dim(colors),
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      date == null ? key : '${date.day}',
-                      style: ProfessorLinksStyle.display(
-                        17,
-                        weight: FontWeight.w700,
-                        color: on ? colors.canvas : colors.onSurface,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
       ),
     );
   }
-}
 
-class _OptionRow extends StatelessWidget {
-  const _OptionRow({
-    required this.option,
-    required this.selected,
-    required this.onTap,
-  });
+  Widget _info(ClassTrialOption? o) => TrialInfoLines(
+        place: o == null
+            ? (_detail.places.firstOrNull?.address ?? '')
+            : trialPlaceLine(_detail, o),
+        note: _detail.trial?.note ?? '',
+      );
 
-  final ClassTrialOption option;
-  final bool selected;
-  final VoidCallback onTap;
+  Widget _waiting(AsyncValue<ClassTrialOptions> async) {
+    final error = async.error;
+    if (error == null) return TrialSkeletonBody(info: _info(null));
+    return TrialLoadErrorBody(
+      message: error is ClassDirectoryException
+          ? error.message
+          : 'Não foi possível carregar os horários.',
+      retrying: async.isLoading,
+      onRetry: () => ref.invalidate(_provider),
+      onContact: _onContact,
+    );
+  }
 
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    final o = option;
-    final level = classLevelLabel(o.level).isNotEmpty
-        ? classLevelLabel(o.level)
-        : o.level;
-    final sub =
-        [level, o.teacherName, o.place].where((s) => s.isNotEmpty).join(' · ');
-    return ProfessorLinksCard(
-      key: Key('class-trial-option-${o.sessionId}'),
-      padding: const EdgeInsets.all(13),
-      onTap: onTap,
-      borderColor: selected ? AppColors.brand.withValues(alpha: 0.5) : null,
-      backgroundColor:
-          selected ? AppColors.brand.withValues(alpha: 0.08) : null,
-      child: Row(
-        children: [
-          SizedBox(
-            width: 50,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  o.startTime,
-                  style: ProfessorLinksStyle.mono(14, color: colors.onSurface),
-                ),
-                if (o.endTime.isNotEmpty)
-                  Text(
-                    o.endTime,
-                    style: ProfessorLinksStyle.mono(
-                      9.5,
-                      color: ProfessorLinksStyle.dim(colors),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  o.className,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: ProfessorLinksStyle.display(
-                    13.5,
-                    weight: FontWeight.w700,
-                    color: colors.onSurface,
-                  ),
-                ),
-                if (sub.isNotEmpty) ...[
-                  const SizedBox(height: 3),
-                  Text(
-                    sub,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.bodyS.copyWith(
-                      fontSize: 11.5,
-                      color: ProfessorLinksStyle.dim(colors),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            directorySpotsLabel(o.spotsLeft).toUpperCase(),
-            style: ProfessorLinksStyle.mono(
-              10,
-              color: colors.readableTone(colors.win),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Container(
-            width: 22,
-            height: 22,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                width: 2,
-                color: selected
-                    ? AppColors.brand
-                    : ProfessorLinksStyle.line2(colors),
-              ),
-            ),
-            alignment: Alignment.center,
-            child: selected
-                ? Container(
-                    width: 10,
-                    height: 10,
-                    decoration: const BoxDecoration(
-                      color: AppColors.brand,
-                      shape: BoxShape.circle,
-                    ),
-                  )
-                : null,
-          ),
-        ],
+  /// A lista nova não veio, e o que está na tela é a antiga. Tentando de novo
+  /// ([_retryReload]) continua valendo, até o servidor responder.
+  bool _reloadFailed(AsyncValue<ClassTrialOptions> async) =>
+      async.hasError && (!async.isLoading || _hidden.isEmpty);
+
+  Widget _choosing(
+    AsyncValue<ClassTrialOptions> async,
+    ClassTrialOptions loaded,
+    String today,
+    String? level,
+    ClassOriginTone tone,
+  ) {
+    final failure = _failure;
+    final reloadFailed = _reloadFailed(async);
+    final hiding = identical(loaded, _hiddenIn) && !reloadFailed;
+    final (:data, :options) = _held ??
+        (
+          data: loaded,
+          options: hiding
+              ? trialOptionsWithout(loaded.options, _hidden)
+              : loaded.options,
+        );
+    final choice = trialChoice(
+      options,
+      classId: widget.classId,
+      day: _day,
+      sessionId: _sessionId,
+      offeredId: _offeredId,
+      failed: failure?.option,
+    );
+    if (choice.options.isEmpty) {
+      final notice = failure == null
+          ? null
+          : TrialErrorBand(message: failure.message, detail: failure.detail);
+      // Só o servidor diz que não há aula; o filtro daqui, não.
+      return hiding && loaded.options.isNotEmpty
+          ? TrialSkeletonBody(info: _info(null), notice: notice)
+          : TrialEmptyBody(
+              today: today,
+              tone: tone.base,
+              onContact: _onContact,
+              notice: notice,
+            );
+    }
+    final saving = _busy == _Busy.booking;
+    return TrialSheetBody(
+      round: _round,
+      stage: (context, {required flowing}) => TrialEnter(
+        key: ValueKey(choice.day),
+        enabled: _from != 0,
+        from: Offset(_from, 0),
+        child: TrialStage(
+          choice: choice,
+          today: today,
+          athleteLevel: level,
+          tone: tone,
+          failure: failure,
+          round: _round,
+          onRetry: failure != null && reloadFailed ? _retryReload : null,
+          retrying: async.isLoading,
+          locked: saving,
+          flowing: flowing,
+          onPick: (o) => setState(() => _choose(o)),
+        ),
+      ),
+      info: _info(choice.selected ?? choice.options.first),
+      middle: TrialWeekRail(
+        weeks: trialWeeks(options, today: today, athleteLevel: level),
+        day: choice.day,
+        tone: tone,
+        locked: saving,
+        onPick: (day) => _pickDay(options, choice, day, level),
+      ),
+      foot: TrialDock(
+        state: trialDock(
+          choice.selected,
+          bookInApp: data.bookInApp,
+          hasPhone: _detail.contactPhone != null,
+          saving: saving,
+          unanswered: failure?.unanswered ?? false,
+        ),
+        tone: tone,
+        onAction: () => _submit(data, options, choice),
+      ),
+    );
+  }
+
+  Widget _booked(TrialBooking booking, String today, String? level) {
+    final fresh = _justBooked != null;
+    final canceling = _busy == _Busy.canceling;
+    return TrialSheetBody(
+      pinMiddle: false,
+      stage: (context, {required flowing}) => TrialBookedCard(
+        booking: booking,
+        today: today,
+        athleteLevel: level,
+        fresh: fresh,
+        birth: _birth,
+      ),
+      info: _info(booking.option),
+      middle: TrialBookedShortcuts(
+        booking: booking,
+        asking: _asking,
+        error: _cancelError,
+        animated: fresh,
+        onDirections: () => _openUrl(
+          trialDirectionsUrl(_detail, booking.option),
+          'Não foi possível abrir o mapa.',
+        ),
+        onCalendar: () => _openUrl(
+          trialCalendarUrl(_detail, booking.option),
+          'Não foi possível abrir o calendário.',
+        ),
+        onAskCancel: canceling
+            ? null
+            : () => setState(() {
+                  _asking = true;
+                  _cancelError = null;
+                }),
+      ),
+      foot: TrialBookedFoot(
+        asking: _asking,
+        canceling: canceling,
+        onKeep: () => setState(() => _asking = false),
+        onCancel: () => _cancel(booking),
+        onTrainings: _openTrainings,
       ),
     );
   }

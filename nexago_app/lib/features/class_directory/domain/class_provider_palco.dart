@@ -16,14 +16,9 @@ List<int> palcoRailWeekdays(List<DirectoryClass> classes) => [
       if (directoryWeekdays(classes).contains(DateTime.sunday)) DateTime.sunday,
     ];
 
-/// A turma é do nível do atleta? [athleteLevel] é o código de turma
-/// (`intermediario`); `null` = atleta sem nível no perfil. O CT grava texto
-/// livre, então compara como `directoryLevelMatches`.
-bool palcoIsAthleteLevel(DirectoryClass c, String? athleteLevel) {
-  // Sem código, `directoryLevelMatches` casaria com qualquer turma.
-  final code = athleteLevel?.trim() ?? '';
-  return code.isNotEmpty && directoryLevelMatches(c.level, {code});
-}
+/// A turma é do nível do atleta? Ver [isAthleteClassLevel].
+bool palcoIsAthleteLevel(DirectoryClass c, String? athleteLevel) =>
+    isAthleteClassLevel(c.level, athleteLevel);
 
 /// Turma que o dia abre escolhida: a primeira com vaga, e a do nível do atleta
 /// passa na frente. `null` quando o dia não tem turma com vaga (lotada nunca

@@ -8,6 +8,7 @@ import 'package:nexago_app/core/theme/app_theme.dart';
 import 'package:nexago_app/features/class_directory/application/class_directory_providers.dart';
 import 'package:nexago_app/features/class_directory/domain/class_directory.dart';
 import 'package:nexago_app/features/class_directory/domain/class_trial.dart';
+import 'package:nexago_app/features/class_directory/infrastructure/class_directory_repository.dart';
 import 'package:nexago_app/features/class_directory/presentation/class_provider_detail_page.dart';
 
 export 'class_directory_test_support.dart' show loadClassDirectoryFonts;
@@ -242,6 +243,7 @@ final ClassProviderDetail palcoLong = ClassProviderDetail(
 ProviderContainer palcoContainer({
   required Future<ClassProviderDetail> Function() load,
   String? level = 'intermediario',
+  ClassDirectoryRepository? trials,
 }) =>
     ProviderContainer(
       overrides: [
@@ -250,29 +252,33 @@ ProviderContainer palcoContainer({
           (ref) => level == null ? null : (code: level, label: level),
         ),
         classProviderDetailProvider.overrideWith((ref, key) => load()),
-        classTrialOptionsProvider.overrideWith(
-          (ref, key) async => ClassTrialOptions.fromMap({
-            'booking': 'app',
-            'options': [
-              for (final (id, date, time) in [
-                ('t2', '2027-01-04', '19:00'),
-                ('t4', '2027-01-07', '20:00'),
-              ])
-                {
-                  'sessionId': 'sessao-$id',
-                  'classId': id,
-                  'className': id,
-                  'date': date,
-                  'startTime': time,
-                  'spotsLeft': 1,
-                },
-            ],
-          }),
-        ),
+        if (trials != null)
+          classDirectoryRepositoryProvider.overrideWithValue(trials)
+        else
+          classTrialOptionsProvider.overrideWith(
+            (ref, key) async => ClassTrialOptions.fromMap({
+              'booking': 'app',
+              'options': [
+                for (final (id, date, time) in [
+                  ('t2', '2027-01-04', '19:00'),
+                  ('t4', '2027-01-07', '20:00'),
+                ])
+                  {
+                    'sessionId': 'sessao-$id',
+                    'classId': id,
+                    'className': id,
+                    'date': date,
+                    'startTime': time,
+                    'spotsLeft': 1,
+                  },
+              ],
+            }),
+          ),
       ],
     );
 
-/// Abre a página com a escala de texto do app, como no aparelho.
+/// Abre a página com a escala de texto do app, como no aparelho. Com [trials]
+/// a experimental vem do repositório, e não do calendário fixo.
 Future<GoRouter> pumpPalco(
   WidgetTester tester, {
   ClassProviderDetail? detail,
@@ -283,6 +289,7 @@ Future<GoRouter> pumpPalco(
   EdgeInsets safeArea = const EdgeInsets.only(top: 59, bottom: 34),
   double textScale = 1,
   bool still = false,
+  ClassDirectoryRepository? trials,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -301,7 +308,11 @@ Future<GoRouter> pumpPalco(
   addTearDown(tester.platformDispatcher.clearAllTestValues);
 
   final d = detail ?? palcoCfc();
-  final container = palcoContainer(load: load ?? () async => d, level: level);
+  final container = palcoContainer(
+    load: load ?? () async => d,
+    level: level,
+    trials: trials,
+  );
   addTearDown(container.dispose);
   final router = GoRouter(
     initialLocation:
@@ -318,6 +329,10 @@ Future<GoRouter> pumpPalco(
       GoRoute(
         path: AppRoutes.classDirectory,
         builder: (_, _) => const Scaffold(body: Text('a lista')),
+      ),
+      GoRoute(
+        path: AppRoutes.athleteTrainingClasses,
+        builder: (_, _) => const Scaffold(body: Text('meus treinos')),
       ),
       GoRoute(
         path: AppRoutes.athleteTrainingProfessorProfile,

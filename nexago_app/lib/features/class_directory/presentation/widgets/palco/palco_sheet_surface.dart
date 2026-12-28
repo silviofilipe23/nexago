@@ -48,52 +48,69 @@ class PalcoSurfacePainter extends CustomPainter {
   final ClassOriginTone tone;
   final AppThemeColors colors;
 
-  static const Radius _radius = Radius.circular(32);
-
   @override
-  void paint(Canvas canvas, Size size) {
-    final shape = RRect.fromRectAndCorners(
-      Offset.zero & size,
-      topLeft: _radius,
-      topRight: _radius,
-    );
-    canvas
-      ..drawRRect(
-        shape.shift(const Offset(0, -6)),
-        Paint()
-          ..color = AppColors.black.withValues(
-            alpha: colors.isDark ? 0.30 : 0.12,
-          )
-          ..maskFilter = MaskFilter.blur(
-            BlurStyle.normal,
-            Shadow.convertRadiusToSigma(20),
-          ),
-      )
-      ..save()
-      ..clipRRect(shape);
-    paintPalcoSheet(canvas, size, tone: tone, colors: colors);
-    canvas.restore();
-    if (!colors.isDark) return;
-    // Fio de luz no alto, que some descendo os cantos.
-    canvas.drawRRect(
-      shape.deflate(0.5),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            AppColors.white.withValues(alpha: 0.24),
-            AppColors.white.withValues(alpha: 0),
-          ],
-        ).createShader(Rect.fromLTWH(0, 0, size.width, _radius.y)),
-    );
-  }
+  void paint(Canvas canvas, Size size) => paintPalcoSurface(
+        canvas,
+        size,
+        colors: colors,
+        fill: () => paintPalcoSheet(canvas, size, tone: tone, colors: colors),
+      );
 
   @override
   bool shouldRepaint(PalcoSurfacePainter old) =>
       old.tone != tone || old.colors.isDark != colors.isDark;
+}
+
+/// A forma de uma folha: cantos de cima redondos, a sombra que ela joga para
+/// cima e, no escuro, o fio de luz no alto. [fill] pinta o miolo, já recortado.
+void paintPalcoSurface(
+  Canvas canvas,
+  Size size, {
+  required AppThemeColors colors,
+  required VoidCallback fill,
+  double shadowDrop = -6,
+  double shadowBlur = 20,
+  double shadowAlpha = 0.30,
+  double edge = 0.24,
+}) {
+  const radius = Radius.circular(32);
+  final shape = RRect.fromRectAndCorners(
+    Offset.zero & size,
+    topLeft: radius,
+    topRight: radius,
+  );
+  canvas
+    ..drawRRect(
+      shape.shift(Offset(0, shadowDrop)),
+      Paint()
+        ..color = AppColors.black.withValues(
+          alpha: colors.isDark ? shadowAlpha : 0.12,
+        )
+        ..maskFilter = MaskFilter.blur(
+          BlurStyle.normal,
+          Shadow.convertRadiusToSigma(shadowBlur),
+        ),
+    )
+    ..save()
+    ..clipRRect(shape);
+  fill();
+  canvas.restore();
+  if (!colors.isDark) return;
+  // Fio de luz no alto, que some descendo os cantos.
+  canvas.drawRRect(
+    shape.deflate(0.5),
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [
+          AppColors.white.withValues(alpha: edge),
+          AppColors.white.withValues(alpha: 0),
+        ],
+      ).createShader(Rect.fromLTWH(0, 0, size.width, radius.y)),
+  );
 }
 
 /// O que rola some suave por baixo da parte presa, em vez de ser cortado.

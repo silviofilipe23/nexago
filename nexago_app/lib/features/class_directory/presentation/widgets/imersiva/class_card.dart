@@ -13,6 +13,7 @@ import '../../../domain/class_directory.dart';
 import '../../../domain/class_directory_logic.dart';
 import '../class_directory_widgets.dart';
 import 'class_look.dart';
+import 'class_origin_mark.dart';
 
 /// Card de arena ou CT na lista (H2).
 class ClassPlaceCard extends StatelessWidget {
@@ -383,7 +384,7 @@ class _Head extends StatelessWidget {
       ClassOriginTone.of(ClassProviderKind.arena, colors).ink;
 }
 
-/// Marca cheia na cor da origem, com o logo (ou a foto do professor) por cima.
+/// Marca do card: ver [ClassOriginMark].
 class ClassMark extends StatelessWidget {
   const ClassMark({super.key, required this.item, required this.tone});
 
@@ -394,60 +395,16 @@ class ClassMark extends StatelessWidget {
   static const double _corner = 18;
 
   @override
-  Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(
-      item.kind == ClassProviderKind.professor ? _size / 2 : _corner,
-    );
-    final initials = classProviderInitials(item.kind, item.name);
-    final fallback = DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: const Alignment(-0.34, -1),
-          end: const Alignment(0.34, 1),
-          colors: tone.mark,
-          stops: const [0, 0.7],
-        ),
-      ),
-      child: Center(
-        child: Text(
-          initials,
-          // A marca tem tamanho fixo: a letra não cresce para fora dela.
-          textScaler: TextScaler.noScaling,
-          style: SumulaType.sora(
-            initials.length > 2 ? 17 : 20,
-            line: 24,
-            weight: FontWeight.w800,
-            spacing: -0.4,
-            color: JogarLook.onVivid,
-          ),
-        ),
-      ),
-    );
-    final url = item.logoUrl;
-
-    return CustomPaint(
-      foregroundPainter: JogarEdgeLight(
-        radius: radius,
-        top: AppColors.white.withValues(alpha: 0.42),
-        bottom: AppColors.white.withValues(alpha: 0),
-        reach: _corner,
-      ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: SizedBox.square(
-          dimension: _size,
-          child: url == null
-              ? fallback
-              : CachedNetworkImage(
-                  imageUrl: url,
-                  fit: BoxFit.cover,
-                  placeholder: (_, _) => fallback,
-                  errorWidget: (_, _, _) => fallback,
-                ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ClassOriginMark(
+        kind: item.kind,
+        name: item.name,
+        logoUrl: item.logoUrl,
+        tone: tone,
+        size: _size,
+        corner: _corner,
+        letter: 20,
+        smallLetter: 17,
+      );
 }
 
 /// Esportes e contagem à esquerda, os professores à direita.

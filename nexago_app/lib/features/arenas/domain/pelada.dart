@@ -236,16 +236,28 @@ List<PeladaArenaCount> peladaArenaChips(List<SavedBookingResult> list) {
 @immutable
 class PeladaMonthGroup {
   const PeladaMonthGroup({
-    required this.title,
-    required this.summaryLabel,
+    required this.month,
+    required this.year,
+    required this.wins,
+    required this.losses,
     required this.items,
   });
 
+  /// `Outubro`.
+  final String month;
+  final int year;
+  final int wins;
+  final int losses;
+
   /// `Outubro · 2026`.
-  final String title;
+  String get title => '$month · $year';
+
+  /// "1 horário" · "3 horários".
+  String get sessionsLabel =>
+      '${items.length} ${items.length == 1 ? 'horário' : 'horários'}';
 
   /// `3 horários · 10V 6D`.
-  final String summaryLabel;
+  String get summaryLabel => '$sessionsLabel · ${wins}V ${losses}D';
   final List<SavedBookingResult> items;
 }
 
@@ -271,10 +283,11 @@ List<PeladaMonthGroup> peladaMonthGroups(
           w += mine?.wins ?? 0;
           l += mine?.losses ?? 0;
         }
-        final n = items.length;
         return PeladaMonthGroup(
-          title: '${month[0].toUpperCase()}${month.substring(1)} · ${at.year}',
-          summaryLabel: '$n ${n == 1 ? 'horário' : 'horários'} · ${w}V ${l}D',
+          month: '${month[0].toUpperCase()}${month.substring(1)}',
+          year: at.year,
+          wins: w,
+          losses: l,
           items: items,
         );
       }(),
@@ -305,6 +318,15 @@ String peladaHeroDateLine(SavedBookingResult s) =>
     '${formatTicketDateCompact(s.dateKey).replaceAll(' • ', ' ')} · '
     '${peladaTimeRange(s)}';
 
+/// `SÁB 18 out` da súmula.
+String peladaShortDate(SavedBookingResult s) {
+  final parts = peladaDayParts(s);
+  return '${parts.weekday} ${parts.day} ${_shortMonth(s)}';
+}
+
+String _shortMonth(SavedBookingResult s) =>
+    DateFormat('MMM', 'pt_BR').format(peladaWallDate(s)!).replaceAll('.', '');
+
 /// "duplas" · "trios" · "quartetos" · "sextetos" · "times" (misto).
 String peladaTeamNoun(BookingResult r) {
   final sizes = {for (final t in r.teams) t.players.length};
@@ -318,36 +340,88 @@ String peladaTeamNoun(BookingResult r) {
   };
 }
 
-/// `Quadra 2 · Vôlei de praia · 4 duplas, rei da quadra`.
-String peladaFormatLine(SavedBookingResult s) {
+/// `Quadra 2 · Vôlei de praia · 4 duplas, rei da quadra`. Sem [withCourt], só
+/// o esporte e o formato (a súmula já diz a quadra na linha da data).
+String peladaFormatLine(SavedBookingResult s, {bool withCourt = true}) {
   final r = s.result;
   final sport = SportCatalog.labelOf(s.sport);
   final format = r.isRotation
       ? '${r.teams.length} ${peladaTeamNoun(r)}, rei da quadra'
       : '2 ${peladaTeamNoun(r)}';
   return [
-    if (s.courtName != null) s.courtName!,
+    if (withCourt && s.courtName != null) s.courtName!,
     ?sport,
     format,
   ].join(' · ');
 }
 
-/// "Você venceu a pelada" · "Você ficou em 2º" · "Você empatou em 2º".
-String peladaHeroTitle(PeladaMine mine) {
-  if (mine.sharedPosition) return 'Você empatou em ${mine.position}º';
-  if (mine.position == 1) return 'Você venceu a pelada';
-  return 'Você ficou em ${mine.position}º';
+/// "Você venceu a pelada" · "Você ficou em 2º" · "Você empatou em 2º". No
+/// histórico de outro atleta, [who] é o nome dele no lugar de "Você".
+String peladaHeroTitle(PeladaMine mine, {String who = 'Você'}) {
+  if (mine.sharedPosition) return '$who empatou em ${mine.position}º';
+  if (mine.position == 1) return '$who venceu a pelada';
+  return '$who ficou em ${mine.position}º';
 }
 
-/// "com Enzo · 7 jogos" (ou só os jogos, sozinho no time).
-String peladaHeroSubtitle(PeladaMine mine) {
-  final games = '${mine.games} ${mine.games == 1 ? 'jogo' : 'jogos'}';
-  if (mine.partners.isEmpty) return games;
+String _gamesLabel(PeladaMine mine) =>
+    '${mine.games} ${mine.games == 1 ? 'jogo' : 'jogos'}';
+
+/// "com Enzo" · "com Enzo, Bia e Caio"; `null` sozinho no time.
+String? peladaPartnersLabel(PeladaMine mine) {
+  if (mine.partners.isEmpty) return null;
   final names = [for (final p in mine.partners) p.firstName];
   final withWho = names.length == 1
       ? names.single
       : '${names.sublist(0, names.length - 1).join(', ')} e ${names.last}';
-  return 'com $withWho · $games';
+  return 'com $withWho';
+}
+
+/// "com Enzo · 7 jogos" (ou só os jogos, sozinho no time).
+String peladaHeroSubtitle(PeladaMine mine) =>
+    [?peladaPartnersLabel(mine), _gamesLabel(mine)].join(' · ');
+
+/// O que abre a linha da lista: com quem jogou ou, sozinho, quantos jogos.
+String peladaRowTitle(PeladaMine mine) =>
+    peladaPartnersLabel(mine) ?? _gamesLabel(mine);
+
+/// Quem jogou, menos [uid]: primeiro quem estava no time dele, depois os
+/// outros times na ordem da classificação.
+List<ResultPlayer> peladaOthers(SavedBookingResult s, String uid) {
+  final mine = s.result.teamOfPlayer(uid)?.id;
+  final rows = s.result.standings;
+  return [
+    for (final row in [
+      ...rows.where((r) => r.team.id == mine),
+      ...rows.where((r) => r.team.id != mine),
+    ])
+      for (final p in row.team.players)
+        if (p.id != uid) p,
+  ];
+}
+
+/// "5 vitórias, 2 derrotas, saldo +18", para o leitor de tela.
+String peladaRecordSpoken(int wins, int losses, int balance) =>
+    '$wins ${wins == 1 ? 'vitória' : 'vitórias'}, '
+    '$losses ${losses == 1 ? 'derrota' : 'derrotas'}, '
+    'saldo ${peladaBalanceLabel(balance)}';
+
+/// O que o leitor de tela diz de uma pelada da lista: dia, posição, parceiro,
+/// placar, arena e horário, e o estado de quem ainda não conta.
+String peladaSpokenLabel(SavedBookingResult s, PeladaMine mine) {
+  final day = peladaDayParts(s);
+  final partners = peladaPartnersLabel(mine);
+  final place = '${mine.sharedPosition ? 'Empate em ' : ''}'
+      '${mine.position}º de ${mine.teamsCount}';
+  return [
+    '${day.weekday.toLowerCase()}, ${day.day} ${_shortMonth(s)}',
+    partners == null ? place : '$place, $partners',
+    peladaRecordSpoken(mine.wins, mine.losses, mine.balance),
+    [s.arenaName, peladaTimeRange(s), ?s.courtName].join(', '),
+    if (s.isDisputed)
+      'Placar contestado'
+    else if (!s.isConfirmed)
+      'Placar aguardando confirmação',
+  ].join('. ');
 }
 
 /// `+18` · `−9` · `0` (sinal tipográfico, como no protótipo).

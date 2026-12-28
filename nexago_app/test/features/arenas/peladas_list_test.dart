@@ -64,7 +64,7 @@ void main() {
           bookingResultUidProvider.overrideWithValue('u1'),
         ];
 
-    testWidgets('resumo do ano só com confirmadas; pendente com borda e chip', (
+    testWidgets('resumo do ano só com confirmadas; pendente com selo e chip', (
       tester,
     ) async {
       await pump(
@@ -81,7 +81,8 @@ void main() {
             .data,
         '2',
       );
-      expect(find.textContaining('3h em quadra'), findsOneWidget);
+      expect(find.text('3h'), findsOneWidget);
+      expect(find.text('em quadra'), findsOneWidget);
       expect(find.text('◐ AGUARDANDO 3'), findsOneWidget);
       expect(find.byKey(const Key('pelada-filter-pending')), findsOneWidget);
       expect(find.byKey(const Key('pelada-row-c')), findsOneWidget);

@@ -647,15 +647,20 @@ final _screens = <_Screen>[
   // Peladas
   _Screen(
     'Peladas: lista do histórico',
-    (tester, theme) => _pump(
-      tester,
-      theme,
-      const AthleteMatchHistoryPage(),
-      overrides: _peladaOverrides(),
-      scroll: false,
-    ),
+    (tester, theme) async {
+      await _pump(
+        tester,
+        theme,
+        const AthleteMatchHistoryPage(),
+        overrides: _peladaOverrides(),
+        scroll: false,
+      );
+      // O 1º da classificação só aparece com a súmula aberta.
+      await tester.tap(find.byKey(const Key('pelada-row-k1')));
+      await tester.pumpAndSettle();
+    },
     find.byType(AthleteMatchHistoryPage),
-    ['PELADAS · $_year', 'Todas', 'º', Icons.place_rounded],
+    ['PELADAS · $_year', Icons.place_rounded, '1'],
   ),
   _Screen(
     'Peladas: detalhe com sets',

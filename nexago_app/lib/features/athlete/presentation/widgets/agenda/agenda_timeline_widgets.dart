@@ -1,15 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../../core/auth/auth_providers.dart';
-import '../../../../../core/formatting/app_date_format.dart';
-import '../../../../../core/router/routes.dart';
 import '../../../../../core/theme/app_colors.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../../../../core/theme/app_typography.dart';
-import '../../../../../core/ui/app_snackbar.dart';
 import '../../../../arenas/domain/arena_booking_cancellation_policy.dart';
 import '../../../../arenas/domain/arenas_providers.dart';
 import '../../../../arenas/domain/booking_providers.dart';
@@ -21,9 +17,9 @@ import '../../../../arenas/presentation/booking_story_page.dart';
 import '../../../domain/agenda/athlete_agenda_logic.dart';
 import '../../../domain/agenda/athlete_agenda_models.dart';
 import '../../../domain/agenda/class_story.dart';
-import '../../booking_details_page.dart';
-import '../../class_session_detail_page.dart';
 import '../../class_story_page.dart';
+import '../agenda_pass/agenda_item_navigation.dart';
+import '../agenda_pass/agenda_pass_action_runner.dart';
 import 'agenda_card_context_widgets.dart';
 import 'agenda_card_decoration.dart';
 import '../../../../../core/errors/friendly_error_message.dart';
@@ -245,7 +241,7 @@ class _ClubSessionCard extends StatelessWidget {
       child: InkWell(
         onTap: sessionId == null
             ? null
-            : () => context.push('/clubinho/$sessionId'),
+            : () => openAgendaItemDetail(context, item),
         borderRadius: BorderRadius.circular(agendaTimelineCardRadius),
         child: Container(
           padding: const EdgeInsets.all(14),
@@ -316,14 +312,9 @@ class _ClassSessionCard extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: trialCenterId != null
-            ? () => context.pushNamed(
-                  AppRouteNames.classDirectoryCenter,
-                  pathParameters: {'centerId': trialCenterId},
-                )
-            : student
-                ? () => openClassSessionDetail(context, entry)
-                : null,
+        onTap: trialCenterId != null || student
+            ? () => openAgendaItemDetail(context, item)
+            : null,
         borderRadius: BorderRadius.circular(agendaTimelineCardRadius),
         child: Container(
           padding: const EdgeInsets.all(14),
@@ -404,13 +395,10 @@ class _RentalCard extends ConsumerWidget {
     final arenaAsync = rental.arenaId == null
         ? null
         : ref.watch(arenaByIdProvider(rental.arenaId!));
-    final managedArenaName = arenaAsync?.valueOrNull?.name.trim();
-    final displayArenaName =
-        rental.arenaName.trim().isNotEmpty && rental.arenaName.trim() != 'Arena'
-        ? rental.arenaName.trim()
-        : (managedArenaName != null && managedArenaName.isNotEmpty
-              ? managedArenaName
-              : 'Arena');
+    final displayArenaName = agendaRentalArenaName(
+      rental,
+      managedName: arenaAsync?.valueOrNull?.name,
+    );
 
     final partnerName = rental.partnerName;
     final partnerInitials = rental.partnerInitials ?? '??';
@@ -423,14 +411,9 @@ class _RentalCard extends ConsumerWidget {
         (stage == AthleteAgendaBookingStage.current ||
             stage == AthleteAgendaBookingStage.past) &&
         isBookingStoryShareable(rental.rawStatus);
-    final storyArgs = BookingStoryArgs(
-      bookingId: rental.bookingId,
+    final storyArgs = agendaRentalStoryArgs(
+      rental,
       arenaName: displayArenaName,
-      courtName: rental.courtName,
-      dateKey: calendarDateKey(rental.startAt),
-      arenaId: rental.arenaId,
-      startTime: startHour,
-      endTime: endHour,
     );
     final draft = showResult
         ? ref.watch(peladaLiveDraftProvider(rental.bookingId)).valueOrNull
@@ -447,7 +430,7 @@ class _RentalCard extends ConsumerWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () => _openBookingDetails(context, rental),
+        onTap: () => openAgendaItemDetail(context, item),
         borderRadius: BorderRadius.circular(agendaTimelineCardRadius),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 260),
@@ -574,7 +557,7 @@ class _RentalCard extends ConsumerWidget {
                       Expanded(
                         flex: 2,
                         child: FilledButton.icon(
-                          onPressed: () => _openBookingDetails(context, rental),
+                          onPressed: () => openAgendaItemDetail(context, item),
                           icon: const Icon(
                             Icons.account_balance_wallet_outlined,
                             size: 18,
@@ -671,28 +654,6 @@ class _RentalCard extends ConsumerWidget {
       ),
     );
   }
-
-  void _openBookingDetails(
-    BuildContext context,
-    AthleteAgendaRentalPayload rental,
-  ) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => BookingDetailsPage(
-          bookingId: rental.bookingId,
-          arenaId: rental.arenaId,
-          arenaName: rental.arenaName,
-          courtName: rental.courtName,
-          startAt: rental.startAt,
-          endAt: rental.endAt,
-          status: rental.rawStatus,
-          confirmedParticipants: rental.confirmedParticipants,
-          amountReais: rental.amountReais,
-          paymentType: rental.paymentType,
-        ),
-      ),
-    );
-  }
 }
 
 /// Atalho de compartilhamento dos cards (story / resultado).
@@ -773,42 +734,6 @@ class _ShareActionButton extends StatelessWidget {
   }
 }
 
-void _openAgendaTournamentBracket(
-  BuildContext context,
-  AthleteAgendaTournamentPayload tournament,
-) {
-  final tournamentId = tournament.tournamentId.trim();
-  final categoryId = tournament.categoryId.trim();
-  if (tournamentId.isEmpty) {
-    showAppSnackBar(context, 'Torneio indisponível.');
-    return;
-  }
-  if (categoryId.isEmpty) {
-    showAppSnackBar(context, 'Categoria indisponível. Abrindo detalhes do torneio.');
-    _openAgendaTournamentDetail(context, tournamentId);
-    return;
-  }
-  context.pushNamed(
-    AppRouteNames.tournamentDoubleEliminationBracket,
-    pathParameters: {
-      'tournamentId': tournamentId,
-      'categoryId': categoryId,
-    },
-  );
-}
-
-void _openAgendaTournamentDetail(BuildContext context, String tournamentId) {
-  final id = tournamentId.trim();
-  if (id.isEmpty) {
-    showAppSnackBar(context, 'Torneio indisponível.');
-    return;
-  }
-  context.pushNamed(
-    AppRouteNames.tournamentDetail,
-    pathParameters: {'tournamentId': id},
-  );
-}
-
 class _TournamentCard extends StatelessWidget {
   const _TournamentCard({required this.item});
 
@@ -843,7 +768,7 @@ class _TournamentCard extends StatelessWidget {
               color: Colors.transparent,
               child: InkWell(
                 onTap: () =>
-                    _openAgendaTournamentDetail(context, tournament.tournamentId),
+                    openAgendaTournamentDetail(context, tournament.tournamentId),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
                   child: Column(
@@ -897,7 +822,7 @@ class _TournamentCard extends StatelessWidget {
                     Expanded(
                       child: OutlinedButton(
                         onPressed: () =>
-                            _openAgendaTournamentBracket(context, tournament),
+                            openAgendaTournamentBracket(context, tournament),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: live,
                           side: BorderSide(color: live.withValues(alpha: 0.5)),
@@ -909,7 +834,7 @@ class _TournamentCard extends StatelessWidget {
                   ],
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: () => _openAgendaTournamentDetail(
+                      onPressed: () => openAgendaTournamentDetail(
                         context,
                         tournament.tournamentId,
                       ),
@@ -940,13 +865,7 @@ class _ChallengeCard extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () {
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              const SnackBar(content: Text('Desafios em breve no app.')),
-            );
-        },
+        onTap: () => openAgendaItemDetail(context, item),
         borderRadius: BorderRadius.circular(agendaTimelineCardRadius),
         child: Container(
           padding: const EdgeInsets.all(14),
@@ -1035,7 +954,7 @@ class _FriendlyMatchCard extends StatelessWidget {
       child: InkWell(
         onTap: matchId == null
             ? null
-            : () => context.push('/bora-jogar/$matchId'),
+            : () => openAgendaItemDetail(context, item),
         borderRadius: BorderRadius.circular(agendaTimelineCardRadius),
         child: Container(
           padding: const EdgeInsets.all(14),

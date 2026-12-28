@@ -1,45 +1,52 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/errors/friendly_error_message.dart';
-import '../../../core/layout/nexa_page_header.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
-import 'package:nexago_app/core/theme/app_theme_colors.dart';
+import '../../../core/theme/app_theme_colors.dart';
 import '../../../core/ui/app_snackbar.dart';
 import '../../../core/ui/app_status_views.dart';
 import '../../arenas/domain/my_bookings_providers.dart';
+import '../../arenas/domain/waitlist_providers.dart';
 import '../../arenas/presentation/arena_booking_navigation.dart';
 import '../../athlete_billing/application/athlete_billing_providers.dart';
 import '../../schedule_plans/presentation/widgets/schedule_plans_entry_points.dart';
 import '../../tournaments/data/my_tournament_registrations_repository.dart';
 import '../../tournaments/domain/tournament_discovery_providers.dart';
+import '../../tournaments/presentation/widgets/hub_mosaic/hub_mosaic_dock_clearance.dart';
 import '../data/class_agenda_repository.dart';
-import '../domain/agenda/agenda_list_logic.dart';
-import '../domain/agenda/athlete_agenda_logic.dart';
+import '../domain/agenda/agenda_clock_provider.dart';
+import '../domain/agenda/agenda_pass_logic.dart';
 import '../domain/agenda/athlete_agenda_models.dart';
 import '../domain/agenda/athlete_agenda_providers.dart';
 import '../domain/agenda/class_charge_payment_watch.dart';
 import '../domain/athlete_notifications_providers.dart';
 import '../domain/athlete_shell_providers.dart';
-import 'widgets/agenda/agenda_empty_day_view.dart';
-import 'widgets/agenda/agenda_empty_state.dart';
-import 'widgets/agenda/agenda_filter_chips.dart';
-import 'widgets/agenda/agenda_header.dart';
-import 'widgets/agenda/agenda_list_sections.dart';
-import 'widgets/agenda/agenda_month_picker_sheet.dart';
-import 'widgets/agenda/agenda_pendencies_section.dart';
-import 'widgets/agenda/agenda_review_prompt_card.dart';
-import 'widgets/agenda/agenda_tabs.dart';
-import 'widgets/agenda/agenda_timeline_widgets.dart';
-import '../../arenas/domain/waitlist_providers.dart';
-import '../../../core/layout/nexa_content_width.dart';
+import 'widgets/agenda/agenda_card_decoration.dart';
+import 'widgets/agenda_pass/agenda_blank_pass.dart';
+import 'widgets/agenda_pass/agenda_item_navigation.dart';
+import 'widgets/agenda_pass/agenda_pass_action_runner.dart';
+import 'widgets/agenda_pass/agenda_pass_actions_bar.dart';
+import 'widgets/agenda_pass/agenda_pass_carousel.dart';
+import 'widgets/agenda_pass/agenda_pass_header.dart';
+import 'widgets/agenda_pass/agenda_pass_palette.dart';
+import 'widgets/agenda_pass/agenda_pass_strip.dart';
+import 'widgets/agenda_pass/agenda_pendency_stack.dart';
+import 'widgets/agenda_pass/agenda_sheet.dart';
+import 'widgets/agenda_pass/agenda_sheet_peek.dart';
+import 'widgets/agenda_pass/agenda_used_pass_sheet.dart';
 
-/// Agenda unificada do atleta: reservas, aulas, torneios, Clubinho e Bora
-/// Jogar numa lista contínua que abre no agora ("Próximos"), com o que passou
-/// agrupado por mês ("Histórico") e as pendências no topo.
+/// Agenda do atleta ("B · Próximo"): a tela é o próximo compromisso, num
+/// passe na cor do tipo, com a ação da hora no polegar. Para os lados passam
+/// os outros compromissos; em cima fica o que precisa do atleta; de baixo
+/// sobe a agenda inteira (Próximos e Histórico).
 class AthleteAgendaPage extends ConsumerStatefulWidget {
   const AthleteAgendaPage({super.key});
 
@@ -47,47 +54,142 @@ class AthleteAgendaPage extends ConsumerStatefulWidget {
   ConsumerState<AthleteAgendaPage> createState() => _AthleteAgendaPageState();
 }
 
+/// Respiro entre o fim da folha fechada e o topo da barra de abas.
+const double _tabBarGap = 4;
+
+/// Menor passe que ainda se lê, com a fonte no tamanho padrão; em tela mais
+/// baixa que isso a tela rola. Cresce com a fonte, até [_maxPassTextScale].
+const double _minPassHeight = 200;
+const double _maxPassTextScale = 1.5;
+
+/// Em tela grande o passe não estica: vira um cartão de até este tamanho.
+const double _maxPassHeight = 520;
+const double _maxContentWidth = 560;
+
+/// Tudo o que cerca o passe na coluna (topo, pilha, indicadores, ações e
+/// respiros), para saber quando a tela precisa rolar.
+const double _chromeHeight = 250;
+
+const double _maxStripTextScale = 1.6;
+
+/// Indicadores e barra de ações, que ficam colados embaixo do passe.
+const double _deckChromeHeight = 100;
+
+/// De quanto em quanto tempo a contagem do passe se atualiza.
+const _clockTick = Duration(seconds: 20);
+
 class _AthleteAgendaPageState extends ConsumerState<AthleteAgendaPage> {
-  final TextEditingController _searchController = TextEditingController();
+  final _sheet = DraggableScrollableController();
 
-  AthleteAgendaTimeTab _timeTab = AthleteAgendaTimeTab.upcoming;
-  AthleteAgendaFilter _filter = AthleteAgendaFilter.all;
-  String _searchQuery = '';
-  bool _searchVisible = false;
+  /// 0 = folha fechada (espiando), 1 = agenda inteira aberta.
+  final _sheetProgress = ValueNotifier<double>(0);
+  bool _sheetOpen = false;
+  double _sheetMin = 0;
+  double _sheetMax = 1;
 
-  /// Um cabeçalho de bloco por aba e dia: alvo do seletor de data.
-  final Map<String, GlobalKey> _sectionKeys = {};
+  PageController? _pager;
 
-  /// Espera de pagamento em curso — um resume novo substitui o anterior.
+  /// A tela está virando o baralho (animação pedida por ela, ou um pulo para
+  /// acompanhar a lista): quem passa pela frente não foi escolha do atleta.
+  bool _turning = false;
+  bool _syncing = false;
+
+  /// Passe que o atleta deixou na frente. `null` = o próximo compromisso.
+  String? _frontId;
+
+  late DateTime _now;
+  Timer? _clock;
+
+  /// Espera de pagamento em curso: um resume novo substitui o anterior.
   int _paymentWatch = 0;
   late final AppLifecycleListener _lifecycleListener;
 
   @override
   void initState() {
     super.initState();
+    _now = ref.read(agendaClockProvider)();
+    _clock = Timer.periodic(_clockTick, (_) => _readClock());
+    _sheet.addListener(_onSheetMoved);
     _lifecycleListener = AppLifecycleListener(onResume: _onResume);
   }
 
   @override
   void dispose() {
+    _clock?.cancel();
     _lifecycleListener.dispose();
-    _searchController.dispose();
+    _sheet
+      ..removeListener(_onSheetMoved)
+      ..dispose();
+    _sheetProgress.dispose();
+    _pager?.dispose();
     super.dispose();
   }
 
-  /// Volta ao app com mensalidade online em aberto — pagou pelo inbox, pelo
-  /// push ou pelo link do WhatsApp: relê na hora e segue relendo
-  /// ~1 min, porque a baixa do webhook do Asaas pode chegar depois da volta.
-  /// A agenda vive no `IndexedStack` do shell, então ouve todo resume.
+  void _readClock() {
+    if (!mounted) return;
+    setState(() => _now = ref.read(agendaClockProvider)());
+  }
+
+  void _onSheetMoved() {
+    void apply() {
+      if (!mounted || !_sheet.isAttached) return;
+      final span = _sheetMax - _sheetMin;
+      final progress = span <= 0
+          ? 0.0
+          : ((_sheet.size - _sheetMin) / span).clamp(0.0, 1.0);
+      _sheetProgress.value = progress;
+      final open = progress > 0.5;
+      if (open != _sheetOpen) setState(() => _sheetOpen = open);
+    }
+
+    // A folha também avisa no meio do layout (quando a altura dela muda, com
+    // o teclado ou a tela girando): aí o estado só pode mudar depois dele.
+    final building =
+        SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks;
+    if (building) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => apply());
+    } else {
+      apply();
+    }
+  }
+
+  /// A folha saiu da árvore (erro ou carregamento): na volta ela nasce
+  /// fechada, e a tela precisa saber disso.
+  void _forgetSheet() {
+    _sheetProgress.value = 0;
+    if (_sheetOpen) setState(() => _sheetOpen = false);
+  }
+
+  void _moveSheet(double size) {
+    if (!_sheet.isAttached) return;
+    _sheet.animateTo(
+      size,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  void _closeSheet() => _moveSheet(_sheetMin);
+
+  /// Volta ao app: o passe da frente volta a ser o próximo compromisso e,
+  /// com mensalidade online em aberto (pagou pelo inbox, pelo push ou pelo
+  /// link do WhatsApp), relê na hora e segue relendo ~1 min, porque a baixa
+  /// do webhook do Asaas pode chegar depois da volta. A agenda vive no
+  /// `IndexedStack` do shell, então ouve todo resume.
   void _onResume() {
+    _showNext();
     final open = ref.read(myClassChargesProvider).valueOrNull ?? const [];
     final watched = classChargesAwaitingOnlinePayment(open);
     if (watched.isEmpty) return;
     ref.invalidate(myClassChargesProvider);
-    _watchClassPayment(watched, professorChargeIds: {
-      for (final c in open)
-        if (c.isProfessorCharge) c.chargeId,
-    });
+    _watchClassPayment(
+      watched,
+      professorChargeIds: {
+        for (final c in open)
+          if (c.isProfessorCharge) c.chargeId,
+      },
+    );
   }
 
   Future<void> _watchClassPayment(
@@ -101,15 +203,17 @@ class _AthleteAgendaPageState extends ConsumerState<AthleteAgendaPage> {
       fetch: ref.read(classAgendaRepositoryProvider).fetchMyCharges,
       isCancelled: stale,
     );
-    if (paid.isEmpty || stale()) return;
+    if (paid.isEmpty || stale() || !mounted) return;
     ref.invalidate(myClassChargesProvider);
     // Pagou o professor independente: a tela de confirmação (B17) no lugar
-    // do aviso — ela traz o comprovante.
+    // do aviso, porque ela traz o comprovante.
     final professorPaid = paid.where(professorChargeIds.contains);
     if (professorPaid.isNotEmpty) {
       context.push(
-        AppRoutes.lessonPaymentConfirmed
-            .replaceAll(':chargeId', Uri.encodeComponent(professorPaid.first)),
+        AppRoutes.lessonPaymentConfirmed.replaceAll(
+          ':chargeId',
+          Uri.encodeComponent(professorPaid.first),
+        ),
       );
       return;
     }
@@ -126,96 +230,100 @@ class _AthleteAgendaPageState extends ConsumerState<AthleteAgendaPage> {
     ref.invalidate(myBookingsStreamProvider);
     ref.invalidate(discoveryTournamentsProvider);
     ref.invalidate(myTournamentRegistrationsProvider);
+    _readClock();
     try {
       await ref.read(myBookingsStreamProvider.future);
-    } catch (_) {}
+    } catch (_) {
+      // O erro aparece na própria tela, pelo estado do provider.
+    }
   }
 
-  GlobalKey _sectionKey(AthleteAgendaTimeTab tab, DateTime day) =>
-      _sectionKeys.putIfAbsent('${tab.name}-${dateOnly(day)}', GlobalKey.new);
-
-  /// Itens da aba depois do filtro e da busca.
-  List<AthleteAgendaItem> _visible(List<AthleteAgendaItem> scope) => [
-        for (final i in scope)
-          if (matchesAgendaFilter(i, _filter) &&
-              matchesAgendaQuery(i, _searchQuery))
-            i,
-      ];
-
-  /// Abre o mês e leva a lista ao dia tocado (ou ao bloco mais perto dele).
-  /// Limpa filtro e busca: o dia escolhido pode ter só o que eles escondem.
-  Future<void> _openDatePicker(List<AthleteAgendaItem> allItems) async {
-    final now = DateTime.now();
-    final picked = await showAgendaMonthPicker(
-      context,
-      items: [
-        for (final i in allItems)
-          if (!i.isCanceled) i,
-      ],
-      now: now,
-      onSubscribeCalendar: () =>
-          context.pushNamed(AppRouteNames.athleteCalendarSync),
-    );
-    if (picked == null || !mounted) return;
-
-    final target = agendaJumpTarget(
-      picked,
-      upcoming: buildUpcomingAgendaSections(allItems, now: now),
-      history: buildHistoryAgendaSections(allItems, now: now),
-      now: now,
-    );
+  /// O passe da frente volta a ser o próximo compromisso.
+  void _showNext() {
+    if (!mounted) return;
     setState(() {
-      _timeTab = target.tab;
-      _filter = AthleteAgendaFilter.all;
-      _searchQuery = '';
-      _searchController.clear();
+      _frontId = null;
+      _now = ref.read(agendaClockProvider)();
     });
+  }
 
-    final label = DateFormat('dd/MM', 'pt_BR').format(picked);
-    final sectionDay = target.sectionDay;
-    if (sectionDay == null) {
-      showAppSnackBar(context, 'Nada marcado a partir de $label.');
+  int _frontIndex(AgendaPassDeck deck) {
+    final id = _frontId;
+    if (id != null) {
+      final index = deck.items.indexWhere((i) => i.id == id);
+      if (index >= 0) return index;
+    }
+    return deck.initialIndex;
+  }
+
+  /// Leva o baralho ao passe [index] quando ele não está lá (a lista mudou,
+  /// o relógio andou ou o atleta escolheu uma linha da agenda).
+  void _syncPager(int index) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final pager = _pager;
+      if (!mounted || _turning || pager == null || !pager.hasClients) return;
+      if (pager.page?.round() == index) return;
+      _syncing = true;
+      pager.jumpToPage(index);
+      _syncing = false;
+    });
+  }
+
+  /// Vira o baralho até o passe [index], animando.
+  void _turnTo(int index) {
+    _turning = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final pager = _pager;
+      final canTurn =
+          mounted &&
+          pager != null &&
+          pager.hasClients &&
+          pager.page?.round() != index;
+      if (canTurn) {
+        await pager.animateToPage(
+          index,
+          duration: const Duration(milliseconds: 360),
+          curve: Curves.easeOutCubic,
+        );
+      }
+      _turning = false;
+    });
+  }
+
+  /// `null` quando o passe é o próximo compromisso: assim a tela continua
+  /// acompanhando o relógio, em vez de ficar presa nele.
+  String? _pinFor(AgendaPassDeck deck, int index) =>
+      index == deck.initialIndex ? null : deck.items[index].id;
+
+  void _bringForward(AthleteAgendaItem item, AgendaPassDeck deck) {
+    _closeSheet();
+    final index = deck.items.indexWhere((i) => i.id == item.id);
+    if (index < 0) return;
+    setState(() => _frontId = _pinFor(deck, index));
+    _turnTo(index);
+  }
+
+  /// Toque numa linha do Histórico: o que ainda tem placar ou story para
+  /// oferecer abre o passe usado; o resto vai direto ao detalhe.
+  void _openPast(AthleteAgendaItem item) {
+    if (agendaItemHasAfterActions(item, now: _now)) {
+      showAgendaUsedPassSheet(context, item: item, now: _now);
       return;
     }
-    if (!target.exact) {
-      showAppSnackBar(
-        context,
-        'Nada marcado em $label. Mostrando a data mais perto.',
-      );
-    }
-    final key = _sectionKey(target.tab, sectionDay);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final ctx = key.currentContext;
-      if (ctx == null) return;
-      Scrollable.ensureVisible(
-        ctx,
-        duration: const Duration(milliseconds: 320),
-        curve: Curves.easeOutCubic,
-      );
-    });
+    openAgendaItemDetail(context, item);
   }
 
-  void _onFilteredEmptyPrimaryAction(BuildContext context) {
-    switch (_filter) {
-      case AthleteAgendaFilter.trainings:
-        context.pushNamed(AppRouteNames.athleteTrainings);
-      case AthleteAgendaFilter.tournaments:
-        openDiscoverCompeteTab(context, ref: ref);
-      case AthleteAgendaFilter.all:
-      case AthleteAgendaFilter.rentals:
-      case AthleteAgendaFilter.challenges:
+  void _onBlankPassAction(AgendaBlankPassKind kind) {
+    switch (kind) {
+      case AgendaBlankPassKind.rentals:
         openDiscoverReservarTab(context, ref: ref);
+      case AgendaBlankPassKind.tournaments:
+        openDiscoverCompeteTab(context, ref: ref);
+      case AgendaBlankPassKind.classes:
+        context.pushNamed(AppRouteNames.athleteTrainings);
+      case AgendaBlankPassKind.friendly:
+        context.pushNamed(AppRouteNames.friendlyMatchHub);
     }
-  }
-
-  void _toggleSearch() {
-    setState(() {
-      _searchVisible = !_searchVisible;
-      if (!_searchVisible) {
-        _searchQuery = '';
-        _searchController.clear();
-      }
-    });
   }
 
   @override
@@ -224,12 +332,19 @@ class _AthleteAgendaPageState extends ConsumerState<AthleteAgendaPage> {
     // Só mantém o snapshot das mensalidades em aberto para a espera de
     // pagamento do [_onResume]; elas aparecem em "Precisa de você".
     ref.watch(myClassChargesProvider);
-    final pendencies = ref.watch(athleteAgendaPendenciesProvider);
-    final waitlistView = ref.watch(myWaitlistViewProvider);
-    final unreadNotifications = ref.watch(
-      athleteUnreadNotificationsCountProvider,
-    );
-    final allItems = ref.watch(athleteAgendaItemsProvider).allItems;
+    final onAgendaTab =
+        ref.watch(athleteShellTabIndexProvider) == athleteShellAgendaTabIndex;
+    // Saiu da aba: na volta, a Agenda abre de novo no próximo compromisso.
+    ref.listen(athleteShellTabIndexProvider, (previous, next) {
+      if (previous != athleteShellAgendaTabIndex) return;
+      if (_sheet.isAttached) _sheet.jumpTo(_sheetMin);
+      _showNext();
+    });
+    // Com erro, a tela de erro fica no lugar mesmo havendo dado antigo.
+    final hasAgenda = bookingsAsync.hasValue && !bookingsAsync.hasError;
+    ref.listen(myBookingsStreamProvider, (_, next) {
+      if (!next.hasValue || next.hasError) _forgetSheet();
+    });
     final topInset = MediaQuery.paddingOf(context).top;
 
     return SafeArea(
@@ -237,153 +352,301 @@ class _AthleteAgendaPageState extends ConsumerState<AthleteAgendaPage> {
       bottom: false,
       child: ColoredBox(
         color: context.themeColors.canvas,
-        child: bookingsAsync.when(
-          loading: () => Padding(
-            padding: EdgeInsets.only(top: topInset),
-            child: const AppLoadingView(message: 'Carregando agenda...'),
-          ),
-          error: (e, _) => Padding(
-            padding: EdgeInsets.only(top: topInset),
-            child: AppErrorView(
-              title: 'Não foi possível carregar agenda',
-              message: friendlyErrorMessage(
-                e,
-                action: 'Não foi possível carregar a agenda',
-                logReason: 'agenda:carregar',
+        child: hasAgenda
+            ? _buildAgenda(context, onAgendaTab: onAgendaTab)
+            : Padding(
+                padding: EdgeInsets.only(top: topInset),
+                child: _buildWaiting(bookingsAsync),
               ),
-              onRetry: () => ref.invalidate(myBookingsStreamProvider),
-            ),
-          ),
-          data: (_) => NexaPageHeader(
-            topGap: 8,
-            header: AgendaHeader(
-              eyebrow: formatAgendaHeaderEyebrow(DateTime.now()),
-              title: 'Agenda',
-              unreadNotificationCount: unreadNotifications,
-              searchVisible: _searchVisible,
-              onSearchTap: _toggleSearch,
-              onCalendarTap: () => _openDatePicker(allItems),
-              onNotificationsTap: () => context.pushNamed(
-                AppRouteNames.athleteNotifications,
-              ),
-              waitlistActiveCount: waitlistView.activeCount,
-              waitlistHasOffer: waitlistView.hasOffer,
-              onWaitlistTap: () =>
-                  context.pushNamed(AppRouteNames.athleteWaitlist),
-            ),
-            child: RefreshIndicator(
-              onRefresh: _refresh,
-              color: AppColors.brand,
-              child: CustomScrollView(
-                controller: ref
-                    .watch(athleteShellScrollRegistryProvider)
-                    .controllerFor(athleteShellAgendaTabIndex),
-                physics: const AlwaysScrollableScrollPhysics(
-                  parent: BouncingScrollPhysics(),
-                ),
-                slivers: [
-                  for (final sliver in [
-                    if (_searchVisible)
-                      SliverToBoxAdapter(
-                        child: AgendaSearchField(
-                          controller: _searchController,
-                          onChanged: (value) =>
-                              setState(() => _searchQuery = value),
-                        ),
-                      ),
-                    // Plano de horário (assinatura viva ou vaga oferecida).
-                    const SliverToBoxAdapter(
-                      child: MySchedulePlansAgendaTile(),
-                    ),
-                    // Pix, mensalidades e convites esperando o atleta.
-                    if (pendencies.isNotEmpty)
-                      SliverToBoxAdapter(
-                        child: AgendaPendenciesSection(items: pendencies),
-                      ),
-                    // "Como foi jogar na arena?" da reserva concluída mais recente.
-                    const SliverToBoxAdapter(
-                      child: AgendaReviewPromptCard(),
-                    ),
-                    ..._buildListSlivers(context, allItems),
-                    const SliverToBoxAdapter(child: SizedBox(height: 88)),
-                  ])
-                    SliverNexaContentWidth(sliver: sliver)
-                ],
-              ),
-            ),
+      ),
+    );
+  }
+
+  Widget _buildWaiting(AsyncValue<Object?> bookings) {
+    final error = bookings.error;
+    if (error == null) {
+      return const AppLoadingView(message: 'Carregando agenda...');
+    }
+    return AppErrorView(
+      title: 'Não foi possível carregar agenda',
+      message: friendlyErrorMessage(
+        error,
+        action: 'Não foi possível carregar a agenda',
+        logReason: 'agenda:carregar',
+      ),
+      onRetry: () => ref.invalidate(myBookingsStreamProvider),
+    );
+  }
+
+  Widget _buildAgenda(BuildContext context, {required bool onAgendaTab}) {
+    final holdsBack = _sheetOpen && onAgendaTab;
+    return PopScope(
+      // Com a agenda inteira aberta, "voltar" fecha a folha.
+      canPop: !holdsBack,
+      onPopInvokedWithResult: (didPop, _) {
+        // O aviso chega a todas as abas: só age quem segurou o voltar.
+        if (!didPop && holdsBack) _closeSheet();
+      },
+      // A tela não rola como as outras abas: a barra de abas não encolhe
+      // aqui (a folha conta com a altura dela).
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (_) => true,
+        child: NexaContentWidth(
+          maxWidth: _maxContentWidth,
+          // A casca não repassa a altura da barra de abas ao conteúdo: vale
+          // o topo medido da cápsula, como no Hub.
+          child: HubMosaicDockClearance(
+            builder: (context, clearance) =>
+                _buildBody(context, clearance + _tabBarGap),
           ),
         ),
       ),
     );
   }
 
-  List<Widget> _buildListSlivers(
+  Widget _buildBody(BuildContext context, double tabBarInset) {
+    final padding = MediaQuery.paddingOf(context);
+    // Teclado aberto (busca da folha): a tela já encolheu e a barra de abas
+    // ficou atrás dele, então não há o que desviar embaixo.
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final bottomInset = keyboardOpen ? 0.0 : tabBarInset;
+    final allItems = ref.watch(athleteAgendaItemsProvider).allItems;
+    final deck = buildAgendaPassDeck(allItems, now: _now);
+    final frontIndex = _frontIndex(deck);
+    final front = deck.isEmpty ? null : deck.items[frontIndex];
+    if (front != null) {
+      _pager ??= PageController(initialPage: frontIndex);
+      _syncPager(frontIndex);
+    }
+    final peekHeight =
+        agendaSheetPeekContentHeight(MediaQuery.textScalerOf(context)) +
+        bottomInset;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final height = constraints.maxHeight;
+        final stripTop = padding.top + 6;
+        // Com o teclado a tira some: o espaço dela vai para os resultados.
+        final sheetTop = keyboardOpen
+            ? stripTop
+            : stripTop + AgendaPassStrip.height + 10;
+        final sheetMax = math.max(peekHeight + 1, height - sheetTop);
+        _sheetMin = peekHeight / height;
+        _sheetMax = sheetMax / height;
+
+        return Stack(
+          children: [
+            // Com chave: a tira entra e sai, e sem ela a folha seria recriada
+            // (e o controle dela ficaria preso à folha antiga).
+            Positioned.fill(
+              key: const ValueKey('agenda-next'),
+              child: _FadeWithSheet(
+                progress: _sheetProgress,
+                child: _buildNext(context, deck, front, height, peekHeight),
+              ),
+            ),
+            if (front != null)
+              Positioned(
+                key: const ValueKey('agenda-strip'),
+                top: stripTop,
+                left: 12,
+                right: 12,
+                child: Offstage(
+                  offstage: keyboardOpen,
+                  child: _FadeWithSheet(
+                    progress: _sheetProgress,
+                    reversed: true,
+                    // A tira tem altura fixa: fonte gigante não cabe nela.
+                    child: MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: _maxStripTextScale,
+                      child: AgendaPassStrip(
+                        item: front,
+                        now: _now,
+                        onTap: _closeSheet,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            Positioned.fill(
+              key: const ValueKey('agenda-sheet'),
+              child: AgendaSheet(
+                controller: _sheet,
+                peekHeight: peekHeight,
+                maxHeight: sheetMax,
+                allItems: allItems,
+                now: _now,
+                peekItem: agendaPassPeekItem(deck, frontIndex),
+                bottomInset: bottomInset,
+                onPickUpcoming: (item) => _bringForward(item, deck),
+                onOpenItem: _openPast,
+                onRowAction: (item, kind) =>
+                    runAgendaPassAction(context, ref, item, kind),
+                onSubscribeCalendar: () =>
+                    context.pushNamed(AppRouteNames.athleteCalendarSync),
+                upcomingFooter: const [MySchedulePlansAgendaTile()],
+                onReserveCourt: () =>
+                    openDiscoverReservarTab(context, ref: ref),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// O topo, a pilha, o baralho e as ações. Em tela baixa demais para o
+  /// passe, a coluna ganha altura mínima e rola por baixo da folha.
+  Widget _buildNext(
     BuildContext context,
-    List<AthleteAgendaItem> allItems,
+    AgendaPassDeck deck,
+    AthleteAgendaItem? front,
+    double height,
+    double peekHeight,
   ) {
-    final now = DateTime.now();
-    final isPastTab = _timeTab == AthleteAgendaTimeTab.past;
-    final upcomingScope = agendaUpcomingScope(allItems, now: now);
-    final historyScope = agendaHistoryScope(allItems, now: now);
-    final scope = isPastTab ? historyScope : upcomingScope;
-    final visible = _visible(scope);
-    final sections = isPastTab
-        ? buildHistoryAgendaSections(visible, now: now)
-        : buildUpcomingAgendaSections(visible, now: now);
+    final topInset = MediaQuery.paddingOf(context).top;
+    final waitlist = ref.watch(myWaitlistViewProvider);
+    final unread = ref.watch(athleteUnreadNotificationsCountProvider);
+    final textScale = MediaQuery.textScalerOf(
+      context,
+    ).scale(1).clamp(1.0, _maxPassTextScale);
+    final minHeight =
+        topInset + _chromeHeight + _minPassHeight * textScale + peekHeight;
 
-    final hasActiveFilter =
-        _filter != AthleteAgendaFilter.all || _searchQuery.isNotEmpty;
-    final nothingUpcoming = !isPastTab && scope.isEmpty && !hasActiveFilter;
-
-    return [
-      SliverToBoxAdapter(
-        child: AgendaTabs(
-          selected: _timeTab,
-          upcomingCount: upcomingScope.length,
-          pastCount: historyScope.length,
-          onChanged: (tab) => setState(() => _timeTab = tab),
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      color: AppColors.brand,
+      edgeOffset: topInset,
+      child: SingleChildScrollView(
+        controller: ref
+            .watch(athleteShellScrollRegistryProvider)
+            .controllerFor(athleteShellAgendaTabIndex),
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        child: SizedBox(
+          height: math.max(height, minHeight),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(height: topInset + 6),
+              AgendaPassHeader(
+                today: _now,
+                unreadNotificationCount: unread,
+                onNotificationsTap: () =>
+                    context.pushNamed(AppRouteNames.athleteNotifications),
+                waitlistActiveCount: waitlist.activeCount,
+                waitlistHasOffer: waitlist.hasOffer,
+                onWaitlistTap: () =>
+                    context.pushNamed(AppRouteNames.athleteWaitlist),
+              ),
+              const SizedBox(height: 6),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: AgendaPendencyStack(),
+              ),
+              const SizedBox(height: 6),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxHeight: _maxPassHeight + _deckChromeHeight,
+                    ),
+                    child: front == null
+                        ? AgendaBlankPassCarousel(onAction: _onBlankPassAction)
+                        : _buildDeck(context, deck, front),
+                  ),
+                ),
+              ),
+              SizedBox(height: peekHeight + 12),
+            ],
+          ),
         ),
       ),
-      if (scope.isNotEmpty || hasActiveFilter)
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.only(top: 12, bottom: 4),
-            child: AgendaFilterChips(
-              selected: _filter,
-              counts: countAgendaFilters(scope),
-              onSelected: (value) => setState(() => _filter = value),
+    );
+  }
+
+  Widget _buildDeck(
+    BuildContext context,
+    AgendaPassDeck deck,
+    AthleteAgendaItem front,
+  ) {
+    final pager = _pager;
+    if (pager == null) return const SizedBox.shrink();
+    final frontIndex = deck.items.indexOf(front);
+    final accent = agendaCardAccent(
+      agendaPassKindColor(front.kind),
+      isDark: context.themeColors.isDark,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: AgendaPassCarousel(
+            controller: pager,
+            items: deck.items,
+            now: _now,
+            onPageChanged: (index) {
+              // Só o gesto do atleta escolhe o passe da frente.
+              if (_syncing || _turning) return;
+              if (index < 0 || index >= deck.items.length) return;
+              setState(() => _frontId = _pinFor(deck, index));
+            },
+            onOpen: (item) => openAgendaItemDetail(context, item),
+          ),
+        ),
+        if (deck.items.length > 1)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: AgendaPassIndicators(
+              count: deck.items.length,
+              current: frontIndex,
+              activeColor: accent,
+              onSelect: (index) => _bringForward(deck.items[index], deck),
             ),
-          ),
+          )
+        else
+          const SizedBox(height: 16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: AgendaPassActionsBar(item: front, now: _now),
         ),
-      if (nothingUpcoming)
-        SliverToBoxAdapter(
-          child: AgendaEmptyDayView(
-            selectedDay: now,
-            label: 'AGENDA LIVRE',
-            onDropInTap: () {},
-            onRestDayTap: () {},
+      ],
+    );
+  }
+}
+
+/// Some conforme a folha sobe ([reversed]: aparece). Fora de vista, não
+/// recebe toque nem é lido pelo leitor de tela.
+class _FadeWithSheet extends StatelessWidget {
+  const _FadeWithSheet({
+    required this.progress,
+    required this.child,
+    this.reversed = false,
+  });
+
+  final ValueNotifier<double> progress;
+  final Widget child;
+  final bool reversed;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<double>(
+      valueListenable: progress,
+      child: child,
+      builder: (context, value, child) {
+        final opacity = reversed ? value : 1 - value;
+        final hidden = opacity < 0.5;
+        return IgnorePointer(
+          ignoring: hidden,
+          child: ExcludeSemantics(
+            excluding: hidden,
+            child: Opacity(opacity: opacity, child: child),
           ),
-        )
-      else if (sections.isEmpty)
-        SliverToBoxAdapter(
-          child: AgendaEmptyState(
-            filter: _filter,
-            pastTab: isPastTab,
-            searchQuery: _searchQuery,
-            onPrimaryAction: () => _onFilteredEmptyPrimaryAction(context),
-          ),
-        )
-      else
-        SliverToBoxAdapter(
-          child: AgendaListSections(
-            sections: sections,
-            sectionKey: (day) => _sectionKey(_timeTab, day),
-            highlightNextId:
-                isPastTab ? null : findNextAgendaItem(visible, now: now)?.id,
-            onCancelBooking: (rental) =>
-                cancelAgendaBooking(ref, context, rental),
-          ),
-        ),
-    ];
+        );
+      },
+    );
   }
 }

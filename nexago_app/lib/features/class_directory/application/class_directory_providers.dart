@@ -69,6 +69,11 @@ final classDirectoryFiltersProvider =
   (ref) => const DirectoryFilters(),
 );
 
+/// Relógio do detalhe (o "HOJE" da régua), trocado nos testes.
+final classDirectoryClockProvider = Provider<DateTime Function()>(
+  (ref) => DateTime.now,
+);
+
 /// H4/H5 · detalhe da arena ou do CT.
 final classProviderDetailProvider = FutureProvider.autoDispose
     .family<ClassProviderDetail, ({ClassProviderKind kind, String id})>(

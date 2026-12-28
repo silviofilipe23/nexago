@@ -131,12 +131,11 @@ const athleteHomeTourSteps = [
   AthleteHomeTourStep(
     target: AthleteHomeTourTarget.focus,
     title: 'Modo Focus no dia do torneio',
-    body: 'Quanto falta para a sua partida, a quadra e o adversário. Deslize '
-        'para entrar: o app fica só com o seu dia e avisa quando a mesa '
-        'chamar.',
+    body: 'Quanto falta para a sua partida, a quadra e o adversário. Toque em '
+        'Entrar: o app fica só com o seu dia e avisa quando a mesa chamar.',
     bodyWithoutTarget: 'No dia em que você joga, aparece um card no topo da '
         'Início com quanto falta para a sua partida, a quadra e o adversário. '
-        'Deslize nele para entrar no Modo Focus: o app fica só com o seu dia '
+        'Toque nele para entrar no Modo Focus: o app fica só com o seu dia '
         'e avisa quando a mesa chamar.',
     since: 4,
     holePadding: 4,

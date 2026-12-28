@@ -38,7 +38,8 @@ class _JogarTabPageState extends ConsumerState<JogarTabPage> {
     return PopScope(
       canPop: !(isCurrentTab && showingCourts),
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _backToHub();
+        // O aviso chega a todas as abas: só age quem segurou o voltar.
+        if (!didPop && isCurrentTab && showingCourts) _backToHub();
       },
       child: IndexedStack(
         index: showingCourts ? 1 : 0,

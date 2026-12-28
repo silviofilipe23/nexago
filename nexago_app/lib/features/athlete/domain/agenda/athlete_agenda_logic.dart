@@ -222,9 +222,10 @@ bool agendaRentalNeedsPayment(MyBookingItem item) {
 
 String? agendaRentalPaymentButtonLabel(double? amountReais) {
   if (amountReais == null || amountReais <= 0) return 'Pagar';
+  // Centavos só quando existem, e com vírgula: "R$ 80", "R$ 52,50".
   final value = amountReais == amountReais.roundToDouble()
-      ? amountReais.toInt()
-      : amountReais;
+      ? '${amountReais.toInt()}'
+      : amountReais.toStringAsFixed(2).replaceAll('.', ',');
   return 'Pagar R\$ $value';
 }
 

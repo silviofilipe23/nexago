@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
-import '../../../../../core/router/routes.dart';
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_theme_colors.dart';
 import '../../../../../core/theme/app_typography.dart';
@@ -9,6 +7,7 @@ import '../../../../athlete_billing/presentation/widgets/athlete_billing_widgets
 import '../../../../professor_links/presentation/widgets/professor_links_ui.dart';
 import '../../../domain/agenda/agenda_pendencies.dart';
 import '../../../domain/agenda/athlete_agenda_logic.dart';
+import '../agenda_pass/agenda_item_navigation.dart';
 
 /// "Precisa de você": a fila de pendências no topo da Agenda. Mostra as
 /// [kAgendaPendenciesVisible] mais urgentes e abre o resto em "Ver todas".
@@ -112,18 +111,22 @@ class _PendencyRow extends StatelessWidget {
     return switch (item) {
       AgendaChargePendency(:final charge) => AthleteChargeRow(
           charge: charge,
-          onTap: () => openAthleteCharge(context, charge),
+          onTap: () => openAgendaPendency(context, item),
         ),
-      final AgendaInvitePendency invite => _InviteRow(invite: invite),
+      final AgendaInvitePendency invite => AgendaInviteRow(
+          invite: invite,
+          onTap: () => openAgendaPendency(context, invite),
+        ),
     };
   }
 }
 
 /// Convite de dupla no mesmo desenho da linha de cobrança.
-class _InviteRow extends StatelessWidget {
-  const _InviteRow({required this.invite});
+class AgendaInviteRow extends StatelessWidget {
+  const AgendaInviteRow({super.key, required this.invite, required this.onTap});
 
   final AgendaInvitePendency invite;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -132,10 +135,7 @@ class _InviteRow extends StatelessWidget {
     return ProfessorLinksCard(
       key: Key('agenda-pendency-${invite.id}'),
       padding: const EdgeInsets.all(13),
-      onTap: () => context.pushNamed(
-        AppRouteNames.tournamentPartnerInvite,
-        pathParameters: {'inviteId': invite.inviteId},
-      ),
+      onTap: onTap,
       child: Row(
         children: [
           Container(

@@ -16,6 +16,7 @@ import 'package:nexago_app/features/tournaments/domain/compete_hub_models.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_models.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_discovery_providers.dart';
 import 'package:nexago_app/features/tournaments/presentation/tournament_discovery_page.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/compete_hub/compete_hub_live_cards.dart';
 
 import '../../support/recording_analytics.dart';
 
@@ -52,6 +53,7 @@ Future<GoRouter> _pumpHub(
   WidgetTester tester, {
   required Stream<List<DiscoveryTournament>> tournaments,
   required Future<CompeteHubUserRanking?> ranking,
+  Widget body = const TournamentDiscoveryPage(),
 }) async {
   await tester.binding.setSurfaceSize(const Size(430, 1400));
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -66,7 +68,7 @@ Future<GoRouter> _pumpHub(
     routes: [
       GoRoute(
         path: '/',
-        builder: (_, _) => const Scaffold(body: TournamentDiscoveryPage()),
+        builder: (_, _) => Scaffold(body: body),
       ),
       stub(AppRoutes.tournamentDiscoveryList,
           AppRouteNames.tournamentDiscoveryList),
@@ -94,6 +96,16 @@ Future<GoRouter> _pumpHub(
   return router;
 }
 
+/// Os cards de antes do mosaico, que a página não monta mais.
+final _liveCards = ListView(
+  children: [
+    CompeteHubTournamentsCard(onTap: () {}),
+    CompeteHubRankingCard(onTap: () {}),
+  ],
+);
+
+final _dockSearch = find.byKey(const Key('hub-mosaic-search'));
+
 void main() {
   testWidgets('cards de Torneios e Ranking mostram o dado ao vivo',
       (tester) async {
@@ -105,6 +117,7 @@ void main() {
         _tournament('c', liveMatches: 2),
       ]),
       ranking: Future.value(_ranking),
+      body: _liveCards,
     );
     await tester.pump();
 
@@ -121,6 +134,7 @@ void main() {
       tester,
       tournaments: neverTournaments.stream,
       ranking: neverRanking.future,
+      body: _liveCards,
     );
 
     expect(find.text(competeHubTournamentsFallbackDescription), findsOneWidget);
@@ -130,7 +144,7 @@ void main() {
   });
 
   group('busca do Hub', () {
-    testWidgets('a lupa pergunta o que buscar entre as seções do Hub',
+    testWidgets('a doca pergunta o que buscar entre as seções do Hub',
         (tester) async {
       await _pumpHub(
         tester,
@@ -138,10 +152,16 @@ void main() {
         ranking: Future.value(null),
       );
 
-      await tester.tap(find.byTooltip('Buscar no Hub'));
+      await tester.tap(_dockSearch);
       await tester.pumpAndSettle();
 
-      expect(find.text('O que você procura?'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('O que você procura?'),
+        ),
+        findsOneWidget,
+      );
       for (final label in ['Atletas', 'Equipes', 'Organizadores']) {
         expect(
           find.descendant(
@@ -160,7 +180,7 @@ void main() {
         ranking: Future.value(null),
       );
 
-      await tester.tap(find.byTooltip('Buscar no Hub'));
+      await tester.tap(_dockSearch);
       await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(
@@ -181,7 +201,7 @@ void main() {
         ranking: Future.value(null),
       );
 
-      await tester.tap(find.byTooltip('Buscar no Hub'));
+      await tester.tap(_dockSearch);
       await tester.pumpAndSettle();
       await tester.tap(
         find.descendant(

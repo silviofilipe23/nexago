@@ -28,8 +28,6 @@ import 'package:nexago_app/features/tournaments/data/recent_partners_repository.
 import 'package:nexago_app/features/tournaments/data/tournament_inscriptions_repository.dart';
 import 'package:nexago_app/features/tournaments/data/tournament_partner_invite_service.dart';
 import 'package:nexago_app/features/tournaments/data/tournament_registration_service.dart';
-import 'package:nexago_app/features/tournaments/domain/compete_hub_models.dart';
-import 'package:nexago_app/features/tournaments/domain/compete_hub_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/followed_match.dart';
 import 'package:nexago_app/features/tournaments/domain/followed_matches_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/league_ranking_providers.dart';
@@ -72,8 +70,6 @@ import 'package:nexago_app/features/tournaments/presentation/tournament_substitu
 import 'package:nexago_app/features/tournaments/domain/discovery_spotlight_models.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/discovery_spotlight/spotlight_row_tile.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/bracket/bracket_match_node.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/compete_hub/compete_hub_athletes_section.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/compete_hub/compete_hub_ranking_card.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/follow_match_button.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/match_card_symmetric_parts.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/my_tournaments/my_tournaments_rows.dart';
@@ -1429,48 +1425,6 @@ final _screens = <_Screen>[
     ),
     find.byType(PartnerInviteHeroCard),
     ['CONFIRMADO'],
-  ),
-  _Screen(
-    'Competir: card do ranking',
-    (tester, theme) => _pumpPiece(
-      tester,
-      theme,
-      const CompeteHubRankingCard(
-        ranking: CompeteHubUserRanking(
-          rank: 3,
-          seasonLabel: '2026',
-          subtitle: 'Top 5% da temporada',
-          points: 1240,
-          tournamentsCount: 12,
-        ),
-      ),
-    ),
-    find.byType(CompeteHubRankingCard),
-    ['12'],
-  ),
-  _Screen(
-    'Competir: atleta online',
-    (tester, theme) => _pumpPiece(
-      tester,
-      theme,
-      const CompeteHubAthletesSection(),
-      overrides: [
-        competeHubAthletesPreviewProvider.overrideWith(
-          (ref) async => const [
-            CompeteHubAthletePreview(
-              userId: 'u2',
-              name: 'Bia Lima',
-              categoryLabel: 'Fem B',
-              initials: 'BL',
-              avatarColor: Color(0xFF5B8DEF),
-              isOnline: true,
-            ),
-          ],
-        ),
-      ],
-    ),
-    find.byType(CompeteHubAthletesSection),
-    ['marca'],
   ),
   _Screen(
     'Liga: circuito cancelado',

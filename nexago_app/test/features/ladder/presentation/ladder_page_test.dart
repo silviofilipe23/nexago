@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nexago_app/features/ladder/domain/ladder.dart';
 import 'package:nexago_app/features/ladder/presentation/ladder_page.dart';
-import 'package:nexago_app/features/ladder/presentation/widgets/ladder_hub_card.dart';
 
 import '../support/ladder_fixtures.dart';
 import '../support/ladder_harness.dart';
@@ -30,32 +29,6 @@ void main() {
         groups: status == LadderStatus.draft ? const [] : [testGroup()],
         rounds: const {3: roundStart},
       );
-
-  group('LadderHubCard (Hub Competir)', () {
-    testWidgets('fora de qualquer ranking, não ocupa espaço', (tester) async {
-      await pumpLadderScreen(
-        tester,
-        page: const Scaffold(body: LadderHubCard()),
-        repository: repo(member: false),
-      );
-      expect(find.byKey(LadderHubCard.cardKey), findsNothing);
-    });
-
-    testWidgets('num ranking só: mostra a posição e abre direto',
-        (tester) async {
-      await pumpLadderScreen(
-        tester,
-        page: const Scaffold(body: LadderHubCard()),
-        repository: repo(),
-      );
-      expect(find.text('Ranking Padel 2027'), findsOneWidget);
-      expect(find.text('Rodada 3 · você é o 12º'), findsOneWidget);
-
-      await tester.tap(find.byKey(LadderHubCard.cardKey));
-      await tester.pumpAndSettle();
-      expect(find.text('ROTA:escada:lad1'), findsOneWidget);
-    });
-  });
 
   group('LadderPage', () {
     testWidgets('meu grupo com o passo da vez, prazos e a lista da divisão',

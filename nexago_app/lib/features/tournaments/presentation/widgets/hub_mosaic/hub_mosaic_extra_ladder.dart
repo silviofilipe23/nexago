@@ -6,7 +6,6 @@ import 'package:nexago_app/core/theme/app_typography.dart';
 import 'package:nexago_app/features/ladder/application/ladder_providers.dart';
 import 'package:nexago_app/features/ladder/domain/ladder_labels.dart';
 import 'package:nexago_app/features/ladder/domain/ladder_ranking.dart';
-import 'package:nexago_app/features/ladder/presentation/widgets/ladder_hub_card.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/hub_mosaic/hub_mosaic_extra_layout.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/hub_mosaic/hub_mosaic_metrics.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/hub_mosaic/hub_mosaic_palette.dart';
@@ -24,6 +23,8 @@ const int _maxLadderShortcuts = 3;
 class HubMosaicExtraLadder extends ConsumerWidget {
   const HubMosaicExtraLadder({super.key, required this.wide});
 
+  static const Key tileKey = Key('compete-hub-ladders');
+
   final bool wide;
 
   @override
@@ -39,7 +40,7 @@ class HubMosaicExtraLadder extends ConsumerWidget {
     };
     final palette = HubMosaicPalette.of(context);
     return HubMosaicTile(
-      key: LadderHubCard.cardKey,
+      key: tileKey,
       name: name,
       semanticsLabel: '$name. $summary',
       height: HubMosaicMetrics.extraTileHeight,

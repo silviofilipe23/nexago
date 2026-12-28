@@ -20,7 +20,7 @@ import '../../professor_links/presentation/widgets/professor_links_ui.dart';
 import '../../professor_mode/presentation/availability/availability_widgets.dart';
 import '../../professor_mode/presentation/widgets/professor_students_widgets.dart'
     show ProfessorRetryCard;
-import '../../tournaments/presentation/widgets/compete_hub/compete_hub_menu_card.dart'
+import '../../tournaments/presentation/widgets/compete_hub/compete_hub_art.dart'
     show CompeteHubArt;
 import '../application/class_directory_providers.dart';
 import '../domain/class_directory.dart';

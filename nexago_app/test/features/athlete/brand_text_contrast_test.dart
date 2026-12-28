@@ -56,10 +56,7 @@ import 'package:nexago_app/features/tournaments/domain/compete_hub_models.dart';
 import 'package:nexago_app/features/tournaments/domain/registration_progress_logic.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_review_models.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_review_providers.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/compete_hub/compete_hub_ranking_card.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/compete_hub/compete_hub_ranking_row.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/compete_hub/compete_hub_section_header.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/compete_hub/compete_hub_wide_card.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/pending_tournament_reviews_section.dart';
 
 import '../../core/theme/state_tone_contrast.dart';
@@ -352,24 +349,14 @@ final _screens = <_Screen>[
   ),
   // Home
   _Screen(
-    'Home: cabeçalhos de seção',
+    'Home: cabeçalho de seção',
     (tester, theme) => _pump(
       tester,
       theme,
-      Column(
-        children: [
-          const AthleteHomeSectionHeader(
-              title: 'Missões', trailingAccent: '2/3'),
-          CompeteHubSectionHeader(
-            title: 'Competições',
-            actionLabel: 'VER COMPLETO',
-            onActionTap: () {},
-          ),
-        ],
-      ),
+      const AthleteHomeSectionHeader(title: 'Missões', trailingAccent: '2/3'),
     ),
     _pieceFinder,
-    ['2/3', 'VER COMPLETO', Icons.chevron_right_rounded],
+    ['2/3'],
   ),
   _Screen(
     'Home: KPIs',
@@ -502,47 +489,26 @@ final _screens = <_Screen>[
   ),
   // Competir
   _Screen(
-    'Competir: acesso bloqueado e card largo',
+    'Competir: acesso bloqueado',
     (tester, theme) => _pump(
       tester,
       theme,
-      Column(
-        children: [
-          const TournamentAccessBanner(
-            onboardingCompleted: false,
-            blockMessage: 'Complete seu perfil para se inscrever.',
-            missingStepTitles: ['Foto de perfil', 'Cidade'],
-          ),
-          CompeteHubWideCard(
-            icon: Icons.groups_rounded,
-            title: 'Organizadores',
-            description: 'Conheça quem faz os torneios.',
-            onTap: () {},
-          ),
-        ],
+      const TournamentAccessBanner(
+        onboardingCompleted: false,
+        blockMessage: 'Complete seu perfil para se inscrever.',
+        missingStepTitles: ['Foto de perfil', 'Cidade'],
       ),
     ),
     _pieceFinder,
-    [Icons.circle, Icons.groups_rounded],
+    [Icons.circle],
   ),
   _Screen(
-    'Competir: ranking (perfil) e linhas (comunidade)',
+    'Comunidade: linhas do ranking',
     (tester, theme) => _pump(
       tester,
       theme,
       Column(
         children: [
-          const CompeteHubRankingCard(
-            ranking: CompeteHubUserRanking(
-              rank: 7,
-              seasonLabel: 'Temporada 2026',
-              subtitle: 'Vôlei de praia · Intermediário',
-              points: 420,
-              tournamentsCount: 5,
-              promotionPointsRemaining: 80,
-              promotionProgress: 0.6,
-            ),
-          ),
           for (final (rank, me) in [(1, false), (3, true)])
             CompeteHubRankingRow(
               entry: CompeteHubRankingEntry(
@@ -559,7 +525,7 @@ final _screens = <_Screen>[
       ),
     ),
     _pieceFinder,
-    ['420', '80 pts', '#1', '#3', '800'],
+    ['#1', '#3', '800'],
   ),
   // Reservas
   _Screen(
@@ -761,28 +727,15 @@ void main() {
         await _pump(
           tester,
           theme,
-          Column(
-            children: [
-              const AthleteHomeKpiGrid(
-                kpis: [
-                  AthleteHomeKpi(
-                    label: 'VITÓRIAS',
-                    value: '8',
-                    delta: '+2',
-                    note: 'vs set',
-                    tone: AthleteHomeKpiTone.green,
-                    arrow: true,
-                  ),
-                ],
-              ),
-              const CompeteHubRankingCard(
-                ranking: CompeteHubUserRanking(
-                  rank: 7,
-                  seasonLabel: 'Temporada 2026',
-                  subtitle: 'Vôlei de praia · Intermediário',
-                  points: 420,
-                  tournamentsCount: 5,
-                ),
+          const AthleteHomeKpiGrid(
+            kpis: [
+              AthleteHomeKpi(
+                label: 'VITÓRIAS',
+                value: '8',
+                delta: '+2',
+                note: 'vs set',
+                tone: AthleteHomeKpiTone.green,
+                arrow: true,
               ),
             ],
           ),
@@ -790,7 +743,7 @@ void main() {
         final checked = expectStateTonesLegible(tester, _pieceFinder);
         expect(
           checked,
-          containsAll(<Object>['+2', '5', Icons.arrow_upward_rounded]),
+          containsAll(<Object>['+2', Icons.arrow_upward_rounded]),
         );
       });
     });

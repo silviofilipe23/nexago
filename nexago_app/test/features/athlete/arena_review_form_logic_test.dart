@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nexago_app/features/athlete/domain/arena_review.dart';
 import 'package:nexago_app/features/athlete/domain/arena_review_eligibility.dart';
 import 'package:nexago_app/features/athlete/domain/arena_review_form_logic.dart';
 
@@ -121,4 +122,109 @@ void main() {
     expect(arenaReviewRebookLabel(DateTime(2026, 11, 21)), 'Sáb 21/11');
     expect(arenaReviewRebookLabel(DateTime(2026, 12, 7)), 'Seg 07/12');
   });
+
+  group('textos da tela', () {
+    test('título e contagem das opções', () {
+      expect(
+        arenaReviewTagsTitle(ArenaReviewTone.praise),
+        'O que se destacou?',
+      );
+      expect(
+        arenaReviewTagsTitle(ArenaReviewTone.improve),
+        'O que pode melhorar?',
+      );
+      expect(arenaReviewTagsCount(0), 'Opcional');
+      expect(arenaReviewTagsCount(1), '1 marcada');
+      expect(arenaReviewTagsCount(3), '3 marcadas');
+    });
+
+    test('linha da reserva junta quadra, dia e horário', () {
+      expect(
+        arenaReviewBookingLine(_booking()),
+        'Quadra 2 · Sáb 26/12 · 18:00 – 19:00',
+      );
+      expect(
+        arenaReviewBookingLine(_booking(court: ' ', date: '', end: '')),
+        '18:00',
+      );
+    });
+
+    test('pergunta segura o nome curto na mesma linha', () {
+      expect(
+        arenaReviewQuestion('Arena CFC'),
+        'Como foi jogar na\u00a0Arena\u00a0CFC?',
+      );
+      expect(
+        arenaReviewQuestion('Arena Beach Point Zona Sul'),
+        'Como foi jogar na Arena Beach Point Zona Sul?',
+      );
+      expect(arenaReviewQuestion(' '), 'Como foi jogar na\u00a0arena?');
+    });
+
+    test('a frase do fim muda com o tom', () {
+      expect(
+        arenaReviewSentMessage('Arena CFC', 5),
+        'Arena CFC vai ver o que se destacou.',
+      );
+      expect(
+        arenaReviewSentMessage('', 2),
+        startsWith('A arena recebe sua nota e o que pode melhorar.'),
+      );
+    });
+  });
+
+  group('arenaReviewRebookFor', () {
+    final now = DateTime(2026, 12, 28, 10);
+
+    test('nota boa sugere o mesmo dia da semana, horário e quadra', () {
+      final rebook = arenaReviewRebookFor(_booking(), rating: 4, now: now)!;
+      expect(rebook.date, DateTime(2027, 1, 2));
+      expect(rebook.startTime, '18:00');
+      expect(rebook.courtName, 'Quadra 2');
+    });
+
+    test('nota de 1 a 3, sem data ou sem horário não sugere', () {
+      expect(arenaReviewRebookFor(_booking(), rating: 3, now: now), isNull);
+      expect(
+        arenaReviewRebookFor(_booking(date: 'x'), rating: 5, now: now),
+        isNull,
+      );
+      expect(
+        arenaReviewRebookFor(_booking(start: ' '), rating: 5, now: now),
+        isNull,
+      );
+    });
+  });
+
+  group('arenaReviewCoverFrom', () {
+    test('lê a capa da reserva ou da arena, na ordem do app', () {
+      expect(arenaReviewCoverFrom({'coverUrl': ' https://x/a.jpg '}),
+          'https://x/a.jpg');
+      expect(
+        arenaReviewCoverFrom({
+          'coverUrl': '',
+          'coverImageUrl': 'https://x/b.jpg',
+        }),
+        'https://x/b.jpg',
+      );
+      expect(arenaReviewCoverFrom({'coverUrl': 3}), isNull);
+      expect(arenaReviewCoverFrom(null), isNull);
+    });
+  });
 }
+
+PendingArenaReview _booking({
+  String court = 'Quadra 2',
+  String date = '2026-12-26',
+  String start = '18:00',
+  String end = '19:00',
+}) =>
+    PendingArenaReview(
+      bookingId: 'b1',
+      arenaId: 'a1',
+      arenaName: 'Arena CFC',
+      courtName: court,
+      dateRaw: date,
+      startTime: start,
+      endTime: end,
+    );

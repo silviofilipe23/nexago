@@ -132,6 +132,7 @@ class PendingArenaReview {
     this.rawStatus = '',
     this.courtId = '',
     this.sport = '',
+    this.coverUrl,
   });
 
   final String bookingId;
@@ -153,4 +154,7 @@ class PendingArenaReview {
   /// Vazios quando o documento não diz.
   final String courtId;
   final String sport;
+
+  /// Capa da arena para o fundo da tela de avaliar; null quando não há.
+  final String? coverUrl;
 }

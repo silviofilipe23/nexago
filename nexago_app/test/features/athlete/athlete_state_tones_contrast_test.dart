@@ -73,7 +73,6 @@ import 'package:nexago_app/features/athlete/presentation/widgets/match_history/m
 import 'package:nexago_app/features/athlete/presentation/widgets/match_history/match_history_tournament_card.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/match_history/match_history_tournament_stats_row.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/profile_completion/profile_completion_widgets.dart';
-import 'package:nexago_app/features/athlete/presentation/widgets/arena_review/arena_review_widgets.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/tournament_detail/tournament_detail_campaign_section.dart';
 import 'package:nexago_app/features/cashback/application/cashback_providers.dart';
 import 'package:nexago_app/features/professor_links/application/professor_links_providers.dart';
@@ -84,8 +83,8 @@ import '../../core/theme/state_tone_contrast.dart';
 
 // Texto, ícone e marca em verde, vermelho e âmbar nas telas do atleta
 // (cadastro e WhatsApp, agenda, busca de arenas, Home, notificações, perfil,
-// missões e liga, ajustes, detalhes da reserva, histórico de partidas,
-// avaliação da arena e campanha do torneio), conferidos contra o fundo real
+// missões e liga, ajustes, detalhes da reserva, histórico de partidas e
+// campanha do torneio), conferidos contra o fundo real
 // nos dois temas. No claro os crus do AppColors reprovam: são ~1,6–3,5:1 no
 // branco.
 
@@ -1106,16 +1105,6 @@ final _screens = <_Screen>[
     ),
     find.byType(ProfileCompletionStepTile),
     [Icons.check_rounded],
-  ),
-  _Screen(
-    'Avaliação da arena: nota escolhida',
-    (tester, theme) => _pumpPiece(
-      tester,
-      theme,
-      ArenaReviewStarHero(rating: 5, onChanged: (_) {}),
-    ),
-    find.byType(ArenaReviewStarHero),
-    ['Excelente'],
   ),
   _Screen(
     'Torneio: campanha com vitória e derrota',

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -11,6 +13,7 @@ import '../data/arena_review_service.dart';
 import 'arena_reputation.dart';
 import 'arena_review.dart';
 import 'arena_review_eligibility.dart';
+import 'arena_review_form_logic.dart';
 
 String _readString(Map<String, dynamic> data, List<String> keys) {
   for (final key in keys) {
@@ -139,7 +142,11 @@ final arenaReviewTargetProvider = FutureProvider.autoDispose
     .family<PendingArenaReview?, String>((ref, bookingId) async {
   final bid = bookingId.trim();
   if (bid.isEmpty) return null;
-  return _loadReviewTarget(ref.watch(firestoreProvider), bid);
+  return _loadReviewTarget(
+    ref.watch(firestoreProvider),
+    bid,
+    withCover: true,
+  );
 });
 
 /// Situação da reserva para o botão de avaliar (detalhe e tela de avaliar).
@@ -163,11 +170,35 @@ final arenaBookingReviewStatusProvider = FutureProvider.autoDispose
       : ArenaBookingReviewStatus.notReviewed;
 });
 
-/// Lê a reserva e resolve nomes de arena e quadra que vierem vazios.
+/// A foto não segura a tela: passado isto, ela abre só com as luzes.
+const _coverTimeout = Duration(seconds: 2);
+
+/// Capa no cadastro da arena; a tela abre sem ela se a leitura falhar.
+Future<String?> _loadArenaCover(
+  FirebaseFirestore firestore,
+  String arenaId,
+) async {
+  try {
+    final doc = await firestore
+        .collection('arenas')
+        .doc(arenaId)
+        .get()
+        .timeout(_coverTimeout);
+    return arenaReviewCoverFrom(doc.data());
+  } on FirebaseException {
+    return null;
+  } on TimeoutException {
+    return null;
+  }
+}
+
+/// Lê a reserva e resolve nomes de arena e quadra que vierem vazios. [withCover]
+/// traz também a capa da arena, que só a tela de avaliar usa.
 Future<PendingArenaReview?> _loadReviewTarget(
   FirebaseFirestore firestore,
   String bookingId, {
   MyBookingItem? fallback,
+  bool withCover = false,
 }) async {
   final bookingDoc =
       await firestore.collection('arenaBookings').doc(bookingId).get();
@@ -192,8 +223,10 @@ Future<PendingArenaReview?> _loadReviewTarget(
   final endTime = pick(['endTime', 'end', 'horaFim'], fallback?.endTime ?? '');
   final status = pick(['status'], fallback?.rawStatus ?? '');
 
+  var coverUrl = arenaReviewCoverFrom(data) ?? fallback?.coverUrl;
   if (_isPlaceholderLabel(arenaName, ['Arena'])) {
     final arenaDoc = await firestore.collection('arenas').doc(arenaId).get();
+    coverUrl ??= arenaReviewCoverFrom(arenaDoc.data());
     final resolved =
         _readString(arenaDoc.data() ?? {}, ['name', 'arenaName', 'title', 'nome']);
     arenaName = resolved.isNotEmpty ? resolved : 'Arena';
@@ -210,6 +243,9 @@ Future<PendingArenaReview?> _loadReviewTarget(
     if (resolved.isNotEmpty) courtName = resolved;
   }
 
+  // A reserva quase nunca grava a capa; quem tem é o cadastro da arena.
+  if (withCover) coverUrl ??= await _loadArenaCover(firestore, arenaId);
+
   return PendingArenaReview(
     bookingId: bookingId,
     arenaId: arenaId,
@@ -222,6 +258,7 @@ Future<PendingArenaReview?> _loadReviewTarget(
     rawStatus: status,
     courtId: courtId,
     sport: pick(['sport', 'esporte'], fallback?.sport ?? ''),
+    coverUrl: coverUrl,
   );
 }
 

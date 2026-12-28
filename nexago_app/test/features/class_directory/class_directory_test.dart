@@ -431,9 +431,15 @@ void main() {
     await settle(tester);
     expect(find.byKey(const Key('class-row-t1')), findsOneWidget);
     expect(find.byKey(const Key('class-row-t2')), findsOneWidget);
-    expect(find.text('LOTADA'), findsOneWidget);
-    expect(find.text('2 VAGAS'), findsOneWidget);
-    expect(find.text(r'R$ 220/mês', findRichText: true), findsOneWidget);
+    Finder inRow(String id, String text) => find.descendant(
+          of: find.byKey(Key('class-row-$id')),
+          matching: find.text(text),
+        );
+    expect(inRow('t2', 'Lotada'), findsOneWidget);
+    expect(inRow('t1', '2'), findsOneWidget);
+    expect(inRow('t1', 'vagas'), findsOneWidget);
+    // No plano e em "A PARTIR DE".
+    expect(find.text(r'R$ 220/mês', findRichText: true), findsWidgets);
     expect(find.textContaining('4h de antecedência'), findsOneWidget);
     expect(find.text('Agendar'), findsOneWidget);
     expect(find.byKey(const Key('class-provider-trial')), findsOneWidget);
@@ -449,7 +455,10 @@ void main() {
 
     await tester.tap(find.byKey(const Key('class-row-t2')));
     await settle(tester);
-    expect(find.text('Turma lotada · lista de espera'), findsOneWidget);
+    expect(
+      find.textContaining('Turma lotada', findRichText: true),
+      findsOneWidget,
+    );
     expect(find.text('Lista de espera'), findsOneWidget);
 
     await tester.scrollUntilVisible(
@@ -462,6 +471,7 @@ void main() {
           )
           .first,
     );
+    await settle(tester);
     await tester.tap(find.byKey(const Key('class-staff-uThiago')));
     await settle(tester);
     expect(router.state.uri.path, '/treinos/professor/uThiago');

@@ -449,7 +449,7 @@ void main() {
     await tester.tap(find.byKey(const Key('class-provider-contact')));
     await settle(tester);
     expect(find.byKey(const Key('class-trial-booking')), findsOneWidget);
-    expect(find.text('Agendar Seg 26 · 19:00'), findsOneWidget);
+    expect(find.bySemanticsLabel('Agendar Seg 26 · 19:00'), findsOneWidget);
     tester.state<NavigatorState>(find.byType(Navigator).last).pop();
     await settle(tester);
 

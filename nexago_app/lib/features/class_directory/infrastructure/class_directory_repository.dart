@@ -8,9 +8,26 @@ import '../domain/class_directory.dart';
 import '../domain/class_trial.dart';
 
 class ClassDirectoryException implements Exception {
-  const ClassDirectoryException(this.message);
+  const ClassDirectoryException(this.message, {this.code});
 
   final String message;
+
+  /// Código da callable; `null` quando quem escreveu a mensagem foi o app.
+  final String? code;
+
+  /// Códigos em que não dá para saber se o servidor fez ou não o pedido.
+  static const Set<String> _unanswered = {
+    'unavailable',
+    'deadline-exceeded',
+    'internal',
+    'unknown',
+    'cancelled',
+    'data-loss',
+  };
+
+  /// O servidor respondeu que não. Falso numa queda de rede ou demora: o
+  /// pedido pode ter entrado mesmo assim.
+  bool get isRefusal => !_unanswered.contains(code);
 
   @override
   String toString() => message;
@@ -108,6 +125,7 @@ class ClassDirectoryRepository {
           e.message,
           fallback,
         ),
+        code: e.code,
       );
     }
   }

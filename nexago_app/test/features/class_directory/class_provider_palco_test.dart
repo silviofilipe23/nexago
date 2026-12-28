@@ -125,7 +125,7 @@ void main() {
       await pumpPalco(t);
       await tap(t, key('class-provider-contact'));
       expect(key('class-trial-booking'), findsOneWidget);
-      expect(find.text('Agendar Seg 4 · 19:00'), findsOneWidget);
+      expect(find.bySemanticsLabel('Agendar Seg 4 · 19:00'), findsOneWidget);
     });
 
     testWidgets('turma lotada pede a lista de espera pelo WhatsApp', (t) async {

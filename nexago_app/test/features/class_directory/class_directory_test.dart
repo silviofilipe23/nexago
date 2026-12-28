@@ -265,6 +265,9 @@ void main() {
       expect(_ct.trial?.isFree, isFalse);
       expect(directoryTrialLabel(_cfc.trial!), 'Experimental grátis');
       expect(directoryTrialLabel(_ct.trial!), r'Experimental R$ 50');
+      // No meio da frase só o "E" muda: o "R$" fica como é.
+      expect(directoryTrialInlineLabel(_cfc.trial!), 'experimental grátis');
+      expect(directoryTrialInlineLabel(_ct.trial!), r'experimental R$ 50');
       final all = [_cfc, _ct, _norte, ClassProvider.fromProfessor(_rafa)];
       expect(
         filterDirectory(all, const DirectoryFilters(freeTrial: true))
@@ -374,7 +377,7 @@ void main() {
       (tester) async {
     final router = await pump(tester, AppRoutes.classDirectory);
     expect(find.text('GOIÂNIA · 3 LOCAIS · 1 PROFESSOR'), findsOneWidget);
-    expect(find.text('4 RESULTADOS'), findsOneWidget);
+    expect(resultCount(tester), '4 resultados');
     expect(find.byKey(const Key('class-directory-arena-cfc')), findsOneWidget);
     expect(find.byKey(const Key('class-directory-professor-uRafa')),
         findsOneWidget);
@@ -383,7 +386,7 @@ void main() {
 
     await tester.tap(find.text('CTs'));
     await settle(tester);
-    expect(find.text('1 RESULTADO'), findsOneWidget);
+    expect(resultCount(tester), '1 resultado');
     expect(find.byKey(const Key('class-directory-center-elv')), findsOneWidget);
 
     await tester.tap(find.text('Todos'));
@@ -416,7 +419,7 @@ void main() {
     expect(find.text('Ver 1 local e 1 professor'), findsOneWidget);
     await tester.tap(find.byKey(const Key('class-directory-filters-apply')));
     await settle(tester);
-    expect(find.text('2 RESULTADOS'), findsOneWidget);
+    expect(resultCount(tester), '2 resultados');
     expect(find.byKey(const Key('class-directory-center-elv')), findsOneWidget);
   });
 
@@ -464,6 +467,10 @@ void main() {
     expect(router.state.uri.path, '/treinos/professor/uThiago');
   });
 }
+
+/// "4 resultados", na linha acima da lista.
+String? resultCount(WidgetTester tester) =>
+    tester.widget<Text>(find.byKey(const Key('class-directory-count'))).data;
 
 Future<void> settle(WidgetTester tester) async {
   for (var i = 0; i < 10; i++) {

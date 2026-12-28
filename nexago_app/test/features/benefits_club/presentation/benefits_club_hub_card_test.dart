@@ -14,6 +14,7 @@ import 'package:nexago_app/features/benefits_club/domain/benefits_club_config.da
 import 'package:nexago_app/features/benefits_club/presentation/widgets/benefits_club_hub_card.dart';
 import 'package:nexago_app/features/benefits_club/presentation/widgets/partner_visuals.dart';
 import 'package:nexago_app/features/tournaments/presentation/tournament_discovery_page.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/hub_mosaic/hub_mosaic_extra_tile.dart';
 
 import '../../../support/recording_analytics.dart';
 import '../support/benefits_club_fakes.dart';
@@ -26,6 +27,7 @@ Future<GoRouter> _pumpHub(
   BenefitsClubConfig config = const BenefitsClubConfig(enabled: true),
   Stream<BenefitsClubConfig>? configStream,
   bool isAdmin = false,
+  Widget body = const TournamentDiscoveryPage(),
 }) async {
   await tester.binding.setSurfaceSize(const Size(430, 1600));
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -34,7 +36,7 @@ Future<GoRouter> _pumpHub(
     routes: [
       GoRoute(
         path: '/',
-        builder: (_, _) => const Scaffold(body: TournamentDiscoveryPage()),
+        builder: (_, _) => Scaffold(body: body),
       ),
       GoRoute(
         path: AppRoutes.benefitsClub,
@@ -71,6 +73,13 @@ Future<GoRouter> _pumpHub(
   return router;
 }
 
+/// O card de antes do mosaico: a página monta a peça nova, mas ele segue no app
+/// e o desenho dele continua coberto aqui.
+const _cardAlone = Align(
+  alignment: Alignment.topCenter,
+  child: BenefitsClubHubCard(),
+);
+
 /// O selo NOVO fica no canto superior direito do card, sem cobrir [text].
 void _expectBadgeInTopRightCorner(WidgetTester tester, String text) {
   final card = tester.getRect(find.byKey(_card));
@@ -104,7 +113,6 @@ void main() {
         find.descendant(of: find.byKey(_card), matching: find.text('NOVO')),
         findsOneWidget,
       );
-      _expectBadgeInTopRightCorner(tester, 'Clube de Vantagens Nexa');
       // Sem as bolinhas dos parceiros: nenhuma logo no card padrão.
       expect(
         find.descendant(
@@ -147,6 +155,17 @@ void main() {
     },
   );
 
+  testWidgets('card padrão: selo NOVO no canto, sem cobrir o título', (
+    tester,
+  ) async {
+    await _pumpHub(
+      tester,
+      service: FakeBenefitsClubService(),
+      body: _cardAlone,
+    );
+    _expectBadgeInTopRightCorner(tester, 'Clube de Vantagens Nexa');
+  });
+
   testWidgets('flag desligada e sem teste: o Hub fica como era', (
     tester,
   ) async {
@@ -165,12 +184,8 @@ void main() {
     final classesRect = tester.getRect(
       find.byKey(const Key('compete-hub-classes')),
     );
-    final organizers = find.ancestor(
-      of: find.text('Organizadores'),
-      matching: find.byType(Material),
-    );
     expect(
-      tester.getRect(organizers.first).top,
+      tester.getRect(find.byType(HubMosaicExtraTile)).top,
       moreOrLessEquals(classesRect.bottom + 12, epsilon: 0.5),
     );
   });
@@ -225,6 +240,7 @@ void main() {
     await _pumpHub(
       tester,
       service: FakeBenefitsClubService(),
+      body: _cardAlone,
       config: const BenefitsClubConfig(
         enabled: true,
         testerUids: [testUid],

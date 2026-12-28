@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/auth/auth_providers.dart';
 import '../../athlete/data/athlete_discover_repository.dart';
+import '../../athlete/domain/athlete_profile.dart';
 import '../../athlete/domain/athlete_profile_providers.dart';
 import '../data/my_tournament_registrations_repository.dart';
 import '../data/team_discover_repository.dart';
@@ -15,17 +16,26 @@ import 'tournament_discovery_providers.dart';
 
 final competeHubAthletesPreviewProvider =
     FutureProvider.autoDispose<List<CompeteHubAthletePreview>>((ref) async {
-  final viewer = ref.watch(athleteProfileProvider).valueOrNull;
+  // Só a troca de conta refaz a busca. O perfil é lido uma vez: assinar
+  // `users/{uid}` relia a prévia inteira a cada gravação (token, contador).
+  ref.watch(authProvider.select((auth) => auth.valueOrNull?.uid));
   final user = await readFirestoreReadyUser(ref);
   final uid = user?.uid.trim();
   if (uid == null || uid.isEmpty) return [];
 
-  final profiles = await ref
-      .read(athleteDiscoverRepositoryProvider)
-      .fetchHubAthletesPreview(
-        viewer: viewer,
-        currentUserId: uid,
-      );
+  AthleteProfile? viewer;
+  try {
+    viewer = await ref.read(athleteProfileProvider.future);
+  } on Exception {
+    // Sem perfil a prévia sai só da amostra geral, sem priorizar a região.
+    viewer = null;
+  }
+
+  final profiles =
+      await ref.read(athleteDiscoverRepositoryProvider).fetchHubAthletesPreview(
+            viewer: viewer,
+            currentUserId: uid,
+          );
   final now = DateTime.now();
   return profiles
       .map((profile) => buildCompeteHubAthletePreview(profile, now: now))

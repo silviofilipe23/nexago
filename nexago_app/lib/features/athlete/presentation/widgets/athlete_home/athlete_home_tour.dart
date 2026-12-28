@@ -160,10 +160,16 @@ class AthleteHomeTourAnchor extends StatefulWidget {
     super.key,
     required this.target,
     required this.child,
+    this.coveredInsets,
   });
 
   final AthleteHomeTourTarget target;
   final Widget child;
+
+  /// Quanto a tela do alvo cobre da própria lista, a partir das bordas (faixa
+  /// fixa no topo, doca embaixo). Com ele, [reveal] deixa o alvo inteiro no
+  /// vão que sobra; sem ele, vale a folga padrão da barra.
+  final EdgeInsets? coveredInsets;
 
   /// Retângulo do alvo em coordenadas globais; `null` quando ele não está
   /// montado ou ainda não passou pelo layout.
@@ -188,16 +194,50 @@ class AthleteHomeTourAnchor extends StatefulWidget {
   /// Rola a lista do alvo até ele aparecer, se estiver fora da tela (o Hub
   /// pode ter ficado rolado da última visita).
   static void reveal(AthleteHomeTourTarget target) {
-    final context = _anchors[target]?.context;
+    final anchor = _anchors[target];
     final rect = rectOf(target);
-    if (context == null || rect == null) return;
+    if (anchor == null || rect == null) return;
+    final context = anchor.context;
     final screen = MediaQuery.sizeOf(context);
+    final covered = anchor.widget.coveredInsets;
+    if (covered != null) {
+      _revealWithin(
+        context,
+        rect,
+        top: covered.top,
+        bottom: screen.height - covered.bottom,
+      );
+      return;
+    }
     final insets = MediaQuery.paddingOf(context);
     // Folga embaixo pra barra flutuante.
     final visible =
         rect.top >= insets.top && rect.bottom <= screen.height - 120;
     if (visible) return;
     Scrollable.ensureVisible(context, alignment: 0.1);
+  }
+
+  /// Rola só o necessário para [rect] caber entre [top] e [bottom]; maior que
+  /// o vão, encosta no topo.
+  static void _revealWithin(
+    BuildContext context,
+    Rect rect, {
+    required double top,
+    required double bottom,
+  }) {
+    final double delta;
+    if (rect.top < top || rect.height > bottom - top) {
+      delta = rect.top - top;
+    } else if (rect.bottom > bottom) {
+      delta = rect.bottom - bottom;
+    } else {
+      return;
+    }
+    final position = Scrollable.maybeOf(context)?.position;
+    position?.jumpTo(
+      (position.pixels + delta)
+          .clamp(position.minScrollExtent, position.maxScrollExtent),
+    );
   }
 
   static final _anchors =

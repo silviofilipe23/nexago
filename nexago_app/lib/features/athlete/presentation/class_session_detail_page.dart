@@ -1,21 +1,32 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'dart:async';
 
-import '../../../core/theme/app_colors.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
 import '../../../core/theme/app_theme_colors.dart';
-import '../../../core/theme/app_typography.dart';
-import '../../arena/domain/aulas/arena_class.dart';
-import '../../arena/presentation/aulas/widgets/arena_class_atoms.dart';
-import '../../arenas/domain/arena_booking_labels.dart';
+import '../../athlete_training/application/athlete_training_providers.dart';
+import '../../athlete_training/domain/athlete_training.dart';
+import '../../athlete_training/presentation/widgets/class_presence_widgets.dart';
+import '../../athlete_training/presentation/widgets/class_review_widgets.dart';
+import '../../professor_links/application/professor_links_providers.dart';
+import '../../professor_mode/application/professor_lesson_plans_providers.dart';
 import '../../professor_mode/domain/professor_lesson_plans.dart'
     show LessonPlanKind;
 import '../../professor_mode/presentation/lesson_plans/athlete_lesson_plan_pages.dart'
-    show AthleteLessonPlanLink;
+    show openAthleteLessonPlan;
+import '../domain/agenda/agenda_pass_actions.dart';
 import '../domain/agenda/athlete_agenda_logic.dart';
+import '../domain/agenda/athlete_agenda_providers.dart';
 import '../domain/agenda/class_agenda_entry.dart';
-import '../domain/agenda/class_story.dart';
+import '../domain/agenda/class_ticket_logic.dart';
 import 'class_story_page.dart';
-import '../../../core/layout/nexa_content_width.dart';
+import 'widgets/agenda_pass/agenda_pass_action_runner.dart';
+import 'widgets/class_ticket/class_ticket_footer.dart';
+import 'widgets/class_ticket/class_ticket_scaffold.dart';
+import 'widgets/class_ticket/class_ticket_stub.dart';
+import 'widgets/class_ticket/class_ticket_view.dart';
 
 /// Abre o detalhe da aula por cima do shell.
 Future<void> openClassSessionDetail(
@@ -29,9 +40,12 @@ Future<void> openClassSessionDetail(
   );
 }
 
-/// Agenda · F2 — detalhe da aula do aluno: números do treino, professor,
-/// onde e quando, a chamada e, com a aula concluída, "Compartilhar no story".
-class ClassSessionDetailPage extends ConsumerWidget {
+/// Detalhe da aula do aluno, no desenho "Ingresso": um bilhete com o momento
+/// da aula, a presença no canhoto e, no verso, o plano ou o feedback.
+///
+/// Só junta: o que o bilhete mostra vem de [buildClassTicket], e cada ação é a
+/// mesma das telas de Treinos e da Agenda.
+class ClassSessionDetailPage extends ConsumerStatefulWidget {
   const ClassSessionDetailPage({super.key, required this.session, this.now});
 
   final ClassAgendaEntry session;
@@ -40,247 +54,151 @@ class ClassSessionDetailPage extends ConsumerWidget {
   final DateTime? now;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.themeColors;
-    final shareable = isClassStoryShareable(session, now ?? DateTime.now());
-    final stats = watchClassStoryStats(ref, session);
-    final statusLabel = classAgendaStatusLabel(session);
-    final date = formatTicketDateCompact(session.date).replaceAll('•', '·');
-    final teacher = session.teacherName.trim();
+  ConsumerState<ClassSessionDetailPage> createState() =>
+      _ClassSessionDetailPageState();
+}
 
-    return Scaffold(
-      backgroundColor: colors.canvas,
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ArenaClassHeader(
-              eyebrow: '$date · $statusLabel',
-              title: session.className,
-              onBack: () => Navigator.of(context).maybePop(),
-            ),
-            Expanded(
-              child: NexaReadableInset(
-                  builder: (_, inset) => ListView(
-                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24)
-                            .add(EdgeInsets.symmetric(horizontal: inset)),
-                        children: [
-                          if (shareable) ...[
-                            _StatsCard(stats: stats),
-                            const SizedBox(height: 18),
-                          ],
-                          if (teacher.isNotEmpty) ...[
-                            Row(
-                              children: [
-                                ArenaClassAvatar(
-                                  initials: _initials(teacher),
-                                  size: 40,
-                                ),
-                                const SizedBox(width: 11),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        teacher,
-                                        style: AppTypography.soraRegular(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w700,
-                                          color: colors.onSurface,
-                                        ),
-                                      ),
-                                      Text(
-                                        'Professor',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: colors.onSurfaceMuted,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                ArenaClassTypeTag(
-                                  type:
-                                      ArenaClassTypeX.fromId(session.classType),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 18),
-                          ],
-                          _InfoRow(
-                            icon: Icons.place_outlined,
-                            text: [
-                              session.arenaName,
-                              if (session.courtName.isNotEmpty)
-                                session.courtName,
-                            ].join(' · '),
-                          ),
-                          _InfoRow(
-                            icon: Icons.schedule_rounded,
-                            text: [
-                              date,
-                              [session.startTime, session.endTime]
-                                  .where((s) => s.isNotEmpty)
-                                  .join('–'),
-                            ].join(' · '),
-                          ),
-                          _InfoRow(
-                            icon: Icons.fact_check_outlined,
-                            text: _attendanceText(session),
-                          ),
-                          // Plano da aula publicado pelo professor (H8).
-                          if (!session.isCanceled)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 6),
-                              child: AthleteLessonPlanLink(
-                                kind: LessonPlanKind.session,
-                                refId: session.sessionId,
-                              ),
-                            ),
-                        ],
-                      )),
-            ),
-            if (shareable)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: SizedBox(
-                  height: 52,
-                  child: FilledButton.icon(
-                    key: const Key('class-detail-story'),
-                    onPressed: () => openClassStory(context, session),
-                    icon: const Icon(Icons.amp_stories_outlined, size: 18),
-                    label: Text(
-                      'Compartilhar no story',
-                      style: AppTypography.soraRegular(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.brand,
-                      foregroundColor: const Color(0xFF0A0A0A),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
+class _ClassSessionDetailPageState
+    extends ConsumerState<ClassSessionDetailPage> {
+  /// De quanto em quanto tempo o bilhete confere a hora ("começa em 36 min",
+  /// a abertura do check-in, o fim da aula).
+  static const _tick = Duration(seconds: 20);
+
+  late final Timer _timer = Timer.periodic(_tick, (_) => _refreshClock());
+  late final AppLifecycleListener _lifecycle = AppLifecycleListener(
+    onResume: _refreshClock,
+  );
+
+  /// A última versão conhecida da aula: a agenda pode falhar ao recarregar, e
+  /// o bilhete não volta para a foto com que a tela abriu.
+  late ClassAgendaEntry _entry = widget.session;
+  bool _isSending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer;
+    _lifecycle;
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  void _refreshClock() => setState(() {});
+
+  DateTime _now() => widget.now ?? ref.read(professorLinksClockProvider)();
+
+  /// A aula como está agora na agenda; fora da janela dela, a que foi aberta.
+  ClassAgendaEntry _watchEntry() {
+    final agenda = ref.watch(myClassAgendaProvider).valueOrNull;
+    final live = agenda
+        ?.where((e) => e.sessionId == widget.session.sessionId)
+        .firstOrNull;
+    return _entry = live ?? _entry;
+  }
+
+  ClassTicket _watchTicket(ClassAgendaEntry entry, DateTime now) =>
+      buildClassTicket(
+        entry,
+        now: now,
+        plan: ref.watch(
+          athleteLessonPlanViewForProvider((
+            kind: LessonPlanKind.session,
+            refId: entry.sessionId,
+          )),
         ),
-      ),
+        credits: ref.watch(athleteClassCreditsProvider).valueOrNull ?? const [],
+        reviews: ref.watch(myClassReviewsProvider).valueOrNull,
+      );
+
+  Future<void> _confirm(TrainingSession training) async {
+    setState(() => _isSending = true);
+    await confirmTrainingPresence(context, ref, training);
+    if (mounted) setState(() => _isSending = false);
+  }
+
+  ClassTicketStubActions _stubActions(TrainingSession? training) {
+    void run(void Function(TrainingSession t) action) {
+      if (training != null) action(training);
+    }
+
+    return ClassTicketStubActions(
+      onGoing: () => run((t) => unawaited(_confirm(t))),
+      onNotGoing: () =>
+          run((t) => unawaited(showTrainingNotGoingSheet(context, t))),
+      onCheckIn: () => run((t) => openTrainingCheckIn(context, t)),
+      onMakeup: (creditId) => openTrainingMakeup(context, creditId: creditId),
+      isSending: _isSending,
     );
   }
-}
-
-String _attendanceText(ClassAgendaEntry e) {
-  if (e.isCanceled) return 'Aula cancelada pela arena';
-  return switch (e.myMark) {
-    'present' => 'Presença confirmada na chamada',
-    'absent' => 'Falta na chamada',
-    'excused' => 'Falta justificada',
-    _ => 'Chamada ainda não feita',
-  };
-}
-
-String _initials(String name) {
-  final parts =
-      name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-  if (parts.isEmpty) return '?';
-  return '${parts.first[0]}${parts.length > 1 ? parts.last[0] : ''}'
-      .toUpperCase();
-}
-
-class _StatsCard extends StatelessWidget {
-  const _StatsCard({required this.stats});
-
-  final ClassStoryStats stats;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    final cells = <(String, String)>[
-      if (stats.minutes != null) ('${stats.minutes}′', 'Duração'),
-      ('${stats.monthOrdinal}º', 'Treino do mês'),
-      ('${stats.weekStreak} sem.', 'Sequência'),
-    ];
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: colors.surfaceCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.onSurface.withValues(alpha: 0.08)),
-      ),
-      child: Row(
-        children: [
-          for (var i = 0; i < cells.length; i++)
-            Expanded(
-              child: Container(
-                padding: EdgeInsets.only(left: i == 0 ? 0 : 12),
-                decoration: i == 0
-                    ? null
-                    : BoxDecoration(
-                        border: Border(
-                          left: BorderSide(
-                            color: colors.onSurface.withValues(alpha: 0.08),
-                          ),
-                        ),
-                      ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      cells[i].$1,
-                      style: AppTypography.soraRegular(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                        color: i == cells.length - 1
-                            ? colors.brandText
-                            : colors.onSurface,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      cells[i].$2,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: colors.onSurfaceMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
+    final now = _now();
+    final entry = _watchEntry();
+    final ticket = _watchTicket(entry, now);
+    final plan = ticket.back?.view;
+    final canNavigate = GoRouter.maybeOf(context) != null;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: context.themeColors.isDark
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
+      child: ClassTicketScaffold(
+        tone: ticket.tone,
+        hasBack: plan != null,
+        onClose: () => Navigator.of(context).maybePop(),
+        ticket: (metrics) => ClassTicketView(
+          ticket: ticket,
+          metrics: metrics,
+          actions: _stubActions(trainingFromClass(entry, now)),
+          stats: ticket.showsStory ? watchClassStoryStats(ref, entry) : null,
+          onOpenPlan: plan == null || !canNavigate
+              ? null
+              : () => openAthleteLessonPlan(context, plan.id),
+        ),
+        footer: _footer(ticket),
       ),
     );
   }
-}
 
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.icon, required this.text});
+  Widget Function({required bool isCompact})? _footer(ClassTicket ticket) {
+    if (ticket.showsShortcuts) return _shortcuts(ticket.entry);
+    final reviewKey = ticket.reviewKey;
+    if (reviewKey == null && !ticket.showsStory) return null;
+    return ({required isCompact}) => ClassTicketAfterwards(
+      isCompact: isCompact,
+      onReview: reviewKey == null
+          ? null
+          : (stars) => openClassReview(context, reviewKey, stars: stars),
+      onStory: ticket.showsStory
+          ? () => unawaited(openClassStory(context, ticket.entry))
+          : null,
+    );
+  }
 
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: colors.onSurfaceMuted),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(fontSize: 13.5, color: colors.onSurface),
-            ),
-          ),
-        ],
-      ),
+  /// Os mesmos atalhos do passe da Agenda.
+  Widget Function({required bool isCompact})? _shortcuts(
+    ClassAgendaEntry entry,
+  ) {
+    final item = mapClassEntryToAgendaItem(entry);
+    if (item == null) return null;
+    final hasVenue = agendaItemHasVenue(item);
+    final hasDate = agendaItemCalendarUrl(item) != null;
+    if (!hasVenue && !hasDate) return null;
+    void run(AgendaPassActionKind kind) =>
+        unawaited(runAgendaPassAction(context, ref, item, kind));
+    return ({required isCompact}) => ClassTicketShortcuts(
+      isCompact: isCompact,
+      onDirections: hasVenue
+          ? () => run(AgendaPassActionKind.directions)
+          : null,
+      onCalendar: hasDate
+          ? () => run(AgendaPassActionKind.addToCalendar)
+          : null,
     );
   }
 }

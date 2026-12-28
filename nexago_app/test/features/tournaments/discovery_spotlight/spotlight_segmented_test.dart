@@ -349,6 +349,103 @@ void main() {
       expect(thumb(tester), rest);
     });
 
+    group('vibração', () {
+      const pickUp = 'HapticFeedbackType.lightImpact';
+      const drop = 'HapticFeedbackType.mediumImpact';
+
+      /// Toda vibração pedida ao aparelho a partir daqui, na ordem.
+      List<String> recordHaptics(WidgetTester tester) {
+        final haptics = <String>[];
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async {
+            if (call.method == 'HapticFeedback.vibrate') {
+              haptics.add(call.arguments as String);
+            }
+            return null;
+          },
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger
+              .setMockMethodCallHandler(SystemChannels.platform, null),
+        );
+        return haptics;
+      }
+
+      testWidgets('vibra ao pegar a seleção e de novo ao soltá-la no vizinho', (
+        tester,
+      ) async {
+        await pumpSegmented(tester);
+        final haptics = recordHaptics(tester);
+
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.text('Tudo')),
+        );
+        await tester.pump();
+        expect(haptics, [pickUp]);
+
+        await gesture.moveBy(slop);
+        await gesture.moveBy(const Offset(item / 2 + 6, 0));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(haptics, [pickUp]);
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(haptics, [pickUp, drop]);
+      });
+
+      testWidgets('soltar de volta no mesmo lugar também vibra', (
+        tester,
+      ) async {
+        await pumpSegmented(tester);
+        final haptics = recordHaptics(tester);
+
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.text('Tudo')),
+        );
+        await gesture.moveBy(slop);
+        await gesture.moveBy(const Offset(item / 2 - 6, 0));
+        await tester.pump(const Duration(milliseconds: 400));
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        expect(haptics, [pickUp, drop]);
+      });
+
+      testWidgets('segurar e soltar sem arrastar devolve o toque leve', (
+        tester,
+      ) async {
+        await pumpSegmented(tester);
+        final haptics = recordHaptics(tester);
+
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.text('Tudo')),
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        expect(haptics, [pickUp, pickUp]);
+      });
+
+      testWidgets('tocar ou arrastar em outro item não vibra', (tester) async {
+        await pumpSegmented(tester);
+        final haptics = recordHaptics(tester);
+
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.text('Ligas')),
+        );
+        await gesture.moveBy(-slop);
+        await gesture.moveBy(const Offset(-60, 0));
+        await gesture.up();
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Torneios'));
+        await tester.pumpAndSettle();
+
+        expect(haptics, isEmpty);
+      });
+    });
+
     testWidgets('na pílula que rola, arrastar a seleção move o fundo', (
       tester,
     ) async {

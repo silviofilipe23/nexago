@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_motion.dart';
@@ -15,7 +17,8 @@ import 'spotlight_segment_switcher.dart';
 /// outra e o texto vira de cor conforme ele passa.
 ///
 /// Além de tocar num item, dá para segurar a seleção e arrastá-la: o fundo
-/// segue o dedo e a escolha só vale ao soltar.
+/// segue o dedo e a escolha só vale ao soltar. O aparelho vibra ao pegar e
+/// ao soltar.
 ///
 /// Quando o maior rótulo não cabe num terço (tela de 320, texto grande) as
 /// partes continuam iguais, do tamanho dele, e a pílula rola na horizontal em
@@ -122,6 +125,11 @@ class _SpotlightSegmentedState extends State<SpotlightSegmented>
     }
   }
 
+  void _onDragDown(DragDownDetails details) {
+    _setGrip(held: true);
+    unawaited(HapticFeedback.lightImpact());
+  }
+
   void _onDragUpdate(DragUpdateDetails details) {
     final itemWidth = _segmentKeys.first.currentContext?.size?.width;
     if (itemWidth == null || itemWidth <= 0) return;
@@ -131,6 +139,8 @@ class _SpotlightSegmentedState extends State<SpotlightSegmented>
 
   void _onDragEnd(DragEndDetails details) {
     _setGrip(held: false);
+    // Mais firme que o de pegar: é o fundo assentando no lugar.
+    unawaited(HapticFeedback.mediumImpact());
     final velocity = details.velocity.pixelsPerSecond.dx;
     final value = _position.value;
     final index = switch (velocity) {
@@ -143,9 +153,11 @@ class _SpotlightSegmentedState extends State<SpotlightSegmented>
     if (segment != widget.selected) widget.onChanged(segment);
   }
 
-  /// Também chega aqui o toque simples na seleção, que solta sem arrastar.
+  /// Também chega aqui o toque simples na seleção, que solta sem arrastar:
+  /// nada assentou, então a vibração é a mesma leve de pegar.
   void _onDragCancel() {
     _setGrip(held: false);
+    unawaited(HapticFeedback.lightImpact());
     _slideTo(widget.selected.index);
   }
 
@@ -211,7 +223,7 @@ class _SpotlightSegmentedState extends State<SpotlightSegmented>
     required Widget child,
   }) {
     return GestureDetector(
-      onHorizontalDragDown: selected ? (_) => _setGrip(held: true) : null,
+      onHorizontalDragDown: selected ? _onDragDown : null,
       onHorizontalDragStart: selected ? (_) => _position.stop() : null,
       onHorizontalDragUpdate: selected ? _onDragUpdate : null,
       onHorizontalDragEnd: selected ? _onDragEnd : null,

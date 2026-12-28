@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../../../core/theme/app_colors.dart';
-import '../../../../../core/theme/app_spacing.dart';
 import '../../../../../core/theme/app_theme_colors.dart';
 import '../../../../../core/theme/app_typography.dart';
 
@@ -34,21 +33,29 @@ class AthleteHomeTopBar extends StatelessWidget {
   final String identitySemanticLabel;
   final Widget actions;
 
+  /// O topo alinha com os cartões da pilha.
+  static const double _sideInset = 16;
+  static const double _topInset = 6;
+  static const double _rowHeight = 48;
+
+  /// Altura abaixo da área segura.
+  static const double height = _topInset + _rowHeight;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        AppSpacing.screenH,
-        MediaQuery.paddingOf(context).top + 12,
-        AppSpacing.screenH,
+        _sideInset,
+        MediaQuery.paddingOf(context).top + _topInset,
+        _sideInset,
         0,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(
-            height: 48,
+            height: _rowHeight,
             child: Row(
               children: [
                 Expanded(

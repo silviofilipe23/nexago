@@ -243,6 +243,12 @@ String directoryTrialLabel(DirectoryTrial t) => t.isFree
     ? 'Experimental grátis'
     : 'Experimental ${directoryPrice(t.priceReais)}';
 
+/// O mesmo rótulo no meio de uma frase: "experimental grátis" /
+/// "experimental R$ 50" (o "R$" não muda de caixa).
+String directoryTrialInlineLabel(DirectoryTrial t) => t.isFree
+    ? 'experimental grátis'
+    : 'experimental ${directoryPrice(t.priceReais)}';
+
 /// "R$ 220" sem centavos quando inteiro, "R$ 99,90" quando não.
 String directoryPrice(double reais) {
   if (reais == reais.roundToDouble()) return 'R\$ ${reais.toInt()}';

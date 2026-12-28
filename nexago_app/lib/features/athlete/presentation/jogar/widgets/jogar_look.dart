@@ -49,6 +49,7 @@ class JogarEdgeLight extends CustomPainter {
     required this.radius,
     required this.top,
     required this.bottom,
+    this.reach,
   });
 
   /// O fio dos cards da superfície. No claro é a borda de sempre.
@@ -74,6 +75,10 @@ class JogarEdgeLight extends CustomPainter {
   final Color top;
   final Color bottom;
 
+  /// Até onde a luz de cima desce antes de virar [bottom]. `null` usa a altura
+  /// toda da peça.
+  final double? reach;
+
   static const double _width = 1;
 
   @override
@@ -88,11 +93,16 @@ class JogarEdgeLight extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [top, bottom],
-        ).createShader(rect),
+        ).createShader(
+          Rect.fromLTWH(0, 0, size.width, reach ?? size.height),
+        ),
     );
   }
 
   @override
   bool shouldRepaint(JogarEdgeLight old) =>
-      old.radius != radius || old.top != top || old.bottom != bottom;
+      old.radius != radius ||
+      old.top != top ||
+      old.bottom != bottom ||
+      old.reach != reach;
 }

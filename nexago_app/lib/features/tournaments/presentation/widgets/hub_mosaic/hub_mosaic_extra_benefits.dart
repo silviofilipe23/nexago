@@ -6,7 +6,6 @@ import 'package:nexago_app/features/benefits_club/application/benefits_club_prov
 import 'package:nexago_app/features/benefits_club/domain/benefit_event.dart';
 import 'package:nexago_app/features/benefits_club/domain/partner.dart';
 import 'package:nexago_app/features/benefits_club/presentation/benefits_club_navigation.dart';
-import 'package:nexago_app/features/benefits_club/presentation/widgets/benefits_club_hub_card.dart';
 import 'package:nexago_app/features/benefits_club/presentation/widgets/partner_visuals.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/hub_mosaic/hub_mosaic_badge.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/hub_mosaic/hub_mosaic_extra_layout.dart';
@@ -22,6 +21,8 @@ const String _description = 'Descontos dos parceiros NexaGO';
 /// patrocinador quando há um visível, senão a descrição de sempre.
 class HubMosaicExtraBenefits extends ConsumerStatefulWidget {
   const HubMosaicExtraBenefits({super.key, required this.wide});
+
+  static const Key tileKey = Key('compete-hub-benefits-club');
 
   final bool wide;
 
@@ -47,7 +48,7 @@ class _HubMosaicExtraBenefitsState
     final sponsor = ref.watch(benefitsHubSponsorProvider);
     void open() => openBenefitsClub(context, BenefitSource.hubCard);
     return HubMosaicTile(
-      key: BenefitsClubHubCard.cardKey,
+      key: HubMosaicExtraBenefits.tileKey,
       name: _name,
       semanticsLabel: sponsor == null
           ? '$_name, novo. $_description'

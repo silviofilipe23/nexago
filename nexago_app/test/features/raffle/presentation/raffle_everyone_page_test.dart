@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nexago_app/features/raffle/domain/raffle_labels.dart';
 import 'package:nexago_app/features/raffle/presentation/raffle_detail_page.dart';
 import 'package:nexago_app/features/raffle/presentation/raffle_list_page.dart';
-import 'package:nexago_app/features/raffle/presentation/widgets/raffle_hub_card.dart';
 
 import '../support/raffle_fixtures.dart';
 import '../support/raffle_harness.dart';
@@ -154,22 +153,5 @@ void main() {
       service: FakeRaffleService(),
     );
     expect(find.text('INSCRIÇÃO'), findsOneWidget);
-  });
-
-  testWidgets('Hub: sorteio todo mundo avisa que não tem inscrição', (
-    tester,
-  ) async {
-    await pumpRaffleScreen(
-      tester,
-      page: const Scaffold(body: RaffleHubCard()),
-      repository: FakeRaffleRepository(
-        raffles: [raffleOf(entryMode: 'everyone')],
-      ),
-      service: FakeRaffleService(),
-    );
-    expect(
-      find.text('Kit Drop Shot de verão · todo mundo concorre, sem inscrição'),
-      findsOneWidget,
-    );
   });
 }

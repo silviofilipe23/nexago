@@ -7,12 +7,12 @@ import 'package:nexago_app/core/router/routes.dart';
 import 'package:nexago_app/core/theme/app_colors.dart';
 import 'package:nexago_app/features/benefits_club/domain/benefit_event.dart';
 import 'package:nexago_app/features/benefits_club/domain/partner.dart';
-import 'package:nexago_app/features/benefits_club/presentation/widgets/benefits_club_hub_card.dart';
 import 'package:nexago_app/features/benefits_club/presentation/widgets/partner_visuals.dart';
-import 'package:nexago_app/features/ladder/presentation/widgets/ladder_hub_card.dart';
-import 'package:nexago_app/features/raffle/presentation/widgets/raffle_hub_card.dart';
 import 'package:nexago_app/features/tournaments/domain/hub_mosaic/hub_mosaic_extras.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/hub_mosaic/hub_mosaic_extra_benefits.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/hub_mosaic/hub_mosaic_extra_ladder.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/hub_mosaic/hub_mosaic_extra_layout.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/hub_mosaic/hub_mosaic_extra_raffle.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/hub_mosaic/hub_mosaic_extra_tile.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/hub_mosaic/hub_mosaic_metrics.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/hub_mosaic/hub_mosaic_palette.dart';
@@ -42,7 +42,7 @@ void main() {
         find.bySemanticsLabel('Escada Arena CFC. Rodada 3 · você é o 4º'),
         findsOneWidget,
       );
-      await tester.tap(find.byKey(LadderHubCard.cardKey));
+      await tester.tap(find.byKey(HubMosaicExtraLadder.tileKey));
       await tester.pumpAndSettle();
       expect(
         find.textContaining('ROTA:${AppRouteNames.ladderDetail}'),
@@ -65,7 +65,7 @@ void main() {
       expect(find.text('Ranking Escada'), findsOneWidget);
       expect(find.text('Você está em 2 rankings'), findsOneWidget);
       expect(find.text('4º'), findsNothing);
-      await tester.tap(find.byKey(LadderHubCard.cardKey));
+      await tester.tap(find.byKey(HubMosaicExtraLadder.tileKey));
       await tester.pumpAndSettle();
       expect(find.text('ROTA:${AppRouteNames.ladders}'), findsOneWidget);
     });
@@ -243,7 +243,7 @@ void main() {
         width: wideTileWidth,
         overrides: hubPeopleOverrides(),
       );
-      await tester.tap(find.byKey(BenefitsClubHubCard.cardKey));
+      await tester.tap(find.byKey(HubMosaicExtraBenefits.tileKey));
       await tester.pumpAndSettle();
       expect(
         find.textContaining(BenefitSource.queryParam),
@@ -275,7 +275,7 @@ void main() {
 
       expect(find.text('Kit de verão nexaGO'), findsOneWidget);
       expect(find.text('todo mundo concorre, sem inscrição'), findsOneWidget);
-      await tester.tap(find.byKey(RaffleHubCard.cardKey));
+      await tester.tap(find.byKey(HubMosaicExtraRaffle.tileKey));
       await tester.pumpAndSettle();
       expect(find.textContaining('r1'), findsOneWidget);
     });
@@ -311,7 +311,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      await tester.tap(find.byKey(RaffleHubCard.cardKey));
+      await tester.tap(find.byKey(HubMosaicExtraRaffle.tileKey));
       await tester.pumpAndSettle();
       expect(find.text('ROTA:${AppRouteNames.raffles}'), findsOneWidget);
     });

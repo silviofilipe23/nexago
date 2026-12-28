@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/compete_hub/compete_hub_menu_card.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/compete_hub/compete_hub_art.dart';
 
 /// Fundo da peça de torneios: igual nos dois temas, como a foto.
 const Color hubMosaicTournamentsBase = Color(0xFF0E0A08);

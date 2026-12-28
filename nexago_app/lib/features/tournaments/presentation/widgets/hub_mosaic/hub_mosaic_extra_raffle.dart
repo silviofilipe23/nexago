@@ -6,7 +6,6 @@ import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import 'package:nexago_app/core/theme/app_typography.dart';
 import 'package:nexago_app/features/raffle/application/raffle_providers.dart';
 import 'package:nexago_app/features/raffle/domain/raffle.dart';
-import 'package:nexago_app/features/raffle/presentation/widgets/raffle_hub_card.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/hub_mosaic/hub_mosaic_extra_layout.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/hub_mosaic/hub_mosaic_metrics.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/hub_mosaic/hub_mosaic_palette.dart';
@@ -43,6 +42,8 @@ const int _maxRaffleShortcuts = 3;
 class HubMosaicExtraRaffle extends ConsumerWidget {
   const HubMosaicExtraRaffle({super.key});
 
+  static const Key tileKey = Key('compete-hub-raffles');
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final open = ref.watch(openRafflesProvider);
@@ -51,7 +52,7 @@ class HubMosaicExtraRaffle extends ConsumerWidget {
     final palette = HubMosaicPalette.of(context);
     void openAll() => context.pushNamed(AppRouteNames.raffles);
     return HubMosaicTile(
-      key: RaffleHubCard.cardKey,
+      key: tileKey,
       name: _name,
       semanticsLabel:
           '$_name. ${copy.headline}${detail == null ? '' : ', $detail'}',

@@ -3,7 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/agenda/agenda_month_grid.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/compete_hub/compete_hub_shell_app_bar.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/hub_mosaic/hub_mosaic_dock.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/hub_mosaic/hub_mosaic_header.dart';
 
 // Botão só com ícone precisa de nome: a dica do toque longo e o que o leitor
 // de tela anuncia. Sem ela o atleta ouve só "botão".
@@ -35,30 +36,41 @@ void main() {
     expect(shown, DateTime(2026, 11));
   });
 
-  testWidgets('busca do Hub tem nome, e a ação extra também', (tester) async {
+  testWidgets('busca do Hub tem nome, e o painel da arena também',
+      (tester) async {
     final semantics = tester.ensureSemantics();
+    final offset = ValueNotifier<double>(0);
+    addTearDown(offset.dispose);
     await tester.pumpWidget(
       _wrap(
-        CompeteHubHeader(
-          trailingActions: [
-            CompeteHubAppBarIconButton(
-              icon: Icons.admin_panel_settings_outlined,
-              onTap: () {},
-              tooltip: 'Painel da arena',
+        Column(
+          children: [
+            HubMosaicHeaderBar(
+              offset: offset,
+              sideInset: 0,
+              onOpenArenaPanel: () {},
+            ),
+            HubMosaicDock(
+              barClearance: 0,
+              sideInset: 0,
+              extras: const [],
+              jump: HubMosaicDockJump.none,
+              onSearch: () {},
+              onMore: () {},
+              onTop: () {},
             ),
           ],
         ),
       ),
     );
 
-    expect(find.byTooltip('Buscar no Hub'), findsOneWidget);
-    expect(find.byTooltip('Painel da arena'), findsOneWidget);
     // O Tooltip publica a dica no nó de semântica — é o que o VoiceOver e o
     // TalkBack leem junto do botão.
     expect(
-      tester.getSemantics(find.byIcon(Icons.search_rounded)),
-      containsSemantics(tooltip: 'Buscar no Hub'),
+      tester.getSemantics(find.byIcon(Icons.admin_panel_settings_outlined)),
+      containsSemantics(tooltip: 'Painel da arena'),
     );
+    expect(find.bySemanticsLabel('Buscar no Hub'), findsOneWidget);
     semantics.dispose();
   });
 }

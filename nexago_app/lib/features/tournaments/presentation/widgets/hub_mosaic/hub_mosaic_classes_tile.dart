@@ -6,7 +6,7 @@ import 'package:nexago_app/core/theme/app_colors.dart';
 import 'package:nexago_app/features/class_directory/application/class_directory_providers.dart';
 import 'package:nexago_app/features/class_directory/domain/class_directory.dart';
 import 'package:nexago_app/features/class_directory/domain/class_directory_logic.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/compete_hub/compete_hub_menu_card.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/compete_hub/compete_hub_art.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/hub_mosaic/hub_mosaic_badge.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/hub_mosaic/hub_mosaic_extra_layout.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/hub_mosaic/hub_mosaic_extra_prepared_route.dart';

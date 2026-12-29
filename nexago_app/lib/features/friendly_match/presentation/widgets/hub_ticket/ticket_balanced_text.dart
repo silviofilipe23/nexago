@@ -25,7 +25,13 @@ class TicketBalancedText extends StatelessWidget {
           heightFactor: 1,
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              maxWidth: _balancedWidth(context, constraints.maxWidth),
+              maxWidth: widthFor(
+                context,
+                text: text,
+                style: style,
+                available: constraints.maxWidth,
+                maxLines: maxLines,
+              ),
             ),
             child: Text(
               text,
@@ -37,8 +43,17 @@ class TicketBalancedText extends StatelessWidget {
         ),
       );
 
-  /// A menor largura que ainda dá o mesmo número de linhas.
-  double _balancedWidth(BuildContext context, double available) {
+  /// A menor largura que ainda dá o mesmo número de linhas de [available].
+  ///
+  /// Para quem já sabe a própria largura: o [LayoutBuilder] não mede dentro de
+  /// um [IntrinsicHeight].
+  static double widthFor(
+    BuildContext context, {
+    required String text,
+    required TextStyle style,
+    required double available,
+    int? maxLines,
+  }) {
     final painter = TextPainter(
       text: TextSpan(
         text: text,

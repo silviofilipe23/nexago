@@ -13,9 +13,11 @@ import 'tournament_listing_status.dart';
 import 'tournament_poster_context.dart';
 import 'tournament_poster_models.dart';
 
-/// O que o mapper grava quando o documento não tem local ou cidade.
+/// O que o mapper grava quando o documento não tem local, cidade ou
+/// data.
 const String _unknownVenue = 'Local a confirmar';
 const String _unknownCity = 'Cidade a confirmar';
+const String _unknownDate = 'Data a confirmar';
 const String _underwayLabel = 'Em andamento';
 const String _closedLabel = 'Inscrições encerradas';
 
@@ -147,6 +149,13 @@ int _daysBetween(DateTime from, DateTime to) => DateTime.utc(
   to.month,
   to.day,
 ).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
+
+/// "16 e 17 jan": os dias do torneio, como na capa do Pôster. Sem data no
+/// documento o mapper põe o dia de hoje em `startDate`; vale o rótulo dele.
+String tournamentDaysTitle(TournamentDetail tournament) =>
+    tournament.dateLabel.trim() == _unknownDate
+    ? _unknownDate
+    : _dateTitle(_eventDays(tournament));
 
 String _dateTitle(_EventDays days) {
   final (:first, :last, :count) = days;

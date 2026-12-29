@@ -5,6 +5,7 @@ import '../../../../friendly_match/presentation/widgets/hub_ticket/ticket_balanc
 import '../../../domain/registration_spot/registration_spot.dart';
 import 'spot_atoms.dart';
 import 'spot_captions.dart';
+import 'spot_case_body.dart';
 import 'spot_glyph.dart';
 import 'spot_look.dart';
 import 'spot_price.dart';
@@ -45,7 +46,7 @@ class SpotCase extends StatelessWidget {
     final contentWidth = width - SpotLook.caseInset * 2;
     final scale = SpotLook.scaleFor(contentWidth);
     final isAlone = spot.opening == null;
-    return _CaseBody(
+    return SpotCaseBody(
       isLit: !slot.isHeld,
       glowAt: isAlone ? 0 : 0.48,
       child: Column(
@@ -82,92 +83,6 @@ class SpotCase extends StatelessWidget {
           if (isAlone) const SizedBox(height: _aloneStripGap),
           _Guarantee(text: guarantee, hasLock: guardsMoney),
         ],
-      ),
-    );
-  }
-}
-
-class _CaseBody extends StatelessWidget {
-  const _CaseBody({
-    required this.isLit,
-    required this.glowAt,
-    required this.child,
-  });
-
-  final bool isLit;
-
-  /// Onde a luz bate no tampo, de -1 a 1.
-  final double glowAt;
-  final Widget child;
-
-  static const double _lipDrop = 7;
-  static const Size _glowSize = Size.square(420);
-  static const double _glowTop = -80;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = SpotPalette.of(context);
-    final radius = BorderRadius.circular(SpotLook.caseRadius);
-    return CustomPaint(
-      foregroundPainter: palette.edge(
-        SpotLook.caseRadius,
-        top: palette.caseEdgeTop,
-      ),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          gradient: SpotPalette.down(
-            palette.caseFill,
-            stops: const [0, 0.46, 1],
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: palette.caseShadow,
-              offset: const Offset(0, 28),
-              blurRadius: 44,
-            ),
-            BoxShadow(
-              color: palette.lipEdge,
-              offset: const Offset(0, _lipDrop + 1),
-              spreadRadius: -1,
-            ),
-            BoxShadow(
-              color: palette.lip,
-              offset: const Offset(0, _lipDrop),
-              spreadRadius: -1,
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: radius,
-          child: Stack(
-            children: [
-              Positioned(
-                left: 0,
-                right: 0,
-                top: _glowTop,
-                height: _glowSize.height,
-                child: AnimatedOpacity(
-                  opacity: isLit ? 1 : 0.2,
-                  duration: SpotLook.motion(context, SpotLook.light),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        center: Alignment(glowAt, 0),
-                        radius: 0.6,
-                        colors: [
-                          palette.caseGlow,
-                          palette.caseGlow.withValues(alpha: 0),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              child,
-            ],
-          ),
-        ),
       ),
     );
   }

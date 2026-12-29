@@ -1,7 +1,23 @@
 import 'package:flutter/material.dart';
 
 /// Os ícones de linha do desenho "Vaga", na grade de 24.
-enum SpotGlyph { back, forward, chevron, plus, check, lock, bookmark, alert }
+enum SpotGlyph {
+  back,
+  forward,
+  chevron,
+  plus,
+  check,
+  lock,
+  bookmark,
+  alert,
+  close,
+  search,
+  send,
+  link,
+  swap,
+  up,
+  info,
+}
 
 class SpotIcon extends StatelessWidget {
   const SpotIcon(
@@ -93,7 +109,59 @@ Path _path(SpotGlyph glyph) => switch (glyph) {
     [Offset(12, 7.5), Offset(12, 13)],
     [Offset(12, 16.5), Offset(12, 16.6)],
   ])..addOval(Rect.fromCircle(center: const Offset(12, 12), radius: 9)),
+  SpotGlyph.close => _lines(const [
+    [Offset(5, 5), Offset(19, 19)],
+    [Offset(19, 5), Offset(5, 19)],
+  ]),
+  SpotGlyph.search => _lines(const [
+    [Offset(15.7, 15.7), Offset(20.5, 20.5)],
+  ])..addOval(Rect.fromCircle(center: const Offset(10.5, 10.5), radius: 6.8)),
+  SpotGlyph.send => _lines(const [
+    [Offset(20.5, 3.5), Offset(10, 14)],
+    [
+      Offset(20.5, 3.5),
+      Offset(14, 20.5),
+      Offset(10, 14),
+      Offset(3.5, 10),
+      Offset(20.5, 3.5),
+    ],
+  ]),
+  SpotGlyph.link => _link(),
+  SpotGlyph.swap => _lines(const [
+    [Offset(6.5, 9.5), Offset(16.5, 9.5)],
+    [Offset(14, 6.8), Offset(16.7, 9.5), Offset(14, 12.2)],
+    [Offset(17.5, 14.8), Offset(7.5, 14.8)],
+    [Offset(10, 12.2), Offset(7.3, 14.8), Offset(10, 17.5)],
+  ]),
+  SpotGlyph.up => _lines(const [
+    [Offset(12, 18), Offset(12, 6.5)],
+    [Offset(7, 11.5), Offset(12, 6.5), Offset(17, 11.5)],
+  ]),
+  SpotGlyph.info => _lines(const [
+    [Offset(12, 11), Offset(12, 16.5)],
+    [Offset(12, 7.6), Offset(12, 7.7)],
+  ])..addOval(Rect.fromCircle(center: const Offset(12, 12), radius: 9)),
 };
+
+/// Dois elos: o de baixo é o de cima girado meia volta.
+Path _link() {
+  const bend = Radius.circular(4);
+  Path half(Offset Function(double x, double y) at) {
+    Offset p(double x, double y) => at(x, y);
+    final start = p(10, 14.2);
+    final shoulder = p(19.3, 10.6);
+    final end = p(12.3, 6.2);
+    return Path()
+      ..moveTo(start.dx, start.dy)
+      ..arcToPoint(p(15.7, 14.2), radius: bend, clockwise: false)
+      ..lineTo(shoulder.dx, shoulder.dy)
+      ..arcToPoint(p(13.6, 4.9), radius: bend, clockwise: false)
+      ..lineTo(end.dx, end.dy);
+  }
+
+  return half(Offset.new)
+    ..addPath(half((x, y) => Offset(24 - x, 24 - y)), Offset.zero);
+}
 
 Path _lines(List<List<Offset>> lines) {
   final path = Path();

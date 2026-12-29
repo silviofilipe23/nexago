@@ -17,9 +17,13 @@ class SpotHeader extends StatelessWidget {
     required this.cover,
     required this.width,
     required this.onBack,
+    this.step,
   });
 
   final String name;
+
+  /// O passo do wizard, em destaque antes de [details].
+  final String? step;
 
   /// "16–17 Jan · Arena Areia Viva".
   final String details;
@@ -46,9 +50,23 @@ class SpotHeader extends StatelessWidget {
             spacing: 2,
             children: [
               _name(palette),
-              if (details.isNotEmpty)
-                Text(
-                  details,
+              if (details.isNotEmpty || step != null)
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      if (step case final step?)
+                        TextSpan(
+                          text: step,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: palette.badge,
+                          ),
+                        ),
+                      if (step != null && details.isNotEmpty)
+                        const TextSpan(text: ' · '),
+                      TextSpan(text: details),
+                    ],
+                  ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: SpotText.support(palette),

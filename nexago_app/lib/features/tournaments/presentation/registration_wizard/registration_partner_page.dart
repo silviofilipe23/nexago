@@ -1,10 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/auth/auth_providers.dart';
 import '../../../../core/router/routes.dart';
-import '../../../../core/theme/app_spacing.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../../../core/ui/app_snackbar.dart';
 import '../../../../core/ui/app_status_views.dart';
@@ -15,34 +17,45 @@ import '../../../athlete/domain/athlete_profile_providers.dart';
 import '../../../athlete/domain/profile_access.dart'
     show formatMissingProfileStepsForAccess;
 import 'package:nexago_app/core/profiles/app_user_profile.dart';
+import '../../data/partner_search_service.dart';
+import '../../data/recent_partners_quick_repository.dart';
 import '../../data/tournament_partner_invite_service.dart';
 import '../../data/tournament_registration_service.dart';
+import '../../domain/partner_search_logic.dart';
+import '../../domain/registration_partner_seat/partner_seat_copy.dart';
+import '../../domain/registration_partner_seat/partner_seat_person.dart';
+import '../../domain/registration_partner_seat/partner_seat_spot.dart';
+import '../../domain/registration_partner_seat/recent_partners.dart';
 import '../../domain/registration_shell_logic.dart';
+import '../../domain/registration_spot/registration_spot_athlete.dart';
 import '../../domain/tournament_detail_model.dart';
 import '../../domain/tournament_discovery_models.dart';
 import '../../domain/tournament_discovery_providers.dart';
 import '../../domain/tournament_invite_announcer.dart';
 import '../../domain/tournament_invite_links.dart';
+import '../../domain/tournament_partner_invite.dart';
 import '../../domain/tournament_partner_invite_providers.dart';
 import '../../domain/tournament_registration_logic.dart';
 import '../../domain/tournament_registration_providers.dart';
 import '../../domain/tournament_team_roster_logic.dart';
-import '../widgets/registration_wizard/registration_wizard_notice.dart';
-import '../widgets/registration_wizard/registration_wizard_scaffold.dart';
+import '../widgets/registration_partner_seat/partner_seat_look.dart';
+import '../widgets/registration_partner_seat/partner_seat_roster_view.dart';
+import '../widgets/registration_partner_seat/partner_seat_search.dart';
+import '../widgets/registration_partner_seat/partner_seat_view.dart';
+import '../widgets/registration_partner_seat/partner_team_name_view.dart';
+import '../widgets/registration_spot/registration_spot_view.dart';
+import '../widgets/registration_spot/spot_photo.dart';
 import '../widgets/tournament_partner_invite_error_feedback.dart';
-import '../widgets/tournament_registration/tournament_registration_partner_step.dart';
-import '../widgets/tournament_registration/tournament_registration_roster_card.dart';
-import '../widgets/tournament_registration/tournament_registration_sticky_bar.dart';
 
 /// Passo 4 do wizard: parceiro (dupla) ou elenco (equipe trio+).
 ///
-/// Casca nova em volta do [TournamentRegistrationPartnerStep], que JÁ existe
-/// e já foi otimizado numa task anterior (busca com mínimo de 3 letras, teto
-/// de 10, zero leitura ao abrir, filtro de gênero, convite por link, cartão
-/// de vaga solo) — **não reescrito aqui**.
+/// O desenho é o "Lugar" ([PartnerSeatView]): a vaga da tela de condições com
+/// os lugares, e escolher é sentar alguém no lugar aberto. A busca segue com
+/// mínimo de 3 letras, teto de 10 e zero leitura ao abrir; o que se lê ao abrir
+/// são as parceiras anteriores ([recentPartnersQuickProvider]), com teto.
 ///
 /// Três variantes:
-/// - **Dupla**: só o passo de busca. Convite via `sendInvite`, ou reserva
+/// - **Dupla**: a vaga de dois lugares. Convite via `sendInvite`, ou reserva
 ///   solo via `registerSolo` quando o torneio permite (`!requireFormedPair`).
 ///   `sendInvite` aqui quase sempre nasce "no vácuo": sem uma reserva prévia
 ///   (`widget.registrationId` vazio — o caminho normal ao chegar da tela de
@@ -58,7 +71,7 @@ import '../widgets/tournament_registration/tournament_registration_sticky_bar.da
 ///   protótipo (só desenhou dupla) e o plano não cobriam: `sendInvite`
 ///   convida para uma equipe que já existe, não cria uma.
 /// - **Equipe com inscrição** (`registrationId` presente):
-///   [TournamentRegistrationRosterCard] acima do passo, com o elenco atual —
+///   a vaga com o elenco atual e os lugares que faltam —
 ///   o convite anexa à inscrição do capitão (modo "attach" no backend), e o
 ///   `registrationId` já conhecido segue direto para o próximo passo.
 ///
@@ -86,16 +99,54 @@ class RegistrationPartnerPage extends ConsumerStatefulWidget {
 
 class _RegistrationPartnerPageState
     extends ConsumerState<RegistrationPartnerPage> {
-  TournamentRegistrationPartnerCandidate? _selected;
-  bool _submitting = false;
+  PartnerSeatPerson? _selected;
+  PartnerSeatBusy? _busy;
+
+  /// O último convite não chegou ao servidor.
+  bool _inviteFailed = false;
+
+  /// O convite saiu: a tela se despede antes de seguir.
+  PartnerSeatSent? _sent;
+  Timer? _farewell;
+
+  /// Já seguiu: até a próxima tela cobrir esta, nada mais navega.
+  bool _hasLeft = false;
 
   final _teamNameController = TextEditingController();
+  late final PartnerSeatSearch _search = PartnerSeatSearch(_findPartners);
+
+  /// O que a busca precisa saber da categoria; preenchido antes de a tela
+  /// existir.
+  String _genderFilter = '';
+
+  bool get _submitting => _busy != null;
 
   @override
   void dispose() {
+    _farewell?.cancel();
+    _search.dispose();
     _teamNameController.dispose();
     super.dispose();
   }
+
+  Future<List<AppUserProfile>> _findPartners(String query) {
+    final uid = ref.read(authProvider).valueOrNull?.uid ?? '';
+    if (uid.isEmpty) {
+      return Future.error(StateError('Busca de atletas sem sessão.'));
+    }
+    return ref
+        .read(partnerSearchServiceProvider)
+        .searchPartners(
+          currentUserId: uid,
+          categoryGenderType: _genderFilter,
+          query: query,
+        );
+  }
+
+  void _choose(PartnerSeatPerson? person) => setState(() {
+    _selected = person;
+    _inviteFailed = false;
+  });
 
   void _exit() {
     if (context.canPop()) {
@@ -174,11 +225,17 @@ class _RegistrationPartnerPageState
     return true;
   }
 
-  Future<void> _sendInvite(TournamentCategoryOffer category) async {
+  Future<void> _sendInvite(
+    TournamentCategoryOffer category,
+    PartnerSeatCopy copy,
+  ) async {
     final candidate = _selected;
-    if (candidate == null || _submitting) return;
+    if (candidate == null || _submitting || _sent != null) return;
     if (_consentMissing()) return;
-    setState(() => _submitting = true);
+    setState(() {
+      _busy = PartnerSeatBusy.invite;
+      _inviteFailed = false;
+    });
     try {
       final profile = ref.read(athleteProfileProvider).valueOrNull;
       final inviterName = profile != null
@@ -195,42 +252,61 @@ class _RegistrationPartnerPageState
             lgpdAccepted: widget.lgpdAccepted,
           );
       if (!mounted) return;
-      final firstName = _firstNameOf(candidate.name);
-      // Parceiro com cadastro incompleto não consegue aceitar: sem este
+      // Quem está com o cadastro incompleto não consegue aceitar: sem este
       // aviso o convite ficava "aguardando" até expirar sem ninguém saber o
-      // motivo — mesma ramificação da tela única (`inviteeProfileReady` /
-      // `inviteeMissingSteps`, já devolvidos por `sendInvite`).
-      final missing = formatMissingProfileStepsForAccess(
-        result.inviteeMissingSteps,
+      // motivo (`inviteeProfileReady` / `inviteeMissingSteps`, devolvidos por
+      // `sendInvite`).
+      final sent = copy.sent(
+        candidate.firstName,
+        missingSteps: result.inviteeProfileReady
+            ? null
+            : formatMissingProfileStepsForAccess(result.inviteeMissingSteps),
       );
-      showAppSnackBar(
-        context,
-        result.inviteeProfileReady
-            ? 'Convite enviado para $firstName.'
-            : 'Convite enviado! Avise $firstName: falta completar '
-                  '${missing.isEmpty ? 'o cadastro' : missing} no perfil '
-                  'para poder aceitar.',
-      );
-      _advanceAfterSuccess(category, widget.registrationId);
+      setState(() => _sent = sent);
+      // Com recado para ler, quem segue é a atleta.
+      if (!sent.needsReading) {
+        _farewell = Timer(
+          PartnerSeatLook.farewell,
+          () => _leaveAfterInvite(category),
+        );
+      }
     } on TournamentPartnerInviteException catch (e) {
       if (!mounted) return;
       await showTournamentPartnerInviteError(context, e);
     } catch (_) {
       if (!mounted) return;
-      showAppSnackBar(
-        context,
-        'Não foi possível enviar o convite. Tente novamente.',
-        isError: true,
-      );
+      setState(() => _inviteFailed = true);
     } finally {
-      if (mounted) setState(() => _submitting = false);
+      if (mounted) setState(() => _busy = null);
     }
   }
+
+  void _leaveAfterInvite(TournamentCategoryOffer category) {
+    if (!mounted || _hasLeft) return;
+    // Quem voltou durante a despedida ainda está aqui enquanto a tela sai:
+    // abrir a próxima seria puxar a pessoa de volta.
+    if (!(ModalRoute.of(context)?.isActive ?? true)) return;
+    _hasLeft = true;
+    _farewell?.cancel();
+    _advanceAfterSuccess(category, widget.registrationId);
+    // A tela continua embaixo da próxima: quem voltar encontra o lugar vazio,
+    // e não a despedida. Espera a transição cobrir para ninguém ver a troca.
+    _farewell = Timer(_underNextPage, () {
+      if (!mounted) return;
+      setState(() {
+        _hasLeft = false;
+        _sent = null;
+        _selected = null;
+      });
+    });
+  }
+
+  static const Duration _underNextPage = Duration(milliseconds: 600);
 
   Future<void> _registerSolo(TournamentCategoryOffer category) async {
     if (_submitting) return;
     if (_consentMissing()) return;
-    setState(() => _submitting = true);
+    setState(() => _busy = PartnerSeatBusy.hold);
     try {
       final registrationId = await ref
           .read(tournamentPartnerInviteServiceProvider)
@@ -256,7 +332,7 @@ class _RegistrationPartnerPageState
         isError: true,
       );
     } finally {
-      if (mounted) setState(() => _submitting = false);
+      if (mounted) setState(() => _busy = null);
     }
   }
 
@@ -274,7 +350,7 @@ class _RegistrationPartnerPageState
       );
       return;
     }
-    setState(() => _submitting = true);
+    setState(() => _busy = PartnerSeatBusy.hold);
     try {
       final result = await ref
           .read(tournamentPartnerInviteServiceProvider)
@@ -302,7 +378,7 @@ class _RegistrationPartnerPageState
         isError: true,
       );
     } finally {
-      if (mounted) setState(() => _submitting = false);
+      if (mounted) setState(() => _busy = null);
     }
   }
 
@@ -314,7 +390,7 @@ class _RegistrationPartnerPageState
     String? teamName,
   }) async {
     if (_submitting) return;
-    setState(() => _submitting = true);
+    setState(() => _busy = PartnerSeatBusy.link);
     try {
       final profile = ref.read(athleteProfileProvider).valueOrNull;
       final inviterName = profile != null
@@ -361,7 +437,7 @@ class _RegistrationPartnerPageState
         isError: true,
       );
     } finally {
-      if (mounted) setState(() => _submitting = false);
+      if (mounted) setState(() => _busy = null);
     }
   }
 
@@ -416,105 +492,186 @@ class _RegistrationPartnerPageState
         );
         // Explicitamente > 2: `TournamentCategoryOffer.isTeamCategory` conta
         // `teamSize != null`, mas uma dupla com `teamSize == 2` explícito
-        // ainda é dupla na UI — mesmo corte que `_PriceCard` usa na tela de
-        // condições.
+        // ainda é dupla na UI.
         final isTeam = category.teamSize != null && category.teamSize! > 2;
         final registrationId = widget.registrationId?.trim() ?? '';
 
-        return RegistrationWizardScaffold(
-          title: isTeam ? 'Elenco' : 'Parceiro',
-          subtitle: tournament.name,
-          onBack: _exit,
-          stickyBar: isTeam
-              ? _buildTeamStickyBar(category, registrationId)
-              : _buildDuplaStickyBar(category),
-          children: isTeam
-              ? _buildTeamBody(tournament, category, registrationId)
-              : _buildDuplaBody(tournament, category, registrationId),
-        );
+        _genderFilter = categoryGenderForPartnerFilter(category);
+
+        if (!isTeam) return _buildPair(tournament, category, registrationId);
+        return registrationId.isEmpty
+            ? _buildTeamName(tournament, category)
+            : _buildTeam(tournament, category, registrationId);
       },
+    );
+  }
+
+  SpotTournament _spotTournament(TournamentDetail tournament) => SpotTournament(
+    name: tournament.name,
+    details: [
+      tournament.dateLabel.trim(),
+      tournament.location.trim(),
+    ].where((part) => part.isNotEmpty).join(' · '),
+    cover: SpotCover(url: tournament.imageUrl, sport: tournament.sport),
+  );
+
+  RegistrationSpotAthlete _athlete(
+    TournamentDetail tournament,
+    TournamentCategoryOffer category,
+  ) => RegistrationSpotAthlete.of(
+    ref.watch(athleteProfileProvider).valueOrNull,
+    category: category,
+    tournamentSport: tournament.sport,
+  );
+
+  List<TournamentPartnerInvite> _sentInvites() => sentPendingInvitesFor(
+    invites:
+        ref.watch(inviterTournamentPartnerInvitesProvider).valueOrNull ??
+        const [],
+    tournamentId: widget.tournamentId,
+    categoryId: widget.categoryId,
+  );
+
+  /// A vaga com a busca, igual na dupla e na equipe.
+  Widget _buildSeats({
+    required TournamentDetail tournament,
+    required TournamentCategoryOffer category,
+    required PartnerSeatSpot spot,
+    required PartnerSeatCopy copy,
+    required List<PartnerSeatExit> exits,
+    required List<String?> currentGenders,
+    Set<String> excludeUserIds = const {},
+    String? formedPairNote,
+    String? teamName,
+  }) {
+    // Mantém a sessão viva para a busca, que só a lê.
+    ref.watch(authProvider);
+    final requiredGender = requiredPartnerGenderTag(
+      offer: category,
+      currentGenders: currentGenders,
+    );
+    List<PartnerSeatPerson> toPeople(List<AppUserProfile> profiles) => [
+      for (final profile in filterPartnersByRequiredGender(
+        profiles,
+        requiredGender,
+      ))
+        if (!excludeUserIds.contains(profile.uid))
+          PartnerSeatPerson.of(
+            profile,
+            tournamentSport: tournament.sport,
+            requiredGender: requiredGender,
+          ),
+    ];
+    final recents = ref.watch(recentPartnersQuickProvider);
+    return PartnerSeatView(
+      tournament: _spotTournament(tournament),
+      spot: spot,
+      copy: copy,
+      search: _search,
+      toPeople: toPeople,
+      resultsLabel: (count) =>
+          partnerResultsHeader(count: count, category: category),
+      // Atalho que não chegou é atalho que não existe.
+      recents: recents.isLoading
+          ? null
+          : toPeople(
+              recents.valueOrNull ?? const [],
+            ).take(kRecentPartnersShown).toList(),
+      chosen: _selected,
+      exits: exits,
+      formedPairNote: formedPairNote,
+      busy: _busy,
+      hasFailed: _inviteFailed,
+      sent: _sent,
+      onChoose: _choose,
+      onInvite: () => _sendInvite(category, copy),
+      onExit: (kind) => switch (kind) {
+        PartnerSeatExitKind.link => _shareByLink(
+          tournament,
+          category,
+          teamName: teamName,
+        ),
+        PartnerSeatExitKind.hold => _registerSolo(category),
+        PartnerSeatExitKind.payFull => _goToPayment(
+          widget.registrationId?.trim() ?? '',
+        ),
+      },
+      onContinue: () => _leaveAfterInvite(category),
+      onBack: _exit,
     );
   }
 
   // ── variante dupla ──────────────────────────────────────────────────────
 
-  List<Widget> _buildDuplaBody(
+  Widget _buildPair(
     TournamentDetail tournament,
     TournamentCategoryOffer category,
     String registrationId,
   ) {
-    final myGender = ref.watch(athleteProfileProvider).valueOrNull?.gender;
     final hasRegistration = registrationId.isNotEmpty;
 
     // Com inscrição já criada, o servidor recusa `registerSolo` por definição
     // ("Você já possui inscrição nesta categoria.",
-    // `tournament-partner-invite.ts`). Oferecer o cartão de reserva ali é
-    // convidar o atleta a bater num erro — o lugar dele é justamente onde
+    // `tournament-partner-invite.ts`). Oferecer "Guardar minha vaga" ali é
+    // convidar o atleta a bater num erro — o lugar dela é justamente onde
     // entra "garantir a vaga pagando o integral" (abaixo).
     final allowsSolo = !tournament.requireFormedPair && !hasRegistration;
 
     // Reserva solo em aberto e ainda não paga: pagar o valor INTEGRAL garante
-    // a vaga desde já, e o parceiro que aceitar depois entra sem taxa. A ação
-    // existia no cartão de elenco da tela única e ficou sem caminho no wizard
-    // — o porteiro nunca honra `step=payment` com parceiro pendente, porque
-    // pagamento (5) é posterior a parceiro (3). A tela de pagamento já trata
-    // este estado (`registrationAwaitingSoloPartner` pré-seleciona 'full').
+    // a vaga desde já, e quem aceitar depois entra sem taxa. A tela de
+    // pagamento já trata este estado (`registrationAwaitingSoloPartner`
+    // pré-seleciona 'full'), e o porteiro nunca leva até ela com o segundo
+    // lugar vazio: pagamento (5) é posterior a parceiro (3).
     final snap = hasRegistration
         ? ref
               .watch(tournamentRegistrationSnapshotProvider(registrationId))
               .valueOrNull
         : null;
-    final canGuaranteeSpot =
-        category.entryFee > 0 &&
-        registrationAwaitingSoloPartner(
-          snap: snap,
-          isFullyPaid: snap?.isPaid ?? false,
-        );
+    final isHeld = registrationAwaitingSoloPartner(
+      snap: snap,
+      isFullyPaid: snap?.isPaid ?? false,
+    );
+    final isPaid = registrationPaidAwaitingPartner(snap: snap);
+    final hasPendingInvite = _sentInvites().isNotEmpty;
 
-    return [
-      if (canGuaranteeSpot) ...[
-        RegistrationWizardNotice(
-          child: Text(
-            registrationRosterNote(
+    final spot = PartnerSeatSpot.pair(
+      category: category,
+      athlete: _athlete(tournament, category),
+      isPaid: isPaid,
+    );
+    final total = spot.totalLabel;
+    return _buildSeats(
+      tournament: tournament,
+      category: category,
+      spot: spot,
+      copy: PartnerSeatCopy(
+        isTeam: false,
+        reservation: isPaid
+            ? PartnerSeatReservation.paid
+            : isHeld
+            ? PartnerSeatReservation.held
+            : PartnerSeatReservation.none,
+        hasFee: category.entryFee > 0,
+        hasPendingInvite: hasPendingInvite,
+      ),
+      exits: [
+        PartnerSeatExit.link,
+        if (allowsSolo) PartnerSeatExit.hold,
+        if (isHeld && total != null) PartnerSeatExit.payFull(total),
+      ],
+      currentGenders: [ref.watch(athleteProfileProvider).valueOrNull?.gender],
+      formedPairNote: !tournament.requireFormedPair || hasRegistration
+          ? null
+          : registrationRosterNote(
               isTeamCategory: false,
-              rosterCount: snap!.participantUids.length,
+              rosterCount: 1,
               teamSize: category.rosterSize,
               isCaptain: true,
               isPaid: false,
-              hasPendingInvite: sentPendingInvitesFor(
-                invites:
-                    ref
-                        .watch(inviterTournamentPartnerInvitesProvider)
-                        .valueOrNull ??
-                    const [],
-                tournamentId: widget.tournamentId,
-                categoryId: widget.categoryId,
-              ).isNotEmpty,
+              hasPendingInvite: hasPendingInvite,
+              requiresFormedPair: true,
             ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        OutlinedButton(
-          onPressed: _submitting
-              ? null
-              : () => _goToPayment(registrationId),
-          child: const Text('Garantir vaga pagando o valor integral'),
-        ),
-        const SizedBox(height: AppSpacing.lg),
-      ],
-      TournamentRegistrationPartnerStep(
-        category: category,
-        selectedUserId: _selected?.userId,
-        onSelected: (candidate) => setState(() => _selected = candidate),
-        onInviteByLink: _submitting
-            ? () {}
-            : () => _shareByLink(tournament, category),
-        onRegisterSolo: allowsSolo
-            ? (_submitting ? null : () => _registerSolo(category))
-            : null,
-        currentGenders: [myGender],
-      ),
-    ];
+    );
   }
 
   /// Abre o pagamento de uma inscrição que JÁ existe. Mesma rota e mesmos
@@ -530,70 +687,42 @@ class _RegistrationPartnerPageState
     );
   }
 
-  Widget _buildDuplaStickyBar(TournamentCategoryOffer category) {
-    final candidate = _selected;
-    return TournamentRegistrationStickyBar(
-      enabled: candidate != null && !_submitting,
-      submitting: _submitting,
-      ctaLabel: candidate != null
-          ? 'Convidar ${_firstNameOf(candidate.name)}'
-          : 'Convidar parceiro',
-      ctaSubtitle: 'o pagamento abre quando ele aceitar',
-      onConfirm: () => _sendInvite(category),
-    );
-  }
-
   // ── variante equipe ─────────────────────────────────────────────────────
 
-  List<Widget> _buildTeamBody(
+  Widget _buildTeamName(
+    TournamentDetail tournament,
+    TournamentCategoryOffer category,
+  ) => PartnerTeamNameView(
+    tournament: _spotTournament(tournament),
+    formatLabel: category.formatLabel,
+    controller: _teamNameController,
+    isBusy: _submitting,
+    onCreate: () => _createTeam(category),
+    onBack: _exit,
+  );
+
+  Widget _buildTeam(
     TournamentDetail tournament,
     TournamentCategoryOffer category,
     String registrationId,
   ) {
-    if (registrationId.isEmpty) {
-      return [
-        RegistrationWizardNotice(
-          child: Text(
-            'Categoria de ${category.formatLabel.toLowerCase()}: crie a '
-            'equipe com um nome e convide os atletas depois.',
-          ),
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        TextField(
-          controller: _teamNameController,
-          textCapitalization: TextCapitalization.words,
-          maxLength: 40,
-          decoration: InputDecoration(
-            labelText: 'Nome da equipe',
-            hintText: 'Ex.: ${category.formatLabel} Calango',
-            counterText: '',
-          ),
-        ),
-      ];
-    }
-
     final snap = ref
         .watch(tournamentRegistrationSnapshotProvider(registrationId))
         .valueOrNull;
-    if (snap == null) {
-      // Assinatura ainda não resolveu (ou inscrição sumiu) — placeholder
-      // leve em vez de estourar; o snapshot chega no próximo frame.
-      return const [
-        SizedBox(
-          height: 120,
-          child: Center(child: CircularProgressIndicator()),
-        ),
-      ];
-    }
+    // Assinatura ainda não resolveu (ou inscrição sumiu): espera em vez de
+    // estourar; o snapshot chega no próximo frame.
+    if (snap == null) return _wizardChrome(context, const AppLoadingView());
 
-    final myUid = ref.watch(athleteProfileProvider).valueOrNull?.id;
-    final sentInvites = sentPendingInvitesFor(
-      invites:
-          ref.watch(inviterTournamentPartnerInvitesProvider).valueOrNull ??
-          const [],
-      tournamentId: widget.tournamentId,
-      categoryId: widget.categoryId,
-    );
+    final me = ref.watch(athleteProfileProvider).valueOrNull;
+    // O convite que está saindo agora já ocupa o lugar na tela: quando o
+    // servidor o publica, ele não pode contar duas vezes.
+    final leaving = _busy == PartnerSeatBusy.invite || _sent != null
+        ? _selected?.userId
+        : null;
+    final sentInvites = [
+      for (final invite in _sentInvites())
+        if (invite.inviteeUid != leaving) invite,
+    ];
     final profiles =
         ref
             .watch(
@@ -608,75 +737,82 @@ class _RegistrationPartnerPageState
       rosterCount: snap.participantUids.length,
       pendingInviteCount: sentInvites.length,
     );
-    final myGender = ref.watch(athleteProfileProvider).valueOrNull?.gender;
-    final isCaptain = _isTeamCaptain(snap, myUid);
-
-    return [
-      TournamentRegistrationRosterCard(
-        teamName: snap.teamName,
-        members: buildTeamRoster(
-          participantUids: snap.participantUids,
-          captainUid: snap.captainUid,
-          myUid: myUid,
-          nameByUid: {
-            for (final e in profiles.entries) e.key: appUserDisplayName(e.value),
-          },
-          photoByUid: {
-            for (final e in profiles.entries)
-              if (e.value.profilePhotoUrl?.isNotEmpty ?? false)
-                e.key: e.value.profilePhotoUrl!,
-          },
-        ),
-        remainingSlots: remainingSlots,
+    // Meu gênero vem do meu perfil; o dos demais, dos perfis públicos.
+    final genders = {
+      for (final uid in snap.participantUids)
+        uid: uid == me?.id ? me?.gender : profiles[uid]?.gender,
+    };
+    final spot = PartnerSeatSpot.team(
+      category: category,
+      teamName: snap.teamName,
+      athlete: _athlete(tournament, category),
+      members: buildTeamRoster(
+        participantUids: snap.participantUids,
+        captainUid: snap.captainUid ?? snap.player1Id,
+        myUid: me?.id,
+        nameByUid: {
+          for (final e in profiles.entries) e.key: appUserDisplayName(e.value),
+        },
+        photoByUid: {
+          for (final e in profiles.entries)
+            e.key: ?appUserProfilePhotoUrl(e.value),
+        },
       ),
-      // Só o capitão convida: o servidor recusa qualquer outro integrante
-      // ("Apenas o capitão convida atletas para a equipe.",
-      // `tournament-partner-invite.ts`). A tela única fazia essa distinção com
-      // `registrationRosterNote(isCaptain: …)`; sem ela, o integrante comum via
-      // a busca inteira só para levar um erro no fim.
-      if (!isCaptain) ...[
-        const SizedBox(height: AppSpacing.lg),
-        RegistrationWizardNotice(
-          child: Text(
-            registrationRosterNote(
-              isTeamCategory: true,
-              rosterCount: snap.participantUids.length,
-              teamSize: category.rosterSize,
-              isCaptain: false,
-              isPaid: snap.isPaid,
-              hasPendingInvite: sentInvites.isNotEmpty,
-            ),
-          ),
+      genderByUid: genders,
+      pendingNames: [for (final invite in sentInvites) invite.inviteeName],
+      openCount: remainingSlots,
+    );
+    final copy = PartnerSeatCopy(
+      isTeam: true,
+      reservation: PartnerSeatReservation.none,
+      hasFee: category.entryFee > 0,
+      size: category.rosterSize,
+    );
+
+    // Só o capitão convida: o servidor recusa qualquer outro integrante
+    // ("Apenas o capitão convida atletas para a equipe.",
+    // `tournament-partner-invite.ts`). O integrante comum vê o elenco, o recado
+    // e o passo dele, que é seguir para uniforme/pagamento.
+    if (!_isTeamCaptain(snap, me?.id)) {
+      return PartnerSeatRosterView(
+        tournament: _spotTournament(tournament),
+        spot: spot,
+        copy: copy,
+        note: registrationRosterNote(
+          isTeamCategory: true,
+          rosterCount: snap.participantUids.length,
+          teamSize: category.rosterSize,
+          isCaptain: false,
+          isPaid: snap.isPaid,
+          hasPendingInvite: sentInvites.isNotEmpty,
         ),
-      ] else if (remainingSlots > 0) ...[
-        const SizedBox(height: AppSpacing.lg),
-        TournamentRegistrationPartnerStep(
-          category: category,
-          selectedUserId: _selected?.userId,
-          onSelected: (candidate) => setState(() => _selected = candidate),
-          onInviteByLink: _submitting
-              ? () {}
-              : () => _shareByLink(tournament, category, teamName: snap.teamName),
-          excludeUserIds: {
-            ...snap.participantUids,
-            ...sentInvites.map((i) => i.inviteeUid),
-          },
-          // Quem já ocupa vaga define o gênero que falta na composição da
-          // equipe (mesma lógica da tela única) — meu próprio gênero entra
-          // pelo perfil, os demais pelos perfis públicos do elenco.
-          currentGenders: [
-            myGender,
-            for (final uid in snap.participantUids)
-              if (uid != myUid) profiles[uid]?.gender,
-          ],
-        ),
-      ] else ...[
-        const SizedBox(height: AppSpacing.lg),
-        const RegistrationWizardNotice(
-          child: Text('Elenco completo — não há mais vagas para convidar.'),
-        ),
-      ],
-    ];
+        onBack: _exit,
+        onContinue: () => _advanceAfterSuccess(category, registrationId),
+      );
+    }
+    if (remainingSlots < 1) {
+      return PartnerSeatRosterView(
+        tournament: _spotTournament(tournament),
+        spot: spot,
+        copy: copy,
+        note: 'Elenco completo — não há mais vagas para convidar.',
+        onBack: _exit,
+      );
+    }
+    return _buildSeats(
+      tournament: tournament,
+      category: category,
+      spot: spot,
+      copy: copy,
+      exits: const [PartnerSeatExit.link],
+      excludeUserIds: {
+        ...snap.participantUids,
+        ...sentInvites.map((i) => i.inviteeUid),
+      },
+      // Quem já ocupa vaga define o gênero que falta na composição da equipe.
+      currentGenders: genders.values.toList(),
+      teamName: snap.teamName,
+    );
   }
 
   /// Sou o capitão desta equipe?
@@ -691,49 +827,11 @@ class _RegistrationPartnerPageState
     if (captain == null || captain.isEmpty) return true;
     return captain == myUid;
   }
-
-  Widget _buildTeamStickyBar(
-    TournamentCategoryOffer category,
-    String registrationId,
-  ) {
-    if (registrationId.isEmpty) {
-      return TournamentRegistrationStickyBar(
-        enabled: !_submitting,
-        submitting: _submitting,
-        ctaLabel: 'Criar equipe',
-        onConfirm: () => _createTeam(category),
-      );
-    }
-
-    final snap = ref
-        .watch(tournamentRegistrationSnapshotProvider(registrationId))
-        .valueOrNull;
-    final myUid = ref.watch(athleteProfileProvider).valueOrNull?.id;
-    // Integrante comum não convida (o servidor recusa) — mas também não pode
-    // ficar preso: o passo dele é seguir para uniforme/pagamento, que é para
-    // onde `_advanceAfterSuccess` leva com o id já conhecido.
-    if (snap != null && !_isTeamCaptain(snap, myUid)) {
-      return TournamentRegistrationStickyBar(
-        enabled: !_submitting,
-        submitting: _submitting,
-        ctaLabel: 'Continuar',
-        onConfirm: () => _advanceAfterSuccess(category, registrationId),
-      );
-    }
-
-    final candidate = _selected;
-    return TournamentRegistrationStickyBar(
-      enabled: candidate != null && !_submitting,
-      submitting: _submitting,
-      ctaLabel: 'Convidar para a equipe',
-      onConfirm: () => _sendInvite(category),
-    );
-  }
 }
 
 /// Casca mínima para os estados de carregando/erro/vazio: `Scaffold` +
-/// `SafeArea`, igual às telas irmãs. Só usada em `skeleton`/`empty`/erro — o
-/// ramo `data` já devolve `RegistrationWizardScaffold` (que É um `Scaffold`).
+/// `SafeArea`, igual às telas irmãs. O ramo `data` já devolve telas que SÃO um
+/// `Scaffold`.
 Widget _wizardChrome(BuildContext context, Widget child) {
   return Scaffold(
     backgroundColor: context.themeColors.canvas,
@@ -745,6 +843,3 @@ Widget _wizardChrome(BuildContext context, Widget child) {
     ),
   );
 }
-
-String _firstNameOf(String name) =>
-    name.trim().split(RegExp(r'\s+')).first;

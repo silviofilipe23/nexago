@@ -10,6 +10,7 @@ import '../../../domain/registration_terms_copy.dart';
 import 'spot_actions.dart';
 import 'spot_case.dart';
 import 'spot_deadline_row.dart';
+import 'spot_halo.dart';
 import 'spot_header.dart';
 import 'spot_look.dart';
 import 'spot_photo.dart';
@@ -84,7 +85,7 @@ class _RegistrationSpotViewState extends State<RegistrationSpotView> {
           final width = MediaQuery.sizeOf(context).width - inset * 2;
           return Stack(
             children: [
-              _Halo(
+              SpotHalo(
                 isLit: !_isPeeking,
                 isCentered: widget.spot.opening == null,
               ),
@@ -251,52 +252,6 @@ class _SpotColumn extends StatelessWidget {
   String _seatLabel() {
     final seat = view.spot.seated;
     return [seat.name, ?seat.note].join('. ');
-  }
-}
-
-/// A luz do lugar vazio, espalhada no fundo da tela.
-class _Halo extends StatelessWidget {
-  const _Halo({required this.isLit, required this.isCentered});
-
-  final bool isLit;
-  final bool isCentered;
-
-  static const double _size = 580;
-  static const double _centerY = 320;
-
-  /// Quanto o lugar aceso fica à direita do meio da tela.
-  static const double _wellShift = 88;
-  static const double _dim = 0.25;
-
-  @override
-  Widget build(BuildContext context) {
-    final halo = SpotPalette.of(context).halo;
-    final center = MediaQuery.sizeOf(context).width / 2;
-    return Positioned(
-      left: center + (isCentered ? 0 : _wellShift) - _size / 2,
-      top: _centerY - _size / 2,
-      child: IgnorePointer(
-        child: AnimatedOpacity(
-          opacity: isLit ? 1 : _dim,
-          duration: SpotLook.motion(context, SpotLook.light),
-          child: SizedBox.square(
-            dimension: _size,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  stops: const [0, 0.48, 1],
-                  colors: [
-                    halo,
-                    halo.withValues(alpha: halo.a / 3),
-                    halo.withValues(alpha: 0),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 

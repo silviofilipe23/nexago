@@ -32,21 +32,25 @@ import '../domain/athlete_shell_providers.dart';
 import 'widgets/agenda/agenda_card_decoration.dart';
 import 'widgets/agenda_pass/agenda_blank_pass.dart';
 import 'widgets/agenda_pass/agenda_item_navigation.dart';
+import 'widgets/agenda_pass/agenda_next_column.dart';
 import 'widgets/agenda_pass/agenda_pass_action_runner.dart';
 import 'widgets/agenda_pass/agenda_pass_actions_bar.dart';
 import 'widgets/agenda_pass/agenda_pass_carousel.dart';
 import 'widgets/agenda_pass/agenda_pass_header.dart';
 import 'widgets/agenda_pass/agenda_pass_palette.dart';
 import 'widgets/agenda_pass/agenda_pass_strip.dart';
-import 'widgets/agenda_pass/agenda_pendency_stack.dart';
+import 'widgets/agenda_pass/agenda_pendency_stack_data.dart';
 import 'widgets/agenda_pass/agenda_sheet.dart';
 import 'widgets/agenda_pass/agenda_sheet_peek.dart';
 import 'widgets/agenda_pass/agenda_used_pass_sheet.dart';
+import 'widgets/agenda_review_island/agenda_review_island.dart';
+import 'widgets/agenda_review_island/agenda_review_island_host.dart';
 
 /// Agenda do atleta ("B · Próximo"): a tela é o próximo compromisso, num
 /// passe na cor do tipo, com a ação da hora no polegar. Para os lados passam
-/// os outros compromissos; em cima fica o que precisa do atleta; de baixo
-/// sobe a agenda inteira (Próximos e Histórico).
+/// os outros compromissos; em cima fica o que precisa do atleta e, logo
+/// abaixo, a ilha que convida a avaliar a última arena; de baixo sobe a
+/// agenda inteira (Próximos e Histórico).
 class AthleteAgendaPage extends ConsumerStatefulWidget {
   const AthleteAgendaPage({super.key});
 
@@ -57,18 +61,9 @@ class AthleteAgendaPage extends ConsumerStatefulWidget {
 /// Respiro entre o fim da folha fechada e o topo da barra de abas.
 const double _tabBarGap = 4;
 
-/// Menor passe que ainda se lê, com a fonte no tamanho padrão; em tela mais
-/// baixa que isso a tela rola. Cresce com a fonte, até [_maxPassTextScale].
-const double _minPassHeight = 200;
-const double _maxPassTextScale = 1.5;
-
 /// Em tela grande o passe não estica: vira um cartão de até este tamanho.
 const double _maxPassHeight = 520;
 const double _maxContentWidth = 560;
-
-/// Tudo o que cerca o passe na coluna (topo, pilha, indicadores, ações e
-/// respiros), para saber quando a tela precisa rolar.
-const double _chromeHeight = 250;
 
 const double _maxStripTextScale = 1.6;
 
@@ -78,7 +73,8 @@ const double _deckChromeHeight = 100;
 /// De quanto em quanto tempo a contagem do passe se atualiza.
 const _clockTick = Duration(seconds: 20);
 
-class _AthleteAgendaPageState extends ConsumerState<AthleteAgendaPage> {
+class _AthleteAgendaPageState extends ConsumerState<AthleteAgendaPage>
+    with AgendaReviewIslandHost {
   final _sheet = DraggableScrollableController();
 
   /// 0 = folha fechada (espiando), 1 = agenda inteira aberta.
@@ -442,7 +438,13 @@ class _AthleteAgendaPageState extends ConsumerState<AthleteAgendaPage> {
               key: const ValueKey('agenda-next'),
               child: _FadeWithSheet(
                 progress: _sheetProgress,
-                child: _buildNext(context, deck, front, height, peekHeight),
+                child: _buildNext(
+                  context,
+                  deck,
+                  front,
+                  constraints.biggest,
+                  peekHeight,
+                ),
               ),
             ),
             if (front != null)
@@ -495,77 +497,99 @@ class _AthleteAgendaPageState extends ConsumerState<AthleteAgendaPage> {
     );
   }
 
-  /// O topo, a pilha, o baralho e as ações. Em tela baixa demais para o
+  /// O topo, a pilha, a ilha, o baralho e as ações. Em tela baixa demais para o
   /// passe, a coluna ganha altura mínima e rola por baixo da folha.
   Widget _buildNext(
     BuildContext context,
     AgendaPassDeck deck,
     AthleteAgendaItem? front,
-    double height,
+    Size size,
     double peekHeight,
   ) {
-    final topInset = MediaQuery.paddingOf(context).top;
-    final waitlist = ref.watch(myWaitlistViewProvider);
-    final unread = ref.watch(athleteUnreadNotificationsCountProvider);
-    final textScale = MediaQuery.textScalerOf(
+    final onAgendaTab =
+        ref.watch(athleteShellTabIndexProvider) == athleteShellAgendaTabIndex;
+    final hasPendencies = ref.watch(
+      agendaPendencyStackProvider.select((data) => !data.isEmpty),
+    );
+    final heights = AgendaNextHeights.of(
       context,
-    ).scale(1).clamp(1.0, _maxPassTextScale);
-    final minHeight =
-        topInset + _chromeHeight + _minPassHeight * textScale + peekHeight;
+      peekHeight: peekHeight,
+      hasPendencies: hasPendencies,
+    );
+    final islandMetrics = agendaReviewIslandMetricsOf(
+      context,
+      width: size.width - kAgendaNextSideMargin * 2,
+      belowPendencies: hasPendencies,
+    );
+    final islandExtent = agendaReviewIslandExtent(reviewIsland, islandMetrics);
 
-    return RefreshIndicator(
-      onRefresh: _refresh,
-      color: AppColors.brand,
-      edgeOffset: topInset,
-      child: SingleChildScrollView(
-        controller: ref
-            .watch(athleteShellScrollRegistryProvider)
-            .controllerFor(athleteShellAgendaTabIndex),
-        physics: const AlwaysScrollableScrollPhysics(
-          parent: BouncingScrollPhysics(),
+    return _buildScroll(
+      heights.topInset,
+      AgendaNextColumn(
+        screenHeight: size.height,
+        heights: heights,
+        islandExtent: islandExtent,
+        header: _buildHeader(context),
+        island: AgendaReviewIsland(
+          controller: reviewIsland,
+          metrics: islandMetrics,
+          now: _now,
+          capsuleKey: reviewCapsuleKey,
+          wink: onAgendaTab,
+          // Tela que rola: para cima é rolagem.
+          allowSwipeUp: size.height >= heights.withIsland(islandExtent),
+          onRate: rateFromIsland,
         ),
-        child: SizedBox(
-          height: math.max(height, minHeight),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(height: topInset + 6),
-              AgendaPassHeader(
-                today: _now,
-                unreadNotificationCount: unread,
-                onNotificationsTap: () =>
-                    context.pushNamed(AppRouteNames.athleteNotifications),
-                waitlistActiveCount: waitlist.activeCount,
-                waitlistHasOffer: waitlist.hasOffer,
-                onWaitlistTap: () =>
-                    context.pushNamed(AppRouteNames.athleteWaitlist),
-              ),
-              const SizedBox(height: 6),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: AgendaPendencyStack(),
-              ),
-              const SizedBox(height: 6),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      maxHeight: _maxPassHeight + _deckChromeHeight,
-                    ),
-                    child: front == null
-                        ? AgendaBlankPassCarousel(onAction: _onBlankPassAction)
-                        : _buildDeck(context, deck, front),
-                  ),
-                ),
-              ),
-              SizedBox(height: peekHeight + 12),
-            ],
-          ),
-        ),
+        pass: _buildPass(context, deck, front),
       ),
     );
   }
+
+  Widget _buildScroll(double topInset, Widget column) => RefreshIndicator(
+    onRefresh: _refresh,
+    color: AppColors.brand,
+    edgeOffset: topInset,
+    child: SingleChildScrollView(
+      controller: ref
+          .watch(athleteShellScrollRegistryProvider)
+          .controllerFor(athleteShellAgendaTabIndex),
+      physics: const AlwaysScrollableScrollPhysics(
+        parent: BouncingScrollPhysics(),
+      ),
+      child: column,
+    ),
+  );
+
+  Widget _buildHeader(BuildContext context) {
+    final waitlist = ref.watch(myWaitlistViewProvider);
+    return AgendaPassHeader(
+      today: _now,
+      unreadNotificationCount: ref.watch(
+        athleteUnreadNotificationsCountProvider,
+      ),
+      onNotificationsTap: () =>
+          context.pushNamed(AppRouteNames.athleteNotifications),
+      waitlistActiveCount: waitlist.activeCount,
+      waitlistHasOffer: waitlist.hasOffer,
+      onWaitlistTap: () => context.pushNamed(AppRouteNames.athleteWaitlist),
+    );
+  }
+
+  Widget _buildPass(
+    BuildContext context,
+    AgendaPassDeck deck,
+    AthleteAgendaItem? front,
+  ) => Align(
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(
+        maxHeight: _maxPassHeight + _deckChromeHeight,
+      ),
+      child: front == null
+          ? AgendaBlankPassCarousel(onAction: _onBlankPassAction)
+          : _buildDeck(context, deck, front),
+    ),
+  );
 
   Widget _buildDeck(
     BuildContext context,

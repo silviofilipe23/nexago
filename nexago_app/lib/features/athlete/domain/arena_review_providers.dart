@@ -51,15 +51,29 @@ final persistedDismissedArenaReviewsProvider =
   return ref.watch(arenaReviewPromptStoreProvider).dismissed(userId);
 });
 
-/// "Agora não": esconde já e grava no aparelho.
-Future<void> dismissArenaReviewPrompt(WidgetRef ref, String bookingId) async {
-  ref
+/// "Agora não": esconde já e grava no aparelho. Chamar só quando a dispensa vale (o
+/// "Desfazer" da Agenda já passou): não há como desgravar.
+Future<void> dismissArenaReviewPrompt(
+  ProviderContainer container,
+  String bookingId,
+) {
+  container
       .read(dismissedArenaReviewsProvider.notifier)
       .update((ids) => {...ids, bookingId});
-  final userId = ref.read(authProvider).valueOrNull?.uid ?? '';
+  return storeArenaReviewDismissal(container, bookingId);
+}
+
+/// Só grava no aparelho. Para quem está se desmontando, quando mexer em
+/// [dismissedArenaReviewsProvider] já não é permitido.
+Future<void> storeArenaReviewDismissal(
+  ProviderContainer container,
+  String bookingId,
+) async {
+  final userId = container.read(authProvider).valueOrNull?.uid ?? '';
   if (userId.isEmpty) return;
+  final store = container.read(arenaReviewPromptStoreProvider);
   try {
-    await ref.read(arenaReviewPromptStoreProvider).dismiss(userId, bookingId);
+    await store.dismiss(userId, bookingId);
   } on Exception {
     // Falhou gravar no aparelho: nesta sessão o convite já sumiu; volta só ao reabrir.
   }
@@ -145,7 +159,7 @@ final arenaReviewTargetProvider = FutureProvider.autoDispose
   return _loadReviewTarget(
     ref.watch(firestoreProvider),
     bid,
-    withCover: true,
+    coverOf: (arenaId) => ref.watch(arenaReviewCoverProvider(arenaId).future),
   );
 });
 
@@ -173,7 +187,14 @@ final arenaBookingReviewStatusProvider = FutureProvider.autoDispose
 /// A foto não segura a tela: passado isto, ela abre só com as luzes.
 const _coverTimeout = Duration(seconds: 2);
 
-/// Capa no cadastro da arena; a tela abre sem ela se a leitura falhar.
+/// Capa no cadastro da arena, para a reserva que não a traz (quase todas). A ilha da
+/// Agenda e a tela de avaliar leem daqui: com a primeira aberta, a segunda não lê de novo.
+final arenaReviewCoverProvider =
+    FutureProvider.autoDispose.family<String?, String>(
+  (ref, arenaId) => _loadArenaCover(ref.watch(firestoreProvider), arenaId),
+);
+
+/// A tela abre sem a capa se a leitura falhar.
 Future<String?> _loadArenaCover(
   FirebaseFirestore firestore,
   String arenaId,
@@ -192,13 +213,13 @@ Future<String?> _loadArenaCover(
   }
 }
 
-/// Lê a reserva e resolve nomes de arena e quadra que vierem vazios. [withCover]
-/// traz também a capa da arena, que só a tela de avaliar usa.
+/// Lê a reserva e resolve nomes de arena e quadra que vierem vazios. [coverOf]
+/// busca a capa da arena quando a reserva não a traz.
 Future<PendingArenaReview?> _loadReviewTarget(
   FirebaseFirestore firestore,
   String bookingId, {
   MyBookingItem? fallback,
-  bool withCover = false,
+  Future<String?> Function(String arenaId)? coverOf,
 }) async {
   final bookingDoc =
       await firestore.collection('arenaBookings').doc(bookingId).get();
@@ -244,7 +265,7 @@ Future<PendingArenaReview?> _loadReviewTarget(
   }
 
   // A reserva quase nunca grava a capa; quem tem é o cadastro da arena.
-  if (withCover) coverUrl ??= await _loadArenaCover(firestore, arenaId);
+  if (coverOf != null) coverUrl ??= await coverOf(arenaId);
 
   return PendingArenaReview(
     bookingId: bookingId,

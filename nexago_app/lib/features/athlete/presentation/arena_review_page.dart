@@ -30,16 +30,21 @@ import 'widgets/arena_review_pulso/pulso_view.dart';
 
 /// "Avaliar a arena" (`/booking/:bookingId/review`) — canvas "Avaliar a arena",
 /// proposta A · Pulso: um palco só, com a nota no gesto do polegar.
-/// [initialRating] chega da estrela tocada no cartão da Agenda.
+/// [initialRating] chega da estrela tocada na ilha da Agenda.
 class ArenaReviewPage extends ConsumerStatefulWidget {
   const ArenaReviewPage({
     super.key,
     required this.bookingId,
     this.initialRating,
+    this.preloaded,
   });
 
   final String bookingId;
   final int? initialRating;
+
+  /// A reserva que a ilha da Agenda já leu: o palco abre pronto, sem o
+  /// "Carregando a reserva…" no meio da passagem.
+  final PendingArenaReview? preloaded;
 
   @override
   ConsumerState<ArenaReviewPage> createState() => _ArenaReviewPageState();
@@ -52,13 +57,26 @@ class _ArenaReviewPageState extends ConsumerState<ArenaReviewPage> {
 
   @override
   Widget build(BuildContext context) {
-    final target = ref.watch(arenaReviewTargetProvider(widget.bookingId));
+    final preloaded = widget.preloaded;
+    final target = preloaded != null
+        ? AsyncData(preloaded)
+        : ref.watch(arenaReviewTargetProvider(widget.bookingId));
     final status =
         ref.watch(arenaBookingReviewStatusProvider(widget.bookingId));
     final uid = ref.watch(authProvider).valueOrNull?.uid ?? '';
 
     final open = _formTarget;
     if (open != null) return _form(open);
+    // A situação ainda vem do servidor: se a reserva já foi avaliada em outro
+    // aparelho, o aviso entra no lugar do palco quando ela chegar. Enviada
+    // daqui antes disso, quem fica é o "Avaliação enviada".
+    if (preloaded != null &&
+        (status.isLoading ||
+            ref
+                .read(locallyReviewedBookingsProvider)
+                .contains(widget.bookingId))) {
+      return _form(preloaded);
+    }
     if (target.isLoading || status.isLoading) {
       // Já no escuro do palco: no tema claro a tela não pisca ao abrir.
       return _StageScaffold(

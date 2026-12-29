@@ -1,35 +1,25 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../../core/observability/analytics_log.dart';
 import '../../../../../core/router/routes.dart';
 import '../../../../../core/theme/app_theme_colors.dart';
 import '../../../../../core/theme/app_typography.dart';
 import '../../../../athlete_billing/presentation/widgets/athlete_billing_widgets.dart';
 import '../../../../schedule_plans/presentation/widgets/schedule_plan_ui.dart';
 import '../../../domain/agenda/agenda_pendencies.dart';
-import '../../../domain/arena_review.dart';
-import '../../../domain/arena_review_providers.dart';
 import '../agenda/agenda_pendencies_section.dart';
-import '../agenda/agenda_review_prompt_card.dart';
-import '../arena_review/arena_review_widgets.dart';
 import 'agenda_item_navigation.dart';
 import 'agenda_pendency_stack_data.dart';
 
 /// O que fazer depois que o leque fecha, com o contexto da Agenda.
 typedef AgendaPendencyAction = void Function(BuildContext context);
 
-/// Os cartões do leque: as vagas (vencem em minutos), as pendências da mais
-/// urgente para a menos e, por último, a avaliação da arena.
+/// Os cartões do leque: as vagas (vencem em minutos) e as pendências, da mais
+/// urgente para a menos.
 List<Widget> buildAgendaPendencyCards(
-  WidgetRef ref,
   AgendaPendencyStackData data, {
   required ValueChanged<AgendaPendencyAction> onOpen,
 }) {
-  final review = data.review;
   return [
     if (data.scheduleOffer)
       _FanCard(
@@ -61,9 +51,6 @@ List<Widget> buildAgendaPendencyCards(
           () => onOpen((context) => openAgendaPendency(context, pendency)),
         ),
       ),
-    // O degradê laranja da avaliação só tem contraste sobre o cartão escuro.
-    if (review != null)
-      _FanCard(raised: false, child: _reviewCard(ref, review, onOpen)),
   ];
 }
 
@@ -79,32 +66,15 @@ Widget _pendencyRow(AgendaPendency pendency, VoidCallback onTap) =>
       ),
     };
 
-Widget _reviewCard(
-  WidgetRef ref,
-  PendingArenaReview review,
-  ValueChanged<AgendaPendencyAction> onOpen,
-) => AgendaReviewPromptView(
-  pending: review,
-  onRate: (rating) => onOpen(
-    (context) => openArenaReview(context, review.bookingId, rating: rating),
-  ),
-  onDismiss: () {
-    logAnalytics(ref, (a) => a.logArenaReviewPromptDismissed());
-    unawaited(dismissArenaReviewPrompt(ref, review.bookingId));
-  },
-);
-
 /// Fundo cheio por baixo do cartão (alguns são translúcidos e deixariam
 /// passar o desfoque) e barreira do toque: tocar no cartão não fecha o leque.
 class _FanCard extends StatelessWidget {
-  const _FanCard({required this.child, this.raised = true});
+  const _FanCard({required this.child});
 
   final Widget child;
 
   /// No escuro os cartões do app são quase pretos e sumiriam sobre o véu:
   /// aqui as mesmas superfícies sobem um degrau.
-  final bool raised;
-
   static ThemeData _raise(ThemeData theme) => theme.copyWith(
     colorScheme: theme.colorScheme.copyWith(
       surface: const Color(0xFF242429),
@@ -122,7 +92,7 @@ class _FanCard extends StatelessWidget {
       excludeFromSemantics: true,
       onTap: () {},
       child: Theme(
-        data: raised && isDark ? _raise(theme) : theme,
+        data: isDark ? _raise(theme) : theme,
         child: Builder(
           builder: (context) => DecoratedBox(
             decoration: BoxDecoration(

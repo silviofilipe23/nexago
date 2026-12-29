@@ -200,12 +200,14 @@ const _waitlistOffer = WaitlistView(
   closed: [],
 );
 
-/// Reserva avaliada ou dispensada some da fonte, como no app.
+/// Reserva avaliada ou dispensada some da fonte, como no app, e dá a vez a
+/// [nextReview].
 List<Override> agendaPendencyOverrides({
   List<AgendaPendency> pendencies = const [],
   int scheduleOffers = 0,
   bool waitlistOffer = false,
   PendingArenaReview? review,
+  PendingArenaReview? nextReview,
 }) => [
   athleteAgendaPendenciesProvider.overrideWith((ref) => pendencies),
   myScheduleOffersCountProvider.overrideWith(
@@ -215,11 +217,14 @@ List<Override> agendaPendencyOverrides({
     (ref) => waitlistOffer ? _waitlistOffer : WaitlistView.empty,
   ),
   pendingReviewProvider.overrideWith((ref) async {
-    final dismissed = ref.watch(dismissedArenaReviewsProvider);
-    return review == null || dismissed.contains(review.bookingId)
-        ? null
-        : review;
+    final done = {
+      ...ref.watch(dismissedArenaReviewsProvider),
+      ...ref.watch(locallyReviewedBookingsProvider),
+    };
+    final waiting = [review, nextReview].nonNulls;
+    return waiting.where((r) => !done.contains(r.bookingId)).firstOrNull;
   }),
+  arenaReviewCoverProvider.overrideWith((ref, arenaId) async => null),
 ];
 
 /// O que as telas de destino (placar, story, detalhe) leem ao abrir.

@@ -5,7 +5,6 @@ import 'package:nexago_app/core/theme/app_typography.dart';
 import 'package:nexago_app/features/athlete/domain/agenda/agenda_pendencies.dart';
 import 'package:nexago_app/features/athlete/domain/agenda/athlete_agenda_logic.dart';
 import 'package:nexago_app/features/athlete/domain/agenda/athlete_agenda_models.dart';
-import 'package:nexago_app/features/athlete/domain/arena_review.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/agenda_pass/agenda_pass_actions_bar.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/agenda_pass/agenda_pendency_stack.dart';
 
@@ -129,7 +128,6 @@ Future<void> _pumpStack(
   Brightness brightness, {
   List<AgendaPendency> pendencies = const [],
   bool offers = false,
-  PendingArenaReview? review,
 }) => pumpAgendaRouterHost(
   tester,
   const _Backdrop(),
@@ -138,7 +136,6 @@ Future<void> _pumpStack(
       pendencies: pendencies,
       scheduleOffers: offers ? 1 : 0,
       waitlistOffer: offers,
-      review: review,
     ),
     ...agendaActionOverrides(),
   ],
@@ -165,7 +162,6 @@ void main() {
         tester,
         brightness,
         pendencies: agendaThreePendencies,
-        review: agendaPendingReview,
       );
       await saveAgendaPassShot(tester, 'pilha-fechada-$theme');
     });
@@ -180,19 +176,12 @@ void main() {
       await saveAgendaPassShot(tester, 'pilha-uma-$theme');
     });
 
-    testWidgets('só avaliação ($theme)', skip: skip, (tester) async {
-      setAgendaPassSurface(tester);
-      await _pumpStack(tester, brightness, review: agendaPendingReview);
-      await saveAgendaPassShot(tester, 'pilha-avaliacao-$theme');
-    });
-
     testWidgets('leque ($theme)', skip: skip, (tester) async {
       setAgendaPassSurface(tester);
       await _pumpStack(
         tester,
         brightness,
         pendencies: agendaThreePendencies,
-        review: agendaPendingReview,
       );
       await _openFan(tester);
       await saveAgendaPassShot(tester, 'leque-$theme');
@@ -205,7 +194,6 @@ void main() {
         brightness,
         pendencies: agendaThreePendencies,
         offers: true,
-        review: agendaPendingReview,
       );
       await _openFan(tester);
       await saveAgendaPassShot(tester, 'leque-vagas-$theme');
@@ -230,7 +218,6 @@ void main() {
         tester,
         brightness,
         pendencies: agendaThreePendencies,
-        review: agendaPendingReview,
       );
       await saveAgendaPassShot(tester, '320-pilha-$theme');
       await _openFan(tester);

@@ -271,9 +271,16 @@ Future<void> pumpAgendaPassHost(
 /// Grava a tela em `$AGENDA_PASS_SHOTS/<name>.png`, para comparar a olho com
 /// o desenho.
 Future<void> saveAgendaPassShot(WidgetTester tester, String name) async {
+  if (agendaPassShotsDir == null) return;
+  await tester.pump(const Duration(milliseconds: 400));
+  await saveAgendaPassShotNow(tester, name);
+}
+
+/// O quadro que está na tela, sem deixar o tempo andar: para o meio de uma
+/// animação.
+Future<void> saveAgendaPassShotNow(WidgetTester tester, String name) async {
   final dir = agendaPassShotsDir;
   if (dir == null) return;
-  await tester.pump(const Duration(milliseconds: 400));
   final layer = tester.binding.rootElement?.renderObject?.debugLayer;
   final view = tester.binding.renderViews.first;
   if (layer is! OffsetLayer) return;

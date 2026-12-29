@@ -157,4 +157,19 @@ class PendingArenaReview {
 
   /// Capa da arena para o fundo da tela de avaliar; null quando não há.
   final String? coverUrl;
+
+  PendingArenaReview withCover(String? coverUrl) => PendingArenaReview(
+        bookingId: bookingId,
+        arenaId: arenaId,
+        arenaName: arenaName,
+        courtName: courtName,
+        dateRaw: dateRaw,
+        startTime: startTime,
+        endTime: endTime,
+        ownerUid: ownerUid,
+        rawStatus: rawStatus,
+        courtId: courtId,
+        sport: sport,
+        coverUrl: coverUrl,
+      );
 }

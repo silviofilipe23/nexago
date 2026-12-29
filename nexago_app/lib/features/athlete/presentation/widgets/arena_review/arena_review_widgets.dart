@@ -8,13 +8,20 @@ import '../../../../../core/theme/app_colors.dart';
 import '../../../../../core/theme/app_typography.dart';
 import '../../../domain/arena_review_eligibility.dart';
 import '../../../domain/arena_review_providers.dart';
+import 'arena_review_origin.dart';
 
-/// Query da nota já escolhida (estrela tocada no cartão da Agenda).
+/// Query da nota já escolhida (estrela tocada na ilha da Agenda).
 const String arenaReviewRatingQuery = 'nota';
 
 /// Abre "Avaliar a arena" (`/booking/:bookingId/review`). [rating] chega da estrela
-/// tocada no cartão da Agenda e já vem marcada na tela.
-void openArenaReview(BuildContext context, String bookingId, {int? rating}) {
+/// tocada na ilha da Agenda e já vem marcada na tela; [origin] diz de onde na tela ela
+/// se abre.
+void openArenaReview(
+  BuildContext context,
+  String bookingId, {
+  int? rating,
+  ArenaReviewOrigin? origin,
+}) {
   context.pushNamed(
     AppRouteNames.bookingArenaReview,
     pathParameters: {'bookingId': bookingId},
@@ -22,6 +29,7 @@ void openArenaReview(BuildContext context, String bookingId, {int? rating}) {
       if (rating != null && rating >= 1 && rating <= 5)
         arenaReviewRatingQuery: '$rating',
     },
+    extra: origin,
   );
 }
 

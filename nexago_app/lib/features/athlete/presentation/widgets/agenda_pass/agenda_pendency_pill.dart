@@ -70,38 +70,29 @@ class _PillText {
     required this.title,
     required this.hint,
     required this.spoken,
-    this.count,
+    required this.count,
     this.total = '',
   });
 
   factory _PillText.of(AgendaPendencyStackData data, {required bool open}) {
-    final summary = data.summary;
     final action = open ? 'Recolher' : 'Abrir pendências';
+    final summary = data.summary;
+    // Sem nada na fila a pilha nem aparece; o leque ainda passa por aqui
+    // enquanto se recolhe.
     if (summary == null) {
-      final review = data.review;
-      final question = review == null
-          ? ''
-          : agendaPendencyReviewQuestion(review);
-      // Aberta, a pergunta já está no cartão logo abaixo.
-      final title = open ? 'Avalie a arena' : question;
-      final hint = open ? 'Sua última reserva' : 'Toque para avaliar';
-      return _PillText(
-        title: title,
-        hint: hint,
-        spoken: open ? '$title. Recolher' : '$question $hint',
-      );
+      return const _PillText(title: _title, hint: '', spoken: _title, count: 0);
     }
     final total = summary.totalReais > 0 ? formatBRL(summary.totalReais) : '';
     final hint = !open
         ? summary.headline
         : (summary.count == 1 ? '1 pendência' : 'Mais urgente primeiro');
     return _PillText(
-      title: 'Precisa de você',
+      title: _title,
       hint: hint,
       count: summary.count,
       total: total,
       spoken: [
-        'Precisa de você, ${summary.count}',
+        '$_title, ${summary.count}',
         if (total.isNotEmpty) total,
         hint,
         action,
@@ -109,12 +100,12 @@ class _PillText {
     );
   }
 
+  static const String _title = 'Precisa de você';
+
   final String title;
   final String hint;
   final String spoken;
-
-  /// `null` quando só há a avaliação: o disco mostra a estrela.
-  final int? count;
+  final int count;
   final String total;
 }
 
@@ -127,18 +118,6 @@ class _PillRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.themeColors;
-    final title = Text(
-      text.title,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: AppTypography.soraRegular(
-        fontSize: 15,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.4,
-        height: 19 / 15,
-        color: colors.onSurface,
-      ),
-    );
     return Row(
       children: [
         _Disc(count: text.count),
@@ -148,12 +127,21 @@ class _PillRow extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // O título fixo encolhe em tela estreita; a pergunta da
-              // avaliação, que leva o nome da arena, corta com reticências.
-              if (text.count == null)
-                title
-              else
-                FittedBox(fit: BoxFit.scaleDown, child: title),
+              // O título fixo encolhe em tela estreita.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  text.title,
+                  maxLines: 1,
+                  style: AppTypography.soraRegular(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.4,
+                    height: 19 / 15,
+                    color: colors.onSurface,
+                  ),
+                ),
+              ),
               const SizedBox(height: 1),
               Text(
                 text.hint,
@@ -196,15 +184,14 @@ class _PillRow extends StatelessWidget {
   }
 }
 
-/// Disco amarelo com a contagem, ou a estrela quando só falta avaliar.
+/// Disco amarelo com a contagem.
 class _Disc extends StatelessWidget {
   const _Disc({required this.count});
 
-  final int? count;
+  final int count;
 
   @override
   Widget build(BuildContext context) {
-    final count = this.count;
     return Container(
       width: 36,
       height: 36,
@@ -215,23 +202,17 @@ class _Disc extends StatelessWidget {
         color: AppColors.pending,
         shape: BoxShape.circle,
       ),
-      child: count == null
-          ? const Icon(
-              Icons.star_outline_rounded,
-              size: 22,
-              color: AppColors.black,
-            )
-          : FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                '$count',
-                style: AppTypography.mono(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.black,
-                ),
-              ),
-            ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          '$count',
+          style: AppTypography.mono(
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+            color: AppColors.black,
+          ),
+        ),
+      ),
     );
   }
 }

@@ -17,6 +17,10 @@ enum SpotGlyph {
   swap,
   up,
   info,
+  bell,
+  leave,
+  ticket,
+  share,
 }
 
 class SpotIcon extends StatelessWidget {
@@ -141,7 +145,56 @@ Path _path(SpotGlyph glyph) => switch (glyph) {
     [Offset(12, 11), Offset(12, 16.5)],
     [Offset(12, 7.6), Offset(12, 7.7)],
   ])..addOval(Rect.fromCircle(center: const Offset(12, 12), radius: 9)),
+  SpotGlyph.bell =>
+    Path()
+      ..moveTo(6, 10.5)
+      ..arcToPoint(const Offset(18, 10.5), radius: const Radius.circular(6))
+      ..cubicTo(18, 15.5, 20, 17, 20, 17)
+      ..lineTo(4, 17)
+      ..cubicTo(4, 17, 6, 15.5, 6, 10.5)
+      ..close()
+      ..moveTo(10, 20.2)
+      ..arcToPoint(
+        const Offset(14, 20.2),
+        radius: const Radius.circular(2.3),
+        clockwise: false,
+      ),
+  SpotGlyph.leave => _lines(const [
+    [Offset(13.5, 4), Offset(5.5, 4), Offset(5.5, 20), Offset(13.5, 20)],
+    [Offset(10, 12), Offset(20.5, 12)],
+    [Offset(16.5, 8), Offset(20.5, 12), Offset(16.5, 16)],
+  ]),
+  SpotGlyph.ticket => _ticket(),
+  SpotGlyph.share => _lines(const [
+    [Offset(12, 15), Offset(12, 3.5)],
+    [Offset(7.5, 7.5), Offset(12, 3), Offset(16.5, 7.5)],
+    [
+      Offset(7, 11.5),
+      Offset(5, 11.5),
+      Offset(5, 20.5),
+      Offset(19, 20.5),
+      Offset(19, 11.5),
+      Offset(17, 11.5),
+    ],
+  ]),
 };
+
+/// O bilhete picotado dos lados, com a marca de conferido.
+Path _ticket() {
+  const notch = Radius.circular(2.2);
+  return _lines(const [
+      [Offset(9.5, 12.2), Offset(11.3, 14), Offset(14.8, 10.5)],
+    ])
+    ..moveTo(3.5, 7)
+    ..lineTo(20.5, 7)
+    ..lineTo(20.5, 10)
+    ..arcToPoint(const Offset(20.5, 14.4), radius: notch, clockwise: false)
+    ..lineTo(20.5, 17.4)
+    ..lineTo(3.5, 17.4)
+    ..lineTo(3.5, 14.4)
+    ..arcToPoint(const Offset(3.5, 10), radius: notch, clockwise: false)
+    ..close();
+}
 
 /// Dois elos: o de baixo é o de cima girado meia volta.
 Path _link() {

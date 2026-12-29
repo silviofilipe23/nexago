@@ -8,14 +8,55 @@ import '../registration_spot/spot_look.dart';
 import '../registration_spot/spot_text.dart';
 import 'partner_seat_look.dart';
 
+/// Até onde os passos já andaram, com a cor de cada um.
+@immutable
+class PartnerSeatTrack {
+  const PartnerSeatTrack({
+    required this.marks,
+    required this.line,
+    required this.progress,
+  });
+
+  final List<PartnerSeatMark> marks;
+
+  /// As cores do trecho andado, da esquerda para a direita.
+  final List<Color> line;
+
+  /// Parte da linha já andada, de 0 a 1.
+  final double progress;
+}
+
+@immutable
+class PartnerSeatMark {
+  const PartnerSeatMark({
+    required this.color,
+    required this.note,
+    this.isDone = false,
+  });
+
+  final Color color;
+
+  /// A cor da frase embaixo do passo.
+  final Color note;
+
+  /// Ponto cheio; sem isto, só o contorno.
+  final bool isDone;
+}
+
 /// Convite, aceite e pagamento: o que acontece depois de convidar.
 class PartnerSeatSteps extends StatelessWidget {
-  const PartnerSeatSteps({super.key, required this.steps});
+  const PartnerSeatSteps({super.key, required this.steps, this.track});
 
   final List<({String title, String note})> steps;
 
+  /// Sem ele os passos só anunciam o que vem: nada andou ainda.
+  final PartnerSeatTrack? track;
+
   static const double _dot = 9;
+  static const double _trackDot = 12;
   static const double _dotRing = 4;
+
+  double get _dotSize => track == null ? _dot : _trackDot;
 
   @override
   Widget build(BuildContext context) {
@@ -28,28 +69,12 @@ class PartnerSeatSteps extends StatelessWidget {
           final reach = box.maxWidth / steps.length / 2;
           return Stack(
             children: [
-              Positioned(
-                left: reach,
-                right: reach,
-                top: _dot / 2 - 0.75,
-                height: 1.5,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      stops: const [0, 0.6],
-                      colors: [
-                        PartnerSeatLook.ring(palette),
-                        palette.text.withValues(alpha: 0.22),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+              _line(palette, reach),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   for (final (index, step) in steps.indexed)
-                    Expanded(child: _step(palette, step, isFirst: index == 0)),
+                    Expanded(child: _step(palette, step, index)),
                 ],
               ),
             ],
@@ -59,49 +84,102 @@ class PartnerSeatSteps extends StatelessWidget {
     );
   }
 
+  Widget _line(SpotPalette palette, double reach) {
+    final track = this.track;
+    final height = track == null ? 1.5 : 2.0;
+    final decoration = track == null
+        ? BoxDecoration(
+            gradient: LinearGradient(
+              stops: const [0, 0.6],
+              colors: [
+                PartnerSeatLook.ring(palette),
+                palette.text.withValues(alpha: 0.22),
+              ],
+            ),
+          )
+        : BoxDecoration(color: palette.text.withValues(alpha: 0.18));
+    return Positioned(
+      left: reach,
+      right: reach,
+      top: (_dotSize - height) / 2,
+      height: height,
+      child: DecoratedBox(
+        decoration: decoration,
+        child: track == null
+            ? null
+            : FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: track.progress,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: track.line),
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+
   Widget _step(
     SpotPalette palette,
-    ({String title, String note}) step, {
+    ({String title, String note}) step,
+    int index,
+  ) {
+    final mark = track?.marks[index];
+    return MergeSemantics(
+      child: Column(
+        children: [
+          _dotOf(palette, mark, isFirst: index == 0),
+          SizedBox(height: mark == null ? 9 : 8),
+          PartnerSeatFitText(
+            step.title,
+            style: SpotText.sora(
+              mark == null ? 12.5 : 13,
+              color: palette.text,
+              spacing: -0.25,
+              line: 17,
+            ),
+          ),
+          Padding(
+            // Com a fonte do aparelho grande as frases vizinhas se encostam.
+            padding: EdgeInsets.symmetric(horizontal: mark == null ? 0 : 4),
+            child: PartnerSeatFitText(
+              step.note,
+              style: SpotText.sora(
+                mark == null ? 11.5 : 12,
+                weight: mark == null ? FontWeight.w500 : FontWeight.w600,
+                color: mark?.note ?? palette.support,
+                spacing: mark == null ? -0.15 : -0.2,
+                line: 16,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _dotOf(
+    SpotPalette palette,
+    PartnerSeatMark? mark, {
     required bool isFirst,
-  }) => MergeSemantics(
-    child: Column(
-      children: [
-        Container(
-          width: _dot,
-          height: _dot,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: isFirst
-                ? PartnerSeatLook.ring(palette)
-                : const Color(0xFF8E8A8C),
-            boxShadow: [
-              BoxShadow(color: palette.caseFill[1], spreadRadius: _dotRing),
-            ],
-          ),
-        ),
-        const SizedBox(height: 9),
-        PartnerSeatFitText(
-          step.title,
-          style: SpotText.sora(
-            12.5,
-            color: palette.text,
-            spacing: -0.25,
-            line: 17,
-          ),
-        ),
-        PartnerSeatFitText(
-          step.note,
-          style: SpotText.sora(
-            11.5,
-            weight: FontWeight.w500,
-            color: palette.support,
-            spacing: -0.15,
-            line: 16,
-          ),
-        ),
-      ],
-    ),
-  );
+  }) {
+    final rim = palette.caseFill[1];
+    return Container(
+      width: _dotSize,
+      height: _dotSize,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: mark != null
+            ? (mark.isDone ? mark.color : rim)
+            : isFirst
+            ? PartnerSeatLook.ring(palette)
+            : const Color(0xFF8E8A8C),
+        border: mark == null ? null : Border.all(color: mark.color, width: 2.5),
+        boxShadow: [BoxShadow(color: rim, spreadRadius: _dotRing)],
+      ),
+    );
+  }
 }
 
 /// A vaga já é dela: falta só quem joga junto.

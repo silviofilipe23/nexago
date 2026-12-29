@@ -5,14 +5,20 @@ import 'package:nexago_app/core/layout/nexa_content_width.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import 'package:nexago_app/core/profiles/app_user_profile.dart';
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/ui/app_snackbar.dart';
 import '../../../../core/ui/app_status_views.dart';
+import '../../../../core/ui/nexa_share.dart';
 import '../../../athlete/domain/athlete_display_name.dart';
 import '../../../athlete/domain/athlete_profile_providers.dart';
 import '../../data/tournament_partner_invite_service.dart';
+import '../../data/tournament_registration_service.dart';
+import '../../domain/registration_partner_seat/partner_seat_copy.dart';
+import '../../domain/registration_spot/registration_spot.dart';
+import '../../domain/registration_spot/registration_spot_providers.dart';
+import '../../domain/registration_waiting_ring/waiting_ring_copy.dart';
+import '../../domain/registration_waiting_ring/waiting_ring_time.dart';
 import '../../domain/tournament_detail_model.dart';
 import '../../domain/tournament_discovery_models.dart';
 import '../../domain/tournament_discovery_providers.dart';
@@ -21,8 +27,10 @@ import '../../domain/tournament_partner_invite.dart';
 import '../../domain/tournament_partner_invite_providers.dart';
 import '../../domain/tournament_registration_logic.dart';
 import '../../domain/tournament_registration_providers.dart';
-import '../widgets/registration_wizard/registration_wizard_scaffold.dart';
-import '../widgets/tournament_registration/tournament_registration_waiting_step.dart';
+import '../widgets/registration_spot/registration_spot_view.dart';
+import '../widgets/registration_spot/spot_photo.dart';
+import '../widgets/registration_waiting_ring/waiting_ring_scene.dart';
+import '../widgets/registration_waiting_ring/waiting_ring_view.dart';
 
 /// Passo 5 do wizard: **aguardando a dupla**.
 ///
@@ -30,9 +38,8 @@ import '../widgets/tournament_registration/tournament_registration_waiting_step.
 /// convite voltava ao porteiro e caía de novo na busca de parceiro — com o
 /// campo de busca aberto, logo depois de ter escolhido alguém.
 ///
-/// Casca nova em volta do [TournamentRegistrationWaitingStep], que JÁ existe
-/// (cartão da dupla, parceiro pendente, sair do fluxo, e o estado
-/// `inviteAccepted`) — **não reescrito aqui**.
+/// O desenho é a [WaitingRingView]: a vaga com quem foi convidado dentro do
+/// anel do tempo. Esta página só lê os dados, decide o estado e navega.
 ///
 /// Neste momento **não existe inscrição**: o backend só a cria quando o
 /// convidado aceita (`tournament-partner-invite.ts`). Daí as duas
@@ -47,9 +54,9 @@ import '../widgets/tournament_registration/tournament_registration_waiting_step.
 ///   próprio convite. Não é preciso um segundo listener para descobrir a
 ///   inscrição que acabou de nascer.
 ///
-/// A tela é VIVA: quando o convite vira `accepted` ela mostra a virada (orbe
-/// verde, "aceitou!") por [_acceptedRevealDelay] e só então segue sozinha
-/// para o uniforme (se a categoria exigir) ou para o pagamento.
+/// A tela é VIVA: quando o convite vira `accepted` ela mostra a virada (o anel
+/// fecha em verde, "Mari aceitou") por [_acceptedRevealDelay] e só então segue
+/// sozinha para o uniforme (se a categoria exigir) ou para o pagamento.
 class RegistrationWaitingPage extends ConsumerStatefulWidget {
   const RegistrationWaitingPage({
     super.key,
@@ -95,11 +102,24 @@ class _RegistrationWaitingPageState
 
   bool _cancelling = false;
 
+  /// A confirmação de cancelar, ou o erro dela, aberta dentro da vaga.
+  WaitingRingPanel _panel = WaitingRingPanel.none;
+  String? _cancelError;
+
+  /// O tempo que resta anda sozinho: a tela redesenha a cada minuto enquanto
+  /// o convite está de pé, e ao voltar do segundo plano.
+  static const _tickEvery = Duration(minutes: 1);
+  Timer? _tick;
+  late final AppLifecycleListener _lifecycle;
+
   /// Id do convite que esta tela chegou a mostrar. Quando ele some da
   /// coleção, é por ele que descobrimos O QUE aconteceu — o stream do
   /// convidante só carrega `pending`/`accepted`, então recusa, cancelamento e
   /// expiração chegam aqui todos como ausência.
   String? _shownInviteId;
+
+  /// O mesmo convite, para dizer de quem era o lugar depois que ele some.
+  TournamentPartnerInvite? _shownInvite;
 
   /// A tela já está de saída. Duas guardas em uma:
   ///
@@ -111,9 +131,31 @@ class _RegistrationWaitingPageState
   bool _leaving = false;
 
   @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _redraw);
+  }
+
+  @override
   void dispose() {
     _advanceTimer?.cancel();
+    _tick?.cancel();
+    _lifecycle.dispose();
     super.dispose();
+  }
+
+  void _redraw() {
+    if (mounted) setState(() {});
+  }
+
+  /// Idempotente como [_armAdvance]: roda dentro do `build`.
+  void _keepTicking(bool isWaiting) {
+    if (!isWaiting) {
+      _tick?.cancel();
+      _tick = null;
+      return;
+    }
+    _tick ??= Timer.periodic(_tickEvery, (_) => _redraw());
   }
 
   // ── navegação ────────────────────────────────────────────────────────────
@@ -128,7 +170,7 @@ class _RegistrationWaitingPageState
   ///
   /// `go` também limpa a pilha do wizard, então o gesto de voltar do sistema
   /// não reabre a busca por baixo. Por isso o cabeçalho mostra um "X", não
-  /// uma seta ([RegistrationWizardScaffold.closeIcon]).
+  /// uma seta.
   void _exit() {
     context.goNamed(
       AppRouteNames.tournamentDetail,
@@ -213,32 +255,19 @@ class _RegistrationWaitingPageState
 
   // ── ações ────────────────────────────────────────────────────────────────
 
+  void _askCancel() {
+    if (_cancelling) return;
+    setState(() => _panel = WaitingRingPanel.confirm);
+  }
+
+  void _keepInvite() {
+    if (_cancelling) return;
+    setState(() => _panel = WaitingRingPanel.none);
+  }
+
+  /// Já confirmado, dentro da vaga.
   Future<void> _cancelInvite(TournamentPartnerInvite invite) async {
     if (_cancelling) return;
-    final firstName = _firstNameOf(invite.inviteeName);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Cancelar o convite?'),
-        content: Text(
-          'O convite para $firstName será cancelado e você volta para a '
-          'escolha do parceiro. Sua inscrição ainda não foi criada, então '
-          'nada é perdido.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Voltar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Cancelar convite'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-
     setState(() => _cancelling = true);
     try {
       await ref
@@ -252,16 +281,32 @@ class _RegistrationWaitingPageState
       _backToPartnerStep();
     } on TournamentPartnerInviteException catch (e) {
       if (!mounted) return;
-      showAppSnackBar(context, e.message, isError: true);
+      _showCancelError(e.message);
+    } catch (_) {
+      if (!mounted) return;
+      _showCancelError(WaitingRingCopy.cancelFailed);
+    } finally {
+      if (mounted) setState(() => _cancelling = false);
+    }
+  }
+
+  void _showCancelError(String message) => setState(() {
+    _panel = WaitingRingPanel.error;
+    _cancelError = message;
+  });
+
+  /// Abre o compartilhar do aparelho com um texto pronto. Sem link: o convite
+  /// já está no app de quem foi convidado.
+  Future<void> _messageInvitee(TournamentDetail tournament) async {
+    try {
+      await nexaShareText(context, waitingRingShareMessage(tournament.name));
     } catch (_) {
       if (!mounted) return;
       showAppSnackBar(
         context,
-        'Não foi possível cancelar o convite. Tente novamente.',
+        'Não foi possível abrir o compartilhamento.',
         isError: true,
       );
-    } finally {
-      if (mounted) setState(() => _cancelling = false);
     }
   }
 
@@ -336,15 +381,38 @@ class _RegistrationWaitingPageState
       // não dá, porque filtra por status antes de emitir. Sem isto a tela
       // pulava para trás sem uma palavra — e a CF só notifica recusa de
       // SUBSTITUIÇÃO, então não vem push nenhum para avisar.
+      _keepTicking(false);
       final goneAsync = ref.watch(tournamentPartnerInviteProvider(shownId));
+      final shown = _shownInvite;
       if (!goneAsync.hasValue && !goneAsync.hasError) {
-        return _wizardChrome(context, const AppLoadingView());
+        // O doc costuma responder no mesmo instante: a vaga fica de pé,
+        // travada, em vez de piscar um loader entre a espera e o desfecho.
+        return shown == null
+            ? _wizardChrome(context, const AppLoadingView())
+            : _view(
+                tournament,
+                category,
+                shown,
+                stage: WaitingRingStage.waiting,
+                isLocked: true,
+              );
       }
-      return _inviteGoneView(tournament, goneAsync.valueOrNull);
+      final gone = goneAsync.valueOrNull;
+      // Quem está cancelando já sabe o desfecho: a volta ao passo do parceiro
+      // vem logo atrás, e "Convite cancelado" piscaria no meio.
+      final isCancelling = _cancelling && shown != null;
+      return _view(
+        tournament,
+        category,
+        isCancelling ? shown : gone ?? shown,
+        stage: isCancelling ? WaitingRingStage.waiting : _goneStage(gone),
+      );
     }
     _shownInviteId = invite.id;
+    _shownInvite = invite;
 
     final accepted = invite.isAccepted;
+    _keepTicking(!accepted);
     if (accepted) {
       _armAdvance(
         category: category,
@@ -355,6 +423,40 @@ class _RegistrationWaitingPageState
       );
     }
 
+    return _view(
+      tournament,
+      category,
+      invite,
+      stage: accepted ? WaitingRingStage.accepted : WaitingRingStage.waiting,
+    );
+  }
+
+  /// O desfecho de um convite que saiu do ar.
+  ///
+  /// Recusa de convite comum **não gera notificação** (a CF só notifica recusa
+  /// de substituição), então sem dizer O QUE aconteceu o atleta veria a espera
+  /// pular para trás sem uma palavra.
+  ///
+  /// O desfecho vem do DOC do convite, não da lista: `watchInvitesAsInviter`
+  /// filtra por `status in ['pending','accepted']` e por expiração antes de
+  /// emitir, de modo que recusado, cancelado e expirado chegam à lista todos
+  /// como ausência. [gone] nulo = o documento sumiu de vez, e aí não há o que
+  /// distinguir.
+  WaitingRingStage _goneStage(TournamentPartnerInvite? gone) => switch (gone) {
+    null => WaitingRingStage.unavailable,
+    final invite when invite.isDeclined => WaitingRingStage.declined,
+    final invite when invite.isCancelled => WaitingRingStage.cancelled,
+    final invite when invite.isExpired => WaitingRingStage.expired,
+    _ => WaitingRingStage.unavailable,
+  };
+
+  Widget _view(
+    TournamentDetail tournament,
+    TournamentCategoryOffer category,
+    TournamentPartnerInvite? invite, {
+    required WaitingRingStage stage,
+    bool isLocked = false,
+  }) {
     final profile = ref.watch(athleteProfileProvider).valueOrNull;
 
     // Reserva solo em aberto e ainda não paga: pagar o INTEGRAL garante a
@@ -376,96 +478,97 @@ class _RegistrationWaitingPageState
           isFullyPaid: snap?.isPaid ?? false,
         );
 
-    return RegistrationWizardScaffold(
-      title: 'Aguardando a dupla',
-      subtitle: tournament.name,
-      onBack: _exit,
-      // `onBack` aqui SAI do fluxo, não desfaz um passo — ver [_exit].
-      closeIcon: true,
-      children: [
-        TournamentRegistrationWaitingStep(
-          partner: _partnerOf(invite),
-          athleteDisplayName: profile != null
-              ? athleteDisplayName(profile)
-              : 'Você',
-          athleteInitials: profile != null ? athleteInitials(profile) : '?',
-          athleteAvatarUrl: profile?.avatarUrl,
-          // Não existe callable de reenvio para convite de dupla:
-          // `resendSubstitutionInvite` recusa qualquer convite que não seja de
-          // substituição (`failed-precondition`). Sem ação real, o botão fica
-          // fora da tela em vez de mentir.
-          onResendInvite: null,
-          onGuaranteeSpot: canGuaranteeSpot && !accepted
-              ? () => _goToPayment(registrationId)
+    final panel = stage.isWaiting ? _panel : WaitingRingPanel.none;
+    return PopScope(
+      // Com a confirmação aberta, o voltar do sistema fecha ela, como fechava
+      // o diálogo.
+      canPop: panel == WaitingRingPanel.none,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _keepInvite();
+      },
+      child: WaitingRingView(
+        scene: WaitingRingScene(
+          tournament: _spotTournament(tournament),
+          categoryName: category.name,
+          athlete: RegistrationSpotSeat(
+            name: profile != null ? athleteDisplayName(profile) : 'Você',
+            initials: profile != null ? athleteInitials(profile) : '?',
+            photoUrl: _photoOf(profile?.avatarUrl),
+          ),
+          copy: _copy(tournament, category, invite, snap, stage),
+          panel: panel,
+          errorMessage: _cancelError,
+          isBusy: _cancelling || isLocked,
+          guaranteeTotal: canGuaranteeSpot && stage.isWaiting
+              ? formatRegistrationMoney(category.entryFee)
               : null,
-          onCancelRegistration: () => _cancelInvite(invite),
-          cancelLabel: 'Cancelar convite',
-          onContinueBrowsing: _exit,
-          inviteAccepted: accepted,
-          partnerPendingSubtitle: accepted ? 'Confirmado' : 'Convite enviado',
-          reservationHoursLabel: partnerInviteRemainingLabel(invite),
-          requireFormedPair: tournament.requireFormedPair,
-          isLoading: _cancelling,
         ),
-      ],
+        actions: WaitingRingActions(
+          onExit: _exit,
+          onAskCancel: _askCancel,
+          onKeep: _keepInvite,
+          onCancel: () {
+            if (invite != null) _cancelInvite(invite);
+          },
+          onChooseAnother: _backToPartnerStep,
+          onGuarantee: () => _goToPayment(registrationId),
+          onMessage: () => _messageInvitee(tournament),
+        ),
+      ),
     );
   }
 
-  /// O convite saiu do ar enquanto o atleta olhava a espera.
-  ///
-  /// Diz O QUE aconteceu antes de qualquer salto. Recusa de convite comum
-  /// **não gera notificação** (a CF só notifica recusa de substituição), então
-  /// sem esta tela o atleta veria a espera pular para trás sem uma palavra.
-  ///
-  /// O desfecho vem do DOC do convite, não da lista: `watchInvitesAsInviter`
-  /// filtra por `status in ['pending','accepted']` e por expiração antes de
-  /// emitir, de modo que recusado, cancelado e expirado chegam à lista todos
-  /// como ausência. [gone] nulo = o documento sumiu de vez, e aí não há o que
-  /// distinguir.
-  Widget _inviteGoneView(TournamentDetail tournament, TournamentPartnerInvite? gone) {
-    final firstName = _firstNameOf(gone?.inviteeName ?? '');
-    final (String title, String subtitle) = switch (gone) {
-      null => (
-        'Convite indisponível',
-        'Ele não está mais disponível. Convide outra pessoa para formar a '
-            'dupla.',
-      ),
-      final invite when invite.isDeclined => (
-        '$firstName não aceitou',
-        'Sua vaga continua livre para outra dupla — convide outra pessoa.',
-      ),
-      final invite when invite.isCancelled => (
-        'Convite cancelado',
-        'Este convite foi cancelado. Convide outra pessoa para formar a dupla.',
-      ),
-      final invite when invite.isExpired => (
-        'O convite expirou',
-        '$firstName não respondeu a tempo. Convide de novo, ou chame outra '
-            'pessoa.',
-      ),
-      _ => (
-        'Convite indisponível',
-        'Ele não está mais aguardando resposta. Convide outra pessoa para '
-            'formar a dupla.',
-      ),
-    };
-
-    return RegistrationWizardScaffold(
-      title: 'Aguardando a dupla',
-      subtitle: tournament.name,
-      onBack: _exit,
-      closeIcon: true,
-      children: [
-        AppEmptyView(
-          icon: Icons.person_off_outlined,
-          title: title,
-          subtitle: subtitle,
-          actionLabel: 'Escolher outro parceiro',
-          onAction: _backToPartnerStep,
-        ),
-      ],
+  WaitingRingCopy _copy(
+    TournamentDetail tournament,
+    TournamentCategoryOffer category,
+    TournamentPartnerInvite? invite,
+    TournamentRegistrationSnapshot? snap,
+    WaitingRingStage stage,
+  ) {
+    // O convite de quem já tem a inscrição a carrega consigo; a rota nem
+    // sempre traz o id.
+    final hasRegistration = [
+      widget.registrationId,
+      invite?.attachRegistrationId,
+    ].any((id) => (id?.trim() ?? '').isNotEmpty);
+    final isPaid = snap?.isPaid ?? false;
+    final hasShare = category.entryFee > 0 && !isPaid;
+    return WaitingRingCopy(
+      stage: stage,
+      guestName: invite?.inviteeName ?? '',
+      reservation: isPaid
+          ? PartnerSeatReservation.paid
+          : hasRegistration
+          ? PartnerSeatReservation.held
+          : PartnerSeatReservation.none,
+      requiresFormedPair: tournament.requireFormedPair,
+      requiresUniform: categoryRequiresUniform(category),
+      shareLabel: hasShare
+          ? formatRegistrationMoney(
+              buildRegistrationQuote(
+                entryFee: category.entryFee,
+                teamSize: category.rosterSize,
+              ).shareAmount,
+            )
+          : null,
+      isTeam: category.rosterSize > 2,
+      time: invite == null
+          ? null
+          : WaitingRingTime.ofInvite(
+              invite,
+              ref.watch(registrationSpotClockProvider)(),
+            ),
     );
   }
+
+  SpotTournament _spotTournament(TournamentDetail tournament) => SpotTournament(
+    name: tournament.name,
+    details: [
+      tournament.dateLabel.trim(),
+      tournament.location.trim(),
+    ].where((part) => part.isNotEmpty).join(' · '),
+    cover: SpotCover(url: tournament.imageUrl, sport: tournament.sport),
+  );
 
   /// O convite que esta tela acompanha.
   ///
@@ -503,46 +606,11 @@ class _RegistrationWaitingPageState
         .firstOrNull;
   }
 
-  /// Cartão do parceiro a partir do convite — nome e iniciais, sem foto.
-  ///
-  /// O convite guarda `inviteeName`/`inviteeUid` e nada mais; buscar o perfil
-  /// só pela foto custaria uma leitura numa tela cujo trabalho é esperar. O
-  /// avatar tracejado com iniciais é justamente o desenho do parceiro
-  /// pendente.
-  TournamentRegistrationPartnerCandidate _partnerOf(
-    TournamentPartnerInvite invite,
-  ) {
-    final name = invite.inviteeName.trim().isEmpty
-        ? 'Parceiro'
-        : invite.inviteeName.trim();
-    return TournamentRegistrationPartnerCandidate(
-      userId: invite.inviteeUid,
-      initials: initialsFromDisplayName(name),
-      name: name,
-      rankLabel: '',
-    );
-  }
-}
-
-/// Quanto ainda resta do convite, em texto: "48 horas", "3 horas", "1 hora".
-///
-/// O widget usa isso na frase "sua vaga fica reservada por …". O default dele
-/// ('24 horas') é um chute: o convite nasce com validade própria (`expiresAt`)
-/// e o que interessa ao atleta é o que sobra dela, não o tamanho original.
-String partnerInviteRemainingLabel(
-  TournamentPartnerInvite invite, {
-  DateTime? now,
-}) {
-  final remaining = invite.expiresAt.difference(now ?? DateTime.now());
-  if (remaining.inMinutes <= 0) return 'poucos minutos';
-  final hours = (remaining.inMinutes / 60).ceil();
-  if (hours <= 1) return '1 hora';
-  return '$hours horas';
 }
 
 /// Casca mínima para carregando/erro/vazio: `Scaffold` + `SafeArea`, igual às
-/// telas irmãs. O ramo normal devolve `RegistrationWizardScaffold`, que já é
-/// um `Scaffold`.
+/// telas irmãs. O ramo normal devolve a [WaitingRingView], que já é um
+/// `Scaffold`.
 Widget _wizardChrome(BuildContext context, Widget child) {
   return Scaffold(
     backgroundColor: context.themeColors.canvas,
@@ -555,8 +623,7 @@ Widget _wizardChrome(BuildContext context, Widget child) {
   );
 }
 
-String _firstNameOf(String name) {
-  final trimmed = name.trim();
-  if (trimmed.isEmpty) return 'seu parceiro';
-  return trimmed.split(RegExp(r'\s+')).first;
+String? _photoOf(String? url) {
+  final trimmed = url?.trim() ?? '';
+  return trimmed.isEmpty ? null : trimmed;
 }

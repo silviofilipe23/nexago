@@ -9,6 +9,7 @@ class SpotHalo extends StatelessWidget {
     required this.isLit,
     this.isCentered = false,
     this.color,
+    this.shift,
   });
 
   final bool isLit;
@@ -17,11 +18,14 @@ class SpotHalo extends StatelessWidget {
   /// Sem ela, a luz laranja da paleta.
   final Color? color;
 
+  /// Quanto a luz fica à direita do meio, no lugar de [isCentered].
+  final double? shift;
+
   static const double _size = 580;
   static const double _centerY = 320;
 
   /// Quanto o lugar aceso fica à direita do meio da tela.
-  static const double _wellShift = 88;
+  static const double wellShift = 88;
   static const double _dim = 0.25;
 
   @override
@@ -29,7 +33,7 @@ class SpotHalo extends StatelessWidget {
     final halo = color ?? SpotPalette.of(context).halo;
     final center = MediaQuery.sizeOf(context).width / 2;
     return Positioned(
-      left: center + (isCentered ? 0 : _wellShift) - _size / 2,
+      left: center + (shift ?? (isCentered ? 0 : wellShift)) - _size / 2,
       top: _centerY - _size / 2,
       child: IgnorePointer(
         child: AnimatedOpacity(

@@ -34,7 +34,11 @@ import 'package:nexago_app/features/tournaments/domain/league_ranking_providers.
 import 'package:nexago_app/features/tournaments/domain/league_season/league_season_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/match_win_probability_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/my_tournaments_models.dart';
+import 'package:nexago_app/features/tournaments/domain/registration_partner_seat/partner_seat_copy.dart';
 import 'package:nexago_app/features/tournaments/domain/registration_payment_method.dart';
+import 'package:nexago_app/features/tournaments/domain/registration_spot/registration_spot.dart';
+import 'package:nexago_app/features/tournaments/domain/registration_waiting_ring/waiting_ring_copy.dart';
+import 'package:nexago_app/features/tournaments/domain/registration_waiting_ring/waiting_ring_time.dart';
 import 'package:nexago_app/features/tournaments/domain/team_discover_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/team_follow_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/team_profile/team_public_profile_providers.dart';
@@ -76,6 +80,10 @@ import 'package:nexago_app/features/tournaments/presentation/widgets/my_tourname
 import 'package:nexago_app/features/tournaments/presentation/widgets/my_tournaments_home_section.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/pending_tournament_invitee_invites_section.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/pending_tournament_inviter_invites_section.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/registration_spot/registration_spot_view.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/registration_spot/spot_photo.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/registration_waiting_ring/waiting_ring_scene.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/registration_waiting_ring/waiting_ring_view.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/registration_wizard/registration_wizard_notice.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/registration_wizard/registration_wizard_pill.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/registration_wizard/registration_wizard_spec_row.dart';
@@ -98,7 +106,6 @@ import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_
 import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_registration/tournament_registration_sent_invites_list.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_registration/tournament_registration_solo_invite_card.dart';
 import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_registration/tournament_registration_uniform_step.dart';
-import 'package:nexago_app/features/tournaments/presentation/widgets/tournament_registration/tournament_registration_waiting_step.dart';
 
 import '../../core/theme/state_tone_contrast.dart';
 
@@ -459,11 +466,38 @@ MyTournamentRegistration _registration({
 
 // ── Inscrição ───────────────────────────────────────────────────────────
 
-const _partner = TournamentRegistrationPartnerCandidate(
-  userId: 'p1',
-  initials: 'CN',
-  name: 'Carla Nunes',
-  rankLabel: '#12',
+Widget _waiting(WaitingRingStage stage) => WaitingRingView(
+  scene: WaitingRingScene(
+    tournament: const SpotTournament(
+      name: 'Copa de Teste',
+      details: '20–22 Ago · Arena Teste',
+      cover: SpotCover(url: null, sport: 'beachTennis'),
+    ),
+    categoryName: 'Dupla Feminina',
+    athlete: const RegistrationSpotSeat(name: 'Eu Mesmo', initials: 'EM'),
+    copy: WaitingRingCopy(
+      stage: stage,
+      guestName: 'Carla Nunes',
+      reservation: PartnerSeatReservation.held,
+      requiresFormedPair: false,
+      requiresUniform: false,
+      shareLabel: r'R$ 50,00',
+      time: WaitingRingTime.of(
+        createdAt: _reference,
+        expiresAt: _reference.add(const Duration(hours: 48)),
+        now: _reference.add(const Duration(hours: 1)),
+      ),
+    ),
+  ),
+  actions: WaitingRingActions(
+    onExit: () {},
+    onAskCancel: () {},
+    onKeep: () {},
+    onCancel: () {},
+    onChooseAnother: () {},
+    onGuarantee: () {},
+    onMessage: () {},
+  ),
 );
 
 const _duo = [
@@ -867,33 +901,19 @@ final _screens = <_Screen>[
     ['marca'],
   ),
   _Screen(
-    'Inscrição: aguardando o parceiro',
-    (tester, theme) => _pumpPiece(
-      tester,
-      theme,
-      const TournamentRegistrationWaitingStep(
-        partner: _partner,
-        athleteDisplayName: 'Eu Mesmo',
-        athleteInitials: 'EM',
-      ),
-    ),
-    find.byType(TournamentRegistrationWaitingStep),
-    ['Aguardando confirmação', '24 horas', 'Pendente', Icons.check_rounded],
+    'Inscrição: aguardando a dupla',
+    (tester, theme) =>
+        _pumpPage(tester, theme, _waiting(WaitingRingStage.waiting), const []),
+    find.byType(WaitingRingView),
+    ['47 horas', 'vale 47 horas', 'Vaga guardada', 'marca'],
   ),
   _Screen(
-    'Inscrição: parceiro confirmou',
-    (tester, theme) => _pumpPiece(
-      tester,
-      theme,
-      const TournamentRegistrationWaitingStep(
-        partner: _partner,
-        athleteDisplayName: 'Eu Mesmo',
-        athleteInitials: 'EM',
-        inviteAccepted: true,
-      ),
-    ),
-    find.byType(TournamentRegistrationWaitingStep),
-    ['Parceiro confirmou', Icons.check_rounded, Icons.check_rounded],
+    'Inscrição: a dupla aceitou',
+    (tester, theme) =>
+        _pumpPage(tester, theme, _waiting(WaitingRingStage.accepted), const []),
+    find.byType(WaitingRingView),
+    // Os dois passos que já andaram.
+    ['marca', 'marca'],
   ),
   _Screen(
     'Inscrição: pagamento com a dupla paga',

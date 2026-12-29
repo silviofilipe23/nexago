@@ -2,24 +2,36 @@ import 'tournament_discovery_models.dart';
 
 /// Textos do passo 3 (condições da inscrição) por variante.
 ///
-/// Puro de propósito: as quatro variantes (dupla obrigatória, dupla com
-/// reserva solo, equipe trio+, convite recebido) são regra de produto, e regra
+/// Puro de propósito: as variantes (dupla obrigatória, dupla com reserva solo,
+/// equipe trio+, individual, convite recebido) são regra de produto, e regra
 /// testada em módulo puro não some quando alguém mexe no layout.
 class RegistrationTermsCopy {
   const RegistrationTermsCopy({
     required this.eyebrow,
     required this.title,
-    required this.body,
     required this.ctaLabel,
+    required this.ctaHint,
+    required this.guarantee,
     required this.allowsSolo,
+    this.body,
     this.secondaryLabel,
     this.registersDirectly = false,
+    this.isInvite = false,
   });
 
   final String eyebrow;
   final String title;
-  final String body;
+
+  /// `null` quando o título e os botões já dizem tudo.
+  final String? body;
   final String ctaLabel;
+
+  /// O que acontece depois do botão principal.
+  final String ctaHint;
+
+  /// A promessa no pé da vaga: quando se cobra ou, na individual, quando ela
+  /// fica reservada.
+  final String guarantee;
 
   /// A categoria aceita guardar a vaga sem parceiro definido.
   final bool allowsSolo;
@@ -29,7 +41,33 @@ class RegistrationTermsCopy {
 
   /// Categoria individual: o botão principal JÁ inscreve (não há parceiro).
   final bool registersDirectly;
+
+  /// Variante de convite recebido: o botão principal abre o convite.
+  final bool isInvite;
+
+  /// [guarantee] fala de cobrança (ganha o cadeado).
+  bool get guardsMoney => !registersDirectly;
 }
+
+const _pairGuarantee = 'Nada é cobrado enquanto a dupla não estiver formada';
+const _teamGuarantee = 'Nada é cobrado com o elenco incompleto';
+const _pairHint = 'Convide agora e pague após o aceite';
+const _inviteHint = 'Abre o convite para você responder';
+
+/// O que "Guardar minha vaga" faz. [closesLabel] é o fim das inscrições;
+/// `null` sem prazo, ou quando ele já passou.
+String registrationTermsSoloHint(String? closesLabel) => closesLabel == null
+    ? 'Convide depois, com as inscrições abertas'
+    : 'Convide depois, até $closesLabel';
+
+/// A regra do nível, ao tocar no próprio lugar. Sem nível conhecido, ou com um
+/// que não cabe, ela diz o que falta em vez de confirmar.
+String registrationTermsLevelRule(
+  String categoryName, {
+  required bool fitsCategory,
+}) => fitsCategory
+    ? 'Nível compatível com $categoryName'
+    : 'O nível precisa caber na categoria $categoryName';
 
 RegistrationTermsCopy registrationTermsCopy({
   required TournamentCategoryOffer category,
@@ -56,7 +94,10 @@ RegistrationTermsCopy registrationTermsCopy({
             'Ao aceitar, você entra no elenco e a vaga fica reservada — o '
             'pagamento abre em seguida.',
         ctaLabel: 'Aceitar convite',
+        ctaHint: _inviteHint,
+        guarantee: _teamGuarantee,
         allowsSolo: false,
+        isInvite: true,
       );
     }
     return RegistrationTermsCopy(
@@ -68,7 +109,10 @@ RegistrationTermsCopy registrationTermsCopy({
           'Ao aceitar, vocês ficam com a vaga reservada e o pagamento abre '
           'em seguida.',
       ctaLabel: 'Aceitar convite',
+      ctaHint: _inviteHint,
+      guarantee: _pairGuarantee,
       allowsSolo: false,
+      isInvite: true,
     );
   }
 
@@ -80,10 +124,9 @@ RegistrationTermsCopy registrationTermsCopy({
     return const RegistrationTermsCopy(
       eyebrow: 'INDIVIDUAL',
       title: 'Esta categoria é individual',
-      body:
-          'A inscrição é só sua, sem parceiro. Ao continuar a vaga fica '
-          'reservada e o pagamento abre em seguida.',
       ctaLabel: 'Fazer minha inscrição',
+      ctaHint: 'Reserva a vaga e abre o pagamento',
+      guarantee: 'A vaga fica reservada assim que você se inscreve',
       allowsSolo: false,
       registersDirectly: true,
     );
@@ -96,6 +139,8 @@ RegistrationTermsCopy registrationTermsCopy({
           'Você monta o elenco e convida os integrantes. A inscrição fecha '
           'quando o elenco estiver completo.',
       ctaLabel: 'Montar meu elenco',
+      ctaHint: 'Convide agora e pague depois',
+      guarantee: _teamGuarantee,
       allowsSolo: false,
     );
   }
@@ -103,11 +148,11 @@ RegistrationTermsCopy registrationTermsCopy({
   if (requireFormedPair) {
     return const RegistrationTermsCopy(
       eyebrow: 'DUPLA OBRIGATÓRIA',
-      title: 'Este torneio só aceita\ninscrição com dupla',
-      body:
-          'O organizador não abre vaga individual nesta categoria. Defina o '
-          'parceiro para seguir com a inscrição.',
+      title: 'Este torneio só aceita inscrição com dupla',
+      body: 'O organizador não abre vaga individual nesta categoria.',
       ctaLabel: 'Definir meu parceiro',
+      ctaHint: _pairHint,
+      guarantee: _pairGuarantee,
       allowsSolo: false,
     );
   }
@@ -115,10 +160,9 @@ RegistrationTermsCopy registrationTermsCopy({
   return const RegistrationTermsCopy(
     eyebrow: 'DUPLA',
     title: 'Escolha com quem você joga',
-    body:
-        'Você pode convidar o parceiro agora ou guardar sua vaga e definir '
-        'depois, enquanto as inscrições estiverem abertas.',
     ctaLabel: 'Escolher meu parceiro',
+    ctaHint: _pairHint,
+    guarantee: _pairGuarantee,
     allowsSolo: true,
     secondaryLabel: 'Guardar minha vaga sem parceiro',
   );

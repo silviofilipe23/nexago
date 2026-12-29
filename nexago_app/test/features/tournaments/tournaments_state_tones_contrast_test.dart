@@ -1202,12 +1202,7 @@ final _screens = <_Screen>[
       ],
     ),
     find.byType(RegistrationTermsPage),
-    [
-      'DUPLA OBRIGATÓRIA',
-      Icons.info_outline_rounded,
-      Icons.person_outline_rounded,
-      Icons.calendar_today_rounded,
-    ],
+    ['9 dias'],
   ),
   _Screen(
     'Wizard: selo, prazo em destaque e avisos',

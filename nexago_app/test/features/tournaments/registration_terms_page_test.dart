@@ -86,7 +86,7 @@ void main() {
     List<TournamentPartnerInvite> pendingInvites = const [],
     bool lgpdAccepted = true,
   }) async {
-    // Tela alta o bastante pra montar as três garantias e o cartão de preço —
+    // Tela alta o bastante pra montar a vaga inteira sem rolar —
     // o viewport padrão do teste (800×600) corta a lista antes disso.
     tester.view.physicalSize = const Size(800, 2400);
     tester.view.devicePixelRatio = 1.0;
@@ -171,19 +171,33 @@ void main() {
   testWidgets('mostra as três garantias e o preço por atleta', (tester) async {
     await abrirTela(
       tester,
-      tournament: torneio([dupla(entryFee: 220)], requireFormedPair: true),
+      tournament: torneio(
+        [dupla(entryFee: 220)],
+        requireFormedPair: true,
+        registrationClosesAt: DateTime.now().add(const Duration(days: 9)),
+      ),
     );
 
     expect(
-      find.text('Este torneio só aceita\ninscrição com dupla'),
+      find.text('Este torneio só aceita inscrição com dupla'),
       findsOneWidget,
     );
-    expect(find.text('Parceiro definido antes de pagar'), findsOneWidget);
+    // Parceiro antes de pagar, prazo e nível.
+    expect(
+      find.text('Nada é cobrado enquanto a dupla não estiver formada'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Inscrições até'), findsOneWidget);
+    expect(find.text('Depois desse prazo a chave é sorteada'), findsOneWidget);
+    expect(find.text('O nível precisa caber'), findsOneWidget);
     // `formatRegistrationMoney` é a formatação canônica do wizard (a mesma
-    // que a tela 1 usa no spec row de preço) — inclui centavos ("R$ 220,00"),
-    // então a asserção usa a própria função em vez de um literal sem vírgula.
-    expect(find.text(formatRegistrationMoney(220)), findsNWidgets(2));
-    expect(find.text(formatRegistrationMoney(110)), findsOneWidget);
+    // que a tela 1 usa no spec row de preço). A parte de cada um aparece duas
+    // vezes: "você paga" e "a outra metade".
+    expect(find.text(formatRegistrationMoney(110)), findsNWidgets(2));
+    expect(
+      find.textContaining('Inscrição da dupla ${formatRegistrationMoney(220)}'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('dupla obrigatória não oferece guardar a vaga sozinho', (
@@ -327,6 +341,19 @@ void main() {
     );
     expect(find.text('Montar meu elenco'), findsOneWidget);
     expect(find.text('Guardar minha vaga sem parceiro'), findsNothing);
+  });
+
+  testWidgets('individual: o botão principal já inscreve', (tester) async {
+    await abrirTela(tester, tournament: torneio([dupla(teamSize: 1)]));
+
+    expect(find.text('Ver outras categorias'), findsOneWidget);
+    await tester.tap(find.text('Fazer minha inscrição'));
+    await tester.pumpAndSettle();
+
+    expect(servico.soloCalls.single.categoryId, 'masc');
+    expect(servico.soloCalls.single.lgpdAccepted, isTrue);
+    expect(rotasAbertas, contains('inscrição'));
+    expect(rotasAbertas, isNot(contains('parceiro')));
   });
 
   testWidgets('convite recebido vira o aceite com o nome de quem convidou', (

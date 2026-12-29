@@ -67,7 +67,7 @@ void main() {
       expect(find.byType(SpotWell), findsNWidgets(3));
       expect(find.text('3 lugares abertos'), findsOneWidget);
       expect(
-        find.text('Nada é cobrado com o elenco incompleto'),
+        find.text('Nada é cobrado enquanto o elenco não estiver completo'),
         findsOneWidget,
       );
       final text = _allText(tester).toLowerCase();

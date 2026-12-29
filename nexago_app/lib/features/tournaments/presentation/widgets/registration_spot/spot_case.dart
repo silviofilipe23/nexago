@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../../core/theme/app_colors.dart';
+import '../../../../friendly_match/presentation/widgets/hub_ticket/ticket_balanced_text.dart';
 import '../../../domain/registration_spot/registration_spot.dart';
 import 'spot_atoms.dart';
 import 'spot_captions.dart';
@@ -307,6 +308,13 @@ class _Guarantee extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = SpotPalette.of(context);
+    final style = SpotText.sora(
+      11.5,
+      weight: FontWeight.w600,
+      color: palette.text,
+      spacing: -0.2,
+      line: 17,
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: palette.strip,
@@ -328,23 +336,27 @@ class _Guarantee extends StatelessWidget {
             children: [
               if (hasLock)
                 SpotIcon(SpotGlyph.lock, size: 14, color: palette.match),
-              Flexible(
-                child: Text(
-                  text,
-                  textAlign: TextAlign.center,
-                  style: SpotText.sora(
-                    11.5,
-                    weight: FontWeight.w600,
-                    color: palette.text,
-                    spacing: -0.2,
-                    line: 17,
-                  ),
-                ),
-              ),
+              Flexible(child: _balanced(style)),
             ],
           ),
         ),
       ),
     );
   }
+
+  /// Quando quebra, as linhas saem de comprimento parecido: sem palavra
+  /// sozinha embaixo.
+  Widget _balanced(TextStyle style) => LayoutBuilder(
+    builder: (context, constraints) => ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: TicketBalancedText.widthFor(
+          context,
+          text: text,
+          style: style,
+          available: constraints.maxWidth,
+        ),
+      ),
+      child: Text(text, textAlign: TextAlign.center, style: style),
+    ),
+  );
 }

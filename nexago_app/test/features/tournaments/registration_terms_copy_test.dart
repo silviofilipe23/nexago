@@ -123,7 +123,10 @@ void main() {
       final copy = copyOf(teamSize: 4);
 
       expect(copy.ctaHint, 'Convide agora e pague depois');
-      expect(copy.guarantee, 'Nada é cobrado com o elenco incompleto');
+      expect(
+        copy.guarantee,
+        'Nada é cobrado enquanto o elenco não estiver completo',
+      );
       final texts = [
         copy.eyebrow,
         copy.title,
@@ -155,7 +158,10 @@ void main() {
       expect(pair.ctaHint, 'Abre o convite para você responder');
       expect(team.ctaHint, 'Abre o convite para você responder');
       expect(pair.isInvite, isTrue);
-      expect(team.guarantee, 'Nada é cobrado com o elenco incompleto');
+      expect(
+        team.guarantee,
+        'Nada é cobrado enquanto o elenco não estiver completo',
+      );
     });
   });
 

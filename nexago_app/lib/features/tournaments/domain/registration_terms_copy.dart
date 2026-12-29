@@ -50,7 +50,7 @@ class RegistrationTermsCopy {
 }
 
 const _pairGuarantee = 'Nada é cobrado enquanto a dupla não estiver formada';
-const _teamGuarantee = 'Nada é cobrado com o elenco incompleto';
+const _teamGuarantee = 'Nada é cobrado enquanto o elenco não estiver completo';
 const _pairHint = 'Convide agora e pague após o aceite';
 const _inviteHint = 'Abre o convite para você responder';
 

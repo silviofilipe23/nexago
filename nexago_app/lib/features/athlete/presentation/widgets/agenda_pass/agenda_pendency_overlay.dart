@@ -101,7 +101,6 @@ class _Fan extends ConsumerWidget {
     });
     final data = ref.watch(agendaPendencyStackProvider);
     final cards = buildAgendaPendencyCards(
-      ref,
       data,
       onOpen: (action) => _close(context, action),
     );

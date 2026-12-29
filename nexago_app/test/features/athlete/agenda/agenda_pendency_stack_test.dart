@@ -5,6 +5,7 @@ import 'package:nexago_app/features/athlete/domain/agenda/agenda_pendencies.dart
 import 'package:nexago_app/features/athlete/domain/arena_review.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/agenda_pass/agenda_pendency_stack.dart';
 import 'package:nexago_app/features/athlete_billing/domain/athlete_billing.dart';
+import 'package:nexago_app/features/athlete_billing/presentation/widgets/athlete_billing_widgets.dart';
 
 import 'agenda_pass_test_support.dart';
 import 'agenda_pendency_test_support.dart';
@@ -73,16 +74,13 @@ void main() {
       expect(find.textContaining(r'R$'), findsNothing);
     });
 
-    testWidgets('vaga de plano e de espera contam; a avaliação não', (
-      tester,
-    ) async {
+    testWidgets('vaga de plano e de espera contam', (tester) async {
       setAgendaPassSurface(tester);
       await _pump(
         tester,
         pendencies: agendaThreePendencies,
         scheduleOffers: 1,
         waitlistOffer: true,
-        review: agendaPendingReview,
       );
 
       expect(_inPill(find.text('5')), findsOneWidget);
@@ -101,17 +99,6 @@ void main() {
       await _pump(tester, pendencies: [agendaThreePendencies.first]);
       expect(find.byKey(const Key('agenda-pendency-behind-1')), findsNothing);
       expect(tester.getSize(find.byType(AgendaPendencyStack)).height, many);
-    });
-
-    testWidgets('só avaliação: a pílula vira a pergunta, com a estrela', (
-      tester,
-    ) async {
-      setAgendaPassSurface(tester);
-      await _pump(tester, review: agendaPendingReview);
-
-      expect(find.text('Como foi jogar na Arena Litoral?'), findsOneWidget);
-      expect(find.text('Precisa de você'), findsNothing);
-      expect(_inPill(find.byIcon(Icons.star_outline_rounded)), findsOneWidget);
     });
 
     testWidgets('o leitor de tela ouve um botão com o resumo', (tester) async {
@@ -140,7 +127,6 @@ void main() {
         pendencies: agendaThreePendencies,
         scheduleOffers: 1,
         waitlistOffer: true,
-        review: agendaPendingReview,
       );
       await _open(tester);
 
@@ -156,7 +142,6 @@ void main() {
           'Pix do Clubinho',
           'Convite de dupla',
           'Mensalidade de janeiro',
-          'Como foi jogar na Arena Litoral?',
         ])
           tester.getTopLeft(_inFan(find.text(text))).dy,
       ];
@@ -200,10 +185,21 @@ void main() {
 
     testWidgets('fecha ao tocar fora, não ao tocar num cartão', (tester) async {
       setAgendaPassSurface(tester);
-      await _pump(tester, review: agendaPendingReview);
+      await _pump(tester, pendencies: agendaThreePendencies);
       await _open(tester);
-      await tester.tap(_inFan(find.text('Toque numa estrela para avaliar')));
-      await pumpAgendaTransition(tester);
+      // A quina do cartão, onde não há botão.
+      await tester.tapAt(
+        tester.getTopLeft(
+              _inFan(
+                find.ancestor(
+                  of: find.text('Pix do Clubinho'),
+                  matching: find.byType(AthleteChargeRow),
+                ),
+              ),
+            ) +
+            const Offset(1, 1),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
       expect(_fan, findsOneWidget);
 
       await tester.tapAt(const Offset(195, 780));
@@ -270,32 +266,16 @@ void main() {
         expect(_pill, findsOneWidget);
       });
     }
-
-    testWidgets('a estrela abre a avaliação com a nota', (tester) async {
-      setAgendaPassSurface(tester);
-      await _pump(tester, review: agendaPendingReview);
-      await _open(tester);
-      await tester.tap(find.byKey(const ValueKey('agenda-review-star-4')));
-      await pumpAgendaTransition(tester);
-
-      expect(find.textContaining('/teste/avaliar/reserva-09'), findsOneWidget);
-      expect(find.textContaining('=4'), findsOneWidget);
-    });
   });
 
-  testWidgets('"Agora não" tira a avaliação; sem mais nada, o leque fecha', (
+  testWidgets('a avaliação da arena não entra na pilha: ela tem a ilha', (
     tester,
   ) async {
     setAgendaPassSurface(tester);
     await _pump(tester, review: agendaPendingReview);
-    await _open(tester);
-    await tester.tap(find.byKey(const ValueKey('agenda-review-dismiss')));
-    await pumpAgendaTransition(tester);
-    await pumpAgendaTransition(tester);
 
-    expect(_fan, findsNothing);
     expect(_pill, findsNothing);
-    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(AgendaPendencyStack)).height, 0);
   });
 
   for (final brightness in Brightness.values) {
@@ -319,7 +299,6 @@ void main() {
           ],
           scheduleOffers: 1,
           waitlistOffer: true,
-          review: agendaPendingReview,
           brightness: brightness,
         );
         expect(tester.takeException(), isNull);

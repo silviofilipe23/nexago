@@ -6,17 +6,15 @@ import '../../../../schedule_plans/application/schedule_plans_providers.dart';
 import '../../../domain/agenda/agenda_pass_logic.dart';
 import '../../../domain/agenda/agenda_pendencies.dart';
 import '../../../domain/agenda/athlete_agenda_providers.dart';
-import '../../../domain/arena_review.dart';
-import '../../../domain/arena_review_providers.dart';
 
-/// Tudo que a pilha "Precisa de você" mostra, fechada ou aberta.
+/// Tudo que a pilha "Precisa de você" mostra, fechada ou aberta. O convite
+/// de avaliar a arena não é pendência: tem a própria ilha, logo abaixo.
 @immutable
 class AgendaPendencyStackData {
   const AgendaPendencyStackData({
     this.pendencies = const [],
     this.scheduleOffer = false,
     this.waitlistOffer = false,
-    this.review,
   });
 
   final List<AgendaPendency> pendencies;
@@ -27,22 +25,15 @@ class AgendaPendencyStackData {
   /// Abriu vaga numa lista de espera.
   final bool waitlistOffer;
 
-  /// Reserva concluída sem avaliação. É convite, não pendência: aparece na
-  /// pilha, mas fica fora da contagem.
-  final PendingArenaReview? review;
-
   AgendaPendencySummary? get summary => agendaPendencySummary(
     pendencies,
     scheduleOffer: scheduleOffer,
     waitlistOffer: waitlistOffer,
   );
 
-  /// Cartões do leque, avaliação incluída.
+  /// Cartões do leque.
   int get cardCount =>
-      pendencies.length +
-      (scheduleOffer ? 1 : 0) +
-      (waitlistOffer ? 1 : 0) +
-      (review == null ? 0 : 1);
+      pendencies.length + (scheduleOffer ? 1 : 0) + (waitlistOffer ? 1 : 0);
 
   bool get isEmpty => cardCount == 0;
 }
@@ -56,12 +47,5 @@ final agendaPendencyStackProvider =
         waitlistOffer: ref.watch(
           myWaitlistViewProvider.select((view) => view.hasOffer),
         ),
-        review: ref.watch(pendingReviewProvider).valueOrNull,
       );
     });
-
-/// "Como foi jogar na Arena Litoral?"
-String agendaPendencyReviewQuestion(PendingArenaReview review) {
-  final arena = review.arenaName.trim();
-  return 'Como foi jogar na ${arena.isEmpty ? 'arena' : arena}?';
-}

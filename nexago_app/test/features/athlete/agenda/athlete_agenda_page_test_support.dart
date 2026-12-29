@@ -13,15 +13,18 @@ import 'package:nexago_app/core/theme/app_text_scaler.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
 import 'package:nexago_app/features/arenas/domain/my_booking_item.dart';
 import 'package:nexago_app/features/arenas/domain/my_bookings_providers.dart';
+import 'package:nexago_app/features/athlete/data/arena_review_prompt_store.dart';
 import 'package:nexago_app/features/athlete/data/class_agenda_repository.dart';
 import 'package:nexago_app/features/athlete/domain/agenda/agenda_clock_provider.dart';
 import 'package:nexago_app/features/athlete/domain/agenda/agenda_pendencies.dart';
 import 'package:nexago_app/features/athlete/domain/agenda/athlete_agenda_models.dart';
 import 'package:nexago_app/features/athlete/domain/agenda/athlete_agenda_providers.dart';
 import 'package:nexago_app/features/athlete/domain/arena_review.dart';
+import 'package:nexago_app/features/athlete/domain/arena_review_providers.dart';
 import 'package:nexago_app/features/athlete/domain/athlete_notifications_providers.dart';
 import 'package:nexago_app/features/athlete/domain/athlete_shell_providers.dart';
 import 'package:nexago_app/features/athlete/presentation/athlete_agenda_page.dart';
+import 'package:nexago_app/features/athlete/presentation/widgets/arena_review/arena_review_route.dart';
 import 'package:nexago_app/features/schedule_plans/application/schedule_plans_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/athlete_tournament_day_logic.dart';
 
@@ -35,6 +38,18 @@ import 'agenda_pendency_test_support.dart';
 class EmptyClassAgendaRepository implements ClassAgendaRepository {
   @override
   dynamic noSuchMethod(Invocation invocation) => Future.value(const []);
+}
+
+/// Dispensas do convite de avaliação, em memória.
+class FakeReviewPromptStore implements ArenaReviewPromptStore {
+  final ids = <String>{};
+
+  @override
+  Future<Set<String>> dismissed(String uid) async => {...ids};
+
+  @override
+  Future<void> dismiss(String uid, String bookingId) async =>
+      ids.add(bookingId);
 }
 
 const _noCounts = AthleteAgendaFilterCounts(
@@ -71,6 +86,10 @@ Future<ProviderContainer> pumpAgendaPage(
   List<AthleteAgendaItem> items = const [],
   List<AgendaPendency> pendencies = const [],
   PendingArenaReview? review,
+
+  /// A reserva seguinte da fila de avaliação.
+  PendingArenaReview? nextReview,
+  List<Override> overrides = const [],
   Stream<List<MyBookingItem>>? bookings,
   DateTime? now,
 
@@ -104,6 +123,12 @@ Future<ProviderContainer> pumpAgendaPage(
       _destination(
         '/teste/chave/:tournamentId/:categoryId',
         AppRouteNames.tournamentDoubleEliminationBracket,
+      ),
+      // A tela de verdade: a passagem da ilha para ela também se testa.
+      GoRoute(
+        path: AppRoutes.bookingArenaReview,
+        name: AppRouteNames.bookingArenaReview,
+        pageBuilder: buildArenaReviewPage,
       ),
       _destination(
         '/teste/convite/:inviteId',
@@ -145,13 +170,24 @@ Future<ProviderContainer> pumpAgendaPage(
       myLiveScheduleSubscriptionsCountProvider.overrideWith(
         (ref) => Stream.value(planSubscriptions),
       ),
-      ...agendaPendencyOverrides(pendencies: pendencies, review: review),
+      ...agendaPendencyOverrides(
+        pendencies: pendencies,
+        review: review,
+        nextReview: nextReview,
+      ),
       ...agendaPassOverrides(
         forecast: agendaPassDryForecast,
         freeArenas: freeArenas,
         nextMatch: nextMatch,
       ),
       ...agendaActionOverrides(),
+      arenaReviewPromptStoreProvider.overrideWithValue(
+        FakeReviewPromptStore(),
+      ),
+      arenaBookingReviewStatusProvider.overrideWith(
+        (ref, id) async => ArenaBookingReviewStatus.notReviewed,
+      ),
+      ...overrides,
     ],
   );
   addTearDown(container.dispose);

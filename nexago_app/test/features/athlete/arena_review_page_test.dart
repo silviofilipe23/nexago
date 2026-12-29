@@ -2,15 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nexago_app/core/auth/auth_providers.dart';
 import 'package:nexago_app/core/theme/app_colors.dart';
-import 'package:nexago_app/core/theme/app_theme.dart';
-import 'package:nexago_app/features/athlete/data/arena_review_prompt_store.dart';
 import 'package:nexago_app/features/athlete/domain/arena_review.dart';
 import 'package:nexago_app/features/athlete/domain/arena_review_providers.dart';
 import 'package:nexago_app/features/athlete/domain/arena_review_pulso_logic.dart';
 import 'package:nexago_app/features/athlete/presentation/arena_review_page.dart';
-import 'package:nexago_app/features/athlete/presentation/widgets/agenda/agenda_review_prompt_card.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/arena_review/arena_review_widgets.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/arena_review_pulso/pulso_glass.dart';
 import 'package:nexago_app/features/athlete/presentation/widgets/arena_review_pulso/pulso_look.dart';
@@ -19,17 +15,6 @@ import '../../core/theme/state_tone_contrast.dart' show contrastRatio;
 import '../class_directory/class_directory_test_support.dart'
     show loadClassDirectoryFonts;
 import 'arena_review_test_support.dart';
-
-class _FakePromptStore implements ArenaReviewPromptStore {
-  final dismissedIds = <String, Set<String>>{};
-
-  @override
-  Future<Set<String>> dismissed(String uid) async => {...?dismissedIds[uid]};
-
-  @override
-  Future<void> dismiss(String uid, String bookingId) async =>
-      (dismissedIds[uid] ??= {}).add(bookingId);
-}
 
 const _form = ArenaReviewForm(target: reviewTarget);
 const _formRated = ArenaReviewForm(target: reviewTarget, initialRating: 5);
@@ -462,65 +447,6 @@ void main() {
     expect(parseArenaReviewRatingQuery('9'), isNull);
     expect(parseArenaReviewRatingQuery('x'), isNull);
     expect(parseArenaReviewRatingQuery(null), isNull);
-  });
-
-  testWidgets('convite da Agenda: estrela abre com a nota, fechar dispensa',
-      (tester) async {
-    final rated = <int>[];
-    var dismissed = 0;
-    await tester.binding.setSurfaceSize(const Size(375, 800));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.dark,
-        home: Scaffold(
-          body: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: AgendaReviewPromptView(
-              pending: reviewTarget,
-              onRate: rated.add,
-              onDismiss: () => dismissed++,
-            ),
-          ),
-        ),
-      ),
-    );
-
-    expect(find.text('Como foi jogar na Arena CFC?'), findsOneWidget);
-    expect(find.text('Quadra 4 · 19:00 – 20:00'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('agenda-review-star-5')));
-    await tester.tap(find.byKey(const ValueKey('agenda-review-dismiss')));
-    expect(rated, [5]);
-    expect(dismissed, 1);
-    expect(find.byTooltip('Agora não'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets(
-      'cartão real: estrela abre a tela com ?nota= e "Agora não" grava no '
-      'aparelho', (tester) async {
-    final store = _FakePromptStore();
-    final container = await pumpReview(
-      tester,
-      review: const Scaffold(body: AgendaReviewPromptCard()),
-      overrides: [
-        pendingReviewProvider.overrideWith((ref) async => reviewTarget),
-        arenaReviewPromptStoreProvider.overrideWithValue(store),
-      ],
-    );
-
-    // No app o login está sempre escutado (shell, Agenda); aqui, só o cartão.
-    container.listen(authProvider, (_, _) {});
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const ValueKey('agenda-review-dismiss')));
-    await tester.pumpAndSettle();
-    expect(store.dismissedIds['uid1'], {'b1'});
-    expect(container.read(dismissedArenaReviewsProvider), contains('b1'));
-
-    await tester.tap(find.byKey(const ValueKey('agenda-review-star-3')));
-    await tester.pumpAndSettle();
-    expect(find.text('review b1 3'), findsOneWidget);
   });
 }
 

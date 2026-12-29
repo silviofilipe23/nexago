@@ -195,9 +195,7 @@ import '../../features/ladder/presentation/ladder_page.dart';
 import '../../features/raffle/presentation/raffle_detail_page.dart';
 import '../../features/raffle/presentation/raffle_list_page.dart';
 import '../../features/weather/presentation/booking_weather_choice_page.dart';
-import '../../features/athlete/presentation/arena_review_page.dart';
-import '../../features/athlete/presentation/widgets/arena_review/arena_review_widgets.dart'
-    show arenaReviewRatingQuery, parseArenaReviewRatingQuery;
+import '../../features/athlete/presentation/widgets/arena_review/arena_review_route.dart';
 import '../../features/athlete/presentation/athlete_waitlist_page.dart';
 import '../../features/athlete/presentation/athlete_calendar_sync_page.dart';
 import '../../features/athlete/presentation/booking_details_by_id_page.dart';
@@ -1820,12 +1818,8 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.bookingArenaReview,
         name: AppRouteNames.bookingArenaReview,
-        builder: (context, state) => ArenaReviewPage(
-          bookingId: state.pathParameters['bookingId']?.trim() ?? '',
-          initialRating: parseArenaReviewRatingQuery(
-            state.uri.queryParameters[arenaReviewRatingQuery],
-          ),
-        ),
+        // Aberta pela ilha da Agenda, a tela cresce da cápsula.
+        pageBuilder: buildArenaReviewPage,
       ),
       GoRoute(
         path: AppRoutes.bookingDetailsById,

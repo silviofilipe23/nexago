@@ -1,28 +1,33 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:nexago_app/core/layout/nexa_app_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:nexago_app/core/router/routes.dart';
-import 'package:nexago_app/core/theme/app_typography.dart';
 
-import '../../../core/auth/auth_providers.dart';
+import '../../../core/errors/friendly_error_message.dart';
+import '../../../core/layout/nexa_app_bar.dart';
+import '../../../core/layout/nexa_content_width.dart';
 import '../../../core/links/open_external_url.dart';
-import '../../../core/theme/app_colors.dart';
-import 'package:nexago_app/core/theme/app_theme_colors.dart';
+import '../../../core/router/routes.dart';
+import '../../../core/theme/app_theme_colors.dart';
+import '../../../core/theme/app_typography.dart';
 import '../../../core/ui/app_snackbar.dart';
-import '../../tournaments/data/tournament_partner_invite_service.dart';
-import '../data/athlete_notifications_repository.dart';
-import '../domain/athlete_inbox_notification.dart';
+import '../../../core/ui/app_status_views.dart';
+import '../../arenas/presentation/arena_booking_navigation.dart';
 import '../domain/athlete_notifications_logic.dart';
 import '../domain/athlete_notifications_providers.dart';
-import 'widgets/athlete_notifications/animated_notification_removal.dart';
-import 'widgets/athlete_notifications/athlete_notification_card.dart';
-import 'widgets/athlete_notifications/athlete_notifications_filter_bar.dart';
-import 'widgets/athlete_notifications/athlete_notifications_section_header.dart';
-import 'package:nexago_app/core/ui/nexa_skeleton.dart';
-import '../../arenas/presentation/arena_booking_navigation.dart';
-import '../../../core/layout/nexa_content_width.dart';
+import '../domain/notification_triage/notification_triage.dart';
+import '../domain/notification_triage/notification_triage_providers.dart';
+import 'widgets/notification_triage/triage_control.dart';
+import 'widgets/notification_triage/triage_deck_section.dart';
+import 'widgets/notification_triage/triage_inbox_view.dart';
+import 'widgets/notification_triage/triage_news_sliver.dart';
+import 'widgets/notification_triage/triage_skeleton.dart';
+import 'widgets/notification_triage/triage_undo_bar.dart';
 
+/// Notificações do atleta: em cima o que espera resposta, um cartão por vez;
+/// embaixo as novidades. Aqui só se abre destino e se mostra erro; o resto é do
+/// [NotificationTriageController].
 class AthleteNotificationsPage extends ConsumerStatefulWidget {
   const AthleteNotificationsPage({super.key});
 
@@ -33,64 +38,32 @@ class AthleteNotificationsPage extends ConsumerStatefulWidget {
 
 class _AthleteNotificationsPageState
     extends ConsumerState<AthleteNotificationsPage> {
-  bool _unreadOnly = false;
-  bool _markingAll = false;
-  final Set<String> _removingIds = <String>{};
+  late final AppLifecycleListener _lifecycle;
 
-  String? get _uid => ref.read(authProvider).valueOrNull?.uid;
+  NotificationTriageController get _controller =>
+      ref.read(notificationTriageControllerProvider.notifier);
 
-  Future<void> _markAllRead(List<AthleteInboxNotification> items) async {
-    final uid = _uid;
-    if (uid == null || _markingAll) return;
-    setState(() => _markingAll = true);
-    try {
-      await ref
-          .read(athleteNotificationsRepositoryProvider)
-          .markAllRead(uid, items);
-    } finally {
-      if (mounted) setState(() => _markingAll = false);
-    }
+  @override
+  void initState() {
+    super.initState();
+    // Em segundo plano o sistema pode matar o app: a dispensa não espera.
+    _lifecycle = AppLifecycleListener(
+      onPause: () => _controller.commitDismissal(),
+    );
   }
 
-  Future<void> _dismiss(AthleteInboxNotification notification) async {
-    final uid = _uid;
-    if (uid == null) return;
-    await ref
-        .read(athleteNotificationsRepositoryProvider)
-        .dismiss(uid, notification.id);
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
   }
 
-  void _animateRemoval(AthleteInboxNotification notification) {
-    if (_removingIds.contains(notification.id)) return;
-    setState(() => _removingIds.add(notification.id));
-  }
-
-  Future<void> _commitRemoval(AthleteInboxNotification notification) async {
-    try {
-      await _dismiss(notification);
-    } finally {
-      if (mounted) {
-        setState(() => _removingIds.remove(notification.id));
-      }
-    }
-  }
-
-  Future<void> _markRead(AthleteInboxNotification notification) async {
-    final uid = _uid;
-    if (uid == null || notification.read) return;
-    await ref
-        .read(athleteNotificationsRepositoryProvider)
-        .markRead(uid, notification.id);
-  }
-
-  void _navigateForNotification(AthleteInboxNotification notification) {
-    final presentation = notificationPresentation(notification);
-    final path = presentation.routePath;
-    if ((path == null || path.isEmpty) && presentation.externalUrl == null) {
-      return;
-    }
-    _markRead(notification);
-    _openPresentation(presentation);
+  /// Marca como lida e abre o destino. A gravação não segura a navegação: sem
+  /// internet o Firestore só confirma quando a rede volta.
+  void _open(TriageItem item) {
+    if (!item.hasDestination) return;
+    unawaited(_controller.markRead(item.id));
+    unawaited(_openPresentation(item.presentation));
   }
 
   /// Link externo primeiro (fatura da mensalidade); se não abrir, a rota.
@@ -98,269 +71,147 @@ class _AthleteNotificationsPageState
     AthleteNotificationPresentation presentation,
   ) async {
     final externalUrl = presentation.externalUrl;
-    if (externalUrl != null && await openExternalUrl(externalUrl)) {
-      return;
-    }
+    if (externalUrl != null && await openExternalUrl(externalUrl)) return;
     final path = presentation.routePath;
     if (!mounted || path == null || path.isEmpty) return;
-    // Minhas reservas virou a aba Agenda: empilhar o redirect criaria um 2º shell.
+    // Minhas reservas virou a aba Agenda: empilhar o redirect criaria um 2º
+    // shell.
     if (path == AppRoutes.myBookings) {
       openDiscoverAgendaTab(context, ref: ref);
       return;
     }
-    context.push(path);
+    unawaited(context.push(path));
   }
 
-  Future<void> _handlePrimaryAction(
-    AthleteInboxNotification notification,
-  ) async {
-    await _markRead(notification);
-    final presentation = notificationPresentation(notification);
-    final type = notification.type.toLowerCase();
-
-    if (type == 'tournament_partner_invite' ||
-        type == 'tournament_partner_invite_accepted' ||
-        type == 'tournament_registration_confirmed' ||
-        type == 'tournament_payment_reminder' ||
-        type == 'booking_invite') {
-      _navigateForNotification(notification);
+  /// "Recusar": o convite de dupla se resolve no cartão; os outros, na tela
+  /// deles.
+  void _decline(TriageItem item) {
+    if (item.declinesInPlace) {
+      unawaited(_showFailure(_controller.declineInvite(item.id)));
       return;
     }
-
-    if (!mounted) return;
-    await _openPresentation(presentation);
+    showAppSnackBar(
+      context,
+      'Abra o convite para recusar na tela de detalhes.',
+    );
+    _open(item);
   }
 
-  Future<void> _handleSecondaryAction(
-    AthleteInboxNotification notification,
-  ) async {
-    final type = notification.type.toLowerCase();
-    final data = notification.data;
-
-    try {
-      if (type == 'tournament_partner_invite') {
-        final inviteId = data['inviteId'] ?? '';
-        if (inviteId.isEmpty) return;
-        await ref
-            .read(tournamentPartnerInviteServiceProvider)
-            .cancelInvite(inviteId, asDecline: true);
-        final uid = _uid;
-        if (uid != null) {
-          await ref
-              .read(athleteNotificationsRepositoryProvider)
-              .recordPartnerInviteResponse(
-                uid: uid,
-                inviteId: inviteId,
-                inviteResponse: 'declined',
-              );
-        }
-        if (!mounted) return;
-        showAppSnackBar(context, 'Convite recusado.');
-        return;
-      } else if (type == 'booking_invite') {
-        if (!mounted) return;
-        showAppSnackBar(
-          context,
-          'Abra o convite para recusar na tela de detalhes.',
-        );
-        _navigateForNotification(notification);
-        return;
-      }
-    } on TournamentPartnerInviteException catch (e) {
-      if (!mounted) return;
-      showAppSnackBar(context, e.message, isError: true);
-    }
+  /// O controlador devolve a mensagem do que não deu certo, ou `null`.
+  Future<void> _showFailure(Future<String?> attempt) async {
+    final message = await attempt;
+    if (!mounted || message == null) return;
+    showAppSnackBar(context, message, isError: true);
   }
 
   @override
-  Widget build(BuildContext context) {
-    final notificationsAsync = ref.watch(athleteNotificationsProvider);
-    final allItems = notificationsAsync.valueOrNull ?? const [];
-    final unreadCount = countUnreadNotifications(allItems);
-    final filtered = filterNotifications(
-      items: allItems,
-      unreadOnly: _unreadOnly,
-    );
-    final sections = groupNotificationsByDay(filtered, DateTime.now());
-    final now = DateTime.now();
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: context.themeColors.canvas,
+    appBar: _appBar(context),
+    body: ref
+        .watch(notificationTriageProvider)
+        .when(
+          loading: () => NexaReadableInset(
+            builder: (_, inset) => TriageSkeleton(horizontalInset: inset),
+          ),
+          error: (error, _) => _LoadError(
+            error: error,
+            onRetry: () => ref.invalidate(athleteNotificationsProvider),
+          ),
+          data: _inbox,
+        ),
+  );
 
-    return Scaffold(
-      backgroundColor: context.themeColors.canvas,
-      appBar: NexaAppBar(
-        backgroundColor: context.themeColors.canvas,
-        elevation: 0,
-        leading: IconButton(
-          tooltip: 'Voltar',
-          icon: Icon(Icons.chevron_left_rounded, size: 28),
-          onPressed: () => context.pop(),
-        ),
-        title: Text(
-          'Notificações',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w800,
-            color: context.themeColors.onSurface,
-          ),
-        ),
-        centerTitle: false,
-        actions: [
-          TextButton(
-            onPressed: unreadCount == 0 || _markingAll
-                ? null
-                : () => _markAllRead(allItems),
-            child: _markingAll
-                ? SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(
-                    'Ler tudo',
-                    style: TextStyle(
-                      color: unreadCount == 0
-                          ? context.themeColors.onSurfaceMuted
-                          : AppColors.brand,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-          ),
-        ],
+  PreferredSizeWidget _appBar(BuildContext context) {
+    final colors = context.themeColors;
+    return NexaAppBar(
+      backgroundColor: colors.canvas,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: true,
+      leading: IconButton(
+        tooltip: 'Voltar',
+        icon: const Icon(Icons.chevron_left_rounded, size: 28),
+        onPressed: () => context.pop(),
       ),
-      body: notificationsAsync.when(
-        loading: () => const NexaListSkeleton(count: 8),
-        error: (_, _) =>
-            _EmptyState(message: 'Não foi possível carregar as notificações.'),
-        data: (_) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                child: AthleteNotificationsFilterBar(
-                  showUnreadOnly: _unreadOnly,
-                  unreadCount: unreadCount,
-                  onChanged: (v) => setState(() => _unreadOnly = v),
-                ),
-              ),
-              Expanded(
-                child: filtered.isEmpty
-                    ? _EmptyState(
-                        message: _unreadOnly
-                            ? 'Nenhuma notificação não lida.'
-                            : 'Você não tem notificações.',
-                      )
-                    : NexaReadableInset(builder: (_, inset) => ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24).add(EdgeInsets.symmetric(horizontal: inset)),
-                        itemCount: _sectionItemCount(sections),
-                        itemBuilder: (context, index) {
-                          final item = _resolveSectionItem(sections, index);
-                          if (item.isHeader) {
-                            return AthleteNotificationsSectionHeader(
-                              label: item.header!,
-                            );
-                          }
-                          final n = item.notification!;
-                          final presentation = notificationPresentation(n);
-                          final isRemoving = _removingIds.contains(n.id);
-                          return AnimatedNotificationRemoval(
-                            isRemoving: isRemoving,
-                            onRemoved: () => _commitRemoval(n),
-                            child: AbsorbPointer(
-                              absorbing: isRemoving,
-                              child: AthleteNotificationCard(
-                                notification: n,
-                                presentation: presentation,
-                                timeLabel: notificationRelativeTimeLabel(
-                                  n.createdAt,
-                                  now,
-                                ),
-                                onDismiss: isRemoving
-                                    ? () {}
-                                    : () => _animateRemoval(n),
-                                onPrimaryAction: isRemoving
-                                    ? () {}
-                                    : () => _handlePrimaryAction(n),
-                                onSecondaryAction:
-                                    presentation.actions.length > 1 &&
-                                        !isRemoving
-                                    ? () => _handleSecondaryAction(n)
-                                    : null,
-                                onTap: isRemoving ||
-                                        (presentation.routePath == null &&
-                                            presentation.externalUrl == null)
-                                    ? null
-                                    : () => _navigateForNotification(n),
-                              ),
-                            ),
-                          );
-                        },
-                      )),
-              ),
-            ],
-          );
-        },
+      title: Text(
+        'Notificações',
+        style: AppTypography.soraRegular(
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          color: colors.onSurface,
+        ),
       ),
+      actions: [
+        IconButton(
+          tooltip: 'Preferências de notificação',
+          icon: const Icon(Icons.tune_rounded),
+          onPressed: () =>
+              context.pushNamed(AppRouteNames.athleteNotificationSettings),
+        ),
+      ],
     );
   }
 
-  int _sectionItemCount(List<AthleteNotificationSection> sections) {
-    var count = 0;
-    for (final s in sections) {
-      count += 1 + s.items.length;
-    }
-    return count;
-  }
-
-  _SectionListItem _resolveSectionItem(
-    List<AthleteNotificationSection> sections,
-    int index,
-  ) {
-    var cursor = 0;
-    for (final section in sections) {
-      if (cursor == index) {
-        return _SectionListItem(header: section.label);
-      }
-      cursor++;
-      for (final n in section.items) {
-        if (cursor == index) {
-          return _SectionListItem(notification: n);
-        }
-        cursor++;
-      }
-    }
-    throw StateError('Invalid section index: $index');
-  }
+  Widget _inbox(NotificationTriage triage) => TriageInboxView(
+    deck: TriageDeckSection(
+      triage: triage,
+      onPrimary: _open,
+      onSecondary: _decline,
+      onDefer: (id) => _controller.defer(id),
+      onBringToFront: (id) => _controller.bringToFront(id),
+      onOpen: _open,
+      onMarkRead: (id) => unawaited(_controller.markRead(id)),
+      onDismiss: (id) => _controller.dismiss(id),
+    ),
+    newsBuilder: (inset) => TriageNewsSliver(
+      triage: triage,
+      horizontalInset: inset,
+      onOpen: _open,
+      onAction: _open,
+      onMarkRead: (id) => unawaited(_controller.markRead(id)),
+      onDismiss: (id) => _controller.dismiss(id),
+      onTogglePile: (id) => _controller.togglePile(id),
+      onMarkPileRead: (id) =>
+          unawaited(_showFailure(_controller.markPileRead(id))),
+      onDismissPile: (id) => _controller.dismissPile(id),
+    ),
+    undoBar: TriageUndoBar(
+      undo: triage.undo,
+      onUndo: () => _controller.undoDismissal(),
+    ),
+    controlBuilder: ({required isDeckAway, required scrollToTop}) =>
+        TriageFloatingControl(
+          triage: triage,
+          showBackToTop: isDeckAway,
+          onToggleUnread: () {
+            _controller.toggleUnreadOnly();
+            // A lista muda de tamanho: mostra o começo dela.
+            scrollToTop();
+          },
+          onReadAll: () => unawaited(_showFailure(_controller.readAll())),
+          onClearNews: () => _controller.clearNews(),
+          onBackToTop: scrollToTop,
+        ),
+  );
 }
 
-class _SectionListItem {
-  _SectionListItem({this.header, this.notification})
-    : assert(header != null || notification != null);
+class _LoadError extends StatelessWidget {
+  const _LoadError({required this.error, required this.onRetry});
 
-  final String? header;
-  final AthleteInboxNotification? notification;
-
-  bool get isHeader => header != null;
-}
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({required this.message});
-
-  final String message;
+  final Object error;
+  final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Text(
-          message,
-          textAlign: TextAlign.center,
-          style: AppTypography.soraRegular(
-            fontSize: 15,
-            color: context.themeColors.onSurfaceMuted,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
+  Widget build(BuildContext context) => Center(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      child: AppErrorView(
+        title: 'Não foi possível carregar as notificações',
+        message: friendlyErrorReason(error) ?? 'Tente de novo em instantes.',
+        onRetry: onRetry,
       ),
-    );
-  }
+    ),
+  );
 }

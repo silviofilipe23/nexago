@@ -307,7 +307,7 @@ AthleteNotificationPresentation _basePresentation(
         iconBackground: AppColors.win.withValues(alpha: 0.15),
         actions: const [
           AthleteNotificationAction(
-            label: 'Ver inscricao',
+            label: 'Ver inscrição',
             kind: AthleteNotificationActionKind.primary,
           ),
         ],

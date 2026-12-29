@@ -30,6 +30,12 @@ class _AthletePrivacySecurityPageState
     extends ConsumerState<AthletePrivacySecurityPage> {
   bool? _biometricOverride;
   bool _savingBiometric = false;
+  bool? _marketingOverride;
+  bool _savingMarketing = false;
+
+  /// Sem rede o Firestore guarda a escrita e o Future não termina: depois
+  /// disto o item destrava e a escrita sobe sozinha.
+  static const _marketingSaveLimit = Duration(seconds: 4);
 
   @override
   Widget build(BuildContext context) {
@@ -146,6 +152,26 @@ class _AthletePrivacySecurityPageState
                           ),
                           SizedBox(height: AthleteSettingsTokens.sectionGap),
                           AthleteSettingsGroup(
+                            sectionLabel: 'COMUNICAÇÕES',
+                            children: [
+                              AthleteNotificationToggleTile(
+                                icon: Icons.campaign_outlined,
+                                title: 'Avisos de novos torneios',
+                                subtitle: 'Comunicações de marketing da nexaGO',
+                                value: _marketingOverride ??
+                                    profile?.marketingOptIn ??
+                                    false,
+                                enabled: ui.canEdit &&
+                                    profile != null &&
+                                    !_savingMarketing,
+                                onChanged: (v) =>
+                                    _onMarketingChanged(profile!.id, v),
+                                showDivider: false,
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: AthleteSettingsTokens.sectionGap),
+                          AthleteSettingsGroup(
                             sectionLabel: 'SEGURANÇA',
                             children: [
                               AthleteNotificationToggleTile(
@@ -215,6 +241,37 @@ class _AthletePrivacySecurityPageState
       _savingBiometric = false;
       if (!ok) _biometricOverride = null;
     });
+  }
+
+  Future<void> _onMarketingChanged(String uid, bool value) async {
+    final previous = _marketingOverride;
+    setState(() {
+      _marketingOverride = value;
+      _savingMarketing = true;
+    });
+
+    var ok = true;
+    try {
+      await ref
+          .read(athleteProfileRepositoryProvider)
+          .saveMarketingOptIn(uid: uid, optIn: value)
+          .timeout(_marketingSaveLimit, onTimeout: () {});
+    } catch (_) {
+      ok = false;
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _savingMarketing = false;
+      if (!ok) _marketingOverride = previous;
+    });
+    if (!ok) {
+      showAppSnackBar(
+        context,
+        'Não foi possível salvar. Tente novamente.',
+        isError: true,
+      );
+    }
   }
 
   PreferredSizeWidget _appBar(BuildContext context, ThemeData theme) {

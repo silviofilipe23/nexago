@@ -49,6 +49,7 @@ class AthleteProfile {
     this.lastActiveAt,
     this.highlightPhotoUrls = const [],
     this.sandRankTrackIndex,
+    this.marketingOptIn = false,
   });
 
   final String id;
@@ -113,6 +114,11 @@ class AthleteProfile {
   /// Degrau do elo (`sandRank.trackIndex`, espelho escrito só pela CF
   /// `sand-rank-sync`); `null` sem espelho. O client nunca escreve.
   final int? sandRankTrackIndex;
+
+  /// Opt-in de comunicações de marketing (`marketingOptIn`; ausente =
+  /// desligado). Fica fora do [toFirestore]: quem grava é só
+  /// `AthleteProfileRepository.saveMarketingOptIn`.
+  final bool marketingOptIn;
 
   bool get isDiscoverable =>
       publicProfileEnabled &&
@@ -314,6 +320,7 @@ class AthleteProfile {
           .take(maxHighlightPhotos)
           .toList(),
       sandRankTrackIndex: _readSandRankTrackIndex(data['sandRank']),
+      marketingOptIn: data['marketingOptIn'] == true,
     );
   }
 
@@ -614,6 +621,7 @@ class AthleteProfile {
           : lastActiveAt as DateTime?,
       highlightPhotoUrls: highlightPhotoUrls ?? this.highlightPhotoUrls,
       sandRankTrackIndex: sandRankTrackIndex,
+      marketingOptIn: marketingOptIn,
     );
   }
 }

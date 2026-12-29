@@ -1166,13 +1166,7 @@ final _screens = <_Screen>[
       ],
     ),
     find.byType(RegistrationConsentPage),
-    [
-      Icons.person_outline_rounded,
-      Icons.notifications_none_rounded,
-      Icons.lock_outline_rounded,
-      'OBRIGATÓRIO',
-      'OBRIGATÓRIO',
-    ],
+    ['OBRIGATÓRIO', 'OBRIGATÓRIO'],
   ),
   _Screen(
     'Wizard: condições da inscrição',

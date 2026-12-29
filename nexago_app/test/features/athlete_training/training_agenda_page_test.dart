@@ -411,6 +411,8 @@ void main() {
       expect(_key('training-not-going-sheet'), findsOneWidget);
       await _tap(tester, 'training-not-going-notify');
       expect(env.presence.calls, ['t2027-01-14 not_going']);
+      await _tap(tester, 'training-not-going-done');
+      expect(_key('training-not-going-sheet'), findsNothing);
       expect(find.text('Falta avisada'), findsOneWidget);
       await _tap(tester, 'training-presence-confirm');
       expect(find.text('Você vai'), findsOneWidget);

@@ -189,7 +189,11 @@ void main() {
 
       await _tap(tester, find.byKey(const Key('training-not-going-notify')));
       expect(server.calls, ['s-2812 not_going']);
+      // O resultado fica na folha até o atleta fechar.
+      expect(find.byKey(_sheet), findsOneWidget);
+      await _tap(tester, find.byKey(const Key('training-not-going-done')));
       expect(find.byKey(_sheet), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
       expect(find.text('Você avisou que não vai'), findsOneWidget);
       expect(find.text('+1 crédito de reposição'), findsOneWidget);
 

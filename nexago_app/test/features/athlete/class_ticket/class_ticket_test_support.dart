@@ -13,6 +13,7 @@ import 'package:nexago_app/core/theme/app_text_scaler.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
 import 'package:nexago_app/features/athlete/domain/agenda/athlete_agenda_providers.dart';
 import 'package:nexago_app/features/athlete/domain/agenda/class_agenda_entry.dart';
+import 'package:nexago_app/features/athlete/domain/athlete_profile.dart';
 import 'package:nexago_app/features/athlete/domain/athlete_profile_providers.dart';
 import 'package:nexago_app/features/athlete/presentation/class_session_detail_page.dart';
 import 'package:nexago_app/features/athlete_training/application/athlete_training_providers.dart';
@@ -126,6 +127,8 @@ Future<void> pumpClassTicket(
   Brightness brightness = Brightness.dark,
   double textScale = 1,
   bool still = true,
+  AthleteProfile? athlete,
+  DateTime Function()? clock,
 }) async {
   tester.view
     ..physicalSize = size
@@ -142,7 +145,7 @@ Future<void> pumpClassTicket(
     ProviderScope(
       overrides: [
         professorLinksUidProvider.overrideWithValue('me'),
-        professorLinksClockProvider.overrideWithValue(() => now),
+        professorLinksClockProvider.overrideWithValue(clock ?? () => now),
         classPresenceRepositoryProvider.overrideWithValue(backend),
         myClassAgendaProvider.overrideWith((ref) => backend.agenda()),
         classStoryHistoryProvider.overrideWith((ref, _) async => _history()),
@@ -150,7 +153,7 @@ Future<void> pumpClassTicket(
           (ref) => Stream.value([?plan]),
         ),
         myClassReviewsProvider.overrideWith((ref) => Stream.value(reviews)),
-        athleteProfileProvider.overrideWith((ref) => Stream.value(null)),
+        athleteProfileProvider.overrideWith((ref) => Stream.value(athlete)),
       ],
       child: MaterialApp.router(
         debugShowCheckedModeBanner: false,

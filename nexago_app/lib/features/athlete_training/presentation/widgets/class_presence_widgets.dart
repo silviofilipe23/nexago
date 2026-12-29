@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,11 +10,12 @@ import '../../../../core/theme/app_theme_colors.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../professor_links/application/professor_links_providers.dart';
 import '../../../professor_links/presentation/widgets/professor_links_ui.dart';
-import '../../../professor_mode/presentation/availability/availability_widgets.dart';
 import '../../application/athlete_training_providers.dart';
 import '../../domain/athlete_training.dart';
 import '../../domain/class_presence.dart';
 import '../../infrastructure/class_presence_repository.dart';
+import 'not_going/not_going_look.dart';
+import 'not_going/not_going_sheet.dart';
 
 /// Presença do aluno nas aulas da turma (T1, T3, T6): botão do "Próximo
 /// treino", "Vou / Não vou" na lista e a folha do "Não vou".
@@ -24,12 +27,15 @@ void openTrainingCheckIn(BuildContext context, TrainingSession t) {
   );
 }
 
-void openTrainingMakeup(BuildContext context, {String? creditId}) {
-  context.pushNamed(
+void openTrainingMakeup(BuildContext context, {String? creditId}) =>
+    _pushMakeup(GoRouter.of(context), creditId);
+
+void _pushMakeup(GoRouter router, String? creditId) => unawaited(
+  router.pushNamed(
     AppRouteNames.athleteTrainingMakeup,
     queryParameters: {'credito': ?creditId},
-  );
-}
+  ),
+);
 
 void _toast(BuildContext context, String text) {
   ScaffoldMessenger.maybeOf(context)
@@ -56,249 +62,27 @@ Future<bool> confirmTrainingPresence(
   }
 }
 
-/// Folha "Não vou à aula" (T6). Fecha com o resultado — e, em "Avisar e
-/// repor" com crédito, abre a escolha da reposição.
+/// Folha "Não vou à aula" (T6). O resultado aparece na própria folha; daqui
+/// só sai a ida para a escolha da reposição, quando o atleta pede.
 Future<void> showTrainingNotGoingSheet(
   BuildContext context,
   TrainingSession t,
 ) async {
-  final result = await showProfessorLinksSheet<(ClassRsvpResult, bool)>(
-    context,
+  // O aviso muda a agenda com a folha ainda aberta, e quem a abriu pode sair
+  // da tela antes de ela fechar: a ida não depende do [context].
+  final router = GoRouter.maybeOf(context);
+  final creditId = await showModalBottomSheet<String>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    elevation: 0,
+    barrierColor: NotGoingLook.veil,
     builder: (_) => TrainingNotGoingSheet(training: t),
   );
-  if (result == null || !context.mounted) return;
-  final (outcome, repor) = result;
-  _toast(context, notGoingResultMessage(outcome));
-  if (repor && outcome.granted) {
-    openTrainingMakeup(context, creditId: outcome.creditId);
-  }
-}
-
-class TrainingNotGoingSheet extends ConsumerStatefulWidget {
-  const TrainingNotGoingSheet({super.key, required this.training});
-
-  final TrainingSession training;
-
-  @override
-  ConsumerState<TrainingNotGoingSheet> createState() =>
-      _TrainingNotGoingSheetState();
-}
-
-class _TrainingNotGoingSheetState extends ConsumerState<TrainingNotGoingSheet> {
-  String _reason = kNotGoingReasons.first.$1;
-  final _message = TextEditingController();
-  bool? _sending; // true = "Avisar e repor"
-  String? _error;
-
-  @override
-  void dispose() {
-    _message.dispose();
-    super.dispose();
-  }
-
-  Future<void> _send({required bool repor}) async {
-    setState(() {
-      _sending = repor;
-      _error = null;
-    });
-    try {
-      final r = await ref.read(classPresenceRepositoryProvider).respond(
-            sessionId: widget.training.id,
-            going: false,
-            reason: _reason,
-            message: _message.text,
-          );
-      refreshAthleteClassPresence(ref);
-      if (mounted) Navigator.of(context).pop((r, repor));
-    } on ClassPresenceException catch (e) {
-      if (mounted) {
-        setState(() {
-          _sending = null;
-          _error = e.message;
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    final t = widget.training;
-    final now = ref.watch(professorLinksClockProvider)();
-    final credit = trainingNoticeGivesCredit(t, now);
-    final isMakeup = t.isMakeup || t.isTrial;
-    final professor = trainingFirstName(t.professorName);
-    return ProfessorLinksSheetBody(
-      key: const Key('training-not-going-sheet'),
-      title: 'Não vou à aula',
-      subtitle: trainingSheetSubtitle(t),
-      children: [
-        Text(
-          professor.isEmpty
-              ? 'MOTIVO · O PROFESSOR VÊ'
-              : 'MOTIVO · O ${professor.toUpperCase()} VÊ',
-          style: ProfessorLinksStyle.mono(
-            9.5,
-            color: ProfessorLinksStyle.dim(colors),
-          ).copyWith(letterSpacing: 0.6),
-        ),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            for (final (id, label) in kNotGoingReasons)
-              AvailabilityChoiceChip(
-                key: Key('training-not-going-reason-$id'),
-                label: label,
-                selected: _reason == id,
-                onTap: () => setState(() => _reason = id),
-              ),
-          ],
-        ),
-        TextField(
-          key: const Key('training-not-going-message'),
-          controller: _message,
-          maxLength: 280,
-          minLines: 1,
-          maxLines: 3,
-          textCapitalization: TextCapitalization.sentences,
-          style: AppTypography.bodyS.copyWith(color: colors.onSurface),
-          decoration: InputDecoration(
-            hintText: 'Mensagem opcional para o professor…',
-            counterText: '',
-            filled: true,
-            fillColor: ProfessorLinksStyle.soft(colors),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(13),
-              borderSide: BorderSide(color: ProfessorLinksStyle.line2(colors)),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(13),
-              borderSide: BorderSide(color: ProfessorLinksStyle.line2(colors)),
-            ),
-          ),
-        ),
-        if (!isMakeup)
-          _CreditInfo(
-            credit: credit,
-            noticeHours: trainingNoticeHours(t),
-            arenaName: t.arenaName,
-          )
-        else
-          ProfessorLinksNote(
-            t.isMakeup
-                ? 'Você sai desta reposição e o crédito volta para usar em '
-                    'outro horário.'
-                : 'Você sai desta aula experimental.',
-            tone: ProfessorLinksNoteTone.blue,
-          ),
-        if (_error != null)
-          ProfessorLinksNote(_error!, tone: ProfessorLinksNoteTone.red),
-        Row(
-          children: [
-            Expanded(
-              flex: 10,
-              child: ProfessorLinksGhostButton(
-                key: const Key('training-not-going-notify'),
-                label: 'Só avisar',
-                loading: _sending == false,
-                onPressed: _sending != null ? null : () => _send(repor: false),
-              ),
-            ),
-            if (credit && !isMakeup) ...[
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 14,
-                child: ProfessorLinksPrimaryButton(
-                  key: const Key('training-not-going-makeup'),
-                  label: 'Avisar e repor',
-                  height: 48,
-                  loading: _sending == true,
-                  onPressed: _sending != null ? null : () => _send(repor: true),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _CreditInfo extends StatelessWidget {
-  const _CreditInfo({
-    required this.credit,
-    required this.noticeHours,
-    required this.arenaName,
-  });
-
-  final bool credit;
-  final int noticeHours;
-  final String arenaName;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.themeColors;
-    const blue = ProfessorLinksStyle.blue;
-    final where = arenaName.isEmpty ? 'na arena' : 'na $arenaName';
-    final tone = credit ? blue : AppColors.pending;
-    return Container(
-      key: Key(credit ? 'training-credit-yes' : 'training-credit-no'),
-      padding: const EdgeInsets.fromLTRB(13, 12, 13, 12),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        color: tone.withValues(alpha: 0.08),
-        border: Border.all(color: tone.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: Icon(
-              credit ? Icons.autorenew_rounded : Icons.schedule_rounded,
-              size: 15,
-              color: colors.readableTone(tone),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  credit
-                      ? 'Você ganha 1 crédito de reposição'
-                      : 'Sem crédito de reposição',
-                  style: ProfessorLinksStyle.display(
-                    13,
-                    weight: FontWeight.w700,
-                    color: colors.readableTone(tone),
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  credit
-                      ? 'Avisando com mais de ${noticeHours}h de antecedência. '
-                          'Vale em qualquer turma do seu nível $where.'
-                      : 'O crédito vale para avisos com mais de '
-                          '${noticeHours}h de antecedência. O professor '
-                          'ainda recebe o seu aviso.',
-                  style: AppTypography.bodyS.copyWith(
-                    fontSize: 12,
-                    height: 1.4,
-                    color: ProfessorLinksStyle.mute(colors),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  if (creditId == null || router == null) return;
+  _pushMakeup(router, creditId);
 }
 
 /// O que a presença do treino pede agora e o que o toque faz: abre o
@@ -320,7 +104,8 @@ class TrainingPresenceBuilder extends ConsumerStatefulWidget {
     TrainingPresenceStatus? status,
     VoidCallback? onTap,
     bool busy,
-  ) builder;
+  )
+  builder;
 
   @override
   ConsumerState<TrainingPresenceBuilder> createState() =>
@@ -345,11 +130,12 @@ class _TrainingPresenceBuilderState
     final onTap = switch (status) {
       null || TrainingPresenceStatus.checkedIn => null,
       TrainingPresenceStatus.checkIn => () => openTrainingCheckIn(context, t),
-      TrainingPresenceStatus.going => () =>
-          showTrainingNotGoingSheet(context, t),
+      TrainingPresenceStatus.going => () => showTrainingNotGoingSheet(
+        context,
+        t,
+      ),
       TrainingPresenceStatus.notGoing ||
-      TrainingPresenceStatus.awaiting =>
-        _busy ? null : _confirm,
+      TrainingPresenceStatus.awaiting => _busy ? null : _confirm,
     };
     return widget.builder(context, status, onTap, _busy);
   }
@@ -423,26 +209,30 @@ class _TrainingRsvpFooterState extends ConsumerState<TrainingRsvpFooter> {
     }
     final credits = ref.watch(athleteClassCreditsProvider).valueOrNull;
     final credit = credits != null && creditForTraining(credits, t) != null;
-    final (String text, Color tone, String action, VoidCallback onAction) =
-        switch (rsvp) {
+    final (
+      String text,
+      Color tone,
+      String action,
+      VoidCallback onAction,
+    ) = switch (rsvp) {
       ClassRsvp.going => (
-          'Presença confirmada',
-          colors.win,
-          'Não vou',
-          () => showTrainingNotGoingSheet(context, t),
-        ),
+        'Presença confirmada',
+        colors.win,
+        'Não vou',
+        () => showTrainingNotGoingSheet(context, t),
+      ),
       ClassRsvp.notGoing when credit => (
-          '+1 crédito de reposição · escolher horário',
-          ProfessorLinksStyle.blue,
-          'Vou',
-          _going,
-        ),
+        '+1 crédito de reposição · escolher horário',
+        ProfessorLinksStyle.blue,
+        'Vou',
+        _going,
+      ),
       ClassRsvp.notGoing => (
-          'Você avisou que não vai',
-          colors.live,
-          'Vou',
-          _going,
-        ),
+        'Você avisou que não vai',
+        colors.live,
+        'Vou',
+        _going,
+      ),
     };
     final makeupLink = rsvp == ClassRsvp.notGoing && credit;
     return Row(
@@ -453,9 +243,9 @@ class _TrainingRsvpFooterState extends ConsumerState<TrainingRsvpFooter> {
             behavior: HitTestBehavior.opaque,
             onTap: makeupLink
                 ? () => openTrainingMakeup(
-                      context,
-                      creditId: creditForTraining(credits, t)?.creditId,
-                    )
+                    context,
+                    creditId: creditForTraining(credits, t)?.creditId,
+                  )
                 : null,
             child: Text(
               text,

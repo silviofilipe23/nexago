@@ -13,6 +13,9 @@ final athleteShellScrollRegistryProvider = Provider<ShellScrollRegistry>((ref) {
   return registry;
 });
 
+/// Aba Início — a primeira da casca.
+const athleteShellHomeTabIndex = 0;
+
 /// Aba Jogar — hub de tudo que é jogar; o mapa de quadras mora dentro dela
 /// (ver [JogarTabView]).
 const athleteShellJogarTabIndex = 2;

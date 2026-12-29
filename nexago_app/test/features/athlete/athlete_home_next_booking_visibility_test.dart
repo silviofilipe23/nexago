@@ -1,63 +1,28 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/date_symbol_data_local.dart';
-import 'package:nexago_app/core/theme/app_theme.dart';
-import 'package:nexago_app/features/arenas/domain/my_booking_item.dart';
-import 'package:nexago_app/features/arenas/domain/my_booking_payment.dart';
-import 'package:nexago_app/features/arenas/domain/my_bookings_providers.dart';
 import 'package:nexago_app/features/athlete/domain/athlete_home_taglines.dart';
-import 'package:nexago_app/features/athlete/domain/gamification_models.dart';
-import 'package:nexago_app/features/athlete/domain/gamification_providers.dart';
-import 'package:nexago_app/features/athlete/presentation/athlete_home_page.dart';
-import 'package:nexago_app/features/athlete/presentation/widgets/athlete_home/athlete_home_shortcuts_grid.dart';
-import 'package:nexago_app/features/tournaments/domain/athlete_tournament_day_logic.dart';
-import 'package:nexago_app/features/tournaments/domain/athlete_tournament_day_providers.dart';
 
-Future<void> _pump(
-  WidgetTester tester,
-  List<MyBookingItem> bookings, {
-  AthleteFocusHomeTarget? focus,
-}) async {
-  // Tela alta: o hero do Focus tem 440 de altura e os atalhos vêm embaixo.
-  tester.view.physicalSize = const Size(390, 2000);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        gamificationSummaryProvider.overrideWith(
-          (ref) => Stream.value(GamificationSummary.initial()),
-        ),
-        myBookingsStreamProvider.overrideWith((ref) => Stream.value(bookings)),
-        athleteFocusHomeTargetProvider.overrideWith((ref) async => focus),
-        athleteNextMatchProvider.overrideWith((ref) async => null),
-        athleteCourtCallMatchProvider.overrideWith(
-          (ref) => Stream.value(null),
-        ),
-        athleteEventDayContextProvider.overrideWith(
-          (ref) async => AthleteEventDayContext(
-            registrations: const [],
-            matchesByTournament: const {},
-            now: DateTime.now(),
-          ),
-        ),
-      ],
-      child: MaterialApp(
-        theme: AppTheme.dark,
-        home: const Scaffold(body: AthleteHomePage()),
-      ),
-    ),
-  );
-  await tester.pump();
-  await tester.pump();
+import 'home_pile/athlete_home_page_test_support.dart';
+import 'home_pile/home_pile_shelf_test_support.dart';
+import 'home_pile/home_pile_sources_test_support.dart';
+import 'home_pile/home_pile_test_support.dart';
+
+const _bookingCard = ValueKey('home-pile-card-booking:b1');
+const _focusCard = ValueKey('home-pile-card-focus:t1');
+
+Finder _on(Key card, Finder matching) =>
+    find.descendant(of: find.byKey(card), matching: matching);
+
+Future<void> _pump(WidgetTester tester, PileSources sources) async {
+  setShelfSurface(tester);
+  await pumpHomePage(tester, sources: sources);
 }
 
 void main() {
-  setUpAll(() => initializeDateFormatting('pt_BR'));
+  setUpAll(setUpShelfTests);
 
   testWidgets('topo sem frase do dia embaixo do nome', (tester) async {
-    await _pump(tester, const []);
+    await _pump(tester, homeCommonDay());
     expect(find.textContaining('Oi, '), findsOneWidget);
     for (final phrase in athleteHomeTaglines.values.expand((p) => p)) {
       expect(find.text(phrase), findsNothing, reason: phrase);
@@ -65,72 +30,65 @@ void main() {
   });
 
   testWidgets('sem reserva: o card não aparece', (tester) async {
-    await _pump(tester, const []);
-    expect(find.byKey(const Key('home-next-booking')), findsNothing);
+    await _pump(tester, PileSources(trainings: [pileTraining()]));
+    expect(find.text('Treino'), findsOneWidget);
+    expect(find.byKey(_bookingCard), findsNothing);
     expect(find.text('Sem próxima reserva agendada.'), findsNothing);
   });
 
-  testWidgets('com reserva futura: o card grande aparece, sem "1 de N"', (
-    tester,
-  ) async {
-    await _pump(tester, [_futureBooking()]);
-    expect(find.byKey(const Key('home-next-booking')), findsOneWidget);
-    expect(find.text('Arena Sol'), findsOneWidget);
-    expect(find.textContaining('Quadra 2'), findsOneWidget);
-    expect(find.byKey(const Key('home-booking-maps')), findsOneWidget);
-    // Um card só: sem contador nem pontinhos.
-    expect(find.byKey(const Key('home-now-counter')), findsNothing);
-    expect(find.byKey(const Key('home-now-pager')), findsNothing);
-  });
-
-  testWidgets('dia do evento: o Focus é o 1º card e a reserva vem depois',
-      (tester) async {
+  testWidgets('com reserva futura: o card grande aparece, sem pilha para '
+      'abrir', (tester) async {
     await _pump(
       tester,
-      [_futureBooking()],
-      focus: const AthleteFocusHomeTarget(
-        tournamentId: 't1',
-        tournamentName: 'Copa Sol',
+      PileSources(bookings: Stream.value([pileBooking(date: '2026-12-25')])),
+    );
+    expect(find.byKey(_bookingCard), findsOneWidget);
+    expect(find.text('Arena Pé na Areia'), findsOneWidget);
+    expect(find.textContaining('Quadra 2'), findsOneWidget);
+    expect(find.text('Como chegar'), findsOneWidget);
+    // Um card só: nada para abrir em leque nem para trazer para a frente.
+    expect(find.byIcon(Icons.layers_outlined), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('home-pile-counter')));
+    await pumpHomeMotion(tester);
+    expect(find.text('Como chegar').hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('dia do evento: o Focus é o 1º card e a reserva vem depois', (
+    tester,
+  ) async {
+    final tournament = homeTournament();
+    await _pump(
+      tester,
+      PileSources(
+        clock: tournament.clock,
+        focus: tournament.focus,
+        cards: tournament.cards,
+        eventRegistrations: tournament.eventRegistrations,
+        bookings: Stream.value([pileBooking(date: '2026-12-26')]),
       ),
     );
 
-    expect(find.byKey(const Key('home-focus-card-cta')), findsOneWidget);
-    expect(find.text('1 de 2'), findsOneWidget);
-    expect(find.textContaining('Depois: reserva'), findsOneWidget);
+    expect(find.text('Entrar no Modo Focus').hitTestable(), findsOneWidget);
+    expect(_on(_focusCard, find.text('1 de 2')), findsOneWidget);
+    // A reserva espera atrás, com a aba dizendo o que é.
+    expect(_on(_bookingCard, find.text('Reserva')), findsOneWidget);
+    expect(find.text('Como chegar').hitTestable(), findsNothing);
     expect(
-      tester.getTopLeft(find.byKey(const Key('home-focus-card-cta'))).dy,
-      lessThan(tester.getTopLeft(find.byType(AthleteHomeShortcutsGrid)).dy),
+      tester.getTopLeft(find.text('Reserva')).dy,
+      lessThan(tester.getTopLeft(find.text('Modo Focus')).dy),
     );
 
-    // Desliza: a reserva é o 2º card, e no último não há "Depois".
-    await tester.drag(
-      find.byKey(const Key('home-now-carousel')),
-      const Offset(-400, 0),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('home-next-booking')), findsOneWidget);
-    expect(find.text('2 de 2'), findsOneWidget);
-    expect(find.byKey(const Key('home-now-later')), findsNothing);
+    // Arrasta o Focus: "Depois". A reserva vem para a frente.
+    await tester.drag(find.byKey(_focusCard), const Offset(300, 0));
+    await pumpHomeMotion(tester);
+    expect(find.text('Como chegar').hitTestable(), findsOneWidget);
+    expect(find.text('Entrar no Modo Focus').hitTestable(), findsNothing);
   });
 
   testWidgets('fora do dia do evento: sem card do Focus', (tester) async {
-    await _pump(tester, [_futureBooking()]);
-    expect(find.byKey(const Key('home-focus-card-cta')), findsNothing);
+    await _pump(tester, homeCommonDay());
+    expect(find.byKey(_bookingCard), findsOneWidget);
+    expect(find.byKey(_focusCard), findsNothing);
+    expect(find.text('Entrar no Modo Focus'), findsNothing);
   });
-}
-
-MyBookingItem _futureBooking() {
-  final d = DateTime.now().add(const Duration(days: 2));
-  final key =
-      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-  return MyBookingItem(
-    id: 'b1',
-    arenaName: 'Arena Sol',
-    courtName: 'Quadra 2',
-    dateRaw: key,
-    startTime: '19:00',
-    endTime: '20:00',
-    rawStatus: 'confirmed',
-    paymentDisplay: const MyBookingPaymentDisplay(label: 'PIX'),
-  );
 }

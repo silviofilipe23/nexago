@@ -344,7 +344,7 @@ void main() {
         find.byKey(const Key('athlete-home-tour-standalone')),
         findsNothing,
       );
-      expect(find.textContaining('Deslize para entrar'), findsOneWidget);
+      expect(find.textContaining('Toque em Entrar'), findsOneWidget);
       final card = AthleteHomeTourAnchor.rectOf(AthleteHomeTourTarget.focus)!;
       final text = tester.getRect(find.text('Modo Focus no dia do torneio'));
       expect(text.top, greaterThan(card.bottom));

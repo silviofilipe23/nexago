@@ -16,6 +16,8 @@ class SpotDisc extends StatelessWidget {
     required this.seat,
     required this.size,
     this.isLitFromRight = false,
+    this.light = AppColors.brand,
+    this.hasEntrance = true,
   });
 
   final RegistrationSpotSeat seat;
@@ -23,6 +25,12 @@ class SpotDisc extends StatelessWidget {
 
   /// O lugar aceso ao lado bate na borda do disco.
   final bool isLitFromRight;
+
+  /// A cor dessa luz.
+  final Color light;
+
+  /// O disco pousa ao aparecer. Sem isto ele já nasce no lugar.
+  final bool hasEntrance;
 
   static const double _rim = 6;
   static const double _drop = 14;
@@ -33,37 +41,41 @@ class SpotDisc extends StatelessWidget {
     final faceSize = size - _rim * 2;
     final initials = SpotInitials(seat.initials, discSize: size);
     final photoUrl = seat.photoUrl;
+    final disc = DecoratedBox(
+      decoration: _rimDecoration(SpotPalette.of(context)),
+      child: SizedBox.square(
+        dimension: size,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Positioned.fill(
+              child: _Reflection(isLit: isLitFromRight, color: light),
+            ),
+            CustomPaint(
+              painter: const _FacePainter(),
+              child: SizedBox.square(
+                dimension: faceSize,
+                child: photoUrl == null
+                    ? initials
+                    : SpotPortrait(
+                        url: photoUrl,
+                        size: faceSize,
+                        fallback: initials,
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!hasEntrance) return disc;
     return SpotEntrance(
       duration: SpotLook.land,
       builder: (_, t, child) => Transform.translate(
         offset: Offset(0, -_drop * (1 - t)),
         child: Transform.scale(scale: 1 + _grow * (1 - t), child: child),
       ),
-      child: DecoratedBox(
-        decoration: _rimDecoration(SpotPalette.of(context)),
-        child: SizedBox.square(
-          dimension: size,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Positioned.fill(child: _Reflection(isLit: isLitFromRight)),
-              CustomPaint(
-                painter: const _FacePainter(),
-                child: SizedBox.square(
-                  dimension: faceSize,
-                  child: photoUrl == null
-                      ? initials
-                      : SpotPortrait(
-                          url: photoUrl,
-                          size: faceSize,
-                          fallback: initials,
-                        ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      child: disc,
     );
   }
 
@@ -92,9 +104,10 @@ class SpotDisc extends StatelessWidget {
 
 /// A luz do lugar aceso na borda do disco.
 class _Reflection extends StatelessWidget {
-  const _Reflection({required this.isLit});
+  const _Reflection({required this.isLit, required this.color});
 
   final bool isLit;
+  final Color color;
 
   @override
   Widget build(BuildContext context) => AnimatedOpacity(
@@ -106,10 +119,7 @@ class _Reflection extends StatelessWidget {
         gradient: RadialGradient(
           center: const Alignment(1.15, 0.03),
           radius: 0.62,
-          colors: [
-            AppColors.brand.withValues(alpha: 0.95),
-            AppColors.brand.withValues(alpha: 0),
-          ],
+          colors: [color.withValues(alpha: 0.95), color.withValues(alpha: 0)],
         ),
       ),
     ),

@@ -9,6 +9,7 @@ import 'package:nexago_app/core/router/routes.dart';
 import 'package:nexago_app/features/athlete/domain/athlete_profile.dart';
 import 'package:nexago_app/features/athlete/domain/athlete_profile_providers.dart';
 import 'package:nexago_app/features/tournaments/data/partner_search_service.dart';
+import 'package:nexago_app/features/tournaments/data/recent_partners_quick_repository.dart';
 import 'package:nexago_app/features/tournaments/data/tournament_partner_invite_service.dart';
 import 'package:nexago_app/features/tournaments/data/tournament_registration_service.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_detail_model.dart';
@@ -18,14 +19,15 @@ import 'package:nexago_app/features/tournaments/domain/tournament_partner_invite
 import 'package:nexago_app/features/tournaments/domain/tournament_partner_invite_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_registration_providers.dart';
 import 'package:nexago_app/features/tournaments/presentation/registration_wizard/registration_partner_page.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/registration_partner_seat/partner_seat_search_field.dart';
 
 /// Testes da tela 4 do wizard de inscrição: parceiro (dupla) ou elenco
 /// (equipe trio+).
 ///
 /// O harness segue `registration_terms_page_test.dart` (torneio de uma
 /// categoria só, rotas-alvo que capturam o `state` da navegação — não só o
-/// nome). Some 3 dublês a mais que lá: `PartnerSearchService` (a tela
-/// consome o passo de busca já existente), `authProvider` (o passo de busca
+/// nome). Some 4 dublês a mais que lá: `PartnerSearchService` (a busca),
+/// `recentPartnersQuickProvider` ("Jogou com você"), `authProvider` (a busca
 /// lê o uid direto dele, não de `athleteProfileProvider`) e
 /// `TournamentRegistrationSnapshot`/`registrationRosterProfilesProvider`
 /// (variante "equipe com inscrição").
@@ -126,6 +128,7 @@ void main() {
     List<TournamentPartnerInvite> convitesEnviados = const [],
     TournamentRegistrationSnapshot? snapshot,
     AthleteProfile? profile,
+    List<AppUserProfile> recentes = const [],
   }) async {
     // Tela alta o bastante pra montar o passo de busca inteiro (o viewport
     // padrão do teste corta antes disso, como nas telas irmãs).
@@ -143,23 +146,11 @@ void main() {
       routes: [
         GoRoute(
           path: '/inscricao',
-          // `Consumer` "esquenta" o `authProvider` (StreamProvider) já no 1º
-          // build: o dublê de `athleteProfileProvider` NÃO passa por
-          // `authProvider` (o override substitui a implementação inteira),
-          // então sem isto o `ref.read(authProvider)` que
-          // `TournamentRegistrationPartnerStep._runPartnerSearch` dispara no
-          // debounce bate num `AsyncLoading` e o uid sai vazio — mesma
-          // armadilha documentada em `tournament_substitution_pick_page_test.dart`.
-          builder: (_, _) => Consumer(
-            builder: (context, ref, _) {
-              ref.watch(authProvider);
-              return RegistrationPartnerPage(
-                tournamentId: 't1',
-                categoryId: categoryId,
-                registrationId: registrationId,
-                lgpdAccepted: lgpdAccepted,
-              );
-            },
+          builder: (_, _) => RegistrationPartnerPage(
+            tournamentId: 't1',
+            categoryId: categoryId,
+            registrationId: registrationId,
+            lgpdAccepted: lgpdAccepted,
           ),
         ),
         GoRoute(
@@ -227,6 +218,7 @@ void main() {
           ).overrideWith((ref) => Stream.value(tournament)),
           tournamentPartnerInviteServiceProvider.overrideWithValue(servico),
           partnerSearchServiceProvider.overrideWithValue(busca),
+          recentPartnersQuickProvider.overrideWith((ref) => recentes),
           inviterTournamentPartnerInvitesProvider.overrideWith(
             (ref) => Stream.value(convitesEnviados),
           ),
@@ -251,25 +243,47 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  // ── Step 1 do brief: os 3 testes que abrem a task ────────────────────────
+  /// Senta [nome] no lugar aberto e espera o disco pousar.
+  Future<void> sentar(WidgetTester tester, String nome) async {
+    await tester.tap(find.text(nome).last);
+    await tester.pumpAndSettle();
+  }
 
-  testWidgets('abre sem listar atletas e pede 3 letras', (tester) async {
-    await abrirTela(tester, tournament: torneio([dupla()]));
+  /// O "convite a caminho" fica um instante na tela antes de seguir.
+  Future<void> esperarDespedida(WidgetTester tester) async {
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    // A tela de baixo volta a ficar pronta para outro convite.
+    await tester.pump(const Duration(seconds: 1));
+  }
 
-    expect(
-      find.text('Digite ao menos 3 letras do nome para buscar.'),
-      findsOneWidget,
-    );
-    expect(busca.chamadas, isEmpty);
-  });
+  const pedeTresLetras = 'Digite ao menos 3 letras do nome para buscar.';
+  const guardar = 'Guardar minha vaga';
 
-  testWidgets('CTA fica travado enquanto nenhum atleta é escolhido', (
+  // ── ao abrir ─────────────────────────────────────────────────────────────
+
+  testWidgets('abre sem buscar ninguém e, no campo, pede 3 letras', (
     tester,
   ) async {
     await abrirTela(tester, tournament: torneio([dupla()]));
 
-    final botao = tester.widget<FilledButton>(find.byType(FilledButton));
-    expect(botao.onPressed, isNull);
+    expect(busca.chamadas, isEmpty);
+    expect(find.text(pedeTresLetras), findsNothing);
+
+    await buscar(tester, 'br');
+
+    expect(find.text(pedeTresLetras), findsOneWidget);
+    expect(find.text('falta 1 letra'), findsOneWidget);
+    expect(busca.chamadas, isEmpty);
+  });
+
+  testWidgets('sem ninguém no lugar não existe botão de convidar', (
+    tester,
+  ) async {
+    await abrirTela(tester, tournament: torneio([dupla()]));
+
+    expect(find.text('Lugar aberto'), findsOneWidget);
+    expect(find.byKey(const Key('partner-seat-invite')), findsNothing);
   });
 
   testWidgets('equipe trio+ mostra o elenco em vez do convite único', (
@@ -282,12 +296,13 @@ void main() {
     );
 
     expect(find.textContaining('Elenco'), findsOneWidget);
+    expect(find.text('Nome da equipe'), findsOneWidget);
   });
 
   // ── variante dupla ───────────────────────────────────────────────────────
 
   group('dupla', () {
-    testWidgets('escolher o parceiro destrava o CTA com o primeiro nome dele', (
+    testWidgets('sentar alguém faz nascer o botão com o primeiro nome', (
       tester,
     ) async {
       await abrirTela(
@@ -303,12 +318,10 @@ void main() {
       );
 
       await buscar(tester, 'bru');
-      await tester.tap(find.text('Bruno Alves'));
-      await tester.pumpAndSettle();
+      await sentar(tester, 'Bruno Alves');
 
       expect(find.text('Convidar Bruno'), findsOneWidget);
-      final botao = tester.widget<FilledButton>(find.byType(FilledButton));
-      expect(botao.onPressed, isNotNull);
+      expect(find.text('No lugar'), findsOneWidget);
     });
 
     testWidgets(
@@ -329,10 +342,10 @@ void main() {
         );
 
         await buscar(tester, 'bru');
-        await tester.tap(find.text('Bruno Alves'));
-        await tester.pumpAndSettle();
+        await sentar(tester, 'Bruno Alves');
         await tester.tap(find.text('Convidar Bruno'));
         await tester.pumpAndSettle();
+        await esperarDespedida(tester);
 
         expect(servico.sendInviteCalls, hasLength(1));
         final chamada = servico.sendInviteCalls.single;
@@ -380,10 +393,10 @@ void main() {
         );
 
         await buscar(tester, 'bru');
-        await tester.tap(find.text('Bruno Alves'));
-        await tester.pumpAndSettle();
+        await sentar(tester, 'Bruno Alves');
         await tester.tap(find.text('Convidar Bruno'));
         await tester.pumpAndSettle();
+        await esperarDespedida(tester);
 
         expect(servico.sendInviteCalls, isEmpty);
         expect(rotasAbertas, contains('consentimento'));
@@ -401,7 +414,7 @@ void main() {
           lgpdAccepted: false,
         );
 
-        await tester.tap(find.text('Sem dupla aqui? Garanta sua vaga'));
+        await tester.tap(find.text(guardar));
         await tester.pumpAndSettle();
 
         expect(servico.soloCalls, isEmpty);
@@ -431,10 +444,10 @@ void main() {
         );
 
         await buscar(tester, 'bru');
-        await tester.tap(find.text('Bruno Alves'));
-        await tester.pumpAndSettle();
+        await sentar(tester, 'Bruno Alves');
         await tester.tap(find.text('Convidar Bruno'));
         await tester.pumpAndSettle();
+        await esperarDespedida(tester);
 
         expect(rotasAbertas, contains('inscrição'));
         expect(destinoQueryParams?['lgpd'], '1');
@@ -442,8 +455,8 @@ void main() {
     );
 
     testWidgets(
-      'convidado com cadastro incompleto avisa o convidante em vez do '
-      'snackbar padrão',
+      'convidado com cadastro incompleto: a tela avisa e espera a leitura '
+      'antes de seguir',
       (tester) async {
         await abrirTela(
           tester,
@@ -463,21 +476,26 @@ void main() {
         );
 
         await buscar(tester, 'bru');
-        await tester.tap(find.text('Bruno Alves'));
-        await tester.pumpAndSettle();
+        await sentar(tester, 'Bruno Alves');
         await tester.tap(find.text('Convidar Bruno'));
         await tester.pumpAndSettle();
+        await esperarDespedida(tester);
 
+        expect(find.text('Convite enviado!'), findsOneWidget);
         expect(
           find.text(
-            'Convite enviado! Avise Bruno: falta completar WhatsApp no '
-            'perfil para poder aceitar.',
+            'Avise Bruno: falta completar WhatsApp no perfil para poder '
+            'aceitar.',
           ),
           findsOneWidget,
         );
         expect(find.text('Convite enviado para Bruno.'), findsNothing);
-        // O convite foi enviado de verdade (não é caminho de erro) — segue
-        // navegando normalmente, mesma regra de sucesso das outras variantes.
+        expect(rotasAbertas, isEmpty);
+
+        // O convite foi enviado de verdade (não é caminho de erro): lido o
+        // recado, segue a mesma regra de sucesso das outras variantes.
+        await tester.tap(find.text('Entendi'));
+        await esperarDespedida(tester);
         expect(rotasAbertas, contains('inscrição'));
       },
     );
@@ -494,9 +512,9 @@ void main() {
           lgpdAccepted: true,
         );
 
-        expect(find.text('Sem dupla aqui? Garanta sua vaga'), findsOneWidget);
+        expect(find.text(guardar), findsOneWidget);
 
-        await tester.tap(find.text('Sem dupla aqui? Garanta sua vaga'));
+        await tester.tap(find.text(guardar));
         await tester.pumpAndSettle();
 
         expect(servico.soloCalls, hasLength(1));
@@ -515,7 +533,7 @@ void main() {
           tournament: torneio([dupla()], requireFormedPair: false),
         );
 
-        await tester.tap(find.text('Sem dupla aqui? Garanta sua vaga'));
+        await tester.tap(find.text(guardar));
         await tester.pumpAndSettle();
 
         expect(rotasAbertas, contains('pagamento'));
@@ -531,7 +549,7 @@ void main() {
         tournament: torneio([dupla()], requireFormedPair: true),
       );
 
-      expect(find.text('Sem dupla aqui? Garanta sua vaga'), findsNothing);
+      expect(find.text(guardar), findsNothing);
     });
 
     testWidgets('erro da callable mostra o feedback e NÃO navega', (
@@ -550,7 +568,7 @@ void main() {
         'Você já possui inscrição nesta categoria.',
       );
 
-      await tester.tap(find.text('Sem dupla aqui? Garanta sua vaga'));
+      await tester.tap(find.text(guardar));
       await tester.pumpAndSettle();
 
       expect(find.text('Inscrição indisponível'), findsOneWidget);
@@ -588,7 +606,7 @@ void main() {
         snapshot: reservaSolo(),
       );
 
-      expect(find.text('Sem dupla aqui? Garanta sua vaga'), findsNothing);
+      expect(find.text(guardar), findsNothing);
     });
 
     testWidgets(
@@ -647,10 +665,7 @@ void main() {
       );
 
       expect(find.text('Nome da equipe'), findsOneWidget);
-      expect(
-        find.text('Digite ao menos 3 letras do nome para buscar.'),
-        findsNothing,
-      );
+      expect(find.text(PartnerSeatSearchField.hint), findsNothing);
       expect(find.text('Criar equipe'), findsOneWidget);
     });
 
@@ -740,16 +755,16 @@ void main() {
       );
 
       expect(find.text('Areia Fera'), findsOneWidget);
-      expect(find.text('Carlos Dias'), findsOneWidget);
-      expect(find.text('2 VAGAS'), findsOneWidget);
-
-      final botao = tester.widget<FilledButton>(find.byType(FilledButton));
-      expect(botao.onPressed, isNull);
+      expect(find.text('Carlos'), findsOneWidget);
+      expect(find.text('Aberto'), findsNWidgets(2));
+      expect(
+        find.text('Elenco 2/4. Convide os atletas que faltam.'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('partner-seat-invite')), findsNothing);
     });
 
-    testWidgets('elenco completo esconde o passo de busca e trava o CTA', (
-      tester,
-    ) async {
+    testWidgets('elenco completo não tem busca nem convite', (tester) async {
       await abrirTela(
         tester,
         tournament: torneio([equipe()]),
@@ -758,20 +773,14 @@ void main() {
         snapshot: snap(pendingSlotsFilled: 2),
       );
 
-      expect(find.text('ELENCO COMPLETO'), findsOneWidget);
+      expect(find.textContaining('Elenco 4/4'), findsOneWidget);
       expect(
         find.text('Elenco completo — não há mais vagas para convidar.'),
         findsOneWidget,
       );
-      expect(
-        find.text('Digite ao menos 3 letras do nome para buscar.'),
-        findsNothing,
-      );
-      // "trava o CTA": sem o passo de busca não há como selecionar
-      // ninguém, então o botão fica desabilitado — mesma asserção forte
-      // do teste "CTA fica travado..." acima, não só o texto do aviso.
-      final botao = tester.widget<FilledButton>(find.byType(FilledButton));
-      expect(botao.onPressed, isNull);
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('Aberto'), findsNothing);
+      expect(find.byKey(const Key('partner-seat-invite')), findsNothing);
     });
 
     testWidgets('convidar mais um integrante anexa à inscrição do capitão (o '
@@ -792,10 +801,10 @@ void main() {
       );
 
       await buscar(tester, 'dan');
-      await tester.tap(find.text('Dani Souza'));
-      await tester.pumpAndSettle();
+      await sentar(tester, 'Dani Souza');
       await tester.tap(find.text('Convidar para a equipe'));
       await tester.pumpAndSettle();
+      await esperarDespedida(tester);
 
       expect(servico.sendInviteCalls, hasLength(1));
       final chamada = servico.sendInviteCalls.single;
@@ -837,10 +846,8 @@ void main() {
           find.text('Elenco 2/4. O capitão está montando o elenco.'),
           findsOneWidget,
         );
-        expect(
-          find.text('Digite ao menos 3 letras do nome para buscar.'),
-          findsNothing,
-        );
+        expect(find.byType(TextField), findsNothing);
+        expect(find.text('Convidar por link'), findsNothing);
         expect(find.text('Convidar para a equipe'), findsNothing);
 
         // Sem saída, o integrante ficaria preso: o passo dele é uniforme /
@@ -874,11 +881,8 @@ void main() {
           ),
         );
 
-        expect(
-          find.text('Digite ao menos 3 letras do nome para buscar.'),
-          findsOneWidget,
-        );
-        expect(find.text('Convidar para a equipe'), findsOneWidget);
+        expect(find.text(PartnerSeatSearchField.hint), findsOneWidget);
+        expect(find.text('Convidar por link'), findsOneWidget);
       },
     );
   });

@@ -11,6 +11,9 @@ import '../../../core/profiles/users_repository.dart';
 import '../../athlete/domain/athlete_profile_providers.dart';
 import '../../athlete/domain/athlete_public_profile_models.dart';
 import '../../athlete/domain/athlete_public_profile_providers.dart';
+import 'post_login_step.dart';
+
+export 'post_login_step.dart';
 
 /// Piso mínimo da tela de loading pós-login — um breve "flash" de marca, não
 /// uma espera. O destino é liberado assim que o bootstrap essencial conclui;
@@ -85,12 +88,14 @@ class PostLoginBootstrapResult {
   final String? errorMessage;
 }
 
+/// Avisa que [step] começou ou terminou. Só o que aconteceu de verdade: um
+/// passo que falhou não termina.
 typedef PostLoginBootstrapProgress = void Function(
-  double progress,
-  String statusLabel,
+  PostLoginStep step,
+  PostLoginStepPhase phase,
 );
 
-/// Aguarda `max(3s, bootstrap)` antes de liberar a navegação pós-auth.
+/// Aguarda `max(piso, bootstrap)` antes de liberar a navegação pós-auth.
 Future<PostLoginBootstrapResult> runPostLoginBootstrap(
   Ref ref, {
   PostLoginBootstrapProgress? onProgress,
@@ -118,7 +123,12 @@ Future<void> _loadAppData(
   Ref ref, {
   PostLoginBootstrapProgress? onProgress,
 }) async {
-  onProgress?.call(0.08, 'CONECTANDO');
+  void started(PostLoginStep step) =>
+      onProgress?.call(step, PostLoginStepPhase.started);
+  void finished(PostLoginStep step) =>
+      onProgress?.call(step, PostLoginStepPhase.finished);
+
+  started(PostLoginStep.account);
 
   final user = ref.read(authProvider).valueOrNull;
   if (user == null) return;
@@ -143,19 +153,21 @@ Future<void> _loadAppData(
       // Rede/permissão falhou — o save de perfil recria o doc depois.
     }
   }
-  onProgress?.call(0.28, 'CONECTANDO');
+  finished(PostLoginStep.account);
 
+  started(PostLoginStep.access);
   await ref.read(availableMobileRolesProvider.future);
-  onProgress?.call(0.48, 'CARREGANDO RANKING · GO');
-
   await resolveActiveMobileRole(ref);
-  onProgress?.call(0.68, 'CARREGANDO RANKING · GO');
+  finished(PostLoginStep.access);
 
+  started(PostLoginStep.profile);
+  var profileLoaded = true;
   if (roles.contains(AppMobileRole.athlete)) {
     try {
       await ref.read(athleteProfileProvider.future);
     } catch (_) {
       // Perfil ausente ou erro de rede — destino será resolvido depois.
+      profileLoaded = false;
     }
     unawaited(
       ref.read(athletePublicRankingProvider(user.uid).future).catchError(
@@ -163,9 +175,7 @@ Future<void> _loadAppData(
           ),
     );
   }
-
-  onProgress?.call(0.92, 'TUDO PRONTO · BORA JOGAR');
-  onProgress?.call(1.0, 'TUDO PRONTO · BORA JOGAR');
+  if (profileLoaded) finished(PostLoginStep.profile);
 }
 
 typedef RunPostLoginBootstrap =

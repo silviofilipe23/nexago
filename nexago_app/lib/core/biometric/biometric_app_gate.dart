@@ -9,7 +9,9 @@ import '../theme/app_theme.dart';
 import '../theme/theme_mode_provider.dart';
 import '../../features/athlete/domain/athlete_profile.dart';
 import '../../features/athlete/domain/athlete_profile_providers.dart';
+import '../../features/auth/domain/post_login_bootstrap.dart';
 import '../../shared/constants/app_strings.dart';
+import 'biometric_gate_indicator.dart';
 import 'biometric_lock_screen.dart';
 
 /// Coloca um bloqueio sobre o app quando [useBiometric] está ativo até o desbloqueio.
@@ -41,6 +43,11 @@ class _BiometricAppGateState extends ConsumerState<BiometricAppGate> {
 
     final authAsync = ref.watch(authProvider);
     final profileAsync = ref.watch(athleteProfileProvider);
+    // Logo depois do login quem está na tela é o loader (a credencial), que
+    // já mostra o perfil chegando: o véu por cima escondia a peça e travava
+    // "Tentar novamente" e "Sair da conta" na falha.
+    final loaderOnScreen =
+        ref.watch(sessionBootstrapProvider) == SessionBootstrapState.pending;
 
     ref.listen<AsyncValue<User?>>(authProvider, (prev, next) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -81,6 +88,7 @@ class _BiometricAppGateState extends ConsumerState<BiometricAppGate> {
           ..._overlay(
             signedIn: authAsync.valueOrNull != null,
             profileAsync: profileAsync,
+            loaderOnScreen: loaderOnScreen,
           ),
         ],
       ),
@@ -90,10 +98,12 @@ class _BiometricAppGateState extends ConsumerState<BiometricAppGate> {
   List<Widget> _overlay({
     required bool signedIn,
     required AsyncValue<AthleteProfile?> profileAsync,
+    required bool loaderOnScreen,
   }) {
     if (!signedIn) return const [];
 
     if (profileAsync.isLoading) {
+      if (loaderOnScreen) return const [];
       // Scrim escuro translúcido, não branco: este gate vive ACIMA do
       // MaterialApp (sem Theme do app) e um flash branco em tema escuro era
       // percebido como "a tela piscou" a cada login/cadastro dentro do app.
@@ -103,7 +113,7 @@ class _BiometricAppGateState extends ConsumerState<BiometricAppGate> {
           color: Color(0x99000000),
         ),
         Center(
-          child: CircularProgressIndicator(),
+          child: BiometricGateIndicator(),
         ),
       ];
     }

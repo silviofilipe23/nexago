@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -173,6 +174,37 @@ void main() {
         findsOneWidget,
       );
     });
+
+    for (final (kind, inviterUid, partnerIsFirst) in [
+      (HomePendingKind.partnerInviteReceived, 'u2', true),
+      (HomePendingKind.partnerInviteWaiting, 'me', false),
+      (HomePendingKind.partnerInvitePayment, 'me', false),
+    ]) {
+      testWidgets('convite de dupla (${kind.name}): a foto do parceiro', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          pilePendingCard(
+            kind,
+            source: pilePartnerInvite(inviterUid: inviterUid),
+          ),
+          overrides: pileBodyOverrides(
+            photos: const {'u2': pilePartnerPhoto, 'me': 'https://x/errada.jpg'},
+          ),
+        );
+
+        final pair = tester.widget<HomePilePair>(find.byType(HomePilePair));
+        final partner = partnerIsFirst ? pair.first : pair.second;
+        expect(partner.photoUrl, pilePartnerPhoto);
+        expect(
+          tester
+              .widgetList<CachedNetworkImage>(find.byType(CachedNetworkImage))
+              .map((image) => image.imageUrl),
+          [pilePartnerPhoto],
+        );
+      });
+    }
 
     testWidgets('avaliação: a pergunta, sem estrelas no cartão', (
       tester,

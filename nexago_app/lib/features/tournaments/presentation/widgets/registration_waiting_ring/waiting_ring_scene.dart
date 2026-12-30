@@ -15,6 +15,7 @@ class WaitingRingScene {
     required this.categoryName,
     required this.athlete,
     required this.copy,
+    this.guestPhotoUrl,
     this.panel = WaitingRingPanel.none,
     this.errorMessage,
     this.isBusy = false,
@@ -27,6 +28,9 @@ class WaitingRingScene {
   /// Quem está esperando.
   final RegistrationSpotSeat athlete;
   final WaitingRingCopy copy;
+
+  /// A foto de quem foi convidado; `null` mostra as iniciais.
+  final String? guestPhotoUrl;
   final WaitingRingPanel panel;
 
   /// Por que o cancelamento não foi, com o painel de erro.

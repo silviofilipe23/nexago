@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:nexago_app/core/profiles/app_user_profile.dart';
+import 'package:nexago_app/core/profiles/users_repository.dart';
 import 'package:nexago_app/core/router/routes.dart';
 import 'package:nexago_app/core/theme/app_text_scaler.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
@@ -275,11 +277,14 @@ Map<String, HomePileCard> pileLongNameGallery() => {
   ),
 };
 
-/// Tira os testes do Firebase: perfil, elenco da reserva e o relógio.
+const pilePartnerPhoto = 'https://x/parceiro.jpg';
+
+/// Tira os testes do Firebase: perfis, elenco da reserva e o relógio.
 List<Override> pileBodyOverrides({
   BookingDetailsTeamState? team,
   DateTime? now,
   List<HomePileCard> pile = const [],
+  Map<String, String> photos = const {},
 }) => [
   homePileClockProvider.overrideWithValue(() => now ?? pileNow),
   athleteProfileProvider.overrideWith(
@@ -298,6 +303,12 @@ List<Override> pileBodyOverrides({
   ),
   homePileProvider.overrideWith(
     (ref) => HomePile(phase: HomePilePhase.cards, cards: pile),
+  ),
+  appUserPublicProfileProvider.overrideWith(
+    (ref, uid) async => AppUserProfile(
+      uid: uid,
+      profilePhotoUrl: photos[uid],
+    ),
   ),
 ];
 

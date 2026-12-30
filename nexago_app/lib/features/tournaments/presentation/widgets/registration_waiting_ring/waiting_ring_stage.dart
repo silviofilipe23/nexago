@@ -213,7 +213,11 @@ class _WaitingRingStageViewState extends State<WaitingRingStageView> {
   Widget _guestDisc(BuildContext context) {
     final copy = _scene.copy;
     final disc = _disc(
-      RegistrationSpotSeat(name: copy.guestName, initials: copy.guestInitials),
+      RegistrationSpotSeat(
+        name: copy.guestName,
+        initials: copy.guestInitials,
+        photoUrl: _scene.guestPhotoUrl,
+      ),
     );
     if (!_canPull) {
       return Semantics(

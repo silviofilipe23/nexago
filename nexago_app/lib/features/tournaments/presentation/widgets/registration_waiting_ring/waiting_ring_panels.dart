@@ -218,9 +218,13 @@ class WaitingRingGonePanel extends StatelessWidget {
     super.key,
     required this.copy,
     required this.onChooseAnother,
+    this.photoUrl,
   });
 
   final WaitingRingCopy copy;
+
+  /// A foto de quem estava no lugar.
+  final String? photoUrl;
   final VoidCallback onChooseAnother;
 
   static const double _disc = 48;
@@ -271,7 +275,11 @@ class WaitingRingGonePanel extends StatelessWidget {
         child: child,
       ),
     ),
-    child: PartnerSeatGraphiteDisc(initials: copy.guestInitials, size: _disc),
+    child: PartnerSeatGraphiteDisc(
+      initials: copy.guestInitials,
+      size: _disc,
+      photoUrl: photoUrl,
+    ),
   );
 }
 

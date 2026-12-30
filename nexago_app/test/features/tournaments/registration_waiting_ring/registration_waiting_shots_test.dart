@@ -9,6 +9,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nexago_app/core/profiles/app_user_profile.dart';
+import 'package:nexago_app/core/profiles/users_repository.dart';
 import 'package:nexago_app/core/router/routes.dart';
 import 'package:nexago_app/core/theme/app_text_scaler.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
@@ -36,12 +38,14 @@ import '../registration_spot/registration_terms_test_support.dart'
         spotPhoneSafe,
         spotTournament;
 
+const _guestPhotoUrl = 'https://x/atleta.webp';
+
 /// Só gera imagem, para comparar com o desenho a olho:
 ///
 /// `WAITING_SHOTS=/caminho flutter test <este arquivo>`
 ///
-/// `WAITING_COVERS=/pasta` põe `torneio.webp` de capa; sem ela, fica a arte do
-/// esporte.
+/// `WAITING_COVERS=/pasta` põe `torneio.webp` de capa e `atleta.webp` na
+/// convidada; sem ela, ficam a arte do esporte e as iniciais.
 void main() {
   final outDir = Platform.environment['WAITING_SHOTS'];
   final photos = Platform.environment['WAITING_COVERS'];
@@ -67,23 +71,23 @@ void main() {
     expiresAt: DateTime.now().add(left + const Duration(seconds: 50)),
   );
 
-  /// Põe a capa no cache, no lugar da que viria da rede.
-  Future<void> seed(WidgetTester tester, int width) => tester.runAsync(
-    () async {
-      final file = File('$photos/${spotCoverUrl.split('/').last}');
-      final codec = await ui.instantiateImageCodec(await file.readAsBytes());
-      final image = (await codec.getNextFrame()).image;
-      final key = await ResizeImage(
-        const CachedNetworkImageProvider(spotCoverUrl),
-        width: width,
-      ).obtainKey(ImageConfiguration.empty);
-      PaintingBinding.instance.imageCache.putIfAbsent(
-        key,
-        () =>
-            OneFrameImageStreamCompleter(Future.value(ImageInfo(image: image))),
-      );
-    },
-  );
+  /// Põe a imagem no cache, no lugar da que viria da rede.
+  Future<void> seed(WidgetTester tester, String url, int width) =>
+      tester.runAsync(() async {
+        final file = File('$photos/${url.split('/').last}');
+        final codec = await ui.instantiateImageCodec(await file.readAsBytes());
+        final image = (await codec.getNextFrame()).image;
+        final key = await ResizeImage(
+          CachedNetworkImageProvider(url),
+          width: width,
+        ).obtainKey(ImageConfiguration.empty);
+        PaintingBinding.instance.imageCache.putIfAbsent(
+          key,
+          () => OneFrameImageStreamCompleter(
+            Future.value(ImageInfo(image: image)),
+          ),
+        );
+      });
 
   Future<void> save(WidgetTester tester, String name) async {
     // Sem isto a arte sai em branco: no teste ela não decodifica sozinha.
@@ -136,8 +140,9 @@ void main() {
       // O teste desenha sombra como mancha dura; aqui interessa a de verdade.
       debugDisableShadows = false;
       if (photos != null) {
-        await seed(tester, SpotLight.cacheWidth);
-        await seed(tester, SpotCoverThumb.cacheWidth);
+        await seed(tester, spotCoverUrl, SpotLight.cacheWidth);
+        await seed(tester, spotCoverUrl, SpotCoverThumb.cacheWidth);
+        await seed(tester, _guestPhotoUrl, SpotPortrait.cacheWidth);
       }
       final coverUrl = photos == null ? null : spotCoverUrl;
       final inset = FakeViewPadding(top: safeArea.top, bottom: safeArea.bottom);
@@ -167,6 +172,12 @@ void main() {
             ),
             inviterTournamentPartnerInvitesProvider.overrideWith(
               (ref) => feed.stream,
+            ),
+            appUserPublicProfileProvider.overrideWith(
+              (ref, uid) async => AppUserProfile(
+                uid: uid,
+                profilePhotoUrl: photos == null ? null : _guestPhotoUrl,
+              ),
             ),
             tournamentPartnerInviteServiceProvider.overrideWithValue(
               server?.call() ?? _FakeServer(),

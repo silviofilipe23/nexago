@@ -144,6 +144,7 @@ class WaitingRingCase extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(14, 18, 14, 14),
         child: WaitingRingGonePanel(
           copy: scene.copy,
+          photoUrl: scene.guestPhotoUrl,
           onChooseAnother: actions.onChooseAnother,
         ),
       );

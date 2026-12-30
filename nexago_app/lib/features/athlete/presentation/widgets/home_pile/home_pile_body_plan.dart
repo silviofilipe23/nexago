@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../../core/profiles/app_user_profile.dart';
+import '../../../../../core/profiles/users_repository.dart';
 import '../../../../tournaments/domain/focus/focus_views_logic.dart';
+import '../../../../tournaments/domain/tournament_partner_invite.dart';
 import '../../../domain/athlete_display_name.dart';
+import '../../../domain/athlete_home_pending_items.dart';
 import '../../../domain/athlete_profile_providers.dart';
+import '../../../domain/home_pile/home_pile_card.dart';
 import '../../../domain/home_pile/home_pile_providers.dart';
 import 'home_pile_body_layout.dart';
 import 'home_pile_body_style.dart';
@@ -187,4 +191,36 @@ String homePileViewerInitials(WidgetRef ref) {
   if (profile == null) return '';
   final name = athleteDisplayName(profile, fallback: '');
   return name.isEmpty ? '' : initialsFromDisplayName(name);
+}
+
+/// As fotos dos dois lados de um convite de dupla.
+@immutable
+class HomePilePairPhotos {
+  const HomePilePairPhotos({this.viewer, this.partner});
+
+  final String? viewer;
+  final String? partner;
+}
+
+/// O convite só guarda os nomes: a foto do parceiro vem do perfil público.
+/// Em qualquer outro cartão não lê nada.
+HomePilePairPhotos homePilePairPhotos(WidgetRef ref, HomePileCard card) {
+  if (card is! HomePilePendingCard) return const HomePilePairPhotos();
+  final invite = card.item.source;
+  if (invite is! TournamentPartnerInvite) return const HomePilePairPhotos();
+  final partnerUid = card.kind == HomePendingKind.partnerInviteReceived
+      ? invite.inviterUid
+      : invite.inviteeUid;
+  final viewer = ref
+      .watch(athleteProfileProvider)
+      .valueOrNull
+      ?.avatarUrl
+      ?.trim();
+  final partner = ref
+      .watch(appUserPublicProfileProvider(partnerUid))
+      .valueOrNull;
+  return HomePilePairPhotos(
+    viewer: viewer == null || viewer.isEmpty ? null : viewer,
+    partner: appUserProfilePhotoUrl(partner),
+  );
 }

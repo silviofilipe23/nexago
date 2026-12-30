@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:nexago_app/core/theme/app_theme_colors.dart';
+import '../../../../core/profiles/app_user_profile.dart';
+import '../../../../core/profiles/users_repository.dart';
 import '../../../../core/router/routes.dart';
 import '../../../../core/ui/app_snackbar.dart';
 import '../../../../core/ui/app_status_views.dart';
@@ -458,6 +460,11 @@ class _RegistrationWaitingPageState
     bool isLocked = false,
   }) {
     final profile = ref.watch(athleteProfileProvider).valueOrNull;
+    // O convite só guarda o nome; a foto vem do perfil público. Sem ela (ou
+    // enquanto não chega) ficam as iniciais.
+    final guest = ref
+        .watch(appUserPublicProfileProvider(invite?.inviteeUid ?? ''))
+        .valueOrNull;
 
     // Reserva solo em aberto e ainda não paga: pagar o INTEGRAL garante a
     // vaga desde já, e o parceiro que aceitar depois entra sem taxa. A ação
@@ -496,6 +503,7 @@ class _RegistrationWaitingPageState
             photoUrl: _photoOf(profile?.avatarUrl),
           ),
           copy: _copy(tournament, category, invite, snap, stage),
+          guestPhotoUrl: appUserProfilePhotoUrl(guest),
           panel: panel,
           errorMessage: _cancelError,
           isBusy: _cancelling || isLocked,

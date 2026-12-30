@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nexago_app/core/profiles/app_user_profile.dart';
+import 'package:nexago_app/core/profiles/users_repository.dart';
 import 'package:nexago_app/core/router/routes.dart';
 import 'package:nexago_app/features/athlete/domain/athlete_profile.dart';
 import 'package:nexago_app/features/athlete/domain/athlete_profile_providers.dart';
@@ -19,6 +21,7 @@ import 'package:nexago_app/features/tournaments/domain/tournament_partner_invite
 import 'package:nexago_app/features/tournaments/domain/tournament_partner_invite_providers.dart';
 import 'package:nexago_app/features/tournaments/domain/tournament_registration_providers.dart';
 import 'package:nexago_app/features/tournaments/presentation/registration_wizard/registration_waiting_page.dart';
+import 'package:nexago_app/features/tournaments/presentation/widgets/registration_spot/spot_photo.dart';
 
 /// Testes da etapa 5 do wizard: **aguardando a dupla**.
 ///
@@ -137,6 +140,7 @@ void main() {
     DateTime Function()? relogio,
     Object? falhaAoCancelar,
     Completer<void>? cancelamentoPreso,
+    Future<AppUserProfile?> Function(String uid)? perfilPublico,
   }) async {
     // Tela alta o bastante pra caber a vaga, os avisos e os botões;
     // o viewport padrão do teste corta antes do rodapé e o `tap` recusaria.
@@ -219,6 +223,9 @@ void main() {
             't1',
           ).overrideWith((ref) => Stream.value(tournament)),
           tournamentPartnerInviteServiceProvider.overrideWithValue(servico),
+          appUserPublicProfileProvider.overrideWith(
+            (ref, uid) async => perfilPublico?.call(uid),
+          ),
           if (relogio != null)
             registrationSpotClockProvider.overrideWithValue(relogio),
           inviterTournamentPartnerInvitesProvider.overrideWith(
@@ -290,6 +297,58 @@ void main() {
     // Sem inscrição não há vaga guardada, e a tela não pode dizer que há.
     expect(find.textContaining('reservada'), findsNothing);
     expect(find.text('Vaga guardada'), findsNothing);
+  });
+
+  group('a foto de quem foi convidado', () {
+    const foto = 'https://x/bruno.jpg';
+    Future<AppUserProfile?> comFoto(String uid) async => AppUserProfile(
+      uid: uid,
+      profilePhotoUrl: uid == 'parceiro-1' ? foto : null,
+    );
+    List<String> fotos(WidgetTester tester) => [
+      for (final p in tester.widgetList<SpotPortrait>(
+        find.byType(SpotPortrait),
+      ))
+        p.url,
+    ];
+
+    testWidgets('vem do perfil público dele', (tester) async {
+      await abrirTela(
+        tester,
+        tournament: torneio([dupla()]),
+        perfilPublico: comFoto,
+      );
+      expect(fotos(tester), [foto]);
+    });
+
+    testWidgets('continua no disco que sai quando ele recusa', (tester) async {
+      final convites = StreamController<List<TournamentPartnerInvite>>();
+      addTearDown(convites.close);
+      await abrirTela(
+        tester,
+        tournament: torneio([dupla()]),
+        perfilPublico: comFoto,
+        convitesStream: convites.stream,
+        convitePorId: convite(status: 'declined'),
+      );
+      convites.add([convite()]);
+      await tester.pumpAndSettle();
+      convites.add(const []);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Bruno não aceitou'), findsOneWidget);
+      expect(fotos(tester), [foto]);
+    });
+
+    testWidgets('perfil que não carrega deixa as iniciais', (tester) async {
+      await abrirTela(
+        tester,
+        tournament: torneio([dupla()]),
+        perfilPublico: (_) async => throw StateError('sem rede'),
+      );
+      expect(fotos(tester), isEmpty);
+      expect(find.text('BA'), findsOneWidget);
+    });
   });
 
   testWidgets('o tempo que resta anda sozinho, minuto a minuto', (

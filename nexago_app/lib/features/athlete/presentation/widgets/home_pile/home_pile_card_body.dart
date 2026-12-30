@@ -39,6 +39,7 @@ class HomePileCardBody extends ConsumerWidget {
         ? ref.watch(bookingDetailsTeamProvider(card.booking.id)).valueOrNull
         : null;
     final initials = _drawsViewer(card) ? homePileViewerInitials(ref) : '';
+    final photos = homePilePairPhotos(ref, card);
     final actions = HomePileActionSet.of(
       homePileActions(
         card,
@@ -55,6 +56,7 @@ class HomePileCardBody extends ConsumerWidget {
           HomePileBodyContext(palette: palette, metrics: metrics),
           team: team,
           viewerInitials: initials,
+          photos: photos,
         );
         return MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: metrics.scaler),
@@ -85,6 +87,7 @@ class HomePileCardBody extends ConsumerWidget {
     HomePileBodyContext body, {
     required BookingDetailsTeamState? team,
     required String viewerInitials,
+    required HomePilePairPhotos photos,
   }) => switch (card) {
     HomePileFocusCard() => homePileFocusPlan(card, body),
     HomePileBookingCard() => homePileBookingPlan(card, body, team: team),
@@ -93,6 +96,7 @@ class HomePileCardBody extends ConsumerWidget {
       card,
       body,
       viewerInitials: viewerInitials,
+      photos: photos,
     ),
     HomePileRegistrationCard() => homePileRegistrationPlan(card, body),
     HomePileFirstReserveCard() => homePileFirstReservePlan(

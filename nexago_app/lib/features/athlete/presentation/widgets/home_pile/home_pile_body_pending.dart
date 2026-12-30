@@ -20,6 +20,7 @@ HomePileBodyPlan homePilePendingPlan(
   HomePilePendingCard card,
   HomePileBodyContext body, {
   required String viewerInitials,
+  HomePilePairPhotos photos = const HomePilePairPhotos(),
 }) => switch ((card.kind, card.item.source)) {
   (HomePendingKind.overdueCharges, _) when card.charges.isNotEmpty =>
     _chargePlan(card, body),
@@ -29,7 +30,13 @@ HomePileBodyPlan homePilePendingPlan(
         HomePendingKind.partnerInvitePayment,
     final TournamentPartnerInvite invite,
   ) =>
-    _partnerPlan(card, invite, body, viewerInitials: viewerInitials),
+    _partnerPlan(
+      card,
+      invite,
+      body,
+      viewerInitials: viewerInitials,
+      photos: photos,
+    ),
   (HomePendingKind.tournamentReview, final Object source) => _reviewPlan(
     card,
     body,
@@ -102,18 +109,25 @@ HomePileBodyPlan _partnerPlan(
   TournamentPartnerInvite invite,
   HomePileBodyContext body, {
   required String viewerInitials,
+  required HomePilePairPhotos photos,
 }) {
   final ink = body.ink;
   final isReceived = card.kind == HomePendingKind.partnerInviteReceived;
-  final viewer = HomePilePairSide(viewerInitials);
+  final viewer = HomePilePairSide(viewerInitials, photoUrl: photos.viewer);
   final HomePilePairSide first;
   final HomePilePairSide second;
   if (isReceived) {
-    first = HomePilePairSide.named(invite.inviterName);
+    first = HomePilePairSide.named(
+      invite.inviterName,
+      photoUrl: photos.partner,
+    );
     second = viewer.pending();
   } else {
     first = viewer;
-    final partner = HomePilePairSide.named(invite.inviteeName);
+    final partner = HomePilePairSide.named(
+      invite.inviteeName,
+      photoUrl: photos.partner,
+    );
     second = card.kind == HomePendingKind.partnerInviteWaiting
         ? partner.pending()
         : partner;

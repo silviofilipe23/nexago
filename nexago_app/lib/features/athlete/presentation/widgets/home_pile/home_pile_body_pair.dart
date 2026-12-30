@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../../core/profiles/app_user_profile.dart';
@@ -8,17 +9,25 @@ import 'home_pile_body_style.dart';
 /// Um lado da dupla: quem é e se já confirmou.
 @immutable
 class HomePilePairSide {
-  const HomePilePairSide(this.initials, {this.isPending = false});
+  const HomePilePairSide(
+    this.initials, {
+    this.photoUrl,
+    this.isPending = false,
+  });
 
-  HomePilePairSide.named(String name)
+  HomePilePairSide.named(String name, {this.photoUrl})
     : initials = name.trim().isEmpty ? '' : initialsFromDisplayName(name),
       isPending = false;
 
   /// Vazio desenha uma pessoa.
   final String initials;
+
+  /// Sem foto, ou enquanto ela não chega, ficam as iniciais.
+  final String? photoUrl;
   final bool isPending;
 
-  HomePilePairSide pending() => HomePilePairSide(initials, isPending: true);
+  HomePilePairSide pending() =>
+      HomePilePairSide(initials, photoUrl: photoUrl, isPending: true);
 }
 
 /// Os dois da dupla, encostados: cheio quem está dentro, tracejado quem falta.
@@ -61,8 +70,13 @@ class HomePilePair extends StatelessWidget {
     ),
   );
 
+  /// Entre a foto e a borda, para o aro (cheio ou tracejado) aparecer.
+  static const double _photoInset = 6;
+  static const int _photoCacheWidth = 384;
+
   Widget _face(HomePilePairSide side, double size) {
-    final foreground = side.isPending ? ink.text : homePileOn(color);
+    final photoUrl = side.photoUrl;
+    final letters = _letters(side, size);
     return SizedBox.square(
       dimension: size,
       child: CustomPaint(
@@ -70,20 +84,38 @@ class HomePilePair extends StatelessWidget {
           fill: side.isPending ? ink.faint(0.1) : color,
           dashes: side.isPending ? ink.faint(0.7) : null,
         ),
-        child: Center(
-          child: side.initials.isEmpty
-              ? Icon(Icons.person_rounded, size: size * 0.5, color: foreground)
-              : Text(
-                  side.initials,
-                  textScaler: TextScaler.noScaling,
-                  style: homePileText(
-                    size * 0.35,
-                    foreground,
-                    weight: FontWeight.w800,
+        child: photoUrl == null
+            ? letters
+            : Padding(
+                padding: const EdgeInsets.all(_photoInset),
+                child: ClipOval(
+                  child: CachedNetworkImage(
+                    imageUrl: photoUrl,
+                    fit: BoxFit.cover,
+                    memCacheWidth: _photoCacheWidth,
+                    placeholder: (_, _) => letters,
+                    errorWidget: (_, _, _) => letters,
                   ),
                 ),
-        ),
+              ),
       ),
+    );
+  }
+
+  Widget _letters(HomePilePairSide side, double size) {
+    final foreground = side.isPending ? ink.text : homePileOn(color);
+    return Center(
+      child: side.initials.isEmpty
+          ? Icon(Icons.person_rounded, size: size * 0.5, color: foreground)
+          : Text(
+              side.initials,
+              textScaler: TextScaler.noScaling,
+              style: homePileText(
+                size * 0.35,
+                foreground,
+                weight: FontWeight.w800,
+              ),
+            ),
     );
   }
 }

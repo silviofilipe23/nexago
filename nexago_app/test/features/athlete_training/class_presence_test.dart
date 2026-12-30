@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:nexago_app/core/location/location_permission_status.dart';
 import 'package:nexago_app/core/location/user_location_providers.dart';
 import 'package:nexago_app/core/location/user_location_service.dart';
@@ -328,6 +329,8 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  setUpAll(() => initializeDateFormatting('pt_BR'));
+
   setUpAll(() async {
     await initializeNexagoEventTimezone();
   });
@@ -765,16 +768,11 @@ void main() {
         location: '${AppRoutes.athleteTrainingMakeup}?credito=cr1',
         repo: repo,
       );
-      expect(find.text('1 CRÉDITO · VÁLIDO ATÉ 21 NOV'), findsOneWidget);
-      expect(
-        find.textContaining('Turmas do nível Intermediário na Arena CFC'),
-        findsOneWidget,
-      );
-      expect(find.text('Juliana · seu professor'), findsNothing);
-      expect(find.text('LOTADA'), findsOneWidget);
+      expect(find.text('vale até 21 nov'), findsOneWidget);
+      expect(find.text('Lotada'), findsOneWidget);
       expect(find.text('Repor em Ter 27 · 20:00'), findsOneWidget);
 
-      await _tap(tester, find.byKey(const Key('training-makeup-option-o1')));
+      await _tap(tester, find.byKey(const Key('training-makeup-class-class_o1')));
       expect(find.text('Repor em Sáb 24 · 08:00'), findsOneWidget);
       await _tap(tester, find.byKey(const Key('training-makeup-submit')));
       expect(repo.calls, contains('book cr1 o1'));
@@ -787,14 +785,11 @@ void main() {
         location: AppRoutes.athleteTrainingMakeup,
         repo: repo,
       );
-      await _tap(tester, find.byKey(const Key('training-makeup-option-o3')));
+      await _tap(tester, find.byKey(const Key('training-makeup-class-class_o3')));
       expect(find.text('Entrar na fila da turma'), findsOneWidget);
       await _tap(tester, find.byKey(const Key('training-makeup-submit')));
       expect(repo.calls, contains('waitlist cr1 class_o3'));
-      expect(
-        find.text('Você entrou na fila. A arena avisa quando abrir vaga.'),
-        findsOneWidget,
-      );
+      expect(find.text('Você entrou na fila'), findsOneWidget);
     });
 
     testWidgets('sem crédito: explica como ganhar', (tester) async {

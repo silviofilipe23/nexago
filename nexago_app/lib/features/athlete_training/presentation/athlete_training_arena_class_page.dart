@@ -86,7 +86,7 @@ class AthleteTrainingArenaClassPage extends ConsumerWidget {
         onRefresh: () async {
           ref.invalidate(athleteTrainingPlansProvider);
           ref.invalidate(myClassAgendaProvider);
-          ref.invalidate(athleteClassCreditsProvider);
+          ref.invalidate(athleteClassCreditsLoadProvider);
           await ref.read(athleteTrainingPlansProvider.future);
         },
         child: NexaReadableInset(builder: (_, inset) => ListView(

@@ -1,23 +1,29 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/auth/auth_providers.dart';
-import '../../../../core/auth/post_login_destination.dart';
-import '../../../../core/theme/app_colors.dart';
-import '../../../../core/ui/app_snackbar.dart';
-import '../../../../core/ui/fade_slide_in.dart';
-import 'package:nexago_app/core/theme/app_theme_colors.dart';
+import '../../../core/auth/active_role_providers.dart';
+import '../../../core/auth/auth_providers.dart';
+import '../../../core/auth/post_login_destination.dart';
+import '../../../core/router/routes.dart';
+import '../../../core/theme/app_theme_colors.dart';
+import '../../../core/theme/system_ui_overlay_style.dart';
+import '../../../core/ui/app_snackbar.dart';
+import '../../athlete/domain/athlete_profile_providers.dart';
+import '../domain/credential_identity.dart';
+import '../domain/credential_pose.dart';
+import '../domain/credential_progress.dart';
 import '../domain/post_login_bootstrap.dart';
-import 'widgets/auth_loading/auth_loading_flame_background.dart';
-import 'widgets/auth_loading/auth_loading_hero.dart';
-import 'widgets/auth_loading/auth_loading_sparks.dart';
-import 'widgets/auth_loading/auth_loading_progress_bar.dart';
-import 'widgets/auth_loading/auth_loading_status_text.dart';
-import 'widgets/auth_loading/auth_loading_wordmark.dart';
+import 'widgets/auth_loading_credential/credential_clock.dart';
+import 'widgets/auth_loading_credential/credential_handoff.dart';
+import 'widgets/auth_loading_credential/credential_screen.dart';
 
-/// Loading pós-login / cold start — mínimo 3s ou até bootstrap concluir.
+/// Loading pós-login: a credencial da pessoa, picotada a cada passo real do
+/// carregamento. Fica o piso de [kPostLoginBootstrapMinDuration] ou até o
+/// bootstrap concluir.
 class AuthLoadingPage extends ConsumerStatefulWidget {
   const AuthLoadingPage({super.key});
 
@@ -25,13 +31,25 @@ class AuthLoadingPage extends ConsumerStatefulWidget {
   ConsumerState<AuthLoadingPage> createState() => _AuthLoadingPageState();
 }
 
-class _AuthLoadingPageState extends ConsumerState<AuthLoadingPage> {
-  double _progress = 0;
-  String _bottomLabel = 'CONECTANDO';
+class _AuthLoadingPageState extends ConsumerState<AuthLoadingPage>
+    with SingleTickerProviderStateMixin {
+  late final CredentialClock _clock = CredentialClock(this)
+    ..addListener(_restAfterFailure);
+  late CredentialIdentity _identity = CredentialIdentity(
+    accountName: ref.read(authProvider).valueOrNull?.displayName,
+  );
+  CredentialProgress _progress = const CredentialProgress();
+  Timer? _slowTimer;
   bool _running = false;
-  bool _failed = false;
+  bool _still = false;
 
-  static const _completeFillDelay = Duration(milliseconds: 300);
+  /// A peça já está na camada da entrega: aqui sobra só o fundo.
+  bool _handedOff = false;
+
+  /// Conta os carregamentos: um anterior que estourou o tempo segue por baixo
+  /// e não pode picotar a peça do atual.
+  int _attempt = 0;
+
   // O destino também lê papéis e vínculos (Firestore): sem teto, rede caída
   // prendia a tela.
   static const _destinationTimeout = Duration(seconds: 20);
@@ -42,44 +60,98 @@ class _AuthLoadingPageState extends ConsumerState<AuthLoadingPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _startBootstrap());
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = MediaQuery.disableAnimationsOf(context);
+    if (_still) {
+      _clock.stop();
+    } else if (!_progress.hasFailed) {
+      _clock.run();
+    }
+  }
+
+  @override
+  void dispose() {
+    _slowTimer?.cancel();
+    _clock.dispose();
+    super.dispose();
+  }
+
+  /// Na falha a tela para de vez, depois que a peça se acomoda.
+  void _restAfterFailure() {
+    final failedAt = _progress.failedAt;
+    if (failedAt == null) return;
+    if (_clock.now >= failedAt + CredentialPose.failureSettlesMs) {
+      _clock.stop();
+    }
+  }
+
   Future<void> _retry() async {
-    setState(() {
-      _failed = false;
-      _progress = 0;
-      _bottomLabel = 'CONECTANDO';
-    });
+    if (_running) return;
+    setState(() => _progress = _progress.resume(_clock.now));
+    if (!_still) _clock.run();
     await _startBootstrap();
   }
 
-  Future<void> _exitToLogin() async {
+  Future<void> _signOut() async {
     await ref.read(authServiceProvider).signOut();
   }
 
   Future<void> _startBootstrap() async {
-    if (_running) return;
+    if (_running || !mounted) return;
     _running = true;
+    _attempt++;
+    _slowTimer?.cancel();
+    _slowTimer = Timer(CredentialProgress.slowAfter, _onSlow);
     try {
-      await _bootstrapAndLeave();
+      await _bootstrapAndLeave(_attempt);
     } catch (_) {
       // Erro ou demora DEPOIS do bootstrap (ex.: escolher o destino) deixava
-      // a tela parada em "TUDO PRONTO" para sempre, sem saída: agora cai no
-      // mesmo painel de recuperação da falha de rede.
-      if (!mounted) return;
-      _running = false;
-      setState(() => _failed = true);
+      // a tela parada para sempre, sem saída: agora cai na mesma recuperação
+      // da falha de rede.
+      _fail();
     }
   }
 
-  Future<void> _bootstrapAndLeave() async {
+  void _onSlow() {
+    if (!mounted) return;
+    setState(() => _progress = _progress.slowDown(_clock.now));
+  }
+
+  void _fail() {
+    _slowTimer?.cancel();
+    if (!mounted) return;
+    _running = false;
+    setState(() => _progress = _progress.fail(_clock.now));
+  }
+
+  void _onStep(int attempt, PostLoginStep step, PostLoginStepPhase phase) {
+    if (!mounted || attempt != _attempt) return;
+    if (phase != PostLoginStepPhase.finished || _progress.hasFailed) return;
+    setState(() {
+      _identity = _identityAfter(step);
+      _progress = _progress.finish(step, _clock.now);
+    });
+  }
+
+  /// Só entra na credencial o que o passo acabou de conferir.
+  CredentialIdentity _identityAfter(PostLoginStep step) => switch (step) {
+        PostLoginStep.account => _identity,
+        PostLoginStep.access => _identity.withRole(
+            ref.read(activeMobileRoleProvider),
+          ),
+        PostLoginStep.profile => _identity.withProfile(
+            // Quem não é atleta não carrega perfil: não é aqui que vai começar.
+            ref.exists(athleteProfileProvider)
+                ? ref.read(athleteProfileProvider).valueOrNull
+                : null,
+          ),
+      };
+
+  Future<void> _bootstrapAndLeave(int attempt) async {
     final result = await ref.read(runPostLoginBootstrapProvider)(
-      onProgress: (_, label) {
-        if (!mounted) return;
-        setState(() {
-          if (label.trim().isNotEmpty) {
-            _bottomLabel = label;
-          }
-        });
-      },
+      onProgress: (step, phase) => _onStep(attempt, step, phase),
     );
 
     if (!mounted) return;
@@ -87,8 +159,7 @@ class _AuthLoadingPageState extends ConsumerState<AuthLoadingPage> {
     if (!result.success) {
       // Falha bloqueante (ex.: rede caiu no meio): em vez de prender o usuário
       // na tela de loading, oferece recuperação explícita.
-      _running = false;
-      setState(() => _failed = true);
+      _fail();
       return;
     }
 
@@ -96,145 +167,69 @@ class _AuthLoadingPageState extends ConsumerState<AuthLoadingPage> {
       showAppSnackBar(context, result.errorMessage!, isError: false);
     }
 
-    setState(() {
-      _progress = 1;
-      _bottomLabel = 'TUDO PRONTO · BORA JOGAR';
-    });
-
-    await Future<void>.delayed(_completeFillDelay);
-    if (!mounted) return;
-
     ref.read(sessionBootstrapProvider.notifier).markComplete();
     final destination = await ref
         .read(resolvePostLoginDestinationProvider)()
         .timeout(_destinationTimeout);
     if (!mounted) return;
 
-    HapticFeedback.lightImpact();
+    _slowTimer?.cancel();
+    unawaited(HapticFeedback.lightImpact());
+    _handOff(toHome: destination == AppRoutes.discover);
     context.go(destination);
+  }
+
+  /// A peça segue na tela por cima da navegação e termina a saída sozinha.
+  void _handOff({required bool toHome}) {
+    final overlay = Navigator.maybeOf(context, rootNavigator: true)?.overlay;
+    if (overlay == null) return;
+    _clock.stop();
+    setState(() => _handedOff = true);
+    startCredentialHandoff(
+      overlay,
+      progress: _progress,
+      identity: _identity,
+      now: _clock.now,
+      still: _still,
+      // Sem o perfil conferido não há o que pousar no avatar.
+      toHome: toHome && _progress.isComplete,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
-      ),
+      value: systemUiOverlayForBrightness(Theme.of(context).brightness),
       child: Scaffold(
         backgroundColor: context.themeColors.canvas,
-        body: Stack(
-          children: [
-            const Positioned.fill(child: AuthLoadingFlameBackground()),
-            const Positioned.fill(child: AuthLoadingSparks()),
-            SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(40, 28, 40, 40),
-                child: Column(
-                  children: [
-                    const Spacer(flex: 2),
-                    staggeredFadeSlide(
-                      index: 0,
-                      staggerMs: 70,
-                      offsetY: 20,
-                      child: const AuthLoadingHero(),
-                    ),
-                    const SizedBox(height: 40),
-                    staggeredFadeSlide(
-                      index: 1,
-                      staggerMs: 70,
-                      offsetY: 16,
-                      child: const AuthLoadingWordmark(),
-                    ),
-                    const SizedBox(height: 18),
-                    staggeredFadeSlide(
-                      index: 2,
-                      staggerMs: 70,
-                      offsetY: 12,
-                      child: const AuthLoadingStatusText(),
-                    ),
-                    const Spacer(flex: 3),
-                    if (_failed)
-                      _BootstrapErrorPanel(
-                        onRetry: _retry,
-                        onExit: _exitToLogin,
-                      )
-                    else
-                      staggeredFadeSlide(
-                        index: 3,
-                        staggerMs: 70,
-                        offsetY: 10,
-                        child: AuthLoadingProgressBar(
-                          progress: _progress,
-                          leftLabel: _bottomLabel,
-                        ),
-                      ),
-                  ],
-                ),
+        body: _handedOff
+            ? null
+            : Stack(
+                fit: StackFit.expand,
+                children: [
+                  Semantics(
+                    liveRegion: true,
+                    label: _statusLabel,
+                    child: const SizedBox.expand(),
+                  ),
+                  CredentialScreen(
+                    clock: _clock,
+                    progress: _progress,
+                    identity: _identity,
+                    still: _still,
+                    onRetry: _retry,
+                    onSignOut: _signOut,
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
       ),
     );
   }
-}
 
-/// Recuperação quando o bootstrap pós-login falha (rede instável na quadra).
-class _BootstrapErrorPanel extends StatelessWidget {
-  const _BootstrapErrorPanel({required this.onRetry, required this.onExit});
-
-  final Future<void> Function() onRetry;
-  final Future<void> Function() onExit;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          'Não conseguimos carregar seus dados. Verifique sua conexão.',
-          textAlign: TextAlign.center,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: context.themeColors.onSurface,
-            height: 1.4,
-          ),
-        ),
-        const SizedBox(height: 16),
-        SizedBox(
-          height: 52,
-          child: FilledButton(
-            onPressed: onRetry,
-            style: FilledButton.styleFrom(
-              backgroundColor: AppColors.brand,
-              foregroundColor: AppColors.black,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-            child: Text(
-              'Tentar novamente',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: AppColors.black,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
-        TextButton(
-          onPressed: onExit,
-          child: Text(
-            'Sair',
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: context.themeColors.onSurfaceMuted,
-            ),
-          ),
-        ),
-      ],
-    );
+  /// O desenho da peça não é lido: a frase do estado é.
+  String get _statusLabel {
+    if (_progress.hasFailed) return credentialLineOf(_progress, _identity).text;
+    final step = _progress.current;
+    return step == null ? 'Tudo pronto' : credentialStepText(step);
   }
 }

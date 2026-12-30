@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O sistema desenha o ícone de abertura numa tela de 288 dp e recorta um
+     círculo de 192 dp: um terço dela dá a marca com 96 dp, inteira. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/launch_mark"
+    android:inset="33.33%" />

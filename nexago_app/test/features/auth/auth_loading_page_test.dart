@@ -80,7 +80,7 @@ Future<void> _advance(WidgetTester tester, Duration total) async {
   }
 }
 
-/// O texto de status gira com `Future.delayed`: desmonta e drena o timer.
+/// Desmonta e drena os prazos pendentes (piso, demora e destino).
 Future<void> _unmount(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pump(const Duration(seconds: 2));

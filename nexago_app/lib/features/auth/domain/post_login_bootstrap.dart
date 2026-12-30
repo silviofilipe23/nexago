@@ -47,15 +47,30 @@ final sessionBootstrapProvider =
 
 class SessionBootstrapNotifier extends Notifier<SessionBootstrapState> {
   bool _sawFirstAuthState = false;
+  bool _sessionRestored = false;
+
+  /// A sessão já estava no aparelho quando o app abriu, em vez de vir de um
+  /// login feito agora: a carga não pode depender da rede.
+  bool get sessionRestored => _sessionRestored;
 
   @override
   SessionBootstrapState build() {
+    final current = ref.read(authProvider);
+    if (!current.isLoading) {
+      _sawFirstAuthState = true;
+      _sessionRestored = current.valueOrNull != null;
+    }
     ref.listen<AsyncValue<User?>>(authProvider, (previous, next) {
       if (next.isLoading) return;
       final hadUser = previous?.valueOrNull != null;
       final hasUser = next.valueOrNull != null;
       final sawFirst = _sawFirstAuthState;
       _sawFirstAuthState = true;
+      if (!sawFirst) {
+        _sessionRestored = hasUser;
+      } else if (!hadUser && hasUser) {
+        _sessionRestored = false;
+      }
       if (shouldBootstrapForAuthTransition(
         sawFirstAuthState: sawFirst,
         hadUser: hadUser,
@@ -64,9 +79,9 @@ class SessionBootstrapNotifier extends Notifier<SessionBootstrapState> {
         state = SessionBootstrapState.pending;
       }
     });
-    // Cold start assume sessão pronta: navega direto e os dados carregam sob
-    // demanda nas telas. Login dentro do app reverte para pending (acima).
-    return SessionBootstrapState.complete;
+    // Toda abertura do app passa pela tela de carregamento, inclusive com a
+    // sessão restaurada: nasce pendente e a tela marca como concluído.
+    return SessionBootstrapState.pending;
   }
 
   void markComplete() {
@@ -130,10 +145,13 @@ Future<void> _loadAppData(
 
   started(PostLoginStep.account);
 
-  final user = ref.read(authProvider).valueOrNull;
+  final user = await _settledUser(ref);
   if (user == null) return;
 
-  final token = await user.getIdTokenResult(true);
+  // Sessão restaurada na abertura: vale o token guardado, como sempre valeu
+  // ao abrir o app. Forçar a renovação prenderia quem abre sem rede.
+  final restored = ref.read(sessionBootstrapProvider.notifier).sessionRestored;
+  final token = await user.getIdTokenResult(!restored);
   final roles = mobileRolesFromIdToken(token);
 
   // Cadastro por email/social não cria doc — garante `users/{uid}` com
@@ -143,14 +161,12 @@ Future<void> _loadAppData(
   final isAthleteOnly = claimRoles.isEmpty ||
       (claimRoles.length == 1 && claimRoles.first == kAthleteAppRole);
   if (isAthleteOnly) {
-    try {
-      await ref.read(usersRepositoryProvider).ensureSignupUserDoc(
-            uid: user.uid,
-            email: user.email,
-            fullName: user.displayName,
-          );
-    } catch (_) {
-      // Rede/permissão falhou — o save de perfil recria o doc depois.
+    final ensured = _ensureSignupUserDoc(ref, user);
+    // Na abertura o doc já existe desde o login: confere sem segurar a tela.
+    if (restored) {
+      unawaited(ensured);
+    } else {
+      await ensured;
     }
   }
   finished(PostLoginStep.account);
@@ -178,12 +194,33 @@ Future<void> _loadAppData(
   if (profileLoaded) finished(PostLoginStep.profile);
 }
 
-typedef RunPostLoginBootstrap =
-    Future<PostLoginBootstrapResult> Function({
+/// A sessão ainda pode estar sendo lida do aparelho quando o app abre.
+Future<User?> _settledUser(Ref ref) async {
+  final auth = ref.read(authProvider);
+  if (!auth.isLoading) return auth.valueOrNull;
+  try {
+    return await ref.read(authProvider.future);
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<void> _ensureSignupUserDoc(Ref ref, User user) async {
+  try {
+    await ref.read(usersRepositoryProvider).ensureSignupUserDoc(
+          uid: user.uid,
+          email: user.email,
+          fullName: user.displayName,
+        );
+  } catch (_) {
+    // Rede/permissão falhou — o save de perfil recria o doc depois.
+  }
+}
+
+typedef RunPostLoginBootstrap = Future<PostLoginBootstrapResult> Function({
   PostLoginBootstrapProgress? onProgress,
 });
 
 final runPostLoginBootstrapProvider = Provider<RunPostLoginBootstrap>((ref) {
-  return ({onProgress}) =>
-      runPostLoginBootstrap(ref, onProgress: onProgress);
+  return ({onProgress}) => runPostLoginBootstrap(ref, onProgress: onProgress);
 });

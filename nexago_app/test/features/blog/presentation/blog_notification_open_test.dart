@@ -7,6 +7,7 @@ import 'package:nexago_app/core/auth/auth_providers.dart';
 import 'package:nexago_app/core/notifications/notification_navigation.dart';
 import 'package:nexago_app/core/router/routes.dart';
 import 'package:nexago_app/core/theme/app_theme.dart';
+import 'package:nexago_app/features/auth/domain/post_login_bootstrap.dart';
 import 'package:nexago_app/features/blog/application/blog_providers.dart';
 import 'package:nexago_app/features/blog/domain/blog_post.dart';
 import 'package:nexago_app/features/blog/presentation/blog_post_page.dart';
@@ -70,6 +71,8 @@ Future<(WidgetRef, GoRouter)> _pumpApp(WidgetTester tester) async {
     ),
   );
   await tester.pump();
+  // App já aberto: a tela de carregamento ficou para trás.
+  capturedRef.read(sessionBootstrapProvider.notifier).markComplete();
   return (capturedRef, router);
 }
 

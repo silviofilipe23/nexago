@@ -32,14 +32,36 @@ class _OfflineUser extends MockUser {
       Future.error(FirebaseAuthException(code: 'network-request-failed'));
 }
 
-/// Roda o bootstrap de verdade e devolve o que ele relatou, em ordem.
+/// Só tem o token guardado no aparelho: renovar pede rede e falha.
+// ignore: must_be_immutable
+class _CachedTokenUser extends MockUser {
+  _CachedTokenUser() : super(uid: 'u1');
+
+  final List<bool> refreshes = [];
+
+  @override
+  Future<IdTokenResult> getIdTokenResult([bool forceRefresh = false]) {
+    refreshes.add(forceRefresh);
+    if (forceRefresh) {
+      return Future.error(
+        FirebaseAuthException(code: 'network-request-failed'),
+      );
+    }
+    return super.getIdTokenResult();
+  }
+}
+
+/// Roda o bootstrap de verdade e devolve o que ele relatou, em ordem. Com
+/// [restored] a sessão já está no aparelho quando o app abre; sem, o login
+/// acontece com o app aberto.
 Future<({List<String> steps, PostLoginBootstrapResult result})> _run({
   MockUser? user,
   Stream<AthleteProfile?> Function()? profile,
   Object? accessError,
+  bool restored = false,
 }) async {
   final auth = MockFirebaseAuth(
-    signedIn: true,
+    signedIn: restored,
     mockUser: user ?? MockUser(uid: 'u1'),
   );
   final container = ProviderContainer(
@@ -59,7 +81,13 @@ Future<({List<String> steps, PostLoginBootstrapResult result})> _run({
     ],
   );
   addTearDown(container.dispose);
+  final session = container.listen(sessionBootstrapProvider, (_, _) {});
+  addTearDown(session.close);
   await container.read(authProvider.future);
+  if (!restored) {
+    await auth.signInWithCustomToken('token');
+    await Future<void>.delayed(Duration.zero);
+  }
 
   final steps = <String>[];
   final result = await container.read(runPostLoginBootstrapProvider)(
@@ -88,6 +116,26 @@ void main() {
 
     expect(run.result.success, isFalse);
     expect(run.steps, ['account started']);
+  });
+
+  test('sessão restaurada abre com o token guardado, sem depender da rede',
+      () async {
+    final user = _CachedTokenUser();
+
+    final run = await _run(user: user, restored: true);
+
+    expect(run.result.success, isTrue);
+    expect(run.steps.last, 'profile finished');
+    expect(user.refreshes, isNot(contains(true)));
+  });
+
+  test('login feito agora renova o token', () async {
+    final user = _CachedTokenUser();
+
+    final run = await _run(user: user);
+
+    expect(user.refreshes.first, isTrue);
+    expect(run.result.success, isFalse);
   });
 
   test('erro nos papéis para em acesso', () async {
